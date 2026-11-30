@@ -1,0 +1,22 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: today-talim-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: today_talim
+      POSTGRES_USER: today_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env faylida ko‘rsatilishi kerak}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - today_talim_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U today_admin -d today_talim"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  today_talim_data:

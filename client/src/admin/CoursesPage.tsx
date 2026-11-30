@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { BookOpen, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import {
+  createCourse,
+  deleteCourse,
+  getAdminCourses,
+  updateCourse,
+  type Course,
+  type CourseInput,
+} from "../services/api";
+
+const emptyForm: CourseInput = {
+  title: "",
+  slug: "",
+  description: "",
+  category: "",
+  price: "0",
+  durationWeeks: 12,
+  isActive: true,
+};
+
+function makeSlug(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[’'`]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export default function CoursesPage() {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState<CourseInput>(emptyForm);
+
+  const loadCourses = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setCourses(await getAdminCourses());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Kurslarni yuklab bo‘lmadi.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadCourses(); }, [loadCourses]);
+
+  function openCreate() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setError("");
+    setFormOpen(true);
+  }
+
+  function openEdit(course: Course) {
+    setEditingId(course.id);
+    setForm({
+      title: course.title,
+      slug: course.slug,
+      description: course.description,
+      category: course.category,
+      price: course.price,
+      durationWeeks: course.durationWeeks,
+      isActive: course.isActive,
+    });
+    setError("");
+    setFormOpen(true);
+  }
+
+  async function saveCourse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    const payload = { ...form, price: String(form.price), durationWeeks: Number(form.durationWeeks) };
+    try {
+      if (editingId === null) await createCourse(payload);
+      else await updateCourse(editingId, payload);
+      setFormOpen(false);
+      await loadCourses();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Kursni saqlab bo‘lmadi.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeCourse(course: Course) {
+    if (!window.confirm(`“${course.title}” kursini faolsizlantiraymi?`)) return;
+    setError("");
+    try {
+      await deleteCourse(course.id);
+      await loadCourses();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Kursni o‘chirib bo‘lmadi.");
+    }
+  }
+
+  function setField<K extends keyof CourseInput>(key: K, value: CourseInput[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  const inputClass = "mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
+
+  return (
+    <div className="admin-page space-y-5">
+      <div className="admin-page-title">
+        <span className="admin-page-icon"><BookOpen size={24} /></span>
+        <div><h2>Kurslar</h2><p>Kurslarni qo‘shing va ma’lumotlarini boshqaring.</p></div>
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={() => void loadCourses()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"><RefreshCw size={16} /> Yangilash</button>
+          <button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700"><Plus size={17} /> Kurs qo‘shish</button>
+        </div>
+      </div>
+
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+
+      {formOpen && <form onSubmit={saveCourse} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-bold">{editingId === null ? "Yangi kurs" : "Kursni tahrirlash"}</h3><button type="button" aria-label="Formani yopish" onClick={() => setFormOpen(false)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-semibold text-gray-700">Kurs nomi<input required maxLength={150} className={inputClass} value={form.title} onChange={(e) => { setField("title", e.target.value); if (editingId === null) setField("slug", makeSlug(e.target.value)); }} placeholder="Masalan, CEFR" /></label>
+          <label className="text-sm font-semibold text-gray-700">Slug<input required maxLength={180} className={inputClass} value={form.slug} onChange={(e) => setField("slug", makeSlug(e.target.value))} placeholder="cefr" /></label>
+          <label className="text-sm font-semibold text-gray-700">Yo‘nalish<input required maxLength={100} className={inputClass} value={form.category} onChange={(e) => setField("category", e.target.value)} placeholder="Ingliz tili" /></label>
+          <label className="text-sm font-semibold text-gray-700">Narxi (so‘m)<input required type="number" min="0" step="0.01" className={inputClass} value={form.price} onChange={(e) => setField("price", e.target.value)} /></label>
+          <label className="text-sm font-semibold text-gray-700">Davomiyligi (hafta)<input required type="number" min="1" step="1" className={inputClass} value={form.durationWeeks} onChange={(e) => setField("durationWeeks", Number(e.target.value))} /></label>
+          <label className="flex items-center gap-2 self-end pb-3 text-sm font-semibold text-gray-700"><input type="checkbox" checked={form.isActive} onChange={(e) => setField("isActive", e.target.checked)} className="size-4 accent-green-600" /> Faol kurs</label>
+          <label className="text-sm font-semibold text-gray-700 sm:col-span-2">Tavsif<textarea required minLength={5} maxLength={5000} rows={3} className={inputClass} value={form.description} onChange={(e) => setField("description", e.target.value)} placeholder="Kurs haqida qisqacha ma’lumot" /></label>
+        </div>
+        <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setFormOpen(false)} className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Bekor qilish</button><button disabled={saving} className="rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">{saving ? "Saqlanmoqda…" : "Saqlash"}</button></div>
+      </form>}
+
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+        {loading ? <p className="p-8 text-center text-sm text-gray-500">Kurslar yuklanmoqda…</p> : courses.length === 0 ? <div className="p-10 text-center"><BookOpen className="mx-auto text-gray-400" size={34} /><h3 className="mt-4 font-bold text-gray-900">Kurslar hali qo‘shilmagan</h3><p className="mt-2 text-sm text-gray-500">“Kurs qo‘shish” tugmasi orqali birinchi kursni yarating.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
+          <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500"><tr><th className="px-5 py-4">Kurs</th><th className="px-5 py-4">Yo‘nalish</th><th className="px-5 py-4">Narxi</th><th className="px-5 py-4">Davomiyligi</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amallar</th></tr></thead>
+          <tbody className="divide-y divide-gray-100">{courses.map((course) => <tr key={course.id}>
+            <td className="px-5 py-4"><strong className="block text-gray-900">{course.title}</strong><span className="text-xs text-gray-500">{course.slug}</span></td>
+            <td className="px-5 py-4 text-gray-700">{course.category}</td>
+            <td className="whitespace-nowrap px-5 py-4 text-gray-700">{Number(course.price).toLocaleString("uz-UZ")} so‘m</td>
+            <td className="whitespace-nowrap px-5 py-4 text-gray-700">{course.durationWeeks} hafta</td>
+            <td className="px-5 py-4"><span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${course.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{course.isActive ? "Faol" : "Faol emas"}</span></td>
+            <td className="px-5 py-4"><div className="flex gap-2"><button type="button" onClick={() => openEdit(course)} aria-label={`${course.title} kursini tahrirlash`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50"><Pencil size={15} /></button>{course.isActive && <button type="button" onClick={() => void removeCourse(course)} aria-label={`${course.title} kursini faolsizlantirish`} className="rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</div></td>
+          </tr>)}</tbody>
+        </table></div>}
+      </div>
+    </div>
+  );
+}
