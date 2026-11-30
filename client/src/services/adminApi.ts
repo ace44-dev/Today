@@ -11,7 +11,7 @@ export async function adminApi<T>(
 
   if (!token) {
     logoutAdmin();
-    window.location.assign('/admin/login');
+    window.location.assign('/login');
     throw new Error('Admin avtorizatsiyasi talab qilinadi.');
   }
 
@@ -26,7 +26,7 @@ export async function adminApi<T>(
 
   if (response.status === 401 || response.status === 403) {
     logoutAdmin();
-    window.location.assign('/admin/login');
+    window.location.assign('/login');
     throw new Error('Sessiya tugagan. Qayta tizimga kiring.');
   }
 

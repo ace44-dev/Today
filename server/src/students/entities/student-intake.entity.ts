@@ -1,0 +1,89 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+export type StudentTestResult = {
+  subject: string;
+  score: number;
+  total: number;
+  reached_level: number;
+  completed_at: string;
+};
+
+@Entity('student_intakes')
+export class StudentIntake {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ name: 'full_name', type: 'text' })
+  fullName: string;
+
+  @Column({ type: 'text', default: '' })
+  phone1: string;
+
+  @Column({ type: 'text', default: '' })
+  phone2: string;
+
+  @Column({ name: 'birth_date', type: 'text', default: '' })
+  birthDate: string;
+
+  @Column({ type: 'text', default: '' })
+  district: string;
+
+  @Column({ type: 'text', default: '' })
+  mahalla: string;
+
+  @Column({ type: 'text', default: '' })
+  street: string;
+
+  @Column({ name: 'house_no', type: 'text', default: '' })
+  houseNo: string;
+
+  @Column({ type: 'text', default: '' })
+  school: string;
+
+  @Column({ type: 'text', default: '' })
+  grade: string;
+
+  @Column({ name: 'father_name', type: 'text', default: '' })
+  fatherName: string;
+
+  @Column({ name: 'father_job', type: 'text', default: '' })
+  fatherJob: string;
+
+  @Column({ name: 'father_phone', type: 'text', default: '' })
+  fatherPhone: string;
+
+  @Column({ name: 'mother_name', type: 'text', default: '' })
+  motherName: string;
+
+  @Column({ name: 'mother_job', type: 'text', default: '' })
+  motherJob: string;
+
+  @Column({ name: 'mother_phone', type: 'text', default: '' })
+  motherPhone: string;
+
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  subjects: string[];
+
+  @Column({ type: 'text', default: '' })
+  medium: string;
+
+  @Column({ type: 'text', default: '' })
+  goal: string;
+
+  @Column({ type: 'text', default: '' })
+  source: string;
+
+  @Column({ type: 'boolean', default: false })
+  consent: boolean;
+
+  @Column({ name: 'test_results', type: 'jsonb', default: () => "'[]'::jsonb" })
+  testResults: StudentTestResult[];
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
+}

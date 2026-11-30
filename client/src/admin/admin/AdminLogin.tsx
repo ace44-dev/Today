@@ -1,8 +1,17 @@
-
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LockKeyhole, Mail, LoaderCircle, Eye, EyeOff } from 'lucide-react';
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+} from 'lucide-react';
 import { loginAdmin } from '../../services/auth';
+import { loginQabul } from '../../services/qabulAuth';
+import { isModuleSubdomain, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -20,16 +29,34 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      await loginAdmin(email.trim(), password);
-
       const from = location.state?.from?.pathname;
+      const hostname = window.location.hostname.toLowerCase();
+      const currentModule: ModuleSubdomain | null = hostname.startsWith('qabul.')
+        ? 'qabul'
+        : hostname.startsWith('admin.')
+          ? 'admin'
+          : null;
+      const adminTarget: ModuleSubdomain = from?.startsWith('/qabul')
+        ? 'qabul'
+        : currentModule ?? 'admin';
 
-      navigate(
-        from?.startsWith('/admin') && from !== '/admin/login'
-          ? from
-          : '/admin',
-        { replace: true },
-      );
+      try {
+        await loginAdmin(email.trim(), password);
+        const path = modulePath(adminTarget, from);
+        if (!isModuleSubdomain(adminTarget)) {
+          window.location.assign(moduleUrl(adminTarget, path));
+          return;
+        }
+        navigate(path, { replace: true });
+      } catch {
+        await loginQabul(email.trim(), password);
+        const path = modulePath('qabul', from);
+        if (!isModuleSubdomain('qabul')) {
+          window.location.assign(moduleUrl('qabul', path));
+          return;
+        }
+        navigate(path, { replace: true });
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -42,99 +69,90 @@ export default function AdminLogin() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f4f8f4] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-green-900/5 p-8 sm:p-10">
-        <div className="flex justify-center mb-7">
-          <div className="w-16 h-16 rounded-2xl bg-green-100 flex items-center justify-center">
-            <LockKeyhole className="w-8 h-8 text-green-700" />
-          </div>
-        </div>
+    <main className="login-screen relative isolate flex min-h-screen overflow-hidden bg-[#f5f7f1] text-[#14271b]">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-28 -top-40 h-[34rem] w-[34rem] rounded-full border border-[#dce6d7]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 h-[25rem] w-[25rem] rounded-full border border-[#e3eadf]" />
 
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900">
-            Today Ta’lim
-          </h1>
-          <p className="text-sm text-gray-500 mt-2">
-            Administrator paneliga kirish
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Email
-            </label>
-
-            <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@example.com"
-                autoComplete="username"
-                required
-                className="w-full pl-12 pr-4 py-3 rounded-xl border border-gray-200 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
-              />
+      <section className="login-content flex min-h-screen flex-1 items-center justify-center px-5 pb-10 pt-24 sm:px-10 lg:px-12">
+        <div className="login-content-wrap w-full max-w-[430px] animate-[login-enter_.55s_cubic-bezier(.2,.7,.2,1)_both]">
+          <div className="login-card rounded-[28px] border border-[#e6eae2] bg-white p-7 shadow-[0_24px_80px_-38px_rgba(21,52,31,.24)] sm:p-10">
+            <div className="mb-8">
+              <span className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#eff6e8] text-[#245b34]">
+                <LockKeyhole size={22} />
+              </span>
+              <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#66834e]">Xush kelibsiz</p>
+              <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.04em] text-[#14271b]">Hisobingizga kiring</h2>
+              <p className="mt-2 text-sm leading-6 text-[#778278]">Admin yoki Qabul hisobingiz bilan kiring.</p>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Parol
-            </label>
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div>
+                <label htmlFor="admin-email" className="mb-2 block text-[13px] font-semibold text-[#334638]">Email manzil</label>
+                <div className="group relative">
+                  <Mail aria-hidden="true" size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#98a49a] transition-colors group-focus-within:text-[#28633a]" />
+                  <input
+                    id="admin-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="azizbekdavlatyorov9@gmail.com"
+                    autoComplete="username"
+                    required
+                    className="h-[52px] w-full rounded-[14px] border border-[#e1e7df] bg-[#fcfdfb] pl-11 pr-4 text-sm text-[#1b3021] outline-none transition placeholder:text-[#a3ada4] hover:border-[#cbd8c9] focus:border-[#43804a] focus:bg-white focus:ring-4 focus:ring-[#43804a]/10"
+                  />
+                </div>
+              </div>
 
-            <div className="relative">
-              <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <div>
+                <label htmlFor="admin-password" className="mb-2 block text-[13px] font-semibold text-[#334638]">Parol</label>
+                <div className="group relative">
+                  <LockKeyhole aria-hidden="true" size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#98a49a] transition-colors group-focus-within:text-[#28633a]" />
+                  <input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Parolingizni kiriting"
+                    autoComplete="current-password"
+                    required
+                    className="h-[52px] w-full rounded-[14px] border border-[#e1e7df] bg-[#fcfdfb] pl-11 pr-12 text-sm text-[#1b3021] outline-none transition placeholder:text-[#a3ada4] hover:border-[#cbd8c9] focus:border-[#43804a] focus:bg-white focus:ring-4 focus:ring-[#43804a]/10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-[#879489] transition hover:bg-[#f0f4ed] hover:text-[#285c37] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#43804a]"
+                    aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
 
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Parolingizni kiriting"
-                autoComplete="current-password"
-                required
-                className="w-full pl-12 pr-12 py-3 rounded-xl border border-gray-200 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
-              />
+              {error && (
+                <div role="alert" className="rounded-xl border border-[#f2d4ce] bg-[#fff7f5] px-4 py-3 text-sm leading-5 text-[#a13d2d]">
+                  {error}
+                </div>
+              )}
 
               <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"
-                aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                type="submit"
+                disabled={loading}
+                className="group mt-2 flex h-[54px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#17472c] px-5 text-sm font-bold text-white shadow-[0_10px_22px_-12px_rgba(23,71,44,.65)] transition hover:-translate-y-0.5 hover:bg-[#103d27] hover:shadow-[0_14px_26px_-12px_rgba(23,71,44,.7)] disabled:cursor-wait disabled:opacity-70"
               >
-                {showPassword ? (
-                  <EyeOff className="w-5 h-5" />
-                ) : (
-                  <Eye className="w-5 h-5" />
-                )}
+                {loading ? <LoaderCircle size={18} className="animate-spin" /> : null}
+                {loading ? 'Tekshirilmoqda…' : 'Tizimga kirish'}
+                {!loading && <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />}
               </button>
+            </form>
+
+            <div className="mt-7 flex items-center justify-center gap-2 border-t border-[#edf0eb] pt-5 text-[11px] text-[#89948a]">
+              <ShieldCheck size={14} className="text-[#66834e]" />
+              Ma’lumotlaringiz himoyalangan
             </div>
           </div>
-
-          {error && (
-            <div className="p-3 rounded-xl bg-red-50 text-red-600 text-sm">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-green-700 hover:bg-green-800 disabled:opacity-60 text-white font-semibold transition-colors"
-          >
-            {loading && (
-              <LoaderCircle className="w-5 h-5 animate-spin" />
-            )}
-            {loading ? 'Tekshirilmoqda...' : 'Tizimga kirish'}
-          </button>
-        </form>
-
-        <p className="text-center text-xs text-gray-400 mt-8">
-          Today Ta’lim Markazi © 2026
-        </p>
-      </div>
+        </div>
+      </section>
+      <style>{`@keyframes login-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } } @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }`}</style>
     </main>
   );
 }

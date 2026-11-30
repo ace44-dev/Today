@@ -389,7 +389,7 @@ function HomePage() {
               <Search size={18} />
             </button>
             <a
-              href="/admin/login"
+              href="/login"
               aria-label="Admin panel"
               title="Admin panel"
               className="hidden h-10 w-10 place-items-center rounded-full text-cream/70 transition-colors hover:bg-white/10 hover:text-lime md:grid"
@@ -448,7 +448,7 @@ function HomePage() {
               <Phone size={16} className="text-lime" /> {CONTACT.phoneLabel}
             </a>
             <a
-              href="/admin/login"
+              href="/login"
               className="flex items-center justify-center gap-2 rounded-full border border-cream/25 py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] text-cream/80 transition-colors hover:border-lime hover:text-lime"
             >
               <LogIn size={14} /> Admin panel

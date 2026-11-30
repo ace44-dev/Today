@@ -8,7 +8,7 @@ export default function ProtectedRoute() {
   if (!isAdminLoggedIn()) {
     return (
       <Navigate
-        to="/admin/login"
+        to="/login"
         replace
         state={{ from: location }}
       />

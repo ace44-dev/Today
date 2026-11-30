@@ -1,6 +1,8 @@
 const API_BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
 import { adminApi } from "./adminApi";
+import type { StudentForm } from "../qabul/student";
+import { submitQabulRequest } from "./qabulAuth";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -73,6 +75,21 @@ export function submitApplication(input: {
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+export function submitStudentIntake(input: StudentForm) {
+	return submitQabulRequest<{ id: string; saved: boolean }>("/students", input);
+}
+
+export type StudentTestResultInput = {
+  subject: string;
+  score: number;
+  total: number;
+  reached_level: number;
+};
+
+export function submitStudentTestResult(studentId: string, input: StudentTestResultInput) {
+  return submitQabulRequest<{ saved: boolean }>(`/students/${studentId}/tests`, input);
 }
 
 export const getApplications = () => adminApi<Application[]>("/applications");

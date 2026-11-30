@@ -42,10 +42,16 @@ const navigation = [
 
 export default function AdminLayout() {
   const navigate = useNavigate();
+  const isAdminSubdomain = window.location.hostname.toLowerCase().startsWith('admin.');
+  const adminPath = (path: string) => isAdminSubdomain ? path.replace(/^\/admin\/?/, '/') : path;
+  const publicSiteUrl = isAdminSubdomain
+    ? `${window.location.protocol}//${window.location.hostname.slice('admin.'.length)}${window.location.port ? `:${window.location.port}` : ''}`
+    : '/';
+
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <a href="/admin" className="admin-brand">
+          <a href={adminPath('/admin')} className="admin-brand">
           <span className="admin-brand-icon">
             <GraduationCap size={25} />
           </span>
@@ -61,7 +67,7 @@ export default function AdminLayout() {
           {navigation.map(({ label, path, icon: Icon, end }) => (
             <NavLink
               key={path}
-              to={path}
+              to={adminPath(path)}
               end={end}
               className={({ isActive }) =>
                 `admin-nav-link ${isActive ? "active" : ""}`
@@ -81,11 +87,11 @@ export default function AdminLayout() {
               <small>Ta’lim markazi</small>
             </div>
           </div>
-          <a className="admin-site-link" href="/">
+          <a className="admin-site-link" href={publicSiteUrl}>
             <ExternalLink size={16} />
             Asosiy saytga qaytish
           </a>
-          <button type="button" onClick={() => { logoutAdmin(); navigate('/admin/login', { replace: true }); }} className="admin-site-link">
+          <button type="button" onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }} className="admin-site-link">
             Chiqish
           </button>
         </div>
