@@ -1,12 +1,14 @@
 /**
- * Demo ma'lumotlar: sinflar (xonalar), guruhlar va turli holatdagi o'quvchilar.
+ * Demo ma'lumotlar: sinflar, guruhlar, o'quvchilar, o'quvchi to'lovlari,
+ * xarajatlar, kitoblar katalogi va kitob buyurtmalari (to'lovlar jurnali bilan).
  *
  *   node scripts/seed-demo.mjs            # yaratadi (demo allaqachon bor bo'lsa to'xtaydi)
  *   node scripts/seed-demo.mjs --reset    # avval demo ma'lumotlarni o'chirib, qayta yaratadi
  *   node scripts/seed-demo.mjs --clean    # faqat demo ma'lumotlarni o'chiradi
  *
  * Demo yozuvlar quyidagicha belgilanadi (boshqa ma'lumotlarga tegilmaydi):
- *   o'quvchilar: telefon "+998 90 000 …", guruhlar: nomida "· demo", sinflar: izohi "demo".
+ *   o'quvchilar: telefon "+998 90 000 …"; guruhlar: nomida "· demo"; sinflar: izohi "demo";
+ *   to'lovlar/xarajatlar/buyurtmalar: izoh "Demo …" bilan boshlanadi; kitoblar: tavsifi "Demo kitob".
  */
 import 'dotenv/config';
 import pg from 'pg';
@@ -25,6 +27,8 @@ const client = new Client({
 
 const DEMO_PHONE = '+998 90 000 %';
 const DEMO_GROUP = '% · demo';
+const DEMO_NOTE = 'Demo%';
+const DEMO_BOOK = 'Demo kitob';
 
 // ---------- Sinflar va guruhlar ----------
 const ROOMS = [
@@ -92,25 +96,83 @@ const GOALS = [
   'Maktab dasturidan oldinga o‘tish',
 ];
 
+// ---------- Moliya: o'quvchi to'lovlari ----------
+const MONTHLY_FEE = { Matematika: 450_000, 'Ingliz tili': 500_000, Fizika: 450_000, IELTS: 700_000 };
+const METHODS = ['cash', 'card', 'transfer'];
+
+// ---------- Kitoblar va buyurtmalar ----------
+const BOOKS = [
+  { title: 'Matematika 7-sinf', category: 'Darslik', subject: 'Matematika', grade: '7-sinf', price: 68_000, pages: 224, color: '#315b52' },
+  { title: 'Ona tili 5-sinf', category: 'Darslik', subject: 'Ona tili va adabiyoti', grade: '5-sinf', price: 54_000, pages: 180, color: '#bd623f' },
+  { title: 'IELTS Practice Tests', category: 'Chet tili', subject: 'IELTS', grade: '', price: 145_000, pages: 320, color: '#536b8c' },
+  { title: 'English File Elementary', category: 'Chet tili', subject: 'Ingliz tili', grade: '', price: 120_000, pages: 168, color: '#b58a40' },
+  { title: 'Biologiya atlas', category: 'Atlas', subject: 'Biologiya', grade: '', price: 98_000, pages: 96, color: '#59734e' },
+  { title: 'Kimyo 8-sinf', category: 'Darslik', subject: 'Kimyo', grade: '8-sinf', price: 72_000, pages: 200, color: '#657997' },
+  { title: 'Fizika 9-sinf', category: 'Darslik', subject: 'Fizika', grade: '9-sinf', price: 65_000, pages: 208, color: '#8c5e61' },
+  { title: 'Rus tili 6-sinf', category: 'Chet tili', subject: 'Rus tili va adabiyoti', grade: '6-sinf', price: 58_000, pages: 176, color: '#63848a' },
+];
+
+// holat yo'li: new -> accepted -> printing -> ready -> delivering -> delivered (yoki new -> cancelled)
+const PATH = ['new', 'accepted', 'printing', 'ready', 'delivering', 'delivered'];
+// paid: jami summaning ulushi (0..1)
+const ORDERS = [
+  { branch: 'Roziy', customer: 'Dilnoza Rahimova', phone: '+998 90 000 00 01', items: [['Matematika 7-sinf', 2], ['Ona tili 5-sinf', 1]], status: 'new', ago: 0 },
+  { branch: 'Yunusobod', customer: 'Sardor Qodirov', phone: '+998 90 000 00 02', items: [['IELTS Practice Tests', 1]], status: 'new', ago: 0, extra: 'Muqova yumshoq bo‘lsin.' },
+  { branch: 'Chilonzor', customer: 'Madina Yusupova', phone: '+998 90 000 00 03', items: [['Ona tili 5-sinf', 3], ['Rus tili 6-sinf', 1]], status: 'new', ago: 1 },
+  { branch: 'Roziy', customer: 'Jasur Karimov', phone: '+998 90 000 00 04', items: [['English File Elementary', 2]], status: 'accepted', ago: 2 },
+  { branch: 'Markaz', customer: '', phone: '', items: [['Matematika 7-sinf', 20], ['Fizika 9-sinf', 15]], status: 'printing', ago: 3, due: 5, extra: 'Yangi o‘quv yili uchun' },
+  { branch: 'Yunusobod', customer: 'Aziza Ismoilova', phone: '+998 90 000 00 05', items: [['Kimyo 8-sinf', 1], ['Biologiya atlas', 1]], status: 'ready', ago: 4, paid: 0.5 },
+  { branch: 'Chilonzor', customer: 'Bobur Tursunov', phone: '+998 90 000 00 06', items: [['Fizika 9-sinf', 2], ['Matematika 7-sinf', 1]], status: 'delivering', ago: 5, paid: 0.4 },
+  { branch: 'Roziy', customer: 'Kamola Davronova', phone: '+998 90 000 00 17', items: [['Matematika 7-sinf', 1]], status: 'delivered', ago: 7, paid: 1 },
+  { branch: 'Markaz', customer: '', phone: '', items: [['IELTS Practice Tests', 10], ['English File Elementary', 10]], status: 'delivered', ago: 9, paid: 0.7 },
+  { branch: 'Yunusobod', customer: 'Doston Rustamov', phone: '+998 90 000 00 16', items: [['Biologiya atlas', 2]], status: 'cancelled', ago: 6 },
+];
+
 const levelOf = (score) => (score <= 18 ? 1 : score <= 26 ? 2 : 3);
 const phone = (prefix, n) => `+998 ${prefix} 000 ${String(Math.floor(n / 100) % 100).padStart(2, '0')} ${String(n % 100).padStart(2, '0')}`;
 const daysAgo = (days, minutes = 0) => new Date(Date.now() - days * 86_400_000 - minutes * 60_000);
+const iso = (date) => date.toISOString().slice(0, 10);
 
 async function clean() {
-  const { rows } = await client.query(
-    `SELECT COUNT(*)::int AS payments FROM payments p
-     JOIN student_intakes s ON s.id = p.student_id WHERE s.phone1 LIKE $1`,
-    [DEMO_PHONE],
+  // O'quvchilarga demo bo'lmagan to'lov bog'langan bo'lsa, moliya yozuvlariga tegilmaydi.
+  const foreign = await client.query(
+    `SELECT COUNT(*)::int AS n FROM payments p
+     JOIN student_intakes s ON s.id = p.student_id
+     WHERE s.phone1 LIKE $1 AND p.note NOT LIKE $2`,
+    [DEMO_PHONE, DEMO_NOTE],
   );
-  if (rows[0].payments > 0) {
+  if (foreign.rows[0].n > 0) {
     throw new Error(
-      `Demo o'quvchilarga ${rows[0].payments} ta to'lov bog'langan; moliya yozuvlari o'chirilmaydi. Avval ularni o'zingiz hal qiling.`,
+      `Demo o'quvchilarga ${foreign.rows[0].n} ta demo bo'lmagan to'lov bog'langan; moliya yozuvlari o'chirilmaydi. Avval ularni o'zingiz hal qiling.`,
     );
   }
+
+  const bookPayments = await client.query(
+    `DELETE FROM book_payments
+     WHERE note LIKE $1 OR order_id IN (SELECT id FROM book_orders WHERE note LIKE $1)`,
+    [DEMO_NOTE],
+  );
+  const orders = await client.query(`DELETE FROM book_orders WHERE note LIKE $1`, [DEMO_NOTE]);
+  const books = await client.query(
+    `DELETE FROM books WHERE description = $1
+       AND NOT EXISTS (SELECT 1 FROM book_order_items i WHERE i.book_id = books.id)`,
+    [DEMO_BOOK],
+  );
+  const payments = await client.query(`DELETE FROM payments WHERE note LIKE $1`, [DEMO_NOTE]);
+  const expenses = await client.query(`DELETE FROM expenses WHERE note LIKE $1`, [DEMO_NOTE]);
   const students = await client.query(`DELETE FROM student_intakes WHERE phone1 LIKE $1`, [DEMO_PHONE]);
   const groups = await client.query(`DELETE FROM groups WHERE name LIKE $1`, [DEMO_GROUP]);
   const rooms = await client.query(`DELETE FROM rooms WHERE note = 'demo'`);
-  return { students: students.rowCount, groups: groups.rowCount, rooms: rooms.rowCount };
+  return {
+    students: students.rowCount,
+    groups: groups.rowCount,
+    rooms: rooms.rowCount,
+    studentPayments: payments.rowCount,
+    expenses: expenses.rowCount,
+    books: books.rowCount,
+    bookOrders: orders.rowCount,
+    bookPayments: bookPayments.rowCount,
+  };
 }
 
 async function seed() {
@@ -146,20 +208,26 @@ async function seed() {
     );
     groupIds[group.key] = created.rows[0].id;
   }
-  const groupFor = (subject, level) =>
-    GROUPS.find((g) => g.subject === subject && g.level === level);
+  const groupFor = (subject, level) => GROUPS.find((g) => g.subject === subject && g.level === level);
 
   // O'quvchilar
   let n = 0;
   const memberCounts = {};
+  const enrolled = []; // to'lov yaratish uchun: { id, createdAt, subject, groupId }
+  const tested = [];
   for (const [fullName, grade, subjects, state, scores = {}] of STUDENTS) {
     n += 1;
     // Familiya: "Rahimova" -> otasi "Rahimov", onasi "Rahimova"
     const surname = fullName.split(' ').at(-1);
     const maleSurname = surname.replace(/(ov|ev)a$/, '$1');
     const femaleSurname = /(ov|ev)$/.test(maleSurname) ? `${maleSurname}a` : maleSurname;
-    // Imtihon kutayotganlar bugun ro'yxatga olingan (examiner paneli faqat bugungi navbatni ko'rsatadi).
-    const createdAt = state === 'waiting' ? daysAgo(0, n * 4) : daysAgo(n % 8, n * 17);
+    // Imtihon kutayotganlar bugun ro'yxatga olingan (examiner paneli faqat bugungi navbatni ko'rsatadi);
+    // guruhdagilar bir necha hafta oldin qo'shilgan (to'lov tarixi mantiqli bo'lishi uchun).
+    const createdAt =
+      state === 'waiting' ? daysAgo(0, n * 4)
+      : state === 'partial' ? daysAgo(1 + (n % 3), n * 17)
+      : state === 'tested' ? daysAgo(3 + (n % 6), n * 17)
+      : daysAgo(20 + ((n * 11) % 65), n * 17);
 
     const testResults = subjects
       .filter((subject) => scores[subject] !== undefined)
@@ -210,6 +278,7 @@ async function seed() {
         createdAt,
       ],
     );
+    const studentId = inserted.rows[0].id;
 
     if (state === 'grouped') {
       for (const subject of subjects) {
@@ -217,11 +286,143 @@ async function seed() {
         if (!group) continue;
         memberCounts[group.key] = (memberCounts[group.key] ?? 0) + 1;
         if (memberCounts[group.key] > group.capacity) throw new Error(`${group.name} sig'imi yetmadi`);
-        await client.query(`INSERT INTO group_members (group_id, student_id) VALUES ($1, $2)`, [groupIds[group.key], inserted.rows[0].id]);
+        await client.query(`INSERT INTO group_members (group_id, student_id) VALUES ($1, $2)`, [groupIds[group.key], studentId]);
+        enrolled.push({ id: studentId, createdAt, subject, groupId: groupIds[group.key] });
+      }
+    } else if (state === 'tested') {
+      tested.push({ id: studentId, createdAt, subject: subjects[0] });
+    }
+  }
+
+  // O'quvchi to'lovlari: guruhdagilar har 30 kunda oylik to'lov; bitta test topshirgan o'quvchi avans to'lagan
+  let studentPayments = 0;
+  for (const [index, member] of enrolled.entries()) {
+    const fee = MONTHLY_FEE[member.subject] ?? 450_000;
+    for (let month = 0; ; month += 1) {
+      const paidAt = new Date(member.createdAt.getTime() + month * 30 * 86_400_000);
+      if (paidAt.getTime() > Date.now()) break;
+      await client.query(
+        `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [member.id, member.groupId, fee, METHODS[(index + month) % METHODS.length], iso(paidAt), `Demo: ${member.subject} oylik to‘lovi`, adminId],
+      );
+      studentPayments += 1;
+    }
+  }
+  if (tested[0]) {
+    await client.query(
+      `INSERT INTO payments (student_id, amount, method, paid_at, note, created_by)
+       VALUES ($1, 200000, 'cash', $2, 'Demo: oldindan to‘lov (avans)', $3)`,
+      [tested[0].id, iso(daysAgo(1)), adminId],
+    );
+    studentPayments += 1;
+  }
+
+  // Xarajatlar: oxirgi 3 oy
+  const EXPENSES = [
+    ['Ijara', 1_500_000, 3, [0, 1, 2]],
+    ['Maosh', 1_800_000, 10, [0, 1, 2]],
+    ['Kommunal', 320_000, 15, [0, 1, 2]],
+    ['Reklama', 400_000, 20, [1, 2]],
+    ['Jihoz', 600_000, 12, [1]],
+    ['Boshqa', 150_000, 2, [0]],
+  ];
+  let expenseCount = 0;
+  const today = new Date();
+  for (const [category, amount, day, months] of EXPENSES) {
+    for (const back of months) {
+      const spent = new Date(today.getFullYear(), today.getMonth() - back, day);
+      if (spent.getTime() > Date.now()) continue;
+      await client.query(
+        `INSERT INTO expenses (category, amount, spent_at, note, created_by) VALUES ($1, $2, $3, $4, $5)`,
+        [category, amount, iso(spent), `Demo xarajat: ${category.toLowerCase()}`, adminId],
+      );
+      expenseCount += 1;
+    }
+  }
+
+  // Kitoblar katalogi
+  const bookIds = {};
+  for (const book of BOOKS) {
+    const created = await client.query(
+      `INSERT INTO books (title, subject, grade, pages, description, price, category, cover_color)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [book.title, book.subject, book.grade, book.pages, DEMO_BOOK, book.price, book.category, book.color],
+    );
+    bookIds[book.title] = { id: created.rows[0].id, price: book.price };
+  }
+
+  // Kitob buyurtmalari: tarix, narx va to'lovlar jurnali bilan mos
+  let bookPaymentCount = 0;
+  for (const order of ORDERS) {
+    const created = daysAgo(order.ago, 25);
+    const steps = order.status === 'cancelled' ? ['new', 'cancelled'] : PATH.slice(0, PATH.indexOf(order.status) + 1);
+    const lastAt = new Date(created.getTime() + (steps.length - 1) * 3 * 3_600_000);
+    const total = order.items.reduce((sum, [title, qty]) => sum + bookIds[title].price * qty, 0);
+    const paid = Math.round(total * (order.paid ?? 0));
+
+    const row = await client.query(
+      `INSERT INTO book_orders
+        (status, due_date, note, paid_amount, created_by, created_at, updated_at, customer_name, customer_phone, branch)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [
+        order.status,
+        order.due ? iso(daysAgo(-order.due)) : null,
+        order.extra ? `Demo buyurtma · ${order.extra}` : 'Demo buyurtma',
+        paid,
+        adminId,
+        created,
+        lastAt,
+        order.customer,
+        order.phone,
+        order.branch,
+      ],
+    );
+    const orderId = row.rows[0].id;
+
+    for (const [title, qty] of order.items) {
+      await client.query(
+        `INSERT INTO book_order_items (order_id, book_id, quantity, unit_price) VALUES ($1, $2, $3, $4)`,
+        [orderId, bookIds[title].id, qty, bookIds[title].price],
+      );
+    }
+    for (const [i, status] of steps.entries()) {
+      await client.query(
+        `INSERT INTO book_order_events (order_id, status, note, user_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
+        [orderId, status, i === 0 ? 'Buyurtma berildi' : '', adminId, new Date(created.getTime() + i * 3 * 3_600_000)],
+      );
+    }
+    if (paid > 0) {
+      // Ikki bo'lakda: yarmi buyurtma kuni, qolgani keyin.
+      const first = Math.round(paid / 2);
+      for (const [part, amount] of [[0, first], [1, paid - first]]) {
+        if (amount <= 0) continue;
+        await client.query(
+          `INSERT INTO book_payments (branch, amount, paid_at, note, order_id, created_by) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [order.branch, amount, iso(new Date(Math.min(Date.now(), lastAt.getTime() + part * 86_400_000))), `Demo: #${orderId} buyurtma uchun`, orderId, adminId],
+        );
+        bookPaymentCount += 1;
       }
     }
   }
-  return { students: STUDENTS.length, groups: GROUPS.length, rooms: ROOMS.length, memberCounts };
+  // Filialning buyurtmaga biriktirilmagan oldindan to'lovi (nashriyot hisob-kitobida "avans")
+  await client.query(
+    `INSERT INTO book_payments (branch, amount, paid_at, note, created_by) VALUES ('Chilonzor', 300000, $1, 'Demo: avans', $2)`,
+    [iso(daysAgo(2)), adminId],
+  );
+  bookPaymentCount += 1;
+
+  return {
+    students: STUDENTS.length,
+    groups: GROUPS.length,
+    rooms: ROOMS.length,
+    memberCounts,
+    studentPayments,
+    expenses: expenseCount,
+    books: BOOKS.length,
+    bookOrders: ORDERS.length,
+    bookPayments: bookPaymentCount,
+  };
 }
 
 try {
