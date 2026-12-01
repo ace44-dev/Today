@@ -1,6 +1,7 @@
 /**
  * Demo ma'lumotlar: sinflar, guruhlar, o'quvchilar, o'quvchi to'lovlari,
- * xarajatlar, kitoblar katalogi va kitob buyurtmalari (to'lovlar jurnali bilan).
+ * xarajatlar, kitoblar katalogi, kitob buyurtmalari (to'lovlar jurnali bilan)
+ * va o'qituvchi moduli (o'qituvchilar, maktab guruhlari, dars rejalari, jurnal).
  *
  *   node scripts/seed-demo.mjs            # yaratadi (demo allaqachon bor bo'lsa to'xtaydi)
  *   node scripts/seed-demo.mjs --reset    # avval demo ma'lumotlarni o'chirib, qayta yaratadi
@@ -8,9 +9,11 @@
  *
  * Demo yozuvlar quyidagicha belgilanadi (boshqa ma'lumotlarga tegilmaydi):
  *   o'quvchilar: telefon "+998 90 000 …"; guruhlar: nomida "· demo"; sinflar: izohi "demo";
- *   to'lovlar/xarajatlar/buyurtmalar: izoh "Demo …" bilan boshlanadi; kitoblar: tavsifi "Demo kitob".
+ *   to'lovlar/xarajatlar/buyurtmalar: izoh "Demo …" bilan boshlanadi; kitoblar: tavsifi "Demo kitob";
+ *   o'qituvchilar: email "…@demo.local" (parol: Demo12345!); maktab guruhlari: nomida "· demo".
  */
 import 'dotenv/config';
+import bcrypt from 'bcryptjs';
 import pg from 'pg';
 
 const { Client } = pg;
@@ -29,6 +32,8 @@ const DEMO_PHONE = '+998 90 000 %';
 const DEMO_GROUP = '% · demo';
 const DEMO_NOTE = 'Demo%';
 const DEMO_BOOK = 'Demo kitob';
+const DEMO_EMAIL = '%@demo.local';
+const DEMO_PASSWORD = 'Demo12345!';
 
 // ---------- Sinflar va guruhlar ----------
 const ROOMS = [
@@ -128,6 +133,203 @@ const ORDERS = [
   { branch: 'Yunusobod', customer: 'Doston Rustamov', phone: '+998 90 000 00 16', items: [['Biologiya atlas', 2]], status: 'cancelled', ago: 6 },
 ];
 
+
+// ---------- O'qituvchi moduli ----------
+const TEACHERS = [
+  ['Nigora Karimova', 'teacher1@demo.local'],
+  ['Rustam Tursunov', 'teacher2@demo.local'],
+  ['Malika Usmonova', 'teacher3@demo.local'],
+];
+
+// kun: 1 = dushanba ... 7 = yakshanba. `today: true` bo'lsa bugungi kun ham jadvalga qo'shiladi.
+// o'quvchi: [ism, sinf, bog'langan qabul o'quvchisi (bo'lsa), { b: boshlang'ich baho, t: o'zgarish (trend) }]
+const SCHOOL_GROUPS = [
+  {
+    name: '7-A sinf · Matematika · demo', teacher: 0, days: [1, 3, 5], today: true, start: '15:00', end: '16:30', subject: 'Matematika',
+    topics: ['Oddiy kasrlar', 'O‘nli kasrlar', 'Nisbat va proporsiya', 'Foizlar', 'Tenglamalar', 'Koordinata tekisligi', 'Burchaklar', 'Uchburchaklar'],
+    students: [
+      ['Kamola Davronova', '7-sinf', 'Kamola Davronova', { b: 3.4, t: 0.9 }],
+      ['Doston Rustamov', '7-sinf', 'Doston Rustamov', { b: 4.3, t: -0.4 }],
+      ['Nigora Sobirova', '7-sinf', 'Nigora Sobirova', { b: 3.0, t: 1.1 }],
+      ['Dilnoza Rahimova', '7-sinf', null, { b: 4.6, t: 0 }],
+      ['Asadbek Yo‘ldoshev', '7-sinf', null, { b: 2.6, t: 0.6 }],
+      ['Muhlisa Egamberdiyeva', '7-sinf', null, { b: 3.8, t: 0 }],
+      ['Sherzod Bekmurodov', '7-sinf', null, { b: 2.2, t: 1.3, rowdy: true }],
+      ['Charos Nurmatova', '7-sinf', null, { b: 4.5, t: -0.7 }],
+    ],
+  },
+  {
+    name: '9-B sinf · Ingliz tili · demo', teacher: 1, days: [2, 4], start: '16:00', end: '17:30', subject: 'Ingliz tili',
+    topics: ['Present Perfect', 'Past Simple vs Continuous', 'Conditionals (Type 1)', 'Modal verbs', 'Passive voice', 'Reported speech', 'Vocabulary: travel', 'Reading practice'],
+    students: [
+      ['Shaxnoza Zokirova', '9-sinf', 'Shaxnoza Zokirova', { b: 3.9, t: 0.3 }],
+      ['Shahzod Nazarov', '9-sinf', 'Shahzod Nazarov', { b: 3.1, t: 0.8 }],
+      ['Mirzo Aliyev', '9-sinf', 'Mirzo Aliyev', { b: 2.8, t: 0.5, rowdy: true }],
+      ['Sardor Qodirov', '9-sinf', null, { b: 4.2, t: 0 }],
+      ['Ziyoda Hasanova', '9-sinf', null, { b: 4.8, t: -0.2 }],
+      ['Bekzod Ismoilov', '9-sinf', null, { b: 3.3, t: -0.9 }],
+      ['Ro‘za Karimova', '9-sinf', null, { b: 3.6, t: 0.4 }],
+    ],
+  },
+  {
+    name: '5-A sinf · Ona tili · demo', teacher: 2, days: [1, 3], start: '14:00', end: '15:00', subject: 'Ona tili va adabiyoti',
+    topics: ['Ot so‘z turkumi', 'Sifat', 'Fe’l zamonlari', 'Gap bo‘laklari', 'Imlo qoidalari', 'Ertak tahlili', 'Matn ustida ishlash', 'Diktant'],
+    students: [
+      ['Madina Yusupova', '5-sinf', null, { b: 4.1, t: 0.2 }],
+      ['Anora Sultonova', '5-sinf', null, { b: 3.5, t: 0.6 }],
+      ['Jahongir Shodiyev', '5-sinf', null, { b: 2.9, t: 0.9 }],
+      ['Mohinur Rasulova', '5-sinf', null, { b: 4.7, t: -0.1 }],
+      ['Abbos Tillayev', '5-sinf', null, { b: 3.2, t: -0.6, rowdy: true }],
+      ['Zarina Olimova', '5-sinf', null, { b: 4.0, t: 0.1 }],
+    ],
+  },
+  {
+    name: '11-sinf · IELTS · demo', teacher: 1, days: [6], start: '10:00', end: '12:00', subject: 'IELTS',
+    topics: ['Reading: True/False/Not Given', 'Listening: Section 2', 'Writing Task 1', 'Writing Task 2: essay structure', 'Speaking Part 2', 'Vocabulary: environment', 'Mock test (Reading)', 'Mock test (Listening)'],
+    students: [
+      ['Sevara Hamidova', '11-sinf', 'Sevara Hamidova', { b: 4.6, t: 0.2 }],
+      ['Laylo Mamatqulova', '11-sinf', 'Laylo Mamatqulova', { b: 4.8, t: 0 }],
+      ['Akmal Boboqulov', '11-sinf', 'Akmal Boboqulov', { b: 3.2, t: 1.0 }],
+      ['Bobur Tursunov', '11-sinf', null, { b: 3.7, t: -0.5 }],
+      ['Dildora Rahmonova', '11-sinf', null, { b: 4.1, t: 0.3 }],
+    ],
+  },
+];
+
+const HOMEWORKS = [
+  'Darslikdagi mashqlarni bajarish (1–5)',
+  'Yangi so‘zlarni yodlash va gap tuzish',
+  'Mavzu bo‘yicha qisqa konspekt yozish',
+  'Test savollarini yechish',
+  'Tushunmagan joylarni belgilab kelish',
+  'Mustaqil ish: 3 ta misol yechish',
+];
+
+// Tasodifiy emas, deterministik (har ishga tushirishda bir xil natija beradi).
+function rand(a, b = 0) {
+  let x = Math.imul(a + 1, 374761393) ^ Math.imul(b + 1, 668265263) ^ 0x5bd1e995;
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const isoWeekday = (d) => ((d.getDay() + 6) % 7) + 1;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+async function seedSchool(adminId) {
+  // Maktab va filial migratsiyada yaratilgan; bo'lmasa yaratamiz.
+  let filial = (await client.query(
+    `SELECT f.id FROM filials f JOIN schools s ON s.id = f.school_id ORDER BY f.id LIMIT 1`,
+  )).rows[0];
+  if (!filial) {
+    const school = (await client.query(`INSERT INTO schools (name) VALUES ('Roziy') RETURNING id`)).rows[0];
+    filial = (await client.query(`INSERT INTO filials (school_id, name) VALUES ($1, 'Asosiy filial') RETURNING id`, [school.id])).rows[0];
+  }
+
+  // Qabul bo'limidagi demo o'quvchilar (testi tugaganlari maktab o'quvchisi bilan bog'lanadi)
+  const intakes = new Map();
+  const intakeRows = await client.query(
+    `SELECT id, full_name, test_results FROM student_intakes WHERE phone1 LIKE $1 AND exam_status = 'completed'`,
+    [DEMO_PHONE],
+  );
+  for (const row of intakeRows.rows) intakes.set(row.full_name, row);
+
+  // O'qituvchilar
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  const teacherIds = [];
+  for (const [fullName, email] of TEACHERS) {
+    const user = (await client.query(
+      `INSERT INTO users (full_name, email, password_hash, role) VALUES ($1, $2, $3, 'teacher') RETURNING id`,
+      [fullName, email, passwordHash],
+    )).rows[0];
+    const teacher = (await client.query(`INSERT INTO teachers (user_id) VALUES ($1) RETURNING id`, [user.id])).rows[0];
+    teacherIds.push(teacher.id);
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayKey = localIso(today);
+  const counts = { teachers: TEACHERS.length, groups: 0, students: 0, lessons: 0, plannedLessons: 0, journalEntries: 0 };
+
+  for (const [groupIndex, group] of SCHOOL_GROUPS.entries()) {
+    const days = [...new Set(group.today ? [...group.days, isoWeekday(today)] : group.days)].sort((a, b) => a - b);
+    const schedule = days.map((day) => ({ day_of_week: day, start_time: group.start, end_time: group.end }));
+    const createdGroup = (await client.query(
+      `INSERT INTO school_groups (name, teacher_id, filial_id, schedule) VALUES ($1, $2, $3, $4::jsonb) RETURNING id`,
+      [group.name, teacherIds[group.teacher], filial.id, JSON.stringify(schedule)],
+    )).rows[0];
+    counts.groups += 1;
+
+    // O'quvchilar
+    const students = [];
+    for (const [name, grade, intakeName, profile] of group.students) {
+      const intake = intakeName ? intakes.get(intakeName) : null;
+      const level = intake?.test_results?.length
+        ? intake.test_results.map((r) => `${r.subject}: ${r.reached_level}-daraja`).join(' · ')
+        : `${group.subject}: ${profile.b < 3 ? 1 : profile.b < 4 ? 2 : 3}-daraja`; // kirish darajasi o'quvchining baholariga mos
+      const row = (await client.query(
+        `INSERT INTO school_students (group_id, full_name, grade, admission_level, intake_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [createdGroup.id, name, grade, level.slice(0, 120), intake?.id ?? null],
+      )).rows[0];
+      students.push({ id: row.id, profile, index: students.length });
+      counts.students += 1;
+    }
+
+    // Darslar: oxirgi 3 hafta (jurnal bilan), bugun va kelgusi hafta (faqat reja)
+    const start = new Date(today);
+    start.setDate(start.getDate() - 21);
+    const lessonDates = [];
+    for (let d = new Date(start); d <= new Date(today.getTime() + 7 * 86_400_000); d.setDate(d.getDate() + 1)) {
+      if (days.includes(isoWeekday(d))) lessonDates.push(new Date(d));
+    }
+    const pastCount = lessonDates.filter((d) => localIso(d) < todayKey).length;
+
+    for (const [lessonIndex, date] of lessonDates.entries()) {
+      const key = localIso(date);
+      const isPast = key < todayKey;
+      const lesson = (await client.query(
+        `INSERT INTO lesson_plans (group_id, lesson_date, topic, homework, created_by)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [createdGroup.id, key, group.topics[lessonIndex % group.topics.length], HOMEWORKS[(lessonIndex + groupIndex) % HOMEWORKS.length], adminId],
+      )).rows[0];
+      if (!isPast) {
+        counts.plannedLessons += 1;
+        continue; // bugungi va kelgusi darslar uchun jurnal hali to'ldirilmagan
+      }
+      counts.lessons += 1;
+
+      for (const student of students) {
+        const r1 = rand(groupIndex * 1000 + lessonIndex, student.index);
+        const r2 = rand(groupIndex * 1000 + lessonIndex + 500, student.index + 50);
+        const r3 = rand(groupIndex * 1000 + lessonIndex + 900, student.index + 99);
+        const attendance = r1 < 0.09 ? 'absent' : r1 < 0.17 ? 'late' : 'present';
+        const discipline = student.profile.rowdy
+          ? (r2 < 0.35 ? 'issue' : r2 < 0.7 ? 'warning' : 'good')
+          : (r2 < 0.03 ? 'issue' : r2 < 0.12 ? 'warning' : 'good');
+        // Baho: boshlang'ich daraja + trend (o'quvchi yaxshilanyaptimi yoki pasayyaptimi) + biroz o'zgaruvchanlik
+        const progress = pastCount > 1 ? lessonIndex / (pastCount - 1) : 0;
+        const raw = student.profile.b + student.profile.t * (progress - 0.5) + (r3 - 0.5) * 1.4;
+        const graded = attendance !== 'absent' && r3 > 0.12;
+        const grade = graded ? clamp(Math.round(raw), 2, 5) : null;
+        let note = '';
+        if (attendance === 'absent') note = r2 < 0.5 ? 'Kasallik sababli kelmadi' : '';
+        else if (discipline === 'issue') note = 'Darsda xalaqit berdi, ota-onasiga xabar berildi';
+        else if (discipline === 'warning') note = 'Eslatma berildi';
+        else if (grade === 5 && r2 > 0.6) note = 'Darsda faol qatnashdi';
+        else if (attendance === 'late') note = '10 daqiqa kechikdi';
+
+        await client.query(
+          `INSERT INTO lesson_journal_entries (lesson_id, student_id, grade, attendance, discipline, note)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [lesson.id, student.id, grade, attendance, discipline, note],
+        );
+        counts.journalEntries += 1;
+      }
+    }
+  }
+  return counts;
+}
+
 const levelOf = (score) => (score <= 18 ? 1 : score <= 26 ? 2 : 3);
 const phone = (prefix, n) => `+998 ${prefix} 000 ${String(Math.floor(n / 100) % 100).padStart(2, '0')} ${String(n % 100).padStart(2, '0')}`;
 const daysAgo = (days, minutes = 0) => new Date(Date.now() - days * 86_400_000 - minutes * 60_000);
@@ -146,6 +348,10 @@ async function clean() {
       `Demo o'quvchilarga ${foreign.rows[0].n} ta demo bo'lmagan to'lov bog'langan; moliya yozuvlari o'chirilmaydi. Avval ularni o'zingiz hal qiling.`,
     );
   }
+
+  // O'qituvchi moduli: guruhni o'chirish o'quvchilar, dars rejalari va jurnalni ham o'chiradi.
+  const schoolGroups = await client.query(`DELETE FROM school_groups WHERE name LIKE $1`, [DEMO_GROUP]);
+  const teachers = await client.query(`DELETE FROM users WHERE role = 'teacher' AND email LIKE $1`, [DEMO_EMAIL]);
 
   const bookPayments = await client.query(
     `DELETE FROM book_payments
@@ -172,6 +378,8 @@ async function clean() {
     books: books.rowCount,
     bookOrders: orders.rowCount,
     bookPayments: bookPayments.rowCount,
+    schoolGroups: schoolGroups.rowCount,
+    teachers: teachers.rowCount,
   };
 }
 
@@ -412,7 +620,10 @@ async function seed() {
   );
   bookPaymentCount += 1;
 
+  const school = await seedSchool(adminId);
+
   return {
+    school,
     students: STUDENTS.length,
     groups: GROUPS.length,
     rooms: ROOMS.length,
