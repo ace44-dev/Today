@@ -7,6 +7,14 @@ import { ApplicationsModule } from './applications/applications.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { SchedulesModule } from './schedules/schedules.module.js';
 import { StudentsModule } from './students/students.module.js';
+import { GroupsModule } from './groups/groups.module.js';
+import { UsersModule } from './users/users.module.js';
+import { BooksModule } from './books/books.module.js';
+import { ExamModule } from './exam/exam.module.js';
+import { RoomsModule } from './rooms/rooms.module.js';
+import { FinanceModule } from './finance/finance.module.js';
+import { ReportsModule } from './reports/reports.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
   imports: [
@@ -44,6 +52,14 @@ import { StudentsModule } from './students/students.module.js';
     CoursesModule,
     SchedulesModule,
     StudentsModule,
+    GroupsModule,
+    UsersModule,
+    BooksModule,
+    ExamModule,
+    RoomsModule,
+    FinanceModule,
+    ReportsModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

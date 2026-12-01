@@ -24,15 +24,22 @@ export async function adminApi<T>(
     },
   });
 
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     logoutAdmin();
     window.location.assign('/login');
     throw new Error('Sessiya tugagan. Qayta tizimga kiring.');
   }
 
+  if (response.status === 403) {
+    throw new Error('Bu amal uchun huquqingiz yetarli emas.');
+  }
+
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.message || 'API so‘rovida xatolik.');
+    throw new Error(
+      (Array.isArray(data.message) ? data.message.join(' ') : data.message) ||
+        'API so‘rovida xatolik.',
+    );
   }
 
   if (response.status === 204) {

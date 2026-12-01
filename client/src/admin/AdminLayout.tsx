@@ -7,84 +7,110 @@ import {
   Users,
   GraduationCap,
   ExternalLink,
+  UserPlus,
+  FileCheck2,
+  UsersRound,
+  ShieldCheck,
+  BookMarked,
+  Printer,
+  DoorOpen,
+  CircleHelp,
+  Wallet,
+  BarChart3,
+  Settings,
+  type LucideIcon,
 } from "lucide-react";
 
-import { logoutAdmin } from '../services/auth';
+import { getAdminUser, logoutAdmin, type StaffRole } from '../services/auth';
+import { panelPath } from '../services/subdomains';
 
-const navigation = [
-  {
-    label: "Boshqaruv paneli",
-    path: "/admin",
-    icon: LayoutDashboard,
-    end: true,
-  },
-  {
-    label: "Kurslar",
-    path: "/admin/courses",
-    icon: BookOpen,
-  },
-  {
-    label: "Arizalar",
-    path: "/admin/applications",
-    icon: ClipboardList,
-  },
-  {
-    label: "Dars jadvali",
-    path: "/admin/schedule",
-    icon: CalendarDays,
-  },
-  {
-    label: "O‘qituvchilar",
-    path: "/admin/teachers",
-    icon: Users,
-  },
+const ROLE_LABELS: Record<StaffRole, string> = {
+  admin: "Administrator",
+  manager: "Menejer",
+  examiner: "Examiner",
+  typography: "Tipografiya",
+};
+
+interface NavItem {
+  label: string;
+  path: string;
+  icon: LucideIcon;
+  roles: StaffRole[];
+  section: string;
+  end?: boolean;
+}
+
+const ALL: StaffRole[] = ["admin", "manager", "examiner", "typography"];
+
+const navigation: NavItem[] = [
+  { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["admin"], end: true },
+  { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["admin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["admin", "examiner"] },
+  { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["admin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["admin", "manager"] },
+  { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["admin", "manager"] },
+  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager", "typography"] },
+  { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["admin"] },
+  { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["admin"] },
+  { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["admin"] },
+  { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["admin"] },
+  { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["admin"] },
+  { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["admin", "manager"] },
+  { section: "MOLIYA VA HISOBOT", label: "Hisobotlar", path: "/admin/reports", icon: BarChart3, roles: ["admin"] },
+  { section: "TIZIM", label: "Foydalanuvchilar", path: "/admin/users", icon: ShieldCheck, roles: ["admin"] },
+  { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ALL },
 ];
 
 export default function AdminLayout() {
   const navigate = useNavigate();
+  const user = getAdminUser();
+  const role = user?.role ?? "admin";
   const isAdminSubdomain = window.location.hostname.toLowerCase().startsWith('admin.');
-  const adminPath = (path: string) => isAdminSubdomain ? path.replace(/^\/admin\/?/, '/') : path;
-  const publicSiteUrl = isAdminSubdomain
-    ? `${window.location.protocol}//${window.location.hostname.slice('admin.'.length)}${window.location.port ? `:${window.location.port}` : ''}`
+  const isPanelSubdomain = isAdminSubdomain || window.location.hostname.toLowerCase().startsWith('qabul.');
+  const publicSiteUrl = isPanelSubdomain
+    ? `${window.location.protocol}//${window.location.hostname.replace(/^(admin|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
+  const items = navigation.filter((item) => item.roles.includes(role));
 
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-          <a href={adminPath('/admin')} className="admin-brand">
+        <a href={panelPath(items[0]?.path ?? '/admin')} className="admin-brand">
           <span className="admin-brand-icon">
             <GraduationCap size={25} />
           </span>
           <span>
             <strong>Today Ta’lim</strong>
-            <small>ADMIN PANEL</small>
+            <small>{ROLE_LABELS[role].toUpperCase()}</small>
           </span>
         </a>
 
-        <div className="admin-menu-title">ASOSIY MENYU</div>
-
         <nav className="admin-nav">
-          {navigation.map(({ label, path, icon: Icon, end }) => (
-            <NavLink
-              key={path}
-              to={adminPath(path)}
-              end={end}
-              className={({ isActive }) =>
-                `admin-nav-link ${isActive ? "active" : ""}`
-              }
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-            </NavLink>
+          {items.map(({ label, path, icon: Icon, end, section }, index) => (
+            <div key={path} className="contents">
+              {(index === 0 || items[index - 1].section !== section) && (
+                <div className="admin-menu-title">{section}</div>
+              )}
+              <NavLink
+                to={panelPath(path)}
+                end={end}
+                className={({ isActive }) =>
+                  `admin-nav-link ${isActive ? "active" : ""}`
+                }
+              >
+                <Icon size={19} />
+                <span>{label}</span>
+              </NavLink>
+            </div>
           ))}
         </nav>
 
         <div className="admin-sidebar-bottom">
           <div className="admin-profile">
-            <div className="admin-avatar">A</div>
+            <div className="admin-avatar">{(user?.fullName ?? "A").charAt(0).toUpperCase()}</div>
             <div>
-              <strong>Administrator</strong>
-              <small>Ta’lim markazi</small>
+              <strong>{user?.fullName ?? ROLE_LABELS[role]}</strong>
+              <small>{ROLE_LABELS[role]}</small>
             </div>
           </div>
           <a className="admin-site-link" href={publicSiteUrl}>
@@ -105,7 +131,7 @@ export default function AdminLayout() {
           </div>
           <span className="admin-status">
             <span />
-            Boshqaruv paneli
+            {ROLE_LABELS[role]}
           </span>
         </header>
 
