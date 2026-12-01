@@ -1,18 +1,84 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
-import { StudentIntake } from './entities/student-intake.entity.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
+import {
+  StudentIntake,
+  type StudentStatus,
+} from './entities/student-intake.entity.js';
+
+const GROUPS_SUBQUERY = `
+  COALESCE((
+    SELECT json_agg(json_build_object('id', g.id, 'name', g.name,
+                                      'subject', g.subject, 'level', g.level))
+    FROM group_members m JOIN groups g ON g.id = m.group_id
+    WHERE m.student_id = s.id
+  ), '[]'::json)`;
+
+const SELECT = `
+  SELECT s.id, s.full_name AS "fullName", s.phone1, s.phone2,
+         s.birth_date AS "birthDate", s.district, s.mahalla, s.street,
+         s.house_no AS "houseNo", s.school, s.grade,
+         s.father_name AS "fatherName", s.father_phone AS "fatherPhone",
+         s.mother_name AS "motherName", s.mother_phone AS "motherPhone",
+         s.subjects, s.medium, s.goal, s.source, s.status,
+         s.test_results AS "testResults", s.created_at AS "createdAt",
+         u.full_name AS "registeredByName",
+         ${GROUPS_SUBQUERY} AS groups
+  FROM student_intakes s
+  LEFT JOIN users u ON u.id = s.registered_by`;
+
+export const STUDENT_STATUSES: StudentStatus[] = [
+  'waiting',
+  'testing',
+  'tested',
+  'grouped',
+];
 
 @Injectable()
 export class StudentsService {
   constructor(
     @InjectRepository(StudentIntake)
     private readonly studentIntakes: Repository<StudentIntake>,
+    private readonly dataSource: DataSource,
   ) {}
 
-  async create(dto: CreateStudentIntakeDto) {
+  async list(filters: { status?: string; q?: string }) {
+    const params: unknown[] = [];
+    const where: string[] = [];
+
+    if (filters.status) {
+      params.push(filters.status);
+      where.push(`s.status = $${params.length}`);
+    }
+    if (filters.q?.trim()) {
+      params.push(`%${filters.q.trim().toLowerCase()}%`);
+      where.push(
+        `(lower(s.full_name) LIKE $${params.length} OR s.phone1 LIKE $${params.length})`,
+      );
+    }
+
+    return this.dataSource.query(
+      `${SELECT}
+       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       ORDER BY s.created_at DESC
+       LIMIT 500`,
+      params,
+    );
+  }
+
+  async findOne(id: string) {
+    const rows = await this.dataSource.query(`${SELECT} WHERE s.id = $1`, [id]);
+    if (!rows[0]) throw new NotFoundException('O‘quvchi topilmadi.');
+    return rows[0];
+  }
+
+  async create(dto: CreateStudentIntakeDto, registeredBy: number) {
     const intake = this.studentIntakes.create({
       fullName: dto.full_name.trim(),
       phone1: dto.phone1.trim(),
@@ -35,33 +101,107 @@ export class StudentsService {
       goal: dto.goal?.trim() ?? '',
       source: dto.source?.trim() ?? '',
       consent: dto.consent,
+      status: 'waiting',
+      registeredBy,
     });
 
     await this.studentIntakes.save(intake);
     return { id: intake.id, saved: true };
   }
 
+  /** Examiner testni ochadi: o'quvchi "testda" holatiga o'tadi. */
+  async startExam(id: string) {
+    const intake = await this.studentIntakes.findOneBy({ id });
+    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (intake.status === 'waiting' || intake.status === 'tested') {
+      intake.status = 'testing';
+      await this.studentIntakes.save(intake);
+    }
+    return { id, status: intake.status };
+  }
+
   async saveTestResult(id: string, dto: CreateStudentTestResultDto) {
     if (dto.score > dto.total) {
-      throw new BadRequestException('Test score cannot exceed the number of answers.');
+      throw new BadRequestException(
+        'Test natijasi javoblar sonidan oshib ketdi.',
+      );
     }
 
-    const intake = await this.studentIntakes.findOneBy({ id });
-    if (!intake) throw new NotFoundException('Student intake not found.');
+    const subject = dto.subject.trim();
 
-    intake.testResults = [
-      ...(intake.testResults ?? []).filter(
-        (result) => result.subject !== dto.subject.trim(),
-      ),
-      {
-        subject: dto.subject.trim(),
-        score: dto.score,
-        total: dto.total,
-        reached_level: dto.reached_level,
-        completed_at: new Date().toISOString(),
-      },
-    ];
-    await this.studentIntakes.save(intake);
-    return { saved: true };
+    return this.dataSource.transaction(async (manager) => {
+      const intake = await manager.findOne(StudentIntake, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+
+      intake.testResults = [
+        ...(intake.testResults ?? []).filter(
+          (result) => result.subject !== subject,
+        ),
+        {
+          subject,
+          score: dto.score,
+          total: dto.total,
+          reached_level: dto.reached_level,
+          completed_at: new Date().toISOString(),
+        },
+      ];
+
+      if (intake.status !== 'grouped') {
+        const tested = new Set(intake.testResults.map((r) => r.subject));
+        intake.status = intake.subjects.every((s) => tested.has(s))
+          ? 'tested'
+          : 'testing';
+      }
+
+      await manager.save(intake);
+      return { saved: true, status: intake.status };
+    });
+  }
+
+  /** Natija darajasiga mos, joyi bor guruhlar. */
+  async groupSuggestions(id: string) {
+    const student = await this.findOne(id);
+    const results = (student.testResults ?? []) as {
+      subject: string;
+      reached_level: number;
+    }[];
+
+    const suggestions = [];
+    for (const result of results) {
+      const groups = await this.dataSource.query(
+        `SELECT g.id, g.name, g.subject, g.level, g.capacity,
+                (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
+         FROM groups g
+         WHERE g.is_active = true AND g.subject = $1 AND g.level = $2
+           AND NOT EXISTS (SELECT 1 FROM group_members m
+                           WHERE m.group_id = g.id AND m.student_id = $3)
+         ORDER BY g.name`,
+        [result.subject, result.reached_level, id],
+      );
+      suggestions.push({
+        subject: result.subject,
+        level: result.reached_level,
+        groups: groups.filter(
+          (g: { memberCount: number; capacity: number }) =>
+            g.memberCount < g.capacity,
+        ),
+      });
+    }
+    return suggestions;
+  }
+
+  async stats() {
+    const [row] = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE status = 'waiting')::int AS waiting,
+              COUNT(*) FILTER (WHERE status = 'testing')::int AS testing,
+              COUNT(*) FILTER (WHERE status = 'tested')::int AS tested,
+              COUNT(*) FILTER (WHERE status = 'grouped')::int AS grouped
+       FROM student_intakes`,
+    );
+    return row;
   }
 }
