@@ -1,7 +1,8 @@
 /**
  * Demo ma'lumotlar: sinflar, guruhlar, o'quvchilar, o'quvchi to'lovlari,
  * xarajatlar, kitoblar katalogi, kitob buyurtmalari (to'lovlar jurnali bilan)
- * va o'qituvchi moduli (o'qituvchilar, maktab guruhlari, dars rejalari, jurnal).
+ * va o'qituvchi moduli (o'qituvchilar, maktab guruhlari, dars rejalari, jurnal),
+ * hamda o'tgan 12 oylik tarix (tugagan guruhlar, to'lovlar, buyurtmalar, saytdan arizalar).
  *
  *   node scripts/seed-demo.mjs            # yaratadi (demo allaqachon bor bo'lsa to'xtaydi)
  *   node scripts/seed-demo.mjs --reset    # avval demo ma'lumotlarni o'chirib, qayta yaratadi
@@ -10,7 +11,8 @@
  * Demo yozuvlar quyidagicha belgilanadi (boshqa ma'lumotlarga tegilmaydi):
  *   o'quvchilar: telefon "+998 90 000 …"; guruhlar: nomida "· demo"; sinflar: izohi "demo";
  *   to'lovlar/xarajatlar/buyurtmalar: izoh "Demo …" bilan boshlanadi; kitoblar: tavsifi "Demo kitob";
- *   o'qituvchilar: email "…@demo.local" (parol: Demo12345!); maktab guruhlari: nomida "· demo".
+ *   o'qituvchilar: email "…@demo.local" (parol: Demo12345!); maktab guruhlari: nomida "· demo";
+ *   arizalar: telefon "+998 90 000 …".
  */
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
@@ -102,7 +104,7 @@ const GOALS = [
 ];
 
 // ---------- Moliya: o'quvchi to'lovlari ----------
-const MONTHLY_FEE = { Matematika: 450_000, 'Ingliz tili': 500_000, Fizika: 450_000, IELTS: 700_000 };
+const MONTHLY_FEE = { Matematika: 450_000, 'Ingliz tili': 500_000, Fizika: 450_000, IELTS: 700_000, Kimyo: 420_000 };
 const METHODS = ['cash', 'card', 'transfer'];
 
 // ---------- Kitoblar va buyurtmalar ----------
@@ -370,6 +372,157 @@ async function seedSchool(adminId) {
   return counts;
 }
 
+// ---------- O'tgan 12 oylik tarix ----------
+const MONTHS_UZ = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
+const FIRST_MALE = ['Sardor', 'Jasur', 'Bobur', 'Otabek', 'Doston', 'Anvar', 'Javohir', 'Akmal', 'Behruz', 'Shahzod', 'Mirzo', 'Ulug‘bek', 'Asadbek', 'Sherzod', 'Bekzod', 'Jahongir', 'Abbos', 'Rustam', 'Farhod', 'Timur'];
+const FIRST_FEMALE = ['Dilnoza', 'Madina', 'Aziza', 'Zilola', 'Nigora', 'Feruza', 'Sevara', 'Gulnora', 'Kamola', 'Hilola', 'Munisa', 'Shaxnoza', 'Laylo', 'Charos', 'Muhlisa', 'Ziyoda', 'Anora', 'Mohinur', 'Zarina', 'Malika'];
+const SURNAMES = ['Karimov', 'Rahimov', 'Yusupov', 'Qodirov', 'Tursunov', 'Abdullayev', 'Ismoilov', 'Nazarov', 'Xolmatov', 'Sobirov', 'Ergashev', 'Hamidov', 'Normatov', 'Saidov', 'Rustamov', 'Aliyev', 'Mirzayev', 'Davronov', 'Qosimov', 'Tojiboyev'];
+
+// Tugagan (arxiv) guruhlar: `start` — necha oy oldin boshlangan, `months` — davomiyligi,
+// `size` — guruhda o'qiganlar, `drop` — test topshirib, guruhga qo'shilmaganlar.
+const COHORTS = [
+  { subject: 'Matematika', level: 1, tag: 'A1', room: '101-xona', start: 12, months: 5, size: 6, drop: 1 },
+  { subject: 'Ingliz tili', level: 1, tag: 'A1', room: '103-xona', start: 12, months: 6, size: 7, drop: 1 },
+  { subject: 'Matematika', level: 2, tag: 'B2', room: '102-xona', start: 10, months: 5, size: 6, drop: 1 },
+  { subject: 'IELTS', level: 3, tag: 'Pro', room: '101-xona', start: 9, months: 6, size: 5, drop: 1 },
+  { subject: 'Fizika', level: 1, tag: 'A1', room: '102-xona', start: 8, months: 4, size: 6, drop: 1 },
+  { subject: 'Ingliz tili', level: 2, tag: 'B1', room: '103-xona', start: 7, months: 5, size: 7, drop: 1 },
+  { subject: 'Kimyo', level: 1, tag: 'A1', room: '102-xona', start: 6, months: 4, size: 5, drop: 1 },
+];
+
+// Eski buyurtmalar (3–11 oy oldin): asosan yetkazilgan va to'langan.
+(function addHistoricOrders() {
+  const branches = ['Markaz', 'Roziy', 'Chilonzor', 'Yunusobod', 'Sergeli'];
+  for (let i = 0; i < 18; i += 1) {
+    const branch = branches[i % branches.length];
+    const bulk = branch === 'Markaz';
+    const picked = [0, 1, 2].slice(0, 1 + (i % 3)).map((k) => BOOKS[(i * 3 + k * 5) % 12].title);
+    const items = [...new Set(picked)].map((title) => [title, bulk ? 10 + ((i * 7) % 21) : 1 + (i % 3)]);
+    const female = i % 2 === 0;
+    const customer = bulk ? '' : `${(female ? FIRST_FEMALE : FIRST_MALE)[(i * 3) % 20]} ${SURNAMES[(i * 5) % 20]}${female ? 'a' : ''}`;
+    const cancelled = i % 9 === 8;
+    ORDERS.push([
+      branch, customer, items,
+      cancelled ? 'cancelled' : 'delivered',
+      80 + i * 15,
+      cancelled ? 0 : i % 5 === 3 ? 0.8 : 1,
+      cancelled ? { reason: 'Buyurtma bekor qilindi' } : bulk ? { extra: 'Choraklik partiya' } : {},
+    ]);
+  }
+})();
+
+async function seedHistory(adminId, roomIds) {
+  const now = new Date();
+  now.setHours(23, 59, 59, 999);
+  const used = new Set(STUDENTS.map((student) => student[0]));
+  let seq = 0;
+  const nextPerson = () => {
+    for (;;) {
+      const female = seq % 2 === 1;
+      const first = (female ? FIRST_FEMALE : FIRST_MALE)[(seq * 7 + Math.floor(seq / 20)) % 20];
+      const surname = SURNAMES[(seq * 3 + Math.floor(seq / 7)) % SURNAMES.length];
+      seq += 1;
+      const name = `${first} ${female ? `${surname}a` : surname}`;
+      if (used.has(name)) continue;
+      used.add(name);
+      return { name, surname, female };
+    }
+  };
+
+  const counts = { groups: 0, students: 0, payments: 0 };
+  for (const [ci, cohort] of COHORTS.entries()) {
+    const startDate = new Date(now.getFullYear(), now.getMonth() - cohort.start, 1 + ((ci * 5) % 20));
+    const endDate = new Date(startDate.getFullYear(), startDate.getMonth() + cohort.months - 1, startDate.getDate());
+    const label = `${MONTHS_UZ[startDate.getMonth()]}–${MONTHS_UZ[endDate.getMonth()]} ${endDate.getFullYear()}`;
+    const group = (await client.query(
+      `INSERT INTO groups (name, subject, level, capacity, room_id, is_active, created_at)
+       VALUES ($1, $2, $3, 12, $4, false, $5) RETURNING id`,
+      [`${cohort.subject} ${cohort.tag} · ${label} · demo`, cohort.subject, cohort.level, roomIds[cohort.room], startDate],
+    )).rows[0];
+    counts.groups += 1;
+
+    const fee = MONTHLY_FEE[cohort.subject] ?? 450_000;
+    for (let k = 0; k < cohort.size + cohort.drop; k += 1) {
+      const enrolled = k < cohort.size;
+      const person = nextPerson();
+      const createdAt = enrolled
+        ? new Date(startDate.getTime() - (1 + ((k * 2) % 8)) * 86_400_000 - k * 3 * 60_000)
+        : new Date(startDate.getTime() - (5 + (k % 10)) * 86_400_000);
+      const grade = 5 + ((ci * 3 + k * 2) % 7);
+      const score = cohort.level === 1 ? 9 + ((ci * 5 + k * 3) % 10) : cohort.level === 2 ? 19 + ((ci * 5 + k * 3) % 8) : 27 + ((ci * 5 + k * 3) % 4);
+      const n = 100 + counts.students;
+      const student = (await client.query(
+        `INSERT INTO student_intakes
+          (full_name, phone1, phone2, birth_date, district, mahalla, street, house_no, school, grade,
+           father_name, father_job, father_phone, mother_name, mother_job, mother_phone,
+           subjects, medium, goal, source, consent, test_results, status, registered_by, exam_status, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,true,$21::jsonb,$22,$23,'completed',$24)
+         RETURNING id`,
+        [
+          person.name, phone('90', n), phone('91', n),
+          `${now.getFullYear() - (grade + 6)}-${String((n % 12) + 1).padStart(2, '0')}-${String((n % 27) + 1).padStart(2, '0')}`,
+          DISTRICTS[n % DISTRICTS.length], MAHALLAS[n % MAHALLAS.length], STREETS[n % STREETS.length], String((n % 40) + 1),
+          SCHOOLS[n % SCHOOLS.length], `${grade}-sinf`,
+          `${FATHERS[n % FATHERS.length]} ${person.surname}`, JOBS[n % JOBS.length], phone('93', n),
+          `${MOTHERS[n % MOTHERS.length]} ${person.surname}a`, JOBS[(n + 3) % JOBS.length], phone('94', n),
+          [cohort.subject], n % 9 === 0 ? 'Rus' : 'O‘zbek', GOALS[n % GOALS.length], SOURCES[n % SOURCES.length],
+          JSON.stringify([{ subject: cohort.subject, score, total: 30, reached_level: cohort.level, completed_at: new Date(createdAt.getTime() + 3_600_000).toISOString() }]),
+          enrolled ? 'grouped' : 'tested', adminId, createdAt,
+        ],
+      )).rows[0];
+      counts.students += 1;
+      if (!enrolled) continue;
+
+      await client.query(`INSERT INTO group_members (group_id, student_id, joined_at) VALUES ($1, $2, $3)`, [group.id, student.id, startDate]);
+      // Ba'zi o'quvchilar guruhni muddatidan oldin tark etgan (kamroq oy to'lagan).
+      const paidMonths = k % 5 === 4 ? 2 + (k % 2) : cohort.months;
+      for (let m = 0; m < paidMonths; m += 1) {
+        const paidAt = m === 0 ? new Date(startDate) : new Date(startDate.getFullYear(), startDate.getMonth() + m, 1 + ((k * 5 + m * 3) % 24));
+        if (paidAt > now) continue;
+        const split = (k + m) % 5 === 0;
+        for (const [part, amount] of (split ? [fee / 2, fee / 2] : [fee]).entries()) {
+          const date = new Date(paidAt.getTime() + part * 10 * 86_400_000);
+          if (date > now) continue;
+          await client.query(
+            `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [student.id, group.id, amount, METHODS[(ci + k + m + part) % METHODS.length], localIso(date), `Demo: ${cohort.subject} oylik to‘lovi${split ? ` (${part + 1}/2)` : ''}`, adminId],
+          );
+          counts.payments += 1;
+        }
+      }
+    }
+  }
+  return counts;
+}
+
+/** Saytdan kelgan arizalar: o'tgan yil davomida, holatlari yoshiga qarab (eskilari hal qilingan). */
+async function seedApplications() {
+  const courses = (await client.query(`SELECT id FROM courses WHERE is_active = true ORDER BY id`)).rows;
+  if (!courses.length) return 0;
+  const MESSAGES = ['Kurs haqida batafsil ma‘lumot kerak.', 'Dars vaqtlari qanday?', 'Sinov darsi bormi?', 'Farzandim uchun qiziqyapman.', null, null, null];
+  const total = 48;
+  for (let i = 0; i < total; i += 1) {
+    const ago = Math.floor(rand(i, 3) ** 1.4 * 360) + (i < 5 ? 0 : 1); // yaqin oylarda ko'proq
+    const r = rand(i, 11);
+    const status = ago < 10
+      ? (r < 0.6 ? 'new' : 'contacted')
+      : ago < 45
+        ? (r < 0.25 ? 'new' : r < 0.6 ? 'contacted' : r < 0.85 ? 'accepted' : 'rejected')
+        : (r < 0.55 ? 'accepted' : r < 0.8 ? 'rejected' : 'contacted');
+    const female = i % 2 === 0;
+    const name = `${(female ? FIRST_FEMALE : FIRST_MALE)[(i * 7) % 20]} ${SURNAMES[(i * 11) % 20]}${female ? 'a' : ''}`;
+    const message = MESSAGES[i % MESSAGES.length];
+    await client.query(
+      `INSERT INTO applications (course_id, full_name, phone, type, status, message, created_at)
+       VALUES ($1, $2, $3, 'course', $4, $5, $6)`,
+      [courses[Math.floor(rand(i, 7) * courses.length)].id, name, phone('90', 700 + i), status, message ? `Demo: ${message}` : null, daysAgo(ago, (i * 37) % 600)],
+    );
+  }
+  return total;
+}
+
+
 const levelOf = (score) => (score <= 18 ? 1 : score <= 26 ? 2 : 3);
 const phone = (prefix, n) => `+998 ${prefix} 000 ${String(Math.floor(n / 100) % 100).padStart(2, '0')} ${String(n % 100).padStart(2, '0')}`;
 const daysAgo = (days, minutes = 0) => new Date(Date.now() - days * 86_400_000 - minutes * 60_000);
@@ -392,6 +545,8 @@ async function clean() {
   // O'qituvchi moduli: guruhni o'chirish o'quvchilar, dars rejalari va jurnalni ham o'chiradi.
   const schoolGroups = await client.query(`DELETE FROM school_groups WHERE name LIKE $1`, [DEMO_GROUP]);
   const teachers = await client.query(`DELETE FROM users WHERE role = 'teacher' AND email LIKE $1`, [DEMO_EMAIL]);
+
+  const applications = await client.query(`DELETE FROM applications WHERE phone LIKE $1`, [DEMO_PHONE]);
 
   const bookPayments = await client.query(
     `DELETE FROM book_payments
@@ -420,6 +575,7 @@ async function clean() {
     bookPayments: bookPayments.rowCount,
     schoolGroups: schoolGroups.rowCount,
     teachers: teachers.rowCount,
+    applications: applications.rowCount,
   };
 }
 
@@ -589,7 +745,7 @@ async function seed() {
     await addPayment(member, [200_000, 300_000, 350_000][i], date, METHODS[i % METHODS.length], 'Demo: oldindan to‘lov (avans)');
   }
 
-  // Xarajatlar: oxirgi 6 oy. Doimiy (ijara, maosh, kommunal) har oy, qolganlari vaqti-vaqti bilan.
+  // Xarajatlar: oxirgi 12 oy. Doimiy (ijara, maosh, kommunal) har oy, qolganlari vaqti-vaqti bilan.
   const FIXED_EXPENSES = [
     ['Ijara', 1_500_000, 3],
     ['Maosh', 2_000_000, 10],
@@ -603,6 +759,13 @@ async function seed() {
     ['Jihoz', 1_300_000, 5, 6],
     ['Boshqa', 150_000, 0, 2],
     ['Boshqa', 220_000, 4, 18],
+    ['Boshqa', 180_000, 6, 11],
+    ['Reklama', 500_000, 7, 9],
+    ['Jihoz', 1_100_000, 8, 5],
+    ['Boshqa', 260_000, 9, 7],
+    ['Reklama', 450_000, 10, 14],
+    ['Jihoz', 800_000, 11, 20],
+    ['Boshqa', 140_000, 11, 3],
   ];
   let expenseCount = 0;
   const addExpense = async (category, amount, back, day) => {
@@ -614,8 +777,13 @@ async function seed() {
     );
     expenseCount += 1;
   };
-  for (let back = 0; back < 6; back += 1) {
-    for (const [category, amount, day] of FIXED_EXPENSES) await addExpense(category, amount, back, day);
+  for (let back = 0; back < 12; back += 1) {
+    // Maosh faol guruhlar soniga bog'liq (arxiv guruhlar o'z davrida, joriy guruhlar oxirgi 6 oyda faol).
+    const activeCohorts = COHORTS.filter((c) => back <= c.start && back > c.start - c.months).length;
+    const activeGroups = activeCohorts + (back <= 5 ? GROUPS.length : 0);
+    for (const [category, amount, day] of FIXED_EXPENSES) {
+      await addExpense(category, category === 'Maosh' ? 400_000 + 600_000 * activeGroups : amount, back, day);
+    }
   }
   for (const [category, amount, back, day] of EXTRA_EXPENSES) await addExpense(category, amount, back, day);
 
@@ -704,9 +872,13 @@ async function seed() {
     bookPaymentCount += 1;
   }
 
+  const history = await seedHistory(adminId, roomIds);
+  const applications = await seedApplications();
   const school = await seedSchool(adminId);
 
   return {
+    history,
+    applications,
     school,
     students: STUDENTS.length,
     groups: GROUPS.length,
