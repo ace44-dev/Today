@@ -35,6 +35,7 @@ const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   typography: ['accepted', 'printing', 'ready', 'delivered'],
   examiner: [],
   teacher: [],
+  publisher: [],
 };
 
 const ORDER_SELECT = `

@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ExamQuestionSnapshot1796900000000 implements MigrationInterface {
-  name = 'ExamQuestionSnapshot1796900000000';
+export class ExamQuestionSnapshot1797000000000 implements MigrationInterface {
+  name = 'ExamQuestionSnapshot1797000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Planshetga biriktirilganda tuzilgan 30 savol (to'g'ri javoblar bilan).

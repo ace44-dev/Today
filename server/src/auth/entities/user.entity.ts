@@ -12,6 +12,7 @@ export type UserRole =
   | 'examiner'
   | 'typography'
   | 'teacher'
+  | 'publisher'
   | 'student';
 
 @Entity('users')

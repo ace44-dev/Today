@@ -1,8 +1,8 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 import { EXAM_QUESTION_SEED } from '../seed/exam-questions.seed.js';
 
-export class AcademicFinanceSettings1796800000000 implements MigrationInterface {
-  name = 'AcademicFinanceSettings1796800000000';
+export class AcademicFinanceSettings1796900000000 implements MigrationInterface {
+  name = 'AcademicFinanceSettings1796900000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Test savollari banki

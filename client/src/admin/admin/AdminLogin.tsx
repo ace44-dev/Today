@@ -37,7 +37,7 @@ export default function AdminLogin() {
         || Boolean(from && (from === '/publisher' || from.startsWith('/publisher/')));
       const target: ModuleSubdomain = account.user.role === 'teacher'
         ? 'teacher'
-        : publisherRequested ? 'publisher' : 'admin';
+        : account.user.role === 'publisher' || publisherRequested ? 'publisher' : 'admin';
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
       const destination = from ?? (target === 'admin' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);
@@ -71,7 +71,7 @@ export default function AdminLogin() {
               </span>
               <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#66834e]">Xush kelibsiz</p>
               <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.04em] text-[#14271b]">Hisobingizga kiring</h2>
-              <p className="mt-2 text-sm leading-6 text-[#778278]">Xodim yoki o‘qituvchi hisobingiz bilan kiring.</p>
+              <p className="mt-2 text-sm leading-6 text-[#778278]">Xodim, o‘qituvchi yoki nashriyot hisobingiz bilan kiring.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">

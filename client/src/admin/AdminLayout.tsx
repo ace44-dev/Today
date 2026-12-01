@@ -30,6 +30,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   examiner: "Examiner",
   typography: "Tipografiya",
   teacher: "O‘qituvchi",
+  publisher: "Nashriyot",
 };
 
 interface NavItem {

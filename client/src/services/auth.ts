@@ -3,10 +3,10 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 export type StaffRole = 'admin' | 'manager' | 'examiner' | 'typography';
-export type AppRole = StaffRole | 'teacher';
+export type AppRole = StaffRole | 'teacher' | 'publisher';
 
 const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'typography'];
-const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher', 'publisher'];
 
 export interface AdminUser {
   id: number;
@@ -117,6 +117,10 @@ export function isTeacherLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'teacher');
 }
 
+export function isPublisherLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'publisher');
+}
+
 export function getUserRole(): AppRole | null {
   return getAdminUser()?.role ?? null;
 }
@@ -126,6 +130,6 @@ export function homePathFor(role: AppRole): string {
   if (role === 'manager') return '/admin/students';
   if (role === 'examiner') return '/admin/exam';
   if (role === 'typography') return '/admin/book-orders';
-  if (role === 'teacher') return '/';
+  if (role === 'teacher' || role === 'publisher') return '/';
   return '/admin';
 }

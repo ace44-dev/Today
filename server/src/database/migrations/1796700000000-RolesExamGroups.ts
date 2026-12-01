@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class RolesExamGroups1796600000000 implements MigrationInterface {
-  name = 'RolesExamGroups1796600000000';
+export class RolesExamGroups1796700000000 implements MigrationInterface {
+  name = 'RolesExamGroups1796700000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Foydalanuvchi rollari: admin, manager, examiner, typography, student
@@ -11,7 +11,7 @@ export class RolesExamGroups1796600000000 implements MigrationInterface {
     await queryRunner.query(`ALTER TABLE "users" DROP CONSTRAINT IF EXISTS "CHK_users_role"`);
     await queryRunner.query(`
       ALTER TABLE "users" ADD CONSTRAINT "CHK_users_role"
-      CHECK ("role" IN ('admin', 'manager', 'examiner', 'typography', 'teacher', 'student'))
+      CHECK ("role" IN ('admin', 'manager', 'examiner', 'typography', 'teacher', 'publisher', 'student'))
     `);
     await queryRunner.query(`ALTER TABLE "users" ADD "is_active" boolean NOT NULL DEFAULT true`);
 
@@ -68,7 +68,7 @@ export class RolesExamGroups1796600000000 implements MigrationInterface {
     await queryRunner.query(`ALTER TABLE "users" DROP CONSTRAINT "CHK_users_role"`);
     await queryRunner.query(`
       ALTER TABLE "users" ADD CONSTRAINT "CHK_users_role"
-      CHECK ("role" IN ('admin', 'student', 'teacher'))
+      CHECK ("role" IN ('admin', 'student', 'teacher', 'publisher'))
     `);
   }
 }
