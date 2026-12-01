@@ -6,7 +6,7 @@ export interface AdminUser {
   id: number;
   fullName: string;
   email: string;
-  role: 'admin' | 'teacher';
+  role: 'admin' | 'teacher' | 'publisher';
 }
 
 interface LoginResponse {
@@ -60,7 +60,7 @@ export async function loginAdmin(
     throw new Error('Server bo‘sh javob qaytardi. Backend sozlamalarini tekshiring.');
   }
 
-  if (!data.accessToken || !['admin', 'teacher'].includes(data.user?.role ?? '')) {
+  if (!data.accessToken || !['admin', 'teacher', 'publisher'].includes(data.user?.role ?? '')) {
     throw new Error('Bu hisob turi bilan tizimga kirib bo‘lmadi.');
   }
 
@@ -104,4 +104,8 @@ export function isAdminLoggedIn(): boolean {
 
 export function isTeacherLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'teacher');
+}
+
+export function isPublisherLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'publisher');
 }

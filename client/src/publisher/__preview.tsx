@@ -17,11 +17,12 @@ import PublisherShell from './components/PublisherShell'
  * o'chiriladi.
  */
 const container = document.getElementById('root')
+const previewPath = new URLSearchParams(window.location.search).get('route') ?? '/'
 
 if (container) {
 	createRoot(container).render(
 		<StrictMode>
-			<MemoryRouter initialEntries={['/']}>
+			<MemoryRouter initialEntries={[previewPath]}>
 				<Routes>
 					<Route path="/" element={<PublisherShell preview />}>
 						<Route index element={<DashboardPage />} />

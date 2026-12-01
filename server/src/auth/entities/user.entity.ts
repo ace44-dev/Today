@@ -6,7 +6,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-export type UserRole = 'admin' | 'student' | 'teacher';
+export type UserRole = 'admin' | 'student' | 'teacher' | 'publisher';
 
 @Entity('users')
 export class User {

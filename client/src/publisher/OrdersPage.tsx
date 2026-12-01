@@ -5,13 +5,11 @@ import OrdersToolbar from './components/OrdersToolbar'
 import StageFilter from './components/StageFilter'
 import StatusToast from './components/StatusToast'
 import { useOrders } from './useOrders'
-import type { Order } from './types'
 import './publisher.css'
 
 export default function OrdersPage() {
 	const {
 		orders,
-		allOrders,
 		counts,
 		totals,
 		statusFilter,
@@ -30,16 +28,7 @@ export default function OrdersPage() {
 	} = useOrders()
 
 	return (
-		<div className="flex flex-col gap-5">
-			<div className="flex flex-wrap items-baseline justify-between gap-2">
-				<h1 className="text-[20px] font-semibold tracking-tight text-ink">
-					Buyurtmalar
-				</h1>
-				<p className="text-[12px] text-ink/45 tabular-nums">
-					{counts.all} ta buyurtma · {formatBranchCountLine(allOrders)}
-				</p>
-			</div>
-
+		<div className="pub-view">
 			<OrdersSummary
 				newCount={counts.new}
 				copies={totals.copies}
@@ -86,9 +75,4 @@ export default function OrdersPage() {
 			)}
 		</div>
 	)
-}
-
-function formatBranchCountLine(orders: Order[]): string {
-	const branches = new Set(orders.map(order => order.branch))
-	return `${branches.size} filial`
 }

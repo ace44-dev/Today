@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, CircleDollarSign, Plus, ReceiptText, X } from 'lucide-react'
 
 import { usePublisherData } from './PublisherDataContext'
-import { formatSum, orderTotal } from './orderStatus'
+import { formatCalendarDate, formatSum, orderTotal } from './orderStatus'
 
 type PaymentDraft = { branch: string; date: string; amount: string; note: string }
 
@@ -38,12 +38,94 @@ export default function AccountsPage() {
 		setDraft(null)
 	}
 
-	return <div className="pub-accounts-page">
-		<header className="pub-page-heading"><div><div className="pub-eyebrow"><span /> FILIALLAR BILAN HISOB-KITOB</div><h1>Hisob <em>daftari.</em></h1><p>Buyurtma qiymati, kelib tushgan to‘lov va qolgan qarz.</p></div><button type="button" className="pub-primary-button" onClick={() => startPayment()}><Plus size={16} /> To‘lov kiritish</button></header>
-		<div className="pub-ledger-note"><span><CircleDollarSign size={16} /></span><p><strong>Qo‘lda hisob-kitob</strong> · Avtomatik to‘lov tizimi ulanmagan. Har bir to‘lovni kiritganingizda filial qoldig‘i qayta hisoblanadi.</p><span className="pub-demo-tag"><i /> Namuna</span></div>
-		<section className="pub-ledger-summary"><article><span className="pub-kpi-icon"><ReceiptText size={18} /></span><small>JAMI BUYURTMA QIYMATI</small><strong>{formatSum(billedTotal)} <i>so‘m</i></strong><span>{orders.length} ta buyurtma</span></article><article><span className="pub-kpi-icon blue"><Banknote size={18} /></span><small>QABUL QILINGAN TO‘LOV</small><strong>{formatSum(paidTotal)} <i>so‘m</i></strong><span>Barcha filiallar bo‘yicha</span></article><article className="due-card"><span className="pub-kpi-icon rust"><ArrowDownRight size={18} /></span><small>QOLGAN QARZ</small><strong>{formatSum(dueTotal)} <i>so‘m</i></strong><span>{accounts.filter(account => account.due > 0).length} ta filialda to‘lov kutilmoqda</span></article></section>
-		<section className="pub-panel pub-ledger-panel"><div className="pub-panel-heading"><div><span className="pub-panel-kicker">FILIAL HISOBI</span><h2>Filiallar kesimida</h2><p>Har bir satrda barcha buyurtmalar va kiritilgan to‘lovlar jamlanadi.</p></div><span className="pub-period-chip">{accounts.length} ta filial</span></div><div className="pub-ledger-table-wrap"><table className="pub-ledger-table"><thead><tr><th>FILIAL</th><th>BUYURTMA</th><th>JAMI HISOB</th><th>TO‘LANGAN</th><th>QOLDIQ</th><th></th></tr></thead><tbody>{accounts.map(account => <tr key={account.branch}><td><span className="pub-branch-avatar">{account.branch.slice(0, 1)}</span><strong>{account.branch}<small>Today filiali</small></strong></td><td>{account.orderCount} ta</td><td>{formatSum(account.billed)} so‘m</td><td>{formatSum(account.paid)} so‘m</td><td><span className={`pub-due-value${account.due === 0 ? ' settled' : ''}`}>{account.due ? `${formatSum(account.due)} so‘m` : account.credit ? `${formatSum(account.credit)} so‘m avans` : 'Yopilgan'}</span></td><td><button type="button" className="pub-table-action" onClick={() => startPayment(account.branch)}>{account.due ? 'To‘lov kiritish' : 'Yozuv qo‘shish'} <ArrowUpRight size={13} /></button></td></tr>)}</tbody><tfoot><tr><td>Jami</td><td>{orders.length} ta</td><td>{formatSum(billedTotal)} so‘m</td><td>{formatSum(paidTotal)} so‘m</td><td>{formatSum(dueTotal)} so‘m</td><td /></tr></tfoot></table></div></section>
-		<section className="pub-panel pub-payments-panel"><div className="pub-panel-heading"><div><span className="pub-panel-kicker">TO‘LOV TARIXI</span><h2>Oxirgi yozuvlar</h2><p>Qo‘lda kiritilgan tushumlar</p></div></div><div className="pub-payment-list">{payments.slice(0, 8).map(payment => <article key={payment.id}><span className="pub-payment-icon"><Banknote size={16} /></span><span><strong>{payment.branch} filiali</strong><small><CalendarDays size={12} /> {new Date(`${payment.date}T12:00:00`).toLocaleDateString('uz-UZ', { day: 'numeric', month: 'long', year: 'numeric' })} · {payment.note}</small></span><b>+{formatSum(payment.amount)} <i>so‘m</i></b></article>)}{payments.length === 0 && <div className="pub-empty">Hali to‘lov yozuvi yo‘q.</div>}</div></section>
-		{draft && <div className="pub-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDraft(null) }}><section className="pub-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title"><header><div><span className="pub-panel-kicker">QO‘LDA KIRITISH</span><h2 id="payment-modal-title">Yangi to‘lov</h2></div><button type="button" className="pub-icon-button" onClick={() => setDraft(null)} aria-label="Yopish"><X size={18} /></button></header><form onSubmit={submitPayment}><label>Filial<select required value={draft.branch} onChange={event => setDraft({ ...draft, branch: event.target.value })}>{branches.map(branch => <option key={branch}>{branch}</option>)}</select></label><div className="pub-form-row"><label>Sana<input required type="date" value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label><label>Summa (so‘m)<input required min="1" type="number" value={draft.amount} onChange={event => { setDraft({ ...draft, amount: event.target.value }); setError('') }} placeholder="250000" /></label></div><label>Izoh <span className="pub-optional-label">(ixtiyoriy)</span><textarea value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} maxLength={160} placeholder="Masalan, noyabr hisob-kitobi" /></label>{error && <p className="pub-form-error" role="alert">{error}</p>}<footer><button type="button" className="pub-secondary-button" onClick={() => setDraft(null)}>Bekor qilish</button><button type="submit" className="pub-primary-button"><Plus size={15} /> To‘lovni saqlash</button></footer></form></section></div>}
+	return <div className="pub-view">
+		<header className="pub-masthead is-compact">
+			<div className="pub-masthead-actions">
+				<button type="button" className="pub-btn" onClick={() => startPayment()}><Plus size={15} /> To‘lov kiritish</button>
+			</div>
+		</header>
+
+		<div className="pub-notice">
+			<CircleDollarSign size={16} />
+			<p><strong>Qo‘lda hisob-kitob</strong> · Avtomatik to‘lov tizimi ulanmagan. Har bir to‘lovni kiritganingizda filial qoldig‘i qayta hisoblanadi.</p>
+			<span className="pub-demo"><i /> Namuna</span>
+		</div>
+
+		<section className="pub-ledger-stats" aria-label="Hisob-kitob ko‘rsatkichlari">
+			<article className="pub-ledger-stat"><i><ReceiptText size={15} /></i><small>JAMI BUYURTMA QIYMATI</small><strong>{formatSum(billedTotal)} <i>so‘m</i></strong><span>{orders.length} ta buyurtma</span></article>
+			<article className="pub-ledger-stat"><i><Banknote size={15} /></i><small>QABUL QILINGAN TO‘LOV</small><strong>{formatSum(paidTotal)} <i>so‘m</i></strong><span>Barcha filiallar bo‘yicha</span></article>
+			<article className="pub-ledger-stat is-due"><i><ArrowDownRight size={15} /></i><small>QOLGAN QARZ</small><strong>{formatSum(dueTotal)} <i>so‘m</i></strong><span>{accounts.filter(account => account.due > 0).length} ta filialda to‘lov kutilmoqda</span></article>
+		</section>
+
+		<section className="pub-card">
+			<header className="pub-card-head">
+				<div><span className="pub-card-kicker">FILIAL HISOBI</span><h2 className="pub-card-title">Filiallar kesimida</h2><p className="pub-card-sub">Har bir satrda barcha buyurtmalar va kiritilgan to‘lovlar jamlanadi.</p></div>
+				<span className="pub-chip">{accounts.length} TA FILIAL</span>
+			</header>
+			<div className="pub-table-wrap pub-ledger-desktop">
+				<table className="pub-ledger-table">
+					<thead><tr><th>FILIAL</th><th>BUYURTMA</th><th>JAMI HISOB</th><th>TO‘LANGAN</th><th>QOLDIQ</th><th></th></tr></thead>
+					<tbody>{accounts.map(account => <tr key={account.branch}>
+						<td><span className="pub-branch"><i>{account.branch.slice(0, 1)}</i><strong>{account.branch}<small>Today filiali</small></strong></span></td>
+						<td>{account.orderCount} ta</td>
+						<td>{formatSum(account.billed)} so‘m</td>
+						<td>{formatSum(account.paid)} so‘m</td>
+						<td><span className={`pub-due${account.due === 0 ? ' is-settled' : ''}`}>{account.due ? `${formatSum(account.due)} so‘m` : account.credit ? `${formatSum(account.credit)} so‘m avans` : 'Yopilgan'}</span></td>
+						<td><button type="button" className="pub-table-action" onClick={() => startPayment(account.branch)}>{account.due ? 'To‘lov kiritish' : 'Yozuv qo‘shish'} <ArrowUpRight size={13} /></button></td>
+					</tr>)}</tbody>
+					<tfoot><tr><td>Jami</td><td>{orders.length} ta</td><td>{formatSum(billedTotal)} so‘m</td><td>{formatSum(paidTotal)} so‘m</td><td>{formatSum(dueTotal)} so‘m</td><td /></tr></tfoot>
+				</table>
+			</div>
+			<div className="pub-ledger-cards">
+				{accounts.map(account => <article className="pub-ledger-card" key={account.branch}>
+					<header>
+						<span className="pub-branch"><i>{account.branch.slice(0, 1)}</i><strong>{account.branch}<small>Today filiali</small></strong></span>
+						<span className="pub-ledger-due"><small>Qoldiq</small><b className={`pub-due${account.due === 0 ? ' is-settled' : ''}`}>{account.due ? `${formatSum(account.due)} so‘m` : account.credit ? `${formatSum(account.credit)} so‘m avans` : 'Yopilgan'}</b></span>
+					</header>
+					<dl>
+						<div><dt>Buyurtma</dt><dd>{account.orderCount} ta</dd></div>
+						<div><dt>Jami hisob</dt><dd>{formatSum(account.billed)} so‘m</dd></div>
+						<div><dt>To‘langan</dt><dd>{formatSum(account.paid)} so‘m</dd></div>
+					</dl>
+					<button type="button" className="pub-table-action" onClick={() => startPayment(account.branch)}>{account.due ? 'To‘lov kiritish' : 'Yozuv qo‘shish'} <ArrowUpRight size={13} /></button>
+				</article>)}
+			</div>
+		</section>
+
+		<section className="pub-card">
+			<header className="pub-card-head">
+				<div><span className="pub-card-kicker">TO‘LOV TARIXI</span><h2 className="pub-card-title">Oxirgi yozuvlar</h2><p className="pub-card-sub">Qo‘lda kiritilgan tushumlar</p></div>
+			</header>
+			<div className="pub-payments">
+				{payments.slice(0, 8).map(payment => <article className="pub-payment" key={payment.id}>
+					<i><Banknote size={15} /></i>
+					<span className="pub-payment-copy"><strong>{payment.branch} filiali</strong><small><CalendarDays size={12} /> {formatCalendarDate(new Date(`${payment.date}T12:00:00`))} · {payment.note}</small></span>
+					<b>+{formatSum(payment.amount)} <small>so‘m</small></b>
+				</article>)}
+				{payments.length === 0 && <div className="pub-empty">Hali to‘lov yozuvi yo‘q.</div>}
+			</div>
+		</section>
+
+		{draft && <div className="pub-modal-layer" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDraft(null) }}>
+			<section className="pub-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
+				<header className="pub-modal-head">
+					<div><span className="pub-card-kicker">QO‘LDA KIRITISH</span><h2 id="payment-modal-title" className="pub-modal-title">Yangi to‘lov</h2></div>
+					<button type="button" className="pub-icon-btn" onClick={() => setDraft(null)} aria-label="Yopish"><X size={16} /></button>
+				</header>
+				<form onSubmit={submitPayment}>
+					<label className="pub-field"><span className="pub-field-label">Filial</span><select required value={draft.branch} onChange={event => setDraft({ ...draft, branch: event.target.value })}>{branches.map(branch => <option key={branch}>{branch}</option>)}</select></label>
+					<div className="pub-field-row">
+						<label className="pub-field"><span className="pub-field-label">Sana</span><input required type="date" value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label>
+						<label className="pub-field"><span className="pub-field-label">Summa (so‘m)</span><input required min="1" type="number" value={draft.amount} onChange={event => { setDraft({ ...draft, amount: event.target.value }); setError('') }} placeholder="250000" /></label>
+					</div>
+					<label className="pub-field"><span className="pub-field-label">Izoh <span className="pub-optional">(ixtiyoriy)</span></span><textarea value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} maxLength={160} placeholder="Masalan, noyabr hisob-kitobi" /></label>
+					{error && <p className="pub-form-error" role="alert">{error}</p>}
+					<footer className="pub-modal-foot">
+						<button type="button" className="pub-btn is-ghost" onClick={() => setDraft(null)}>Bekor qilish</button>
+						<button type="submit" className="pub-btn"><Plus size={15} /> To‘lovni saqlash</button>
+					</footer>
+				</form>
+			</section>
+		</div>}
 	</div>
 }

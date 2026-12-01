@@ -27,7 +27,7 @@ export class AuthService {
       where: { email },
     });
 
-    if (!user || !['admin', 'teacher'].includes(user.role)) {
+    if (!user || !['admin', 'teacher', 'publisher'].includes(user.role)) {
       throw new UnauthorizedException(
         'Email yoki parol noto‘g‘ri.',
       );

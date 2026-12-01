@@ -28,7 +28,7 @@ export class AuthController {
   @RateLimit(8, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Admin tizimga kirishi',
+    summary: 'Admin yoki modul xodimi tizimga kirishi',
   })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);

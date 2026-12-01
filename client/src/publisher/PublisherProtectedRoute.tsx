@@ -1,18 +1,17 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
-import { isAdminLoggedIn } from '../services/auth'
+import { isPublisherLoggedIn } from '../services/auth'
 
 /**
  * Nashriyot modulining himoyasi — boshqa modullar kabi umumiy sessiyaga
  * tayanadi (`/login` asosiy domenda, `SharedLoginEntry` orqali).
  *
- * Hozircha `admin`/`teacher` sessiyasi qabul qilinadi. `publisher` roli
- * DB'ga qo'shilgach shu yerda `isPublisherLoggedIn()` ishlatiladi.
+ * Nashriyot paneliga faqat nashriyot roli bilan kiriladi.
  */
 export default function PublisherProtectedRoute() {
 	const location = useLocation()
 
-	if (!isAdminLoggedIn()) {
+	if (!isPublisherLoggedIn()) {
 		return <Navigate to="/login" replace state={{ from: location }} />
 	}
 

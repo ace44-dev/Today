@@ -16,33 +16,23 @@ export default function OrderStatusMark({ status }: OrderStatusMarkProps) {
 	const delivered = status === 'delivered'
 
 	return (
-		<span className="flex items-center gap-2">
-			<span className="flex items-end gap-[3px]" aria-hidden="true">
+		<span className={`pub-status${delivered ? ' is-delivered' : ''}`}>
+			<span className="pub-status-ticks" aria-hidden="true">
 				{ORDER_STAGES.map((stage, stagePosition) => (
-					<span
+					<i
 						key={stage}
-						className={[
-							'h-2.5 w-[3px] rounded-full',
+						className={
 							stagePosition <= index
-								? delivered
-									? 'bg-moss'
-									: 'bg-forest'
-								: 'bg-line',
-						].join(' ')}
+								? stagePosition === index && !delivered
+									? 'is-current'
+									: 'is-filled'
+								: ''
+						}
 					/>
 				))}
 			</span>
-			<span
-				className={[
-					'text-[12.5px]',
-					delivered ? 'font-medium text-ink/50' : 'font-semibold text-ink/80',
-				].join(' ')}
-			>
-				{STATUS_LABEL[status]}
-			</span>
-			{delivered && (
-				<Check size={13} aria-hidden="true" className="shrink-0 text-moss" />
-			)}
+			<span>{STATUS_LABEL[status]}</span>
+			{delivered && <Check size={12} aria-hidden="true" />}
 		</span>
 	)
 }
