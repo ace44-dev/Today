@@ -435,7 +435,7 @@ async function seed() {
       state === 'waiting' ? daysAgo(0, n * 4)
       : state === 'partial' ? daysAgo(1 + (n % 3), n * 17)
       : state === 'tested' ? daysAgo(3 + (n % 6), n * 17)
-      : daysAgo(20 + ((n * 11) % 65), n * 17);
+      : daysAgo(40 + ((n * 17) % 125), n * 17);
 
     const testResults = subjects
       .filter((subject) => scores[subject] !== undefined)
@@ -502,52 +502,82 @@ async function seed() {
     }
   }
 
-  // O'quvchi to'lovlari: guruhdagilar har 30 kunda oylik to'lov; bitta test topshirgan o'quvchi avans to'lagan
+  // O'quvchi to'lovlari: guruhdagilar har kalendar oyida to'laydi (qo'shilgan oydan boshlab).
+  // Ba'zilari ikki bo'lakda to'laydi, ba'zi oylar o'tkazib yuboriladi (qarz). Barcha sanalar bugundan oshmaydi.
+  const now = new Date();
+  now.setHours(23, 59, 59, 999);
   let studentPayments = 0;
-  for (const [index, member] of enrolled.entries()) {
-    const fee = MONTHLY_FEE[member.subject] ?? 450_000;
-    for (let month = 0; ; month += 1) {
-      const paidAt = new Date(member.createdAt.getTime() + month * 30 * 86_400_000);
-      if (paidAt.getTime() > Date.now()) break;
-      await client.query(
-        `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [member.id, member.groupId, fee, METHODS[(index + month) % METHODS.length], iso(paidAt), `Demo: ${member.subject} oylik to‘lovi`, adminId],
-      );
-      studentPayments += 1;
-    }
-  }
-  if (tested[0]) {
+  const addPayment = async (member, amount, date, method, note, groupId = null) => {
     await client.query(
-      `INSERT INTO payments (student_id, amount, method, paid_at, note, created_by)
-       VALUES ($1, 200000, 'cash', $2, 'Demo: oldindan to‘lov (avans)', $3)`,
-      [tested[0].id, iso(daysAgo(1)), adminId],
+      `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [member.id, groupId, amount, method, localIso(date), note, adminId],
     );
     studentPayments += 1;
-  }
-
-  // Xarajatlar: oxirgi 3 oy
-  const EXPENSES = [
-    ['Ijara', 1_500_000, 3, [0, 1, 2]],
-    ['Maosh', 1_800_000, 10, [0, 1, 2]],
-    ['Kommunal', 320_000, 15, [0, 1, 2]],
-    ['Reklama', 400_000, 20, [1, 2]],
-    ['Jihoz', 600_000, 12, [1]],
-    ['Boshqa', 150_000, 2, [0]],
-  ];
-  let expenseCount = 0;
-  const today = new Date();
-  for (const [category, amount, day, months] of EXPENSES) {
-    for (const back of months) {
-      const spent = new Date(today.getFullYear(), today.getMonth() - back, day);
-      if (spent.getTime() > Date.now()) continue;
-      await client.query(
-        `INSERT INTO expenses (category, amount, spent_at, note, created_by) VALUES ($1, $2, $3, $4, $5)`,
-        [category, amount, iso(spent), `Demo xarajat: ${category.toLowerCase()}`, adminId],
-      );
-      expenseCount += 1;
+  };
+  for (const [index, member] of enrolled.entries()) {
+    const fee = MONTHLY_FEE[member.subject] ?? 450_000;
+    const joined = member.createdAt;
+    const monthsSince = (now.getFullYear() - joined.getFullYear()) * 12 + now.getMonth() - joined.getMonth();
+    for (let month = 0; month <= monthsSince; month += 1) {
+      if (month > 0 && (index * 7 + month) % 11 === 0) continue; // qarzdor oy
+      const monthStart = new Date(joined.getFullYear(), joined.getMonth() + month, 1);
+      const isCurrent = monthStart.getFullYear() === now.getFullYear() && monthStart.getMonth() === now.getMonth();
+      const day = Math.min(1 + ((index * 5 + month * 3) % 24), isCurrent ? now.getDate() : 28);
+      // Birinchi to'lov — ro'yxatdan o'tgan kuni; keyingilari oyning boshqa kunlarida.
+      const paidAt = month === 0 ? new Date(joined) : new Date(monthStart.getFullYear(), monthStart.getMonth(), day);
+      if (paidAt > now) continue;
+      const split = (index + month) % 5 === 0;
+      const parts = split ? [fee / 2, fee / 2] : [fee];
+      for (const [partIndex, amount] of parts.entries()) {
+        const date = new Date(paidAt.getTime() + partIndex * 10 * 86_400_000);
+        if (date > now) continue;
+        await addPayment(
+          member,
+          amount,
+          date,
+          METHODS[(index + month + partIndex) % METHODS.length],
+          `Demo: ${member.subject} oylik to‘lovi${split ? ` (${partIndex + 1}/2)` : ''}`,
+          member.groupId,
+        );
+      }
     }
   }
+  // Test topshirgan, hali guruhga biriktirilmagan ba'zi o'quvchilar oldindan (avans) to'lagan
+  for (const [i, member] of tested.slice(0, 3).entries()) {
+    const date = new Date(Math.min(Date.now(), member.createdAt.getTime() + 86_400_000));
+    await addPayment(member, [200_000, 300_000, 350_000][i], date, METHODS[i % METHODS.length], 'Demo: oldindan to‘lov (avans)');
+  }
+
+  // Xarajatlar: oxirgi 6 oy. Doimiy (ijara, maosh, kommunal) har oy, qolganlari vaqti-vaqti bilan.
+  const FIXED_EXPENSES = [
+    ['Ijara', 1_500_000, 3],
+    ['Maosh', 2_000_000, 10],
+    ['Kommunal', 320_000, 15],
+  ];
+  const EXTRA_EXPENSES = [
+    // [turi, summa, necha oy oldin, oy kuni]
+    ['Reklama', 400_000, 1, 20],
+    ['Reklama', 650_000, 3, 8],
+    ['Jihoz', 900_000, 2, 12],
+    ['Jihoz', 1_300_000, 5, 6],
+    ['Boshqa', 150_000, 0, 2],
+    ['Boshqa', 220_000, 4, 18],
+  ];
+  let expenseCount = 0;
+  const addExpense = async (category, amount, back, day) => {
+    const spent = new Date(now.getFullYear(), now.getMonth() - back, day);
+    if (spent > now) return;
+    await client.query(
+      `INSERT INTO expenses (category, amount, spent_at, note, created_by) VALUES ($1, $2, $3, $4, $5)`,
+      [category, amount, localIso(spent), `Demo xarajat: ${category.toLowerCase()}`, adminId],
+    );
+    expenseCount += 1;
+  };
+  for (let back = 0; back < 6; back += 1) {
+    for (const [category, amount, day] of FIXED_EXPENSES) await addExpense(category, amount, back, day);
+  }
+  for (const [category, amount, back, day] of EXTRA_EXPENSES) await addExpense(category, amount, back, day);
 
   // Kitoblar katalogi
   const bookIds = {};
