@@ -15,6 +15,7 @@ const ORDER_STATUS: Record<string, string> = {
   accepted: "Qabul qilindi",
   printing: "Bosilmoqda",
   ready: "Tayyor",
+  delivering: "Yetkazilmoqda",
   delivered: "Yetkazildi",
   cancelled: "Bekor qilindi",
 };
