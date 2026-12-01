@@ -1,12 +1,12 @@
 import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './sharedAuthCookie';
 
-const API_URL = '/api';
+const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 export interface AdminUser {
   id: number;
   fullName: string;
   email: string;
-  role: 'admin';
+  role: 'admin' | 'teacher';
 }
 
 interface LoginResponse {
@@ -46,24 +46,28 @@ export async function loginAdmin(
   }
 
   if (!response.ok) {
-    throw new Error(
+    const error = new Error(
       data.message ||
         (response.status >= 500
           ? 'Serverda xatolik. Backend va ma’lumotlar bazasini tekshiring.'
           : 'Login yoki parol noto‘g‘ri.'),
     );
+    Object.assign(error, { status: response.status });
+    throw error;
   }
 
   if (!responseText.trim()) {
     throw new Error('Server bo‘sh javob qaytardi. Backend sozlamalarini tekshiring.');
   }
 
-  if (!data.accessToken || data.user?.role !== 'admin') {
-    throw new Error('Admin avtorizatsiyasi muvaffaqiyatsiz.');
+  if (!data.accessToken || !['admin', 'teacher'].includes(data.user?.role ?? '')) {
+    throw new Error('Bu hisob turi bilan tizimga kirib bo‘lmadi.');
   }
 
   sessionStorage.setItem(TOKEN_KEY, data.accessToken);
   sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  sessionStorage.removeItem('today_qabul_token');
+  removeSharedCookie('today_qabul_token');
   writeSharedCookie(TOKEN_KEY, data.accessToken);
   writeSharedCookie(USER_KEY, JSON.stringify(data.user));
 
@@ -96,4 +100,8 @@ export function logoutAdmin(): void {
 
 export function isAdminLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'admin');
+}
+
+export function isTeacherLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'teacher');
 }

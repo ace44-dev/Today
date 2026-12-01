@@ -1,30 +1,100 @@
-export type ModuleSubdomain = 'admin' | 'qabul';
+export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher';
+
+const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher)\./i;
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+
+function isIpv4(hostname: string): boolean {
+  const match = hostname.match(IPV4);
+  return Boolean(match && match.slice(1).every((part) => Number(part) <= 255));
+}
+
+function baseHostname(hostname: string): string {
+  const host = hostname.trim().toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return '127.0.0.1.nip.io';
+  if (isIpv4(host)) return `${host}.nip.io`;
+  return host.replace(MODULE_PREFIX, '');
+}
+
+/** Shared login always lives on the base host; module hosts only host their panel. */
+export function sharedLoginHostname(hostname: string): string | null {
+  const base = baseHostname(hostname);
+  return base && base !== hostname.toLowerCase() ? base : null;
+}
 
 export function isModuleSubdomain(module: ModuleSubdomain): boolean {
   return window.location.hostname.toLowerCase().startsWith(`${module}.`);
 }
 
+function parseLocalRoute(path: string | undefined): URL {
+  if (!path || !path.startsWith('/') || path.startsWith('//')) return new URL('/', 'http://route.invalid');
+  return new URL(path, 'http://route.invalid');
+}
+
+function appendQueryAndHash(pathname: string, route: URL): string {
+  return `${pathname}${route.search}${route.hash}`;
+}
+
 export function modulePath(module: ModuleSubdomain, sourcePath?: string): string {
+  const route = parseLocalRoute(sourcePath);
+  const path = route.pathname;
+
   if (module === 'qabul') {
-    return sourcePath?.startsWith('/qabul') ? sourcePath.slice('/qabul'.length) || '/' : '/';
+    const pathname = path === '/qabul' || path.startsWith('/qabul/')
+      ? path.slice('/qabul'.length) || '/'
+      : path === '/' ? '/' : '/';
+    return appendQueryAndHash(pathname, route);
   }
 
-  return sourcePath?.startsWith('/admin') ? sourcePath.slice('/admin'.length) || '/' : '/';
+  if (module === 'teacher') {
+    const pathname = path === '/teacher' || path.startsWith('/teacher/')
+      ? path.slice('/teacher'.length) || '/'
+      : path === '/' || path.startsWith('/groups/') || path.startsWith('/students/')
+        ? path
+        : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
+  if (module === 'publisher') {
+    const pathname = path === '/publisher' || path.startsWith('/publisher/')
+      ? path.slice('/publisher'.length) || '/'
+      : path === '/' || /^\/(?:orders|books|accounts|reports)(?:\/|$)/.test(path)
+        ? path
+        : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
+  if (/^\/(?:manager|examiner)(?:\/|$)/.test(path)) return appendQueryAndHash(path, route);
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    return appendQueryAndHash(path.slice('/admin'.length) || '/', route);
+  }
+  if (path === '/' || /^\/(?:courses|applications|schedule)(?:\/|$)/.test(path)) {
+    return appendQueryAndHash(path, route);
+  }
+  return appendQueryAndHash('/', route);
+}
+
+function applyRoute(target: URL, path: string): URL {
+  const route = parseLocalRoute(path);
+  target.pathname = route.pathname;
+  target.search = route.search;
+  target.hash = route.hash;
+  return target;
 }
 
 export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
   const configuredUrl = module === 'admin'
     ? import.meta.env.VITE_ADMIN_URL
-    : import.meta.env.VITE_QABUL_URL;
-  if (configuredUrl) return new URL(path, configuredUrl).toString();
+    : module === 'qabul'
+      ? import.meta.env.VITE_QABUL_URL
+      : module === 'teacher'
+        ? import.meta.env.VITE_TEACHER_URL
+        : import.meta.env.VITE_PUBLISHER_URL;
 
-  const hostname = window.location.hostname.toLowerCase();
-  const baseHostname = hostname.replace(/^(admin|qabul)\./, '');
-  const targetHostname = `${module}.${baseHostname}`;
+  if (configuredUrl) {
+    return applyRoute(new URL(configuredUrl), path).toString();
+  }
+
   const target = new URL(window.location.href);
-  target.hostname = targetHostname;
-  target.pathname = path;
-  target.search = '';
-  target.hash = '';
-  return target.toString();
+  target.hostname = `${module}.${baseHostname(window.location.hostname)}`;
+  return applyRoute(target, path).toString();
 }

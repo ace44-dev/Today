@@ -2,7 +2,7 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
 import { adminApi } from "./adminApi";
 import type { StudentForm } from "../qabul/student";
-import { submitQabulRequest } from "./qabulAuth";
+import { qabulRequest, submitQabulRequest } from "./qabulAuth";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -88,8 +88,79 @@ export type StudentTestResultInput = {
   reached_level: number;
 };
 
-export function submitStudentTestResult(studentId: string, input: StudentTestResultInput) {
-  return submitQabulRequest<{ saved: boolean }>(`/students/${studentId}/tests`, input);
+export type ExaminerQueueStudent = {
+  id: string;
+  fullName: string;
+  phone: string;
+  grade: string;
+  subjects: string[];
+  examStatus: 'waiting' | 'assigned' | 'in_progress' | 'completed';
+  tabletNumber: number | null;
+  testSubject: string | null;
+  testResults: StudentTestResultInput[];
+  createdAt: string;
+};
+
+export type ExaminerDashboardData = {
+  students: ExaminerQueueStudent[];
+  tablets: Array<{
+    number: number;
+    online: boolean;
+    lastSeenAt: string | null;
+    activeStudent: { id: string; fullName: string } | null;
+  }>;
+};
+
+export type TabletAssignment = {
+  id: string;
+  fullName: string;
+  grade: string;
+  subject: string;
+};
+
+export type TabletTest = {
+  studentId: string;
+  fullName: string;
+  grade: string;
+  subject: string;
+  questions: Array<{ id: number; prompt: string; choices: string[] }>;
+};
+
+export type StudentTestSubmission = {
+  subject: string;
+  answers: number[];
+};
+
+export type StudentTestResultResponse = {
+  saved: boolean;
+  score: number;
+  total: number;
+  reached_level: number;
+};
+
+export function getExaminerDashboard() {
+  return qabulRequest<ExaminerDashboardData>('/students/examiner/dashboard');
+}
+
+export function startStudentTest(id: string, subject: string) {
+  return submitQabulRequest<{ id: string; tabletNumber: number; subject: string; examStatus: 'assigned' }>(
+    `/students/${id}/start`,
+    { subject },
+  );
+}
+
+export function getTabletCurrent(tabletNumber: number) {
+  return qabulRequest<{ tabletNumber: number; assignment: TabletAssignment | null }>(
+    `/students/tablets/${tabletNumber}/current`,
+  );
+}
+
+export function getTabletTest(tabletNumber: number) {
+  return qabulRequest<TabletTest>(`/students/tablets/${tabletNumber}/test`);
+}
+
+export function submitStudentTestResult(studentId: string, input: StudentTestSubmission) {
+  return submitQabulRequest<StudentTestResultResponse>(`/students/${studentId}/tests`, input);
 }
 
 export const getApplications = () => adminApi<Application[]>("/applications");

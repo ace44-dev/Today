@@ -10,7 +10,7 @@ import {
   type Schedule,
 } from "../services/api";
 
-export const DAYS = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"];
+const DAYS = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"];
 
 const emptyForm = { courseId: "", dayOfWeek: "1", startTime: "09:00", endTime: "10:30", room: "" };
 const field =

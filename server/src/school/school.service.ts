@@ -1,0 +1,321 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import * as bcrypt from 'bcryptjs';
+import {
+  CreateLessonPlanDto,
+  CreateSchoolGroupDto,
+  CreateSchoolStudentDto,
+  CreateTeacherDto,
+  SaveLessonJournalDto,
+} from './dto/school.dto.js';
+
+@Injectable()
+export class SchoolService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  async adminBootstrap() {
+    const [teachers, groups, lessonPlans, completedIntakes] = await Promise.all([
+      this.dataSource.query(
+        `SELECT t.id, u.full_name AS "fullName", u.email
+         FROM teachers t JOIN users u ON u.id = t.user_id ORDER BY u.full_name`,
+      ),
+      this.dataSource.query(`
+        SELECT g.id, g.name, s.name AS "schoolName", f.name AS "filialName",
+               t.id AS "teacherId", u.full_name AS "teacherName", g.schedule,
+               (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active = true) AS "studentCount"
+        FROM school_groups g
+        JOIN teachers t ON t.id = g.teacher_id
+        JOIN users u ON u.id = t.user_id
+        JOIN filials f ON f.id = g.filial_id
+        JOIN schools s ON s.id = f.school_id
+        ORDER BY g.name
+      `),
+      this.dataSource.query(`
+        SELECT l.id, l.group_id AS "groupId", g.name AS "groupName", l.lesson_date AS "lessonDate", l.topic
+        FROM lesson_plans l JOIN school_groups g ON g.id = l.group_id
+        WHERE l.lesson_date >= CURRENT_DATE AND l.lesson_date < CURRENT_DATE + INTERVAL '30 days'
+        ORDER BY l.lesson_date, g.name LIMIT 50
+      `),
+      this.dataSource.query(`
+        SELECT i.id, i.full_name AS "fullName", i.grade,
+               i.test_results AS "testResults", i.created_at AS "createdAt"
+        FROM student_intakes i
+        WHERE i.exam_status = 'completed'
+          AND NOT EXISTS (SELECT 1 FROM school_students ss WHERE ss.intake_id = i.id)
+        ORDER BY i.created_at DESC
+      `),
+    ]);
+    return { teachers, groups, lessonPlans, completedIntakes };
+  }
+
+  async createTeacher(dto: CreateTeacherDto) {
+    const email = dto.email.trim().toLowerCase();
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const [user] = await manager.query(
+          `INSERT INTO users (full_name, email, password_hash, role)
+           VALUES ($1, $2, $3, 'teacher')
+           RETURNING id, full_name AS "fullName", email, role`,
+          [dto.full_name.trim(), email, passwordHash],
+        );
+        const [teacher] = await manager.query(
+          `INSERT INTO teachers (user_id) VALUES ($1) RETURNING id`,
+          [user.id],
+        );
+        return { ...user, teacherId: teacher.id };
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw new ConflictException('Bu email bilan foydalanuvchi oldin yaratilgan.');
+      }
+      throw error;
+    }
+  }
+
+  async createGroup(dto: CreateSchoolGroupDto) {
+    const teachers = await this.dataSource.query(
+      `SELECT id FROM teachers WHERE id = $1`,
+      [dto.teacher_id],
+    );
+    if (!teachers.length) throw new BadRequestException('Tanlangan o‘qituvchi topilmadi.');
+    for (const slot of dto.schedule) {
+      if (slot.end_time <= slot.start_time) {
+        throw new BadRequestException('Dars tugash vaqti boshlanish vaqtidan keyin bo‘lishi kerak.');
+      }
+    }
+    const [group] = await this.dataSource.query(
+      `INSERT INTO school_groups (name, teacher_id, filial_id, schedule)
+       VALUES ($1, $2, (SELECT f.id FROM filials f JOIN schools s ON s.id = f.school_id
+                        WHERE f.name = 'Asosiy filial' AND s.name = 'Roziy'), $3::jsonb)
+       RETURNING id, name, teacher_id AS "teacherId", schedule`,
+      [dto.name.trim(), dto.teacher_id, JSON.stringify(dto.schedule)],
+    );
+    return group;
+  }
+
+  async createStudent(groupId: number, dto: CreateSchoolStudentDto) {
+    await this.assertGroupExists(groupId);
+    return this.dataSource.transaction(async (manager) => {
+      let intake: { id: string; fullName: string; grade: string; testResults: Array<{ subject: string; score: number; total: number; reached_level: number }> } | undefined;
+      if (dto.intake_id) {
+        [intake] = await manager.query(`
+          SELECT i.id, i.full_name AS "fullName", i.grade, i.test_results AS "testResults"
+          FROM student_intakes i
+          WHERE i.id = $1 AND i.exam_status = 'completed'
+            AND NOT EXISTS (SELECT 1 FROM school_students ss WHERE ss.intake_id = i.id)
+          FOR UPDATE
+        `, [dto.intake_id]);
+        if (!intake) throw new BadRequestException('Tanlangan qabul o‘quvchisi topilmadi yoki hali testi tugamagan.');
+      }
+      const testLevel = intake?.testResults?.length
+        ? intake.testResults.map((result) => `${result.subject}: ${result.reached_level}-daraja`).join(' · ').slice(0, 120)
+        : dto.admission_level?.trim() ?? '';
+      const [student] = await manager.query(
+        `INSERT INTO school_students (group_id, full_name, grade, admission_level, intake_id)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, group_id AS "groupId", full_name AS "fullName", grade, admission_level AS "admissionLevel", intake_id AS "intakeId"`,
+        [groupId, intake?.fullName ?? dto.full_name.trim(), intake?.grade ?? dto.grade.trim(), testLevel, intake?.id ?? null],
+      );
+      return student;
+    });
+  }
+
+  async createLessonPlan(dto: CreateLessonPlanDto, managerId: number) {
+    await this.assertGroupExists(dto.group_id);
+    const [lesson] = await this.dataSource.query(
+      `INSERT INTO lesson_plans (group_id, lesson_date, topic, created_by)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (group_id, lesson_date)
+       DO UPDATE SET topic = EXCLUDED.topic, updated_at = now()
+       RETURNING id, group_id AS "groupId", lesson_date AS "lessonDate", topic`,
+      [dto.group_id, dto.lesson_date, dto.topic.trim(), managerId],
+    );
+    return lesson;
+  }
+
+  async teacherDashboard(teacherId: number) {
+    const [teacher] = await this.dataSource.query(
+      `SELECT t.id, u.id AS "userId", u.full_name AS "fullName", u.email
+       FROM teachers t JOIN users u ON u.id = t.user_id
+       WHERE u.id = $1 AND u.role = 'teacher'`,
+      [teacherId],
+    );
+    if (!teacher) throw new NotFoundException('O‘qituvchi topilmadi.');
+    const groups = await this.dataSource.query(`
+      SELECT g.id, g.name, g.schedule,
+        (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active = true) AS "studentCount",
+        (SELECT round(avg(e.grade)::numeric, 1) FROM lesson_journal_entries e
+         JOIN lesson_plans l ON l.id = e.lesson_id JOIN school_students s ON s.id = e.student_id
+         WHERE l.group_id = g.id AND e.grade IS NOT NULL AND e.attendance <> 'absent') AS "averageGrade",
+        (SELECT min(l.lesson_date)::text FROM lesson_plans l WHERE l.group_id = g.id AND l.lesson_date >= CURRENT_DATE) AS "nextLessonDate"
+      FROM school_groups g
+      JOIN teachers t ON t.id = g.teacher_id
+      JOIN filials f ON f.id = g.filial_id
+      JOIN schools s ON s.id = f.school_id
+      WHERE t.user_id = $1 ORDER BY g.name
+    `, [teacherId]);
+    return { teacher, groups };
+  }
+
+  async teacherGroup(teacherId: number, groupId: number) {
+    const group = await this.getTeacherGroup(teacherId, groupId);
+    const [students, lessonPlans, metrics] = await Promise.all([
+      this.dataSource.query(`
+        SELECT s.id, s.full_name AS "fullName", s.grade, s.admission_level AS "admissionLevel",
+               coalesce(i.test_results, '[]'::jsonb) AS "admissionTestResults",
+               (SELECT round(avg(e.grade)::numeric, 1) FROM lesson_journal_entries e
+                WHERE e.student_id = s.id AND e.grade IS NOT NULL) AS "averageGrade",
+               (SELECT count(*)::int FROM lesson_journal_entries e
+                WHERE e.student_id = s.id AND e.attendance IN ('present', 'late')) AS "attendedLessons",
+               (SELECT count(*)::int FROM lesson_journal_entries e
+                WHERE e.student_id = s.id) AS "journalCount"
+        FROM school_students s LEFT JOIN student_intakes i ON i.id = s.intake_id
+        WHERE s.group_id = $1 AND s.is_active = true ORDER BY s.full_name
+      `, [groupId]),
+      this.dataSource.query(`
+        SELECT id, lesson_date::text AS "lessonDate", topic, homework
+        FROM lesson_plans WHERE group_id = $1
+        ORDER BY lesson_date DESC
+      `, [groupId]),
+      this.dataSource.query(`
+        SELECT round(avg(e.grade)::numeric, 1) AS "averageGrade",
+               count(*) FILTER (WHERE e.attendance = 'absent')::int AS "absentCount",
+               count(*) FILTER (WHERE e.discipline = 'issue')::int AS "issueCount"
+        FROM lesson_journal_entries e JOIN lesson_plans l ON l.id = e.lesson_id
+        WHERE l.group_id = $1
+      `, [groupId]),
+    ]);
+    return { group, students, lessonPlans, metrics: metrics[0] };
+  }
+
+  async lessonJournal(teacherId: number, groupId: number, lessonDate: string) {
+    await this.getTeacherGroup(teacherId, groupId);
+    const plans = await this.dataSource.query(`
+      SELECT id, topic, homework FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2
+    `, [groupId, lessonDate]);
+    const students = await this.dataSource.query(`
+      SELECT s.id AS "studentId", s.full_name AS "fullName", s.grade,
+             e.grade AS "lessonGrade", coalesce(e.attendance, 'present') AS attendance,
+             coalesce(e.discipline, 'good') AS discipline, coalesce(e.note, '') AS note
+      FROM school_students s
+      LEFT JOIN lesson_journal_entries e ON e.student_id = s.id AND e.lesson_id = $2
+      WHERE s.group_id = $1 AND s.is_active = true ORDER BY s.full_name
+    `, [groupId, plans[0]?.id ?? -1]);
+    return { lesson: plans[0] ?? null, students };
+  }
+
+  async lessonJournalRange(teacherId: number, groupId: number, fromDate: string, toDate: string) {
+    await this.getTeacherGroup(teacherId, groupId);
+    const validDate = (value: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00Z`);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (!validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
+      throw new BadRequestException('Jurnal sanalari noto‘g‘ri.');
+    }
+    const lessons = await this.dataSource.query(`
+      SELECT l.id, l.lesson_date::text AS "lessonDate", l.topic, l.homework,
+        coalesce(
+          json_agg(json_build_object(
+            'studentId', s.id,
+            'fullName', s.full_name,
+            'grade', e.grade,
+            'attendance', e.attendance,
+            'discipline', e.discipline,
+            'note', e.note
+          ) ORDER BY s.full_name) FILTER (WHERE s.id IS NOT NULL),
+          '[]'::json
+        ) AS entries
+      FROM lesson_plans l
+      LEFT JOIN lesson_journal_entries e ON e.lesson_id = l.id
+      LEFT JOIN school_students s ON s.id = e.student_id AND s.is_active = true
+      WHERE l.group_id = $1 AND l.lesson_date BETWEEN $2 AND $3
+      GROUP BY l.id
+      ORDER BY l.lesson_date
+    `, [groupId, fromDate, toDate]);
+    return { lessons };
+  }
+
+  async saveLessonJournal(teacherId: number, groupId: number, dto: SaveLessonJournalDto) {
+    await this.getTeacherGroup(teacherId, groupId);
+    const plans = await this.dataSource.query(
+      `SELECT id FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2`,
+      [groupId, dto.lesson_date],
+    );
+    const lesson = plans[0];
+    if (!lesson) throw new BadRequestException('Bu sana uchun dars rejasini menejer hali kiritmagan.');
+    const uniqueStudentIds = new Set(dto.entries.map((entry) => entry.student_id));
+    if (uniqueStudentIds.size !== dto.entries.length) throw new BadRequestException('Jurnalda o‘quvchi takrorlangan.');
+    const roster = await this.dataSource.query(
+      `SELECT id FROM school_students WHERE group_id = $1 AND is_active = true`,
+      [groupId],
+    );
+    const rosterIds = new Set<number>(roster.map((student: { id: number }) => Number(student.id)));
+    if (dto.entries.some((entry) => !rosterIds.has(entry.student_id))) {
+      throw new BadRequestException('Tanlangan o‘quvchi bu guruhga biriktirilmagan.');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `UPDATE lesson_plans SET homework = $2, updated_at = now() WHERE id = $1`,
+        [lesson.id, dto.homework.trim()],
+      );
+      for (const entry of dto.entries) {
+        await manager.query(`
+          INSERT INTO lesson_journal_entries (lesson_id, student_id, grade, attendance, discipline, note)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          ON CONFLICT (lesson_id, student_id) DO UPDATE SET
+            grade = EXCLUDED.grade, attendance = EXCLUDED.attendance,
+            discipline = EXCLUDED.discipline, note = EXCLUDED.note, updated_at = now()
+        `, [lesson.id, entry.student_id, entry.attendance === 'absent' ? null : entry.grade ?? null, entry.attendance, entry.discipline, entry.note.trim()]);
+      }
+    });
+    return { saved: true };
+  }
+
+  async teacherStudent(teacherId: number, studentId: number) {
+    const rows = await this.dataSource.query(`
+      SELECT s.id, s.full_name AS "fullName", s.grade, s.admission_level AS "admissionLevel",
+             coalesce(i.test_results, '[]'::jsonb) AS "admissionTestResults",
+             g.id AS "groupId", g.name AS "groupName"
+      FROM school_students s
+      JOIN school_groups g ON g.id = s.group_id
+      JOIN teachers t ON t.id = g.teacher_id
+      LEFT JOIN student_intakes i ON i.id = s.intake_id
+      WHERE s.id = $1 AND t.user_id = $2 AND s.is_active = true
+    `, [studentId, teacherId]);
+    const student = rows[0];
+    if (!student) throw new NotFoundException('O‘quvchi topilmadi.');
+    const history = await this.dataSource.query(`
+      SELECT l.lesson_date::text AS "lessonDate", l.topic, e.grade, e.attendance, e.discipline, e.note
+      FROM lesson_journal_entries e JOIN lesson_plans l ON l.id = e.lesson_id
+      WHERE e.student_id = $1 ORDER BY l.lesson_date DESC
+    `, [studentId]);
+    return { student, history };
+  }
+
+  private async assertGroupExists(groupId: number) {
+    const groups = await this.dataSource.query('SELECT id FROM school_groups WHERE id = $1', [groupId]);
+    if (!groups.length) throw new NotFoundException('Guruh topilmadi.');
+  }
+
+  private async getTeacherGroup(teacherId: number, groupId: number) {
+    const groups = await this.dataSource.query(`
+      SELECT g.id, g.name, g.schedule
+      FROM school_groups g
+      JOIN teachers t ON t.id = g.teacher_id
+      JOIN filials f ON f.id = g.filial_id
+      JOIN schools s ON s.id = f.school_id
+      WHERE g.id = $1 AND t.user_id = $2
+    `, [groupId, teacherId]);
+    if (!groups[0]) throw new NotFoundException('Guruh topilmadi yoki sizga biriktirilmagan.');
+    return groups[0];
+  }
+}

@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   BookOpen,
@@ -9,7 +9,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-import { logoutAdmin } from '../services/auth';
+import { isAdminLoggedIn, logoutAdmin } from '../services/auth';
+import { logoutQabul } from '../services/qabulAuth';
 
 const navigation = [
   {
@@ -36,14 +37,29 @@ const navigation = [
   {
     label: "O‘qituvchilar",
     path: "/admin/teachers",
+    icon: GraduationCap,
+  },
+  {
+    label: "Menejer: ro‘yxatga olish",
+    path: "/admin/manager",
     icon: Users,
+  },
+  {
+    label: "Examiner paneli",
+    path: "/admin/examiner",
+    icon: ClipboardList,
   },
 ];
 
 export default function AdminLayout() {
   const navigate = useNavigate();
+  const isAdminUser = isAdminLoggedIn();
   const isAdminSubdomain = window.location.hostname.toLowerCase().startsWith('admin.');
+  const visibleNavigation = isAdminUser
+    ? navigation
+    : navigation.filter(({ path }) => path.endsWith('/manager') || path.endsWith('/examiner'));
   const adminPath = (path: string) => isAdminSubdomain ? path.replace(/^\/admin\/?/, '/') : path;
+  const homePath = isAdminUser ? adminPath('/admin') : adminPath('/admin/manager');
   const publicSiteUrl = isAdminSubdomain
     ? `${window.location.protocol}//${window.location.hostname.slice('admin.'.length)}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
@@ -51,7 +67,7 @@ export default function AdminLayout() {
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-          <a href={adminPath('/admin')} className="admin-brand">
+        <Link to={homePath} className="admin-brand">
           <span className="admin-brand-icon">
             <GraduationCap size={25} />
           </span>
@@ -59,12 +75,12 @@ export default function AdminLayout() {
             <strong>Today Ta’lim</strong>
             <small>ADMIN PANEL</small>
           </span>
-        </a>
+        </Link>
 
         <div className="admin-menu-title">ASOSIY MENYU</div>
 
         <nav className="admin-nav">
-          {navigation.map(({ label, path, icon: Icon, end }) => (
+          {visibleNavigation.map(({ label, path, icon: Icon, end }) => (
             <NavLink
               key={path}
               to={adminPath(path)}
@@ -83,7 +99,7 @@ export default function AdminLayout() {
           <div className="admin-profile">
             <div className="admin-avatar">A</div>
             <div>
-              <strong>Administrator</strong>
+              <strong>{isAdminUser ? 'Administrator' : 'Qabul xodimi'}</strong>
               <small>Ta’lim markazi</small>
             </div>
           </div>
@@ -91,7 +107,7 @@ export default function AdminLayout() {
             <ExternalLink size={16} />
             Asosiy saytga qaytish
           </a>
-          <button type="button" onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }} className="admin-site-link">
+          <button type="button" onClick={() => { if (isAdminUser) logoutAdmin(); else logoutQabul(); navigate('/login', { replace: true }); }} className="admin-site-link">
             Chiqish
           </button>
         </div>

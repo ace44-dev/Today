@@ -1,4 +1,5 @@
-export type TestQuestion = {
+export type ExamQuestion = {
+	id: number
 	prompt: string
 	choices: string[]
 	answerIndex: number
@@ -7,8 +8,6 @@ export type TestQuestion = {
 type QuestionSeed = [prompt: string, answer: string]
 type DifficultySet = { easy: QuestionSeed[]; medium: QuestionSeed[]; hard: QuestionSeed[] }
 
-// Har qatorda savol va to‘g‘ri javob beriladi. Variantlar o‘sha darajadagi
-// boshqa javoblardan yig‘ilib, test boshlanganda aralashtiriladi.
 export const SUBJECT_QUESTIONS: Record<string, DifficultySet> = {
 	'Ona tili va adabiyoti': {
 		easy: [
@@ -144,9 +143,49 @@ export const SUBJECT_QUESTIONS: Record<string, DifficultySet> = {
 	},
 }
 
-export function buildSubjectTest(subject: string): TestQuestion[] {
+function hashSeed(seed: string): number {
+	let hash = 2166136261
+	for (let index = 0; index < seed.length; index += 1) {
+		hash ^= seed.charCodeAt(index)
+		hash = Math.imul(hash, 16777619)
+	}
+	return hash >>> 0
+}
+
+function buildRandom(seed: string): () => number {
+	let state = hashSeed(seed)
+	return () => {
+		state = (state + 0x6d2b79f5) >>> 0
+		let value = Math.imul(state ^ (state >>> 15), 1 | state)
+		value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value
+		return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+	}
+}
+
+export type ExamScore = {
+	score: number
+	total: number
+	reachedLevel: number
+}
+
+export function scoreExamAnswers(questions: ExamQuestion[], answers: number[]): ExamScore {
+	let score = 0
+	const wrongByLevel = [0, 0, 0]
+	questions.forEach((question, index) => {
+		if (answers[index] === question.answerIndex) {
+			score += 1
+		} else {
+			wrongByLevel[Math.min(2, Math.floor(index / 10))] += 1
+		}
+	})
+	const reachedLevel = wrongByLevel[0] <= 2 ? (wrongByLevel[1] <= 2 ? 3 : 2) : 1
+	return { score, total: questions.length, reachedLevel }
+}
+
+export function buildExamQuestions(subject: string, seed: string): ExamQuestion[] {
 	const set = SUBJECT_QUESTIONS[subject]
 	if (!set) return []
+	const random = buildRandom(`${subject}:${seed}`)
 	return [...set.easy, ...set.medium, ...set.hard].map(([prompt, answer], questionIndex, all) => {
 		const candidates = all.map(([, candidate]) => candidate).filter(candidate => candidate !== answer)
 		const distractors: string[] = []
@@ -156,9 +195,9 @@ export function buildSubjectTest(subject: string): TestQuestion[] {
 		}
 		const choices = [answer, ...distractors]
 		for (let index = choices.length - 1; index > 0; index -= 1) {
-			const swapIndex = Math.floor(Math.random() * (index + 1))
+			const swapIndex = Math.floor(random() * (index + 1))
 			;[choices[index], choices[swapIndex]] = [choices[swapIndex], choices[index]]
 		}
-		return { prompt, choices, answerIndex: choices.indexOf(answer) }
+		return { id: questionIndex, prompt, choices, answerIndex: choices.indexOf(answer) }
 	})
 }

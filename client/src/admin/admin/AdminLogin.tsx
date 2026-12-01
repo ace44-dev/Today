@@ -29,30 +29,34 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const from = location.state?.from?.pathname;
-      const hostname = window.location.hostname.toLowerCase();
-      const currentModule: ModuleSubdomain | null = hostname.startsWith('qabul.')
-        ? 'qabul'
-        : hostname.startsWith('admin.')
-          ? 'admin'
-          : null;
-      const adminTarget: ModuleSubdomain = from?.startsWith('/qabul')
-        ? 'qabul'
-        : currentModule ?? 'admin';
-
+      const originRoute = location.state?.from;
+      const from = originRoute
+        ? `${originRoute.pathname ?? '/'}${originRoute.search ?? ''}${originRoute.hash ?? ''}`
+        : new URLSearchParams(location.search).get('returnTo');
       try {
-        await loginAdmin(email.trim(), password);
-        const path = modulePath(adminTarget, from);
-        if (!isModuleSubdomain(adminTarget)) {
-          window.location.assign(moduleUrl(adminTarget, path));
+        const account = await loginAdmin(email.trim(), password);
+        const publisherRequested = new URLSearchParams(location.search).get('returnModule') === 'publisher'
+          || Boolean(from && (from === '/publisher' || from.startsWith('/publisher/')));
+        const target: ModuleSubdomain = account.user.role === 'teacher'
+          ? 'teacher'
+          : publisherRequested ? 'publisher' : 'admin';
+        const path = modulePath(target, from ?? undefined);
+        if (!isModuleSubdomain(target)) {
+          window.location.assign(moduleUrl(target, path));
           return;
         }
         navigate(path, { replace: true });
-      } catch {
+      } catch (adminError) {
+        const status = (adminError as { status?: number } | null)?.status;
+        // 400: Qabul username/password may not satisfy the shared LMS email/password rules.
+        if (status !== 400 && status !== 401) throw adminError;
         await loginQabul(email.trim(), password);
-        const path = modulePath('qabul', from);
-        if (!isModuleSubdomain('qabul')) {
-          window.location.assign(moduleUrl('qabul', path));
+        const fromPath = from ? new URL(from, window.location.origin).pathname : '';
+        const isOperationsPath = /^\/(?:admin\/)?(?:manager|examiner)\/?$/.test(fromPath);
+        const qabulTarget: ModuleSubdomain = isOperationsPath ? 'admin' : 'qabul';
+        const path = modulePath(qabulTarget, from ?? undefined);
+        if (!isModuleSubdomain(qabulTarget)) {
+          window.location.assign(moduleUrl(qabulTarget, path));
           return;
         }
         navigate(path, { replace: true });
@@ -82,20 +86,20 @@ export default function AdminLogin() {
               </span>
               <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#66834e]">Xush kelibsiz</p>
               <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.04em] text-[#14271b]">Hisobingizga kiring</h2>
-              <p className="mt-2 text-sm leading-6 text-[#778278]">Admin yoki Qabul hisobingiz bilan kiring.</p>
+              <p className="mt-2 text-sm leading-6 text-[#778278]">Admin, o‘qituvchi yoki Qabul hisobingiz bilan kiring.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label htmlFor="admin-email" className="mb-2 block text-[13px] font-semibold text-[#334638]">Email manzil</label>
+                <label htmlFor="admin-email" className="mb-2 block text-[13px] font-semibold text-[#334638]">Email yoki login</label>
                 <div className="group relative">
                   <Mail aria-hidden="true" size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#98a49a] transition-colors group-focus-within:text-[#28633a]" />
                   <input
                     id="admin-email"
-                    type="email"
+                    type="text"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="azizbekdavlatyorov9@gmail.com"
+                    placeholder="Email yoki Qabul logini"
                     autoComplete="username"
                     required
                     className="h-[52px] w-full rounded-[14px] border border-[#e1e7df] bg-[#fcfdfb] pl-11 pr-4 text-sm text-[#1b3021] outline-none transition placeholder:text-[#a3ada4] hover:border-[#cbd8c9] focus:border-[#43804a] focus:bg-white focus:ring-4 focus:ring-[#43804a]/10"

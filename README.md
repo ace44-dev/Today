@@ -23,7 +23,9 @@ npm install
 npm run dev                 # http://localhost:5173
 ```
 
-Admin panel: `/admin/login`
+Umumiy kirish: `http://127.0.0.1.nip.io:5173/login`. Mahalliy loginni `localhost` yoki `teacher/admin/qabul.127.0.0.1.nip.io` orqali ochsangiz ham, tizim yagona kirish manziliga yo‘naltiradi. Muvaffaqiyatli login hisob roliga qarab `admin.`, `teacher.` yoki `qabul.` subdomeniga o‘tadi. Eski `/admin/login`, `/teacher/login` va `/qabul/login` manzillari umumiy login sahifasiga olib boradi.
+
+Production’da `VITE_ADMIN_URL`, `VITE_TEACHER_URL` va `VITE_QABUL_URL` qiymatlariga tegishli panel originlarini, `VITE_AUTH_COOKIE_DOMAIN` qiymatiga umumiy cookie domenini (masalan, `.example.com`) kiriting. API boshqa hostda bo‘lsa `VITE_API_URL` ni, backend’da esa `CORS_ORIGIN` ni frontend originlariga moslang.
 
 ## Yangi imkoniyatlar
 

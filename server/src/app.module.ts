@@ -7,6 +7,7 @@ import { ApplicationsModule } from './applications/applications.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { SchedulesModule } from './schedules/schedules.module.js';
 import { StudentsModule } from './students/students.module.js';
+import { SchoolModule } from './school/school.module.js';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { StudentsModule } from './students/students.module.js';
     CoursesModule,
     SchedulesModule,
     StudentsModule,
+    SchoolModule,
   ],
 })
 export class AppModule {}

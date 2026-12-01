@@ -1,0 +1,94 @@
+import { getAdminToken, logoutAdmin } from './auth';
+const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
+
+export type TeacherScheduleSlot = { day_of_week: number; start_time: string; end_time: string };
+export type TeacherGroup = {
+  id: number;
+  name: string;
+  schedule: TeacherScheduleSlot[];
+  studentCount: number;
+  averageGrade: number | null;
+  nextLessonDate: string | null;
+};
+export type TeacherDashboardData = { teacher: { id: number; fullName: string; email: string }; groups: TeacherGroup[] };
+export type JournalRosterEntry = {
+  studentId: number;
+  fullName: string;
+  grade: string;
+  lessonGrade: number | null;
+  attendance: 'present' | 'absent' | 'late';
+  discipline: 'good' | 'warning' | 'issue';
+  note: string;
+};
+export type LessonJournalData = {
+  lesson: { id: number; topic: string; homework: string } | null;
+  students: JournalRosterEntry[];
+};
+export type JournalLessonSummary = {
+  id: number;
+  lessonDate: string;
+  topic: string;
+  homework: string;
+  entries: Array<{
+    studentId: number;
+    fullName: string;
+    grade: number | null;
+    attendance: 'present' | 'absent' | 'late';
+    discipline: 'good' | 'warning' | 'issue';
+    note: string;
+  }>;
+};
+export type JournalSaveInput = {
+  lesson_date: string;
+  homework: string;
+  entries: Array<{
+    student_id: number;
+    grade: number | null;
+    attendance: 'present' | 'absent' | 'late';
+    discipline: 'good' | 'warning' | 'issue';
+    note: string;
+  }>;
+};
+
+async function teacherRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getAdminToken();
+  if (!token) {
+    window.location.assign('/login');
+    throw new Error('O‘qituvchi hisobi bilan kiring.');
+  }
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` },
+  });
+  if (response.status === 401 || response.status === 403) {
+    logoutAdmin();
+    window.location.assign('/login');
+    throw new Error('O‘qituvchi sessiyasi tugagan. Qayta kiring.');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
+    throw new Error(message || 'So‘rovni bajarib bo‘lmadi.');
+  }
+  return payload as T;
+}
+
+export const getTeacherDashboard = () => teacherRequest<TeacherDashboardData>('/school/teacher/dashboard');
+export const getTeacherGroup = (id: number) => teacherRequest<{
+  group: Omit<TeacherGroup, 'studentCount' | 'averageGrade' | 'nextLessonDate'>;
+  students: Array<{ id: number; fullName: string; grade: string; admissionLevel: string; averageGrade: number | null; attendedLessons: number; journalCount: number }>;
+  lessonPlans: Array<{ id: number; lessonDate: string; topic: string; homework: string }>;
+  metrics: { averageGrade: number | null; absentCount: number; issueCount: number };
+}>(`/school/teacher/groups/${id}`);
+export const getTeacherJournal = (groupId: number, date: string) =>
+  teacherRequest<LessonJournalData>(`/school/teacher/groups/${groupId}/journal?date=${encodeURIComponent(date)}`);
+export const getTeacherJournalRange = (groupId: number, from: string, to: string) =>
+  teacherRequest<{ lessons: JournalLessonSummary[] }>(`/school/teacher/groups/${groupId}/journal/range?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+export const saveTeacherJournal = (groupId: number, input: JournalSaveInput) =>
+  teacherRequest<{ saved: boolean }>(`/school/teacher/groups/${groupId}/journal`, {
+    method: 'PUT', body: JSON.stringify(input),
+  });
+export const getTeacherStudent = (id: number) => teacherRequest<{
+  student: { id: number; fullName: string; grade: string; admissionLevel: string; admissionTestResults: Array<{ subject: string; score: number; total: number; reached_level: number; completed_at: string }>; groupId: number; groupName: string };
+  history: Array<{ lessonDate: string; topic: string; grade: number | null; attendance: string; discipline: string; note: string }>;
+}>(`/school/teacher/students/${id}`);

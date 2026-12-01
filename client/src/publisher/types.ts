@@ -1,0 +1,31 @@
+export type OrderStatus =
+	| 'new'
+	| 'preparing'
+	| 'ready'
+	| 'delivering'
+	| 'delivered'
+
+export type OrderStatusFilter = OrderStatus | 'all'
+
+export interface OrderLine {
+	bookId: string
+	title: string
+	/** Buyurtma berilgan paytdagi narx (snapshot) */
+	unitPrice: number
+	quantity: number
+}
+
+export interface Order {
+	/** Odam o'qiydigan buyurtma raqami, masalan ORD-2026-0142 */
+	number: string
+	studentName: string
+	phone: string
+	branch: string
+	/** Mahalliy vaqt: 2026-12-01T09:12:00 */
+	createdAt: string
+	status: OrderStatus
+	lines: OrderLine[]
+	note?: string
+}
+
+export type SortKey = 'newest' | 'oldest' | 'amount'
