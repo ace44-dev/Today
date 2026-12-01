@@ -33,6 +33,24 @@ Admin panel: `/admin/login`
 - Server: ariza va login uchun so'rovlar cheklovi, takroriy arizadan himoya, telefon tekshiruvi, xavfsizlik sarlavhalari.
 - Production'da Swagger o'chiq (kerak bo'lsa `SWAGGER_ENABLED=true`). Nginx/proxy orqasida `TRUST_PROXY=1` qo'ying.
 
+## Rollar va LMS oqimi
+
+Panelga `/login` orqali kiriladi, menyu rolga qarab o'zgaradi. Xodimlarni admin **Foydalanuvchilar** bo'limida yaratadi (birinchi adminni `create-admin.mjs` yaratadi).
+
+| Rol | Imkoniyat |
+|---|---|
+| `admin` | Hammasi: dashboard, hisobotlar, moliya, foydalanuvchilar, akademik (kurslar, jadval, o'qituvchilar, test savollari), arizalar, qabul, imtihon, guruhlar, sinflar |
+| `manager` | Qabul (o'quvchini ro'yxatdan o'tkazish, natijalarni ko'rish), guruhlar va sinflar, o'quvchi to'lovlarini qabul qilish, kitob buyurtmalari |
+| `examiner` | Imtihon: kutayotgan o'quvchilar, testni ochish, natijalar |
+| `typography` | Kitob buyurtmalarini qabul qilish, narx kiritish, bosish/tayyor/yetkazish holatlari |
+
+Oqim: menejer o'quvchini yozadi (`waiting`) → examiner testni ochadi (`testing`) → natija/daraja saqlanadi (`tested`) → menejer darajaga mos guruhga biriktiradi (`grouped`).
+Kitob bo'limi: admin/menejer katalogga kitob qo'shadi va tipografiyaga buyurtma beradi (`new`) → tipografiya qabul qiladi (`accepted`), narx kiritadi, `printing` → `ready` → `delivered`. Bekor qilish faqat `new`/`accepted` holatida, admin/menejer tomonidan. To'lovni admin/menejer kiritadi (to'lanmagan / qisman / to'langan). Har bir holat o'zgarishi tarixda saqlanadi.
+Moliya: o'quvchi to'lovlari (admin, menejer), xarajatlar va oylik xulosa (faqat admin). Xulosa: tushum − xarajat − kitob buyurtmalariga to'langan summa.
+Test savollari bazada (`exam_questions`), admin Akademik → "Test savollari" bo'limida tahrirlaydi. Test uchun har fanning har darajasida kamida 10 ta faol savol kerak; test shu savollardan tasodifiy 30 ta tuzadi.
+Hisobotlar: davr bo'yicha qabul, imtihon, guruh, kitob va moliya ko'rsatkichlari (CSV yuklab olish bor). Sozlamalar: markaz ma'lumotlari, guruh uchun standart sig'im, o'z parolini almashtirish.
+Migratsiya: `npm run migration:run` (u avval `nest build` qiladi).
+
 ## Muhim
 
 `.env` fayllarini hech qachon Git yoki zip'ga qo'shmang.

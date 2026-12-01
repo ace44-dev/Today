@@ -1,0 +1,315 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Plus, RefreshCw, Trash2, Wallet } from "lucide-react";
+import {
+  createExpense,
+  createPayment,
+  deleteExpense,
+  deletePayment,
+  getExpenses,
+  getFinanceSummary,
+  getPayments,
+  type Expense,
+  type FinanceSummary,
+  type Payment,
+  type PaymentMethod,
+} from "../services/academicApi";
+import { getStudents, type Student } from "../services/api";
+import { getUserRole } from "../services/auth";
+import { ErrorNote } from "./studentUi";
+import { Badge, daysAgoIso, Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
+
+type Tab = "payments" | "expenses" | "summary";
+
+const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
+
+export default function FinancePage() {
+  const isAdmin = getUserRole() === "admin";
+  const [tab, setTab] = useState<Tab>("payments");
+  const [from, setFrom] = useState(daysAgoIso(30));
+  const [to, setTo] = useState(todayIso());
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [adding, setAdding] = useState<"payment" | "expense" | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      if (tab === "payments") setPayments(await getPayments(from, to));
+      else if (tab === "expenses") setExpenses(await getExpenses(from, to));
+      else setSummary(await getFinanceSummary(12));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bo‘lmadi.");
+    } finally {
+      setLoading(false);
+    }
+  }, [tab, from, to]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function remove(kind: "payment" | "expense", id: number) {
+    if (!window.confirm("Yozuvni o‘chirishni tasdiqlaysizmi?")) return;
+    setError("");
+    try {
+      if (kind === "payment") await deletePayment(id);
+      else await deleteExpense(id);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
+    }
+  }
+
+  const tabs: { value: Tab; label: string }[] = [
+    { value: "payments", label: "Tushumlar" },
+    ...(isAdmin ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
+  ];
+  const total = (rows: { amount: number }[]) => rows.reduce((sum, row) => sum + row.amount, 0);
+
+  return (
+    <div className="admin-page">
+      <div className="admin-page-title">
+        <span className="admin-page-icon"><Wallet size={24} /></span>
+        <div>
+          <h2>Moliya</h2>
+          <p>O‘quvchilar to‘lovlari, xarajatlar va oylik xulosa.</p>
+        </div>
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={() => void load()} className={secondaryButton}><RefreshCw size={16} /> Yangilash</button>
+          {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> To‘lov qabul qilish</button>}
+          {tab === "expenses" && <button type="button" onClick={() => setAdding("expense")} className={primaryButton}><Plus size={16} /> Xarajat</button>}
+        </div>
+      </div>
+
+      <ErrorNote message={error} />
+
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex gap-2">
+          {tabs.map((item) => (
+            <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === item.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}>{item.label}</button>
+          ))}
+        </div>
+        {tab !== "summary" && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <input aria-label="Boshlanish sanasi" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
+            <span>—</span>
+            <input aria-label="Tugash sanasi" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+        {loading ? (
+          <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
+        ) : tab === "payments" ? (
+          payments.length === 0 ? (
+            <EmptyState icon={<Wallet size={34} />} title="To‘lovlar yo‘q" text="Tanlangan davrda to‘lov qabul qilinmagan." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-left text-sm">
+                <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                  <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Usul</th><th className="px-5 py-4 text-right">Summa</th>{isAdmin && <th className="px-5 py-4" />}</tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {payments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{p.paidAt}</td>
+                      <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}</td>
+                      <td className="px-5 py-4 text-gray-700">{p.groupName ?? "—"}</td>
+                      <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{METHOD_LABEL[p.method]}</Badge></td>
+                      <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(p.amount)}</td>
+                      {isAdmin && <td className="px-5 py-4 text-right"><button type="button" aria-label="To‘lovni o‘chirish" onClick={() => void remove("payment", p.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>}
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot><tr className="bg-gray-50 font-bold text-gray-900"><td className="px-5 py-3" colSpan={4}>Jami ({payments.length} ta)</td><td className="whitespace-nowrap px-5 py-3 text-right">{money(total(payments))}</td>{isAdmin && <td />}</tr></tfoot>
+              </table>
+            </div>
+          )
+        ) : tab === "expenses" ? (
+          expenses.length === 0 ? (
+            <EmptyState icon={<Wallet size={34} />} title="Xarajatlar yo‘q" text="Tanlangan davrda xarajat kiritilmagan." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                  <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">Turi</th><th className="px-5 py-4">Izoh</th><th className="px-5 py-4 text-right">Summa</th><th className="px-5 py-4" /></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {expenses.map((e) => (
+                    <tr key={e.id}>
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{e.spentAt}</td>
+                      <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
+                      <td className="px-5 py-4 text-gray-600">{e.note || "—"}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
+                      <td className="px-5 py-4 text-right"><button type="button" aria-label="Xarajatni o‘chirish" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot><tr className="bg-gray-50 font-bold text-gray-900"><td className="px-5 py-3" colSpan={3}>Jami ({expenses.length} ta)</td><td className="whitespace-nowrap px-5 py-3 text-right">{money(total(expenses))}</td><td /></tr></tfoot>
+              </table>
+            </div>
+          )
+        ) : summary ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                <tr><th className="px-5 py-4">Oy</th><th className="px-5 py-4 text-right">Tushum</th><th className="px-5 py-4 text-right">Xarajat</th><th className="px-5 py-4 text-right">Kitob buyurtmalari</th><th className="px-5 py-4 text-right">Qoldiq</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {[...summary.months].reverse().map((m) => (
+                  <tr key={m.month}>
+                    <td className="px-5 py-4 font-semibold text-gray-900">{m.month}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(m.income)}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(m.expenses)}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(m.bookSpend)}</td>
+                    <td className={`whitespace-nowrap px-5 py-4 text-right font-semibold ${m.balance < 0 ? "text-red-600" : "text-green-700"}`}>{money(m.balance)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-50 font-bold text-gray-900">
+                  <td className="px-5 py-3">Oxirgi 12 oy</td>
+                  <td className="whitespace-nowrap px-5 py-3 text-right">{money(summary.totals.income)}</td>
+                  <td className="whitespace-nowrap px-5 py-3 text-right">{money(summary.totals.expenses)}</td>
+                  <td className="whitespace-nowrap px-5 py-3 text-right">{money(summary.totals.bookSpend)}</td>
+                  <td className={`whitespace-nowrap px-5 py-3 text-right ${summary.totals.balance < 0 ? "text-red-600" : "text-green-700"}`}>{money(summary.totals.balance)}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kitob buyurtmalariga to‘langan summa buyurtma berilgan oyga qo‘shiladi. Qoldiq = tushum − xarajat − kitob buyurtmalari.</p>
+          </div>
+        ) : null}
+      </div>
+
+      {adding === "payment" && <PaymentDialog onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void load(); }} />}
+      {adding === "expense" && <ExpenseDialog onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void load(); }} />}
+    </div>
+  );
+}
+
+function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [students, setStudents] = useState<Student[] | null>(null);
+  const [studentId, setStudentId] = useState("");
+  const [groupId, setGroupId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [paidAt, setPaidAt] = useState(todayIso());
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getStudents()
+      .then(setStudents)
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "O‘quvchilarni yuklab bo‘lmadi."));
+  }, []);
+
+  const student = students?.find((s) => s.id === studentId);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await createPayment({
+        studentId,
+        groupId: groupId ? Number(groupId) : undefined,
+        amount: Number(amount),
+        method,
+        paidAt,
+        note: note.trim() || undefined,
+      });
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "To‘lovni saqlab bo‘lmadi.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title="To‘lov qabul qilish" onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      <label className="block text-sm font-semibold text-gray-700">O‘quvchi
+        <select required value={studentId} onChange={(e) => { setStudentId(e.target.value); setGroupId(""); }} className={`mt-1.5 ${inputClass}`}>
+          <option value="">{students ? "Tanlang…" : "Yuklanmoqda…"}</option>
+          {students?.map((s) => <option key={s.id} value={s.id}>{s.fullName} · {s.phone1}</option>)}
+        </select>
+      </label>
+      {student && student.groups.length > 0 && (
+        <label className="block text-sm font-semibold text-gray-700">Guruh (ixtiyoriy)
+          <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Ko‘rsatilmagan</option>
+            {student.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold text-gray-700">Summa (so‘m)
+          <input type="number" required min={1} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        </label>
+        <label className="block text-sm font-semibold text-gray-700">Usul
+          <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`mt-1.5 ${inputClass}`}>
+            {(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="block text-sm font-semibold text-gray-700">Sana
+        <input type="date" required max={todayIso()} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Izoh
+        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan, dekabr oyi uchun" className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "To‘lovni saqlash"}</button>
+    </Dialog>
+  );
+}
+
+function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [category, setCategory] = useState("");
+  const [amount, setAmount] = useState("");
+  const [spentAt, setSpentAt] = useState(todayIso());
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim() || undefined });
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bo‘lmadi.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title="Yangi xarajat" onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      <label className="block text-sm font-semibold text-gray-700">Turi
+        <input required list="expense-categories" minLength={2} maxLength={100} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Ijara, maosh, kommunal…" className={`mt-1.5 ${inputClass}`} />
+        <datalist id="expense-categories">{["Ijara", "Maosh", "Kommunal", "Reklama", "Jihoz", "Boshqa"].map((c) => <option key={c} value={c} />)}</datalist>
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold text-gray-700">Summa (so‘m)
+          <input type="number" required min={1} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        </label>
+        <label className="block text-sm font-semibold text-gray-700">Sana
+          <input type="date" required max={todayIso()} value={spentAt} onChange={(e) => setSpentAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        </label>
+      </div>
+      <label className="block text-sm font-semibold text-gray-700">Izoh
+        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlash"}</button>
+    </Dialog>
+  );
+}
+

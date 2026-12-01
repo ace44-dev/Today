@@ -14,7 +14,7 @@ export class LoginDto {
 
   @IsString()
   @IsNotEmpty()
-  @MinLength(12)
+  @MinLength(6)
   @MaxLength(128)
   password: string;
 }

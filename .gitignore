@@ -2,10 +2,9 @@
 node_modules/
 dist/
 coverage/
-.env
-.env.*
 !.env.example
 *.log
 .DS_Store
 client/.vite/
 server/.tsbuildinfo
+config.bat

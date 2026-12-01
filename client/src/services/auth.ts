@@ -2,11 +2,15 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 
 const API_URL = '/api';
 
+export type StaffRole = 'admin' | 'manager' | 'examiner' | 'typography';
+
+const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'typography'];
+
 export interface AdminUser {
   id: number;
   fullName: string;
   email: string;
-  role: 'admin';
+  role: StaffRole;
 }
 
 interface LoginResponse {
@@ -58,8 +62,8 @@ export async function loginAdmin(
     throw new Error('Server bo‘sh javob qaytardi. Backend sozlamalarini tekshiring.');
   }
 
-  if (!data.accessToken || data.user?.role !== 'admin') {
-    throw new Error('Admin avtorizatsiyasi muvaffaqiyatsiz.');
+  if (!data.accessToken || !data.user || !STAFF_ROLES.includes(data.user.role)) {
+    throw new Error('Tizimga kirish muvaffaqiyatsiz.');
   }
 
   sessionStorage.setItem(TOKEN_KEY, data.accessToken);
@@ -95,5 +99,17 @@ export function logoutAdmin(): void {
 }
 
 export function isAdminLoggedIn(): boolean {
-  return Boolean(getAdminToken() && getAdminUser()?.role === 'admin');
+  return Boolean(getAdminToken() && getAdminUser());
+}
+
+export function getUserRole(): StaffRole | null {
+  return getAdminUser()?.role ?? null;
+}
+
+/** Rol bo‘yicha kirgandan keyin birinchi ochiladigan sahifa. */
+export function homePathFor(role: StaffRole): string {
+  if (role === 'manager') return '/admin/students';
+  if (role === 'examiner') return '/admin/exam';
+  if (role === 'typography') return '/admin/book-orders';
+  return '/admin';
 }

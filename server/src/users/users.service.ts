@@ -1,0 +1,83 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcryptjs';
+import { In, QueryFailedError, Repository } from 'typeorm';
+import { User } from '../auth/entities/user.entity.js';
+import { STAFF_ROLES } from '../auth/roles.js';
+import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
+
+function publicUser(user: User) {
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    isActive: user.isActive,
+    createdAt: user.createdAt,
+  };
+}
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User)
+    private readonly users: Repository<User>,
+  ) {}
+
+  async list() {
+    const users = await this.users.find({
+      where: { role: In([...STAFF_ROLES]) },
+      order: { createdAt: 'DESC' },
+    });
+    return users.map(publicUser);
+  }
+
+  async create(dto: CreateUserDto) {
+    const user = this.users.create({
+      fullName: dto.fullName.trim(),
+      email: dto.email,
+      phone: dto.phone?.trim() || null,
+      passwordHash: await bcrypt.hash(dto.password, 12),
+      role: dto.role,
+      isActive: true,
+    });
+
+    try {
+      return publicUser(await this.users.save(user));
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error as QueryFailedError & { driverError?: { code?: string } })
+          .driverError?.code === '23505'
+      ) {
+        throw new ConflictException('Bu email bilan foydalanuvchi mavjud.');
+      }
+      throw error;
+    }
+  }
+
+  async update(id: number, dto: UpdateUserDto, actorId: number) {
+    const user = await this.users.findOneBy({ id });
+    if (!user) throw new NotFoundException('Foydalanuvchi topilmadi.');
+
+    if (id === actorId && (dto.isActive === false || (dto.role && dto.role !== 'admin'))) {
+      throw new BadRequestException(
+        'O‘zingizning rolingizni o‘zgartirib yoki hisobingizni o‘chirib bo‘lmaydi.',
+      );
+    }
+
+    if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
+    if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
+    if (dto.role !== undefined) user.role = dto.role;
+    if (dto.isActive !== undefined) user.isActive = dto.isActive;
+    if (dto.password) user.passwordHash = await bcrypt.hash(dto.password, 12);
+
+    return publicUser(await this.users.save(user));
+  }
+}

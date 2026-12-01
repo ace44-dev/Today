@@ -767,3 +767,12 @@ img {
   }
 }
 
+
+/* Yon menyu: bo'lim sarlavhalari orasida bo'shliq */
+.admin-nav .admin-menu-title {
+  margin-top: 16px;
+}
+
+.admin-nav > div:first-child .admin-menu-title {
+  margin-top: 0;
+}

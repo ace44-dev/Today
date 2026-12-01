@@ -5,6 +5,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+export type StudentStatus = 'waiting' | 'testing' | 'tested' | 'grouped';
+
 export type StudentTestResult = {
   subject: string;
   score: number;
@@ -83,6 +85,12 @@ export class StudentIntake {
 
   @Column({ name: 'test_results', type: 'jsonb', default: () => "'[]'::jsonb" })
   testResults: StudentTestResult[];
+
+  @Column({ type: 'varchar', length: 20, default: 'waiting' })
+  status: StudentStatus;
+
+  @Column({ name: 'registered_by', type: 'integer', nullable: true })
+  registeredBy: number | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

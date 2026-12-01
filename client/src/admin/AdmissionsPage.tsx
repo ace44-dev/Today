@@ -1,7 +1,8 @@
 'use client'
 
 import { parseStudentTranscript } from '../qabul/localParser'
-import { buildSubjectTest, SUBJECT_QUESTIONS, type TestQuestion } from '../qabul/questions'
+import type { TestQuestion } from '../qabul/questions'
+import { getExamTest } from '../services/academicApi'
 import { EMPTY_FORM, type StudentForm } from '../qabul/student'
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState } from 'react'
 import { submitStudentIntake, submitStudentTestResult } from '../services/api'
@@ -22,7 +23,14 @@ const KHOREZM_DISTRICTS = [
 	'Urganch tumani', 'Xazorasp tumani', 'Tuproqqal’a tumani', 'Xonqa tumani', 'Xiva tumani',
 	'Shovot tumani', 'Yangiariq tumani', 'Yangibozor tumani',
 ]
-type Stage = 'record' | 'review' | 'test'
+type Stage = 'record' | 'review' | 'saved' | 'test'
+
+export type ExamStudent = { id: string; fullName: string; subjects: string[] }
+type AdmissionsPageProps = {
+	mode: 'register' | 'exam'
+	student?: ExamStudent
+	onExit: () => void
+}
 type TestMode = 'select' | 'quiz' | 'result'
 
 type SpeechAlternativeLike = { transcript: string }
@@ -43,21 +51,24 @@ type SpeechWindow = Window & {
 	webkitSpeechRecognition?: new () => SpeechRecognitionLike
 }
 
-export default function AdmissionsPage() {
-	const [stage, setStage] = useState<Stage>('record')
+export default function AdmissionsPage({ mode, student, onExit }: AdmissionsPageProps) {
+	const isExam = mode === 'exam'
+	const [stage, setStage] = useState<Stage>(isExam ? 'test' : 'record')
 	const [transcript, setTranscript] = useState('')
 	const [saving, setSaving] = useState(false)
 	const [listening, setListening] = useState(false)
 	const [speechMessage, setSpeechMessage] = useState('')
 	const [error, setError] = useState('')
-	const [form, setForm] = useState<StudentForm>(EMPTY_FORM)
+	const [form, setForm] = useState<StudentForm>(isExam && student ? { ...EMPTY_FORM, full_name: student.fullName, subjects: student.subjects } : EMPTY_FORM)
 	const [testMode, setTestMode] = useState<TestMode>('select')
 	const [testSubject, setTestSubject] = useState<string | null>(null)
 	const [questions, setQuestions] = useState<TestQuestion[]>([])
+	const [loadingTest, setLoadingTest] = useState(false)
+	const [testError, setTestError] = useState('')
 	const [questionIndex, setQuestionIndex] = useState(0)
 	const [quizAnswers, setQuizAnswers] = useState<number[]>([])
 	const [stoppedByThreshold, setStoppedByThreshold] = useState(false)
-	const [savedStudentId, setSavedStudentId] = useState<string | null>(null)
+	const [savedStudentId, setSavedStudentId] = useState<string | null>(isExam && student ? student.id : null)
 	const [testSaveStatus, setTestSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 	const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
 
@@ -166,14 +177,7 @@ export default function AdmissionsPage() {
 		try {
 			const result = await submitStudentIntake(form)
 			setSavedStudentId(result.id)
-			setTestSubject(null)
-			setQuestionIndex(0)
-			setQuizAnswers([])
-			setStoppedByThreshold(false)
-			setQuestions([])
-			setTestSaveStatus('idle')
-			setTestMode('select')
-			setStage('test')
+			setStage('saved')
 		} catch {
 				setError('Ma’lumotni saqlab bo‘lmadi. Bazaga ulanishni tekshirib, qayta urinib ko‘ring.')
 		} finally {
@@ -182,6 +186,7 @@ export default function AdmissionsPage() {
 	}
 
 	function startOver() {
+		if (isExam) { onExit(); return }
 		setForm(EMPTY_FORM)
 		setSavedStudentId(null)
 		setTranscript('')
@@ -195,14 +200,23 @@ export default function AdmissionsPage() {
 		setStage('record')
 	}
 
-	function startTest() {
-		if (!testSubject || !SUBJECT_QUESTIONS[testSubject]) return
-		setQuestionIndex(0)
-		setQuizAnswers([])
-		setStoppedByThreshold(false)
-		setQuestions(buildSubjectTest(testSubject))
-		setTestSaveStatus('idle')
-		setTestMode('quiz')
+	async function startTest() {
+		if (!testSubject || loadingTest) return
+		setLoadingTest(true)
+		setTestError('')
+		try {
+			const loaded = await getExamTest(testSubject)
+			setQuestionIndex(0)
+			setQuizAnswers([])
+			setStoppedByThreshold(false)
+			setQuestions(loaded)
+			setTestSaveStatus('idle')
+			setTestMode('quiz')
+		} catch (cause) {
+			setTestError(cause instanceof Error ? cause.message : 'Testni yuklab bo‘lmadi.')
+		} finally {
+			setLoadingTest(false)
+		}
 	}
 
 	function continueTest() {
@@ -243,7 +257,7 @@ export default function AdmissionsPage() {
 					{stage === 'record' && <div className="record-layout">
 						<header className="qabul-record-header">
 							<div className="qabul-record-brand"><span>Q</span><div><small>TODAY TA’LIM</small><strong>Qabul moduli</strong></div></div>
-							<nav className="record-stepper" aria-label="Qabul bosqichlari"><span className="active"><i>01</i> Suhbat</span><b /><span><i>02</i> Anketa</span><b /><span><i>03</i> Daraja testi</span></nav>
+							<nav className="record-stepper" aria-label="Qabul bosqichlari"><span className="active"><i>01</i> Suhbat</span><b /><span><i>02</i> Anketa</span><b /><span><i>03</i> Imtihonga yuborish</span></nav>
 						</header>
 						<section className={`record-screen ${listening ? 'is-listening' : ''}`} aria-label="Ovozli suhbat">
 							<div className="record-side">
@@ -302,14 +316,23 @@ export default function AdmissionsPage() {
 						</section>
 					</div>}
 
+					{stage === 'saved' && <section className="content-card test-launch-card">
+							<span className="card-eyebrow">QABUL SAQLANDI</span>
+							<span className="done-emblem"><CheckIcon /></span>
+							<h2>{form.full_name} ro‘yxatdan o‘tkazildi</h2>
+							<p className="test-lead">O‘quvchi imtihon ro‘yxatiga tushdi. Examiner uni o‘z kabinetidan ochib, testni o‘tkazadi. Natija va daraja shu yerda ko‘rinadi.</p>
+							<div className="test-actions"><button type="button" className="back-button" onClick={onExit}><BackIcon /> O‘quvchilar ro‘yxati</button><button type="button" className="action-button" onClick={startOver}>Yana bir o‘quvchi qo‘shish <ArrowIcon /></button></div>
+						</section>}
+
 					{stage === 'test' && testMode === 'select' && <section className="content-card test-launch-card">
-							<span className="card-eyebrow">QABUL SAQLANDI • KEYINGI QADAM</span>
+							<span className="card-eyebrow">IMTIHON • FAN TESTI</span>
 							<span className="done-emblem"><CheckIcon /></span>
 							<h2>{form.full_name || 'Yangi o‘quvchi'} uchun fan testi</h2>
-							<p className="test-lead">Fan tanlang — qisqa kirish testi shu yerning o‘zida boshlanadi.</p>
+							<p className="test-lead">Fan tanlang — qisqa kirish testi shu yerning o‘zida boshlanadi. Natija avtomatik saqlanadi.</p>
 							<div className="test-subject-picker">{form.subjects.length ? form.subjects.map(subject => <button type="button" className={`test-subject ${testSubject === subject ? 'selected' : ''}`} key={subject} onClick={() => setTestSubject(subject)}><span>{subject}</span>{testSubject === subject && <CheckIcon />}</button>) : <p className="error-message">Anketada fan tanlanmagan. Anketaga qaytib, kamida bitta fan belgilang.</p>}</div>
+							{testError && <p className="error-message" role="alert">{testError}</p>}
 							<p className="test-length">30 ta savol <span>·</span> 3 bosqich</p>
-							<div className="test-actions"><button type="button" className="back-button" onClick={() => setStage('review')}><BackIcon /> Anketaga qaytish</button><button type="button" className="action-button" onClick={startTest} disabled={!testSubject}>Testni boshlash <ArrowIcon /></button></div>
+							<div className="test-actions"><button type="button" className="back-button" onClick={isExam ? onExit : () => setStage('review')}><BackIcon /> {isExam ? 'Ro‘yxatga qaytish' : 'Anketaga qaytish'}</button><button type="button" className="action-button" onClick={() => void startTest()} disabled={!testSubject || loadingTest}>{loadingTest ? 'Yuklanmoqda…' : 'Testni boshlash'} <ArrowIcon /></button></div>
 						</section>}
 
 					{stage === 'test' && testMode === 'quiz' && currentQuestion && <section className="quiz-screen" key={`${testSubject}-${questionIndex}`}>
@@ -329,7 +352,7 @@ export default function AdmissionsPage() {
 							<p className="quiz-result-level">{Math.ceil(answeredCount / 10)}-darajagacha yetib keldi</p>
 							<p className="test-lead">{stoppedByThreshold ? 'Bu darajada 3 ta yoki undan ko‘p xato bo‘lgani uchun keyingi daraja ochilmadi.' : 'Barcha 30 ta savol yakunlandi. Ajoyib ishtirok!'}</p>
 							<p className={`test-save-status ${testSaveStatus === 'error' ? 'has-error' : ''}`} role="status">{testSaveStatus === 'saving' ? 'Natija saqlanmoqda…' : testSaveStatus === 'saved' ? 'Test natijasi saqlandi' : testSaveStatus === 'error' ? 'Natija saqlanmadi. Internetni tekshirib, qayta urinib ko‘ring.' : ''}</p>
-							<div className="test-actions"><button type="button" className="back-button" onClick={() => { setTestSubject(null); setTestMode('select') }}><BackIcon /> Boshqa fan</button><button type="button" className="action-button" onClick={startOver}>Yana bir o‘quvchi qo‘shish <ArrowIcon /></button></div>
+							<div className="test-actions"><button type="button" className="back-button" onClick={() => { setTestSubject(null); setTestMode('select') }}><BackIcon /> Boshqa fan</button><button type="button" className="action-button" onClick={startOver}>{isExam ? 'Imtihon ro‘yxatiga qaytish' : 'Yana bir o‘quvchi qo‘shish'} <ArrowIcon /></button></div>
 							{testSaveStatus === 'error' && <button type="button" className="text-button retry-save" onClick={() => void saveTestResult(quizAnswers, stoppedByThreshold)}>Natijani qayta saqlash</button>}
 						</section>}
 				</div>

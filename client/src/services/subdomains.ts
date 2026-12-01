@@ -5,10 +5,7 @@ export function isModuleSubdomain(module: ModuleSubdomain): boolean {
 }
 
 export function modulePath(module: ModuleSubdomain, sourcePath?: string): string {
-  if (module === 'qabul') {
-    return sourcePath?.startsWith('/qabul') ? sourcePath.slice('/qabul'.length) || '/' : '/';
-  }
-
+  void module;
   return sourcePath?.startsWith('/admin') ? sourcePath.slice('/admin'.length) || '/' : '/';
 }
 
@@ -27,4 +24,11 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
   target.search = '';
   target.hash = '';
   return target.toString();
+}
+
+/** Panel yo'li: admin./qabul. subdomenida '/admin' prefiksi olib tashlanadi. */
+export function panelPath(path: string): string {
+  const hostname = window.location.hostname.toLowerCase();
+  const onSubdomain = hostname.startsWith('admin.') || hostname.startsWith('qabul.');
+  return onSubdomain ? path.replace(/^\/admin\/?/, '/') : path;
 }

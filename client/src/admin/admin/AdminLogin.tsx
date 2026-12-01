@@ -9,8 +9,7 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react';
-import { loginAdmin } from '../../services/auth';
-import { loginQabul } from '../../services/qabulAuth';
+import { homePathFor, loginAdmin } from '../../services/auth';
 import { isModuleSubdomain, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
 
 export default function AdminLogin() {
@@ -36,27 +35,18 @@ export default function AdminLogin() {
         : hostname.startsWith('admin.')
           ? 'admin'
           : null;
-      const adminTarget: ModuleSubdomain = from?.startsWith('/qabul')
-        ? 'qabul'
-        : currentModule ?? 'admin';
+      const target: ModuleSubdomain = currentModule ?? 'admin';
 
-      try {
-        await loginAdmin(email.trim(), password);
-        const path = modulePath(adminTarget, from);
-        if (!isModuleSubdomain(adminTarget)) {
-          window.location.assign(moduleUrl(adminTarget, path));
-          return;
-        }
-        navigate(path, { replace: true });
-      } catch {
-        await loginQabul(email.trim(), password);
-        const path = modulePath('qabul', from);
-        if (!isModuleSubdomain('qabul')) {
-          window.location.assign(moduleUrl('qabul', path));
-          return;
-        }
-        navigate(path, { replace: true });
+      const { user } = await loginAdmin(email.trim(), password);
+      const destination = from ?? homePathFor(user.role);
+      const path = destination.startsWith('/admin')
+        ? modulePath(target, destination)
+        : destination;
+      if (!isModuleSubdomain(target)) {
+        window.location.assign(moduleUrl(target, path));
+        return;
       }
+      navigate(path, { replace: true });
     } catch (err) {
       setError(
         err instanceof Error

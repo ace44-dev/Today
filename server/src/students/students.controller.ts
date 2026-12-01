@@ -1,44 +1,88 @@
-import { Body, Controller, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../auth/roles.js';
+import {
+  JwtAuthGuard,
+  type AuthenticatedRequest,
+} from '../auth/guards/jwt-auth.guard.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
-import { QabulAuthGuard } from './qabul-auth.guard.js';
-import { QabulAuthService } from './qabul-auth.service.js';
-import { QabulLoginDto } from './dto/qabul-login.dto.js';
-import { StudentsService } from './students.service.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
+import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 
-@ApiTags('Student intake')
+@ApiTags('Students')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('students')
 export class StudentsController {
-  constructor(
-    private readonly studentsService: StudentsService,
-    private readonly qabulAuthService: QabulAuthService,
-  ) {}
+  constructor(private readonly studentsService: StudentsService) {}
 
-  @Post('login')
-  @UseGuards(RateLimitGuard)
-  @RateLimit(8, 60)
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Sign in to the Qabul module' })
-  login(@Body() dto: QabulLoginDto) {
-    return this.qabulAuthService.login(dto);
+  @Get()
+  @Roles('admin', 'manager', 'examiner')
+  @ApiOperation({ summary: 'O‘quvchilar ro‘yxati (holat va qidiruv bilan)' })
+  list(@Query('status') status?: string, @Query('q') q?: string) {
+    if (status && !(STUDENT_STATUSES as string[]).includes(status)) {
+      throw new BadRequestException('Noto‘g‘ri holat.');
+    }
+    return this.studentsService.list({ status, q });
+  }
+
+  @Get('stats')
+  @Roles('admin', 'manager', 'examiner')
+  stats() {
+    return this.studentsService.stats();
+  }
+
+  @Get(':id')
+  @Roles('admin', 'manager', 'examiner')
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.findOne(id);
+  }
+
+  @Get(':id/group-suggestions')
+  @Roles('admin', 'manager')
+  @ApiOperation({ summary: 'Daraja bo‘yicha mos guruhlar' })
+  groupSuggestions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.groupSuggestions(id);
   }
 
   @Post()
-  @UseGuards(QabulAuthGuard)
+  @Roles('admin', 'manager')
   @UseGuards(RateLimitGuard)
-  @RateLimit(5, 60)
+  @RateLimit(20, 60)
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create an intake interview record' })
-  @ApiCreatedResponse({ description: 'Student intake saved' })
-  create(@Body() dto: CreateStudentIntakeDto) {
-    return this.studentsService.create(dto);
+  @ApiOperation({ summary: 'Menejer o‘quvchini ro‘yxatdan o‘tkazadi' })
+  create(
+    @Body() dto: CreateStudentIntakeDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.studentsService.create(dto, request.user!.sub);
+  }
+
+  @Post(':id/exam/start')
+  @Roles('admin', 'examiner')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Examiner testni ochadi' })
+  startExam(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.startExam(id);
   }
 
   @Post(':id/tests')
-  @UseGuards(QabulAuthGuard)
-  @ApiOperation({ summary: 'Save a student placement test result' })
+  @Roles('admin', 'examiner')
+  @ApiOperation({ summary: 'Test natijasini saqlash' })
   saveTestResult(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateStudentTestResultDto,

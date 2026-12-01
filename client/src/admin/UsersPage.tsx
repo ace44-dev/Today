@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
+import {
+  createStaffUser,
+  getStaffUsers,
+  updateStaffUser,
+  type StaffUser,
+} from "../services/api";
+import { getAdminUser } from "../services/auth";
+import { ErrorNote, formatDate } from "./studentUi";
+
+const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
+  { value: "admin", label: "Administrator" },
+  { value: "manager", label: "Menejer (qabul)" },
+  { value: "examiner", label: "Examiner (imtihon)" },
+  { value: "typography", label: "Tipografiya" },
+];
+
+const roleLabel = (role: StaffUser["role"]) => ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
+
+const inputClass =
+  "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
+
+export default function UsersPage() {
+  const me = getAdminUser();
+  const [users, setUsers] = useState<StaffUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [resetting, setResetting] = useState<StaffUser | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setUsers(await getStaffUsers());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Foydalanuvchilarni yuklab bo‘lmadi.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function changeRole(user: StaffUser, role: StaffUser["role"]) {
+    setError("");
+    try {
+      await updateStaffUser(user.id, { role });
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Rolni o‘zgartirib bo‘lmadi.");
+    }
+  }
+
+  async function toggleActive(user: StaffUser) {
+    setError("");
+    try {
+      await updateStaffUser(user.id, { isActive: !user.isActive });
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Holatni o‘zgartirib bo‘lmadi.");
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <div className="admin-page-title">
+        <span className="admin-page-icon"><ShieldCheck size={24} /></span>
+        <div>
+          <h2>Foydalanuvchilar</h2>
+          <p>Xodimlar, ularning rollari va kirish huquqlari.</p>
+        </div>
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+            <RefreshCw size={16} /> Yangilash
+          </button>
+          <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
+            <Plus size={16} /> Yangi xodim
+          </button>
+        </div>
+      </div>
+
+      <ErrorNote message={error} />
+
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+        {loading ? (
+          <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[800px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Qo‘shilgan</th><th className="px-5 py-4">Amal</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {users.map((user) => {
+                  const isMe = user.id === me?.id;
+                  return (
+                    <tr key={user.id} className={user.isActive ? "" : "opacity-60"}>
+                      <td className="px-5 py-4">
+                        <strong className="block text-gray-900">{user.fullName}{isMe && <span className="ml-2 text-xs font-normal text-gray-400">(siz)</span>}</strong>
+                        <span className="text-xs text-gray-500">{user.email}</span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <select aria-label={`${user.fullName} roli`} disabled={isMe} value={user.role} onChange={(e) => void changeRole(user, e.target.value as StaffUser["role"])} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none focus:border-green-500 disabled:opacity-60">
+                          {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                        </select>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${user.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{user.isActive ? "Faol" : "O‘chirilgan"}</span>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-4 text-xs text-gray-600">{formatDate(user.createdAt)}</td>
+                      <td className="px-5 py-4">
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => setResetting(user)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Parol</button>
+                          {!isMe && (
+                            <button type="button" onClick={() => void toggleActive(user)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                              {user.isActive ? "O‘chirish" : "Yoqish"}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
+      {resetting && <PasswordDialog user={resetting} onClose={() => setResetting(null)} />}
+    </div>
+  );
+}
+
+function Dialog({ title, onClose, onSubmit, children }: { title: string; onClose: () => void; onSubmit: (e: FormEvent) => void; children: React.ReactNode }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <form onSubmit={onSubmit} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-bold text-gray-900">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
+        </div>
+        {children}
+      </form>
+    </div>
+  );
+}
+
+function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<StaffUser["role"]>("manager");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await createStaffUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, password, role });
+      onCreated();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Xodimni yaratib bo‘lmadi.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title="Yangi xodim" onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      <label className="block text-sm font-semibold text-gray-700">F.I.Sh
+        <input required minLength={3} maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Email (login)
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Telefon (ixtiyoriy)
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Rol
+        <select value={role} onChange={(e) => setRole(e.target.value as StaffUser["role"])} className={`mt-1.5 ${inputClass}`}>
+          {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Parol (kamida 8 belgi)
+        <input type="password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
+        {saving ? "Saqlanmoqda…" : "Xodim qo‘shish"}
+      </button>
+    </Dialog>
+  );
+}
+
+function PasswordDialog({ user, onClose }: { user: StaffUser; onClose: () => void }) {
+  const [password, setPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await updateStaffUser(user.id, { password });
+      setDone(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Parolni almashtirib bo‘lmadi.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title={`Yangi parol — ${user.fullName}`} onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      {done ? (
+        <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">Parol almashtirildi ({roleLabel(user.role)}).</p>
+      ) : (
+        <>
+          <label className="block text-sm font-semibold text-gray-700">Yangi parol (kamida 8 belgi)
+            <input type="password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={`mt-1.5 ${inputClass}`} />
+          </label>
+          <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
+            {saving ? "Saqlanmoqda…" : "Parolni almashtirish"}
+          </button>
+        </>
+      )}
+    </Dialog>
+  );
+}

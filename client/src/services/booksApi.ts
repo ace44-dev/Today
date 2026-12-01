@@ -1,0 +1,85 @@
+import { adminApi } from "./adminApi";
+
+export interface Book {
+  id: number;
+  title: string;
+  subject: string;
+  grade: string;
+  pages: number | null;
+  description: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export type BookInput = {
+  title: string;
+  subject?: string;
+  grade?: string;
+  pages?: number;
+  description?: string;
+};
+
+export type OrderStatus = "new" | "accepted" | "printing" | "ready" | "delivered" | "cancelled";
+export type PaymentStatus = "unpaid" | "partial" | "paid";
+
+export interface BookOrder {
+  id: number;
+  status: OrderStatus;
+  dueDate: string | null;
+  note: string;
+  paidAmount: number;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string | null;
+  itemCount: number;
+  totalQuantity: number;
+  total: number;
+  unpricedItems: number;
+  paymentStatus: PaymentStatus;
+}
+
+export interface BookOrderItem {
+  id: number;
+  bookId: number;
+  title: string;
+  subject: string;
+  grade: string;
+  quantity: number;
+  unitPrice: number | null;
+}
+
+export interface BookOrderEvent {
+  id: number;
+  status: OrderStatus;
+  note: string;
+  createdAt: string;
+  userName: string | null;
+}
+
+export interface BookOrderDetail extends BookOrder {
+  items: BookOrderItem[];
+  events: BookOrderEvent[];
+}
+
+export const getBooks = () => adminApi<Book[]>("/books");
+export const createBook = (input: BookInput) =>
+  adminApi<Book>("/books", { method: "POST", body: JSON.stringify(input) });
+export const updateBook = (id: number, input: Partial<BookInput> & { isActive?: boolean }) =>
+  adminApi<Book>(`/books/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+
+export const getBookOrders = () => adminApi<BookOrder[]>("/book-orders");
+export const getBookOrder = (id: number) => adminApi<BookOrderDetail>(`/book-orders/${id}`);
+export const createBookOrder = (input: {
+  items: { bookId: number; quantity: number }[];
+  dueDate?: string;
+  note?: string;
+}) => adminApi<BookOrderDetail>("/book-orders", { method: "POST", body: JSON.stringify(input) });
+export const changeBookOrderStatus = (id: number, status: OrderStatus, note?: string) =>
+  adminApi<BookOrderDetail>(`/book-orders/${id}/status`, {
+    method: "POST",
+    body: JSON.stringify({ status, note: note || undefined }),
+  });
+export const setBookOrderPricing = (id: number, items: { itemId: number; unitPrice: number }[]) =>
+  adminApi<BookOrderDetail>(`/book-orders/${id}/pricing`, { method: "PATCH", body: JSON.stringify({ items }) });
+export const setBookOrderPayment = (id: number, paidAmount: number) =>
+  adminApi<BookOrderDetail>(`/book-orders/${id}/payment`, { method: "PATCH", body: JSON.stringify({ paidAmount }) });

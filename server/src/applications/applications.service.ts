@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { returnedRows } from '../common/returned-rows.js';
 import { CreateApplicationDto } from './dto/create-application.dto.js';
 
 @Injectable()
@@ -35,13 +36,13 @@ export class ApplicationsService {
   }
 
   async updateStatus(id: number, status: string) {
-    const rows = await this.dataSource.query(
+    const rows = returnedRows<Record<string, unknown>>(await this.dataSource.query(
       `UPDATE applications SET status = $2
        WHERE id = $1
        RETURNING id, full_name AS "fullName", phone, status,
                  created_at AS "createdAt"`,
       [id, status],
-    );
+    ));
     if (!rows[0]) throw new NotFoundException('Ariza topilmadi.');
     return rows[0];
   }
