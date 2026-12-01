@@ -115,24 +115,64 @@ const BOOKS = [
   { title: 'Kimyo 8-sinf', category: 'Darslik', subject: 'Kimyo', grade: '8-sinf', price: 72_000, pages: 200, color: '#657997' },
   { title: 'Fizika 9-sinf', category: 'Darslik', subject: 'Fizika', grade: '9-sinf', price: 65_000, pages: 208, color: '#8c5e61' },
   { title: 'Rus tili 6-sinf', category: 'Chet tili', subject: 'Rus tili va adabiyoti', grade: '6-sinf', price: 58_000, pages: 176, color: '#63848a' },
+  { title: 'Tarix 8-sinf', category: 'Darslik', subject: 'Tarix', grade: '8-sinf', price: 62_000, pages: 190, color: '#8a5a44' },
+  { title: 'Geografiya atlas', category: 'Atlas', subject: 'Geografiya', grade: '', price: 110_000, pages: 104, color: '#4f7a6e' },
+  { title: 'Ingliz tili grammatikasi', category: 'Chet tili', subject: 'Ingliz tili', grade: '', price: 85_000, pages: 240, color: '#7a6b9a' },
+  { title: 'Huquq asoslari', category: 'Darslik', subject: 'Huquq', grade: '10-sinf', price: 70_000, pages: 160, color: '#9a6b4f' },
+  // Narxi hali belgilanmagan maxsus nashr: buyurtmada narxni nashriyot kiritadi.
+  { title: 'Maktab yilnomasi (maxsus nashr)', category: 'Maxsus', subject: '', grade: '', price: null, pages: 120, color: '#6b7a4f' },
 ];
 
-// holat yo'li: new -> accepted -> printing -> ready -> delivering -> delivered (yoki new -> cancelled)
+// Buyurtma holati yo'li va har bosqich boshlanadigan vaqt (buyurtma berilgandan soat o'tib)
 const PATH = ['new', 'accepted', 'printing', 'ready', 'delivering', 'delivered'];
-// paid: jami summaning ulushi (0..1)
-const ORDERS = [
-  { branch: 'Roziy', customer: 'Dilnoza Rahimova', phone: '+998 90 000 00 01', items: [['Matematika 7-sinf', 2], ['Ona tili 5-sinf', 1]], status: 'new', ago: 0 },
-  { branch: 'Yunusobod', customer: 'Sardor Qodirov', phone: '+998 90 000 00 02', items: [['IELTS Practice Tests', 1]], status: 'new', ago: 0, extra: 'Muqova yumshoq bo‘lsin.' },
-  { branch: 'Chilonzor', customer: 'Madina Yusupova', phone: '+998 90 000 00 03', items: [['Ona tili 5-sinf', 3], ['Rus tili 6-sinf', 1]], status: 'new', ago: 1 },
-  { branch: 'Roziy', customer: 'Jasur Karimov', phone: '+998 90 000 00 04', items: [['English File Elementary', 2]], status: 'accepted', ago: 2 },
-  { branch: 'Markaz', customer: '', phone: '', items: [['Matematika 7-sinf', 20], ['Fizika 9-sinf', 15]], status: 'printing', ago: 3, due: 5, extra: 'Yangi o‘quv yili uchun' },
-  { branch: 'Yunusobod', customer: 'Aziza Ismoilova', phone: '+998 90 000 00 05', items: [['Kimyo 8-sinf', 1], ['Biologiya atlas', 1]], status: 'ready', ago: 4, paid: 0.5 },
-  { branch: 'Chilonzor', customer: 'Bobur Tursunov', phone: '+998 90 000 00 06', items: [['Fizika 9-sinf', 2], ['Matematika 7-sinf', 1]], status: 'delivering', ago: 5, paid: 0.4 },
-  { branch: 'Roziy', customer: 'Kamola Davronova', phone: '+998 90 000 00 17', items: [['Matematika 7-sinf', 1]], status: 'delivered', ago: 7, paid: 1 },
-  { branch: 'Markaz', customer: '', phone: '', items: [['IELTS Practice Tests', 10], ['English File Elementary', 10]], status: 'delivered', ago: 9, paid: 0.7 },
-  { branch: 'Yunusobod', customer: 'Doston Rustamov', phone: '+998 90 000 00 16', items: [['Biologiya atlas', 2]], status: 'cancelled', ago: 6 },
-];
+const STEP_HOURS = { new: 0, accepted: 3, printing: 26, ready: 74, delivering: 98, delivered: 122, cancelled: 6 };
+const STEP_NOTES = {
+  new: 'Buyurtma berildi',
+  accepted: 'Buyurtma qabul qilindi',
+  printing: 'Bosishga yuborildi',
+  ready: 'Tayyor, olib ketish mumkin',
+  delivering: 'Kuryerga topshirildi',
+  delivered: 'Yetkazib berildi',
+};
 
+// [filial, mijoz, [[kitob, soni], ...], holat, necha kun oldin, to'langan ulushi, qo'shimcha: { due, extra, reason }]
+const ORDERS = [
+  // Yangi
+  ['Roziy', 'Dilnoza Rahimova', [['Matematika 7-sinf', 2], ['Ona tili 5-sinf', 1]], 'new', 0, 0, {}],
+  ['Yunusobod', 'Sardor Qodirov', [['IELTS Practice Tests', 1]], 'new', 0, 0, { extra: 'Muqova yumshoq bo‘lsin.' }],
+  ['Chilonzor', 'Madina Yusupova', [['Ona tili 5-sinf', 3], ['Rus tili 6-sinf', 1]], 'new', 1, 0, {}],
+  ['Sergeli', 'Aziza Ismoilova', [['Kimyo 8-sinf', 1], ['Biologiya atlas', 1]], 'new', 1, 0, {}],
+  // Qabul qilingan
+  ['Roziy', 'Jasur Karimov', [['English File Elementary', 2]], 'accepted', 2, 0, { due: 6 }],
+  ['Markaz', '', [['Maktab yilnomasi (maxsus nashr)', 30]], 'accepted', 2, 0, { extra: 'Narx hali kelishilmagan', due: 14 }],
+  ['Chilonzor', 'Behruz Normatov', [['Tarix 8-sinf', 2]], 'accepted', 3, 0, {}],
+  // Bosilmoqda
+  ['Markaz', '', [['Matematika 7-sinf', 20], ['Fizika 9-sinf', 15]], 'printing', 4, 0.3, { due: 5, extra: 'Yangi o‘quv yili uchun' }],
+  ['Yunusobod', 'Mirzo Aliyev', [['Fizika 9-sinf', 1]], 'printing', 4, 0, {}],
+  ['Sergeli', 'Gulnora Saidova', [['Kimyo 8-sinf', 2], ['Huquq asoslari', 1]], 'printing', 5, 0.5, { due: 3 }],
+  // Tayyor
+  ['Yunusobod', 'Feruza Ergasheva', [['Matematika 7-sinf', 1], ['Fizika 9-sinf', 1]], 'ready', 6, 0.5, {}],
+  ['Roziy', 'Shahzod Nazarov', [['Geografiya atlas', 2]], 'ready', 7, 1, {}],
+  // Yetkazilmoqda (bittasining muddati o'tib ketgan)
+  ['Chilonzor', 'Bobur Tursunov', [['Fizika 9-sinf', 2], ['Matematika 7-sinf', 1]], 'delivering', 8, 0.4, { due: 1 }],
+  ['Markaz', '', [['IELTS Practice Tests', 6], ['Ingliz tili grammatikasi', 6]], 'delivering', 9, 0.5, { due: -2, extra: 'Muddat o‘tib ketgan, nashriyotga eslatilsin' }],
+  ['Yunusobod', 'Otabek Xolmatov', [['IELTS Practice Tests', 1], ['Ingliz tili grammatikasi', 1]], 'delivering', 10, 0, {}],
+  // Yetkazilgan
+  ['Roziy', 'Kamola Davronova', [['Matematika 7-sinf', 1]], 'delivered', 12, 1, {}],
+  ['Markaz', '', [['IELTS Practice Tests', 10], ['English File Elementary', 10]], 'delivered', 15, 0.7, { extra: 'Qolgan qismi keyingi oy to‘lanadi' }],
+  ['Chilonzor', 'Anvar Mirzayev', [['Matematika 7-sinf', 1], ['Ona tili 5-sinf', 1]], 'delivered', 18, 1, {}],
+  ['Roziy', 'Hilola Qosimova', [['Rus tili 6-sinf', 2]], 'delivered', 22, 1, {}],
+  ['Yunusobod', 'Javohir Tojiboyev', [['Fizika 9-sinf', 1], ['Kimyo 8-sinf', 1]], 'delivered', 27, 1, {}],
+  ['Sergeli', 'Munisa Ortiqova', [['Tarix 8-sinf', 1], ['Geografiya atlas', 1]], 'delivered', 33, 1, {}],
+  ['Markaz', '', [['Matematika 7-sinf', 30], ['Ona tili 5-sinf', 30], ['Rus tili 6-sinf', 15]], 'delivered', 41, 1, { extra: 'Sentabr o‘quv yili partiyasi' }],
+  ['Chilonzor', 'Ulug‘bek Sodiqov', [['English File Elementary', 1], ['Ingliz tili grammatikasi', 1]], 'delivered', 49, 1, {}],
+  ['Roziy', 'Shaxnoza Zokirova', [['Ingliz tili grammatikasi', 2]], 'delivered', 58, 1, {}],
+  ['Markaz', '', [['Biologiya atlas', 12], ['Kimyo 8-sinf', 12]], 'delivered', 67, 1, {}],
+  // Bekor qilingan
+  ['Yunusobod', 'Doston Rustamov', [['Biologiya atlas', 2]], 'cancelled', 6, 0, { reason: 'Mijoz rad etdi' }],
+  ['Roziy', 'Akmal Boboqulov', [['Fizika 9-sinf', 1]], 'cancelled', 14, 0, { reason: 'Takroriy buyurtma' }],
+  ['Markaz', '', [['Huquq asoslari', 10]], 'cancelled', 30, 0, { reason: 'Byudjet tasdiqlanmadi' }],
+];
 
 // ---------- O'qituvchi moduli ----------
 const TEACHERS = [
@@ -590,65 +630,79 @@ async function seed() {
     bookIds[book.title] = { id: created.rows[0].id, price: book.price };
   }
 
+  // Bosqichlarni nashriyot akkaunti (bo'lsa) qabul qilgan, buyurtmani admin bergan va bekor qilgan.
+  const publisher = await client.query(`SELECT id FROM users WHERE role = 'publisher' ORDER BY id LIMIT 1`);
+  const publisherId = publisher.rows[0]?.id ?? adminId;
+  const nowMs = Date.now();
+  const orderBranches = new Set();
+
   // Kitob buyurtmalari: tarix, narx va to'lovlar jurnali bilan mos
   let bookPaymentCount = 0;
-  for (const order of ORDERS) {
-    const created = daysAgo(order.ago, 25);
-    const steps = order.status === 'cancelled' ? ['new', 'cancelled'] : PATH.slice(0, PATH.indexOf(order.status) + 1);
-    const lastAt = new Date(created.getTime() + (steps.length - 1) * 3 * 3_600_000);
-    const total = order.items.reduce((sum, [title, qty]) => sum + bookIds[title].price * qty, 0);
-    const paid = Math.round(total * (order.paid ?? 0));
+  for (const [index, [branch, customer, items, status, ago, paidShare, extra]] of ORDERS.entries()) {
+    const created = daysAgo(ago, 25);
+    orderBranches.add(branch);
+    const steps = status === 'cancelled' ? ['new', 'cancelled'] : PATH.slice(0, PATH.indexOf(status) + 1);
+    const at = (step) => new Date(Math.min(nowMs, created.getTime() + STEP_HOURS[step] * 3_600_000));
+    const lastAt = at(steps.at(-1));
+    // Narxi belgilanmagan kitoblar jamiga kirmaydi; bunday buyurtmaga to'lov kiritilmaydi.
+    const priced = items.every(([title]) => bookIds[title].price !== null);
+    const total = items.reduce((sum, [title, qty]) => sum + (bookIds[title].price ?? 0) * qty, 0);
+    const paid = priced ? Math.round(total * paidShare) : 0;
+    const phoneNo = customer ? phone('90', 600 + index) : '';
 
     const row = await client.query(
       `INSERT INTO book_orders
         (status, due_date, note, paid_amount, created_by, created_at, updated_at, customer_name, customer_phone, branch)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
       [
-        order.status,
-        order.due ? iso(daysAgo(-order.due)) : null,
-        order.extra ? `Demo buyurtma · ${order.extra}` : 'Demo buyurtma',
+        status,
+        extra.due !== undefined ? localIso(daysAgo(-extra.due)) : null,
+        extra.extra ? `Demo buyurtma · ${extra.extra}` : 'Demo buyurtma',
         paid,
         adminId,
         created,
         lastAt,
-        order.customer,
-        order.phone,
-        order.branch,
+        customer,
+        phoneNo,
+        branch,
       ],
     );
     const orderId = row.rows[0].id;
 
-    for (const [title, qty] of order.items) {
+    for (const [title, qty] of items) {
       await client.query(
         `INSERT INTO book_order_items (order_id, book_id, quantity, unit_price) VALUES ($1, $2, $3, $4)`,
         [orderId, bookIds[title].id, qty, bookIds[title].price],
       );
     }
-    for (const [i, status] of steps.entries()) {
+    for (const step of steps) {
+      const isOrder = step === 'new' || step === 'cancelled';
       await client.query(
         `INSERT INTO book_order_events (order_id, status, note, user_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
-        [orderId, status, i === 0 ? 'Buyurtma berildi' : '', adminId, new Date(created.getTime() + i * 3 * 3_600_000)],
+        [orderId, step, step === 'cancelled' ? (extra.reason ?? 'Bekor qilindi') : STEP_NOTES[step], isOrder ? adminId : publisherId, at(step)],
       );
     }
     if (paid > 0) {
-      // Ikki bo'lakda: yarmi buyurtma kuni, qolgani keyin.
-      const first = Math.round(paid / 2);
-      for (const [part, amount] of [[0, first], [1, paid - first]]) {
-        if (amount <= 0) continue;
+      // To'liq to'langanlar ikki bo'lakda (60/40), qisman to'langanlar bitta bo'lakda.
+      const parts = paidShare === 1 ? [Math.round(paid * 0.6), paid - Math.round(paid * 0.6)] : [paid];
+      for (const [partIndex, amount] of parts.entries()) {
+        const date = new Date(Math.min(nowMs, created.getTime() + (1 + partIndex * 5) * 86_400_000));
         await client.query(
           `INSERT INTO book_payments (branch, amount, paid_at, note, order_id, created_by) VALUES ($1, $2, $3, $4, $5, $6)`,
-          [order.branch, amount, iso(new Date(Math.min(Date.now(), lastAt.getTime() + part * 86_400_000))), `Demo: #${orderId} buyurtma uchun`, orderId, adminId],
+          [branch, amount, localIso(date), `Demo: #${orderId} buyurtma uchun`, orderId, adminId],
         );
         bookPaymentCount += 1;
       }
     }
   }
-  // Filialning buyurtmaga biriktirilmagan oldindan to'lovi (nashriyot hisob-kitobida "avans")
-  await client.query(
-    `INSERT INTO book_payments (branch, amount, paid_at, note, created_by) VALUES ('Chilonzor', 300000, $1, 'Demo: avans', $2)`,
-    [iso(daysAgo(2)), adminId],
-  );
-  bookPaymentCount += 1;
+  // Filiallarning buyurtmaga biriktirilmagan oldindan to'lovlari (nashriyot hisob-kitobida "avans")
+  for (const [branch, amount, ago] of [['Chilonzor', 300_000, 2], ['Sergeli', 150_000, 20], ['Roziy', 200_000, 40]]) {
+    await client.query(
+      `INSERT INTO book_payments (branch, amount, paid_at, note, created_by) VALUES ($1, $2, $3, 'Demo: avans', $4)`,
+      [branch, amount, localIso(daysAgo(ago)), adminId],
+    );
+    bookPaymentCount += 1;
+  }
 
   const school = await seedSchool(adminId);
 
@@ -662,6 +716,7 @@ async function seed() {
     expenses: expenseCount,
     books: BOOKS.length,
     bookOrders: ORDERS.length,
+    bookBranches: orderBranches.size,
     bookPayments: bookPaymentCount,
   };
 }
