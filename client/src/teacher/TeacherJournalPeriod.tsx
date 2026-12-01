@@ -1,3 +1,4 @@
+import { formatUzDate } from '../services/dates'
 import { CalendarDays, ClipboardList } from 'lucide-react';
 import type { JournalLessonSummary } from '../services/teacherApi';
 import './teacher-journal-period.css';
@@ -17,7 +18,7 @@ export default function TeacherJournalPeriod({ lessons, loading, onOpenLesson }:
 
   return <section className="teacher-period-journal" aria-label="Davr bo‘yicha jurnal">
     {lessons.map((lesson) => <article className="teacher-period-lesson" key={lesson.id}>
-      <header><div><span><CalendarDays size={15} /> {new Date(`${lesson.lessonDate}T12:00:00`).toLocaleDateString('uz-UZ', { weekday: 'long', day: 'numeric', month: 'long' })}</span><h3>{lesson.topic}</h3></div><button type="button" onClick={() => onOpenLesson(lesson.lessonDate)}>Kunlik jurnalni ochish</button></header>
+      <header><div><span><CalendarDays size={15} /> {formatUzDate(new Date(`${lesson.lessonDate}T12:00:00`), { weekday: 'long', month: 'long' })}</span><h3>{lesson.topic}</h3></div><button type="button" onClick={() => onOpenLesson(lesson.lessonDate)}>Kunlik jurnalni ochish</button></header>
       {lesson.homework && <p className="teacher-period-homework"><strong>Uyga vazifa:</strong> {lesson.homework}</p>}
       {lesson.entries.length ? <div className="teacher-journal-table-wrap"><table className="teacher-journal-table"><thead><tr><th>O‘quvchi</th><th>Davomat</th><th>Baho</th><th>Darsdagi xulqi</th><th>Izoh</th></tr></thead><tbody>{lesson.entries.map((entry) => <tr key={entry.studentId}><td><strong>{entry.fullName}</strong></td><td><span className={`history-pill ${entry.attendance}`}>{ATTENDANCE[entry.attendance]}</span></td><td><span className={`history-grade ${entry.grade ? `grade-${entry.grade}` : ''}`}>{entry.grade ?? '—'}</span></td><td><span className={`history-pill ${entry.discipline}`}>{DISCIPLINE[entry.discipline]}</span></td><td>{entry.note || '—'}</td></tr>)}</tbody></table></div> : <p className="teacher-period-unmarked">Bu dars uchun jurnal hali saqlanmagan.</p>}
     </article>)}

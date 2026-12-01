@@ -1,0 +1,34 @@
+/**
+ * O'zbekcha (lotin) sanalar. Brauzerlarning `toLocaleDateString('uz-UZ')` natijasi
+ * ishonchsiz: oy va hafta kunlari nomlari o'rniga "M12", "Tue" chiqishi mumkin.
+ */
+const MONTHS_LONG = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const MONTHS_SHORT = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
+// Date.getDay(): 0 = yakshanba
+const WEEKDAYS_LONG = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
+const WEEKDAYS_SHORT = ['yak', 'dush', 'sesh', 'chor', 'pay', 'juma', 'shan'];
+
+export interface UzDateParts {
+  weekday?: 'long' | 'short';
+  month?: 'long' | 'short';
+  year?: boolean;
+}
+
+/**
+ * Misollar (2026-12-02, chorshanba):
+ *   {}                                        -> "2"
+ *   { month: 'short' }                        -> "2-dek"
+ *   { month: 'long', weekday: 'long' }        -> "chorshanba, 2-dekabr"
+ *   { month: 'short', weekday: 'short' }      -> "chor, 2-dek"
+ *   { month: 'short', year: true }            -> "2-dek, 2026"
+ */
+export function formatUzDate(date: Date, parts: UzDateParts = {}): string {
+  const day = date.getDate();
+  const base = parts.month
+    ? `${day}-${(parts.month === 'long' ? MONTHS_LONG : MONTHS_SHORT)[date.getMonth()]}`
+    : String(day);
+  const withYear = parts.year ? `${base}, ${date.getFullYear()}` : base;
+  if (!parts.weekday) return withYear;
+  const weekday = (parts.weekday === 'long' ? WEEKDAYS_LONG : WEEKDAYS_SHORT)[date.getDay()];
+  return `${weekday}, ${withYear}`;
+}

@@ -1,3 +1,4 @@
+import { formatUzDate } from '../services/dates'
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, List } from 'lucide-react';
 import './teacher-plan.css';
@@ -51,7 +52,7 @@ export default function TeacherLessonPlanPanel({ plans, onOpenLesson }: Props) {
       </div>
     </div>
     {view === 'calendar' ? <div className="teacher-plan-calendar"><div className="teacher-plan-weekdays">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div><div className="teacher-plan-days">{calendarDays.map(({ key, day, plan }) => day === null ? <span key={key} className="teacher-plan-day blank" /> : <button type="button" key={key} className={`teacher-plan-day ${plan ? 'has-plan' : ''}`} onClick={() => plan && onOpenLesson(plan.lessonDate)} aria-label={plan ? `${day}-sana: ${plan.topic}` : `${day}-sana, reja yo‘q`}><span>{day}</span>{plan && <strong>{plan.topic}</strong>}</button>)}</div></div>
-      : monthPlans.length ? <div className="teacher-plan-list">{monthPlans.map((plan) => <button type="button" className="teacher-plan-row" key={plan.id} onClick={() => onOpenLesson(plan.lessonDate)}><span>{new Date(`${plan.lessonDate}T12:00:00`).toLocaleDateString('uz-UZ', { weekday: 'short', day: 'numeric', month: 'short' })}</span><strong>{plan.topic}</strong><ArrowRight size={16} /></button>)}</div>
+      : monthPlans.length ? <div className="teacher-plan-list">{monthPlans.map((plan) => <button type="button" className="teacher-plan-row" key={plan.id} onClick={() => onOpenLesson(plan.lessonDate)}><span>{formatUzDate(new Date(`${plan.lessonDate}T12:00:00`), { weekday: 'short', month: 'short' })}</span><strong>{plan.topic}</strong><ArrowRight size={16} /></button>)}</div>
         : <div className="teacher-empty compact">Bu oy uchun dars rejasi kiritilmagan.</div>}
     {!monthPlans.length && view === 'calendar' && <p className="teacher-plan-empty-note">Bu oyda menejer kiritgan dars rejasi yo‘q.</p>}
   </section>;

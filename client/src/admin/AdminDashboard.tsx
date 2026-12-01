@@ -5,6 +5,7 @@ import { getAdminCourses, getApplicationStats, getStudentStats, type StudentStat
 import { getReportOverview, type ReportOverview } from "../services/academicApi";
 import { daysAgoIso, money, todayIso } from "./ui";
 import { panelPath } from "../services/subdomains";
+import { formatUzDate } from "../services/dates";
 
 export default function AdminDashboard() {
   const adminPath = panelPath;
@@ -47,7 +48,7 @@ export default function AdminDashboard() {
   return (
     <div className="admin-page">
       <div className="admin-welcome"><div><span className="admin-eyebrow">BOSHQARUV MARKAZI</span><h2>Xush kelibsiz!</h2><p>Today Ta’lim Markazining ma’muriy paneli. Kerakli bo‘limni tanlab, ishni boshlang.</p></div><div className="admin-welcome-icon"><BookOpen size={44} /></div></div>
-      <div className="admin-section-heading"><div><h2>Umumiy ko‘rsatkichlar</h2><p>Ma’lumotlar bazadan olinadi.</p></div><span className="admin-date"><Clock3 size={15} />{new Date().toLocaleDateString("uz-UZ")}</span></div>
+      <div className="admin-section-heading"><div><h2>Umumiy ko‘rsatkichlar</h2><p>Ma’lumotlar bazadan olinadi.</p></div><span className="admin-date"><Clock3 size={15} />{formatUzDate(new Date(), { month: "long", year: true })}</span></div>
       <div className="admin-stat-grid">{cards.map(({ title, value, description, icon: Icon, path, color }) => <Link to={adminPath(path)} key={title} className="admin-stat-card"><div className="admin-stat-top"><span className={`admin-stat-icon ${color}`}><Icon size={21} /></span><ArrowUpRight size={18} className="admin-stat-arrow" /></div><p>{title}</p><strong className="admin-stat-value">{value ?? "—"}</strong><small>{description}</small></Link>)}</div>
       <div className="admin-section-heading"><div><h2>Oxirgi 30 kun</h2><p>Qabul, moliya va kitob buyurtmalari.</p></div></div>
       <div className="admin-stat-grid">{monthCards.map(({ title, value, description, icon: Icon, path, color }) => <Link to={adminPath(path)} key={title} className="admin-stat-card"><div className="admin-stat-top"><span className={`admin-stat-icon ${color}`}><Icon size={21} /></span><ArrowUpRight size={18} className="admin-stat-arrow" /></div><p>{title}</p><strong className="admin-stat-value">{value ?? "—"}</strong><small>{description}</small></Link>)}</div>
