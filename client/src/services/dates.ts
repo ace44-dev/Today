@@ -32,3 +32,9 @@ export function formatUzDate(date: Date, parts: UzDateParts = {}): string {
   const weekday = (parts.weekday === 'long' ? WEEKDAYS_LONG : WEEKDAYS_SHORT)[date.getDay()];
   return `${weekday}, ${withYear}`;
 }
+
+/** "2026-12-01" (sana ustunlari) -> "01.12.2026". Bo'sh qiymatga "—" qaytaradi. */
+export function formatIsoDate(value: string | null | undefined): string {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : '—';
+}

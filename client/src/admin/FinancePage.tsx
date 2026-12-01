@@ -15,6 +15,7 @@ import {
 } from "../services/academicApi";
 import { getStudents, type Student } from "../services/api";
 import { getUserRole } from "../services/auth";
+import { formatIsoDate } from "../services/dates";
 import { ErrorNote } from "./studentUi";
 import { Badge, daysAgoIso, Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 
@@ -117,7 +118,7 @@ export default function FinancePage() {
                 <tbody className="divide-y divide-gray-100">
                   {payments.map((p) => (
                     <tr key={p.id}>
-                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{p.paidAt}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(p.paidAt)}</td>
                       <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}</td>
                       <td className="px-5 py-4 text-gray-700">{p.groupName ?? "—"}</td>
                       <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{METHOD_LABEL[p.method]}</Badge></td>
@@ -142,7 +143,7 @@ export default function FinancePage() {
                 <tbody className="divide-y divide-gray-100">
                   {expenses.map((e) => (
                     <tr key={e.id}>
-                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{e.spentAt}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(e.spentAt)}</td>
                       <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
                       <td className="px-5 py-4 text-gray-600">{e.note || "—"}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>

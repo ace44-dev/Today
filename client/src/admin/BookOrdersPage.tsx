@@ -15,6 +15,7 @@ import {
   type PaymentStatus,
 } from "../services/booksApi";
 import { getUserRole, type AppRole } from "../services/auth";
+import { formatIsoDate } from "../services/dates";
 import { ErrorNote, formatDate } from "./studentUi";
 
 const STATUS_META: Record<OrderStatus, { label: string; badge: string; action: string }> = {
@@ -156,7 +157,7 @@ export default function BookOrdersPage() {
                   <tr key={order.id}>
                     <td className="px-5 py-4 font-bold text-gray-900">#{order.id}<span className="block text-xs font-normal text-gray-500">{formatDate(order.createdAt)}</span></td>
                     <td className="px-5 py-4 text-gray-700">{order.itemCount} xil · {order.totalQuantity} dona<span className="block text-xs text-gray-500">{[order.branch, order.customerName || order.createdByName].filter(Boolean).join(" · ")}</span></td>
-                    <td className="whitespace-nowrap px-5 py-4 text-gray-700">{order.dueDate ?? "—"}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(order.dueDate)}</td>
                     <td className="px-5 py-4"><Badge className={STATUS_META[order.status].badge}>{STATUS_META[order.status].label}</Badge></td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">{order.unpricedItems > 0 ? <span className="text-xs text-orange-600">Narx kiritilmagan</span> : money(order.total)}</td>
                     <td className="px-5 py-4">{order.unpricedItems > 0 ? <span className="text-xs text-gray-400">—</span> : <Badge className={PAYMENT_META[order.paymentStatus].badge}>{PAYMENT_META[order.paymentStatus].label}</Badge>}</td>
@@ -342,7 +343,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h3 className="text-lg font-bold text-gray-900">Buyurtma #{id}</h3>
-            {order && <p className="text-sm text-gray-500">{formatDate(order.createdAt)}{order.branch ? ` · ${order.branch}` : ""}{order.customerName ? ` · ${order.customerName}` : order.createdByName ? ` · ${order.createdByName}` : ""}{order.dueDate ? ` · muddat: ${order.dueDate}` : ""}</p>}
+            {order && <p className="text-sm text-gray-500">{formatDate(order.createdAt)}{order.branch ? ` · ${order.branch}` : ""}{order.customerName ? ` · ${order.customerName}` : order.createdByName ? ` · ${order.createdByName}` : ""}{order.dueDate ? ` · muddat: ${formatIsoDate(order.dueDate)}` : ""}</p>}
           </div>
           <div className="flex items-center gap-2">
             {order && <Badge className={STATUS_META[order.status].badge}>{STATUS_META[order.status].label}</Badge>}
