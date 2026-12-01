@@ -6,14 +6,14 @@ import { getAdminToken, getUserRole } from '../services/auth'
  * Nashriyot modulining himoyasi — boshqa modullar kabi umumiy sessiyaga
  * tayanadi (`/login` asosiy domenda, `SharedLoginEntry` orqali).
  *
- * `publisher` (nashriyot), `admin` va `typography` (tipografiya) rollari kira oladi.
+ * `publisher` (nashriyot/tipografiya) va `admin` rollari kira oladi.
  */
 export default function PublisherProtectedRoute() {
 	const location = useLocation()
 
-	// Nashriyot modulini nashriyot operatori, administrator va tipografiya xodimi ko'ra oladi.
+	// Nashriyot modulini nashriyot xodimi va administrator ko'ra oladi.
 	const role = getUserRole()
-	if (!getAdminToken() || (role !== 'publisher' && role !== 'admin' && role !== 'typography')) {
+	if (!getAdminToken() || (role !== 'publisher' && role !== 'admin')) {
 		return <Navigate to="/login" replace state={{ from: location }} />
 	}
 

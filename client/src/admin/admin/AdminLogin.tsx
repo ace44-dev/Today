@@ -37,7 +37,7 @@ export default function AdminLogin() {
         || Boolean(from && (from === '/publisher' || from.startsWith('/publisher/')));
       const target: ModuleSubdomain = account.user.role === 'teacher'
         ? 'teacher'
-        : account.user.role === 'publisher' || publisherRequested ? 'publisher' : 'admin';
+        : publisherRequested ? 'publisher' : 'admin';
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
       const destination = from ?? (target === 'admin' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);

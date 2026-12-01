@@ -12,7 +12,7 @@ export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
   @Get()
-  @Roles('admin', 'manager', 'examiner', 'typography')
+  @Roles('admin', 'manager', 'examiner', 'publisher')
   get() {
     return this.settingsService.get();
   }

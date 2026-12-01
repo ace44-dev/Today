@@ -10,7 +10,6 @@ export type UserRole =
   | 'admin'
   | 'manager'
   | 'examiner'
-  | 'typography'
   | 'teacher'
   | 'publisher'
   | 'student';

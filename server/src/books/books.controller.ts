@@ -38,7 +38,7 @@ export class BooksController {
   // ---- Katalog ----
 
   @Get('books')
-  @Roles('admin', 'manager', 'typography')
+  @Roles('admin', 'manager', 'publisher')
   listBooks() {
     return this.booksService.listBooks();
   }
@@ -58,7 +58,7 @@ export class BooksController {
   // ---- Buyurtmalar ----
 
   @Get('book-orders')
-  @Roles('admin', 'manager', 'typography')
+  @Roles('admin', 'manager', 'publisher')
   listOrders(@Query('status') status?: string) {
     if (status && !(ORDER_STATUSES as readonly string[]).includes(status)) {
       throw new BadRequestException('Noto‘g‘ri holat.');
@@ -67,7 +67,7 @@ export class BooksController {
   }
 
   @Get('book-orders/:id')
-  @Roles('admin', 'manager', 'typography')
+  @Roles('admin', 'manager', 'publisher')
   findOrder(@Param('id', ParseIntPipe) id: number) {
     return this.booksService.findOrder(id);
   }
@@ -79,7 +79,7 @@ export class BooksController {
   }
 
   @Post('book-orders/:id/status')
-  @Roles('admin', 'manager', 'typography')
+  @Roles('admin', 'manager', 'publisher')
   changeStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ChangeStatusDto,
@@ -92,7 +92,7 @@ export class BooksController {
   }
 
   @Patch('book-orders/:id/pricing')
-  @Roles('admin', 'manager', 'typography')
+  @Roles('admin', 'manager', 'publisher')
   setPricing(@Param('id', ParseIntPipe) id: number, @Body() dto: PricingDto) {
     return this.booksService.setPricing(id, dto);
   }

@@ -23,7 +23,7 @@ npm install
 npm run dev                 # http://localhost:5173
 ```
 
-Umumiy kirish: `http://127.0.0.1.nip.io:5173/login`. Mahalliy loginni `localhost` yoki `teacher/admin/qabul.127.0.0.1.nip.io` orqali ochsangiz ham, tizim yagona kirish manziliga yo‘naltiradi. Muvaffaqiyatli login hisob roliga qarab `admin.` (admin, menejer, examiner, tipografiya) yoki `teacher.` (o‘qituvchi) subdomeniga o‘tadi. `qabul.` subdomeni imtihon **planshetlari** uchun: planshetda examiner akkaunti bilan kirib, `?tablet=1` … `?tablet=5` manzilini oching. Umumiy qabul paroli (`QABUL_USERNAME`) endi ishlatilmaydi. Eski `/admin/login`, `/teacher/login` va `/qabul/login` manzillari umumiy login sahifasiga olib boradi.
+Umumiy kirish: `http://127.0.0.1.nip.io:5173/login`. Mahalliy loginni `localhost` yoki `teacher/admin/qabul.127.0.0.1.nip.io` orqali ochsangiz ham, tizim yagona kirish manziliga yo‘naltiradi. Muvaffaqiyatli login hisob roliga qarab `admin.` (admin, menejer, examiner, nashriyot) yoki `teacher.` (o‘qituvchi) subdomeniga o‘tadi. `qabul.` subdomeni imtihon **planshetlari** uchun: planshetda examiner akkaunti bilan kirib, `?tablet=1` … `?tablet=5` manzilini oching. Umumiy qabul paroli (`QABUL_USERNAME`) endi ishlatilmaydi. Eski `/admin/login`, `/teacher/login` va `/qabul/login` manzillari umumiy login sahifasiga olib boradi.
 
 Production’da `VITE_ADMIN_URL`, `VITE_TEACHER_URL` va `VITE_QABUL_URL` qiymatlariga tegishli panel originlarini, `VITE_AUTH_COOKIE_DOMAIN` qiymatiga umumiy cookie domenini (masalan, `.example.com`) kiriting. API boshqa hostda bo‘lsa `VITE_API_URL` ni, backend’da esa `CORS_ORIGIN` ni frontend originlariga moslang.
 
@@ -44,7 +44,7 @@ Panelga `/login` orqali kiriladi, menyu rolga qarab o'zgaradi. Xodimlarni admin 
 | `admin` | Hammasi: dashboard, hisobotlar, moliya, foydalanuvchilar, akademik (kurslar, jadval, o'qituvchilar, test savollari), arizalar, qabul, imtihon, guruhlar, sinflar |
 | `manager` | Qabul (o'quvchini ro'yxatdan o'tkazish, natijalarni ko'rish), guruhlar va sinflar, o'quvchi to'lovlarini qabul qilish, kitob buyurtmalari |
 | `examiner` | Imtihon: navbat, planshetlar, testni boshlash, natijalar (planshetlar ham shu akkaunt bilan kiradi) |
-| `typography` | Kitob buyurtmalarini qabul qilish, narx kiritish, bosish/tayyor/yetkazish holatlari (nashriyot moduli ham ochiq) |
+| `publisher` | Nashriyot/tipografiya: kitob buyurtmalarini qabul qilish, narx kiritish, bosish/tayyor/yetkazish holatlari (admin paneldagi "Buyurtmalar"); kirgach shu bo'limga tushadi, nashriyot portali (`publisher.`) havola orqali ochiladi |
 | `teacher` | O'qituvchi paneli (`teacher.`): guruhlar, jurnal, dars rejasi. Admin "O'qituvchilar" bo'limidan yaratiladi |
 
 Oqim: menejer o'quvchini yozadi (`waiting`) → examiner panelida bo'sh **onlayn planshetga** biriktiradi (`testing`) → o'quvchi testni planshetda topshiradi, javoblarni **server tekshiradi** va darajani saqlaydi (`tested`) → menejer darajaga mos guruhga biriktiradi (`grouped`). Bir nechta fani bor o'quvchi har fan uchun qayta navbatga qo'yiladi; barcha fanlar topshirilgach `tested` bo'ladi.

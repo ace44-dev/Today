@@ -298,7 +298,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "admin" | "manager" | "examiner" | "typography";
+  role: "admin" | "manager" | "examiner" | "publisher";
   isActive: boolean;
   createdAt: string;
 }

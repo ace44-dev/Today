@@ -100,7 +100,7 @@ function panelRoutes(base: string) {
             <Route path="exam" element={<ExaminerPanel />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'manager', 'typography']} />}>
+          <Route element={<ProtectedRoute roles={['admin', 'manager', 'publisher']} />}>
             <Route path="book-orders" element={<BookOrdersPage />} />
           </Route>
 

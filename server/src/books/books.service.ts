@@ -32,10 +32,9 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   admin: [...ORDER_STATUSES],
   manager: ['cancelled', 'delivered'],
-  typography: ['accepted', 'printing', 'ready', 'delivered'],
+  publisher: ['accepted', 'printing', 'ready', 'delivered'],
   examiner: [],
   teacher: [],
-  publisher: [],
 };
 
 const ORDER_SELECT = `

@@ -9,7 +9,7 @@ export default function PanelHome({ dashboard }: { dashboard: ReactNode; base: s
 
   if (role === 'admin') return <>{dashboard}</>;
 
-  if (role === 'manager' || role === 'examiner' || role === 'typography') {
+  if (role === 'manager' || role === 'examiner' || role === 'publisher') {
     return <Navigate to={panelPath(homePathFor(role))} replace />;
   }
 

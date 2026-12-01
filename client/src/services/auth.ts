@@ -2,11 +2,12 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
-export type StaffRole = 'admin' | 'manager' | 'examiner' | 'typography';
-export type AppRole = StaffRole | 'teacher' | 'publisher';
+/** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
+export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher';
+export type AppRole = StaffRole | 'teacher';
 
-const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'typography'];
-const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher', 'publisher'];
+const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'publisher'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher'];
 
 export interface AdminUser {
   id: number;
@@ -129,7 +130,7 @@ export function getUserRole(): AppRole | null {
 export function homePathFor(role: AppRole): string {
   if (role === 'manager') return '/admin/students';
   if (role === 'examiner') return '/admin/exam';
-  if (role === 'typography') return '/admin/book-orders';
-  if (role === 'teacher' || role === 'publisher') return '/';
+  if (role === 'publisher') return '/admin/book-orders';
+  if (role === 'teacher') return '/';
   return '/admin';
 }

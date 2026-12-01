@@ -22,15 +22,14 @@ import {
 } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
-import { panelPath } from '../services/subdomains';
+import { moduleUrl, panelPath } from '../services/subdomains';
 
 const ROLE_LABELS: Record<AppRole, string> = {
   admin: "Administrator",
   manager: "Menejer",
   examiner: "Examiner",
-  typography: "Tipografiya",
   teacher: "O‘qituvchi",
-  publisher: "Nashriyot",
+  publisher: "Nashriyot (tipografiya)",
 };
 
 interface NavItem {
@@ -42,7 +41,7 @@ interface NavItem {
   end?: boolean;
 }
 
-const ALL: AppRole[] = ["admin", "manager", "examiner", "typography"];
+const ALL: AppRole[] = ["admin", "manager", "examiner", "publisher"];
 
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["admin"], end: true },
@@ -51,7 +50,7 @@ const navigation: NavItem[] = [
   { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["admin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["admin", "manager"] },
   { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["admin", "manager"] },
-  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager", "typography"] },
+  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager", "publisher"] },
   { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["admin"] },
   { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["admin"] },
   { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["admin"] },
@@ -115,6 +114,12 @@ export default function AdminLayout() {
               <small>{ROLE_LABELS[role]}</small>
             </div>
           </div>
+          {(role === 'publisher' || role === 'admin') && (
+            <a className="admin-site-link" href={moduleUrl('publisher', '/')}>
+              <Printer size={16} />
+              Nashriyot portali
+            </a>
+          )}
           <a className="admin-site-link" href={publicSiteUrl}>
             <ExternalLink size={16} />
             Asosiy saytga qaytish

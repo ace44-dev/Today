@@ -44,10 +44,9 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   admin: ["accepted", "printing", "ready", "delivered", "cancelled"],
   manager: ["cancelled", "delivered"],
-  typography: ["accepted", "printing", "ready", "delivered"],
+  publisher: ["accepted", "printing", "ready", "delivered"],
   examiner: [],
   teacher: [],
-  publisher: [],
 };
 
 const FILTERS: { value: OrderStatus | "active" | "all"; label: string }[] = [
