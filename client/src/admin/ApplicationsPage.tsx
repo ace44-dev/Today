@@ -6,6 +6,7 @@ import {
   type Application,
   type ApplicationStatus,
 } from "../services/api";
+import { formatDate } from "./studentUi";
 
 const statuses: { value: ApplicationStatus; label: string; badge: string }[] = [
   { value: "new", label: "Yangi", badge: "bg-orange-50 text-orange-700" },
@@ -14,9 +15,6 @@ const statuses: { value: ApplicationStatus; label: string; badge: string }[] = [
   { value: "rejected", label: "Rad etildi", badge: "bg-gray-100 text-gray-600" },
 ];
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("uz-UZ", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-}
 
 function csvCell(value: string) {
   const safe = /^[=+\-@]/.test(value) ? `'${value}` : value; // Excel formula injection'dan himoya

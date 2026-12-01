@@ -4,6 +4,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 
@@ -14,6 +15,12 @@ import {
 
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
+import {
+  JwtAuthGuard,
+  type AuthenticatedRequest,
+} from './guards/jwt-auth.guard.js';
+import { Roles } from './roles.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 
 @ApiTags('Authentication')
@@ -32,5 +39,18 @@ export class AuthController {
   })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('change-password')
+  @Roles('admin', 'manager', 'examiner', 'typography')
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
+  @RateLimit(5, 60)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'O‘z parolini almashtirish' })
+  changePassword(
+    @Body() dto: ChangePasswordDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.authService.changePassword(request.user!.sub, dto);
   }
 }

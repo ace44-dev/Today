@@ -1,0 +1,54 @@
+import type { StudentStatus, StudentTestResult } from "../services/api";
+
+export const STATUS_META: Record<StudentStatus, { label: string; badge: string }> = {
+  waiting: { label: "Imtihon kutmoqda", badge: "bg-orange-50 text-orange-700" },
+  testing: { label: "Testda", badge: "bg-blue-50 text-blue-700" },
+  tested: { label: "Test topshirgan", badge: "bg-purple-50 text-purple-700" },
+  grouped: { label: "Guruhda", badge: "bg-green-50 text-green-700" },
+};
+
+export const STATUS_ORDER: StudentStatus[] = ["waiting", "testing", "tested", "grouped"];
+
+/** KK.OO.YYYY SS:DD — brauzerning o'zbekcha sana formati ("2026 M12 1") o'rniga. */
+export function formatDate(value: string) {
+  const d = new Date(value);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export function StatusBadge({ status }: { status: StudentStatus }) {
+  const meta = STATUS_META[status];
+  return (
+    <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${meta.badge}`}>
+      {meta.label}
+    </span>
+  );
+}
+
+/** Fan bo'yicha natija va daraja chiplari. */
+export function ResultChips({ results }: { results: StudentTestResult[] }) {
+  if (!results.length) return <span className="text-xs text-gray-400">Natija yo‘q</span>;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {results.map((result) => (
+        <span
+          key={result.subject}
+          title={`${result.score} / ${result.total} to‘g‘ri`}
+          className="rounded-lg bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-800"
+        >
+          {result.subject}: {result.reached_level}-daraja
+          <span className="ml-1 font-normal text-green-700">({result.score}/{result.total})</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function ErrorNote({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {message}
+    </p>
+  );
+}
