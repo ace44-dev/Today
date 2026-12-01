@@ -1,0 +1,10 @@
+.teacher-period-journal { display: grid; gap: 12px; }
+.teacher-period-lesson { min-width: 0; padding: 16px; border: 1px solid var(--teacher-line); border-radius: 13px; background: #fff; }
+.teacher-period-lesson > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.teacher-period-lesson > header span { display: inline-flex; align-items: center; gap: 6px; color: var(--teacher-muted); font-size: 11px; }
+.teacher-period-lesson > header h3 { margin: 5px 0 0; color: var(--teacher-ink); font: 700 15px 'Manrope',sans-serif; }
+.teacher-period-lesson > header button { flex: none; border: 1px solid #dce8db; border-radius: 8px; background: #f7faf5; color: var(--teacher-green); padding: 8px 10px; cursor: pointer; font: 600 11px 'DM Sans',sans-serif; }
+.teacher-period-lesson > header button:hover { background: #edf5eb; }
+.teacher-period-homework { margin: 0 0 11px; color: #58655b; font-size: 12px; line-height: 1.55; }
+.teacher-period-unmarked { margin: 0; color: var(--teacher-muted); font-size: 12px; }
+@media (max-width: 520px) { .teacher-period-lesson { padding: 11px; }.teacher-period-lesson > header { flex-direction: column; }.teacher-period-lesson > header button { align-self: flex-start; } }

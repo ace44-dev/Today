@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- umumiy yordamchilar va komponentlar bir faylda; faqat dev HMR'ga ta'sir qiladi */
 import type { FormEvent, ReactNode } from "react";
 import { X } from "lucide-react";
 

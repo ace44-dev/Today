@@ -8,12 +8,12 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
-import { ROLES_KEY, type StaffRole } from '../roles.js';
+import { ROLES_KEY, type AppRole } from '../roles.js';
 
 export interface JwtPayload {
   sub: number;
   email: string;
-  role: StaffRole;
+  role: AppRole;
 }
 
 export type AuthenticatedRequest = Request & {
@@ -45,7 +45,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const allowed =
-      this.reflector.getAllAndOverride<StaffRole[] | undefined>(ROLES_KEY, [
+      this.reflector.getAllAndOverride<AppRole[] | undefined>(ROLES_KEY, [
         context.getHandler(),
         context.getClass(),
       ]) ?? ['admin'];

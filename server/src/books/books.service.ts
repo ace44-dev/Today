@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import type { StaffRole } from '../auth/roles.js';
+import type { AppRole } from '../auth/roles.js';
 import { returnedRows } from '../common/returned-rows.js';
 import {
   type ChangeStatusDto,
@@ -29,11 +29,12 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /** Qaysi rol qaysi holatga o'tkaza oladi. */
-const ROLE_TARGETS: Record<StaffRole, OrderStatus[]> = {
+const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   admin: [...ORDER_STATUSES],
   manager: ['cancelled', 'delivered'],
   typography: ['accepted', 'printing', 'ready', 'delivered'],
   examiner: [],
+  teacher: [],
 };
 
 const ORDER_SELECT = `
@@ -198,7 +199,7 @@ export class BooksService {
   async changeStatus(
     id: number,
     dto: ChangeStatusDto,
-    user: { id: number; role: StaffRole },
+    user: { id: number; role: AppRole },
   ) {
     await this.dataSource.transaction(async (manager) => {
       const [order] = await manager.query(

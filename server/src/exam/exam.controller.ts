@@ -31,13 +31,6 @@ export class ExamController {
     return this.examService.subjects();
   }
 
-  /** Examiner uchun tayyor test (30 savol). */
-  @Get('tests/:subject')
-  @Roles('admin', 'examiner')
-  buildTest(@Param('subject') subject: string) {
-    return this.examService.buildTest(subject);
-  }
-
   @Get('questions')
   @Roles('admin')
   listQuestions(

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { returnedRows } from '../common/returned-rows.js';
+import type { ExamQuestion } from './exam-scoring.js';
 import type {
   CreateExamQuestionDto,
   UpdateExamQuestionDto,
@@ -154,5 +155,26 @@ export class ExamService {
       }
     }
     return { subject, questions };
+  }
+
+  /**
+   * Planshetdagi test uchun savollar to'plamini tuzadi (to'g'ri javob indeksi
+   * bilan). Natija o'quvchi yozuvida saqlanadi, shunda admin bankni
+   * o'zgartirsa ham, ketayotgan test o'zgarmaydi va server uni tekshira oladi.
+   */
+  async buildSnapshot(subject: string): Promise<ExamQuestion[]> {
+    const { questions } = await this.buildTest(subject);
+    return questions.map(({ prompt, choices, answerIndex }, id) => ({
+      id,
+      prompt,
+      choices,
+      answerIndex,
+    }));
+  }
+
+  /** Fanda har uch darajada yetarli faol savol bormi? */
+  async isSubjectReady(subject: string): Promise<boolean> {
+    const found = (await this.subjects()).find((item) => item.subject === subject);
+    return Boolean(found?.ready);
   }
 }

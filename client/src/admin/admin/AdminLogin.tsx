@@ -28,20 +28,19 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const from = location.state?.from?.pathname;
-      const hostname = window.location.hostname.toLowerCase();
-      const currentModule: ModuleSubdomain | null = hostname.startsWith('qabul.')
-        ? 'qabul'
-        : hostname.startsWith('admin.')
-          ? 'admin'
-          : null;
-      const target: ModuleSubdomain = currentModule ?? 'admin';
-
-      const { user } = await loginAdmin(email.trim(), password);
-      const destination = from ?? homePathFor(user.role);
-      const path = destination.startsWith('/admin')
-        ? modulePath(target, destination)
-        : destination;
+      const originRoute = location.state?.from;
+      const from = originRoute
+        ? `${originRoute.pathname ?? '/'}${originRoute.search ?? ''}${originRoute.hash ?? ''}`
+        : new URLSearchParams(location.search).get('returnTo');
+      const account = await loginAdmin(email.trim(), password);
+      const publisherRequested = new URLSearchParams(location.search).get('returnModule') === 'publisher'
+        || Boolean(from && (from === '/publisher' || from.startsWith('/publisher/')));
+      const target: ModuleSubdomain = account.user.role === 'teacher'
+        ? 'teacher'
+        : publisherRequested ? 'publisher' : 'admin';
+      // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
+      const destination = from ?? (target === 'admin' ? homePathFor(account.user.role) : undefined);
+      const path = modulePath(target, destination);
       if (!isModuleSubdomain(target)) {
         window.location.assign(moduleUrl(target, path));
         return;
@@ -72,7 +71,7 @@ export default function AdminLogin() {
               </span>
               <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#66834e]">Xush kelibsiz</p>
               <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.04em] text-[#14271b]">Hisobingizga kiring</h2>
-              <p className="mt-2 text-sm leading-6 text-[#778278]">Admin yoki Qabul hisobingiz bilan kiring.</p>
+              <p className="mt-2 text-sm leading-6 text-[#778278]">Xodim yoki o‘qituvchi hisobingiz bilan kiring.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -85,7 +84,7 @@ export default function AdminLogin() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="azizbekdavlatyorov9@gmail.com"
+                    placeholder="email@manzil.uz"
                     autoComplete="username"
                     required
                     className="h-[52px] w-full rounded-[14px] border border-[#e1e7df] bg-[#fcfdfb] pl-11 pr-4 text-sm text-[#1b3021] outline-none transition placeholder:text-[#a3ada4] hover:border-[#cbd8c9] focus:border-[#43804a] focus:bg-white focus:ring-4 focus:ring-[#43804a]/10"

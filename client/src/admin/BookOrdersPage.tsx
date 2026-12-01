@@ -14,7 +14,7 @@ import {
   type OrderStatus,
   type PaymentStatus,
 } from "../services/booksApi";
-import { getUserRole, type StaffRole } from "../services/auth";
+import { getUserRole, type AppRole } from "../services/auth";
 import { ErrorNote, formatDate } from "./studentUi";
 
 const STATUS_META: Record<OrderStatus, { label: string; badge: string; action: string }> = {
@@ -41,11 +41,12 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   delivered: [],
   cancelled: [],
 };
-const ROLE_TARGETS: Record<StaffRole, OrderStatus[]> = {
+const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   admin: ["accepted", "printing", "ready", "delivered", "cancelled"],
   manager: ["cancelled", "delivered"],
   typography: ["accepted", "printing", "ready", "delivered"],
   examiner: [],
+  teacher: [],
 };
 
 const FILTERS: { value: OrderStatus | "active" | "all"; label: string }[] = [
@@ -62,6 +63,11 @@ const inputClass =
 function Badge({ className, children }: { className: string; children: React.ReactNode }) {
   return <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${className}`}>{children}</span>;
 }
+
+const matches = (order: BookOrder, value: OrderStatus | "active" | "all") =>
+  value === "all" ||
+  (value === "active" && order.status !== "delivered" && order.status !== "cancelled") ||
+  order.status === value;
 
 export default function BookOrdersPage() {
   const role = getUserRole() ?? "admin";
@@ -89,11 +95,6 @@ export default function BookOrdersPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const matches = (order: BookOrder, value: typeof filter) =>
-    value === "all" ||
-    (value === "active" && order.status !== "delivered" && order.status !== "cancelled") ||
-    order.status === value;
 
   const visible = useMemo(() => orders.filter((o) => matches(o, filter)), [orders, filter]);
 
@@ -256,7 +257,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   );
 }
 
-function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: StaffRole; onClose: () => void; onChanged: () => void }) {
+function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRole; onClose: () => void; onChanged: () => void }) {
   const [order, setOrder] = useState<BookOrderDetail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

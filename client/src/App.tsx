@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 import HomePage from './HomePage';
 
@@ -13,8 +14,7 @@ import SchedulePage from './admin/SchedulePage';
 import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
 import RegisterStudentPage from './admin/RegisterStudentPage';
-import ExamPage from './admin/ExamPage';
-import ExamRunPage from './admin/ExamRunPage';
+import ExaminerPanel from './admin/ExaminerPanel';
 import GroupsPage from './admin/GroupsPage';
 import UsersPage from './admin/UsersPage';
 import BooksPage from './admin/BooksPage';
@@ -25,22 +25,63 @@ import ReportsPage from './admin/ReportsPage';
 import SettingsPage from './admin/SettingsPage';
 import QuestionsPage from './admin/QuestionsPage';
 import PanelHome from './admin/PanelHome';
+import TabletExamPage from './qabul/TabletExamPage';
+import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
+import TeacherLayout from './teacher/TeacherLayout';
+import TeacherDashboard from './teacher/TeacherDashboard';
+import TeacherGroupPage from './teacher/TeacherGroupPage';
+import TeacherStudentPage from './teacher/TeacherStudentPage';
+import { sharedLoginHostname } from './services/subdomains';
+import PublisherProtectedRoute from './publisher/PublisherProtectedRoute';
+import PublisherShell from './publisher/components/PublisherShell';
+import PublisherDashboard from './publisher/DashboardPage';
+import PublisherOrders from './publisher/OrdersPage';
+import PublisherBooks from './publisher/BooksPage';
+import PublisherAccounts from './publisher/AccountsPage';
+import PublisherReports from './publisher/ReportsPage';
+
+function SharedLoginEntry() {
+  const location = useLocation();
+  const sharedHost = sharedLoginHostname(window.location.hostname);
+
+  useEffect(() => {
+    if (!sharedHost) return;
+
+    const target = new URL('/login', window.location.href);
+    target.hostname = sharedHost;
+    const from = location.state?.from;
+    const returnTo = from
+      ? `${from.pathname ?? '/'}${from.search ?? ''}${from.hash ?? ''}`
+      : new URLSearchParams(location.search).get('returnTo');
+    if (returnTo) target.searchParams.set('returnTo', returnTo);
+    if (window.location.hostname.toLowerCase().startsWith('publisher.')) {
+      target.searchParams.set('returnModule', 'publisher');
+    }
+    window.location.replace(target.toString());
+  }, [location, sharedHost]);
+
+  return sharedHost
+    ? <main className="grid min-h-screen place-items-center bg-[#f5f7f1] text-sm text-[#66746a]" aria-live="polite">Umumiy kirish sahifasiga yo‘naltirilmoqda…</main>
+    : <AdminLogin />;
+}
+
+function LoginAliasRedirect() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: '/login', search: location.search, hash: location.hash }} replace state={location.state} />;
+}
 
 /**
- * Boshqaruv paneli marshrutlari. `base` — asosiy saytda "/admin", admin./qabul.
- * subdomenlarida bo'sh. Har bir bo'lim faqat o'z rollariga ochiq.
+ * Admin paneli marshrutlari. `base` — asosiy saytda "/admin", admin.
+ * subdomenida bo'sh. Har bir bo'lim faqat o'z rollariga ochiq.
  */
 function panelRoutes(base: string) {
   const root = base || '/';
 
   return (
     <>
-      {/* To'liq ekranli ish oynalari (menyusiz) */}
+      {/* To'liq ekranli ish oynasi (menyusiz) */}
       <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
         <Route path={`${base}/students/new`} element={<RegisterStudentPage />} />
-      </Route>
-      <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
-        <Route path={`${base}/exam/:id`} element={<ExamRunPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
@@ -55,12 +96,12 @@ function panelRoutes(base: string) {
             <Route path="finance" element={<FinancePage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'manager', 'typography']} />}>
-            <Route path="book-orders" element={<BookOrdersPage />} />
+          <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
+            <Route path="exam" element={<ExaminerPanel />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
-            <Route path="exam" element={<ExamPage />} />
+          <Route element={<ProtectedRoute roles={['admin', 'manager', 'typography']} />}>
+            <Route path="book-orders" element={<BookOrdersPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['admin']} />}>
@@ -74,6 +115,10 @@ function panelRoutes(base: string) {
           </Route>
 
           <Route path="settings" element={<SettingsPage />} />
+
+          {/* Eski manzillar */}
+          <Route path="manager" element={<Navigate to={`${base}/students`} replace />} />
+          <Route path="examiner" element={<Navigate to={`${base}/exam`} replace />} />
         </Route>
       </Route>
     </>
@@ -82,25 +127,83 @@ function panelRoutes(base: string) {
 
 export default function App() {
   const hostname = window.location.hostname.toLowerCase();
-  const isPanelSubdomain = hostname.startsWith('admin.') || hostname.startsWith('qabul.');
+  const isAdminSubdomain = hostname.startsWith('admin.');
+  const isQabulSubdomain = hostname.startsWith('qabul.');
+  const isTeacherSubdomain = hostname.startsWith('teacher.');
+  const isPublisherSubdomain = hostname.startsWith('publisher.');
 
   return (
     <BrowserRouter>
       <Routes>
-        {isPanelSubdomain ? (
+        {isPublisherSubdomain ? (
           <>
-            <Route path="/login" element={<AdminLogin />} />
+            <Route path="/login" element={<SharedLoginEntry />} />
+            <Route element={<PublisherProtectedRoute />}>
+              <Route path="/" element={<PublisherShell />}>
+                <Route index element={<PublisherDashboard />} />
+                <Route path="orders" element={<PublisherOrders />} />
+                <Route path="books" element={<PublisherBooks />} />
+                <Route path="accounts" element={<PublisherAccounts />} />
+                <Route path="reports" element={<PublisherReports />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isQabulSubdomain ? (
+          <>
+            {/* Imtihon planshetlari: examiner akkaunti bilan kiriladi */}
+            <Route path="/login" element={<SharedLoginEntry />} />
+            <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
+              <Route path="/" element={<TabletExamPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isTeacherSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            <Route element={<TeacherProtectedRoute />}>
+              <Route path="/" element={<TeacherLayout />}>
+                <Route index element={<TeacherDashboard />} />
+                <Route path="groups/:groupId" element={<TeacherGroupPage />} />
+                <Route path="students/:studentId" element={<TeacherStudentPage />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isAdminSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
             {panelRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         ) : (
           <>
             <Route path="/" element={<HomePage />} />
-            <Route path="/login" element={<AdminLogin />} />
-            <Route path="/admin/login" element={<Navigate to="/login" replace />} />
-            <Route path="/qabul/login" element={<Navigate to="/login" replace />} />
-            <Route path="/qabul" element={<Navigate to="/admin/students" replace />} />
+            <Route path="/login" element={<SharedLoginEntry />} />
+            <Route path="/admin/login" element={<LoginAliasRedirect />} />
+            <Route path="/qabul/login" element={<LoginAliasRedirect />} />
+            <Route path="/teacher/login" element={<LoginAliasRedirect />} />
+            <Route path="/publisher/login" element={<LoginAliasRedirect />} />
+            <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
+              <Route path="/qabul" element={<TabletExamPage />} />
+            </Route>
+            <Route element={<TeacherProtectedRoute />}>
+              <Route path="/teacher" element={<TeacherLayout />}>
+                <Route index element={<TeacherDashboard />} />
+                <Route path="groups/:groupId" element={<TeacherGroupPage />} />
+                <Route path="students/:studentId" element={<TeacherStudentPage />} />
+              </Route>
+            </Route>
             {panelRoutes('/admin')}
+            <Route element={<PublisherProtectedRoute />}>
+              <Route path="/publisher" element={<PublisherShell />}>
+                <Route index element={<PublisherDashboard />} />
+                <Route path="orders" element={<PublisherOrders />} />
+                <Route path="books" element={<PublisherBooks />} />
+                <Route path="accounts" element={<PublisherAccounts />} />
+                <Route path="reports" element={<PublisherReports />} />
+              </Route>
+            </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         )}

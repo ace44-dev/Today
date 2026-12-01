@@ -21,26 +21,27 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { getAdminUser, logoutAdmin, type StaffRole } from '../services/auth';
+import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import { panelPath } from '../services/subdomains';
 
-const ROLE_LABELS: Record<StaffRole, string> = {
+const ROLE_LABELS: Record<AppRole, string> = {
   admin: "Administrator",
   manager: "Menejer",
   examiner: "Examiner",
   typography: "Tipografiya",
+  teacher: "O‘qituvchi",
 };
 
 interface NavItem {
   label: string;
   path: string;
   icon: LucideIcon;
-  roles: StaffRole[];
+  roles: AppRole[];
   section: string;
   end?: boolean;
 }
 
-const ALL: StaffRole[] = ["admin", "manager", "examiner", "typography"];
+const ALL: AppRole[] = ["admin", "manager", "examiner", "typography"];
 
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["admin"], end: true },

@@ -1,5 +1,4 @@
 import { adminApi } from "./adminApi";
-import type { TestQuestion } from "../qabul/questions";
 
 // ---- Test savollari (Akademik) ----
 
@@ -29,12 +28,6 @@ export const createExamQuestion = (input: ExamQuestionInput) =>
   adminApi<ExamQuestion>("/exam/questions", { method: "POST", body: JSON.stringify(input) });
 export const updateExamQuestion = (id: number, input: Partial<ExamQuestionInput> & { isActive?: boolean }) =>
   adminApi<ExamQuestion>(`/exam/questions/${id}`, { method: "PATCH", body: JSON.stringify(input) });
-
-/** Examiner uchun tayyor test: har darajadan 10 tadan, jami 30 savol. */
-export async function getExamTest(subject: string): Promise<TestQuestion[]> {
-  const test = await adminApi<{ questions: TestQuestion[] }>(`/exam/tests/${encodeURIComponent(subject)}`);
-  return test.questions;
-}
 
 // ---- Sinflar (xonalar) ----
 

@@ -2,16 +2,16 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
   getUserRole,
   homePathFor,
-  isAdminLoggedIn,
-  type StaffRole,
+  isStaffLoggedIn,
+  type AppRole,
 } from '../services/auth';
 import { panelPath } from '../services/subdomains';
 
 /** Kirmagan bo'lsa loginga, roli mos kelmasa o'z bosh sahifasiga yuboradi. */
-export default function ProtectedRoute({ roles }: { roles?: StaffRole[] }) {
+export default function ProtectedRoute({ roles }: { roles?: AppRole[] }) {
   const location = useLocation();
 
-  if (!isAdminLoggedIn()) {
+  if (!isStaffLoggedIn()) {
     return (
       <Navigate
         to="/login"

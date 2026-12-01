@@ -7,5 +7,6 @@ import { ExamService } from './exam.service.js';
   imports: [AuthModule],
   controllers: [ExamController],
   providers: [ExamService],
+  exports: [ExamService],
 })
 export class ExamModule {}

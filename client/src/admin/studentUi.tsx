@@ -1,4 +1,7 @@
+/* eslint-disable react-refresh/only-export-components -- umumiy yordamchilar va komponentlar bir faylda; faqat dev HMR'ga ta'sir qiladi */
 import type { StudentStatus, StudentTestResult } from "../services/api";
+
+type ResultLike = Pick<StudentTestResult, "subject" | "score" | "total" | "reached_level">;
 
 export const STATUS_META: Record<StudentStatus, { label: string; badge: string }> = {
   waiting: { label: "Imtihon kutmoqda", badge: "bg-orange-50 text-orange-700" },
@@ -26,7 +29,7 @@ export function StatusBadge({ status }: { status: StudentStatus }) {
 }
 
 /** Fan bo'yicha natija va daraja chiplari. */
-export function ResultChips({ results }: { results: StudentTestResult[] }) {
+export function ResultChips({ results }: { results: ResultLike[] }) {
   if (!results.length) return <span className="text-xs text-gray-400">Natija yo‘q</span>;
   return (
     <div className="flex flex-wrap gap-1.5">

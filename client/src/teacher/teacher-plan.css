@@ -1,0 +1,27 @@
+.teacher-plan-card { background: #fff; border: 1px solid var(--teacher-line); border-radius: 16px; padding: 19px; }
+.teacher-plan-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.teacher-plan-toolbar h2 { margin: 0 0 5px; font: 700 19px 'Manrope',sans-serif; }
+.teacher-plan-toolbar p { margin: 0; color: var(--teacher-muted); font-size: 12px; }
+.teacher-plan-actions,.teacher-plan-month { display: flex; align-items: center; gap: 8px; }
+.teacher-plan-month > button { width: 34px; height: 34px; display: grid; place-items: center; color: #627065; border: 1px solid var(--teacher-line); background: white; border-radius: 9px; cursor: pointer; }
+.teacher-plan-month > button:hover { color: var(--teacher-green); border-color: #b7c9b6; }
+.teacher-plan-month label { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--teacher-line); border-radius: 9px; color: #66756a; }
+.teacher-plan-month input { border: 0; outline: 0; color: #35463a; font: 500 12px 'DM Sans',sans-serif; }
+.teacher-plan-weekdays,.teacher-plan-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
+.teacher-plan-weekdays { border: 1px solid #edf0eb; border-bottom: 0; border-radius: 10px 10px 0 0; overflow: hidden; }
+.teacher-plan-weekdays span { padding: 10px 8px; text-align: center; background: #f8f9f7; color: #778379; font-size: 10px; font-weight: 800; }
+.teacher-plan-days { border-left: 1px solid #edf0eb; border-top: 1px solid #edf0eb; border-radius: 0 0 10px 10px; overflow: hidden; }
+.teacher-plan-day { min-height: 76px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px; border: 0; border-right: 1px solid #edf0eb; border-bottom: 1px solid #edf0eb; background: #fff; color: #4c5a50; text-align: left; cursor: default; }
+button.teacher-plan-day.has-plan { cursor: pointer; background: #fbfdf9; }
+button.teacher-plan-day.has-plan:hover { background: #eff6eb; }
+.teacher-plan-day > span { font-size: 11px; font-weight: 700; }
+.teacher-plan-day strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--teacher-green); font-size: 10px; line-height: 1.35; }
+.teacher-plan-day.blank { background: #fafbf9; }
+.teacher-plan-list { display: grid; gap: 8px; }
+.teacher-plan-row { display: grid; grid-template-columns: 105px 1fr auto; align-items: center; gap: 12px; padding: 13px; border: 1px solid var(--teacher-line); background: #fff; border-radius: 10px; color: var(--teacher-ink); text-align: left; cursor: pointer; }
+.teacher-plan-row:hover { border-color: #b7c9b6; background: #fbfdf9; }
+.teacher-plan-row span { color: var(--teacher-muted); font-size: 12px; }
+.teacher-plan-row strong { font-size: 13px; }
+.teacher-plan-empty-note { color: var(--teacher-muted); text-align: center; font-size: 12px; margin: 13px 0 0; }
+@media (max-width: 760px) { .teacher-plan-card { padding: 12px; }.teacher-plan-toolbar { align-items: flex-start; flex-direction: column; }.teacher-plan-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }.teacher-plan-month label { padding-inline: 7px; }.teacher-plan-month input { max-width: 126px; }.teacher-plan-day { min-height: 63px; padding: 6px; }.teacher-plan-day strong { font-size: 9px; } }
+@media (max-width: 420px) { .teacher-plan-actions { align-items: flex-start; flex-direction: column; }.teacher-plan-day { min-height: 49px; padding: 4px; }.teacher-plan-day strong { -webkit-line-clamp: 1; font-size: 8px; }.teacher-plan-weekdays span { padding: 8px 3px; font-size: 9px; } }

@@ -15,6 +15,15 @@ export type StudentTestResult = {
   completed_at: string;
 };
 
+export type StudentExamStatus = 'waiting' | 'assigned' | 'in_progress' | 'completed';
+
+export type StudentExamQuestion = {
+  id: number;
+  prompt: string;
+  choices: string[];
+  answerIndex: number;
+};
+
 @Entity('student_intakes')
 export class StudentIntake {
   @PrimaryGeneratedColumn('uuid')
@@ -91,6 +100,19 @@ export class StudentIntake {
 
   @Column({ name: 'registered_by', type: 'integer', nullable: true })
   registeredBy: number | null;
+
+  @Column({ name: 'exam_status', type: 'text', default: 'waiting' })
+  examStatus: StudentExamStatus;
+
+  @Column({ name: 'tablet_number', type: 'smallint', nullable: true })
+  tabletNumber: number | null;
+
+  @Column({ name: 'test_subject', type: 'text', nullable: true })
+  testSubject: string | null;
+
+  /** Planshetga biriktirilganda tuzilgan 30 savol (javoblar bilan) — tekshirish shundan. */
+  @Column({ name: 'test_questions', type: 'jsonb', nullable: true })
+  testQuestions: StudentExamQuestion[] | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

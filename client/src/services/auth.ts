@@ -1,16 +1,18 @@
 import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './sharedAuthCookie';
 
-const API_URL = '/api';
+const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 export type StaffRole = 'admin' | 'manager' | 'examiner' | 'typography';
+export type AppRole = StaffRole | 'teacher';
 
 const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'typography'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher'];
 
 export interface AdminUser {
   id: number;
   fullName: string;
   email: string;
-  role: StaffRole;
+  role: AppRole;
 }
 
 interface LoginResponse {
@@ -50,20 +52,22 @@ export async function loginAdmin(
   }
 
   if (!response.ok) {
-    throw new Error(
+    const error = new Error(
       data.message ||
         (response.status >= 500
           ? 'Serverda xatolik. Backend va ma’lumotlar bazasini tekshiring.'
           : 'Login yoki parol noto‘g‘ri.'),
     );
+    Object.assign(error, { status: response.status });
+    throw error;
   }
 
   if (!responseText.trim()) {
     throw new Error('Server bo‘sh javob qaytardi. Backend sozlamalarini tekshiring.');
   }
 
-  if (!data.accessToken || !data.user || !STAFF_ROLES.includes(data.user.role)) {
-    throw new Error('Tizimga kirish muvaffaqiyatsiz.');
+  if (!data.accessToken || !data.user || !LOGIN_ROLES.includes(data.user.role)) {
+    throw new Error('Bu hisob turi bilan tizimga kirib bo‘lmadi.');
   }
 
   sessionStorage.setItem(TOKEN_KEY, data.accessToken);
@@ -98,18 +102,30 @@ export function logoutAdmin(): void {
   removeSharedCookie(USER_KEY);
 }
 
+/** Faqat administrator (nashriyot kabi admin-only modullar uchun). */
 export function isAdminLoggedIn(): boolean {
-  return Boolean(getAdminToken() && getAdminUser());
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'admin');
 }
 
-export function getUserRole(): StaffRole | null {
+/** Admin paneliga kira oladigan istalgan xodim (admin, menejer, examiner, tipografiya). */
+export function isStaffLoggedIn(): boolean {
+  const role = getAdminUser()?.role;
+  return Boolean(getAdminToken() && role && (STAFF_ROLES as AppRole[]).includes(role));
+}
+
+export function isTeacherLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'teacher');
+}
+
+export function getUserRole(): AppRole | null {
   return getAdminUser()?.role ?? null;
 }
 
-/** Rol bo‘yicha kirgandan keyin birinchi ochiladigan sahifa. */
-export function homePathFor(role: StaffRole): string {
+/** Rol bo'yicha kirgandan keyin birinchi ochiladigan sahifa (admin moduli ichida). */
+export function homePathFor(role: AppRole): string {
   if (role === 'manager') return '/admin/students';
   if (role === 'examiner') return '/admin/exam';
   if (role === 'typography') return '/admin/book-orders';
+  if (role === 'teacher') return '/';
   return '/admin';
 }
