@@ -6,7 +6,12 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-export type UserRole = 'admin' | 'student';
+export type UserRole =
+  | 'admin'
+  | 'manager'
+  | 'examiner'
+  | 'typography'
+  | 'student';
 
 @Entity('users')
 export class User {
@@ -36,6 +41,9 @@ export class User {
     default: 'student',
   })
   role: UserRole;
+
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

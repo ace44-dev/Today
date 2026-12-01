@@ -2,7 +2,6 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
 import { adminApi } from "./adminApi";
 import type { StudentForm } from "../qabul/student";
-import { submitQabulRequest } from "./qabulAuth";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -78,7 +77,7 @@ export function submitApplication(input: {
 }
 
 export function submitStudentIntake(input: StudentForm) {
-	return submitQabulRequest<{ id: string; saved: boolean }>("/students", input);
+	return adminApi<{ id: string; saved: boolean }>("/students", { method: "POST", body: JSON.stringify(input) });
 }
 
 export type StudentTestResultInput = {
@@ -89,7 +88,7 @@ export type StudentTestResultInput = {
 };
 
 export function submitStudentTestResult(studentId: string, input: StudentTestResultInput) {
-  return submitQabulRequest<{ saved: boolean }>(`/students/${studentId}/tests`, input);
+  return adminApi<{ saved: boolean; status: StudentStatus }>(`/students/${studentId}/tests`, { method: "POST", body: JSON.stringify(input) });
 }
 
 export const getApplications = () => adminApi<Application[]>("/applications");
@@ -133,3 +132,117 @@ export const updateSchedule = (id: number, input: Partial<ScheduleInput>) =>
 
 export const deleteSchedule = (id: number) =>
   adminApi<{ message: string }>(`/schedules/${id}`, { method: "DELETE" });
+
+// ---- O'quvchilar, imtihon, guruhlar, foydalanuvchilar ----
+
+export type StudentStatus = "waiting" | "testing" | "tested" | "grouped";
+
+export interface StudentTestResult {
+  subject: string;
+  score: number;
+  total: number;
+  reached_level: number;
+  completed_at: string;
+}
+
+export interface StudentGroupRef {
+  id: number;
+  name: string;
+  subject: string;
+  level: number;
+}
+
+export interface Student {
+  id: string;
+  fullName: string;
+  phone1: string;
+  phone2: string;
+  birthDate: string;
+  district: string;
+  mahalla: string;
+  street: string;
+  houseNo: string;
+  school: string;
+  grade: string;
+  fatherName: string;
+  fatherPhone: string;
+  motherName: string;
+  motherPhone: string;
+  subjects: string[];
+  medium: string;
+  goal: string;
+  source: string;
+  status: StudentStatus;
+  testResults: StudentTestResult[];
+  createdAt: string;
+  registeredByName: string | null;
+  groups: StudentGroupRef[];
+}
+
+export interface StudentStats {
+  total: number;
+  waiting: number;
+  testing: number;
+  tested: number;
+  grouped: number;
+}
+
+export interface Group {
+  id: number;
+  name: string;
+  subject: string;
+  level: number;
+  capacity: number;
+  roomId: number | null;
+  roomName: string | null;
+  isActive: boolean;
+  createdAt: string;
+  memberCount: number;
+}
+
+export interface GroupDetail extends Group {
+  members: { id: string; fullName: string; phone1: string; grade: string; status: StudentStatus; joinedAt: string }[];
+}
+
+export interface GroupSuggestion {
+  subject: string;
+  level: number;
+  groups: { id: number; name: string; subject: string; level: number; capacity: number; memberCount: number }[];
+}
+
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null };
+
+export interface StaffUser {
+  id: number;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: "admin" | "manager" | "examiner" | "typography";
+  isActive: boolean;
+  createdAt: string;
+}
+
+export const getStudents = () => adminApi<Student[]>("/students");
+export const getStudentStats = () => adminApi<StudentStats>("/students/stats");
+export const getStudent = (id: string) => adminApi<Student>(`/students/${id}`);
+export const startStudentExam = (id: string) =>
+  adminApi<{ id: string; status: StudentStatus }>(`/students/${id}/exam/start`, { method: "POST" });
+export const getGroupSuggestions = (id: string) =>
+  adminApi<GroupSuggestion[]>(`/students/${id}/group-suggestions`);
+
+export const getGroups = () => adminApi<Group[]>("/groups");
+export const getGroup = (id: number) => adminApi<GroupDetail>(`/groups/${id}`);
+export const createGroup = (input: GroupInput) =>
+  adminApi<GroupDetail>("/groups", { method: "POST", body: JSON.stringify(input) });
+export const updateGroup = (id: number, input: Partial<GroupInput> & { isActive?: boolean }) =>
+  adminApi<GroupDetail>(`/groups/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export const addGroupMember = (groupId: number, studentId: string) =>
+  adminApi<GroupDetail>(`/groups/${groupId}/members`, { method: "POST", body: JSON.stringify({ studentId }) });
+export const removeGroupMember = (groupId: number, studentId: string) =>
+  adminApi<GroupDetail>(`/groups/${groupId}/members/${studentId}`, { method: "DELETE" });
+
+export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
+export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password: string; role: StaffUser["role"] }) =>
+  adminApi<StaffUser>("/users", { method: "POST", body: JSON.stringify(input) });
+export const updateStaffUser = (id: number, input: Partial<{ fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string }>) =>
+  adminApi<StaffUser>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });

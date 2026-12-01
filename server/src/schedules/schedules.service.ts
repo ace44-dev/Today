@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { returnedRows } from '../common/returned-rows.js';
 import { CreateScheduleDto, UpdateScheduleDto } from './dto/schedule.dto.js';
 
 const SELECT = `
@@ -86,10 +87,10 @@ export class SchedulesService {
   }
 
   async remove(id: number) {
-    const result = await this.dataSource.query(
+    const result = returnedRows(await this.dataSource.query(
       'DELETE FROM course_schedules WHERE id = $1 RETURNING id',
       [id],
-    );
+    ));
     if (!result[0]) throw new NotFoundException('Jadval yozuvi topilmadi.');
     return { message: 'Jadval yozuvi o‘chirildi.' };
   }

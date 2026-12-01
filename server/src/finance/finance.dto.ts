@@ -1,0 +1,68 @@
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+
+export const PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
+
+export class CreatePaymentDto {
+  @IsUUID()
+  studentId: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  groupId?: number;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(100_000_000_000)
+  amount: number;
+
+  @IsOptional()
+  @IsIn(PAYMENT_METHODS)
+  method?: (typeof PAYMENT_METHODS)[number];
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  paidAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+export class CreateExpenseDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  category: string;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(100_000_000_000)
+  amount: number;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  spentAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
