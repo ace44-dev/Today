@@ -1,0 +1,312 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { BooksService } from '../books/books.service.js';
+import type { OrderStatus } from '../books/dto/books.dto.js';
+import {
+  PORTAL_STAGES,
+  type PortalBookDto,
+  type PortalPaymentDto,
+  type PortalStage,
+} from './publisher.dto.js';
+
+const COVER_COLORS = ['#315b52', '#bd623f', '#536b8c', '#b58a40', '#59734e', '#657997', '#8c5e61', '#63848a'];
+
+/** Backend holati -> portal bosqichi. Bekor qilingan buyurtmalar portalda ko'rinmaydi. */
+function stageOf(status: OrderStatus): PortalStage | null {
+  switch (status) {
+    case 'new':
+      return 'new';
+    case 'accepted':
+    case 'printing':
+      return 'preparing';
+    case 'ready':
+      return 'ready';
+    case 'delivering':
+      return 'delivering';
+    case 'delivered':
+      return 'delivered';
+    default:
+      return null;
+  }
+}
+
+/** Bir bosqich oldinga/orqaga: qaysi backend holatlar ketma-ketligi orqali o'tiladi. */
+function pathFor(current: OrderStatus, target: PortalStage): OrderStatus[] {
+  switch (target) {
+    case 'preparing':
+      // new -> tayyorlash boshlandi (qabul + bosish); ready dan orqaga -> bosish
+      return current === 'new' ? ['accepted', 'printing'] : ['printing'];
+    case 'new':
+      return ['new'];
+    case 'ready':
+      return current === 'accepted' ? ['printing', 'ready'] : ['ready'];
+    case 'delivering':
+      return ['delivering'];
+    case 'delivered':
+      return ['delivered'];
+  }
+}
+
+interface OrderRow {
+  id: number;
+  status: OrderStatus;
+  note: string;
+  created_at: Date;
+  customer_name: string;
+  customer_phone: string;
+  branch: string;
+  created_by_name: string | null;
+  lines: { bookId: string; title: string; unitPrice: number; quantity: number }[];
+}
+
+const ORDER_SQL = `
+  SELECT o.id, o.status, o.note, o.created_at, o.customer_name, o.customer_phone,
+         o.branch, u.full_name AS created_by_name,
+         COALESCE((
+           SELECT json_agg(json_build_object(
+                    'bookId', i.book_id::text,
+                    'title', b.title,
+                    'unitPrice', COALESCE(i.unit_price, b.price, 0)::float8,
+                    'quantity', i.quantity) ORDER BY i.id)
+           FROM book_order_items i JOIN books b ON b.id = i.book_id
+           WHERE i.order_id = o.id
+         ), '[]'::json) AS lines
+  FROM book_orders o
+  LEFT JOIN users u ON u.id = o.created_by`;
+
+@Injectable()
+export class PublisherService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly booksService: BooksService,
+  ) {}
+
+  // ---- Buyurtmalar ----
+
+  private mapOrder(row: OrderRow, centerName: string) {
+    const stage = stageOf(row.status);
+    return {
+      id: row.id,
+      number: `ORD-${new Date(row.created_at).getFullYear()}-${String(row.id).padStart(4, '0')}`,
+      studentName: row.customer_name || row.created_by_name || 'Markaz buyurtmasi',
+      phone: row.customer_phone,
+      branch: row.branch || centerName,
+      createdAt: new Date(row.created_at).toISOString(),
+      status: stage ?? 'new',
+      lines: row.lines,
+      ...(row.note ? { note: row.note } : {}),
+    };
+  }
+
+  async orders() {
+    const [rows, centerName] = await Promise.all([
+      this.dataSource.query(
+        `${ORDER_SQL} WHERE o.status <> 'cancelled' ORDER BY o.created_at DESC, o.id DESC LIMIT 1000`,
+      ) as Promise<OrderRow[]>,
+      this.booksService.defaultBranch(),
+    ]);
+    return rows.map((row) => this.mapOrder(row, centerName));
+  }
+
+  /**
+   * Portal bosqichini bir pog'ona oldinga yoki orqaga (undo) o'zgartiradi.
+   * Har bir ichki holat o'zgarishi buyurtma tarixiga yoziladi.
+   */
+  async setStatus(id: number, target: PortalStage, userId: number) {
+    await this.dataSource.transaction(async (manager) => {
+      const [order] = await manager.query(
+        `SELECT status FROM book_orders WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!order) throw new NotFoundException('Buyurtma topilmadi.');
+
+      const current = order.status as OrderStatus;
+      const currentStage = stageOf(current);
+      if (!currentStage) {
+        throw new BadRequestException('Bekor qilingan buyurtma bosqichini o‘zgartirib bo‘lmaydi.');
+      }
+      if (currentStage === target) return;
+
+      const diff = PORTAL_STAGES.indexOf(target) - PORTAL_STAGES.indexOf(currentStage);
+      if (Math.abs(diff) !== 1) {
+        throw new BadRequestException('Buyurtma bosqichini faqat bir pog‘ona o‘zgartirish mumkin.');
+      }
+
+      // Tayyorlash boshlanganda katalog narxi qayd etilmagan qatorlarga yoziladi.
+      if (currentStage === 'new' && target === 'preparing') {
+        await manager.query(
+          `UPDATE book_order_items i SET unit_price = b.price
+           FROM books b
+           WHERE b.id = i.book_id AND i.order_id = $1
+             AND i.unit_price IS NULL AND b.price IS NOT NULL`,
+          [id],
+        );
+      }
+
+      const note = diff > 0 ? 'Nashriyot portali' : 'Bosqich qaytarildi (nashriyot portali)';
+      for (const status of pathFor(current, target)) {
+        await manager.query(
+          `UPDATE book_orders SET status = $2, updated_at = now() WHERE id = $1`,
+          [id, status],
+        );
+        await manager.query(
+          `INSERT INTO book_order_events (order_id, status, note, user_id)
+           VALUES ($1, $2, $3, $4)`,
+          [id, status, note, userId],
+        );
+      }
+    });
+
+    const [row] = (await this.dataSource.query(`${ORDER_SQL} WHERE o.id = $1`, [id])) as OrderRow[];
+    return this.mapOrder(row, await this.booksService.defaultBranch());
+  }
+
+  // ---- Kitoblar (katalog; admin paneldagi "Kitoblar" bilan bitta jadval) ----
+
+  private mapBook(row: {
+    id: number;
+    title: string;
+    category: string;
+    price: number | null;
+    is_active: boolean;
+    cover_text: string;
+    cover_color: string;
+    cover_image: string | null;
+  }) {
+    return {
+      id: String(row.id),
+      title: row.title,
+      category: row.category,
+      price: row.price ?? 0,
+      active: row.is_active,
+      cover: row.cover_text || row.title.toLocaleUpperCase('uz-UZ'),
+      coverColor: row.cover_color || COVER_COLORS[row.id % COVER_COLORS.length],
+      ...(row.cover_image ? { coverImage: row.cover_image } : {}),
+    };
+  }
+
+  private readonly BOOK_SQL = `
+    SELECT id, title, category, price::float8 AS price, is_active,
+           cover_text, cover_color, cover_image
+    FROM books`;
+
+  async books() {
+    const rows = await this.dataSource.query(
+      `${this.BOOK_SQL} ORDER BY id DESC`,
+    );
+    return rows.map((row: Parameters<PublisherService['mapBook']>[0]) => this.mapBook(row));
+  }
+
+  async createBook(dto: PortalBookDto) {
+    const rows = await this.dataSource.query(
+      `INSERT INTO books (title, category, price, is_active, cover_text, cover_color, cover_image)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [
+        dto.title.trim(),
+        dto.category?.trim() ?? '',
+        dto.price,
+        dto.active ?? true,
+        dto.cover?.trim() ?? '',
+        dto.coverColor ?? '',
+        dto.coverImage ?? null,
+      ],
+    );
+    return this.findBook(rows[0].id);
+  }
+
+  async updateBook(id: number, dto: PortalBookDto) {
+    const [current] = await this.dataSource.query(`SELECT id FROM books WHERE id = $1`, [id]);
+    if (!current) throw new NotFoundException('Kitob topilmadi.');
+    await this.dataSource.query(
+      `UPDATE books
+       SET title = $2, category = $3, price = $4, is_active = $5,
+           cover_text = $6, cover_color = $7,
+           cover_image = COALESCE($8, cover_image)
+       WHERE id = $1`,
+      [
+        id,
+        dto.title.trim(),
+        dto.category?.trim() ?? '',
+        dto.price,
+        dto.active ?? true,
+        dto.cover?.trim() ?? '',
+        dto.coverColor ?? '',
+        dto.coverImage ?? null,
+      ],
+    );
+    return this.findBook(id);
+  }
+
+  private async findBook(id: number) {
+    const [row] = await this.dataSource.query(`${this.BOOK_SQL} WHERE id = $1`, [id]);
+    if (!row) throw new NotFoundException('Kitob topilmadi.');
+    return this.mapBook(row);
+  }
+
+  // ---- Hisob-kitob (filiallar kesimida to'lovlar jurnali) ----
+
+  async payments() {
+    return this.dataSource.query(
+      `SELECT id::text AS id, branch, paid_at::text AS date,
+              amount::float8 AS amount, note
+       FROM book_payments
+       ORDER BY paid_at DESC, id DESC LIMIT 500`,
+    );
+  }
+
+  /**
+   * To'lovni jurnalga yozadi va filialning eng eski to'lanmagan
+   * buyurtmalari bo'yicha taqsimlaydi (to'lov holati admin panelda ham yangilanadi).
+   */
+  async addPayment(dto: PortalPaymentDto, userId: number) {
+    const centerName = await this.booksService.defaultBranch();
+    const branch = dto.branch.trim();
+
+    const id = await this.dataSource.transaction(async (manager) => {
+      const [payment] = await manager.query(
+        `INSERT INTO book_payments (branch, amount, paid_at, note, created_by)
+         VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5) RETURNING id`,
+        [branch, dto.amount, dto.date ?? null, dto.note?.trim() || 'Qo‘lda kiritilgan to‘lov', userId],
+      );
+
+      const open: { id: number; total: number; paid: number }[] = await manager.query(
+        `SELECT o.id, t.total::float8 AS total, o.paid_amount::float8 AS paid
+         FROM book_orders o
+         JOIN (
+           SELECT order_id, SUM(quantity * unit_price) AS total
+           FROM book_order_items GROUP BY order_id
+           HAVING COUNT(*) FILTER (WHERE unit_price IS NULL) = 0
+         ) t ON t.order_id = o.id
+         WHERE o.status <> 'cancelled'
+           AND COALESCE(NULLIF(o.branch, ''), $2) = $1
+           AND t.total > o.paid_amount
+         ORDER BY o.created_at, o.id
+         FOR UPDATE OF o`,
+        [branch, centerName],
+      );
+
+      let remaining = dto.amount;
+      for (const order of open) {
+        if (remaining <= 0) break;
+        const take = Math.min(remaining, Math.round((order.total - order.paid) * 100) / 100);
+        await manager.query(
+          `UPDATE book_orders SET paid_amount = paid_amount + $2, updated_at = now() WHERE id = $1`,
+          [order.id, take],
+        );
+        remaining = Math.round((remaining - take) * 100) / 100;
+      }
+      return payment.id as number;
+    });
+
+    const [row] = await this.dataSource.query(
+      `SELECT id::text AS id, branch, paid_at::text AS date, amount::float8 AS amount, note
+       FROM book_payments WHERE id = $1`,
+      [id],
+    );
+    return row;
+  }
+}

@@ -14,7 +14,7 @@ function Cover({ book, image }: { book: PublisherBook; image?: string }) {
 }
 
 export default function BooksPage() {
-	const { books, setBooks } = usePublisherData()
+	const { books, saveBook: persistBook, toggleBook, error } = usePublisherData()
 	const [query, setQuery] = useState('')
 	const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
 	const [editing, setEditing] = useState<PublisherBook | null>(null)
@@ -30,17 +30,13 @@ export default function BooksPage() {
 		setCoverImage(undefined)
 	}
 
-	function saveBook(event: FormEvent<HTMLFormElement>) {
+	async function saveBook(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault()
 		if (!editing) return
-		const updated = { ...editing, id: editing.id || `book-${Date.now()}`, cover: editing.cover || editing.title.toLocaleUpperCase('uz-UZ'), coverImage: coverImage ?? editing.coverImage }
-		setBooks(current => editing.id ? current.map(book => book.id === editing.id ? updated : book) : [updated, ...current])
+		const updated = { ...editing, cover: editing.cover || editing.title.toLocaleUpperCase('uz-UZ'), coverImage: coverImage ?? editing.coverImage }
+		if (!(await persistBook(updated))) return // xato sarlavha ostidagi xabarda ko'rinadi, oyna ochiq qoladi
 		setEditing(null)
 		setCoverImage(undefined)
-	}
-
-	function toggleBook(bookId: string) {
-		setBooks(current => current.map(book => book.id === bookId ? { ...book, active: !book.active } : book))
 	}
 
 	return <div className="pub-view">
@@ -83,7 +79,7 @@ export default function BooksPage() {
 						<strong className="pub-book-price">{formatSum(book.price)} <i>so‘m</i></strong>
 						<div className="pub-book-foot">
 							<span className={`pub-book-state${book.active ? ' is-on' : ''}`}><i />{book.active ? 'Faol' : 'Faol emas'}</span>
-							<button type="button" className="pub-switch" aria-label={book.active ? 'Kitobni faolsizlantirish' : 'Kitobni faollashtirish'} aria-pressed={book.active} onClick={() => toggleBook(book.id)}><i /></button>
+							<button type="button" className="pub-switch" aria-label={book.active ? 'Kitobni faolsizlantirish' : 'Kitobni faollashtirish'} aria-pressed={book.active} onClick={() => void toggleBook(book.id)}><i /></button>
 						</div>
 					</div>
 				</article>)}
@@ -116,6 +112,7 @@ export default function BooksPage() {
 						<div className="pub-colors">{COLORS.map(color => <button type="button" key={color} aria-label={`Muqova rangi ${color}`} aria-pressed={editing.coverColor === color} className={editing.coverColor === color ? 'is-selected' : ''} style={{ backgroundColor: color }} onClick={() => setEditing({ ...editing, coverColor: color })} />)}</div>
 					</div>
 					<label className="pub-check"><input type="checkbox" checked={editing.active} onChange={event => setEditing({ ...editing, active: event.target.checked })} /><span><Check size={13} /></span> Katalogda faol ko‘rinsin</label>
+					{error && <p className="pub-form-error" role="alert">{error}</p>}
 					<footer className="pub-modal-foot">
 						<button type="button" className="pub-btn is-ghost" onClick={() => setEditing(null)}>Bekor qilish</button>
 						<button type="submit" className="pub-btn"><Check size={15} /> Saqlash</button>

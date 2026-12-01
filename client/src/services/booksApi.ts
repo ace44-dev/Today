@@ -7,6 +7,9 @@ export interface Book {
   grade: string;
   pages: number | null;
   description: string;
+  /** Katalog narxi (bir nusxa); buyurtmada shu narx qayd etiladi. */
+  price: number | null;
+  category: string;
   isActive: boolean;
   createdAt: string;
 }
@@ -17,9 +20,11 @@ export type BookInput = {
   grade?: string;
   pages?: number;
   description?: string;
+  price?: number;
+  category?: string;
 };
 
-export type OrderStatus = "new" | "accepted" | "printing" | "ready" | "delivered" | "cancelled";
+export type OrderStatus = "new" | "accepted" | "printing" | "ready" | "delivering" | "delivered" | "cancelled";
 export type PaymentStatus = "unpaid" | "partial" | "paid";
 
 export interface BookOrder {
@@ -27,6 +32,9 @@ export interface BookOrder {
   status: OrderStatus;
   dueDate: string | null;
   note: string;
+  branch: string;
+  customerName: string;
+  customerPhone: string;
   paidAmount: number;
   createdAt: string;
   updatedAt: string;
@@ -73,6 +81,9 @@ export const createBookOrder = (input: {
   items: { bookId: number; quantity: number }[];
   dueDate?: string;
   note?: string;
+  branch?: string;
+  customerName?: string;
+  customerPhone?: string;
 }) => adminApi<BookOrderDetail>("/book-orders", { method: "POST", body: JSON.stringify(input) });
 export const changeBookOrderStatus = (id: number, status: OrderStatus, note?: string) =>
   adminApi<BookOrderDetail>(`/book-orders/${id}/status`, {

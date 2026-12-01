@@ -16,6 +16,8 @@ export interface OrderLine {
 }
 
 export interface Order {
+	/** Serverdagi buyurtma identifikatori (API rejimida). */
+	id?: number
 	/** Odam o'qiydigan buyurtma raqami, masalan ORD-2026-0142 */
 	number: string
 	studentName: string

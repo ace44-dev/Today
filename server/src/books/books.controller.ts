@@ -99,7 +99,11 @@ export class BooksController {
 
   @Patch('book-orders/:id/payment')
   @Roles('admin', 'manager')
-  setPayment(@Param('id', ParseIntPipe) id: number, @Body() dto: PaymentDto) {
-    return this.booksService.setPayment(id, dto);
+  setPayment(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: PaymentDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.booksService.setPayment(id, dto, request.user!.sub);
   }
 }

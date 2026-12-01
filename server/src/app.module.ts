@@ -15,6 +15,7 @@ import { RoomsModule } from './rooms/rooms.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { PublisherModule } from './publisher/publisher.module.js';
 import { SchoolModule } from './school/school.module.js';
 
 @Module({
@@ -61,6 +62,7 @@ import { SchoolModule } from './school/school.module.js';
     FinanceModule,
     ReportsModule,
     SettingsModule,
+    PublisherModule,
     SchoolModule,
   ],
 })

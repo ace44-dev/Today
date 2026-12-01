@@ -19,26 +19,37 @@ import {
 } from './dto/books.dto.js';
 
 /** Qaysi holatdan qaysi holatga o'tish mumkin. */
-const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   new: ['accepted', 'cancelled'],
   accepted: ['printing', 'cancelled'],
   printing: ['ready'],
-  ready: ['delivered'],
+  ready: ['delivering', 'delivered'],
+  delivering: ['delivered'],
   delivered: [],
   cancelled: [],
 };
 
 /** Qaysi rol qaysi holatga o'tkaza oladi. */
-const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
+export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   admin: [...ORDER_STATUSES],
   manager: ['cancelled', 'delivered'],
-  publisher: ['accepted', 'printing', 'ready', 'delivered'],
+  publisher: ['accepted', 'printing', 'ready', 'delivering', 'delivered'],
   examiner: [],
   teacher: [],
 };
 
+const DEFAULT_BRANCH = 'Markaz';
+
+const BOOK_SELECT = `
+  SELECT id, title, subject, grade, pages, description,
+         price::float8 AS price, category,
+         is_active AS "isActive", created_at AS "createdAt"
+  FROM books`;
+
 const ORDER_SELECT = `
   SELECT o.id, o.status, o.due_date::text AS "dueDate", o.note,
+         o.customer_name AS "customerName", o.customer_phone AS "customerPhone",
+         o.branch,
          o.paid_amount::float8 AS "paidAmount",
          o.created_at AS "createdAt", o.updated_at AS "updatedAt",
          u.full_name AS "createdByName",
@@ -67,28 +78,25 @@ export class BooksService {
   // ---- Katalog ----
 
   listBooks() {
-    return this.dataSource.query(
-      `SELECT id, title, subject, grade, pages, description,
-              is_active AS "isActive", created_at AS "createdAt"
-       FROM books ORDER BY is_active DESC, title`,
-    );
+    return this.dataSource.query(`${BOOK_SELECT} ORDER BY is_active DESC, title`);
   }
 
   async createBook(dto: CreateBookDto) {
     const rows = await this.dataSource.query(
-      `INSERT INTO books (title, subject, grade, pages, description)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, title, subject, grade, pages, description,
-                 is_active AS "isActive", created_at AS "createdAt"`,
+      `INSERT INTO books (title, subject, grade, pages, description, price, category)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
       [
         dto.title.trim(),
         dto.subject?.trim() ?? '',
         dto.grade?.trim() ?? '',
         dto.pages ?? null,
         dto.description?.trim() ?? '',
+        dto.price ?? null,
+        dto.category?.trim() ?? '',
       ],
     );
-    return rows[0];
+    const [book] = await this.dataSource.query(`${BOOK_SELECT} WHERE id = $1`, [rows[0].id]);
+    return book;
   }
 
   async updateBook(id: number, dto: UpdateBookDto) {
@@ -98,24 +106,29 @@ export class BooksService {
     );
     if (!current) throw new NotFoundException('Kitob topilmadi.');
 
-    const rows = returnedRows<Record<string, unknown>>(await this.dataSource.query(
-      `UPDATE books
-       SET title = $2, subject = $3, grade = $4, pages = $5,
-           description = $6, is_active = $7
-       WHERE id = $1
-       RETURNING id, title, subject, grade, pages, description,
-                 is_active AS "isActive", created_at AS "createdAt"`,
-      [
-        id,
-        dto.title?.trim() ?? current.title,
-        dto.subject?.trim() ?? current.subject,
-        dto.grade?.trim() ?? current.grade,
-        dto.pages === undefined ? current.pages : dto.pages,
-        dto.description?.trim() ?? current.description,
-        dto.isActive ?? current.is_active,
-      ],
-    ));
-    return rows[0];
+    const updated = returnedRows<{ id: number }>(
+      await this.dataSource.query(
+        `UPDATE books
+         SET title = $2, subject = $3, grade = $4, pages = $5,
+             description = $6, is_active = $7, price = $8, category = $9
+         WHERE id = $1
+         RETURNING id`,
+        [
+          id,
+          dto.title?.trim() ?? current.title,
+          dto.subject?.trim() ?? current.subject,
+          dto.grade?.trim() ?? current.grade,
+          dto.pages === undefined ? current.pages : dto.pages,
+          dto.description?.trim() ?? current.description,
+          dto.isActive ?? current.is_active,
+          dto.price === undefined ? current.price : dto.price,
+          dto.category?.trim() ?? current.category,
+        ],
+      ),
+    );
+    if (!updated[0]) throw new NotFoundException('Kitob topilmadi.');
+    const [book] = await this.dataSource.query(`${BOOK_SELECT} WHERE id = $1`, [id]);
+    return book;
   }
 
   // ---- Buyurtmalar ----
@@ -156,11 +169,20 @@ export class BooksService {
     return { ...order, items, events };
   }
 
+  /** Filial berilmasa — markaz nomi (sozlamalardan). */
+  async defaultBranch(): Promise<string> {
+    const [row] = await this.dataSource.query(
+      `SELECT value FROM settings WHERE key = 'centerName'`,
+    );
+    return row?.value?.trim() || DEFAULT_BRANCH;
+  }
+
   async createOrder(dto: CreateOrderDto, userId: number) {
     const bookIds = [...new Set(dto.items.map((item) => item.bookId))];
     if (bookIds.length !== dto.items.length) {
       throw new BadRequestException('Bir kitob buyurtmada faqat bir marta bo‘lishi kerak.');
     }
+    const branch = dto.branch?.trim() || (await this.defaultBranch());
 
     const orderId = await this.dataSource.transaction(async (manager) => {
       const books = await manager.query(
@@ -172,15 +194,23 @@ export class BooksService {
       }
 
       const [order] = await manager.query(
-        `INSERT INTO book_orders (due_date, note, created_by)
-         VALUES ($1, $2, $3) RETURNING id`,
-        [dto.dueDate ?? null, dto.note?.trim() ?? '', userId],
+        `INSERT INTO book_orders (due_date, note, created_by, customer_name, customer_phone, branch)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [
+          dto.dueDate ?? null,
+          dto.note?.trim() ?? '',
+          userId,
+          dto.customerName?.trim() ?? '',
+          dto.customerPhone?.trim() ?? '',
+          branch,
+        ],
       );
 
       for (const item of dto.items) {
+        // Katalog narxi bo'lsa, buyurtma paytidagi narx sifatida qayd etiladi.
         await manager.query(
-          `INSERT INTO book_order_items (order_id, book_id, quantity)
-           VALUES ($1, $2, $3)`,
+          `INSERT INTO book_order_items (order_id, book_id, quantity, unit_price)
+           SELECT $1, id, $3, price FROM books WHERE id = $2`,
           [order.id, item.bookId, item.quantity],
         );
       }
@@ -268,7 +298,12 @@ export class BooksService {
     return this.findOrder(id);
   }
 
-  async setPayment(id: number, dto: PaymentDto) {
+  /**
+   * Buyurtma bo'yicha to'langan jami summani belgilaydi. To'lov faqat
+   * oshirilishi mumkin; har bir oshirish filial hisob-kitobi jurnaliga
+   * (book_payments) alohida yozuv bo'lib tushadi.
+   */
+  async setPayment(id: number, dto: PaymentDto, userId: number) {
     const order = await this.findOrder(id);
     if (order.status === 'cancelled') {
       throw new BadRequestException('Bekor qilingan buyurtmaga to‘lov kiritib bo‘lmaydi.');
@@ -279,11 +314,24 @@ export class BooksService {
     if (dto.paidAmount > order.total) {
       throw new BadRequestException('To‘langan summa jami summadan oshib ketdi.');
     }
+    const delta = Math.round((dto.paidAmount - order.paidAmount) * 100) / 100;
+    if (delta < 0) {
+      throw new BadRequestException('Kiritilgan to‘lovni kamaytirib bo‘lmaydi.');
+    }
 
-    await this.dataSource.query(
-      `UPDATE book_orders SET paid_amount = $2, updated_at = now() WHERE id = $1`,
-      [id, dto.paidAmount],
-    );
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `UPDATE book_orders SET paid_amount = $2, updated_at = now() WHERE id = $1`,
+        [id, dto.paidAmount],
+      );
+      if (delta > 0) {
+        await manager.query(
+          `INSERT INTO book_payments (branch, amount, note, order_id, created_by)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [order.branch || (await this.defaultBranch()), delta, `#${id} buyurtma uchun`, id, userId],
+        );
+      }
+    });
     return this.findOrder(id);
   }
 }

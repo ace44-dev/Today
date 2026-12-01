@@ -13,6 +13,9 @@ async function bootstrap() {
     app.set("trust proxy", Number(process.env.TRUST_PROXY));
   }
 
+  // Nashriyot portalidagi kitob muqovalari (data URL) uchun JSON hajmi kattaroq.
+  app.useBodyParser('json', { limit: '3mb' });
+
   app.disable("x-powered-by");
   app.use(
     (

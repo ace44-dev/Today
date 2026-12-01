@@ -71,7 +71,7 @@ export default function BooksPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[750px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Kitob</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">Betlar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Kitob</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">Turkum</th><th className="px-5 py-4">Narxi</th><th className="px-5 py-4">Betlar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {books.map((book) => (
@@ -82,6 +82,8 @@ export default function BooksPage() {
                     </td>
                     <td className="px-5 py-4 text-gray-700">{book.subject || "—"}</td>
                     <td className="px-5 py-4 text-gray-700">{book.grade || "—"}</td>
+                    <td className="px-5 py-4 text-gray-700">{book.category || "—"}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-gray-700">{book.price === null ? "—" : `${new Intl.NumberFormat("uz-UZ").format(book.price)} so‘m`}</td>
                     <td className="px-5 py-4 text-gray-700">{book.pages ?? "—"}</td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${book.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{book.isActive ? "Faol" : "Arxivda"}</span>
@@ -119,6 +121,8 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
   const [subject, setSubject] = useState(book?.subject ?? "");
   const [grade, setGrade] = useState(book?.grade ?? "");
   const [pages, setPages] = useState(book?.pages ? String(book.pages) : "");
+  const [price, setPrice] = useState(book?.price != null ? String(book.price) : "");
+  const [category, setCategory] = useState(book?.category ?? "");
   const [description, setDescription] = useState(book?.description ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -132,7 +136,9 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
       subject: subject.trim(),
       grade: grade.trim(),
       description: description.trim(),
+      category: category.trim(),
       ...(pages ? { pages: Number(pages) } : {}),
+      ...(price !== "" ? { price: Number(price) } : {}),
     };
     try {
       if (book) await updateBook(book.id, input);
@@ -163,9 +169,17 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
             <input maxLength={80} value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="7-sinf" className={`mt-1.5 ${inputClass}`} />
           </label>
         </div>
-        <label className="block text-sm font-semibold text-gray-700">Betlar soni
-          <input type="number" min={1} max={5000} value={pages} onChange={(e) => setPages(e.target.value)} className={`mt-1.5 ${inputClass}`} />
-        </label>
+        <div className="grid grid-cols-3 gap-3">
+          <label className="block text-sm font-semibold text-gray-700">Betlar soni
+            <input type="number" min={1} max={5000} value={pages} onChange={(e) => setPages(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+          </label>
+          <label className="block text-sm font-semibold text-gray-700">Narxi (so‘m)
+            <input type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Katalog narxi" className={`mt-1.5 ${inputClass}`} />
+          </label>
+          <label className="block text-sm font-semibold text-gray-700">Turkum
+            <input maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Darslik" className={`mt-1.5 ${inputClass}`} />
+          </label>
+        </div>
         <label className="block text-sm font-semibold text-gray-700">Izoh
           <textarea rows={3} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>

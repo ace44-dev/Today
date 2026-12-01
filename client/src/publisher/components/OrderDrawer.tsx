@@ -87,7 +87,7 @@ export default function OrderDrawer({
 					</div>
 					<h2 id="order-drawer-title" className="pub-drawer-title">{order.studentName}</h2>
 					<p className="pub-drawer-meta">{order.branch} filiali · {formatOrderDate(order.createdAt, now)}</p>
-					<a href={`tel:${order.phone.replace(/\s/g, '')}`} className="pub-drawer-phone">{order.phone}</a>
+					{order.phone && <a href={`tel:${order.phone.replace(/\s/g, '')}`} className="pub-drawer-phone">{order.phone}</a>}
 				</header>
 
 				<section className="pub-drawer-block">

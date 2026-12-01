@@ -14,7 +14,7 @@ function monthLabel(value: string) {
 }
 
 export default function ReportsPage() {
-	const { orders, payments, books } = usePublisherData()
+	const { orders, payments, books, demo } = usePublisherData()
 	const months = [...new Set(orders.map(order => order.createdAt.slice(0, 7)))].sort().reverse()
 	const [month, setMonth] = useState(months[0] ?? new Date().toISOString().slice(0, 7))
 	const filteredOrders = useMemo(() => orders.filter(order => order.createdAt.startsWith(month)), [orders, month])
@@ -54,7 +54,7 @@ export default function ReportsPage() {
 		<div className="pub-report-note">
 			<FileSpreadsheet size={16} />
 			<span>CSV Excel’da ochiladi. PDF uchun “Chop etish” tugmasidan <b>Save as PDF</b> ni tanlang.</span>
-			<span className="pub-demo"><i /> Namuna ma’lumotlar</span>
+			{demo && <span className="pub-demo"><i /> Namuna ma’lumotlar</span>}
 		</div>
 
 		<section className="pub-stat-strip" aria-label="Davr ko‘rsatkichlari">

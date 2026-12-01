@@ -13,7 +13,7 @@ function localDateInputValue(date = new Date()) {
 }
 
 export default function AccountsPage() {
-	const { orders, payments, addPayment } = usePublisherData()
+	const { orders, payments, addPayment, demo } = usePublisherData()
 	const branches = useMemo(() => [...new Set([...orders.map(order => order.branch), ...payments.map(payment => payment.branch)])].sort(), [orders, payments])
 	const accounts = branches.map(branch => {
 		const billed = orders.filter(order => order.branch === branch).reduce((sum, order) => sum + orderTotal(order), 0)
@@ -31,11 +31,12 @@ export default function AccountsPage() {
 		setDraft({ branch, date: localDateInputValue(), amount: '', note: '' })
 	}
 
-	function submitPayment(event: FormEvent<HTMLFormElement>) {
+	async function submitPayment(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault()
 		if (!draft || Number(draft.amount) <= 0) { setError('To‘lov summasi noldan katta bo‘lishi kerak.'); return }
-		addPayment({ branch: draft.branch, date: draft.date, amount: Number(draft.amount), note: draft.note.trim() || 'Qo‘lda kiritilgan to‘lov' })
-		setDraft(null)
+		const saved = await addPayment({ branch: draft.branch, date: draft.date, amount: Number(draft.amount), note: draft.note.trim() || 'Qo‘lda kiritilgan to‘lov' })
+		if (saved) setDraft(null)
+		else setError('To‘lovni saqlab bo‘lmadi. Yuqoridagi xabarni tekshiring.')
 	}
 
 	return <div className="pub-view">
@@ -48,7 +49,7 @@ export default function AccountsPage() {
 		<div className="pub-notice">
 			<CircleDollarSign size={16} />
 			<p><strong>Qo‘lda hisob-kitob</strong> · Avtomatik to‘lov tizimi ulanmagan. Har bir to‘lovni kiritganingizda filial qoldig‘i qayta hisoblanadi.</p>
-			<span className="pub-demo"><i /> Namuna</span>
+			{demo && <span className="pub-demo"><i /> Namuna</span>}
 		</div>
 
 		<section className="pub-ledger-stats" aria-label="Hisob-kitob ko‘rsatkichlari">

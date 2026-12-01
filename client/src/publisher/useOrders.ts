@@ -34,7 +34,7 @@ function matchesQuery(order: Order, query: string): boolean {
 }
 
 export function useOrders() {
-	const { orders, setOrders } = usePublisherData()
+	const { orders, changeOrderStatus } = usePublisherData()
 	const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('all')
 	const [query, setQuery] = useState('')
 	const [sort, setSort] = useState<SortKey>('newest')
@@ -107,19 +107,8 @@ export function useOrders() {
 		setSelectedNumber(null)
 	}, [])
 
-	const changeStatus = useCallback(
-		(number: string, status: OrderStatus) => {
-			setOrders(list =>
-				list.map(order =>
-					order.number === number ? { ...order, status } : order,
-				),
-			)
-		},
-		[setOrders],
-	)
-
 	const advance = useCallback(
-		(number: string) => {
+		async (number: string) => {
 			const current = orders.find(order => order.number === number)
 			if (!current) return
 
@@ -128,13 +117,14 @@ export function useOrders() {
 
 			const next = NEXT_STATUS[from]
 
-			changeStatus(number, next)
+			// Server bosqichni saqlamaguncha xabar ko'rsatilmaydi (xato bo'lsa, holat qaytariladi).
+			if (!(await changeOrderStatus(number, next))) return
 			stopToastTimer()
 
 			setToast({
 				message: `${number} — ${STATUS_LABEL[next]}`,
 				undo: () => {
-					changeStatus(number, from)
+					void changeOrderStatus(number, from)
 					stopToastTimer()
 					setToast(null)
 				},
@@ -145,7 +135,7 @@ export function useOrders() {
 				toastTimer.current = null
 			}, TOAST_DURATION)
 		},
-		[orders, changeStatus, stopToastTimer],
+		[orders, changeOrderStatus, stopToastTimer],
 	)
 
 	const dismissToast = useCallback(() => {

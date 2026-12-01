@@ -23,6 +23,7 @@ export const ORDER_STATUSES = [
   'accepted',
   'printing',
   'ready',
+  'delivering',
   'delivered',
   'cancelled',
 ] as const;
@@ -55,6 +56,19 @@ export class CreateBookDto {
   @IsString()
   @MaxLength(2000)
   description?: string;
+
+  /** Katalog narxi (bir nusxa). Buyurtma berilganda shu narx qayd etiladi. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  price?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  category?: string;
 }
 
 export class UpdateBookDto extends PartialType(CreateBookDto) {
@@ -92,6 +106,23 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(2000)
   note?: string;
+
+  /** Buyurtma kimning nomidan (o'quvchi). Ixtiyoriy. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  customerName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  customerPhone?: string;
+
+  /** Filial. Berilmasa markaz nomi qo'yiladi. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  branch?: string;
 }
 
 export class ChangeStatusDto {

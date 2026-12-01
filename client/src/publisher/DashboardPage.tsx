@@ -2,7 +2,6 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CircleDollarSign, C
 import { Link } from 'react-router-dom'
 
 import { usePublisherData } from './PublisherDataContext'
-import { MOCK_NOW } from './mockOrders'
 import { formatSum, orderCopies, orderTotal, STATUS_LABEL } from './orderStatus'
 import type { OrderStatus } from './types'
 import OrderStatusMark from './components/OrderStatusMark'
@@ -11,7 +10,7 @@ const STAGES: OrderStatus[] = ['new', 'preparing', 'ready', 'delivering', 'deliv
 const DAYS = ['Du', 'Se', 'Cho', 'Pay', 'Ju', 'Sha', 'Ya']
 
 export default function PublisherDashboard() {
-	const { orders, books, payments } = usePublisherData()
+	const { orders, books, payments, now, demo } = usePublisherData()
 	const totalValue = orders.reduce((sum, order) => sum + orderTotal(order), 0)
 	const copies = orders.reduce((sum, order) => sum + orderCopies(order), 0)
 	const activeOrders = orders.filter(order => order.status !== 'delivered').length
@@ -24,7 +23,7 @@ export default function PublisherDashboard() {
 	const recent = [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
 	const topBooks = books.map(book => ({ book, quantity: orders.reduce((sum, order) => sum + order.lines.filter(line => line.bookId === book.id).reduce((subtotal, line) => subtotal + line.quantity, 0), 0) })).filter(item => item.quantity > 0).sort((a, b) => b.quantity - a.quantity).slice(0, 4)
 	const week = Array.from({ length: 7 }, (_, index) => {
-		const date = new Date(MOCK_NOW)
+		const date = new Date(now)
 		date.setDate(date.getDate() - 6 + index)
 		const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 		const dailyOrders = orders.filter(order => order.createdAt.slice(0, 10) === key)
@@ -39,7 +38,7 @@ export default function PublisherDashboard() {
 	return <div className="pub-view">
 		<header className="pub-masthead is-compact">
 			<div className="pub-masthead-actions">
-				<span className="pub-demo"><i /> Namuna ma’lumotlar</span>
+				{demo && <span className="pub-demo"><i /> Namuna ma’lumotlar</span>}
 				<button type="button" className="pub-btn is-ghost" onClick={() => window.print()}><Printer size={15} /> Hisobotni chop etish</button>
 			</div>
 		</header>

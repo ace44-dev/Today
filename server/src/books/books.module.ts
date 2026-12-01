@@ -7,5 +7,6 @@ import { BooksService } from './books.service.js';
   imports: [AuthModule],
   controllers: [BooksController],
   providers: [BooksService],
+  exports: [BooksService],
 })
 export class BooksModule {}

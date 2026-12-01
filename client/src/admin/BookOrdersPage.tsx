@@ -22,6 +22,7 @@ const STATUS_META: Record<OrderStatus, { label: string; badge: string; action: s
   accepted: { label: "Qabul qilindi", badge: "bg-blue-50 text-blue-700", action: "Qabul qilish" },
   printing: { label: "Bosilmoqda", badge: "bg-purple-50 text-purple-700", action: "Bosishni boshlash" },
   ready: { label: "Tayyor", badge: "bg-green-50 text-green-700", action: "Tayyor deb belgilash" },
+  delivering: { label: "Yetkazilmoqda", badge: "bg-sky-50 text-sky-700", action: "Yetkazishga berish" },
   delivered: { label: "Yetkazildi", badge: "bg-gray-100 text-gray-700", action: "Yetkazildi" },
   cancelled: { label: "Bekor qilindi", badge: "bg-red-50 text-red-700", action: "Bekor qilish" },
 };
@@ -37,14 +38,15 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   new: ["accepted", "cancelled"],
   accepted: ["printing", "cancelled"],
   printing: ["ready"],
-  ready: ["delivered"],
+  ready: ["delivering", "delivered"],
+  delivering: ["delivered"],
   delivered: [],
   cancelled: [],
 };
 const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
-  admin: ["accepted", "printing", "ready", "delivered", "cancelled"],
+  admin: ["accepted", "printing", "ready", "delivering", "delivered", "cancelled"],
   manager: ["cancelled", "delivered"],
-  publisher: ["accepted", "printing", "ready", "delivered"],
+  publisher: ["accepted", "printing", "ready", "delivering", "delivered"],
   examiner: [],
   teacher: [],
 };
@@ -153,7 +155,7 @@ export default function BookOrdersPage() {
                 {visible.map((order) => (
                   <tr key={order.id}>
                     <td className="px-5 py-4 font-bold text-gray-900">#{order.id}<span className="block text-xs font-normal text-gray-500">{formatDate(order.createdAt)}</span></td>
-                    <td className="px-5 py-4 text-gray-700">{order.itemCount} xil · {order.totalQuantity} dona{order.createdByName && <span className="block text-xs text-gray-500">{order.createdByName}</span>}</td>
+                    <td className="px-5 py-4 text-gray-700">{order.itemCount} xil · {order.totalQuantity} dona<span className="block text-xs text-gray-500">{[order.branch, order.customerName || order.createdByName].filter(Boolean).join(" · ")}</span></td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">{order.dueDate ?? "—"}</td>
                     <td className="px-5 py-4"><Badge className={STATUS_META[order.status].badge}>{STATUS_META[order.status].label}</Badge></td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">{order.unpricedItems > 0 ? <span className="text-xs text-orange-600">Narx kiritilmagan</span> : money(order.total)}</td>
@@ -187,6 +189,9 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [dueDate, setDueDate] = useState("");
   const [note, setNote] = useState("");
+  const [branch, setBranch] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -205,7 +210,14 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
     setSaving(true);
     setError("");
     try {
-      const order = await createBookOrder({ items, dueDate: dueDate || undefined, note: note.trim() || undefined });
+      const order = await createBookOrder({
+        items,
+        dueDate: dueDate || undefined,
+        note: note.trim() || undefined,
+        branch: branch.trim() || undefined,
+        customerName: customerName.trim() || undefined,
+        customerPhone: customerPhone.trim() || undefined,
+      });
       onCreated(order.id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Buyurtmani yuborib bo‘lmadi.");
@@ -243,6 +255,17 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           )}
         </fieldset>
 
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm font-semibold text-gray-700">Filial <span className="font-normal text-gray-400">(ixtiyoriy)</span>
+            <input maxLength={120} value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Markaz" className={`mt-1.5 ${inputClass}`} />
+          </label>
+          <label className="block text-sm font-semibold text-gray-700">O‘quvchi / mijoz <span className="font-normal text-gray-400">(ixtiyoriy)</span>
+            <input maxLength={180} value={customerName} onChange={(e) => setCustomerName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+          </label>
+        </div>
+        <label className="block text-sm font-semibold text-gray-700">Telefon <span className="font-normal text-gray-400">(ixtiyoriy)</span>
+          <input maxLength={40} value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
+        </label>
         <label className="block text-sm font-semibold text-gray-700">Kerak bo‘lish muddati
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
@@ -319,7 +342,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h3 className="text-lg font-bold text-gray-900">Buyurtma #{id}</h3>
-            {order && <p className="text-sm text-gray-500">{formatDate(order.createdAt)}{order.createdByName ? ` · ${order.createdByName}` : ""}{order.dueDate ? ` · muddat: ${order.dueDate}` : ""}</p>}
+            {order && <p className="text-sm text-gray-500">{formatDate(order.createdAt)}{order.branch ? ` · ${order.branch}` : ""}{order.customerName ? ` · ${order.customerName}` : order.createdByName ? ` · ${order.createdByName}` : ""}{order.dueDate ? ` · muddat: ${order.dueDate}` : ""}</p>}
           </div>
           <div className="flex items-center gap-2">
             {order && <Badge className={STATUS_META[order.status].badge}>{STATUS_META[order.status].label}</Badge>}

@@ -2,7 +2,7 @@ import { BookOpen, ChartNoAxesCombined, ClipboardList, LogOut, Printer, ReceiptT
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import { getAdminUser, logoutAdmin } from '../../services/auth'
-import { PublisherDataProvider } from '../PublisherDataContext'
+import { PublisherDataProvider, usePublisherData } from '../PublisherDataContext'
 import '../publisher.css'
 
 const NAV_ITEMS = [
@@ -15,6 +15,7 @@ const NAV_ITEMS = [
 
 function PublisherFrame({ preview }: { preview: boolean }) {
 	const navigate = useNavigate()
+	const { loading, error, reload } = usePublisherData()
 	const userName = getAdminUser()?.fullName ?? 'Nashriyot operatori'
 	const initials = userName.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()
 	const isPublisherSubdomain = window.location.hostname.toLowerCase().startsWith('publisher.')
@@ -55,11 +56,17 @@ function PublisherFrame({ preview }: { preview: boolean }) {
 					<span className="pub-account-copy"><strong>{userName}</strong><small>NASHRIYOT OPERATORI</small></span>
 				</div>
 			</header>
-			<main className="pub-main"><Outlet context={{ today: new Date() }} /></main>
+			<main className="pub-main">
+				{error && <div className="pub-notice" role="alert">
+					<p><strong>Xatolik</strong> · {error}</p>
+					<button type="button" className="pub-btn is-ghost" onClick={() => void reload()}>Qayta urinish</button>
+				</div>}
+				{loading ? <div className="pub-empty">Ma’lumotlar yuklanmoqda…</div> : <Outlet context={{ today: new Date() }} />}
+			</main>
 		</div>
 	</div>
 }
 
 export default function PublisherShell({ preview = false }: { preview?: boolean }) {
-	return <PublisherDataProvider><PublisherFrame preview={preview} /></PublisherDataProvider>
+	return <PublisherDataProvider mode={preview ? 'mock' : 'api'}><PublisherFrame preview={preview} /></PublisherDataProvider>
 }
