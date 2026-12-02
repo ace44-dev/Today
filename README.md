@@ -56,6 +56,16 @@ Test savollari bazada (`exam_questions`), admin Akademik → "Test savollari" bo
 Hisobotlar: davr bo'yicha qabul, imtihon, guruh, kitob va moliya ko'rsatkichlari (CSV yuklab olish bor). Sozlamalar: markaz ma'lumotlari, guruh uchun standart sig'im, o'z parolini almashtirish.
 Migratsiya: `npm run migration:run` (u avval `nest build` qiladi).
 
+## Testlar
+
+```bash
+cd server
+npm test            # unit testlar (baza kerak emas): ball hisoblash, guard, kitob oqimi, yordamchilar
+npm run test:e2e    # ishlayotgan server + baza kerak: rol huquqlari va kitob buyurtmasi oqimi
+```
+
+`test:e2e` vaqtinchalik `e2e-*@test.local` foydalanuvchilari va `E2E ` yozuvlarini yaratib, oxirida o'chiradi. U `.env` dagi bazadan foydalanadi, productionga qarshi ishlatmang. GitHub Actions (`.github/workflows/ci.yml`) har push va PR da tsc, unit testlar, server/client build va client lint ni ishga tushiradi.
+
 ## Demo ma'lumotlar (faqat development)
 
 ```bash
