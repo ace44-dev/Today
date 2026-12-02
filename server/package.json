@@ -22,6 +22,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "migration:run": "nest build && typeorm-ts-node-esm migration:run -d src/database/data-source.ts",
     "migration:revert": "nest build && typeorm-ts-node-esm migration:revert -d src/database/data-source.ts",
+    "migration:run:prod": "typeorm migration:run -d dist/database/data-source.js",
     "migration:show": "nest build && typeorm-ts-node-esm migration:show -d src/database/data-source.ts"
   },
   "dependencies": {

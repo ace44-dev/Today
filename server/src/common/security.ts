@@ -37,9 +37,20 @@ export function assertSecureConfig(
     warn(`[XAVFSIZLIK] ${message}`);
   }
 
-  if (env.NODE_ENV === 'production' && !env.CORS_ORIGIN) {
-    warn(
-      "[XAVFSIZLIK] CORS_ORIGIN berilmagan: faqat http://localhost:5173 ga ruxsat beriladi. Production domenini kiriting.",
-    );
+  if (env.NODE_ENV === 'production') {
+    const missing = ['CORS_ORIGIN', 'DB_PASSWORD'].filter((name) => !env[name]);
+    if (missing.length > 0) {
+      throw new Error(
+        `Production uchun majburiy sozlamalar berilmagan: ${missing.join(', ')}.`,
+      );
+    }
+    if (!env.TRUST_PROXY) {
+      warn(
+        "[SOZLAMA] TRUST_PROXY berilmagan: reverse proxy (nginx) orqasida bo'lsa 1 qo'ying, aks holda login cheklovi barcha foydalanuvchilarni bitta IP deb hisoblaydi.",
+      );
+    }
+    if (env.SWAGGER_ENABLED === 'true') {
+      warn('[XAVFSIZLIK] Productionda Swagger (/api/docs) yoqilgan.');
+    }
   }
 }

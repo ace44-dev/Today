@@ -1,0 +1,63 @@
+# Production: docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Hujjat: docs/DEPLOY.md
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-today_talim}
+      POSTGRES_USER: ${DB_USERNAME:-today_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD kerak}
+    volumes:
+      - today_talim_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-today_admin} -d ${DB_DATABASE:-today_talim}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      API_PREFIX: api
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-today_admin}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD kerak}
+      DB_DATABASE: ${DB_DATABASE:-today_talim}
+      DB_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET kerak (kamida 32 belgi)}
+      CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN kerak}
+      TRUST_PROXY: "2"   # TLS terminator + nginx
+      SWAGGER_ENABLED: "false"
+      PUBLISHER_EMAIL: ${PUBLISHER_EMAIL:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-log}
+      ESKIZ_EMAIL: ${ESKIZ_EMAIL:-}
+      ESKIZ_PASSWORD: ${ESKIZ_PASSWORD:-}
+      ESKIZ_FROM: ${ESKIZ_FROM:-4546}
+      PUBLISHER_PASSWORD: ${PUBLISHER_PASSWORD:?PUBLISHER_PASSWORD kerak}
+
+  web:
+    build:
+      context: ./client
+      args:
+        VITE_ADMIN_URL: ${VITE_ADMIN_URL:-}
+        VITE_QABUL_URL: ${VITE_QABUL_URL:-}
+        VITE_TEACHER_URL: ${VITE_TEACHER_URL:-}
+        VITE_PUBLISHER_URL: ${VITE_PUBLISHER_URL:-}
+        VITE_AUTH_COOKIE_DOMAIN: ${VITE_AUTH_COOKIE_DOMAIN:-}
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      # Faqat lokal interfeysga; TLS terminator (Caddy/Traefik/Cloudflare Tunnel) shu portga ulanadi.
+      - "127.0.0.1:8080:80"
+
+volumes:
+  today_talim_data:
