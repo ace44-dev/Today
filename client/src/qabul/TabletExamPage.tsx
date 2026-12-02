@@ -10,6 +10,7 @@ type TabletSession = {
   questions: TestQuestion[];
   answers: number[];
   questionIndex: number;
+  started?: boolean;
 };
 
 type TestResult = { studentId: string; studentName: string; subject: string; score: number; total: number; level: number };
@@ -78,7 +79,7 @@ export default function TabletExamPage() {
           Array.isArray(restored.questions) &&
           restored.questions.length > 0
         ) {
-          setSession(restored);
+          setSession({ ...restored, started: restored.started ?? true });
           return;
         }
       } catch {
@@ -95,6 +96,7 @@ export default function TabletExamPage() {
           questions: test.questions,
           answers: [],
           questionIndex: 0,
+          started: false,
         });
       })
       .catch((cause: unknown) => {
@@ -126,6 +128,21 @@ export default function TabletExamPage() {
       answers[current.questionIndex] = answerIndex;
       return { ...current, answers };
     });
+  }
+
+  async function startAssignedTest() {
+    if (!tabletNumber || !session || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      // Examiner testni boshlaganda planshetga biriktiriladi; planshet polli
+      // backendda assigned holatini in_progress holatiga o‘tkazadi.
+      setSession((current) => current ? { ...current, started: true } : current);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Testni boshlash imkoni bo‘lmadi.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function finishTest() {
@@ -188,6 +205,18 @@ export default function TabletExamPage() {
         <section className="tablet-setup-card"><span className="tablet-setup-icon"><Tablet size={25} /></span><span className="tablet-kicker">BIR MARTALIK SOZLASH</span><h1>Planshet raqamini tanlang</h1><p>Examiner boshlagan test, tanlangan planshetda avtomatik ochiladi.</p><div className="tablet-number-grid">{[1, 2, 3, 4, 5].map((number) => <button type="button" key={number} onClick={() => chooseTablet(number)}>Planshet <strong>{number}</strong></button>)}</div><small>Har bir qurilmada o‘ziga tegishli raqamni belgilang.</small></section>
       ) : result ? (
         <section className="tablet-result-card"><span className="tablet-result-icon"><CheckCircle2 size={30} /></span><span className="tablet-kicker">TEST YAKUNLANDI</span><h1>{result.studentName}</h1><p>{result.subject} · {result.level}-darajagacha yetdi</p><strong className="tablet-final-score">{result.score}<i> / {result.total}</i></strong><button type="button" onClick={clearResult}>Keyingi o‘quvchini kutish <Clock3 size={17} /></button></section>
+      ) : assignment && session && !session.started ? (
+        <section className="tablet-ready-card">
+          <span className="tablet-wait-icon"><Tablet size={30} /></span>
+          <span className="tablet-kicker">TEST TAYYOR</span>
+          <h1>{assignment.fullName}</h1>
+          <p>{assignment.subject} · {assignment.grade}</p>
+          <p className="tablet-ready-instruction">Tayyor bo‘lsangiz, tugmani bosib testni boshlang.</p>
+          <button type="button" onClick={() => void startAssignedTest()} disabled={saving}>
+            {saving ? <LoaderCircle size={17} className="is-spinning" /> : null} Testni boshlash <span>→</span>
+          </button>
+          {error && <p className="tablet-error" role="alert">{error}</p>}
+        </section>
       ) : assignment && session && question ? (
         <section className="tablet-quiz-card">
           <div className="tablet-quiz-top"><div><span className="tablet-kicker">{assignment.subject}</span><strong>{assignment.fullName}</strong><small>{assignment.grade}</small></div><span className="tablet-quiz-count">{session.questionIndex + 1}<i> / {session.questions.length}</i></span></div>

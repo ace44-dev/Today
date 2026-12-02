@@ -35,9 +35,13 @@ export default function AdminLogin() {
       const account = await loginAdmin(email.trim(), password);
       const publisherRequested = new URLSearchParams(location.search).get('returnModule') === 'publisher'
         || Boolean(from && (from === '/publisher' || from.startsWith('/publisher/')));
+      const examinerRequested = new URLSearchParams(location.search).get('returnModule') === 'examiner'
+        || Boolean(from && (from === '/examiner' || from.startsWith('/examiner/')));
       const target: ModuleSubdomain = account.user.role === 'teacher'
         ? 'teacher'
-        : publisherRequested ? 'publisher' : 'admin';
+        : account.user.role === 'examiner' || examinerRequested
+          ? 'examiner'
+          : publisherRequested ? 'publisher' : 'admin';
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
       const destination = from ?? (target === 'admin' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);

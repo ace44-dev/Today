@@ -150,9 +150,15 @@ export class SchoolService {
     const groups = await this.dataSource.query(`
       SELECT g.id, g.name, g.schedule,
         (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active = true) AS "studentCount",
-        (SELECT round(avg(e.grade)::numeric, 1) FROM lesson_journal_entries e
-         JOIN lesson_plans l ON l.id = e.lesson_id JOIN school_students s ON s.id = e.student_id
-         WHERE l.group_id = g.id AND e.grade IS NOT NULL AND e.attendance <> 'absent') AS "averageGrade",
+        (SELECT round(avg(rating.value)::numeric, 1)
+         FROM lesson_journal_entries e
+         JOIN lesson_plans l ON l.id = e.lesson_id
+         CROSS JOIN LATERAL (VALUES
+           (e.lesson_grade, e.attendance <> 'absent'),
+           (e.homework_grade, true),
+           (e.conduct_grade, e.attendance <> 'absent')
+         ) AS rating(value, eligible)
+         WHERE l.group_id = g.id AND rating.value IS NOT NULL AND rating.eligible) AS "averageGrade",
         (SELECT min(l.lesson_date)::text FROM lesson_plans l WHERE l.group_id = g.id AND l.lesson_date >= CURRENT_DATE) AS "nextLessonDate"
       FROM school_groups g
       JOIN teachers t ON t.id = g.teacher_id
@@ -160,7 +166,17 @@ export class SchoolService {
       JOIN schools s ON s.id = f.school_id
       WHERE t.user_id = $1 ORDER BY g.name
     `, [teacherId]);
-    return { teacher, groups };
+    const upcomingLessons = await this.dataSource.query(`
+      SELECT l.id, l.group_id AS "groupId", g.name AS "groupName",
+             l.lesson_date::text AS "lessonDate", l.topic, g.schedule
+      FROM lesson_plans l
+      JOIN school_groups g ON g.id = l.group_id
+      JOIN teachers t ON t.id = g.teacher_id
+      WHERE t.user_id = $1
+        AND l.lesson_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '13 days'
+      ORDER BY l.lesson_date, g.name
+    `, [teacherId]);
+    return { teacher, groups, upcomingLessons };
   }
 
   async teacherGroup(teacherId: number, groupId: number) {
@@ -169,8 +185,14 @@ export class SchoolService {
       this.dataSource.query(`
         SELECT s.id, s.full_name AS "fullName", s.grade, s.admission_level AS "admissionLevel",
                coalesce(i.test_results, '[]'::jsonb) AS "admissionTestResults",
-               (SELECT round(avg(e.grade)::numeric, 1) FROM lesson_journal_entries e
-                WHERE e.student_id = s.id AND e.grade IS NOT NULL) AS "averageGrade",
+               (SELECT round(avg(rating.value)::numeric, 1)
+                FROM lesson_journal_entries e
+                CROSS JOIN LATERAL (VALUES
+                  (e.lesson_grade, e.attendance <> 'absent'),
+                  (e.homework_grade, true),
+                  (e.conduct_grade, e.attendance <> 'absent')
+                ) AS rating(value, eligible)
+                WHERE e.student_id = s.id AND rating.value IS NOT NULL AND rating.eligible) AS "averageGrade",
                (SELECT count(*)::int FROM lesson_journal_entries e
                 WHERE e.student_id = s.id AND e.attendance IN ('present', 'late')) AS "attendedLessons",
                (SELECT count(*)::int FROM lesson_journal_entries e
@@ -184,11 +206,16 @@ export class SchoolService {
         ORDER BY lesson_date DESC
       `, [groupId]),
       this.dataSource.query(`
-        SELECT round(avg(e.grade)::numeric, 1) AS "averageGrade",
-               count(*) FILTER (WHERE e.attendance = 'absent')::int AS "absentCount",
-               count(*) FILTER (WHERE e.discipline = 'issue')::int AS "issueCount"
+        SELECT round(avg(rating.value)::numeric, 1) AS "averageGrade",
+               count(DISTINCT e.id) FILTER (WHERE e.attendance = 'absent')::int AS "absentCount",
+               count(DISTINCT e.id) FILTER (WHERE e.conduct_grade <= 2)::int AS "issueCount"
         FROM lesson_journal_entries e JOIN lesson_plans l ON l.id = e.lesson_id
-        WHERE l.group_id = $1
+        CROSS JOIN LATERAL (VALUES
+          (e.lesson_grade, e.attendance <> 'absent'),
+          (e.homework_grade, true),
+          (e.conduct_grade, e.attendance <> 'absent')
+        ) AS rating(value, eligible)
+        WHERE l.group_id = $1 AND (rating.value IS NULL OR rating.eligible)
       `, [groupId]),
     ]);
     return { group, students, lessonPlans, metrics: metrics[0] };
@@ -201,8 +228,9 @@ export class SchoolService {
     `, [groupId, lessonDate]);
     const students = await this.dataSource.query(`
       SELECT s.id AS "studentId", s.full_name AS "fullName", s.grade,
-             e.grade AS "lessonGrade", coalesce(e.attendance, 'present') AS attendance,
-             coalesce(e.discipline, 'good') AS discipline, coalesce(e.note, '') AS note
+             e.lesson_grade AS "lessonGrade", e.homework_grade AS "homeworkGrade",
+             e.conduct_grade AS "conductGrade", coalesce(e.attendance, 'present') AS attendance,
+             coalesce(e.note, '') AS note
       FROM school_students s
       LEFT JOIN lesson_journal_entries e ON e.student_id = s.id AND e.lesson_id = $2
       WHERE s.group_id = $1 AND s.is_active = true ORDER BY s.full_name
@@ -226,9 +254,10 @@ export class SchoolService {
           json_agg(json_build_object(
             'studentId', s.id,
             'fullName', s.full_name,
-            'grade', e.grade,
+            'lessonGrade', e.lesson_grade,
+            'homeworkGrade', e.homework_grade,
+            'conductGrade', e.conduct_grade,
             'attendance', e.attendance,
-            'discipline', e.discipline,
             'note', e.note
           ) ORDER BY s.full_name) FILTER (WHERE s.id IS NOT NULL),
           '[]'::json
@@ -269,12 +298,24 @@ export class SchoolService {
       );
       for (const entry of dto.entries) {
         await manager.query(`
-          INSERT INTO lesson_journal_entries (lesson_id, student_id, grade, attendance, discipline, note)
-          VALUES ($1, $2, $3, $4, $5, $6)
+          INSERT INTO lesson_journal_entries (lesson_id, student_id, lesson_grade, homework_grade, conduct_grade, attendance, note)
+          VALUES ($1, $2, $3, $4, $5, $6, $7)
           ON CONFLICT (lesson_id, student_id) DO UPDATE SET
-            grade = EXCLUDED.grade, attendance = EXCLUDED.attendance,
-            discipline = EXCLUDED.discipline, note = EXCLUDED.note, updated_at = now()
-        `, [lesson.id, entry.student_id, entry.attendance === 'absent' ? null : entry.grade ?? null, entry.attendance, entry.discipline, entry.note.trim()]);
+            lesson_grade = EXCLUDED.lesson_grade,
+            homework_grade = EXCLUDED.homework_grade,
+            conduct_grade = EXCLUDED.conduct_grade,
+            attendance = EXCLUDED.attendance,
+            note = EXCLUDED.note,
+            updated_at = now()
+        `, [
+          lesson.id,
+          entry.student_id,
+          entry.attendance === 'absent' ? null : entry.lesson_grade ?? null,
+          entry.homework_grade ?? null,
+          entry.attendance === 'absent' ? null : entry.conduct_grade ?? null,
+          entry.attendance,
+          entry.note.trim(),
+        ]);
       }
     });
     return { saved: true };
@@ -294,7 +335,9 @@ export class SchoolService {
     const student = rows[0];
     if (!student) throw new NotFoundException('O‘quvchi topilmadi.');
     const history = await this.dataSource.query(`
-      SELECT l.lesson_date::text AS "lessonDate", l.topic, e.grade, e.attendance, e.discipline, e.note
+      SELECT l.lesson_date::text AS "lessonDate", l.topic,
+             e.lesson_grade AS "lessonGrade", e.homework_grade AS "homeworkGrade",
+             e.conduct_grade AS "conductGrade", e.attendance, e.note
       FROM lesson_journal_entries e JOIN lesson_plans l ON l.id = e.lesson_id
       WHERE e.student_id = $1 ORDER BY l.lesson_date DESC
     `, [studentId]);

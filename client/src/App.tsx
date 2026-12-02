@@ -28,9 +28,13 @@ import PanelHome from './admin/PanelHome';
 import TabletExamPage from './qabul/TabletExamPage';
 import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
 import TeacherLayout from './teacher/TeacherLayout';
-import TeacherDashboard from './teacher/TeacherDashboard';
 import TeacherGroupPage from './teacher/TeacherGroupPage';
 import TeacherStudentPage from './teacher/TeacherStudentPage';
+import TeacherGroupsPage from './teacher/TeacherGroupsPage';
+import TeacherGroupPicker from './teacher/TeacherGroupPicker';
+import TeacherSchedulePage from './teacher/TeacherSchedulePage';
+import ExaminerProtectedRoute from './admin/ExaminerProtectedRoute';
+import ExaminerLayout from './examiner/ExaminerLayout';
 import { sharedLoginHostname } from './services/subdomains';
 import PublisherProtectedRoute from './publisher/PublisherProtectedRoute';
 import PublisherShell from './publisher/components/PublisherShell';
@@ -56,6 +60,9 @@ function SharedLoginEntry() {
     if (returnTo) target.searchParams.set('returnTo', returnTo);
     if (window.location.hostname.toLowerCase().startsWith('publisher.')) {
       target.searchParams.set('returnModule', 'publisher');
+    }
+    if (window.location.hostname.toLowerCase().startsWith('examiner.')) {
+      target.searchParams.set('returnModule', 'examiner');
     }
     window.location.replace(target.toString());
   }, [location, sharedHost]);
@@ -131,6 +138,7 @@ export default function App() {
   const isQabulSubdomain = hostname.startsWith('qabul.');
   const isTeacherSubdomain = hostname.startsWith('teacher.');
   const isPublisherSubdomain = hostname.startsWith('publisher.');
+  const isExaminerSubdomain = hostname.startsWith('examiner.');
 
   return (
     <BrowserRouter>
@@ -149,6 +157,14 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
+        ) : isExaminerSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            <Route element={<ExaminerProtectedRoute />}>
+              <Route path="/" element={<ExaminerLayout />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
         ) : isQabulSubdomain ? (
           <>
             {/* Imtihon planshetlari: examiner akkaunti bilan kiriladi */}
@@ -163,8 +179,12 @@ export default function App() {
             <Route path="/login" element={<SharedLoginEntry />} />
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/" element={<TeacherLayout />}>
-                <Route index element={<TeacherDashboard />} />
+                <Route index element={<Navigate to="groups" replace />} />
+                <Route path="schedule" element={<TeacherSchedulePage />} />
+                <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
+                <Route path="journal" element={<TeacherGroupPicker section="journal" />} />
+                <Route path="students" element={<TeacherGroupPicker section="students" />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
               </Route>
             </Route>
@@ -184,17 +204,25 @@ export default function App() {
             <Route path="/qabul/login" element={<LoginAliasRedirect />} />
             <Route path="/teacher/login" element={<LoginAliasRedirect />} />
             <Route path="/publisher/login" element={<LoginAliasRedirect />} />
+            <Route path="/examiner/login" element={<LoginAliasRedirect />} />
             <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
               <Route path="/qabul" element={<TabletExamPage />} />
             </Route>
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/teacher" element={<TeacherLayout />}>
-                <Route index element={<TeacherDashboard />} />
+                <Route index element={<Navigate to="groups" replace />} />
+                <Route path="schedule" element={<TeacherSchedulePage />} />
+                <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
+                <Route path="journal" element={<TeacherGroupPicker section="journal" />} />
+                <Route path="students" element={<TeacherGroupPicker section="students" />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
               </Route>
             </Route>
             {panelRoutes('/admin')}
+            <Route element={<ExaminerProtectedRoute />}>
+              <Route path="/examiner" element={<ExaminerLayout />} />
+            </Route>
             <Route element={<PublisherProtectedRoute />}>
               <Route path="/publisher" element={<PublisherShell />}>
                 <Route index element={<PublisherDashboard />} />

@@ -82,13 +82,16 @@ export class JournalEntryDto {
   student_id: number;
 
   @IsOptional() @IsInt() @Min(1) @Max(5)
-  grade?: number | null;
+  lesson_grade?: number | null;
+
+  @IsOptional() @IsInt() @Min(1) @Max(5)
+  homework_grade?: number | null;
+
+  @IsOptional() @IsInt() @Min(1) @Max(5)
+  conduct_grade?: number | null;
 
   @IsIn(['present', 'absent', 'late'])
   attendance: 'present' | 'absent' | 'late';
-
-  @IsIn(['good', 'warning', 'issue'])
-  discipline: 'good' | 'warning' | 'issue';
 
   @IsString() @MaxLength(500)
   note: string;

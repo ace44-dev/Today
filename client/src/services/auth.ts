@@ -122,6 +122,10 @@ export function isPublisherLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'publisher');
 }
 
+export function isExaminerLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'examiner');
+}
+
 export function getUserRole(): AppRole | null {
   return getAdminUser()?.role ?? null;
 }

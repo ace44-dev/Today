@@ -1,6 +1,6 @@
-export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher';
+export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher' | 'examiner';
 
-const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher)\./i;
+const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher|examiner)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
   /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|questions|finance|reports|users|settings|courses|applications|schedule|teachers)(?:\/|$)/;
@@ -66,6 +66,13 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
     return appendQueryAndHash(pathname, route);
   }
 
+  if (module === 'examiner') {
+    const pathname = path === '/examiner' || path.startsWith('/examiner/')
+      ? path.slice('/examiner'.length) || '/'
+      : path === '/' ? '/' : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
   if (path === '/admin' || path.startsWith('/admin/')) {
     return appendQueryAndHash(path.slice('/admin'.length) || '/', route);
   }
@@ -88,7 +95,9 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
       ? import.meta.env.VITE_QABUL_URL
       : module === 'teacher'
         ? import.meta.env.VITE_TEACHER_URL
-        : import.meta.env.VITE_PUBLISHER_URL;
+        : module === 'publisher'
+          ? import.meta.env.VITE_PUBLISHER_URL
+          : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
 
   if (configuredUrl) {
     return applyRoute(new URL(configuredUrl), path).toString();

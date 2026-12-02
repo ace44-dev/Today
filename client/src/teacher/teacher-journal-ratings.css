@@ -1,0 +1,30 @@
+.teacher-journal-legend { display:flex; align-items:center; gap:16px; padding:0 2px 12px; color:#68766b; font-size:11px; }
+.teacher-journal-legend span { display:inline-flex; align-items:center; gap:6px; }
+.teacher-journal-legend small { margin-left:auto; color:#879188; }
+.grade-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.grade-dot.low { background:#c85d4c; }.grade-dot.middle { background:#c99b35; }.grade-dot.good { background:#32805a; }
+.teacher-journal-ratings { min-width:1120px; }
+.teacher-journal-ratings th:nth-child(1) { min-width:185px; }
+.teacher-journal-ratings th:nth-child(2) { min-width:112px; }
+.teacher-journal-ratings th:nth-child(3),.teacher-journal-ratings th:nth-child(4),.teacher-journal-ratings th:nth-child(5) { min-width:190px; }
+.teacher-journal-ratings td { padding-block:13px; }
+.teacher-journal-ratings tbody tr:hover { background:#fbfcfa; }
+.teacher-rating-cell { display:grid; justify-items:start; gap:7px; }
+.teacher-rating-cell > span { color:#728076; font-size:10px; font-weight:700; letter-spacing:.04em; }
+.teacher-journal-ratings .teacher-grade-picker { gap:5px; }
+.teacher-journal-ratings .teacher-grade-picker button { width:30px; height:30px; border-radius:9px; transition:transform .12s, box-shadow .12s, background-color .12s; }
+.teacher-journal-ratings .teacher-grade-picker button:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 3px 9px #223a2518; }
+.teacher-journal-ratings .teacher-grade-picker button.selected { box-shadow:inset 0 0 0 1px currentColor; }
+.teacher-journal-ratings .teacher-grade-picker button:focus-visible { outline:2px solid #20583b; outline-offset:2px; }
+.teacher-journal-ratings .teacher-note-input { min-width:130px; }
+.teacher-period-ratings { min-width:870px; }
+.teacher-period-ratings .history-grade { width:31px; height:31px; }
+.teacher-journal-card:has(.teacher-period-journal) { padding:0; overflow:hidden; }
+.teacher-journal-card:has(.teacher-period-journal) > .teacher-journal-toolbar { padding:19px 19px 0; }
+.teacher-student-page .teacher-history-table { min-width:1020px; }
+.teacher-student-page .teacher-history-table .history-grade { width:31px; height:31px; }
+@media (max-width:760px) {
+  .teacher-journal-legend { flex-wrap:wrap; gap:9px 13px; }
+  .teacher-journal-legend small { width:100%; margin-left:0; }
+  .teacher-period-ratings { min-width:800px; }
+}

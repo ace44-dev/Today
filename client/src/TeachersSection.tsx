@@ -103,7 +103,7 @@ export default function TeachersSection() {
 										{teacher.name}
 									</h3>
 									<p className='mt-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-moss'>
-										{teacher.subject}
+										{teacher.subject}+
 									</p>
 
 									<div className='mt-5 flex items-center justify-between gap-3 border-t border-line pt-4'>

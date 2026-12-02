@@ -13,6 +13,8 @@ export type StudentTestResult = {
   total: number;
   reached_level: number;
   completed_at: string;
+  confirmed?: boolean;
+  reviewed_at?: string;
 };
 
 export type StudentExamStatus = 'waiting' | 'assigned' | 'in_progress' | 'completed';

@@ -10,14 +10,27 @@ export type TeacherGroup = {
   averageGrade: number | null;
   nextLessonDate: string | null;
 };
-export type TeacherDashboardData = { teacher: { id: number; fullName: string; email: string }; groups: TeacherGroup[] };
+export type TeacherDashboardLesson = {
+  id: number;
+  groupId: number;
+  groupName: string;
+  lessonDate: string;
+  topic: string;
+  schedule: TeacherScheduleSlot[];
+};
+export type TeacherDashboardData = {
+  teacher: { id: number; fullName: string; email: string };
+  groups: TeacherGroup[];
+  upcomingLessons: TeacherDashboardLesson[];
+};
 export type JournalRosterEntry = {
   studentId: number;
   fullName: string;
   grade: string;
   lessonGrade: number | null;
+  homeworkGrade: number | null;
+  conductGrade: number | null;
   attendance: 'present' | 'absent' | 'late';
-  discipline: 'good' | 'warning' | 'issue';
   note: string;
 };
 export type LessonJournalData = {
@@ -32,9 +45,10 @@ export type JournalLessonSummary = {
   entries: Array<{
     studentId: number;
     fullName: string;
-    grade: number | null;
+    lessonGrade: number | null;
+    homeworkGrade: number | null;
+    conductGrade: number | null;
     attendance: 'present' | 'absent' | 'late';
-    discipline: 'good' | 'warning' | 'issue';
     note: string;
   }>;
 };
@@ -43,9 +57,10 @@ export type JournalSaveInput = {
   homework: string;
   entries: Array<{
     student_id: number;
-    grade: number | null;
+    lesson_grade: number | null;
+    homework_grade: number | null;
+    conduct_grade: number | null;
     attendance: 'present' | 'absent' | 'late';
-    discipline: 'good' | 'warning' | 'issue';
     note: string;
   }>;
 };
@@ -90,5 +105,13 @@ export const saveTeacherJournal = (groupId: number, input: JournalSaveInput) =>
   });
 export const getTeacherStudent = (id: number) => teacherRequest<{
   student: { id: number; fullName: string; grade: string; admissionLevel: string; admissionTestResults: Array<{ subject: string; score: number; total: number; reached_level: number; completed_at: string }>; groupId: number; groupName: string };
-  history: Array<{ lessonDate: string; topic: string; grade: number | null; attendance: string; discipline: string; note: string }>;
+  history: Array<{
+    lessonDate: string;
+    topic: string;
+    lessonGrade: number | null;
+    homeworkGrade: number | null;
+    conductGrade: number | null;
+    attendance: 'present' | 'absent' | 'late';
+    note: string;
+  }>;
 }>(`/school/teacher/students/${id}`);
