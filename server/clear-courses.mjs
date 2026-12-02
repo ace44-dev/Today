@@ -9,6 +9,11 @@ try {
 
   console.log("O'chirishdan oldingi kurslar soni:", result[0].total);
 
+  if (!process.argv.includes("--yes")) {
+    console.log("Hech narsa o'chirilmadi. Barcha kurslarni o'chirish uchun: node clear-courses.mjs --yes");
+    process.exit(0);
+  }
+
   const deleted = await AppDataSource.query(
     'DELETE FROM "courses" RETURNING id, title'
   );

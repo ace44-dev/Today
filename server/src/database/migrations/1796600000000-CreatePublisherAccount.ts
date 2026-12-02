@@ -17,9 +17,10 @@ export class CreatePublisherAccount1796600000000 implements MigrationInterface {
 
     const email = (process.env.PUBLISHER_EMAIL || DEFAULT_PUBLISHER_EMAIL).trim().toLowerCase();
     const password = process.env.PUBLISHER_PASSWORD
-      || (process.env.NODE_ENV === 'production' ? '' : LOCAL_PUBLISHER_PASSWORD);
+      || (process.env.NODE_ENV === 'development' ? LOCAL_PUBLISHER_PASSWORD : '');
 
-    // Production installs must supply their own secret instead of receiving a public default.
+    // Only an explicit development environment gets the well-known default; every other
+    // environment (production, staging, unset) must supply PUBLISHER_PASSWORD.
     if (!password) return;
 
     const passwordHash = await bcrypt.hash(password, 12);

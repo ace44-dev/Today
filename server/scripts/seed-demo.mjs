@@ -21,6 +21,12 @@ import pg from 'pg';
 const { Client } = pg;
 const args = new Set(process.argv.slice(2));
 
+if (!args.has('--clean') && process.env.NODE_ENV === 'production') {
+  // Demo akkauntlarining paroli ma'lum (Demo12345!), productionda bu orqa eshik bo'lardi.
+  console.error('Demo ma‘lumotlar productionda yaratilmaydi (NODE_ENV=production).');
+  process.exit(1);
+}
+
 const client = new Client({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 5432),

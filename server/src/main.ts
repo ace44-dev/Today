@@ -3,8 +3,12 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
+import { assertSecureConfig } from "./common/security.js";
 
 async function bootstrap() {
+  // Zaif yoki ochiq maxfiy kalit bilan ishga tushishdan oldin to'xtatamiz.
+  assertSecureConfig();
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // Reverse proxy (Nginx, Vercel va h.k.) orqasida bo'lsa TRUST_PROXY=1 qo'ying,

@@ -56,6 +56,25 @@ Test savollari bazada (`exam_questions`), admin Akademik → "Test savollari" bo
 Hisobotlar: davr bo'yicha qabul, imtihon, guruh, kitob va moliya ko'rsatkichlari (CSV yuklab olish bor). Sozlamalar: markaz ma'lumotlari, guruh uchun standart sig'im, o'z parolini almashtirish.
 Migratsiya: `npm run migration:run` (u avval `nest build` qiladi).
 
+## Demo ma'lumotlar (faqat development)
+
+```bash
+cd server
+node scripts/seed-demo.mjs           # o'quvchilar, guruhlar, moliya, kitoblar, o'qituvchi jurnali (qayta ishga tushirsa ham dublikat yaratmaydi)
+node scripts/seed-demo.mjs --reset   # avval demo ma'lumotni o'chirib, qaytadan yaratadi
+node scripts/seed-demo.mjs --clean   # faqat demo ma'lumotni o'chiradi
+```
+
+Demo akkauntlar paroli ma'lum (`Demo12345!`), shuning uchun `NODE_ENV=production` da skript ishlashdan bosh tortadi.
+
+## Xavfsizlik va production ro'yxati
+
+- `JWT_SECRET` ni o'zingiz yarating (kamida 32 belgi): `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Server zaif yoki ilgari ochiq e'lon qilingan kalit bilan ishga tushmaydi (productionda) yoki ogohlantiradi (developmentda). Kalit almashsa, hamma sessiyalar tugaydi.
+- Birinchi adminni `node scripts/create-admin.mjs` bilan yarating (`ADMIN_EMAIL`, `ADMIN_PASSWORD` 12+ belgi).
+- Nashriyot akkaunti migratsiyada yaratiladi: productionda `PUBLISHER_PASSWORD` majburiy; namunaviy parol faqat `NODE_ENV=development` da ishlatiladi. Parolni almashtirish: `EMAIL=nashriyot@gmail.com NEW_PASSWORD='...' node scripts/set-password.mjs` (12+ belgi).
+- `CORS_ORIGIN` ga production domenlarini yozing; `SWAGGER_ENABLED=false`; proxy ortida bo'lsa `TRUST_PROXY` ni sozlang.
+- `node clear-courses.mjs` barcha kurslarni o'chiradi, shu sabab faqat `--yes` bilan ishlaydi.
+
 ## Muhim
 
 `.env` fayllarini hech qachon Git yoki zip'ga qo'shmang.

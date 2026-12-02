@@ -8,4 +8,8 @@ coverage/
 *.log
 .DS_Store
 client/.vite/
-server/.tsbuildinfo
+*.tsbuildinfo
+
+# Tashqi vositalar / vaqtinchalik papkalar
+graphify/
+_to_delete_graphify_partial/
