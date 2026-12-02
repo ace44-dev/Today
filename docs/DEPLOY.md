@@ -4,9 +4,8 @@ Arxitektura: `web` (nginx: SPA + `/api` proksi) → `server` (NestJS) → `postg
 `docker-compose.prod.yml` da. `web` faqat `127.0.0.1:8080` da ochiladi; HTTPS ni TLS terminator
 (Caddy, Traefik, Cloudflare Tunnel yoki tashqi nginx) bajaradi va 8080 ga proksi qiladi.
 
-> Eslatma: konteyner rasmlari hali haqiqiy Docker muhitida build qilib sinalmagan (ishlab chiqish
-> kompyuterida Docker ishlamagan). Birinchi joylashda `docker compose ... build` xatolarini tekshiring.
-> Server kodi esa `NODE_ENV=production` rejimida lokal ishga tushirib sinalgan (`/api/health`, Swagger yopiq).
+> Sinovdan o'tgan: rasmlar build qilinib, bo'sh bazada 16 ta migratsiya qo'llanib, health, admin yaratish va
+> login nginx orqali tekshirilgan (2026-12-02).
 
 ## 1. Sozlash
 
