@@ -56,6 +56,8 @@ Test savollari bazada (`exam_questions`), admin Akademik → "Test savollari" bo
 Hisobotlar: davr bo'yicha qabul, imtihon, guruh, kitob va moliya ko'rsatkichlari (CSV yuklab olish bor). Sozlamalar: markaz ma'lumotlari, guruh uchun standart sig'im, o'z parolini almashtirish.
 Migratsiya: `npm run migration:run` (u avval `nest build` qiladi).
 
+Moliya → "Qarzdorlar": har bir faol guruhga oylik narx belgilanadi (Guruhlar sahifasida narx ustuniga bosing). Qarz = narx × guruhga qo'shilgan oydan hozirgi oygacha oylar soni − o'quvchining to'lovlari. Narxi 0 bo'lgan guruhlar hisoblanmaydi. Migratsiya: `npm run migration:run`.
+
 ## Testlar
 
 ```bash

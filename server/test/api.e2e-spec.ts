@@ -90,6 +90,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + book order flow)', () => {
     const matrix: [string, string, Record<string, number>][] = [
       ['GET', '/books', { admin: 200, manager: 200, publisher: 200, examiner: 403 }],
       ['GET', '/finance/payments', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
+      ['GET', '/finance/debts', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
       ['GET', '/finance/summary', { admin: 200, manager: 403, publisher: 403, examiner: 403 }],
       ['GET', '/publisher/orders', { admin: 200, publisher: 200, manager: 403, examiner: 403 }],
     ];
@@ -97,6 +98,18 @@ describe.skipIf(!process.env.E2E)('API (role matrix + book order flow)', () => {
       for (const [role, status] of Object.entries(expected)) {
         expect((await call(method, path, role)).status, `${role} ${method} ${path}`).toBe(status);
       }
+    }
+  });
+
+  it('reports debts with consistent totals', async () => {
+    const { status, data } = await call('GET', '/finance/debts', 'manager');
+    expect(status).toBe(200);
+    const sum = data.items.reduce((acc: number, item: { debt: number }) => acc + item.debt, 0);
+    expect(data.totals.students).toBe(data.items.length);
+    expect(data.totals.debt).toBeCloseTo(sum);
+    for (const item of data.items) {
+      expect(item.debt).toBeGreaterThan(0);
+      expect(item.debt).toBeCloseTo(item.expected - item.paid);
     }
   });
 

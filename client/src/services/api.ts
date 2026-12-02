@@ -274,6 +274,7 @@ export interface Group {
   subject: string;
   level: number;
   capacity: number;
+  monthlyFee: number;
   roomId: number | null;
   roomName: string | null;
   isActive: boolean;
@@ -291,7 +292,7 @@ export interface GroupSuggestion {
   groups: { id: number; name: string; subject: string; level: number; capacity: number; memberCount: number }[];
 }
 
-export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null };
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number };
 
 export interface StaffUser {
   id: number;

@@ -120,6 +120,83 @@ export class FinanceService {
     return { message: 'Xarajat o‘chirildi.' };
   }
 
+  // ---- Qarzdorlar ----
+
+  /**
+   * Faol guruhlardagi o'quvchilarning to'lov qarzi.
+   *
+   * Hisob: har bir faol guruh uchun `oylik narx × guruhga qo'shilgan oydan hozirgi oygacha
+   * (ikkalasi ham kiradi) oylar soni` — kutilgan summa. To'langan summa — o'quvchining
+   * guruhsiz yoki faol guruhga bog'langan to'lovlari. Qarz = kutilgan − to'langan (> 0).
+   * Narxi belgilanmagan (0) guruhlar hisobga olinmaydi.
+   */
+  async debts(groupId?: number) {
+    const rows: {
+      studentId: string;
+      fullName: string;
+      phone: string;
+      parentPhone: string;
+      groups: string;
+      monthlyTotal: number;
+      expected: number;
+      paid: number;
+      debt: number;
+      lastPaymentAt: string | null;
+    }[] = await this.dataSource.query(
+      `WITH enrolled AS (
+         SELECT m.student_id, g.id AS group_id, g.name, g.monthly_fee,
+                GREATEST(
+                  (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
+                  - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1,
+                  0
+                ) AS months
+         FROM group_members m
+         JOIN groups g ON g.id = m.group_id
+         WHERE g.is_active AND g.monthly_fee > 0
+           AND ($1::int IS NULL OR g.id = $1::int)
+       ),
+       owed AS (
+         SELECT student_id,
+                string_agg(name, ', ' ORDER BY name) AS groups,
+                SUM(monthly_fee)::float8 AS monthly_total,
+                SUM(monthly_fee * months)::float8 AS expected
+         FROM enrolled GROUP BY student_id
+       ),
+       paid AS (
+         SELECT p.student_id, SUM(p.amount)::float8 AS paid, MAX(p.paid_at)::text AS last_payment_at
+         FROM payments p
+         LEFT JOIN groups pg ON pg.id = p.group_id
+         WHERE p.student_id IN (SELECT student_id FROM owed)
+           AND (p.group_id IS NULL OR pg.is_active)
+         GROUP BY p.student_id
+       )
+       SELECT s.id AS "studentId", s.full_name AS "fullName", s.phone1 AS phone,
+              COALESCE(NULLIF(s.father_phone, ''), NULLIF(s.mother_phone, ''), '') AS "parentPhone",
+              o.groups, o.monthly_total AS "monthlyTotal", o.expected,
+              COALESCE(pd.paid, 0) AS paid,
+              (o.expected - COALESCE(pd.paid, 0)) AS debt,
+              pd.last_payment_at AS "lastPaymentAt"
+       FROM owed o
+       JOIN student_intakes s ON s.id = o.student_id
+       LEFT JOIN paid pd ON pd.student_id = o.student_id
+       WHERE o.expected - COALESCE(pd.paid, 0) > 0
+       ORDER BY debt DESC, s.full_name`,
+      [groupId ?? null],
+    );
+
+    const items = rows.map((row) => ({
+      ...row,
+      monthsBehind: row.monthlyTotal > 0 ? Math.ceil(row.debt / row.monthlyTotal) : 0,
+    }));
+    return {
+      items,
+      totals: {
+        students: items.length,
+        debt: items.reduce((sum, item) => sum + item.debt, 0),
+      },
+    };
+  }
+
   // ---- Xulosa ----
 
   /**

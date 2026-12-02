@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -42,6 +43,14 @@ export class CreateGroupDto {
   @IsInt()
   @Min(1)
   roomId?: number | null;
+
+  /** Oylik to'lov narxi (so'm). 0 — narx yo'q, qarz hisoblanmaydi. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  monthlyFee?: number;
 }
 
 export class UpdateGroupDto extends PartialType(CreateGroupDto) {

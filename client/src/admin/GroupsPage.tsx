@@ -11,6 +11,7 @@ import {
 } from "../services/api";
 import { getRooms, getSettings, type Room } from "../services/academicApi";
 import { ErrorNote } from "./studentUi";
+import { money } from "./ui";
 
 const SUBJECTS = [
   "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
@@ -105,7 +106,7 @@ export default function GroupsPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Daraja</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">O‘quvchilar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Daraja</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">Oylik narx</th><th className="px-5 py-4">O‘quvchilar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
@@ -114,6 +115,7 @@ export default function GroupsPage() {
                     <td className="px-5 py-4 text-gray-700">{group.subject}</td>
                     <td className="px-5 py-4 text-gray-700">{group.level}-daraja</td>
                     <td className="px-5 py-4 text-gray-700">{group.roomName ?? "—"}</td>
+                    <td className="px-5 py-4"><FeeCell group={group} onSaved={() => void load()} /></td>
                     <td className="px-5 py-4 text-gray-700">{group.memberCount} / {group.capacity}</td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${group.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>
@@ -184,6 +186,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [level, setLevel] = useState(1);
   const [capacity, setCapacity] = useState(15);
   const [roomId, setRoomId] = useState("");
+  const [monthlyFee, setMonthlyFee] = useState(0);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -198,7 +201,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
     setSaving(true);
     setError("");
     try {
-      await createGroup({ name: name.trim(), subject, level, capacity, roomId: roomId ? Number(roomId) : null });
+      await createGroup({ name: name.trim(), subject, level, capacity, monthlyFee, roomId: roomId ? Number(roomId) : null });
       onCreated();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Guruhni yaratib bo‘lmadi.");
@@ -232,6 +235,10 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
             <input type="number" min={1} max={200} required value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
           </label>
         </div>
+        <label className="block text-sm font-semibold text-gray-700">Oylik to‘lov narxi (so‘m)
+          <input type="number" min={0} step={1000} value={monthlyFee} onChange={(e) => setMonthlyFee(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
+          <span className="mt-1 block text-xs font-normal text-gray-500">0 bo‘lsa, bu guruh uchun qarz hisoblanmaydi.</span>
+        </label>
         <label className="block text-sm font-semibold text-gray-700">Sinf (xona)
           <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
             <option value="">Biriktirilmagan</option>
@@ -242,6 +249,49 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           {saving ? "Saqlanmoqda…" : "Guruh yaratish"}
         </button>
       </form>
+    </div>
+  );
+}
+
+/** Guruhning oylik narxi: bosilsa, joyida tahrirlanadi (Enter — saqlash, Esc — bekor). */
+function FeeCell({ group, onSaved }: { group: Group; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(group.monthlyFee);
+  const [error, setError] = useState("");
+
+  async function save() {
+    if (value === group.monthlyFee) return setEditing(false);
+    try {
+      await updateGroup(group.id, { monthlyFee: value });
+      setEditing(false);
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+    }
+  }
+
+  if (!editing) {
+    return (
+      <button type="button" aria-label={`${group.name} narxini o‘zgartirish`} onClick={() => { setValue(group.monthlyFee); setEditing(true); }} className="rounded-lg px-2 py-1 text-left text-gray-700 hover:bg-green-50">
+        {group.monthlyFee > 0 ? money(group.monthlyFee) : <span className="text-gray-400">Belgilanmagan</span>}
+      </button>
+    );
+  }
+  return (
+    <div>
+      <input
+        autoFocus
+        type="number"
+        min={0}
+        step={1000}
+        aria-label="Oylik narx"
+        value={value}
+        onChange={(e) => setValue(Number(e.target.value))}
+        onBlur={() => void save()}
+        onKeyDown={(e) => { if (e.key === "Enter") void save(); if (e.key === "Escape") setEditing(false); }}
+        className="w-32 rounded-lg border border-green-400 px-2 py-1 text-sm"
+      />
+      {error && <small className="block text-red-600">{error}</small>}
     </div>
   );
 }

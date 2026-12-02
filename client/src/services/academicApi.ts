@@ -85,6 +85,25 @@ export interface FinanceSummary {
   totals: { income: number; expenses: number; bookSpend: number; balance: number };
 }
 
+export interface DebtItem {
+  studentId: string;
+  fullName: string;
+  phone: string;
+  parentPhone: string;
+  groups: string;
+  monthlyTotal: number;
+  expected: number;
+  paid: number;
+  debt: number;
+  monthsBehind: number;
+  lastPaymentAt: string | null;
+}
+
+export interface DebtReport {
+  items: DebtItem[];
+  totals: { students: number; debt: number };
+}
+
 const range = (from: string, to: string) => `?from=${from}&to=${to}`;
 
 export const getPayments = (from: string, to: string) => adminApi<Payment[]>(`/finance/payments${range(from, to)}`);
@@ -103,6 +122,7 @@ export const createExpense = (input: { category: string; amount: number; spentAt
   adminApi<Expense>("/finance/expenses", { method: "POST", body: JSON.stringify(input) });
 export const deleteExpense = (id: number) => adminApi<{ message: string }>(`/finance/expenses/${id}`, { method: "DELETE" });
 
+export const getDebts = (groupId?: number) => adminApi<DebtReport>(`/finance/debts${groupId ? `?groupId=${groupId}` : ""}`);
 export const getFinanceSummary = (months = 12) => adminApi<FinanceSummary>(`/finance/summary?months=${months}`);
 
 // ---- Hisobotlar ----

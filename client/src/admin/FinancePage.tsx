@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, Trash2, Wallet } from "lucide-react";
+import { Download, Plus, RefreshCw, Trash2, Wallet } from "lucide-react";
 import {
   createExpense,
   createPayment,
   deleteExpense,
   deletePayment,
+  getDebts,
   getExpenses,
   getFinanceSummary,
   getPayments,
+  type DebtReport,
   type Expense,
   type FinanceSummary,
   type Payment,
@@ -17,9 +19,9 @@ import { getStudents, type Student } from "../services/api";
 import { getUserRole } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
 import { ErrorNote } from "./studentUi";
-import { Badge, daysAgoIso, Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
+import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 
-type Tab = "payments" | "expenses" | "summary";
+type Tab = "payments" | "debts" | "expenses" | "summary";
 
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
 
@@ -31,6 +33,8 @@ export default function FinancePage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [debts, setDebts] = useState<DebtReport | null>(null);
+  const [debtQuery, setDebtQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState<"payment" | "expense" | null>(null);
@@ -40,6 +44,7 @@ export default function FinancePage() {
     setError("");
     try {
       if (tab === "payments") setPayments(await getPayments(from, to));
+      else if (tab === "debts") setDebts(await getDebts());
       else if (tab === "expenses") setExpenses(await getExpenses(from, to));
       else setSummary(await getFinanceSummary(12));
     } catch (cause) {
@@ -67,8 +72,23 @@ export default function FinancePage() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "payments", label: "Tushumlar" },
+    { value: "debts", label: "Qarzdorlar" },
     ...(isAdmin ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
   ];
+  const visibleDebts = (debts?.items ?? []).filter((item) => {
+    const query = debtQuery.trim().toLowerCase();
+    return !query || `${item.fullName} ${item.groups} ${item.phone} ${item.parentPhone}`.toLowerCase().includes(query);
+  });
+
+  function exportDebts() {
+    if (!debts) return;
+    downloadCsv(
+      `qarzdorlar-${todayIso()}.csv`,
+      ["O‘quvchi", "Telefon", "Ota-ona telefoni", "Guruh", "Kutilgan", "To‘langan", "Qarz", "Necha oy", "Oxirgi to‘lov"],
+      debts.items.map((item) => [item.fullName, item.phone, item.parentPhone, item.groups, item.expected, item.paid, item.debt, item.monthsBehind, item.lastPaymentAt ?? ""]),
+    );
+  }
+
   const total = (rows: { amount: number }[]) => rows.reduce((sum, row) => sum + row.amount, 0);
 
   return (
@@ -81,6 +101,7 @@ export default function FinancePage() {
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className={secondaryButton}><RefreshCw size={16} /> Yangilash</button>
+          {tab === "debts" && <button type="button" onClick={exportDebts} disabled={!debts || debts.items.length === 0} className={secondaryButton}><Download size={16} /> CSV</button>}
           {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> To‘lov qabul qilish</button>}
           {tab === "expenses" && <button type="button" onClick={() => setAdding("expense")} className={primaryButton}><Plus size={16} /> Xarajat</button>}
         </div>
@@ -94,7 +115,7 @@ export default function FinancePage() {
             <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === item.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}>{item.label}</button>
           ))}
         </div>
-        {tab !== "summary" && (
+        {(tab === "payments" || tab === "expenses") && (
           <div className="flex items-center gap-2 text-sm text-gray-600">
             <input aria-label="Boshlanish sanasi" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
             <span>—</span>
@@ -129,6 +150,36 @@ export default function FinancePage() {
                 </tbody>
                 <tfoot><tr className="bg-gray-50 font-bold text-gray-900"><td className="px-5 py-3" colSpan={4}>Jami ({payments.length} ta)</td><td className="whitespace-nowrap px-5 py-3 text-right">{money(total(payments))}</td>{isAdmin && <td />}</tr></tfoot>
               </table>
+            </div>
+          )
+        ) : tab === "debts" ? (
+          !debts || debts.items.length === 0 ? (
+            <EmptyState icon={<Wallet size={34} />} title="Qarzdorlar yo‘q" text="Faol guruhlardagi barcha o‘quvchilar to‘lovi joyida (yoki guruhlarga oylik narx belgilanmagan)." />
+          ) : (
+            <div className="overflow-x-auto">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+                <p className="text-sm text-gray-600"><strong className="text-red-600">{money(debts.totals.debt)}</strong> umumiy qarz · {debts.totals.students} ta o‘quvchi</p>
+                <input type="search" aria-label="Qarzdorni qidirish" placeholder="Ism, guruh yoki telefon" value={debtQuery} onChange={(e) => setDebtQuery(e.target.value)} className="w-64 rounded-xl border border-gray-200 px-3 py-2 text-sm" />
+              </div>
+              <table className="w-full min-w-[900px] text-left text-sm">
+                <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                  <tr><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">To‘langan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Kechikish</th><th className="px-5 py-4">Oxirgi to‘lov</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {visibleDebts.map((item) => (
+                    <tr key={item.studentId}>
+                      <td className="px-5 py-4"><strong className="text-gray-900">{item.fullName}</strong><span className="block text-xs text-gray-500">{item.phone}{item.parentPhone && ` · ota-ona: ${item.parentPhone}`}</span></td>
+                      <td className="px-5 py-4 text-gray-700">{item.groups}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(item.expected)}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(item.paid)}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-red-600">{money(item.debt)}</td>
+                      <td className="px-5 py-4"><Badge className={item.monthsBehind >= 2 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}>{item.monthsBehind} oy</Badge></td>
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{item.lastPaymentAt ? formatIsoDate(item.lastPaymentAt) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kutilgan = guruhning oylik narxi × guruhga qo‘shilgan oydan hozirgi oygacha oylar soni (joriy oy ham kiradi). Narx belgilanmagan guruhlar hisobga olinmaydi.</p>
             </div>
           )
         ) : tab === "expenses" ? (

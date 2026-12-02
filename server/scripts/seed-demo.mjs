@@ -441,9 +441,9 @@ async function seedHistory(adminId, roomIds) {
     const endDate = new Date(startDate.getFullYear(), startDate.getMonth() + cohort.months - 1, startDate.getDate());
     const label = `${MONTHS_UZ[startDate.getMonth()]}–${MONTHS_UZ[endDate.getMonth()]} ${endDate.getFullYear()}`;
     const group = (await client.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id, is_active, created_at)
-       VALUES ($1, $2, $3, 12, $4, false, $5) RETURNING id`,
-      [`${cohort.subject} ${cohort.tag} · ${label} · demo`, cohort.subject, cohort.level, roomIds[cohort.room], startDate],
+      `INSERT INTO groups (name, subject, level, capacity, room_id, is_active, created_at, monthly_fee)
+       VALUES ($1, $2, $3, 12, $4, false, $5, $6) RETURNING id`,
+      [`${cohort.subject} ${cohort.tag} · ${label} · demo`, cohort.subject, cohort.level, roomIds[cohort.room], startDate, MONTHLY_FEE[cohort.subject] ?? 450_000],
     )).rows[0];
     counts.groups += 1;
 
@@ -613,8 +613,8 @@ async function seed() {
   const groupIds = {};
   for (const group of GROUPS) {
     const created = await client.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [group.name, group.subject, group.level, group.capacity, roomIds[group.room]],
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [group.name, group.subject, group.level, group.capacity, roomIds[group.room], MONTHLY_FEE[group.subject] ?? 450_000],
     );
     groupIds[group.key] = created.rows[0].id;
   }
@@ -696,7 +696,7 @@ async function seed() {
         if (!group) continue;
         memberCounts[group.key] = (memberCounts[group.key] ?? 0) + 1;
         if (memberCounts[group.key] > group.capacity) throw new Error(`${group.name} sig'imi yetmadi`);
-        await client.query(`INSERT INTO group_members (group_id, student_id) VALUES ($1, $2)`, [groupIds[group.key], studentId]);
+        await client.query(`INSERT INTO group_members (group_id, student_id, joined_at) VALUES ($1, $2, $3)`, [groupIds[group.key], studentId, createdAt]);
         enrolled.push({ id: studentId, createdAt, subject, groupId: groupIds[group.key] });
       }
     } else if (state === 'tested') {

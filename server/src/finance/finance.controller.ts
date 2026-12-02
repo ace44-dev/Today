@@ -62,6 +62,13 @@ export class FinanceController {
     return this.financeService.deleteExpense(id);
   }
 
+  @Get('debts')
+  @Roles('admin', 'manager')
+  debts(@Query('groupId') groupId?: string) {
+    const parsed = Math.floor(Number(groupId));
+    return this.financeService.debts(parsed >= 1 ? parsed : undefined);
+  }
+
   @Get('summary')
   @Roles('admin')
   summary(@Query('months') months?: string) {

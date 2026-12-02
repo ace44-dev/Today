@@ -8,7 +8,7 @@ import { returnedRows } from '../common/returned-rows.js';
 import { CreateGroupDto, UpdateGroupDto } from './dto/group.dto.js';
 
 const SELECT = `
-  SELECT g.id, g.name, g.subject, g.level, g.capacity,
+  SELECT g.id, g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
          g.room_id AS "roomId", r.name AS "roomName",
          g.is_active AS "isActive", g.created_at AS "createdAt",
          (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
@@ -47,14 +47,15 @@ export class GroupsService {
     );
     const defaultCapacity = Number(setting?.value);
     const rows = await this.dataSource.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [
         dto.name.trim(),
         dto.subject.trim(),
         dto.level,
         dto.capacity ?? (defaultCapacity > 0 ? defaultCapacity : 15),
         dto.roomId ?? null,
+        dto.monthlyFee ?? 0,
       ],
     );
     return this.findOne(rows[0].id);
@@ -71,7 +72,7 @@ export class GroupsService {
     await this.dataSource.query(
       `UPDATE groups
        SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
-           room_id = $7
+           room_id = $7, monthly_fee = $8
        WHERE id = $1`,
       [
         id,
@@ -81,6 +82,7 @@ export class GroupsService {
         capacity,
         dto.isActive ?? current.isActive,
         dto.roomId === undefined ? current.roomId : dto.roomId,
+        dto.monthlyFee ?? current.monthlyFee,
       ],
     );
     return this.findOne(id);
