@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Download, Plus, RefreshCw, Trash2, Wallet } from "lucide-react";
+import { Download, Plus, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
 import {
   createExpense,
   createPayment,
@@ -9,11 +9,13 @@ import {
   getExpenses,
   getFinanceSummary,
   getPayments,
+  sendDebtReminders,
   type DebtReport,
   type Expense,
   type FinanceSummary,
   type Payment,
   type PaymentMethod,
+  type ReminderReport,
 } from "../services/academicApi";
 import { getStudents, type Student } from "../services/api";
 import { getUserRole } from "../services/auth";
@@ -35,6 +37,9 @@ export default function FinancePage() {
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [debts, setDebts] = useState<DebtReport | null>(null);
   const [debtQuery, setDebtQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [reminding, setReminding] = useState(false);
+  const [reminderReport, setReminderReport] = useState<ReminderReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState<"payment" | "expense" | null>(null);
@@ -79,6 +84,29 @@ export default function FinancePage() {
     const query = debtQuery.trim().toLowerCase();
     return !query || `${item.fullName} ${item.groups} ${item.phone} ${item.parentPhone}`.toLowerCase().includes(query);
   });
+
+  async function remind(ids?: string[]) {
+    setReminding(true);
+    setError("");
+    try {
+      setReminderReport(await sendDebtReminders(ids));
+      setSelected(new Set());
+      setDebts(await getDebts());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Eslatma yuborib bo‘lmadi.");
+    } finally {
+      setReminding(false);
+    }
+  }
+
+  function toggle(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   function exportDebts() {
     if (!debts) return;
@@ -159,15 +187,30 @@ export default function FinancePage() {
             <div className="overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
                 <p className="text-sm text-gray-600"><strong className="text-red-600">{money(debts.totals.debt)}</strong> umumiy qarz · {debts.totals.students} ta o‘quvchi</p>
-                <input type="search" aria-label="Qarzdorni qidirish" placeholder="Ism, guruh yoki telefon" value={debtQuery} onChange={(e) => setDebtQuery(e.target.value)} className="w-64 rounded-xl border border-gray-200 px-3 py-2 text-sm" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <input type="search" aria-label="Qarzdorni qidirish" placeholder="Ism, guruh yoki telefon" value={debtQuery} onChange={(e) => setDebtQuery(e.target.value)} className="w-56 rounded-xl border border-gray-200 px-3 py-2 text-sm" />
+                  <button type="button" disabled={reminding} onClick={() => void remind(selected.size > 0 ? [...selected] : undefined)} className={primaryButton}>
+                    <Send size={16} /> {reminding ? "Yuborilmoqda…" : selected.size > 0 ? `Eslatma yuborish (${selected.size})` : "Hammasiga eslatma"}
+                  </button>
+                </div>
               </div>
-              <table className="w-full min-w-[900px] text-left text-sm">
+              {reminderReport && (
+                <div role="status" className={`mx-5 mt-4 rounded-xl px-4 py-3 text-sm ${reminderReport.summary.failed > 0 ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800"}`}>
+                  {reminderReport.delivers
+                    ? `Yuborildi: ${reminderReport.summary.sent}`
+                    : `SMS provayder sozlanmagan, xabarlar faqat jurnalga yozildi: ${reminderReport.summary.logged}`}
+                  {reminderReport.summary.skipped > 0 && ` · o‘tkazib yuborildi: ${reminderReport.summary.skipped} (telefon yo‘q yoki yaqinda yuborilgan)`}
+                  {reminderReport.summary.failed > 0 && ` · xato: ${reminderReport.summary.failed}`}
+                </div>
+              )}
+              <table className="w-full min-w-[1000px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">To‘langan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Kechikish</th><th className="px-5 py-4">Oxirgi to‘lov</th></tr>
+                  <tr><th className="w-10 px-5 py-4"><input type="checkbox" aria-label="Hammasini tanlash" checked={visibleDebts.length > 0 && visibleDebts.every((d) => selected.has(d.studentId))} onChange={(e) => setSelected(e.target.checked ? new Set(visibleDebts.map((d) => d.studentId)) : new Set())} /></th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">To‘langan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Kechikish</th><th className="px-5 py-4">Oxirgi to‘lov</th><th className="px-5 py-4">Eslatma</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {visibleDebts.map((item) => (
                     <tr key={item.studentId}>
+                      <td className="px-5 py-4"><input type="checkbox" aria-label={`${item.fullName} ni tanlash`} checked={selected.has(item.studentId)} onChange={() => toggle(item.studentId)} /></td>
                       <td className="px-5 py-4"><strong className="text-gray-900">{item.fullName}</strong><span className="block text-xs text-gray-500">{item.phone}{item.parentPhone && ` · ota-ona: ${item.parentPhone}`}</span></td>
                       <td className="px-5 py-4 text-gray-700">{item.groups}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(item.expected)}</td>
@@ -175,6 +218,7 @@ export default function FinancePage() {
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-red-600">{money(item.debt)}</td>
                       <td className="px-5 py-4"><Badge className={item.monthsBehind >= 2 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}>{item.monthsBehind} oy</Badge></td>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{item.lastPaymentAt ? formatIsoDate(item.lastPaymentAt) : "—"}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{item.lastReminderAt ? formatIsoDate(item.lastReminderAt.slice(0, 10)) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>

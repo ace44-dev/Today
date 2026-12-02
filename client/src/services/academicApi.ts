@@ -97,6 +97,14 @@ export interface DebtItem {
   debt: number;
   monthsBehind: number;
   lastPaymentAt: string | null;
+  lastReminderAt: string | null;
+}
+
+export interface ReminderReport {
+  provider: string;
+  delivers: boolean;
+  summary: { sent: number; logged: number; failed: number; skipped: number };
+  results: { studentId: string; fullName: string; status: "sent" | "logged" | "failed" | "skipped"; reason: string }[];
 }
 
 export interface DebtReport {
@@ -123,6 +131,8 @@ export const createExpense = (input: { category: string; amount: number; spentAt
 export const deleteExpense = (id: number) => adminApi<{ message: string }>(`/finance/expenses/${id}`, { method: "DELETE" });
 
 export const getDebts = (groupId?: number) => adminApi<DebtReport>(`/finance/debts${groupId ? `?groupId=${groupId}` : ""}`);
+export const sendDebtReminders = (studentIds?: string[]) =>
+  adminApi<ReminderReport>("/notifications/debt-reminders", { method: "POST", body: JSON.stringify(studentIds ? { studentIds } : {}) });
 export const getFinanceSummary = (months = 12) => adminApi<FinanceSummary>(`/finance/summary?months=${months}`);
 
 // ---- Hisobotlar ----

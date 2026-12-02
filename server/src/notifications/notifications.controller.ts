@@ -1,0 +1,52 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ArrayMaxSize, IsArray, IsOptional, IsUUID } from 'class-validator';
+import {
+  JwtAuthGuard,
+  type AuthenticatedRequest,
+} from '../auth/guards/jwt-auth.guard.js';
+import { Roles } from '../auth/roles.js';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
+import { NotificationsService } from './notifications.service.js';
+
+export class DebtRemindersDto {
+  /** Berilmasa — barcha qarzdorlarga. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  studentIds?: string[];
+}
+
+@ApiTags('Notifications')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('notifications')
+export class NotificationsController {
+  constructor(private readonly notificationsService: NotificationsService) {}
+
+  @Get()
+  @Roles('admin', 'manager')
+  list(@Query('limit') limit?: string) {
+    return this.notificationsService.list(Number(limit) || 100);
+  }
+
+  @Post('debt-reminders')
+  @Roles('admin', 'manager')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  @HttpCode(HttpStatus.OK)
+  sendDebtReminders(@Body() dto: DebtRemindersDto, @Req() request: AuthenticatedRequest) {
+    return this.notificationsService.sendDebtReminders(dto.studentIds, request.user!.sub);
+  }
+}

@@ -17,8 +17,11 @@ import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { PublisherModule } from './publisher/publisher.module.js';
 import { SchoolModule } from './school/school.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { HealthController } from './health.controller.js';
 
 @Module({
+  controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
@@ -64,6 +67,7 @@ import { SchoolModule } from './school/school.module.js';
     SettingsModule,
     PublisherModule,
     SchoolModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

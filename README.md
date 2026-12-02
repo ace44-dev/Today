@@ -58,6 +58,8 @@ Migratsiya: `npm run migration:run` (u avval `nest build` qiladi).
 
 Moliya → "Qarzdorlar": har bir faol guruhga oylik narx belgilanadi (Guruhlar sahifasida narx ustuniga bosing). Qarz = narx × guruhga qo'shilgan oydan hozirgi oygacha oylar soni − o'quvchining to'lovlari. Narxi 0 bo'lgan guruhlar hisoblanmaydi. Migratsiya: `npm run migration:run`.
 
+SMS eslatmalar: Qarzdorlar yorlig'ida tanlangan (yoki hammasiga) ota-onaga to'lov eslatmasi yuboriladi; bir o'quvchiga 3 kun ichida qayta yuborilmaydi, barcha urinishlar `notifications` jadvaliga yoziladi. Standart provayder `log` (haqiqatan jo'natmaydi). Eskiz uchun `SMS_PROVIDER=eskiz`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` (Eskiz integratsiyasi haqiqiy hisob bilan hali sinalmagan).
+
 ## Testlar
 
 ```bash
@@ -86,6 +88,8 @@ Demo akkauntlar paroli ma'lum (`Demo12345!`), shuning uchun `NODE_ENV=production
 - Nashriyot akkaunti migratsiyada yaratiladi: productionda `PUBLISHER_PASSWORD` majburiy; namunaviy parol faqat `NODE_ENV=development` da ishlatiladi. Parolni almashtirish: `EMAIL=nashriyot@gmail.com NEW_PASSWORD='...' node scripts/set-password.mjs` (12+ belgi).
 - `CORS_ORIGIN` ga production domenlarini yozing; `SWAGGER_ENABLED=false`; proxy ortida bo'lsa `TRUST_PROXY` ni sozlang.
 - `node clear-courses.mjs` barcha kurslarni o'chiradi, shu sabab faqat `--yes` bilan ishlaydi.
+
+Production'ga joylash (Docker, nginx, migratsiya, zaxira): [docs/DEPLOY.md](docs/DEPLOY.md). Server ishlayotganini `GET /api/health` tekshiradi.
 
 ## Muhim
 

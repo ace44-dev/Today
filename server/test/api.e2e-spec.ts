@@ -80,6 +80,10 @@ describe.skipIf(!process.env.E2E)('API (role matrix + book order flow)', () => {
     await db.end();
   });
 
+  it('exposes an unauthenticated health check', async () => {
+    expect(await call('GET', '/health')).toEqual({ status: 200, data: { status: 'ok' } });
+  });
+
   it('rejects wrong credentials and unauthenticated requests', async () => {
     expect((await call('POST', '/auth/login', undefined, { email: emailOf('admin'), password: 'wrong-password-1' })).status).toBe(401);
     expect((await call('GET', '/books')).status).toBe(401);
@@ -90,6 +94,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + book order flow)', () => {
     const matrix: [string, string, Record<string, number>][] = [
       ['GET', '/books', { admin: 200, manager: 200, publisher: 200, examiner: 403 }],
       ['GET', '/finance/payments', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
+      ['GET', '/notifications', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
       ['GET', '/finance/debts', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
       ['GET', '/finance/summary', { admin: 200, manager: 403, publisher: 403, examiner: 403 }],
       ['GET', '/publisher/orders', { admin: 200, publisher: 200, manager: 403, examiner: 403 }],

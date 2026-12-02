@@ -142,6 +142,7 @@ export class FinanceService {
       paid: number;
       debt: number;
       lastPaymentAt: string | null;
+      lastReminderAt: string | null;
     }[] = await this.dataSource.query(
       `WITH enrolled AS (
          SELECT m.student_id, g.id AS group_id, g.name, g.monthly_fee,
@@ -175,7 +176,10 @@ export class FinanceService {
               o.groups, o.monthly_total AS "monthlyTotal", o.expected,
               COALESCE(pd.paid, 0) AS paid,
               (o.expected - COALESCE(pd.paid, 0)) AS debt,
-              pd.last_payment_at AS "lastPaymentAt"
+              pd.last_payment_at AS "lastPaymentAt",
+              (SELECT MAX(n.created_at) FROM notifications n
+               WHERE n.student_id = s.id AND n.kind = 'debt_reminder'
+                 AND n.status IN ('sent', 'logged')) AS "lastReminderAt"
        FROM owed o
        JOIN student_intakes s ON s.id = o.student_id
        LEFT JOIN paid pd ON pd.student_id = o.student_id
