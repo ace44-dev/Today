@@ -50,10 +50,12 @@ async function cleanup() {
   );
   await db.query(`DELETE FROM book_orders WHERE branch LIKE 'E2E %'`);
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
+  await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
+  await db.query(`DELETE FROM exam_questions WHERE subject = 'E2E Fan'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
 }
 
-describe.skipIf(!process.env.E2E)('API (role matrix + book order flow)', () => {
+describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', () => {
   let bookId: number;
   let orderId: number;
 
@@ -148,6 +150,62 @@ describe.skipIf(!process.env.E2E)('API (role matrix + book order flow)', () => {
     expect((await pay(10000)).status).toBe(200);
     expect((await pay(5000)).status, 'paid amount cannot go down').toBeGreaterThanOrEqual(400);
     expect((await call('PATCH', `/book-orders/${orderId}/payment`, 'publisher', { paidAmount: 20000 })).status).toBe(403);
+  });
+
+  it('runs the exam flow in the examiner/manager cabinet (no tablets)', async () => {
+    for (const level of [1, 2, 3]) {
+      for (let n = 0; n < 12; n += 1) {
+        await db.query(
+          'INSERT INTO exam_questions (subject, level, position, prompt, answer) VALUES ($1, $2, $3, $4, $5)',
+          ['E2E Fan', level, n, `E2E savol ${level}-${n}`, `javob ${level}-${n}`],
+        );
+      }
+    }
+    const created = await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, subjects, consent)
+       VALUES ('E2E O‘quvchi', '901112233', ARRAY['E2E Fan'], true) RETURNING id`,
+    );
+    const id: string = created.rows[0].id;
+
+    const queue = await call('GET', '/students/exam/queue', 'manager');
+    expect(queue.status).toBe(200);
+    expect(queue.data.tablets).toBeUndefined();
+    expect(queue.data.students.some((student: { id: string }) => student.id === id)).toBe(true);
+    expect((await call('GET', '/students/exam/queue', 'publisher')).status).toBe(403);
+    expect((await call('GET', '/students/tablets/1/current', 'examiner')).status, 'tablet endpoints are gone').toBe(404);
+
+    expect((await call('GET', `/students/${id}/test`, 'examiner')).status, 'no test before start').toBe(409);
+    expect((await call('POST', `/students/${id}/start`, 'publisher', { subject: 'E2E Fan' })).status).toBe(403);
+    expect((await call('POST', `/students/${id}/start`, 'manager', { subject: 'Yo‘q fan' })).status).toBe(400);
+
+    const started = await call('POST', `/students/${id}/start`, 'manager', { subject: 'E2E Fan' });
+    expect(started.status).toBe(200);
+    expect(started.data.examStatus).toBe('in_progress');
+
+    const test = await call('GET', `/students/${id}/test`, 'examiner');
+    expect(test.status).toBe(200);
+    expect(test.data.questions).toHaveLength(30);
+    expect(JSON.stringify(test.data)).not.toMatch(/answerIndex|"answer"/);
+
+    const cancelled = await call('POST', `/students/${id}/cancel-test`, 'examiner');
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.data.examStatus).toBe('waiting');
+    expect((await call('GET', `/students/${id}/test`, 'examiner')).status).toBe(409);
+
+    expect((await call('POST', `/students/${id}/start`, 'examiner', { subject: 'E2E Fan' })).status).toBe(200);
+    const stored = await db.query('SELECT test_questions FROM student_intakes WHERE id = $1', [id]);
+    const correct: number[] = stored.rows[0].test_questions.map((q: { answerIndex: number }) => q.answerIndex);
+
+    expect((await call('POST', `/students/${id}/tests`, 'examiner', { subject: 'E2E Fan', answers: [0] })).status, 'all questions required').toBe(400);
+    const done = await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers: correct });
+    expect(done.status).toBe(201);
+    expect(done.data).toMatchObject({ score: 30, total: 30, reached_level: 3, status: 'tested' });
+    expect((await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers: correct })).status, 'cannot submit twice').toBe(409);
+
+    const student = await call('GET', `/students/${id}`, 'manager');
+    expect(student.data.testResults[0]).toMatchObject({ subject: 'E2E Fan', score: 30, reached_level: 3 });
+    expect(student.data.examStatus).toBe('completed');
+    expect((await call('GET', `/students/${id}/group-suggestions`, 'manager')).status).toBe(200);
   });
 
   it('validates input', async () => {

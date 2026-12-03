@@ -218,10 +218,10 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 					</div>}
 
 					{stage === 'saved' && <section className="content-card test-launch-card">
-						<span className="card-eyebrow">EXAMINER NAVBATIGA QO‘SHILDI</span>
+						<span className="card-eyebrow">IMTIHON NAVBATIGA QO‘SHILDI</span>
 						<span className="done-emblem"><CheckIcon /></span>
 						<h2>{form.full_name} ro‘yxatga olindi</h2>
-						<p className="test-lead">O‘quvchi examiner navbatida. Examiner bo‘sh planshetga testni yuborgach, test planshetda ochiladi.</p>
+						<p className="test-lead">O‘quvchi imtihon navbatida. Examiner yoki menejer «Imtihon» sahifasida testni ochib beradi, o‘quvchi shu qurilmada javob beradi.</p>
 						<div className="test-actions">{onExit && <button type="button" className="back-button" onClick={onExit}><BackIcon /> O‘quvchilar ro‘yxati</button>}<button type="button" className="action-button" onClick={startOver}>Yangi o‘quvchini ro‘yxatga olish <ArrowIcon /></button></div>
 					</section>}
 				</div>

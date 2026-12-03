@@ -158,7 +158,7 @@ export class ExamService {
   }
 
   /**
-   * Planshetdagi test uchun savollar to'plamini tuzadi (to'g'ri javob indeksi
+   * Ochiladigan test uchun savollar to'plamini tuzadi (to'g'ri javob indeksi
    * bilan). Natija o'quvchi yozuvida saqlanadi, shunda admin bankni
    * o'zgartirsa ham, ketayotgan test o'zgarmaydi va server uni tekshira oladi.
    */

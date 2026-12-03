@@ -5,20 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
+import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
 import { ExamService } from '../exam/exam.service.js';
 import { scoreExamAnswers } from '../exam/exam-scoring.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
-import { ExamTablet } from './entities/exam-tablet.entity.js';
 import {
   StudentIntake,
   type StudentStatus,
 } from './entities/student-intake.entity.js';
 
-const TABLET_COUNT = 5;
-const TABLET_ONLINE_WINDOW_MS = 20_000;
-const ACTIVE_STATUSES = ['assigned', 'in_progress'] as const;
 
 const GROUPS_SUBQUERY = `
   COALESCE((
@@ -35,7 +31,7 @@ const SELECT = `
          s.father_name AS "fatherName", s.father_phone AS "fatherPhone",
          s.mother_name AS "motherName", s.mother_phone AS "motherPhone",
          s.subjects, s.medium, s.goal, s.source, s.status,
-         s.exam_status AS "examStatus", s.tablet_number AS "tabletNumber",
+         s.exam_status AS "examStatus",
          s.test_subject AS "testSubject",
          s.test_results AS "testResults", s.created_at AS "createdAt",
          u.full_name AS "registeredByName",
@@ -55,8 +51,6 @@ export class StudentsService {
   constructor(
     @InjectRepository(StudentIntake)
     private readonly studentIntakes: Repository<StudentIntake>,
-    @InjectRepository(ExamTablet)
-    private readonly examTablets: Repository<ExamTablet>,
     private readonly dataSource: DataSource,
     private readonly examService: ExamService,
   ) {}
@@ -133,7 +127,6 @@ export class StudentsService {
       status: 'waiting',
       registeredBy,
       examStatus: 'waiting',
-      tabletNumber: null,
       testSubject: null,
       testQuestions: null,
     });
@@ -147,23 +140,19 @@ export class StudentsService {
     };
   }
 
-  // ---- Imtihon: examiner navbati va planshetlar ----
+  // ---- Imtihon: navbat va testni ochish ----
 
-  async getExaminerDashboard() {
+  /** Bugun ro'yxatdan o'tganlar va testi davom etayotganlar (examiner va menejer ko'radi). */
+  async getExamQueue() {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
-    const [students, tabletCheckIns] = await Promise.all([
-      this.studentIntakes.find({
-        where: [
-          { createdAt: MoreThanOrEqual(startOfToday) },
-          { examStatus: In([...ACTIVE_STATUSES]) },
-        ],
-        order: { createdAt: 'ASC' },
-      }),
-      this.examTablets.find(),
-    ]);
-    const onlineAfter = Date.now() - TABLET_ONLINE_WINDOW_MS;
-
+    const students = await this.studentIntakes.find({
+      where: [
+        { createdAt: MoreThanOrEqual(startOfToday) },
+        { examStatus: 'in_progress' },
+      ],
+      order: { createdAt: 'ASC' },
+    });
     return {
       students: students.map((student) => ({
         id: student.id,
@@ -173,93 +162,33 @@ export class StudentsService {
         subjects: student.subjects,
         status: student.status,
         examStatus: student.examStatus,
-        tabletNumber: student.tabletNumber,
         testSubject: student.testSubject,
         testResults: student.testResults,
         createdAt: student.createdAt,
       })),
-      tablets: Array.from({ length: TABLET_COUNT }, (_, index) => {
-        const number = index + 1;
-        const heartbeat = tabletCheckIns.find((tablet) => tablet.tabletNumber === number);
-        const activeStudent = students.find(
-          (student) =>
-            student.tabletNumber === number &&
-            ACTIVE_STATUSES.includes(student.examStatus as (typeof ACTIVE_STATUSES)[number]),
-        );
-        return {
-          number,
-          online: Boolean(heartbeat && heartbeat.lastSeenAt.getTime() > onlineAfter),
-          lastSeenAt: heartbeat?.lastSeenAt ?? null,
-          activeStudent: activeStudent
-            ? { id: activeStudent.id, fullName: activeStudent.fullName }
-            : null,
-        };
-      }),
-    };
-  }
-
-  async getTabletCurrent(tabletNumber: number) {
-    await this.examTablets.upsert(
-      { tabletNumber, lastSeenAt: new Date() },
-      ['tabletNumber'],
-    );
-
-    let intake = await this.studentIntakes.findOne({
-      where: { tabletNumber, examStatus: In([...ACTIVE_STATUSES]) },
-    });
-    if (intake?.examStatus === 'assigned') {
-      intake.examStatus = 'in_progress';
-      intake = await this.studentIntakes.save(intake);
-    }
-
-    return {
-      tabletNumber,
-      assignment: intake
-        ? {
-            id: intake.id,
-            fullName: intake.fullName,
-            grade: intake.grade,
-            subject: intake.testSubject,
-          }
-        : null,
-    };
-  }
-
-  /** Planshetga savollarni beradi — to'g'ri javoblarsiz. */
-  async getTabletTest(tabletNumber: number) {
-    const intake = await this.studentIntakes.findOne({
-      where: { tabletNumber, examStatus: In([...ACTIVE_STATUSES]) },
-    });
-    if (!intake) throw new NotFoundException('Planshetda faol test yo‘q.');
-    if (!intake.testSubject) throw new ConflictException('Test fani belgilanmagan.');
-
-    if (!intake.testQuestions?.length) {
-      intake.testQuestions = await this.examService.buildSnapshot(intake.testSubject);
-    }
-    if (intake.examStatus === 'assigned') intake.examStatus = 'in_progress';
-    await this.studentIntakes.save(intake);
-
-    return {
-      studentId: intake.id,
-      fullName: intake.fullName,
-      grade: intake.grade,
-      subject: intake.testSubject,
-      questions: intake.testQuestions.map(({ id, prompt, choices }) => ({ id, prompt, choices })),
     };
   }
 
   /**
-   * Examiner navbatdagi o'quvchini birinchi bo'sh onlayn planshetga biriktiradi.
-   * Qayta test (boshqa fan) uchun yakunlangan o'quvchi ham qabul qilinadi.
+   * Examiner yoki menejer o'quvchi uchun testni ochadi: savollar shu zahoti
+   * tuziladi va o'quvchi yozuvida saqlanadi (javoblar bilan). Test shu
+   * foydalanuvchining kabinetida ishlanadi. Qayta test (boshqa fan) uchun
+   * yakunlangan o'quvchi ham qabul qilinadi; davom etayotgan testni shu fan
+   * bilan qayta ochish mumkin.
    */
   async startExam(id: string, subject: string) {
     const intake = await this.studentIntakes.findOneBy({ id });
     if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
-    if (intake.examStatus !== 'waiting' && intake.examStatus !== 'completed') {
-      throw new ConflictException('Bu o‘quvchi test navbatida emas. Sahifani yangilang.');
-    }
     if (!intake.subjects.includes(subject)) {
       throw new BadRequestException('Tanlangan fan o‘quvchi anketasida yo‘q.');
+    }
+    if (intake.examStatus === 'in_progress') {
+      if (intake.testSubject !== subject) {
+        throw new ConflictException(
+          `Bu o‘quvchida ${intake.testSubject} testi davom etmoqda. Avval uni yakunlang yoki bekor qiling.`,
+        );
+      }
+      return { id, subject, examStatus: 'in_progress' as const };
     }
     if (!(await this.examService.isSubjectReady(subject))) {
       throw new BadRequestException(
@@ -267,50 +196,67 @@ export class StudentsService {
       );
     }
 
-    const onlineAfter = new Date(Date.now() - TABLET_ONLINE_WINDOW_MS);
-    const onlineTablets = (await this.examTablets.find({ order: { tabletNumber: 'ASC' } }))
-      .filter((tablet) => tablet.lastSeenAt > onlineAfter);
-
-    for (const tablet of onlineTablets) {
-      try {
-        const result = await this.studentIntakes
-          .createQueryBuilder()
-          .update(StudentIntake)
-          .set({
-            examStatus: 'assigned',
-            tabletNumber: tablet.tabletNumber,
-            testSubject: subject,
-            testQuestions: null,
-            status: () => "CASE WHEN status = 'grouped' THEN 'grouped' ELSE 'testing' END",
-          })
-          .where("id = :id AND exam_status IN ('waiting', 'completed')", { id })
-          .andWhere(
-            `NOT EXISTS (
-              SELECT 1 FROM student_intakes active
-              WHERE active.tablet_number = :tabletNumber
-                AND active.exam_status IN ('assigned', 'in_progress')
-            )`,
-            { tabletNumber: tablet.tabletNumber },
-          )
-          .execute();
-        if (result.affected) {
-          return { id, tabletNumber: tablet.tabletNumber, subject, examStatus: 'assigned' as const };
-        }
-      } catch (error) {
-        const databaseCode = (error as { driverError?: { code?: string } }).driverError?.code;
-        if (databaseCode !== '23505') throw error;
-      }
+    const questions = await this.examService.buildSnapshot(subject);
+    const result = await this.studentIntakes
+      .createQueryBuilder()
+      .update(StudentIntake)
+      .set({
+        examStatus: 'in_progress',
+        testSubject: subject,
+        testQuestions: questions,
+        status: () => "CASE WHEN status = 'grouped' THEN 'grouped' ELSE 'testing' END",
+      })
+      .where("id = :id AND exam_status IN ('waiting', 'completed')", { id })
+      .execute();
+    if (!result.affected) {
+      throw new ConflictException('O‘quvchi testi boshqa foydalanuvchi tomonidan boshlangan.');
     }
+    return { id, subject, examStatus: 'in_progress' as const };
+  }
 
-    const stillQueued = await this.studentIntakes.findOne({
-      where: { id, examStatus: In(['waiting', 'completed']) },
-    });
-    if (!stillQueued) throw new ConflictException('O‘quvchi testi boshqa examiner tomonidan boshlangan.');
-    throw new ConflictException('Hozir bo‘sh onlayn planshet yo‘q. Planshetni tekshiring.');
+  /** Ochilgan test savollari — to'g'ri javoblarsiz. */
+  async getTest(id: string) {
+    const intake = await this.studentIntakes.findOneBy({ id });
+    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (intake.examStatus !== 'in_progress' || !intake.testSubject || !intake.testQuestions?.length) {
+      throw new ConflictException('Bu o‘quvchi uchun ochilgan test yo‘q.');
+    }
+    return {
+      studentId: intake.id,
+      fullName: intake.fullName,
+      grade: intake.grade,
+      subject: intake.testSubject,
+      questions: intake.testQuestions.map(({ id: questionId, prompt, choices }) => ({
+        id: questionId,
+        prompt,
+        choices,
+      })),
+    };
+  }
+
+  /** Davom etayotgan testni bekor qiladi (natija saqlanmaydi); o'quvchi navbatga qaytadi. */
+  async cancelExam(id: string) {
+    const intake = await this.studentIntakes.findOneBy({ id });
+    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (intake.examStatus !== 'in_progress') {
+      throw new ConflictException('Bu o‘quvchida davom etayotgan test yo‘q.');
+    }
+    const hasResults = (intake.testResults ?? []).length > 0;
+    intake.examStatus = hasResults ? 'completed' : 'waiting';
+    intake.testSubject = null;
+    intake.testQuestions = null;
+    if (intake.status !== 'grouped') {
+      const tested = new Set((intake.testResults ?? []).map((item) => item.subject));
+      intake.status = intake.subjects.length > 0 && intake.subjects.every((name) => tested.has(name))
+        ? 'tested'
+        : hasResults ? 'testing' : 'waiting';
+    }
+    await this.studentIntakes.save(intake);
+    return { id, examStatus: intake.examStatus, status: intake.status };
   }
 
   /**
-   * Planshetdan kelgan javoblarni SERVER tekshiradi (to'g'ri javoblar
+   * Kelgan javoblarni SERVER tekshiradi (to'g'ri javoblar
    * o'quvchi yozuvidagi snapshot'da). Natija va daraja saqlanadi.
    */
   async saveTestResult(id: string, dto: CreateStudentTestResultDto) {
@@ -323,7 +269,7 @@ export class StudentsService {
       });
       if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
       if (intake.examStatus !== 'in_progress' || intake.testSubject !== subject) {
-        throw new ConflictException('Bu test hozir planshetda faol emas.');
+        throw new ConflictException('Bu test hozir faol emas.');
       }
 
       const questions = intake.testQuestions ?? [];
@@ -345,7 +291,6 @@ export class StudentsService {
         },
       ];
       intake.examStatus = 'completed';
-      intake.tabletNumber = null;
 
       if (intake.status !== 'grouped') {
         const tested = new Set(intake.testResults.map((item) => item.subject));

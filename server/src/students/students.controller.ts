@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Query,
@@ -24,12 +23,6 @@ import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
 import { STUDENT_STATUSES, StudentsService } from './students.service.js';
-
-function assertTablet(tabletNumber: number) {
-  if (tabletNumber < 1 || tabletNumber > 5) {
-    throw new BadRequestException('Planshet raqami 1 dan 5 gacha bo‘lishi kerak.');
-  }
-}
 
 @ApiTags('Students')
 @ApiBearerAuth()
@@ -69,28 +62,13 @@ export class StudentsController {
     return this.studentsService.create(dto, request.user!.sub);
   }
 
-  // ---- Imtihon: examiner navbati va planshetlar ----
+  // ---- Imtihon: navbat (examiner va menejer) ----
 
-  @Get('examiner/dashboard')
-  @Roles('admin', 'examiner')
-  @ApiOperation({ summary: 'Examiner navbati va planshetlar holati' })
-  examinerDashboard() {
-    return this.studentsService.getExaminerDashboard();
-  }
-
-  /** Planshet "yurak urishi": onlayn belgisi va unga biriktirilgan o'quvchi. */
-  @Get('tablets/:tabletNumber/current')
-  @Roles('admin', 'examiner')
-  tabletCurrent(@Param('tabletNumber', ParseIntPipe) tabletNumber: number) {
-    assertTablet(tabletNumber);
-    return this.studentsService.getTabletCurrent(tabletNumber);
-  }
-
-  @Get('tablets/:tabletNumber/test')
-  @Roles('admin', 'examiner')
-  tabletTest(@Param('tabletNumber', ParseIntPipe) tabletNumber: number) {
-    assertTablet(tabletNumber);
-    return this.studentsService.getTabletTest(tabletNumber);
+  @Get('exam/queue')
+  @Roles('admin', 'manager', 'examiner')
+  @ApiOperation({ summary: 'Test navbati: bugungi va davom etayotgan o‘quvchilar' })
+  examQueue() {
+    return this.studentsService.getExamQueue();
   }
 
   // ---- Bitta o'quvchi ----
@@ -109,9 +87,9 @@ export class StudentsController {
   }
 
   @Post(':id/start')
-  @Roles('admin', 'examiner')
+  @Roles('admin', 'manager', 'examiner')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'O‘quvchini bo‘sh onlayn planshetga biriktirish' })
+  @ApiOperation({ summary: 'O‘quvchi uchun testni ochish (savollar tuziladi)' })
   startExam(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: StartStudentTestDto,
@@ -119,9 +97,24 @@ export class StudentsController {
     return this.studentsService.startExam(id, dto.subject);
   }
 
+  @Get(':id/test')
+  @Roles('admin', 'manager', 'examiner')
+  @ApiOperation({ summary: 'Ochilgan test savollari (to‘g‘ri javoblarsiz)' })
+  getTest(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.getTest(id);
+  }
+
+  @Post(':id/cancel-test')
+  @Roles('admin', 'manager', 'examiner')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Davom etayotgan testni bekor qilish' })
+  cancelTest(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.cancelExam(id);
+  }
+
   @Post(':id/tests')
-  @Roles('admin', 'examiner')
-  @ApiOperation({ summary: 'Planshetdan javoblarni yuborish (server tekshiradi)' })
+  @Roles('admin', 'manager', 'examiner')
+  @ApiOperation({ summary: 'Javoblarni yuborish (server tekshiradi)' })
   saveTestResult(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateStudentTestResultDto,

@@ -25,7 +25,6 @@ import ReportsPage from './admin/ReportsPage';
 import SettingsPage from './admin/SettingsPage';
 import QuestionsPage from './admin/QuestionsPage';
 import PanelHome from './admin/PanelHome';
-import TabletExamPage from './qabul/TabletExamPage';
 import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
 import TeacherLayout from './teacher/TeacherLayout';
 import TeacherGroupPage from './teacher/TeacherGroupPage';
@@ -103,7 +102,7 @@ function panelRoutes(base: string) {
             <Route path="finance" element={<FinancePage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
+          <Route element={<ProtectedRoute roles={['admin', 'manager', 'examiner']} />}>
             <Route path="exam" element={<ExaminerPanel />} />
           </Route>
 
@@ -130,6 +129,15 @@ function panelRoutes(base: string) {
       </Route>
     </>
   );
+}
+
+/** Eski `qabul.` (planshet) manzili: imtihon endi admin kabinetidagi "Imtihon" sahifasida. */
+function QabulToAdminRedirect() {
+  useEffect(() => {
+    const { protocol, hostname, port } = window.location;
+    window.location.replace(`${protocol}//${hostname.replace(/^qabul\./, 'admin.')}${port ? `:${port}` : ''}/exam`);
+  }, []);
+  return null;
 }
 
 export default function App() {
@@ -167,12 +175,9 @@ export default function App() {
           </>
         ) : isQabulSubdomain ? (
           <>
-            {/* Imtihon planshetlari: examiner akkaunti bilan kiriladi */}
+            {/* Eski planshet manzili: imtihon endi admin kabinetidagi "Imtihon" sahifasida */}
             <Route path="/login" element={<SharedLoginEntry />} />
-            <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
-              <Route path="/" element={<TabletExamPage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<QabulToAdminRedirect />} />
           </>
         ) : isTeacherSubdomain ? (
           <>
@@ -205,9 +210,7 @@ export default function App() {
             <Route path="/teacher/login" element={<LoginAliasRedirect />} />
             <Route path="/publisher/login" element={<LoginAliasRedirect />} />
             <Route path="/examiner/login" element={<LoginAliasRedirect />} />
-            <Route element={<ProtectedRoute roles={['admin', 'examiner']} />}>
-              <Route path="/qabul" element={<TabletExamPage />} />
-            </Route>
+            <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="groups" replace />} />

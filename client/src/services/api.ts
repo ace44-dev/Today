@@ -87,7 +87,7 @@ export type StudentTestResultInput = {
   reached_level: number;
 };
 
-// ---- Examiner navbati, planshetlar va test (server javoblarni tekshiradi) ----
+// ---- Imtihon navbati va test (server javoblarni tekshiradi) ----
 
 export type ExaminerQueueStudent = {
   id: string;
@@ -96,31 +96,17 @@ export type ExaminerQueueStudent = {
   grade: string;
   subjects: string[];
   status: StudentStatus;
-  examStatus: "waiting" | "assigned" | "in_progress" | "completed";
-  tabletNumber: number | null;
+  examStatus: "waiting" | "in_progress" | "completed";
   testSubject: string | null;
   testResults: StudentTestResultInput[];
   createdAt: string;
 };
 
-export type ExaminerDashboardData = {
+export type ExamQueueData = {
   students: ExaminerQueueStudent[];
-  tablets: Array<{
-    number: number;
-    online: boolean;
-    lastSeenAt: string | null;
-    activeStudent: { id: string; fullName: string } | null;
-  }>;
 };
 
-export type TabletAssignment = {
-  id: string;
-  fullName: string;
-  grade: string;
-  subject: string;
-};
-
-export type TabletTest = {
+export type ExamTest = {
   studentId: string;
   fullName: string;
   grade: string;
@@ -141,25 +127,23 @@ export type StudentTestResultResponse = {
   status: StudentStatus;
 };
 
-export function getExaminerDashboard() {
-  return adminApi<ExaminerDashboardData>("/students/examiner/dashboard");
+export function getExamQueue() {
+  return adminApi<ExamQueueData>("/students/exam/queue");
 }
 
 export function startStudentTest(id: string, subject: string) {
-  return adminApi<{ id: string; tabletNumber: number; subject: string; examStatus: "assigned" }>(
+  return adminApi<{ id: string; subject: string; examStatus: "in_progress" }>(
     `/students/${id}/start`,
     { method: "POST", body: JSON.stringify({ subject }) },
   );
 }
 
-export function getTabletCurrent(tabletNumber: number) {
-  return adminApi<{ tabletNumber: number; assignment: TabletAssignment | null }>(
-    `/students/tablets/${tabletNumber}/current`,
-  );
+export function getStudentTest(id: string) {
+  return adminApi<ExamTest>(`/students/${id}/test`);
 }
 
-export function getTabletTest(tabletNumber: number) {
-  return adminApi<TabletTest>(`/students/tablets/${tabletNumber}/test`);
+export function cancelStudentTest(id: string) {
+  return adminApi<{ id: string; examStatus: string }>(`/students/${id}/cancel-test`, { method: "POST" });
 }
 
 export function submitStudentTestResult(studentId: string, input: StudentTestSubmission) {
@@ -251,8 +235,7 @@ export interface Student {
   goal: string;
   source: string;
   status: StudentStatus;
-  examStatus: "waiting" | "assigned" | "in_progress" | "completed";
-  tabletNumber: number | null;
+  examStatus: "waiting" | "in_progress" | "completed";
   testSubject: string | null;
   testResults: StudentTestResult[];
   createdAt: string;
