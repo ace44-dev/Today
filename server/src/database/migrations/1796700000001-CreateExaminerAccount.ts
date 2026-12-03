@@ -4,8 +4,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 const DEFAULT_EXAMINER_EMAIL = 'imtihonchi@gmail.com';
 const LOCAL_EXAMINER_PASSWORD = 'Imtihon2026!';
 
-export class CreateExaminerAccount1796700000000 implements MigrationInterface {
-  name = 'CreateExaminerAccount1796700000000';
+export class CreateExaminerAccount1796700000001 implements MigrationInterface {
+  name = 'CreateExaminerAccount1796700000001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const email = (process.env.EXAMINER_EMAIL || DEFAULT_EXAMINER_EMAIL).trim().toLowerCase();
