@@ -13,7 +13,7 @@ const email = process.env.EMAIL?.trim().toLowerCase();
 const password = process.env.NEW_PASSWORD;
 
 if (!email || !password) {
-  console.error('EMAIL va NEW_PASSWORD kerak. Masalan: EMAIL=a@b.uz NEW_PASSWORD=... node scripts/set-password.mjs');
+  console.error('EMAIL va NEW_PASSWORD kerak. Masalan: EMAIL=nashriyot@gmail.com NEW_PASSWORD='<kamida-12-belgi>' node scripts/set-password.mjs');
   process.exit(1);
 }
 if (password.length < 12) {
