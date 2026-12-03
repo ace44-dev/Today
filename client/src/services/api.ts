@@ -282,7 +282,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "admin" | "manager" | "examiner" | "publisher";
+  role: "admin" | "manager" | "examiner" | "publisher" | "teacher";
   isActive: boolean;
   createdAt: string;
 }

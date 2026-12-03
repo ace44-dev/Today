@@ -42,6 +42,9 @@ import PublisherOrders from './publisher/OrdersPage';
 import PublisherBooks from './publisher/BooksPage';
 import PublisherAccounts from './publisher/AccountsPage';
 import PublisherReports from './publisher/ReportsPage';
+import TelegramTeacherApp from './telegram/TelegramTeacherApp';
+import TelegramHub from './telegram/TelegramHub';
+import StudentApp from './student/StudentApp';
 
 function SharedLoginEntry() {
   const location = useLocation();
@@ -151,6 +154,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/telegram" element={<TelegramHub />} />
+        <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />
+        <Route path="/telegram/student" element={<StudentApp />} />
         {isPublisherSubdomain ? (
           <>
             <Route path="/login" element={<SharedLoginEntry />} />

@@ -71,12 +71,17 @@ export async function loginAdmin(
     throw new Error('Bu hisob turi bilan tizimga kirib bo‘lmadi.');
   }
 
-  sessionStorage.setItem(TOKEN_KEY, data.accessToken);
-  sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
-  writeSharedCookie(TOKEN_KEY, data.accessToken);
-  writeSharedCookie(USER_KEY, JSON.stringify(data.user));
+  storeLoginSession(data.accessToken, data.user);
 
   return data as LoginResponse;
+}
+
+/** Boshqa ishonchli kirish oqimlari (masalan, Telegram WebApp) uchun umumiy sessiya saqlash. */
+export function storeLoginSession(accessToken: string, user: AdminUser): void {
+  sessionStorage.setItem(TOKEN_KEY, accessToken);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+  writeSharedCookie(TOKEN_KEY, accessToken);
+  writeSharedCookie(USER_KEY, JSON.stringify(user));
 }
 
 export function getAdminToken(): string | null {

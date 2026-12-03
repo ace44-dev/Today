@@ -1,0 +1,77 @@
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
+import { StudentAuthGuard, type StudentRequestUser } from './student-auth.guard.js';
+import { StudentService } from './student.service.js';
+import type { Request } from 'express';
+
+class StudentLoginDto {
+  @IsString() @IsNotEmpty() @MaxLength(20) accessCode!: string;
+  @IsString() @IsNotEmpty() @MaxLength(100) password!: string;
+}
+
+class SubmitHomeworkDto {
+  @IsString() @IsNotEmpty() @MaxLength(4000) answer!: string;
+}
+
+class BuyItemDto {
+  @Type(() => Number) @IsInt() @Min(1) itemId!: number;
+}
+
+type StudentRequest = Request & { user?: StudentRequestUser };
+
+@ApiTags('Student')
+@Controller('student')
+export class StudentController {
+  constructor(private readonly studentService: StudentService) {}
+
+  @Post('login')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  @ApiOperation({ summary: 'O‘quvchi kodi + parol bilan kirish' })
+  login(@Body() dto: StudentLoginDto) {
+    return this.studentService.login(dto.accessCode, dto.password);
+  }
+
+  @Get('me')
+  @UseGuards(StudentAuthGuard)
+  me(@Req() request: StudentRequest) {
+    return this.studentService.me(request.user!.sub);
+  }
+
+  @Get('dashboard')
+  @UseGuards(StudentAuthGuard)
+  dashboard(@Req() request: StudentRequest) {
+    return this.studentService.dashboard(request.user!.sub);
+  }
+
+  @Get('homework')
+  @UseGuards(StudentAuthGuard)
+  homework(@Req() request: StudentRequest) {
+    return this.studentService.homework(request.user!.sub);
+  }
+
+  @Post('homework/:lessonId/submit')
+  @UseGuards(StudentAuthGuard)
+  submitHomework(
+    @Req() request: StudentRequest,
+    @Param('lessonId', ParseIntPipe) lessonId: number,
+    @Body() dto: SubmitHomeworkDto,
+  ) {
+    return this.studentService.submitHomework(request.user!.sub, lessonId, dto.answer);
+  }
+
+  @Get('shop')
+  @UseGuards(StudentAuthGuard)
+  shop(@Req() request: StudentRequest) {
+    return this.studentService.shop(request.user!.sub);
+  }
+
+  @Post('shop/buy')
+  @UseGuards(StudentAuthGuard)
+  buy(@Req() request: StudentRequest, @Body() dto: BuyItemDto) {
+    return this.studentService.buy(request.user!.sub, dto.itemId);
+  }
+}

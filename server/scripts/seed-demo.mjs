@@ -358,18 +358,24 @@ async function seedSchool(adminId) {
         const progress = pastCount > 1 ? lessonIndex / (pastCount - 1) : 0;
         const raw = student.profile.b + student.profile.t * (progress - 0.5) + (r3 - 0.5) * 1.4;
         const graded = attendance !== 'absent' && r3 > 0.12;
-        const grade = graded ? clamp(Math.round(raw), 2, 5) : null;
+        const lessonGrade = graded ? clamp(Math.round(raw), 2, 5) : null;
+        const homeworkGrade = attendance !== 'absent' && r3 > 0.2
+          ? clamp(Math.round(raw + (r2 - 0.5)), 2, 5)
+          : null;
+        const conductGrade = attendance === 'absent'
+          ? null
+          : (discipline === 'issue' ? 2 : discipline === 'warning' ? 3 : 5);
         let note = '';
         if (attendance === 'absent') note = r2 < 0.5 ? 'Kasallik sababli kelmadi' : '';
         else if (discipline === 'issue') note = 'Darsda xalaqit berdi, ota-onasiga xabar berildi';
         else if (discipline === 'warning') note = 'Eslatma berildi';
-        else if (grade === 5 && r2 > 0.6) note = 'Darsda faol qatnashdi';
+        else if (lessonGrade === 5 && r2 > 0.6) note = 'Darsda faol qatnashdi';
         else if (attendance === 'late') note = '10 daqiqa kechikdi';
 
         await client.query(
-          `INSERT INTO lesson_journal_entries (lesson_id, student_id, grade, attendance, discipline, note)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [lesson.id, student.id, grade, attendance, discipline, note],
+          `INSERT INTO lesson_journal_entries (lesson_id, student_id, lesson_grade, homework_grade, conduct_grade, attendance, note)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [lesson.id, student.id, lessonGrade, homeworkGrade, conductGrade, attendance, note],
         );
         counts.journalEntries += 1;
       }

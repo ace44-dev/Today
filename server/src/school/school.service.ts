@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
+import { StudentService } from '../student/student.service.js';
 import {
   CreateLessonPlanDto,
   CreateSchoolGroupDto,
@@ -16,7 +17,10 @@ import {
 
 @Injectable()
 export class SchoolService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly studentService: StudentService,
+  ) {}
 
   async adminBootstrap() {
     const [teachers, groups, lessonPlans, completedIntakes] = await Promise.all([
@@ -317,6 +321,7 @@ export class SchoolService {
           entry.note.trim(),
         ]);
       }
+      await this.studentService.awardJournalCoins(manager, lesson.id, dto.entries);
     });
     return { saved: true };
   }

@@ -164,3 +164,315 @@ body:has(.teacher-app-shell) { background:#e8ebf0; }
 .teacher-shortcuts-grid > a > b { font-size:9px; font-weight:750; text-align:center; }
 @media(max-width:800px) { .teacher-app-shell { min-height:100vh; margin:0; border:0; border-radius:0; box-shadow:none; }.teacher-schedule-rail { grid-template-columns:repeat(2,minmax(0,1fr)); }.teacher-app-content .teacher-main { min-height:calc(100vh - 102px); } }
 @media(max-width:560px) { .teacher-schedule-rail { grid-template-columns:1fr; padding:0; border:0; background:transparent; }.teacher-shortcuts-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }.teacher-app-content .teacher-main { padding-top:20px; } }
+
+/* Keep the teacher workspace inside the viewport; only the content column scrolls. */
+body:has(.teacher-app-shell) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#root:has(.teacher-app-shell) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.teacher-app-shell {
+  height: calc(100dvh - 18px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.teacher-sidebar {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.teacher-sidebar-spacer {
+  min-height: 0;
+}
+
+.teacher-app-content {
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.teacher-app-content .teacher-main {
+  min-height: 0;
+}
+
+.teacher-app-footer {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 800px) {
+  .teacher-app-shell {
+    height: 100dvh;
+  }
+}
+
+@media (max-width: 700px) {
+  .teacher-sidebar {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+}
+
+/* White studio: Dribbble Edu.Link / SIMAN patterns — white canvas, pastel chips, quiet cards. */
+body:has(.teacher-app-shell),
+#root:has(.teacher-app-shell) {
+  background: #fff;
+}
+
+.teacher-app-shell {
+  min-height: 0;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+
+.teacher-sidebar,
+.teacher-app-content,
+.teacher-app-topbar,
+.teacher-app-footer {
+  background: #fff;
+}
+
+.teacher-sidebar {
+  flex-basis: 248px;
+  width: 248px;
+  border-right-color: #eceef2;
+}
+
+.teacher-sidebar-link.active {
+  border-color: #e4eee8;
+  color: #14553b;
+  background: #edf7f1;
+  box-shadow: none;
+}
+
+.teacher-sidebar-link.active::before { content: none; }
+
+.teacher-page-heading {
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+
+.teacher-page-eyebrow {
+  color: #8a919c;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.teacher-page-heading h1 {
+  margin: 8px 0 6px;
+  color: #14181f;
+  font: 500 clamp(32px, 4vw, 46px) / 1.08 Fraunces, Georgia, serif;
+  letter-spacing: -0.03em;
+}
+
+.teacher-page-heading p {
+  max-width: 46ch;
+  color: #6d7480;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.teacher-heading-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-heading-stats span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #eceef2;
+  border-radius: 999px;
+  color: #6d7480;
+  background: #fff;
+  font-size: 11px;
+}
+
+.teacher-heading-stats b {
+  color: #14181f;
+  font: 650 15px Manrope, sans-serif;
+}
+
+.teacher-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 22px;
+}
+
+.teacher-quick-actions a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid #eceef2;
+  border-radius: 16px;
+  color: #2a3038;
+  background: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 650;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.teacher-quick-actions a:hover {
+  transform: translateY(-1px);
+  border-color: #cfe0d6;
+  box-shadow: 0 10px 24px rgb(20 24 31 / 5%);
+}
+
+.teacher-quick-actions a svg { color: #1c6b4a; }
+
+.teacher-page-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.teacher-page-group-card {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid #eceef2;
+  border-radius: 20px;
+  color: inherit;
+  background: #fff;
+  box-shadow: none;
+  text-decoration: none;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.teacher-page-group-card:hover {
+  transform: translateY(-3px);
+  border-color: #d5e4db;
+  box-shadow: 0 16px 32px rgb(20 24 31 / 6%);
+}
+
+.teacher-page-group-icon {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 14px;
+  color: #14553b;
+  background: #edf7f1;
+}
+
+.teacher-page-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: #14553b;
+  font: 700 18px Fraunces, Georgia, serif;
+}
+
+.teacher-page-score small { color: #8a919c; font: 600 10px Manrope, sans-serif; }
+
+.teacher-page-group-card h2 {
+  margin: 0;
+  color: #14181f;
+  font: 650 22px / 1.2 Manrope, sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.teacher-page-group-stats {
+  gap: 14px;
+  color: #6d7480;
+  font-size: 12px;
+}
+
+.teacher-page-mini-schedule { gap: 6px; min-height: 30px; }
+
+.teacher-day-chip,
+.teacher-page-mini-schedule span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 999px;
+  color: #3d4450;
+  background: #f3f5f8;
+  font-size: 11px;
+}
+
+.teacher-day-chip.shade-0 { color: #14553b; background: #edf7f1; }
+.teacher-day-chip.shade-1 { color: #6b4d16; background: #f8f1e2; }
+.teacher-day-chip.shade-2 { color: #35527a; background: #eef3fb; }
+.teacher-day-chip.shade-3 { color: #6a3d5a; background: #f7eef4; }
+.teacher-day-chip b { color: inherit; }
+
+.teacher-page-group-card footer {
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid #f0f2f5;
+  color: #1c6b4a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.teacher-page-empty {
+  padding: 22px;
+  border: 1px dashed #dfe3ea;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.teacher-full-schedule,
+.teacher-rail-card,
+.teacher-journal-card,
+.teacher-plan-card,
+.teacher-picker-list,
+.teacher-group-heading {
+  border-color: #eceef2;
+  background: #fff;
+  box-shadow: none;
+}
+
+.teacher-schedule-rail {
+  border-color: #eceef2;
+  background: #fafbfc;
+}
+
+.teacher-schedule-week button {
+  border-color: #eceef2;
+  background: #f7f8fa;
+}
+
+.teacher-schedule-week button.active {
+  border-color: #1c6b4a;
+  background: #1c6b4a;
+}
+
+@media (max-width: 900px) {
+  .teacher-page-groups,
+  .teacher-quick-actions { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 700px) {
+  .teacher-page-heading { align-items: flex-start; flex-direction: column; }
+  .teacher-page-groups,
+  .teacher-quick-actions { grid-template-columns: 1fr; }
+  .teacher-app-shell { margin: 0; border-radius: 0; }
+}
+

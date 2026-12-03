@@ -1,15 +1,15 @@
 import { SetMetadata } from '@nestjs/common';
 
 /** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
-export const STAFF_ROLES = ['admin', 'manager', 'examiner', 'publisher'] as const;
+export const STAFF_ROLES = ['admin', 'manager', 'examiner', 'publisher', 'teacher'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
-/**
- * Tizimga kira oladigan barcha rollar. O'qituvchi (`teacher`) maktab moduli
- * (`school`) orqali yaratiladi va xodimlar (`STAFF_ROLES`) ro'yxatiga kirmaydi.
- */
-export const LOGIN_ROLES = [...STAFF_ROLES, 'teacher'] as const;
-export type AppRole = (typeof LOGIN_ROLES)[number];
+/** Tizimga kira oladigan xodim rollari (email+parol orqali). */
+export const LOGIN_ROLES = STAFF_ROLES;
+
+/** JWT'da uchraydigan barcha rollar (`student` alohida kod+parol bilan kiradi). */
+export const APP_ROLES = [...STAFF_ROLES, 'student'] as const;
+export type AppRole = (typeof APP_ROLES)[number];
 
 export const ROLES_KEY = 'roles';
 

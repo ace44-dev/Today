@@ -12,7 +12,7 @@ import * as bcrypt from 'bcryptjs';
 import { User } from './entities/user.entity.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
-import { LOGIN_ROLES, type AppRole } from './roles.js';
+import { LOGIN_ROLES } from './roles.js';
 
 @Injectable()
 export class AuthService {
@@ -47,7 +47,7 @@ export class AuthService {
     if (
       !user ||
       !user.isActive ||
-      !LOGIN_ROLES.includes(user.role as AppRole)
+      !(LOGIN_ROLES as readonly string[]).includes(user.role)
     ) {
       throw new UnauthorizedException(
         'Email yoki parol noto‘g‘ri.',

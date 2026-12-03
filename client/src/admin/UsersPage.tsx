@@ -14,6 +14,7 @@ const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "manager", label: "Menejer (qabul)" },
   { value: "examiner", label: "Examiner (imtihon)" },
   { value: "publisher", label: "Nashriyot (tipografiya)" },
+  { value: "teacher", label: "O‘qituvchi" },
 ];
 
 const roleLabel = (role: StaffUser["role"]) => ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
@@ -28,6 +29,7 @@ export default function UsersPage() {
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [resetting, setResetting] = useState<StaffUser | null>(null);
+  const [editingPhone, setEditingPhone] = useState<StaffUser | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,6 +104,8 @@ export default function UsersPage() {
                       <td className="px-5 py-4">
                         <strong className="block text-gray-900">{user.fullName}{isMe && <span className="ml-2 text-xs font-normal text-gray-400">(siz)</span>}</strong>
                         <span className="text-xs text-gray-500">{user.email}</span>
+                        <span className="mt-1 block text-xs text-gray-600">{user.phone || "Telefon kiritilmagan"}</span>
+                        <button type="button" onClick={() => setEditingPhone(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Telefonni tahrirlash</button>
                       </td>
                       <td className="px-5 py-4">
                         <select aria-label={`${user.fullName} roli`} disabled={isMe} value={user.role} onChange={(e) => void changeRole(user, e.target.value as StaffUser["role"])} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none focus:border-green-500 disabled:opacity-60">
@@ -133,6 +137,7 @@ export default function UsersPage() {
 
       {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
       {resetting && <PasswordDialog user={resetting} onClose={() => setResetting(null)} />}
+      {editingPhone && <PhoneDialog user={editingPhone} onClose={() => setEditingPhone(null)} onSaved={() => { setEditingPhone(null); void load(); }} />}
     </div>
   );
 }
@@ -182,8 +187,8 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       <label className="block text-sm font-semibold text-gray-700">Email (login)
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={`mt-1.5 ${inputClass}`} />
       </label>
-      <label className="block text-sm font-semibold text-gray-700">Telefon (ixtiyoriy)
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
+      <label className="block text-sm font-semibold text-gray-700">Telefon {role === "teacher" && <span className="font-normal text-gray-500">(Telegram kirishi uchun)</span>}
+        <input type="tel" required={role === "teacher"} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Rol
         <select value={role} onChange={(e) => setRole(e.target.value as StaffUser["role"])} className={`mt-1.5 ${inputClass}`}>
@@ -195,6 +200,38 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       </label>
       <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
         {saving ? "Saqlanmoqda…" : "Xodim qo‘shish"}
+      </button>
+    </Dialog>
+  );
+}
+
+function PhoneDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: () => void }) {
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await updateStaffUser(user.id, { phone: phone.trim() });
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Telefon raqamini saqlab bo‘lmadi.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title={`Telefon raqami — ${user.fullName}`} onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      <label className="block text-sm font-semibold text-gray-700">Telefon raqami
+        <input type="tel" required={user.role === "teacher"} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
+      </label>
+      {user.role === "teacher" && <p className="text-xs leading-5 text-gray-500">O‘qituvchi Telegram botga shu raqamni yuborib profilini tasdiqlaydi.</p>}
+      <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
+        {saving ? "Saqlanmoqda…" : "Saqlash"}
       </button>
     </Dialog>
   );

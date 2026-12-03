@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import { In, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import { User } from '../auth/entities/user.entity.js';
 import { STAFF_ROLES } from '../auth/roles.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
@@ -28,6 +28,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async list() {
@@ -49,7 +50,17 @@ export class UsersService {
     });
 
     try {
-      return publicUser(await this.users.save(user));
+      return await this.dataSource.transaction(async (manager) => {
+        const saved = await manager.save(User, user);
+        if (dto.role === 'teacher') {
+          await manager.query(
+            `INSERT INTO teachers (user_id) VALUES ($1)
+             ON CONFLICT (user_id) DO NOTHING`,
+            [saved.id],
+          );
+        }
+        return publicUser(saved);
+      });
     } catch (error) {
       if (
         error instanceof QueryFailedError &&
@@ -74,7 +85,33 @@ export class UsersService {
 
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
-    if (dto.role !== undefined) user.role = dto.role;
+    if (dto.role !== undefined && dto.role !== user.role) {
+      if (dto.role === 'teacher') {
+        await this.dataSource.query(
+          `INSERT INTO teachers (user_id) VALUES ($1)
+           ON CONFLICT (user_id) DO NOTHING`,
+          [user.id],
+        );
+      } else if (user.role === 'teacher') {
+        const [teacher] = await this.dataSource.query(
+          `SELECT id FROM teachers WHERE user_id = $1`,
+          [user.id],
+        );
+        if (teacher) {
+          const [assignment] = await this.dataSource.query(
+            `SELECT EXISTS (SELECT 1 FROM school_groups WHERE teacher_id = $1) AS assigned`,
+            [teacher.id],
+          );
+          if (assignment?.assigned) {
+            throw new BadRequestException(
+              'Bu o‘qituvchiga guruh biriktirilgan. Avval guruhni boshqa o‘qituvchiga o‘tkazing.',
+            );
+          }
+          await this.dataSource.query(`DELETE FROM teachers WHERE id = $1`, [teacher.id]);
+        }
+      }
+      user.role = dto.role;
+    }
     if (dto.isActive !== undefined) user.isActive = dto.isActive;
     if (dto.password) user.passwordHash = await bcrypt.hash(dto.password, 12);
 

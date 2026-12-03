@@ -17,7 +17,9 @@ import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { PublisherModule } from './publisher/publisher.module.js';
 import { SchoolModule } from './school/school.module.js';
+import { StudentModule } from './student/student.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { TelegramModule } from './telegram/telegram.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -67,7 +69,9 @@ import { HealthController } from './health.controller.js';
     SettingsModule,
     PublisherModule,
     SchoolModule,
+    StudentModule,
     NotificationsModule,
+    TelegramModule,
   ],
 })
 export class AppModule {}
