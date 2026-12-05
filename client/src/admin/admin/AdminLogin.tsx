@@ -37,7 +37,11 @@ export default function AdminLogin() {
         || Boolean(from && (from === '/publisher' || from.startsWith('/publisher/')));
       const examinerRequested = new URLSearchParams(location.search).get('returnModule') === 'examiner'
         || Boolean(from && (from === '/examiner' || from.startsWith('/examiner/')));
-      const target: ModuleSubdomain = account.user.role === 'teacher'
+      const yuristRequested = new URLSearchParams(location.search).get('returnModule') === 'yurist'
+        || Boolean(from && (from === '/yurist' || from.startsWith('/yurist/')));
+      const target: ModuleSubdomain = account.user.role === 'yurist' || yuristRequested
+        ? 'yurist'
+        : account.user.role === 'teacher'
         ? 'teacher'
         : account.user.role === 'warehouse'
           ? 'warehouse'
@@ -51,7 +55,7 @@ export default function AdminLogin() {
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
       const destination = target === 'warehouse' || target === 'branch' || target === 'qabul'
         ? undefined
-        : from ?? (target === 'admin' ? homePathFor(account.user.role) : undefined);
+        : from ?? (target === 'admin' || target === 'yurist' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);
       if (!isModuleSubdomain(target)) {
         window.location.assign(moduleUrl(target, path));

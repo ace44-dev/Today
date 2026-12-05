@@ -286,7 +286,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "admin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet";
+  role: "admin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist";
   isActive: boolean;
   createdAt: string;
 }

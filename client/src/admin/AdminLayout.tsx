@@ -20,6 +20,8 @@ import {
   Settings,
   ClipboardCheck,
   CalendarCheck,
+  MessageSquare,
+  Gavel,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +36,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   teacher: "O‘qituvchi",
   publisher: "Nashriyot (tipografiya)",
   author: "Savol tuzuvchi",
+  yurist: "Yurist",
   warehouse: "Ombor mudiri",
   branch: "Filial",
   tablet: "Imtihon plansheti",
@@ -62,11 +65,14 @@ const navigation: NavItem[] = [
   { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager", "publisher"] },
   { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["admin"] },
   { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["admin"] },
+  { section: "AKADEMIK", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: ["admin", "manager"] },
+  { section: "AKADEMIK", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: ["admin", "manager"] },
   { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["admin"] },
   { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["admin", "author"] },
   { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["admin"] },
   { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["admin", "manager"] },
   { section: "MOLIYA VA HISOBOT", label: "Hisobotlar", path: "/admin/reports", icon: BarChart3, roles: ["admin"] },
+  { section: "ARIZALAR", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare, roles: ["admin", "manager"] },
   { section: "TIZIM", label: "Foydalanuvchilar", path: "/admin/users", icon: ShieldCheck, roles: ["admin"] },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ALL },
 ];
@@ -123,6 +129,12 @@ export default function AdminLayout() {
               <small>{ROLE_LABELS[role]}</small>
             </div>
           </div>
+          {(role === 'admin' || role === 'manager') && (
+            <a className="admin-site-link" href={moduleUrl('yurist', '/')}>
+              <Gavel size={16} />
+              Yuridik bo‘lim
+            </a>
+          )}
           {(role === 'publisher' || role === 'admin') && (
             <a className="admin-site-link" href={moduleUrl('publisher', '/')}>
               <Printer size={16} />

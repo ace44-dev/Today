@@ -21,6 +21,7 @@ const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "warehouse", label: "Ombor mudiri" },
   { value: "branch", label: "Filial (kitob buyurtmachisi)" },
   { value: "tablet", label: "Imtihon plansheti" },
+  { value: "yurist", label: "Yurist (yuridik bo‘lim)" },
 ];
 
 const roleLabel = (role: StaffUser["role"]) => ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;

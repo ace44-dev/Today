@@ -1,9 +1,9 @@
-export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch';
+export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist';
 
-const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher|examiner|warehouse|branch)\./i;
+const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
-  /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|questions|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance)(?:\/|$)/;
+  /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|questions|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance|messages|results|events)(?:\/|$)/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
 function isIpv4(hostname: string): boolean {
@@ -79,6 +79,13 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
     return appendQueryAndHash(pathname, route);
   }
 
+  if (module === 'yurist') {
+    const pathname = path === '/yurist' || path.startsWith('/yurist/')
+      ? path.slice('/yurist'.length) || '/'
+      : path === '/' || path === '/messages' ? path : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
   if (module === 'examiner') {
     const pathname = path === '/examiner' || path.startsWith('/examiner/')
       ? path.slice('/examiner'.length) || '/'
@@ -114,7 +121,9 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
             ? (import.meta.env as Record<string, string | undefined>).VITE_WAREHOUSE_URL
             : module === 'branch'
               ? (import.meta.env as Record<string, string | undefined>).VITE_BRANCH_URL
-              : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
+              : module === 'yurist'
+                ? (import.meta.env as Record<string, string | undefined>).VITE_YURIST_URL
+                : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
 
   if (configuredUrl) {
     return applyRoute(new URL(configuredUrl), path).toString();

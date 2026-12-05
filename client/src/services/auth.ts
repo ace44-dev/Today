@@ -3,16 +3,16 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 /** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
-export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher' | 'author';
+export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher' | 'author' | 'yurist';
 /**
  * `warehouse` — ombor mudiri, `branch` — filialdagi kitob buyurtmachisi.
  * Ular admin paneliga kirmaydi: har biri o'z modulida ishlaydi.
  */
 export type AppRole = StaffRole | 'teacher' | 'warehouse' | 'branch' | 'tablet';
 
-/** Admin paneliga kira oladigan rollar. */
+/** Admin paneliga kira oladigan rollar (yurist o'z `yurist.` modulida ishlaydi). */
 const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'publisher', 'author'];
-const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher', 'warehouse', 'branch', 'tablet'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'yurist', 'teacher', 'warehouse', 'branch', 'tablet'];
 
 export interface AdminUser {
   id: number;
@@ -91,12 +91,28 @@ export function storeLoginSession(accessToken: string, user: AdminUser): void {
   writeSharedCookie(USER_KEY, JSON.stringify(user));
 }
 
+/**
+ * Umumiy cookie faqat subdomenlar orasida kirishni ko'chirish uchun. Tab uni birinchi o'qiganda
+ * sessiyani o'z `sessionStorage`'iga ko'chirib oladi: keyin boshqa tabda boshqa rol (masalan yurist)
+ * bilan kirilsa ham, bu tab o'z hisobida qoladi.
+ */
+function adoptSharedSession(): void {
+  if (sessionStorage.getItem(TOKEN_KEY) && sessionStorage.getItem(USER_KEY)) return;
+  const token = readSharedCookie(TOKEN_KEY);
+  const user = readSharedCookie(USER_KEY);
+  if (!token || !user) return;
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(USER_KEY, user);
+}
+
 export function getAdminToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY) ?? readSharedCookie(TOKEN_KEY);
+  adoptSharedSession();
+  return sessionStorage.getItem(TOKEN_KEY);
 }
 
 export function getAdminUser(): AdminUser | null {
-  const user = sessionStorage.getItem(USER_KEY) ?? readSharedCookie(USER_KEY);
+  adoptSharedSession();
+  const user = sessionStorage.getItem(USER_KEY);
 
   if (!user) return null;
 
@@ -160,6 +176,7 @@ export function homePathFor(role: AppRole): string {
   if (role === 'examiner') return '/admin/exam';
   if (role === 'publisher') return '/admin/book-orders';
   if (role === 'author') return '/admin/questions';
+  if (role === 'yurist') return '/';
   if (role === 'teacher') return '/';
   if (role === 'warehouse') return '/warehouse';
   if (role === 'branch') return '/branch';

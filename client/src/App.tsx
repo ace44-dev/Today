@@ -31,6 +31,17 @@ import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
 import TeacherLayout from './teacher/TeacherLayout';
 import TeacherGroupPage from './teacher/TeacherGroupPage';
 import TeacherStudentPage from './teacher/TeacherStudentPage';
+import TeacherResultsPage from './teacher/TeacherResultsPage';
+import TeacherKpiPage from './teacher/TeacherKpiPage';
+import ResultsReviewPage from './admin/ResultsReviewPage';
+import TeacherEventsPage from './teacher/TeacherEventsPage';
+import TeacherProfilePage from './teacher/TeacherProfilePage';
+import TeacherMessagesPage from './teacher/TeacherMessagesPage';
+import MessagesInboxPage from './admin/MessagesInboxPage';
+import LegalCasesPage from './admin/LegalCasesPage';
+import YuristProtectedRoute from './legal/YuristProtectedRoute';
+import YuristShell from './legal/YuristShell';
+import EventsManagePage from './admin/EventsManagePage';
 import TeacherGroupsPage from './teacher/TeacherGroupsPage';
 import TeacherGroupPicker from './teacher/TeacherGroupPicker';
 import TeacherSchedulePage from './teacher/TeacherSchedulePage';
@@ -75,7 +86,7 @@ function SharedLoginEntry() {
       ? `${from.pathname ?? '/'}${from.search ?? ''}${from.hash ?? ''}`
       : new URLSearchParams(location.search).get('returnTo');
     if (returnTo) target.searchParams.set('returnTo', returnTo);
-    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch)\./);
+    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist)\./);
     if (moduleHost) target.searchParams.set('returnModule', moduleHost[1]);
     window.location.replace(target.toString());
   }, [location, sharedHost]);
@@ -115,10 +126,16 @@ function panelRoutes(base: string) {
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="results" element={<ResultsReviewPage />} />
+            <Route path="events" element={<EventsManagePage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['admin', 'manager', 'examiner']} />}>
             <Route path="exam" element={<ExaminerPanel />} />
+          </Route>
+
+          <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
+            <Route path="messages" element={<MessagesInboxPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['admin', 'manager', 'publisher']} />}>
@@ -147,6 +164,18 @@ function panelRoutes(base: string) {
         </Route>
       </Route>
     </>
+  );
+}
+
+/** Yuridik modul: `yurist.` subdomenida ildizdan, asosiy saytda `/yurist` ostida. */
+function yuristRoutes(prefix: string) {
+  return (
+    <Route element={<YuristProtectedRoute />}>
+      <Route path={prefix || '/'} element={<YuristShell />}>
+        <Route index element={<LegalCasesPage />} />
+        <Route path="messages" element={<MessagesInboxPage />} />
+      </Route>
+    </Route>
   );
 }
 
@@ -205,6 +234,7 @@ export default function App() {
   const isExaminerSubdomain = hostname.startsWith('examiner.');
   const isWarehouseSubdomain = hostname.startsWith('warehouse.');
   const isBranchSubdomain = hostname.startsWith('branch.');
+  const isYuristSubdomain = hostname.startsWith('yurist.');
 
   return (
     <BrowserRouter>
@@ -224,6 +254,12 @@ export default function App() {
                 <Route path="reports" element={<PublisherReports />} />
               </Route>
             </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isYuristSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            {yuristRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         ) : isWarehouseSubdomain ? (
@@ -267,6 +303,11 @@ export default function App() {
                 <Route path="journal" element={<TeacherGroupPicker section="journal" />} />
                 <Route path="students" element={<TeacherGroupPicker section="students" />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
+                <Route path="results" element={<TeacherResultsPage />} />
+                <Route path="kpi" element={<TeacherKpiPage />} />
+                <Route path="events" element={<TeacherEventsPage />} />
+                <Route path="profile" element={<TeacherProfilePage />} />
+                <Route path="messages" element={<TeacherMessagesPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -288,6 +329,7 @@ export default function App() {
             <Route path="/examiner/login" element={<LoginAliasRedirect />} />
             <Route path="/warehouse/login" element={<LoginAliasRedirect />} />
             <Route path="/branch/login" element={<LoginAliasRedirect />} />
+            <Route path="/yurist/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
             {tabletRoutes('')}
             <Route element={<TeacherProtectedRoute />}>
@@ -300,6 +342,11 @@ export default function App() {
                 <Route path="journal" element={<TeacherGroupPicker section="journal" />} />
                 <Route path="students" element={<TeacherGroupPicker section="students" />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
+                <Route path="results" element={<TeacherResultsPage />} />
+                <Route path="kpi" element={<TeacherKpiPage />} />
+                <Route path="events" element={<TeacherEventsPage />} />
+                <Route path="profile" element={<TeacherProfilePage />} />
+                <Route path="messages" element={<TeacherMessagesPage />} />
               </Route>
             </Route>
             {panelRoutes('/admin')}
@@ -308,6 +355,7 @@ export default function App() {
             </Route>
             {bookflowRoutes('warehouse', '/warehouse')}
             {bookflowRoutes('branch', '/branch')}
+            {yuristRoutes('/yurist')}
             <Route element={<PublisherProtectedRoute />}>
               <Route path="/publisher" element={<PublisherShell />}>
                 <Route index element={<PublisherDashboard />} />

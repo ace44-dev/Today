@@ -54,6 +54,7 @@ const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   examiner: [],
   teacher: [],
   author: [],
+  yurist: [],
   warehouse: [],
   branch: [],
   tablet: [],

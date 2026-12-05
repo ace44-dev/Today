@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Download, Plus, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
+import { Download, Gavel, Plus, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
 import {
   createExpense,
   createPayment,
@@ -20,7 +20,9 @@ import {
   type ReminderReport,
 } from "../services/academicApi";
 import { getGroups, getStudents, type Group, type Student } from "../services/api";
-import { getUserRole } from "../services/auth";
+import { getAdminUser, getUserRole } from "../services/auth";
+import { useLegal } from "../legal/useLegal";
+import { createCase, hasOpenCase } from "../legal/legalStore";
 import { formatIsoDate } from "../services/dates";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
@@ -49,6 +51,7 @@ export default function FinancePage() {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [actionError, setActionError] = useState("");
   const [adding, setAdding] = useState<"payment" | "expense" | null>(null);
+  useLegal(); // yuridik bo'limga yuborilgan holat o'zgarganda qayta chizish
 
   const paymentSearch = useDebounced(paymentQuery.trim());
   const expenseSearch = useDebounced(expenseQuery.trim());
@@ -136,6 +139,17 @@ export default function FinancePage() {
     } finally {
       setReminding(false);
     }
+  }
+
+  function sendToLegal(item: DebtItem) {
+    const result = createCase({
+      source: "finance", category: item.monthsBehind >= 2 ? "refusal" : "debt", priority: item.monthsBehind >= 3 ? "high" : "normal",
+      title: `Kurs puli to‘lanmagan (${item.monthsBehind} oy)`,
+      description: `Telefon: ${item.phone || "—"}${item.parentPhone ? `, ota-ona: ${item.parentPhone}` : ""}. Kutilgan ${money(item.expected)}, to‘langan ${money(item.paid)}.`,
+      studentId: item.studentId, studentName: item.fullName, groupName: item.groups, amount: item.debt,
+      createdByName: getAdminUser()?.fullName ?? "Moliya",
+    });
+    setError(result.ok ? "" : result.error);
   }
 
   function toggle(id: string) {
@@ -259,9 +273,9 @@ export default function FinancePage() {
                   {reminderReport.summary.failed > 0 && ` · xato: ${reminderReport.summary.failed}`}
                 </div>
               )}
-              <table className="w-full min-w-[1000px] text-left text-sm">
+              <table className="w-full min-w-[1100px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr><th className="w-10 px-5 py-4"><input type="checkbox" aria-label="Hammasini tanlash" checked={visibleDebts.length > 0 && visibleDebts.every((d) => selected.has(d.studentId))} onChange={(e) => setSelected(e.target.checked ? new Set(visibleDebts.map((d) => d.studentId)) : new Set())} /></th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">To‘langan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Kechikish</th><th className="px-5 py-4">Oxirgi to‘lov</th><th className="px-5 py-4">Eslatma</th></tr>
+                  <tr><th className="w-10 px-5 py-4"><input type="checkbox" aria-label="Hammasini tanlash" checked={visibleDebts.length > 0 && visibleDebts.every((d) => selected.has(d.studentId))} onChange={(e) => setSelected(e.target.checked ? new Set(visibleDebts.map((d) => d.studentId)) : new Set())} /></th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">To‘langan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Kechikish</th><th className="px-5 py-4">Oxirgi to‘lov</th><th className="px-5 py-4">Eslatma</th><th className="px-5 py-4">Yuridik</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {visibleDebts.map((item) => (
@@ -275,6 +289,7 @@ export default function FinancePage() {
                       <td className="px-5 py-4"><Badge className={item.monthsBehind >= 2 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}>{item.monthsBehind} oy</Badge></td>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{item.lastPaymentAt ? formatIsoDate(item.lastPaymentAt) : "—"}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{item.lastReminderAt ? formatIsoDate(item.lastReminderAt.slice(0, 10)) : "—"}</td>
+                      <td className="px-5 py-4">{hasOpenCase(item.studentId) ? <Badge className="bg-amber-50 text-amber-700">Yuborilgan</Badge> : <button type="button" onClick={() => sendToLegal(item)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"><Gavel size={14} /> Yuridikka</button>}</td>
                     </tr>
                   ))}
                 </tbody>
