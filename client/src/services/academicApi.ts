@@ -1,4 +1,4 @@
-import { adminApi } from "./adminApi";
+import { adminApi, buildQuery, type Paged, type QueryValue } from "./adminApi";
 
 // ---- Test savollari (Akademik) ----
 
@@ -24,6 +24,8 @@ export type ExamQuestionInput = { subject: string; level: number; prompt: string
 export const getExamSubjects = () => adminApi<ExamSubject[]>("/exam/subjects");
 export const getExamQuestions = (subject?: string) =>
   adminApi<ExamQuestion[]>(`/exam/questions${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`);
+export const getExamQuestionsPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<ExamQuestion>>(`/exam/questions${buildQuery(params)}`);
 export const createExamQuestion = (input: ExamQuestionInput) =>
   adminApi<ExamQuestion>("/exam/questions", { method: "POST", body: JSON.stringify(input) });
 export const updateExamQuestion = (id: number, input: Partial<ExamQuestionInput> & { isActive?: boolean }) =>
@@ -115,6 +117,8 @@ export interface DebtReport {
 const range = (from: string, to: string) => `?from=${from}&to=${to}`;
 
 export const getPayments = (from: string, to: string) => adminApi<Payment[]>(`/finance/payments${range(from, to)}`);
+export const getPaymentsPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<Payment> & { totalAmount: number }>(`/finance/payments${buildQuery(params)}`);
 export const createPayment = (input: {
   studentId: string;
   groupId?: number;
@@ -126,11 +130,15 @@ export const createPayment = (input: {
 export const deletePayment = (id: number) => adminApi<{ message: string }>(`/finance/payments/${id}`, { method: "DELETE" });
 
 export const getExpenses = (from: string, to: string) => adminApi<Expense[]>(`/finance/expenses${range(from, to)}`);
+export const getExpensesPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<Expense> & { totalAmount: number }>(`/finance/expenses${buildQuery(params)}`);
 export const createExpense = (input: { category: string; amount: number; spentAt?: string; note?: string }) =>
   adminApi<Expense>("/finance/expenses", { method: "POST", body: JSON.stringify(input) });
 export const deleteExpense = (id: number) => adminApi<{ message: string }>(`/finance/expenses/${id}`, { method: "DELETE" });
 
 export const getDebts = (groupId?: number) => adminApi<DebtReport>(`/finance/debts${groupId ? `?groupId=${groupId}` : ""}`);
+export const getDebtsPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<DebtItem> & { totals: DebtReport["totals"] }>(`/finance/debts${buildQuery(params)}`);
 export const sendDebtReminders = (studentIds?: string[]) =>
   adminApi<ReminderReport>("/notifications/debt-reminders", { method: "POST", body: JSON.stringify(studentIds ? { studentIds } : {}) });
 export const getFinanceSummary = (months = 12) => adminApi<FinanceSummary>(`/finance/summary?months=${months}`);

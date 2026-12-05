@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, Printer, RefreshCw, X } from "lucide-react";
 import {
   changeBookOrderStatus,
   createBookOrder,
   getBookOrder,
-  getBookOrders,
+  getBookOrderCounts,
+  getBookOrdersPage,
   getBooks,
   setBookOrderPayment,
   setBookOrderPricing,
@@ -16,6 +17,8 @@ import {
 } from "../services/booksApi";
 import { getUserRole, type AppRole } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
+import { FilterSelect, Pagination, SearchBox } from "./listControls";
+import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote, formatDate } from "./studentUi";
 
 const STATUS_META: Record<OrderStatus, { label: string; badge: string; action: string }> = {
@@ -67,39 +70,43 @@ function Badge({ className, children }: { className: string; children: React.Rea
   return <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${className}`}>{children}</span>;
 }
 
-const matches = (order: BookOrder, value: OrderStatus | "active" | "all") =>
-  value === "all" ||
-  (value === "active" && order.status !== "delivered" && order.status !== "cancelled") ||
-  order.status === value;
-
 export default function BookOrdersPage() {
   const role = getUserRole() ?? "admin";
   const canCreate = role === "admin" || role === "manager";
 
-  const [orders, setOrders] = useState<BookOrder[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [filter, setFilter] = useState<OrderStatus | "active" | "all">("active");
+  const [query, setQuery] = useState("");
+  const [payment, setPayment] = useState("");
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  const search = useDebounced(query.trim());
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const list = usePagedList<BookOrder>(
+    (page, pageSize) =>
+      getBookOrdersPage({ page, pageSize, q: search, payment, status: filter === "all" ? "" : filter }),
+    [search, payment, filter],
+  );
+  const { items: visible, loading, total } = list;
+  const error = list.error;
+  const hasFilters = Boolean(search || payment);
+
+  const loadCounts = useCallback(async () => {
     try {
-      setOrders(await getBookOrders());
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Buyurtmalarni yuklab bo‘lmadi.");
-    } finally {
-      setLoading(false);
+      setCounts(await getBookOrderCounts());
+    } catch {
+      /* hisoblagichlar ixtiyoriy */
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadCounts();
+  }, [loadCounts]);
 
-  const visible = useMemo(() => orders.filter((o) => matches(o, filter)), [orders, filter]);
+  const load = () => {
+    list.reload();
+    void loadCounts();
+  };
 
   return (
     <div className="admin-page">
@@ -123,7 +130,8 @@ export default function BookOrdersPage() {
 
       <ErrorNote message={error} />
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-wrap gap-2">
         {FILTERS.map((chip) => (
           <button
             key={chip.value}
@@ -132,19 +140,24 @@ export default function BookOrdersPage() {
             onClick={() => setFilter(chip.value)}
             className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${filter === chip.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}
           >
-            {chip.label} <span className="opacity-70">{orders.filter((o) => matches(o, chip.value)).length}</span>
+            {chip.label} <span className="opacity-70">{counts[chip.value] ?? 0}</span>
           </button>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={query} onChange={setQuery} placeholder="№, mijoz yoki filial" label="Buyurtmalarni qidirish" />
+        <FilterSelect label="To‘lov" value={payment} onChange={setPayment} options={[{ value: "unpaid", label: "To‘lanmagan" }, { value: "partial", label: "Qisman" }, { value: "paid", label: "To‘langan" }]} />
+      </div>
+      </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {loading ? (
+        {loading && visible.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : visible.length === 0 ? (
           <div className="p-10 text-center">
             <Printer className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">Buyurtmalar yo‘q</h3>
-            <p className="mt-2 text-sm text-gray-500">{canCreate ? "“Yangi buyurtma” tugmasi bilan birinchi buyurtmani bering." : "Yangi buyurtma kelganda shu yerda ko‘rinadi."}</p>
+            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Hech narsa topilmadi" : "Buyurtmalar yo‘q"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni o‘zgartirib ko‘ring." : canCreate ? "“Yangi buyurtma” tugmasi bilan birinchi buyurtmani bering." : "Yangi buyurtma kelganda shu yerda ko‘rinadi."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -168,6 +181,7 @@ export default function BookOrdersPage() {
             </table>
           </div>
         )}
+        <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
       {creating && (

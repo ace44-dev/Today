@@ -12,6 +12,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
+import { parsePage } from '../common/pagination.js';
 import {
   CreateExamQuestionDto,
   UpdateExamQuestionDto,
@@ -36,11 +37,20 @@ export class ExamController {
   listQuestions(
     @Query('subject') subject?: string,
     @Query('level') level?: string,
+    @Query('q') q?: string,
+    @Query('active') active?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
   ) {
     const parsed = level ? Number(level) : undefined;
     return this.examService.listQuestions(
       subject,
       parsed && [1, 2, 3].includes(parsed) ? parsed : undefined,
+      {
+        q,
+        active: active === 'true' ? true : active === 'false' ? false : undefined,
+        paging: parsePage(page, pageSize),
+      },
     );
   }
 

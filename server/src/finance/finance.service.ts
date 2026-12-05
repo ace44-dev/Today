@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { daysAgo, isoDate, parseDate } from '../common/dates.js';
+import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, type Paged } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import type { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
 
@@ -37,14 +38,34 @@ export class FinanceService {
 
   // ---- To'lovlar (tushum) ----
 
-  listPayments(from?: string, to?: string) {
+  async listPayments(
+    from?: string,
+    to?: string,
+    filters: { q?: string; method?: string; groupId?: number; paging?: PageParams | null } = {},
+  ) {
     const range = this.range(from, to);
-    return this.dataSource.query(
-      `${PAYMENT_SELECT}
-       WHERE p.paid_at BETWEEN $1::date AND $2::date
-       ORDER BY p.paid_at DESC, p.id DESC LIMIT 1000`,
-      [range.from, range.to],
+    const where = new WhereBuilder()
+      .add((p) => `p.paid_at >= ${p}::date`, range.from)
+      .add((p) => `p.paid_at <= ${p}::date`, range.to)
+      .add((p) => `p.method = ${p}`, filters.method)
+      .add((p) => `p.group_id = ${p}::int`, filters.groupId)
+      .add((p) => `(lower(s.full_name) LIKE ${p} OR lower(p.note) LIKE ${p})`, likeTerm(filters.q));
+    const result = await queryPaged(this.dataSource, {
+      select: PAYMENT_SELECT,
+      countFrom: `SELECT COUNT(*)::int AS n FROM payments p
+                  JOIN student_intakes s ON s.id = p.student_id`,
+      where,
+      orderBy: 'p.paid_at DESC, p.id DESC',
+      paging: filters.paging ?? null,
+      legacyLimit: 1000,
+    });
+    if (Array.isArray(result)) return result;
+    const [sum] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(p.amount), 0)::float8 AS total FROM payments p
+       JOIN student_intakes s ON s.id = p.student_id ${where.sql}`,
+      where.params,
     );
+    return { ...result, totalAmount: sum.total as number };
   }
 
   async createPayment(dto: CreatePaymentDto, userId: number) {
@@ -92,14 +113,31 @@ export class FinanceService {
 
   // ---- Xarajatlar ----
 
-  listExpenses(from?: string, to?: string) {
+  async listExpenses(
+    from?: string,
+    to?: string,
+    filters: { q?: string; category?: string; paging?: PageParams | null } = {},
+  ) {
     const range = this.range(from, to);
-    return this.dataSource.query(
-      `${EXPENSE_SELECT}
-       WHERE e.spent_at BETWEEN $1::date AND $2::date
-       ORDER BY e.spent_at DESC, e.id DESC LIMIT 1000`,
-      [range.from, range.to],
+    const where = new WhereBuilder()
+      .add((p) => `e.spent_at >= ${p}::date`, range.from)
+      .add((p) => `e.spent_at <= ${p}::date`, range.to)
+      .add((p) => `e.category = ${p}`, filters.category)
+      .add((p) => `(lower(e.category) LIKE ${p} OR lower(e.note) LIKE ${p})`, likeTerm(filters.q));
+    const result = await queryPaged(this.dataSource, {
+      select: EXPENSE_SELECT,
+      countFrom: 'SELECT COUNT(*)::int AS n FROM expenses e',
+      where,
+      orderBy: 'e.spent_at DESC, e.id DESC',
+      paging: filters.paging ?? null,
+      legacyLimit: 1000,
+    });
+    if (Array.isArray(result)) return result;
+    const [sum] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(e.amount), 0)::float8 AS total FROM expenses e ${where.sql}`,
+      where.params,
     );
+    return { ...result, totalAmount: sum.total as number };
   }
 
   async createExpense(dto: CreateExpenseDto, userId: number) {
@@ -130,7 +168,7 @@ export class FinanceService {
    * guruhsiz yoki faol guruhga bog'langan to'lovlari. Qarz = kutilgan − to'langan (> 0).
    * Narxi belgilanmagan (0) guruhlar hisobga olinmaydi.
    */
-  async debts(groupId?: number) {
+  async debts(groupId?: number, filters: { q?: string; paging?: PageParams | null } = {}) {
     const rows: {
       studentId: string;
       fullName: string;
@@ -188,17 +226,26 @@ export class FinanceService {
       [groupId ?? null],
     );
 
-    const items = rows.map((row) => ({
-      ...row,
-      monthsBehind: row.monthlyTotal > 0 ? Math.ceil(row.debt / row.monthlyTotal) : 0,
-    }));
-    return {
-      items,
-      totals: {
-        students: items.length,
-        debt: items.reduce((sum, item) => sum + item.debt, 0),
-      },
+    const term = filters.q?.trim().toLowerCase();
+    const items = rows
+      .map((row) => ({
+        ...row,
+        monthsBehind: row.monthlyTotal > 0 ? Math.ceil(row.debt / row.monthlyTotal) : 0,
+      }))
+      .filter(
+        (row) =>
+          !term ||
+          row.fullName.toLowerCase().includes(term) ||
+          row.groups.toLowerCase().includes(term) ||
+          [row.phone, row.parentPhone].some((phone) => phone.includes(term)),
+      );
+    const totals = {
+      students: items.length,
+      debt: items.reduce((sum, item) => sum + item.debt, 0),
     };
+    if (!filters.paging) return { items, totals };
+    const page: Paged<(typeof items)[number]> = paginateArray(items, filters.paging);
+    return { ...page, totals };
   }
 
   // ---- Xulosa ----

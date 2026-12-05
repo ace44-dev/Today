@@ -8,6 +8,7 @@ import {
   Post,
   Req,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
@@ -15,6 +16,7 @@ import {
   type AuthenticatedRequest,
 } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
+import { parsePage } from '../common/pagination.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
 import { UsersService } from './users.service.js';
 
@@ -27,8 +29,19 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  list() {
-    return this.usersService.list();
+  list(
+    @Query('q') q?: string,
+    @Query('role') role?: string,
+    @Query('active') active?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.usersService.list({
+      q,
+      role,
+      active: active === 'true' ? true : active === 'false' ? false : undefined,
+      paging: parsePage(page, pageSize),
+    });
   }
 
   @Post()

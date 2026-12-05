@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import type { ExamQuestion } from './exam-scoring.js';
 import type {
@@ -58,23 +59,23 @@ export class ExamService {
       .sort((a, b) => a.subject.localeCompare(b.subject, 'uz'));
   }
 
-  listQuestions(subject?: string, level?: number) {
-    const params: unknown[] = [];
-    const where: string[] = [];
-    if (subject) {
-      params.push(subject);
-      where.push(`subject = $${params.length}`);
-    }
-    if (level) {
-      params.push(level);
-      where.push(`level = $${params.length}`);
-    }
-    return this.dataSource.query(
-      `${QUESTION_SELECT}
-       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY subject, level, is_active DESC, position, id`,
-      params,
-    );
+  listQuestions(
+    subject?: string,
+    level?: number,
+    filters: { q?: string; active?: boolean; paging?: PageParams | null } = {},
+  ) {
+    const where = new WhereBuilder()
+      .add((p) => `subject = ${p}`, subject)
+      .add((p) => `level = ${p}::int`, level)
+      .add((p) => `is_active = ${p}::boolean`, filters.active)
+      .add((p) => `(lower(prompt) LIKE ${p} OR lower(answer) LIKE ${p})`, likeTerm(filters.q));
+    return queryPaged(this.dataSource, {
+      select: QUESTION_SELECT,
+      countFrom: 'SELECT COUNT(*)::int AS n FROM exam_questions',
+      where,
+      orderBy: 'subject, level, is_active DESC, position, id',
+      paging: filters.paging ?? null,
+    });
   }
 
   async createQuestion(dto: CreateExamQuestionDto) {

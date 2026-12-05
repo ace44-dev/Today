@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CircleHelp, Pencil, Plus, RefreshCw } from "lucide-react";
 import {
   createExamQuestion,
-  getExamQuestions,
+  getExamQuestionsPage,
   getExamSubjects,
   updateExamQuestion,
   type ExamQuestion,
   type ExamSubject,
 } from "../services/academicApi";
+import { Pagination, SearchBox } from "./listControls";
+import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
 
@@ -17,58 +19,53 @@ const REQUIRED_PER_LEVEL = 10; // server ham shuni talab qiladi
 export default function QuestionsPage() {
   const [subjects, setSubjects] = useState<ExamSubject[]>([]);
   const [subject, setSubject] = useState<string>("");
-  const [questions, setQuestions] = useState<ExamQuestion[]>([]);
   const [level, setLevel] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [editing, setEditing] = useState<ExamQuestion | "new" | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query.trim());
+
+  const list = usePagedList<ExamQuestion>(
+    (page, pageSize) =>
+      getExamQuestionsPage({ subject, level, q: search, active: showArchived ? "" : "true", page, pageSize }),
+    [subject, level, search, showArchived],
+    20,
+    Boolean(subject),
+  );
+  const { items: visible, loading, total } = list;
+  const error = actionError || list.error;
 
   const loadSubjects = useCallback(async () => {
-    const list = await getExamSubjects();
-    setSubjects(list);
-    setSubject((current) => current || list[0]?.subject || "");
-  }, []);
-
-  const loadQuestions = useCallback(async (name: string) => {
-    if (!name) return;
-    setLoading(true);
     try {
-      setQuestions(await getExamQuestions(name));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const refresh = useCallback(async () => {
-    setError("");
-    try {
-      await loadSubjects();
-      if (subject) await loadQuestions(subject);
+      const names = await getExamSubjects();
+      setSubjects(names);
+      setSubject((current) => current || names[0]?.subject || "");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Savollarni yuklab bo‘lmadi.");
-      setLoading(false);
+      setActionError(cause instanceof Error ? cause.message : "Fanlarni yuklab bo‘lmadi.");
     }
-  }, [loadSubjects, loadQuestions, subject]);
+  }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void loadSubjects();
+  }, [loadSubjects]);
+
+  const refresh = useCallback(async () => {
+    setActionError("");
+    await loadSubjects();
+    list.reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadSubjects, list.reload]);
 
   const current = subjects.find((item) => item.subject === subject);
-  const visible = useMemo(
-    () => questions.filter((q) => q.level === level && (showArchived || q.isActive)),
-    [questions, level, showArchived],
-  );
-  const archivedCount = questions.filter((q) => q.level === level && !q.isActive).length;
 
   async function toggleActive(question: ExamQuestion) {
-    setError("");
+    setActionError("");
     try {
       await updateExamQuestion(question.id, { isActive: !question.isActive });
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Savolni yangilab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Savolni yangilab bo‘lmadi.");
     }
   }
 
@@ -94,7 +91,7 @@ export default function QuestionsPage() {
             key={item.subject}
             type="button"
             aria-pressed={subject === item.subject}
-            onClick={() => { setSubject(item.subject); setLevel(1); void loadQuestions(item.subject); }}
+            onClick={() => { setSubject(item.subject); setLevel(1); }}
             className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${subject === item.subject ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}
           >
             {item.subject}{!item.ready && <span title="Savollar yetarli emas" className="ml-1.5 text-orange-400">●</span>}
@@ -119,12 +116,11 @@ export default function QuestionsPage() {
               </button>
             );
           })}
-          {archivedCount > 0 && (
-            <label className="ml-auto flex items-center gap-2 text-sm text-gray-600">
-              <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-              Arxivdagilar ({archivedCount})
-            </label>
-          )}
+          <SearchBox value={query} onChange={setQuery} placeholder="Savol yoki javob" label="Savollarni qidirish" className="ml-auto w-56" />
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+            Arxivdagilarni ham ko‘rsatish
+          </label>
         </div>
       )}
 
@@ -135,16 +131,16 @@ export default function QuestionsPage() {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {loading ? (
+        {loading && visible.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : visible.length === 0 ? (
-          <EmptyState icon={<CircleHelp size={34} />} title="Savollar yo‘q" text="Bu daraja uchun savol qo‘shing." />
+          <EmptyState icon={<CircleHelp size={34} />} title={search ? "Hech narsa topilmadi" : "Savollar yo‘q"} text={search ? "Qidiruvni o‘zgartirib ko‘ring." : "Bu daraja uchun savol qo‘shing."} />
         ) : (
           <ul className="divide-y divide-gray-100">
             {visible.map((question, index) => (
               <li key={question.id} className={`flex items-start justify-between gap-4 px-5 py-4 ${question.isActive ? "" : "opacity-60"}`}>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900"><span className="mr-2 text-gray-400">{index + 1}.</span>{question.prompt}</p>
+                  <p className="text-sm font-semibold text-gray-900"><span className="mr-2 text-gray-400">{(list.page - 1) * list.pageSize + index + 1}.</span>{question.prompt}</p>
                   <p className="mt-1 text-sm text-green-700">To‘g‘ri javob: {question.answer}</p>
                 </div>
                 <div className="flex flex-none items-center gap-2">
@@ -156,6 +152,7 @@ export default function QuestionsPage() {
             ))}
           </ul>
         )}
+        <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
       {editing && (

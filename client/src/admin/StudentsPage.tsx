@@ -1,62 +1,70 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, Search, UserPlus, UsersRound, X } from "lucide-react";
+import { RefreshCw, UserPlus, UsersRound, X } from "lucide-react";
 import {
   addGroupMember,
   getGroupSuggestions,
-  getStudents,
+  getStudentsPage,
+  getStudentStats,
   type GroupSuggestion,
   type Student,
+  type StudentStats,
   type StudentStatus,
 } from "../services/api";
 import { getUserRole } from "../services/auth";
 import { panelPath } from "../services/subdomains";
+import { FilterSelect, Pagination, SearchBox } from "./listControls";
+import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote, formatDate, ResultChips, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
+
+const GRADE_OPTIONS = [
+  ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
+  "Tayyorlov sinfi",
+  "Maktabni tamomlagan",
+  "Talaba",
+].map((value) => ({ value, label: value }));
+const SUBJECT_OPTIONS = [
+  "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
+  "Huquq", "Geografiya", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
+].map((value) => ({ value, label: value }));
 
 export default function StudentsPage() {
   const role = getUserRole();
   const canManage = role === "admin" || role === "manager";
 
-  const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [stats, setStats] = useState<StudentStats | null>(null);
   const [filter, setFilter] = useState<StudentStatus | "all">("all");
   const [query, setQuery] = useState("");
+  const [grade, setGrade] = useState("");
+  const [subject, setSubject] = useState("");
   const [assigning, setAssigning] = useState<Student | null>(null);
+  const search = useDebounced(query.trim());
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const list = usePagedList<Student>(
+    (page, pageSize) =>
+      getStudentsPage({ page, pageSize, q: search, status: filter === "all" ? "" : filter, grade, subject }),
+    [search, filter, grade, subject],
+  );
+  const { items: students, loading, error, total } = list;
+
+  const loadStats = useCallback(async () => {
     try {
-      setStudents(await getStudents());
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "O‘quvchilarni yuklab bo‘lmadi.");
-    } finally {
-      setLoading(false);
+      setStats(await getStudentStats());
+    } catch {
+      /* hisoblagichlar ixtiyoriy */
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadStats();
+  }, [loadStats]);
 
-  const counts = useMemo(() => {
-    const result: Record<string, number> = { all: students.length };
-    for (const s of students) result[s.status] = (result[s.status] ?? 0) + 1;
-    return result;
-  }, [students]);
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const digits = q.replace(/\D/g, "");
-    return students.filter(
-      (s) =>
-        (filter === "all" || s.status === filter) &&
-        (!q ||
-          s.fullName.toLowerCase().includes(q) ||
-          (digits.length > 0 && s.phone1.replace(/\D/g, "").includes(digits))),
-    );
-  }, [students, filter, query]);
+  const refreshAll = () => {
+    list.reload();
+    void loadStats();
+  };
+  const counts: Record<string, number> = { all: stats?.total ?? 0, ...(stats ?? {}) };
+  const hasFilters = Boolean(search || filter !== "all" || grade || subject);
 
   const chips = [
     { value: "all" as const, label: "Hammasi" },
@@ -72,7 +80,7 @@ export default function StudentsPage() {
           <p>Ro‘yxatdan o‘tgan o‘quvchilar, imtihon natijalari va guruhlari.</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={refreshAll} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
             <RefreshCw size={16} /> Yangilash
           </button>
           {canManage && (
@@ -85,7 +93,7 @@ export default function StudentsPage() {
 
       <ErrorNote message={error} />
 
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">
           {chips.map((chip) => (
             <button
@@ -99,21 +107,21 @@ export default function StudentsPage() {
             </button>
           ))}
         </div>
-        <label className="relative block md:w-72">
-          <span className="sr-only">Ism yoki telefon bo‘yicha qidirish</span>
-          <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ism yoki telefon" className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50" />
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon bo‘yicha qidirish" />
+          <FilterSelect label="Sinf" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
+          <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECT_OPTIONS} />
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {loading ? (
+        {loading && students.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">O‘quvchilar yuklanmoqda…</p>
-        ) : visible.length === 0 ? (
+        ) : students.length === 0 ? (
           <div className="p-10 text-center">
             <UserPlus className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">{students.length === 0 ? "O‘quvchilar hozircha yo‘q" : "Hech narsa topilmadi"}</h3>
-            <p className="mt-2 text-sm text-gray-500">{students.length === 0 ? "Yangi o‘quvchini ro‘yxatdan o‘tkazing." : "Filtr yoki qidiruvni o‘zgartirib ko‘ring."}</p>
+            <h3 className="mt-4 font-bold text-gray-900">{!hasFilters ? "O‘quvchilar hozircha yo‘q" : "Hech narsa topilmadi"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{!hasFilters ? "Yangi o‘quvchini ro‘yxatdan o‘tkazing." : "Filtr yoki qidiruvni o‘zgartirib ko‘ring."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -129,7 +137,7 @@ export default function StudentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {visible.map((student) => {
+                {students.map((student) => {
                   const untested = student.subjects.filter((s) => !student.testResults.some((r) => r.subject === s));
                   return (
                     <tr key={student.id} className="align-top">
@@ -172,13 +180,14 @@ export default function StudentsPage() {
             </table>
           </div>
         )}
+        <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
       {assigning && (
         <AssignGroupDialog
           student={assigning}
           onClose={() => setAssigning(null)}
-          onChanged={() => void load()}
+          onChanged={refreshAll}
         />
       )}
     </div>

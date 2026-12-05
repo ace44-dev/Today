@@ -1,4 +1,4 @@
-import { adminApi } from "./adminApi";
+import { adminApi, buildQuery, type Paged, type QueryValue } from "./adminApi";
 
 export interface Book {
   id: number;
@@ -70,12 +70,17 @@ export interface BookOrderDetail extends BookOrder {
 }
 
 export const getBooks = () => adminApi<Book[]>("/books");
+export const getBooksPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<Book>>(`/books${buildQuery(params)}`);
 export const createBook = (input: BookInput) =>
   adminApi<Book>("/books", { method: "POST", body: JSON.stringify(input) });
 export const updateBook = (id: number, input: Partial<BookInput> & { isActive?: boolean }) =>
   adminApi<Book>(`/books/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 
 export const getBookOrders = () => adminApi<BookOrder[]>("/book-orders");
+export const getBookOrdersPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<BookOrder>>(`/book-orders${buildQuery(params)}`);
+export const getBookOrderCounts = () => adminApi<Record<string, number>>("/book-orders/counts");
 export const getBookOrder = (id: number) => adminApi<BookOrderDetail>(`/book-orders/${id}`);
 export const createBookOrder = (input: {
   items: { bookId: number; quantity: number }[];

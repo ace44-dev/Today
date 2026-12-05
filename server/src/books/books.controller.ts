@@ -17,6 +17,7 @@ import {
   type AuthenticatedRequest,
 } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
+import { parsePage } from '../common/pagination.js';
 import { BooksService } from './books.service.js';
 import {
   ChangeStatusDto,
@@ -39,8 +40,19 @@ export class BooksController {
 
   @Get('books')
   @Roles('admin', 'manager', 'publisher')
-  listBooks() {
-    return this.booksService.listBooks();
+  listBooks(
+    @Query('q') q?: string,
+    @Query('category') category?: string,
+    @Query('active') active?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.booksService.listBooks({
+      q,
+      category,
+      active: active === 'true' ? true : active === 'false' ? false : undefined,
+      paging: parsePage(page, pageSize),
+    });
   }
 
   @Post('books')
@@ -59,11 +71,26 @@ export class BooksController {
 
   @Get('book-orders')
   @Roles('admin', 'manager', 'publisher')
-  listOrders(@Query('status') status?: string) {
-    if (status && !(ORDER_STATUSES as readonly string[]).includes(status)) {
+  listOrders(
+    @Query('status') status?: string,
+    @Query('q') q?: string,
+    @Query('payment') payment?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    if (status && status !== 'active' && !(ORDER_STATUSES as readonly string[]).includes(status)) {
       throw new BadRequestException('Noto‘g‘ri holat.');
     }
-    return this.booksService.listOrders(status);
+    if (payment && !['paid', 'partial', 'unpaid'].includes(payment)) {
+      throw new BadRequestException('Noto‘g‘ri to‘lov holati.');
+    }
+    return this.booksService.listOrders(status, { q, payment, paging: parsePage(page, pageSize) });
+  }
+
+  @Get('book-orders/counts')
+  @Roles('admin', 'manager', 'publisher')
+  orderCounts() {
+    return this.booksService.orderCounts();
   }
 
   @Get('book-orders/:id')

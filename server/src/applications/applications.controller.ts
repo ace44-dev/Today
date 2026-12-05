@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 
 import {
@@ -26,6 +27,7 @@ import { CreateApplicationDto } from './dto/create-application.dto.js';
 import { UpdateApplicationStatusDto } from './dto/update-application-status.dto.js';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 
 @ApiTags('Applications')
@@ -48,8 +50,14 @@ export class ApplicationsController {
   @ApiUnauthorizedResponse({
     description: 'Admin avtorizatsiyasidan o‘tmagan.',
   })
-  findAll() {
-    return this.applicationsService.findAll();
+  findAll(
+    @Query('q') q?: string,
+    @Query('status') status?: string,
+    @Query('type') type?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.applicationsService.findAll({ q, status, type, paging: parsePage(page, pageSize) });
   }
 
   /**

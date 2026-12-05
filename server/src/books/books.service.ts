@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { AppRole } from '../auth/roles.js';
+import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import {
   type ChangeStatusDto,
@@ -78,8 +79,21 @@ export class BooksService {
 
   // ---- Katalog ----
 
-  listBooks() {
-    return this.dataSource.query(`${BOOK_SELECT} ORDER BY is_active DESC, title`);
+  listBooks(filters: { q?: string; category?: string; active?: boolean; paging?: PageParams | null } = {}) {
+    const where = new WhereBuilder()
+      .add((p) => `category = ${p}`, filters.category)
+      .add((p) => `is_active = ${p}::boolean`, filters.active)
+      .add(
+        (p) => `(lower(title) LIKE ${p} OR lower(subject) LIKE ${p} OR lower(grade) LIKE ${p})`,
+        likeTerm(filters.q),
+      );
+    return queryPaged(this.dataSource, {
+      select: BOOK_SELECT,
+      countFrom: 'SELECT COUNT(*)::int AS n FROM books',
+      where,
+      orderBy: 'is_active DESC, title, id',
+      paging: filters.paging ?? null,
+    });
   }
 
   async createBook(dto: CreateBookDto) {
@@ -134,16 +148,51 @@ export class BooksService {
 
   // ---- Buyurtmalar ----
 
-  listOrders(status?: string) {
-    if (status) {
-      return this.dataSource.query(
-        `${ORDER_SELECT} WHERE o.status = $1 ORDER BY o.created_at DESC LIMIT 500`,
-        [status],
+  listOrders(
+    status?: string,
+    filters: { q?: string; payment?: string; paging?: PageParams | null } = {},
+  ) {
+    const term = likeTerm(filters.q);
+    const where = new WhereBuilder().add((p) => `o.status = ${p}`, status === 'active' ? undefined : status);
+    if (status === 'active') where.raw("o.status NOT IN ('delivered', 'cancelled')");
+    where
+      .add(
+        (p) =>
+          `(lower(o.customer_name) LIKE ${p} OR lower(o.branch) LIKE ${p} OR lower(o.note) LIKE ${p}
+            OR o.id::text LIKE ${p})`,
+        term,
+      )
+      .add(
+        (p) => `(CASE
+          WHEN COALESCE(t.total, 0) > 0 AND o.paid_amount >= t.total THEN 'paid'
+          WHEN o.paid_amount > 0 THEN 'partial'
+          ELSE 'unpaid' END) = ${p}`,
+        filters.payment,
       );
-    }
-    return this.dataSource.query(
-      `${ORDER_SELECT} ORDER BY o.created_at DESC LIMIT 500`,
+    return queryPaged(this.dataSource, {
+      select: ORDER_SELECT,
+      countFrom: `SELECT COUNT(*)::int AS n FROM book_orders o
+        LEFT JOIN (SELECT order_id, SUM(quantity * unit_price) AS total
+                   FROM book_order_items GROUP BY order_id) t ON t.order_id = o.id`,
+      where,
+      orderBy: 'o.created_at DESC, o.id DESC',
+      paging: filters.paging ?? null,
+      legacyLimit: 500,
+    });
+  }
+
+  /** Holatlar bo'yicha buyurtmalar soni (chip hisoblagichlari uchun). */
+  async orderCounts() {
+    const rows: { status: string; count: number }[] = await this.dataSource.query(
+      `SELECT status, COUNT(*)::int AS count FROM book_orders GROUP BY status`,
     );
+    const counts: Record<string, number> = { all: 0, active: 0 };
+    for (const row of rows) {
+      counts[row.status] = row.count;
+      counts.all += row.count;
+      if (row.status !== 'delivered' && row.status !== 'cancelled') counts.active += row.count;
+    }
+    return counts;
   }
 
   async findOrder(id: number) {

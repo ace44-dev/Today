@@ -17,7 +17,7 @@ if (!email || !password) {
   process.exit(1);
 }
 if (password.length < 12) {
-  console.error('Parol kamida 12 ta belgidan iborat bo‘lishi kerak.');
+  console.error('Parol kamida 12 ta belgidxan iborat bo‘lishi kerak.');
   process.exit(1);
 }
 

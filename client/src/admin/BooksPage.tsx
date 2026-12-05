@@ -1,40 +1,35 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { BookMarked, Pencil, Plus, RefreshCw, X } from "lucide-react";
-import { createBook, getBooks, updateBook, type Book } from "../services/booksApi";
+import { createBook, getBooksPage, updateBook, type Book } from "../services/booksApi";
+import { FilterSelect, Pagination, SearchBox } from "./listControls";
+import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
 
 export default function BooksPage() {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [editing, setEditing] = useState<Book | "new" | null>(null);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState("");
+  const search = useDebounced(query.trim());
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setBooks(await getBooks());
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Kitoblarni yuklab bo‘lmadi.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const list = usePagedList<Book>(
+    (page, pageSize) => getBooksPage({ page, pageSize, q: search, active }),
+    [search, active],
+  );
+  const { items: books, loading, total, reload: load } = list;
+  const error = actionError || list.error;
+  const hasFilters = Boolean(search || active);
 
   async function toggleActive(book: Book) {
-    setError("");
+    setActionError("");
     try {
       await updateBook(book.id, { isActive: !book.isActive });
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Kitobni yangilab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Kitobni yangilab bo‘lmadi.");
     }
   }
 
@@ -58,14 +53,19 @@ export default function BooksPage() {
 
       <ErrorNote message={error} />
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchBox value={query} onChange={setQuery} placeholder="Nomi, fan yoki sinf" label="Kitoblarni qidirish" />
+        <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Arxivda" }]} />
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {loading ? (
+        {loading && books.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : books.length === 0 ? (
           <div className="p-10 text-center">
             <BookMarked className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">Kitoblar hozircha yo‘q</h3>
-            <p className="mt-2 text-sm text-gray-500">Buyurtma berish uchun avval kitobni katalogga qo‘shing.</p>
+            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Hech narsa topilmadi" : "Kitoblar hozircha yo‘q"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni o‘zgartirib ko‘ring." : "Buyurtma berish uchun avval kitobni katalogga qo‘shing."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -100,6 +100,7 @@ export default function BooksPage() {
             </table>
           </div>
         )}
+        <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
       {editing && (

@@ -9,6 +9,7 @@ import * as bcrypt from 'bcryptjs';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import { User } from '../auth/entities/user.entity.js';
 import { STAFF_ROLES } from '../auth/roles.js';
+import { likeTerm, toPaged, type PageParams } from '../common/pagination.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
 
 function publicUser(user: User) {
@@ -31,12 +32,30 @@ export class UsersService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async list() {
-    const users = await this.users.find({
-      where: { role: In([...STAFF_ROLES]) },
-      order: { createdAt: 'DESC' },
-    });
-    return users.map(publicUser);
+  async list(filters: { q?: string; role?: string; active?: boolean; paging?: PageParams | null } = {}) {
+    const query = this.users
+      .createQueryBuilder('u')
+      .where('u.role IN (:...roles)', {
+        roles: filters.role && (STAFF_ROLES as readonly string[]).includes(filters.role)
+          ? [filters.role]
+          : [...STAFF_ROLES],
+      })
+      .orderBy('u.createdAt', 'DESC')
+      .addOrderBy('u.id', 'DESC');
+    if (filters.active !== undefined) query.andWhere('u.isActive = :active', { active: filters.active });
+    const term = likeTerm(filters.q);
+    if (term) {
+      query.andWhere(
+        "(lower(u.fullName) LIKE :term OR lower(u.email) LIKE :term OR u.phone LIKE :term)",
+        { term },
+      );
+    }
+    if (!filters.paging) return (await query.getMany()).map(publicUser);
+    const [users, total] = await query
+      .skip(filters.paging.offset)
+      .take(filters.paging.pageSize)
+      .getManyAndCount();
+    return toPaged(users.map(publicUser), total, filters.paging);
   }
 
   async create(dto: CreateUserDto) {

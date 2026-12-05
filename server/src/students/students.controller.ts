@@ -18,6 +18,7 @@ import {
   JwtAuthGuard,
   type AuthenticatedRequest,
 } from '../auth/guards/jwt-auth.guard.js';
+import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
@@ -36,11 +37,18 @@ export class StudentsController {
   @Get()
   @Roles('admin', 'manager', 'examiner')
   @ApiOperation({ summary: 'O‘quvchilar ro‘yxati (holat va qidiruv bilan)' })
-  list(@Query('status') status?: string, @Query('q') q?: string) {
+  list(
+    @Query('status') status?: string,
+    @Query('q') q?: string,
+    @Query('grade') grade?: string,
+    @Query('subject') subject?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
     if (status && !(STUDENT_STATUSES as string[]).includes(status)) {
       throw new BadRequestException('Noto‘g‘ri holat.');
     }
-    return this.studentsService.list({ status, q });
+    return this.studentsService.list({ status, q, grade, subject, paging: parsePage(page, pageSize) });
   }
 
   @Get('stats')

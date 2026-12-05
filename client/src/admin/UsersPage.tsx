@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import {
   createStaffUser,
-  getStaffUsers,
+  getStaffUsersPage,
   updateStaffUser,
   type StaffUser,
 } from "../services/api";
 import { getAdminUser } from "../services/auth";
+import { FilterSelect, Pagination, SearchBox } from "./listControls";
+import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote, formatDate } from "./studentUi";
 
 const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
@@ -24,46 +26,40 @@ const inputClass =
 
 export default function UsersPage() {
   const me = getAdminUser();
-  const [users, setUsers] = useState<StaffUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [creating, setCreating] = useState(false);
   const [resetting, setResetting] = useState<StaffUser | null>(null);
   const [editingPhone, setEditingPhone] = useState<StaffUser | null>(null);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [activeFilter, setActiveFilter] = useState("");
+  const search = useDebounced(query.trim());
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setUsers(await getStaffUsers());
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Foydalanuvchilarni yuklab bo‘lmadi.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const list = usePagedList<StaffUser>(
+    (page, pageSize) => getStaffUsersPage({ page, pageSize, q: search, role: roleFilter, active: activeFilter }),
+    [search, roleFilter, activeFilter],
+  );
+  const { items: users, loading, total, reload: load } = list;
+  const error = actionError || list.error;
+  const hasFilters = Boolean(search || roleFilter || activeFilter);
 
   async function changeRole(user: StaffUser, role: StaffUser["role"]) {
-    setError("");
+    setActionError("");
     try {
       await updateStaffUser(user.id, { role });
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Rolni o‘zgartirib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Rolni o‘zgartirib bo‘lmadi.");
     }
   }
 
   async function toggleActive(user: StaffUser) {
-    setError("");
+    setActionError("");
     try {
       await updateStaffUser(user.id, { isActive: !user.isActive });
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Holatni o‘zgartirib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Holatni o‘zgartirib bo‘lmadi.");
     }
   }
 
@@ -87,9 +83,17 @@ export default function UsersPage() {
 
       <ErrorNote message={error} />
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchBox value={query} onChange={setQuery} placeholder="Ism, email yoki telefon" label="Xodimlarni qidirish" />
+        <FilterSelect label="Rol" value={roleFilter} onChange={setRoleFilter} options={ROLE_OPTIONS} />
+        <FilterSelect label="Holati" value={activeFilter} onChange={setActiveFilter} options={[{ value: "true", label: "Faol" }, { value: "false", label: "O‘chirilgan" }]} />
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {loading ? (
+        {loading && users.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
+        ) : users.length === 0 ? (
+          <p className="p-10 text-center text-sm text-gray-500">{hasFilters ? "Hech narsa topilmadi. Filtr yoki qidiruvni o‘zgartirib ko‘ring." : "Xodimlar hozircha yo‘q."}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[800px] text-left text-sm">
@@ -133,6 +137,7 @@ export default function UsersPage() {
             </table>
           </div>
         )}
+        <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
       {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}

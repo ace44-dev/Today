@@ -48,3 +48,19 @@ export async function adminApi<T>(
 
   return response.json() as Promise<T>;
 }
+
+/** Server `?page=` bilan qaytaradigan sahifalangan ro'yxat. */
+export type Paged<T> = { items: T[]; total: number; page: number; pageSize: number };
+
+export type QueryValue = string | number | boolean | undefined | null;
+
+/** `{a: 1, b: ""}` -> `?a=1` (bo'sh qiymatlar tushiriladi). */
+export function buildQuery(params: Record<string, QueryValue>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}

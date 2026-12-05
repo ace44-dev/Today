@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
+import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
 import { scoreExamAnswers } from '../exam/exam-scoring.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
@@ -57,28 +58,32 @@ export class StudentsService {
 
   // ---- Ro'yxat, qidiruv, statistika ----
 
-  async list(filters: { status?: string; q?: string }) {
-    const params: unknown[] = [];
-    const where: string[] = [];
-
-    if (filters.status) {
-      params.push(filters.status);
-      where.push(`s.status = $${params.length}`);
-    }
-    if (filters.q?.trim()) {
-      params.push(`%${filters.q.trim().toLowerCase()}%`);
-      where.push(
-        `(lower(s.full_name) LIKE $${params.length} OR s.phone1 LIKE $${params.length})`,
+  async list(filters: {
+    status?: string;
+    q?: string;
+    grade?: string;
+    subject?: string;
+    paging?: PageParams | null;
+  }) {
+    const term = likeTerm(filters.q);
+    const where = new WhereBuilder()
+      .add((p) => `s.status = ${p}`, filters.status)
+      .add((p) => `s.grade = ${p}`, filters.grade)
+      .add((p) => `${p} = ANY(s.subjects)`, filters.subject)
+      .add(
+        (p) =>
+          `(lower(s.full_name) LIKE ${p} OR s.phone1 LIKE ${p} OR s.phone2 LIKE ${p}
+            OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p})`,
+        term,
       );
-    }
-
-    return this.dataSource.query(
-      `${SELECT}
-       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY s.created_at DESC
-       LIMIT 500`,
-      params,
-    );
+    return queryPaged(this.dataSource, {
+      select: SELECT,
+      countFrom: 'SELECT COUNT(*)::int AS n FROM student_intakes s',
+      where,
+      orderBy: 's.created_at DESC, s.id',
+      paging: filters.paging ?? null,
+      legacyLimit: 500,
+    });
   }
 
   async findOne(id: string) {

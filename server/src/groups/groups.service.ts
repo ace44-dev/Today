@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { CreateGroupDto, UpdateGroupDto } from './dto/group.dto.js';
 
@@ -19,10 +20,30 @@ const SELECT = `
 export class GroupsService {
   constructor(private readonly dataSource: DataSource) {}
 
-  list() {
-    return this.dataSource.query(
-      `${SELECT} ORDER BY g.is_active DESC, g.subject, g.level, g.name`,
-    );
+  list(
+    filters: {
+      q?: string;
+      subject?: string;
+      level?: number;
+      active?: boolean;
+      paging?: PageParams | null;
+    } = {},
+  ) {
+    const where = new WhereBuilder()
+      .add((p) => `g.subject = ${p}`, filters.subject)
+      .add((p) => `g.level = ${p}::int`, filters.level)
+      .add((p) => `g.is_active = ${p}::boolean`, filters.active)
+      .add(
+        (p) => `(lower(g.name) LIKE ${p} OR lower(g.subject) LIKE ${p} OR lower(r.name) LIKE ${p})`,
+        likeTerm(filters.q),
+      );
+    return queryPaged(this.dataSource, {
+      select: SELECT,
+      countFrom: 'SELECT COUNT(*)::int AS n FROM groups g LEFT JOIN rooms r ON r.id = g.room_id',
+      where,
+      orderBy: 'g.is_active DESC, g.subject, g.level, g.name, g.id',
+      paging: filters.paging ?? null,
+    });
   }
 
   async findOne(id: number) {

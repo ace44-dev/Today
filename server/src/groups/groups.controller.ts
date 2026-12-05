@@ -8,10 +8,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/roles.js';
+import { parsePage } from '../common/pagination.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import {
   AddGroupMemberDto,
@@ -29,8 +31,22 @@ export class GroupsController {
 
   @Get()
   @Roles('admin', 'manager', 'examiner')
-  list() {
-    return this.groupsService.list();
+  list(
+    @Query('q') q?: string,
+    @Query('subject') subject?: string,
+    @Query('level') level?: string,
+    @Query('active') active?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    const parsedLevel = Math.floor(Number(level));
+    return this.groupsService.list({
+      q,
+      subject,
+      level: parsedLevel >= 1 && parsedLevel <= 3 ? parsedLevel : undefined,
+      active: active === 'true' ? true : active === 'false' ? false : undefined,
+      paging: parsePage(page, pageSize),
+    });
   }
 
   @Get(':id')

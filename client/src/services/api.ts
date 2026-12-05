@@ -1,6 +1,6 @@
 const API_BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
-import { adminApi } from "./adminApi";
+import { adminApi, buildQuery, type Paged, type QueryValue } from "./adminApi";
 import type { StudentForm } from "../qabul/student";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -154,6 +154,10 @@ export function submitStudentTestResult(studentId: string, input: StudentTestSub
 }
 
 export const getApplications = () => adminApi<Application[]>("/applications");
+export const getApplicationsFiltered = (params: Record<string, QueryValue>) =>
+  adminApi<Application[]>(`/applications${buildQuery(params)}`);
+export const getApplicationsPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<Application>>(`/applications${buildQuery(params)}`);
 export const getApplicationStats = () => adminApi<ApplicationStats>("/applications/stats");
 
 export function setApplicationStatus(id: number, status: ApplicationStatus) {
@@ -288,12 +292,16 @@ export interface StaffUser {
 }
 
 export const getStudents = () => adminApi<Student[]>("/students");
+export const getStudentsPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<Student>>(`/students${buildQuery(params)}`);
 export const getStudentStats = () => adminApi<StudentStats>("/students/stats");
 export const getStudent = (id: string) => adminApi<Student>(`/students/${id}`);
 export const getGroupSuggestions = (id: string) =>
   adminApi<GroupSuggestion[]>(`/students/${id}/group-suggestions`);
 
 export const getGroups = () => adminApi<Group[]>("/groups");
+export const getGroupsPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<Group>>(`/groups${buildQuery(params)}`);
 export const getGroup = (id: number) => adminApi<GroupDetail>(`/groups/${id}`);
 export const createGroup = (input: GroupInput) =>
   adminApi<GroupDetail>("/groups", { method: "POST", body: JSON.stringify(input) });
@@ -305,6 +313,8 @@ export const removeGroupMember = (groupId: number, studentId: string) =>
   adminApi<GroupDetail>(`/groups/${groupId}/members/${studentId}`, { method: "DELETE" });
 
 export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
+export const getStaffUsersPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<StaffUser>>(`/users${buildQuery(params)}`);
 export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password: string; role: StaffUser["role"] }) =>
   adminApi<StaffUser>("/users", { method: "POST", body: JSON.stringify(input) });
 export const updateStaffUser = (id: number, input: Partial<{ fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string }>) =>

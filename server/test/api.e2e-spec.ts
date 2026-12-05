@@ -208,6 +208,116 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('GET', `/students/${id}/group-suggestions`, 'manager')).status).toBe(200);
   });
 
+  it('searches, filters and paginates lists on the server', async () => {
+    for (let n = 1; n <= 25; n += 1) {
+      await db.query(
+        `INSERT INTO student_intakes (full_name, phone1, grade, subjects, consent)
+         VALUES ($1, $2, $3, ARRAY['E2E Fan'], true)`,
+        [`E2E Sahifa ${String(n).padStart(2, '0')}`, `9015550${String(n).padStart(3, '0')}`, n <= 10 ? '9-sinf' : '10-sinf'],
+      );
+    }
+    const list = (query: string, role = 'manager') => call('GET', `/students?${query}`, role);
+    const all = 'q=e2e%20sahifa&pageSize=10';
+
+    const first = await list(`${all}&page=1`);
+    expect(first.status).toBe(200);
+    expect(first.data).toMatchObject({ total: 25, page: 1, pageSize: 10 });
+    expect(first.data.items).toHaveLength(10);
+    expect((await list(`${all}&page=3`)).data.items).toHaveLength(5);
+    expect((await list(`${all}&page=9`)).data.items).toHaveLength(0);
+
+    const ids = new Set([
+      ...(await list(`${all}&page=1`)).data.items.map((s: { id: string }) => s.id),
+      ...(await list(`${all}&page=2`)).data.items.map((s: { id: string }) => s.id),
+      ...(await list(`${all}&page=3`)).data.items.map((s: { id: string }) => s.id),
+    ]);
+    expect(ids.size, 'pages do not overlap').toBe(25);
+
+    expect((await list('q=e2e%20sahifa%2007&page=1')).data.total).toBe(1);
+    expect((await list('q=9015550012&page=1')).data.total, 'search by phone').toBe(1);
+    expect((await list(`${all}&page=1&grade=9-sinf`)).data.total).toBe(10);
+    expect((await list(`${all}&page=1&subject=${encodeURIComponent('E2E Fan')}`)).data.total).toBe(25);
+    expect((await list('q=%25&page=1')).data.total, 'LIKE wildcards are escaped').toBe(0);
+    expect((await list('page=1&pageSize=5000')).data.pageSize, 'page size is capped').toBe(100);
+    expect(Array.isArray((await list('q=e2e')).data), 'no page => legacy array').toBe(true);
+    expect((await list('page=1', 'publisher')).status).toBe(403);
+
+    const shapes: [string, string][] = [
+      ['/groups?page=1&pageSize=5', 'manager'],
+      ['/finance/payments?page=1&pageSize=5&from=2020-01-01', 'manager'],
+      ['/finance/expenses?page=1&pageSize=5&from=2020-01-01', 'admin'],
+      ['/finance/debts?page=1&pageSize=5', 'manager'],
+      ['/book-orders?page=1&pageSize=5', 'manager'],
+      ['/books?page=1&pageSize=5', 'manager'],
+      ['/users?page=1&pageSize=5', 'admin'],
+      ['/exam/questions?page=1&pageSize=5', 'admin'],
+      ['/applications?page=1&pageSize=5', 'admin'],
+    ];
+    for (const [path, role] of shapes) {
+      const response = await call('GET', path, role);
+      expect(response.status, path).toBe(200);
+      expect(response.data, path).toMatchObject({ page: 1, pageSize: 5 });
+      expect(Array.isArray(response.data.items), path).toBe(true);
+      expect(response.data.items.length).toBeLessThanOrEqual(5);
+      expect(typeof response.data.total, path).toBe('number');
+    }
+    const payments = await call('GET', '/finance/payments?page=1&pageSize=5&from=2020-01-01', 'manager');
+    expect(typeof payments.data.totalAmount).toBe('number');
+    const debts = await call('GET', '/finance/debts?page=1&pageSize=2', 'manager');
+    expect(debts.data.totals.students).toBe(debts.data.total);
+    expect((await call('GET', '/users?page=1&role=publisher&q=e2e', 'admin')).data.items.every((u: { role: string }) => u.role === 'publisher')).toBe(true);
+    expect((await call('GET', '/book-orders?payment=bogus', 'manager')).status).toBe(400);
+    const active = await call('GET', '/book-orders?page=1&status=active&payment=unpaid&q=1', 'manager');
+    expect(active.status).toBe(200);
+    expect(active.data.items.every((o: { status: string }) => !['delivered', 'cancelled'].includes(o.status))).toBe(true);
+    const counts = await call('GET', '/book-orders/counts', 'manager');
+    expect(counts.status).toBe(200);
+    expect(counts.data.all).toBeGreaterThanOrEqual(counts.data.active);
+  });
+
+  it('assigns step-by-step tasks and notifies the assignee and the director', async () => {
+    const me = await call('GET', '/my-notifications', 'manager');
+    expect(me.status).toBe(200);
+    const assignees = await call('GET', '/tasks/assignees', 'admin');
+    const manager = assignees.data.find((u: { fullName: string }) => u.fullName === 'E2E manager');
+    expect(manager, 'manager is assignable').toBeTruthy();
+    expect((await call('GET', '/tasks/assignees', 'manager')).status).toBe(403);
+    expect((await call('POST', '/tasks', 'manager', { title: 'x y', assigneeId: manager.id, steps: [{ title: 'a' }] })).status).toBe(403);
+    expect((await call('POST', '/tasks', 'admin', { title: 'E2E vazifa', assigneeId: manager.id, steps: [] })).status).toBe(400);
+
+    const created = await call('POST', '/tasks', 'admin', {
+      title: 'E2E vazifa',
+      assigneeId: manager.id,
+      dueDate: '2099-01-01',
+      steps: [{ title: 'Birinchi' }, { title: 'Ikkinchi' }],
+    });
+    expect(created.status).toBe(201);
+    expect(created.data).toMatchObject({ status: 'pending', totalSteps: 2, progress: 0 });
+    const [first, second] = created.data.steps;
+
+    const inbox = await call('GET', '/my-notifications?unread=true', 'manager');
+    expect(inbox.data.unread).toBeGreaterThanOrEqual(1);
+    expect(inbox.data.items.some((n: { title: string }) => n.title.includes('E2E vazifa'))).toBe(true);
+
+    expect((await call('GET', '/tasks', 'examiner')).data.some((t: { title: string }) => t.title === 'E2E vazifa')).toBe(false);
+    expect((await call('GET', `/tasks/${created.data.id}`, 'examiner')).status).toBe(403);
+    expect((await call('PATCH', `/tasks/${created.data.id}/steps/${first.id}/complete`, 'examiner')).status).toBe(403);
+    expect((await call('PATCH', `/tasks/${created.data.id}/steps/${second.id}/complete`, 'manager')).status, 'order enforced').toBe(400);
+
+    const half = await call('PATCH', `/tasks/${created.data.id}/steps/${first.id}/complete`, 'manager');
+    expect(half.data).toMatchObject({ status: 'in_progress', doneSteps: 1, progress: 50 });
+    const done = await call('PATCH', `/tasks/${created.data.id}/steps/${second.id}/complete`, 'manager');
+    expect(done.data).toMatchObject({ status: 'completed', progress: 100 });
+    expect((await call('PATCH', `/tasks/${created.data.id}/steps/${second.id}/complete`, 'manager')).status).toBe(400);
+
+    const directorInbox = await call('GET', '/my-notifications', 'admin');
+    expect(directorInbox.data.items.some((n: { kind: string }) => n.kind === 'task_completed')).toBe(true);
+
+    expect((await call('POST', '/my-notifications/read-all', 'manager')).status).toBe(201);
+    expect((await call('GET', '/my-notifications', 'manager')).data.unread).toBe(0);
+    expect((await call('DELETE', `/tasks/${created.data.id}`, 'admin')).status).toBe(200);
+  });
+
   it('validates input', async () => {
     expect((await call('POST', '/book-orders', 'manager', { items: [] })).status).toBe(400);
     expect((await call('POST', '/books', 'manager', { title: 'E2E x', unknownField: 1 })).status).toBe(400);

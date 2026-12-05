@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Plus, RefreshCw, UsersRound, X } from "lucide-react";
 import {
   createGroup,
   getGroup,
-  getGroups,
+  getGroupsPage,
   removeGroupMember,
   updateGroup,
   type Group,
   type GroupDetail,
 } from "../services/api";
 import { getRooms, getSettings, type Room } from "../services/academicApi";
+import { FilterSelect, Pagination, SearchBox } from "./listControls";
+import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { money } from "./ui";
 
@@ -22,54 +24,49 @@ const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
 
 export default function GroupsPage() {
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [creating, setCreating] = useState(false);
   const [openGroup, setOpenGroup] = useState<GroupDetail | null>(null);
+  const [query, setQuery] = useState("");
+  const [subject, setSubject] = useState("");
+  const [level, setLevel] = useState("");
+  const [active, setActive] = useState("");
+  const search = useDebounced(query.trim());
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setGroups(await getGroups());
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Guruhlarni yuklab bo‘lmadi.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const list = usePagedList<Group>(
+    (page, pageSize) => getGroupsPage({ page, pageSize, q: search, subject, level, active }),
+    [search, subject, level, active],
+  );
+  const { items: groups, loading, total, reload: load } = list;
+  const error = actionError || list.error;
+  const hasFilters = Boolean(search || subject || level || active);
 
   async function open(id: number) {
-    setError("");
+    setActionError("");
     try {
       setOpenGroup(await getGroup(id));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Guruhni ochib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Guruhni ochib bo‘lmadi.");
     }
   }
 
   async function toggleActive(group: Group) {
-    setError("");
+    setActionError("");
     try {
       await updateGroup(group.id, { isActive: !group.isActive });
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Guruhni yangilab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Guruhni yangilab bo‘lmadi.");
     }
   }
 
   async function removeMember(groupId: number, studentId: string) {
-    setError("");
+    setActionError("");
     try {
       setOpenGroup(await removeGroupMember(groupId, studentId));
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "O‘quvchini guruhdan chiqarib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "O‘quvchini guruhdan chiqarib bo‘lmadi.");
     }
   }
 
@@ -93,14 +90,21 @@ export default function GroupsPage() {
 
       <ErrorNote message={error} />
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidirish" />
+        <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECTS.map((value) => ({ value, label: value }))} />
+        <FilterSelect label="Daraja" value={level} onChange={setLevel} options={[1, 2, 3].map((value) => ({ value: String(value), label: `${value}-daraja` }))} />
+        <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Yopilgan" }]} />
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {loading ? (
+        {loading && groups.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : groups.length === 0 ? (
           <div className="p-10 text-center">
             <UsersRound className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">Guruhlar hozircha yo‘q</h3>
-            <p className="mt-2 text-sm text-gray-500">Fan va daraja bo‘yicha birinchi guruhni oching.</p>
+            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Hech narsa topilmadi" : "Guruhlar hozircha yo‘q"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni o‘zgartirib ko‘ring." : "Fan va daraja bo‘yicha birinchi guruhni oching."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -136,6 +140,7 @@ export default function GroupsPage() {
             </table>
           </div>
         )}
+        <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
       {creating && (

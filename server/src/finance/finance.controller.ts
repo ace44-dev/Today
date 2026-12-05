@@ -16,6 +16,7 @@ import {
   type AuthenticatedRequest,
 } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
+import { parsePage } from '../common/pagination.js';
 import { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
 import { FinanceService } from './finance.service.js';
 
@@ -28,8 +29,22 @@ export class FinanceController {
 
   @Get('payments')
   @Roles('admin', 'manager')
-  listPayments(@Query('from') from?: string, @Query('to') to?: string) {
-    return this.financeService.listPayments(from, to);
+  listPayments(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('q') q?: string,
+    @Query('method') method?: string,
+    @Query('groupId') groupId?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    const group = Math.floor(Number(groupId));
+    return this.financeService.listPayments(from, to, {
+      q,
+      method,
+      groupId: group >= 1 ? group : undefined,
+      paging: parsePage(page, pageSize),
+    });
   }
 
   @Post('payments')
@@ -46,8 +61,15 @@ export class FinanceController {
 
   @Get('expenses')
   @Roles('admin')
-  listExpenses(@Query('from') from?: string, @Query('to') to?: string) {
-    return this.financeService.listExpenses(from, to);
+  listExpenses(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('q') q?: string,
+    @Query('category') category?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.financeService.listExpenses(from, to, { q, category, paging: parsePage(page, pageSize) });
   }
 
   @Post('expenses')
@@ -64,9 +86,17 @@ export class FinanceController {
 
   @Get('debts')
   @Roles('admin', 'manager')
-  debts(@Query('groupId') groupId?: string) {
+  debts(
+    @Query('groupId') groupId?: string,
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
     const parsed = Math.floor(Number(groupId));
-    return this.financeService.debts(parsed >= 1 ? parsed : undefined);
+    return this.financeService.debts(parsed >= 1 ? parsed : undefined, {
+      q,
+      paging: parsePage(page, pageSize),
+    });
   }
 
   @Get('summary')

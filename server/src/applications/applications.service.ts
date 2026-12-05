@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { CreateApplicationDto } from './dto/create-application.dto.js';
 
@@ -11,16 +12,27 @@ import { CreateApplicationDto } from './dto/create-application.dto.js';
 export class ApplicationsService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async findAll() {
-    return this.dataSource.query(
-      `SELECT a.id, a.full_name AS "fullName", a.phone, a.type, a.status,
+  async findAll(filters: { q?: string; status?: string; type?: string; paging?: PageParams | null } = {}) {
+    const where = new WhereBuilder()
+      .add((p) => `a.status = ${p}`, filters.status)
+      .add((p) => `a.type = ${p}`, filters.type)
+      .add(
+        (p) => `(lower(a.full_name) LIKE ${p} OR a.phone LIKE ${p} OR lower(c.title) LIKE ${p})`,
+        likeTerm(filters.q),
+      );
+    return queryPaged(this.dataSource, {
+      select: `SELECT a.id, a.full_name AS "fullName", a.phone, a.type, a.status,
               a.message, a.created_at AS "createdAt", c.id AS "courseId",
               c.title AS "courseTitle"
        FROM applications a
-       INNER JOIN courses c ON c.id = a.course_id
-       ORDER BY a.created_at DESC, a.id DESC
-       LIMIT 1000`,
-    );
+       INNER JOIN courses c ON c.id = a.course_id`,
+      countFrom: `SELECT COUNT(*)::int AS n FROM applications a
+       INNER JOIN courses c ON c.id = a.course_id`,
+      where,
+      orderBy: 'a.created_at DESC, a.id DESC',
+      paging: filters.paging ?? null,
+      legacyLimit: 1000,
+    });
   }
 
   async getStats() {

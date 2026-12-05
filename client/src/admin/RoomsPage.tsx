@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { DoorOpen, Pencil, Plus, RefreshCw } from "lucide-react";
 import { createRoom, getRooms, updateRoom, type Room } from "../services/academicApi";
+import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
 
@@ -9,6 +10,23 @@ export default function RoomsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Room | "new" | null>(null);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+
+  // Xonalar soni oz, shuning uchun qidiruv va sahifalash brauzerda bajariladi.
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return rooms.filter(
+      (room) =>
+        (!status || room.isActive === (status === "true")) &&
+        (!term || room.name.toLowerCase().includes(term) || (room.note ?? "").toLowerCase().includes(term)),
+    );
+  }, [rooms, query, status]);
+  const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, lastPage);
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,11 +70,16 @@ export default function RoomsPage() {
 
       <ErrorNote message={error} />
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchBox value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Sinf nomi yoki izoh" label="Sinflarni qidirish" />
+        <FilterSelect label="Holati" value={status} onChange={(value) => { setStatus(value); setPage(1); }} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Yopiq" }]} />
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {loading ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
-        ) : rooms.length === 0 ? (
-          <EmptyState icon={<DoorOpen size={34} />} title="Sinflar hozircha yo‘q" text="Birinchi o‘quv xonasini qo‘shing." />
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={<DoorOpen size={34} />} title={rooms.length === 0 ? "Sinflar hozircha yo‘q" : "Hech narsa topilmadi"} text={rooms.length === 0 ? "Birinchi o‘quv xonasini qo‘shing." : "Filtr yoki qidiruvni o‘zgartirib ko‘ring."} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
@@ -64,7 +87,7 @@ export default function RoomsPage() {
                 <tr><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">Sig‘im</th><th className="px-5 py-4">Faol guruhlar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {rooms.map((room) => (
+                {visible.map((room) => (
                   <tr key={room.id} className={room.isActive ? "" : "opacity-60"}>
                     <td className="px-5 py-4"><strong className="text-gray-900">{room.name}</strong>{room.note && <span className="block text-xs text-gray-500">{room.note}</span>}</td>
                     <td className="px-5 py-4 text-gray-700">{room.capacity} o‘rin</td>
@@ -82,6 +105,7 @@ export default function RoomsPage() {
             </table>
           </div>
         )}
+        <Pagination page={currentPage} pageSize={pageSize} total={filtered.length} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
       </div>
 
       {editing && <RoomDialog room={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}

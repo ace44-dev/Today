@@ -6,10 +6,12 @@ import {
   deleteExpense,
   deletePayment,
   getDebts,
-  getExpenses,
+  getDebtsPage,
+  getExpensesPage,
   getFinanceSummary,
-  getPayments,
+  getPaymentsPage,
   sendDebtReminders,
+  type DebtItem,
   type DebtReport,
   type Expense,
   type FinanceSummary,
@@ -17,9 +19,11 @@ import {
   type PaymentMethod,
   type ReminderReport,
 } from "../services/academicApi";
-import { getStudents, type Student } from "../services/api";
+import { getGroups, getStudents, type Group, type Student } from "../services/api";
 import { getUserRole } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
+import { FilterSelect, Pagination, SearchBox } from "./listControls";
+import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 
@@ -32,68 +36,103 @@ export default function FinancePage() {
   const [tab, setTab] = useState<Tab>("payments");
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
-  const [debts, setDebts] = useState<DebtReport | null>(null);
+  const [paymentQuery, setPaymentQuery] = useState("");
+  const [method, setMethod] = useState("");
+  const [expenseQuery, setExpenseQuery] = useState("");
   const [debtQuery, setDebtQuery] = useState("");
+  const [debtGroup, setDebtGroup] = useState("");
+  const [groups, setGroups] = useState<Group[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reminding, setReminding] = useState(false);
   const [reminderReport, setReminderReport] = useState<ReminderReport | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [adding, setAdding] = useState<"payment" | "expense" | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const paymentSearch = useDebounced(paymentQuery.trim());
+  const expenseSearch = useDebounced(expenseQuery.trim());
+  const debtSearch = useDebounced(debtQuery.trim());
+
+  const paymentsList = usePagedList<Payment, { totalAmount: number }>(
+    (page, pageSize) => getPaymentsPage({ from, to, page, pageSize, q: paymentSearch, method }),
+    [from, to, paymentSearch, method],
+    20,
+    tab === "payments",
+  );
+  const expensesList = usePagedList<Expense, { totalAmount: number }>(
+    (page, pageSize) => getExpensesPage({ from, to, page, pageSize, q: expenseSearch }),
+    [from, to, expenseSearch],
+    20,
+    tab === "expenses",
+  );
+  const debtsList = usePagedList<DebtItem, { totals: DebtReport["totals"] }>(
+    (page, pageSize) => getDebtsPage({ page, pageSize, q: debtSearch, groupId: debtGroup }),
+    [debtSearch, debtGroup],
+    20,
+    tab === "debts",
+  );
+  const activeList = tab === "payments" ? paymentsList : tab === "expenses" ? expensesList : tab === "debts" ? debtsList : null;
+  const error = actionError || activeList?.error || "";
+  const debts = debtsList.data;
+
+  const loadSummary = useCallback(async () => {
+    setSummaryLoading(true);
+    setActionError("");
     try {
-      if (tab === "payments") setPayments(await getPayments(from, to));
-      else if (tab === "debts") setDebts(await getDebts());
-      else if (tab === "expenses") setExpenses(await getExpenses(from, to));
-      else setSummary(await getFinanceSummary(12));
+      setSummary(await getFinanceSummary(12));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bo‘lmadi.");
     } finally {
-      setLoading(false);
+      setSummaryLoading(false);
     }
-  }, [tab, from, to]);
+  }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (tab === "summary") void loadSummary();
+  }, [tab, loadSummary]);
+
+  useEffect(() => {
+    if (tab !== "debts" || groups.length > 0) return;
+    void getGroups().then(setGroups).catch(() => undefined);
+  }, [tab, groups.length]);
+
+  const load = useCallback(async () => {
+    if (tab === "summary") await loadSummary();
+    else activeList?.reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, loadSummary, paymentsList.reload, expensesList.reload, debtsList.reload]);
 
   async function remove(kind: "payment" | "expense", id: number) {
     if (!window.confirm("Yozuvni o‘chirishni tasdiqlaysizmi?")) return;
-    setError("");
+    setActionError("");
     try {
       if (kind === "payment") await deletePayment(id);
       else await deleteExpense(id);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
     }
   }
+
+  const busy = activeList ? activeList.loading && activeList.items.length === 0 : summaryLoading;
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "payments", label: "Tushumlar" },
     { value: "debts", label: "Qarzdorlar" },
     ...(isAdmin ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
   ];
-  const visibleDebts = (debts?.items ?? []).filter((item) => {
-    const query = debtQuery.trim().toLowerCase();
-    return !query || `${item.fullName} ${item.groups} ${item.phone} ${item.parentPhone}`.toLowerCase().includes(query);
-  });
+  const visibleDebts = debtsList.items;
 
   async function remind(ids?: string[]) {
     setReminding(true);
-    setError("");
+    setActionError("");
     try {
       setReminderReport(await sendDebtReminders(ids));
       setSelected(new Set());
-      setDebts(await getDebts());
+      debtsList.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Eslatma yuborib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Eslatma yuborib bo‘lmadi.");
     } finally {
       setReminding(false);
     }
@@ -108,16 +147,24 @@ export default function FinancePage() {
     });
   }
 
-  function exportDebts() {
-    if (!debts) return;
-    downloadCsv(
-      `qarzdorlar-${todayIso()}.csv`,
-      ["O‘quvchi", "Telefon", "Ota-ona telefoni", "Guruh", "Kutilgan", "To‘langan", "Qarz", "Necha oy", "Oxirgi to‘lov"],
-      debts.items.map((item) => [item.fullName, item.phone, item.parentPhone, item.groups, item.expected, item.paid, item.debt, item.monthsBehind, item.lastPaymentAt ?? ""]),
-    );
+  async function exportDebts() {
+    setActionError("");
+    try {
+      // CSV — joriy sahifa emas, filtrga mos barcha qarzdorlar
+      const term = debtSearch.toLowerCase();
+      const report = await getDebts(debtGroup ? Number(debtGroup) : undefined);
+      const rows = report.items.filter(
+        (item) => !term || `${item.fullName} ${item.groups} ${item.phone} ${item.parentPhone}`.toLowerCase().includes(term),
+      );
+      downloadCsv(
+        `qarzdorlar-${todayIso()}.csv`,
+        ["O‘quvchi", "Telefon", "Ota-ona telefoni", "Guruh", "Kutilgan", "To‘langan", "Qarz", "Necha oy", "Oxirgi to‘lov"],
+        rows.map((item) => [item.fullName, item.phone, item.parentPhone, item.groups, item.expected, item.paid, item.debt, item.monthsBehind, item.lastPaymentAt ?? ""]),
+      );
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "CSV tayyorlab bo‘lmadi.");
+    }
   }
-
-  const total = (rows: { amount: number }[]) => rows.reduce((sum, row) => sum + row.amount, 0);
 
   return (
     <div className="admin-page">
@@ -129,7 +176,7 @@ export default function FinancePage() {
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className={secondaryButton}><RefreshCw size={16} /> Yangilash</button>
-          {tab === "debts" && <button type="button" onClick={exportDebts} disabled={!debts || debts.items.length === 0} className={secondaryButton}><Download size={16} /> CSV</button>}
+          {tab === "debts" && <button type="button" onClick={() => void exportDebts()} disabled={debtsList.total === 0} className={secondaryButton}><Download size={16} /> CSV</button>}
           {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> To‘lov qabul qilish</button>}
           {tab === "expenses" && <button type="button" onClick={() => setAdding("expense")} className={primaryButton}><Plus size={16} /> Xarajat</button>}
         </div>
@@ -143,20 +190,29 @@ export default function FinancePage() {
             <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === item.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}>{item.label}</button>
           ))}
         </div>
-        {(tab === "payments" || tab === "expenses") && (
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <input aria-label="Boshlanish sanasi" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
+        {tab !== "summary" && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+            {tab === "payments" && <SearchBox value={paymentQuery} onChange={setPaymentQuery} placeholder="O‘quvchi yoki izoh" label="To‘lovlarni qidirish" className="w-56" />}
+            {tab === "payments" && (
+              <FilterSelect label="Usul" value={method} onChange={setMethod} options={Object.entries(METHOD_LABEL).map(([value, label]) => ({ value, label }))} />
+            )}
+            {tab === "expenses" && <SearchBox value={expenseQuery} onChange={setExpenseQuery} placeholder="Tur yoki izoh" label="Xarajatlarni qidirish" className="w-56" />}
+            {tab === "debts" && <SearchBox value={debtQuery} onChange={setDebtQuery} placeholder="Ism, guruh yoki telefon" label="Qarzdorni qidirish" className="w-60" />}
+            {tab === "debts" && (
+              <FilterSelect label="Guruh" value={debtGroup} onChange={setDebtGroup} options={groups.map((group) => ({ value: String(group.id), label: group.name }))} />
+            )}
+            {tab !== "debts" && <><input aria-label="Boshlanish sanasi" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
             <span>—</span>
-            <input aria-label="Tugash sanasi" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
+            <input aria-label="Tugash sanasi" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" /></>}
           </div>
         )}
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {loading ? (
+        {busy ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : tab === "payments" ? (
-          payments.length === 0 ? (
+          paymentsList.total === 0 ? (
             <EmptyState icon={<Wallet size={34} />} title="To‘lovlar yo‘q" text="Tanlangan davrda to‘lov qabul qilinmagan." />
           ) : (
             <div className="overflow-x-auto">
@@ -165,7 +221,7 @@ export default function FinancePage() {
                   <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Usul</th><th className="px-5 py-4 text-right">Summa</th>{isAdmin && <th className="px-5 py-4" />}</tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {payments.map((p) => (
+                  {paymentsList.items.map((p) => (
                     <tr key={p.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(p.paidAt)}</td>
                       <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}</td>
@@ -176,19 +232,19 @@ export default function FinancePage() {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="bg-gray-50 font-bold text-gray-900"><td className="px-5 py-3" colSpan={4}>Jami ({payments.length} ta)</td><td className="whitespace-nowrap px-5 py-3 text-right">{money(total(payments))}</td>{isAdmin && <td />}</tr></tfoot>
+                <tfoot><tr className="bg-gray-50 font-bold text-gray-900"><td className="px-5 py-3" colSpan={4}>Jami ({paymentsList.total} ta)</td><td className="whitespace-nowrap px-5 py-3 text-right">{money(paymentsList.data?.totalAmount ?? 0)}</td>{isAdmin && <td />}</tr></tfoot>
               </table>
+              <Pagination page={paymentsList.page} pageSize={paymentsList.pageSize} total={paymentsList.total} onPage={paymentsList.setPage} onPageSize={paymentsList.setPageSize} disabled={paymentsList.loading} />
             </div>
           )
         ) : tab === "debts" ? (
-          !debts || debts.items.length === 0 ? (
+          !debts || debtsList.total === 0 ? (
             <EmptyState icon={<Wallet size={34} />} title="Qarzdorlar yo‘q" text="Faol guruhlardagi barcha o‘quvchilar to‘lovi joyida (yoki guruhlarga oylik narx belgilanmagan)." />
           ) : (
             <div className="overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
                 <p className="text-sm text-gray-600"><strong className="text-red-600">{money(debts.totals.debt)}</strong> umumiy qarz · {debts.totals.students} ta o‘quvchi</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <input type="search" aria-label="Qarzdorni qidirish" placeholder="Ism, guruh yoki telefon" value={debtQuery} onChange={(e) => setDebtQuery(e.target.value)} className="w-56 rounded-xl border border-gray-200 px-3 py-2 text-sm" />
                   <button type="button" disabled={reminding} onClick={() => void remind(selected.size > 0 ? [...selected] : undefined)} className={primaryButton}>
                     <Send size={16} /> {reminding ? "Yuborilmoqda…" : selected.size > 0 ? `Eslatma yuborish (${selected.size})` : "Hammasiga eslatma"}
                   </button>
@@ -223,11 +279,12 @@ export default function FinancePage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination page={debtsList.page} pageSize={debtsList.pageSize} total={debtsList.total} onPage={debtsList.setPage} onPageSize={debtsList.setPageSize} disabled={debtsList.loading} />
               <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kutilgan = guruhning oylik narxi × guruhga qo‘shilgan oydan hozirgi oygacha oylar soni (joriy oy ham kiradi). Narx belgilanmagan guruhlar hisobga olinmaydi.</p>
             </div>
           )
         ) : tab === "expenses" ? (
-          expenses.length === 0 ? (
+          expensesList.total === 0 ? (
             <EmptyState icon={<Wallet size={34} />} title="Xarajatlar yo‘q" text="Tanlangan davrda xarajat kiritilmagan." />
           ) : (
             <div className="overflow-x-auto">
@@ -236,7 +293,7 @@ export default function FinancePage() {
                   <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">Turi</th><th className="px-5 py-4">Izoh</th><th className="px-5 py-4 text-right">Summa</th><th className="px-5 py-4" /></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {expenses.map((e) => (
+                  {expensesList.items.map((e) => (
                     <tr key={e.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(e.spentAt)}</td>
                       <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
@@ -246,8 +303,9 @@ export default function FinancePage() {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="bg-gray-50 font-bold text-gray-900"><td className="px-5 py-3" colSpan={3}>Jami ({expenses.length} ta)</td><td className="whitespace-nowrap px-5 py-3 text-right">{money(total(expenses))}</td><td /></tr></tfoot>
+                <tfoot><tr className="bg-gray-50 font-bold text-gray-900"><td className="px-5 py-3" colSpan={3}>Jami ({expensesList.total} ta)</td><td className="whitespace-nowrap px-5 py-3 text-right">{money(expensesList.data?.totalAmount ?? 0)}</td><td /></tr></tfoot>
               </table>
+              <Pagination page={expensesList.page} pageSize={expensesList.pageSize} total={expensesList.total} onPage={expensesList.setPage} onPageSize={expensesList.setPageSize} disabled={expensesList.loading} />
             </div>
           )
         ) : summary ? (
