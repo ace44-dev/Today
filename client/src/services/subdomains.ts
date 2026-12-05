@@ -1,6 +1,6 @@
-export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher' | 'examiner';
+export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch';
 
-const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher|examiner)\./i;
+const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher|examiner|warehouse|branch)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
   /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|questions|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance)(?:\/|$)/;
@@ -66,6 +66,19 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
     return appendQueryAndHash(pathname, route);
   }
 
+  if (module === 'warehouse' || module === 'branch') {
+    const prefix = `/${module}`;
+    const known = module === 'warehouse'
+      ? /^\/(?:requests|stock|print-orders|payments)(?:\/|$)/
+      : /^\/(?:requests|stock|payments)(?:\/|$)/;
+    const pathname = path === prefix || path.startsWith(`${prefix}/`)
+      ? path.slice(prefix.length) || '/'
+      : path === '/' || known.test(path)
+        ? path
+        : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
   if (module === 'examiner') {
     const pathname = path === '/examiner' || path.startsWith('/examiner/')
       ? path.slice('/examiner'.length) || '/'
@@ -97,7 +110,11 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
         ? import.meta.env.VITE_TEACHER_URL
         : module === 'publisher'
           ? import.meta.env.VITE_PUBLISHER_URL
-          : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
+          : module === 'warehouse'
+            ? (import.meta.env as Record<string, string | undefined>).VITE_WAREHOUSE_URL
+            : module === 'branch'
+              ? (import.meta.env as Record<string, string | undefined>).VITE_BRANCH_URL
+              : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
 
   if (configuredUrl) {
     return applyRoute(new URL(configuredUrl), path).toString();

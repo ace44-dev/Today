@@ -39,11 +39,19 @@ export default function AdminLogin() {
         || Boolean(from && (from === '/examiner' || from.startsWith('/examiner/')));
       const target: ModuleSubdomain = account.user.role === 'teacher'
         ? 'teacher'
-        : account.user.role === 'examiner' || examinerRequested
-          ? 'examiner'
-          : publisherRequested ? 'publisher' : 'admin';
+        : account.user.role === 'warehouse'
+          ? 'warehouse'
+          : account.user.role === 'branch'
+            ? 'branch'
+            : account.user.role === 'tablet'
+              ? 'qabul'
+            : account.user.role === 'examiner' || examinerRequested
+              ? 'examiner'
+              : publisherRequested ? 'publisher' : 'admin';
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
-      const destination = from ?? (target === 'admin' ? homePathFor(account.user.role) : undefined);
+      const destination = target === 'warehouse' || target === 'branch' || target === 'qabul'
+        ? undefined
+        : from ?? (target === 'admin' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);
       if (!isModuleSubdomain(target)) {
         window.location.assign(moduleUrl(target, path));
@@ -75,7 +83,7 @@ export default function AdminLogin() {
               </span>
               <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#66834e]">Xush kelibsiz</p>
               <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.04em] text-[#14271b]">Hisobingizga kiring</h2>
-              <p className="mt-2 text-sm leading-6 text-[#778278]">Xodim, o‘qituvchi yoki nashriyot hisobingiz bilan kiring.</p>
+              <p className="mt-2 text-sm leading-6 text-[#778278]">Xodim, o‘qituvchi, ombor, filial yoki nashriyot hisobingiz bilan kiring.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">

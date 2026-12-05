@@ -1,6 +1,9 @@
 import { PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsOptional,
@@ -20,7 +23,7 @@ export class CreateExamQuestionDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(3)
+  @Max(4)
   level: number;
 
   @IsString()
@@ -28,10 +31,30 @@ export class CreateExamQuestionDto {
   @MaxLength(500)
   prompt: string;
 
+  /** To'g'ri javob. `options` berilmasa majburiy. */
+  @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(300)
-  answer: string;
+  answer?: string;
+
+  /** 4 ta javob varianti. Berilsa `correctIndex` majburiy. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(4)
+  @ArrayMaxSize(4)
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(300, { each: true })
+  options?: string[];
+
+  /** `options` ichida to'g'ri javobning indeksi (0–3). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(3)
+  correctIndex?: number;
 }
 
 export class UpdateExamQuestionDto extends PartialType(CreateExamQuestionDto) {

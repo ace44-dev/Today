@@ -160,7 +160,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
           </div>
           <div className="exam-run-quiz-progress"><span style={{ width: `${((session.questionIndex + 1) / test.questions.length) * 100}%` }} /></div>
           <div className="exam-run-levels">
-            {['Oson', 'O‘rta', 'Murakkab'].map((level, index) => (
+            {['Oson', 'O‘rta', 'Murakkab', 'Oliy'].map((level, index) => (
               <span key={level} className={Math.floor(session.questionIndex / 10) === index ? 'current' : Math.floor(session.questionIndex / 10) > index ? 'done' : ''}>{level}</span>
             ))}
           </div>

@@ -33,6 +33,10 @@ const ROLE_LABELS: Record<AppRole, string> = {
   examiner: "Examiner",
   teacher: "O‘qituvchi",
   publisher: "Nashriyot (tipografiya)",
+  author: "Savol tuzuvchi",
+  warehouse: "Ombor mudiri",
+  branch: "Filial",
+  tablet: "Imtihon plansheti",
 };
 
 interface NavItem {
@@ -59,7 +63,7 @@ const navigation: NavItem[] = [
   { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["admin"] },
   { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["admin"] },
   { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["admin"] },
-  { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["admin"] },
+  { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["admin", "author"] },
   { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["admin"] },
   { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["admin", "manager"] },
   { section: "MOLIYA VA HISOBOT", label: "Hisobotlar", path: "/admin/reports", icon: BarChart3, roles: ["admin"] },

@@ -233,7 +233,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-semibold text-gray-700">Daraja
             <select value={level} onChange={(e) => setLevel(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
-              {[1, 2, 3].map((item) => <option key={item} value={item}>{item}-daraja</option>)}
+              {[1, 2, 3, 4].map((item) => <option key={item} value={item}>{item}-daraja</option>)}
             </select>
           </label>
           <label className="block text-sm font-semibold text-gray-700">Sig‘im

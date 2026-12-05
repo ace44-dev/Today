@@ -109,7 +109,7 @@ export class StudentIntake {
   @Column({ name: 'test_subject', type: 'text', nullable: true })
   testSubject: string | null;
 
-  /** Test ochilganda tuzilgan 30 savol (javoblar bilan) — tekshirish shundan. */
+  /** Test ochilganda tuzilgan 40 savol (javoblar bilan) — tekshirish shundan. */
   @Column({ name: 'test_questions', type: 'jsonb', nullable: true })
   testQuestions: StudentExamQuestion[] | null;
 

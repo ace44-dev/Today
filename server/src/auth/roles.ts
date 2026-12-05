@@ -1,7 +1,22 @@
 import { SetMetadata } from '@nestjs/common';
 
-/** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
-export const STAFF_ROLES = ['admin', 'manager', 'examiner', 'publisher', 'teacher'] as const;
+/**
+ * `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi).
+ * `warehouse` — ombor mudiri (filiallar so'rovini qabul qiladi, tipografiyaga buyurtma beradi).
+ * `branch` — filialdagi kitob buyurtmachisi (ombor mudiridan kitob so'raydi).
+ * `tablet` — imtihon plansheti akkaunti (faqat o'z planshet paneliga kiradi).
+ */
+export const STAFF_ROLES = [
+  'admin',
+  'manager',
+  'examiner',
+  'publisher',
+  'teacher',
+  'author',
+  'warehouse',
+  'branch',
+  'tablet',
+] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 /** Tizimga kira oladigan xodim rollari (email+parol orqali). */

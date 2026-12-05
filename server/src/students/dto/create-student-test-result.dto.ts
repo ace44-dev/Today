@@ -7,7 +7,7 @@ export class CreateStudentTestResultDto {
 
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(30)
+  @ArrayMaxSize(40)
   @IsInt({ each: true })
   @Min(-1, { each: true })
   @Max(3, { each: true })

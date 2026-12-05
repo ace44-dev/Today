@@ -3,17 +3,24 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 /** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
-export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher';
-export type AppRole = StaffRole | 'teacher';
+export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher' | 'author';
+/**
+ * `warehouse` — ombor mudiri, `branch` — filialdagi kitob buyurtmachisi.
+ * Ular admin paneliga kirmaydi: har biri o'z modulida ishlaydi.
+ */
+export type AppRole = StaffRole | 'teacher' | 'warehouse' | 'branch' | 'tablet';
 
-const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'publisher'];
-const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher'];
+/** Admin paneliga kira oladigan rollar. */
+const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'publisher', 'author'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'teacher', 'warehouse', 'branch', 'tablet'];
 
 export interface AdminUser {
   id: number;
   fullName: string;
   email: string;
   role: AppRole;
+  /** Filial xodimi uchun: u ishlaydigan filial nomi (server qaytarsa). */
+  branchName?: string | null;
 }
 
 interface LoginResponse {
@@ -127,6 +134,18 @@ export function isPublisherLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'publisher');
 }
 
+export function isWarehouseLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'warehouse');
+}
+
+export function isBranchLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'branch');
+}
+
+export function isTabletLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'tablet');
+}
+
 export function isExaminerLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'examiner');
 }
@@ -140,6 +159,10 @@ export function homePathFor(role: AppRole): string {
   if (role === 'manager') return '/admin/students';
   if (role === 'examiner') return '/admin/exam';
   if (role === 'publisher') return '/admin/book-orders';
+  if (role === 'author') return '/admin/questions';
   if (role === 'teacher') return '/';
+  if (role === 'warehouse') return '/warehouse';
+  if (role === 'branch') return '/branch';
+  if (role === 'tablet') return '/tablet';
   return '/admin';
 }

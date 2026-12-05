@@ -1,4 +1,5 @@
 import { adminApi, buildQuery, type Paged, type QueryValue } from "./adminApi";
+import { getAdminToken } from "./auth";
 
 // ---- Test savollari (Akademik) ----
 
@@ -8,18 +9,28 @@ export interface ExamQuestion {
   level: number;
   prompt: string;
   answer: string;
+  /** Saqlangan 4 ta javob varianti (bo'lmasa null — variantlar avtomatik). */
+  options: string[] | null;
+  correctIndex: number | null;
   isActive: boolean;
   createdAt: string;
 }
 
 export interface ExamSubject {
   subject: string;
-  /** Har daraja bo'yicha faol savollar soni. */
+  /** Har daraja bo'yicha faol savollar soni (4 ta element). */
   levels: number[];
   ready: boolean;
 }
 
-export type ExamQuestionInput = { subject: string; level: number; prompt: string; answer: string };
+export type ExamQuestionInput = {
+  subject: string;
+  level: number;
+  prompt: string;
+  answer?: string;
+  options?: string[];
+  correctIndex?: number;
+};
 
 export const getExamSubjects = () => adminApi<ExamSubject[]>("/exam/subjects");
 export const getExamQuestions = (subject?: string) =>
@@ -30,6 +41,32 @@ export const createExamQuestion = (input: ExamQuestionInput) =>
   adminApi<ExamQuestion>("/exam/questions", { method: "POST", body: JSON.stringify(input) });
 export const updateExamQuestion = (id: number, input: Partial<ExamQuestionInput> & { isActive?: boolean }) =>
   adminApi<ExamQuestion>(`/exam/questions/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export const deleteExamQuestion = (id: number) =>
+  adminApi<{ deleted: boolean }>(`/exam/questions/${id}`, { method: "DELETE" });
+
+export interface ExamImportResult {
+  created: number;
+  failed: number;
+  errors: string[];
+}
+
+/** Savollarni fayldan import (.json yoki .csv/.txt). */
+export async function importExamQuestions(file: File): Promise<ExamImportResult> {
+  const token = getAdminToken();
+  if (!token) throw new Error("Admin avtorizatsiyasi talab qilinadi.");
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`${(import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "")}/exam/questions/import`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error((Array.isArray(data.message) ? data.message.join(" ") : data.message) || "Import xatosi.");
+  }
+  return data as ExamImportResult;
+}
 
 // ---- Sinflar (xonalar) ----
 

@@ -1,14 +1,19 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
@@ -19,6 +24,8 @@ import {
 } from './dto/exam.dto.js';
 import { ExamService } from './exam.service.js';
 
+const QUESTION_MANAGERS = ['admin', 'author'] as const;
+
 @ApiTags('Exam')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -27,13 +34,13 @@ export class ExamController {
   constructor(private readonly examService: ExamService) {}
 
   @Get('subjects')
-  @Roles('admin', 'examiner')
+  @Roles('admin', 'examiner', ...QUESTION_MANAGERS)
   subjects() {
     return this.examService.subjects();
   }
 
   @Get('questions')
-  @Roles('admin')
+  @Roles(...QUESTION_MANAGERS)
   listQuestions(
     @Query('subject') subject?: string,
     @Query('level') level?: string,
@@ -45,7 +52,7 @@ export class ExamController {
     const parsed = level ? Number(level) : undefined;
     return this.examService.listQuestions(
       subject,
-      parsed && [1, 2, 3].includes(parsed) ? parsed : undefined,
+      parsed && [1, 2, 3, 4].includes(parsed) ? parsed : undefined,
       {
         q,
         active: active === 'true' ? true : active === 'false' ? false : undefined,
@@ -55,17 +62,32 @@ export class ExamController {
   }
 
   @Post('questions')
-  @Roles('admin')
+  @Roles(...QUESTION_MANAGERS)
   createQuestion(@Body() dto: CreateExamQuestionDto) {
     return this.examService.createQuestion(dto);
   }
 
   @Patch('questions/:id')
-  @Roles('admin')
+  @Roles(...QUESTION_MANAGERS)
   updateQuestion(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateExamQuestionDto,
   ) {
     return this.examService.updateQuestion(id, dto);
+  }
+
+  @Delete('questions/:id')
+  @Roles(...QUESTION_MANAGERS)
+  deleteQuestion(@Param('id', ParseIntPipe) id: number) {
+    return this.examService.deleteQuestion(id);
+  }
+
+  /** Fayldan savol import: .json yoki .csv/.txt (2 MB gacha). */
+  @Post('questions/import')
+  @Roles(...QUESTION_MANAGERS)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }))
+  importQuestions(@UploadedFile() file?: { originalname: string; buffer: Buffer }) {
+    if (!file?.buffer?.length) throw new BadRequestException('Fayl yuborilmadi.');
+    return this.examService.importQuestions(file.originalname, file.buffer);
   }
 }

@@ -27,7 +27,7 @@ export class CreateGroupDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(3)
+  @Max(4)
   level: number;
 
   @IsOptional()

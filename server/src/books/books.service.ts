@@ -38,6 +38,11 @@ export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   examiner: [],
   teacher: [],
   student: [],
+  author: [],
+  // Ombor va filial kitob oqimi alohida modulda (backend yozilgach) ruxsat oladi.
+  warehouse: [],
+  branch: [],
+  tablet: [],
 };
 
 const DEFAULT_BRANCH = 'Markaz';

@@ -47,6 +47,19 @@ import PublisherReports from './publisher/ReportsPage';
 import TelegramTeacherApp from './telegram/TelegramTeacherApp';
 import TelegramHub from './telegram/TelegramHub';
 import StudentApp from './student/StudentApp';
+import PortalShell from './bookflow/PortalShell';
+import BookflowProtectedRoute from './bookflow/BookflowProtectedRoute';
+import BranchDashboard from './bookflow/branch/BranchDashboard';
+import BranchRequests from './bookflow/branch/BranchRequests';
+import BranchStock from './bookflow/branch/BranchStock';
+import BranchPayments from './bookflow/branch/BranchPayments';
+import WarehouseDashboard from './bookflow/warehouse/WarehouseDashboard';
+import WarehouseRequests from './bookflow/warehouse/WarehouseRequests';
+import WarehouseStock from './bookflow/warehouse/WarehouseStock';
+import WarehousePrintOrders from './bookflow/warehouse/WarehousePrintOrders';
+import WarehousePayments from './bookflow/warehouse/WarehousePayments';
+import TabletPage, { TabletPicker } from './qabul/TabletPage';
+import TabletProtectedRoute from './qabul/TabletProtectedRoute';
 
 function SharedLoginEntry() {
   const location = useLocation();
@@ -62,12 +75,8 @@ function SharedLoginEntry() {
       ? `${from.pathname ?? '/'}${from.search ?? ''}${from.hash ?? ''}`
       : new URLSearchParams(location.search).get('returnTo');
     if (returnTo) target.searchParams.set('returnTo', returnTo);
-    if (window.location.hostname.toLowerCase().startsWith('publisher.')) {
-      target.searchParams.set('returnModule', 'publisher');
-    }
-    if (window.location.hostname.toLowerCase().startsWith('examiner.')) {
-      target.searchParams.set('returnModule', 'examiner');
-    }
+    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch)\./);
+    if (moduleHost) target.searchParams.set('returnModule', moduleHost[1]);
     window.location.replace(target.toString());
   }, [location, sharedHost]);
 
@@ -116,13 +125,16 @@ function panelRoutes(base: string) {
             <Route path="book-orders" element={<BookOrdersPage />} />
           </Route>
 
+          <Route element={<ProtectedRoute roles={['admin', 'author']} />}>
+            <Route path="questions" element={<QuestionsPage />} />
+          </Route>
+
           <Route element={<ProtectedRoute roles={['admin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="teachers" element={<TeachersPage />} />
-            <Route path="questions" element={<QuestionsPage />} />
             <Route path="reports" element={<ReportsPage />} />
           </Route>
 
@@ -138,7 +150,44 @@ function panelRoutes(base: string) {
   );
 }
 
-/** Eski `qabul.` (planshet) manzili: imtihon endi admin kabinetidagi "Imtihon" sahifasida. */
+/** Filial va ombor modullari: bir xil sahifalar subdomenda ildizdan, asosiy saytda `/branch`, `/warehouse` ostida. */
+function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
+  const path = (sub: string) => `${prefix}${sub}` || '/';
+  return (
+    <Route element={<BookflowProtectedRoute role={variant} />}>
+      <Route path={path('')} element={<PortalShell variant={variant} />}>
+        {variant === 'branch' ? (
+          <>
+            <Route index element={<BranchDashboard />} />
+            <Route path="requests" element={<BranchRequests />} />
+            <Route path="stock" element={<BranchStock />} />
+            <Route path="payments" element={<BranchPayments />} />
+          </>
+        ) : (
+          <>
+            <Route index element={<WarehouseDashboard />} />
+            <Route path="requests" element={<WarehouseRequests />} />
+            <Route path="stock" element={<WarehouseStock />} />
+            <Route path="print-orders" element={<WarehousePrintOrders />} />
+            <Route path="payments" element={<WarehousePayments />} />
+          </>
+        )}
+      </Route>
+    </Route>
+  );
+}
+
+/** Planshetning o'z paneli: `tablet` roli (yoki admin) bilan kiriladi. Kutish rejimida turadi, examiner boshlaganda test o'zi ochiladi. */
+function tabletRoutes(prefix: string) {
+  return (
+    <Route element={<TabletProtectedRoute />}>
+      <Route path={`${prefix}/tablet`} element={<TabletPicker />} />
+      <Route path={`${prefix}/tablet/:n`} element={<TabletPage />} />
+    </Route>
+  );
+}
+
+/** `qabul.` subdomeni planshet paneli (`/tablet/:n`); boshqa manzillar admin kabinetidagi "Imtihon" sahifasiga o'tadi. */
 function QabulToAdminRedirect() {
   useEffect(() => {
     const { protocol, hostname, port } = window.location;
@@ -154,6 +203,8 @@ export default function App() {
   const isTeacherSubdomain = hostname.startsWith('teacher.');
   const isPublisherSubdomain = hostname.startsWith('publisher.');
   const isExaminerSubdomain = hostname.startsWith('examiner.');
+  const isWarehouseSubdomain = hostname.startsWith('warehouse.');
+  const isBranchSubdomain = hostname.startsWith('branch.');
 
   return (
     <BrowserRouter>
@@ -175,6 +226,18 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
+        ) : isWarehouseSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            {bookflowRoutes('warehouse', '')}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isBranchSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            {bookflowRoutes('branch', '')}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
         ) : isExaminerSubdomain ? (
           <>
             <Route path="/login" element={<SharedLoginEntry />} />
@@ -187,6 +250,8 @@ export default function App() {
           <>
             {/* Eski planshet manzili: imtihon endi admin kabinetidagi "Imtihon" sahifasida */}
             <Route path="/login" element={<SharedLoginEntry />} />
+            {tabletRoutes('')}
+            <Route path="/" element={<Navigate to="/tablet" replace />} />
             <Route path="*" element={<QabulToAdminRedirect />} />
           </>
         ) : isTeacherSubdomain ? (
@@ -221,7 +286,10 @@ export default function App() {
             <Route path="/teacher/login" element={<LoginAliasRedirect />} />
             <Route path="/publisher/login" element={<LoginAliasRedirect />} />
             <Route path="/examiner/login" element={<LoginAliasRedirect />} />
+            <Route path="/warehouse/login" element={<LoginAliasRedirect />} />
+            <Route path="/branch/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
+            {tabletRoutes('')}
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="groups" replace />} />
@@ -238,6 +306,8 @@ export default function App() {
             <Route element={<ExaminerProtectedRoute />}>
               <Route path="/examiner" element={<ExaminerLayout />} />
             </Route>
+            {bookflowRoutes('warehouse', '/warehouse')}
+            {bookflowRoutes('branch', '/branch')}
             <Route element={<PublisherProtectedRoute />}>
               <Route path="/publisher" element={<PublisherShell />}>
                 <Route index element={<PublisherDashboard />} />

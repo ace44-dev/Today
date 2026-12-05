@@ -45,11 +45,12 @@ Panelga `/login` orqali kiriladi, menyu rolga qarab o'zgaradi. Xodimlarni admin 
 | `manager` | Qabul (o'quvchini ro'yxatdan o'tkazish, natijalarni ko'rish), guruhlar va sinflar, o'quvchi to'lovlarini qabul qilish, kitob buyurtmalari |
 | `examiner` | Imtihon: navbat, testni ochish, natijalar |
 | `publisher` | Nashriyot/tipografiya: kitob buyurtmalarini qabul qilish, narx kiritish, bosish/tayyor/yetkazish holatlari (admin paneldagi "Buyurtmalar"); kirgach shu bo'limga tushadi, nashriyot portali (`publisher.`) havola orqali ochiladi |
+| `warehouse` | Ombor mudiri (`warehouse.`): filiallar so'rovini qabul qiladi, omborda borini yuboradi, yetmaganini tipografiyaga buyurtma qiladi, filiallardan to'lovni "to'landi" qiladi. Batafsil: [docs/bookflow.md](docs/bookflow.md) |
+| `branch` | Filial kitob buyurtmachisi (`branch.`): ombor mudiridan kitob so'raydi, qabul qiladi, filialdagi qoldiq va to'lov muddatlarini ko'radi. Batafsil: [docs/bookflow.md](docs/bookflow.md) |
 | `teacher` | O'qituvchi paneli (`teacher.`): guruhlar, jurnal, dars rejasi. Admin "O'qituvchilar" bo'limidan yaratiladi |
 
 Oqim: menejer o'quvchini yozadi (`waiting`) → ma'lumotlari menejerda ham, «Imtihon» bo'limida ham ko'rinadi va **«Testni boshlash»** tugmasi chiqadi → examiner yoki menejer o'z kabinetida testni ochib beradi (`testing`), o'quvchi shu qurilmada javob beradi, javoblarni **server tekshiradi** va natija bilan darajani o'quvchi ma'lumotlariga qo'shadi (`tested`) → menejer darajaga mos guruhga biriktiradi (`grouped`). Bir nechta fani bor o'quvchi har fan uchun qayta navbatga qo'yiladi; barcha fanlar topshirilgach `tested` bo'ladi.
 Vazifalar va bildirishnomalar: admin (direktor) xodimga (menejer, examiner, nashriyot) bosqichlarga bo'lingan vazifa beradi (`POST /tasks`, `steps: [{title}]`, ixtiyoriy `dueDate`). Bosqichlar ketma-ket bajariladi (`PATCH /tasks/:id/steps/:stepId/complete`, faqat vazifa egasi). Vazifa berilganda xodimga, bosqich bajarilganda direktorga bildirishnoma yoziladi (`GET /my-notifications`, `PATCH /my-notifications/:id/read`, `POST /my-notifications/read-all`). Panelda: «Vazifalar» sahifasi va yuqoridagi qo'ng'iroq (30 soniyada yangilanadi); examiner va nashriyot kabinetlarida ham qo'ng'iroq bor. Jadvallar: `tasks`, `task_steps`, `user_notifications`.
-
 Ro'yxatlar (o'quvchilar, guruhlar, to'lovlar, xarajatlar, qarzdorlar, kitoblar, buyurtmalar, foydalanuvchilar, test savollari, arizalar): qidiruv, filtr va sahifalash **serverda** bajariladi. `?page=1&pageSize=20` (pageSize ≤ 100) berilsa javob `{ items, total, page, pageSize }` bo'ladi; `page` berilmasa eski massiv javobi saqlanadi (boshqa ekranlar buzilmaydi). Qidiruv `?q=`, filtrlar endpointga qarab (`status`, `grade`, `subject`, `method`, `groupId`, `level`, `active`, `payment`, `role` …). To'lovlar va xarajatlarda javobga `totalAmount`, qarzdorlarda `totals` qo'shiladi. Sinflar ro'yxati kichik bo'lgani uchun brauzerda sahifalanadi.
 Kitob bo'limi: admin/menejer katalogga kitob qo'shadi (narx, turkum bilan) va tipografiyaga buyurtma beradi (`new`, ixtiyoriy filial va mijoz bilan; katalog narxi buyurtmada qayd etiladi) → nashriyot qabul qiladi (`accepted`), narx kiritadi, `printing` → `ready` → `delivering` → `delivered`. Bekor qilish faqat `new`/`accepted` holatida, admin/menejer tomonidan. To'lovni admin/menejer kiritadi (to'lanmagan / qisman / to'langan). Har bir holat o'zgarishi tarixda saqlanadi.
 
@@ -61,8 +62,10 @@ Migratsiya: `npm run migration:run` (u avval `nest build` qiladi).
 
 Moliya → "Qarzdorlar": har bir faol guruhga oylik narx belgilanadi (Guruhlar sahifasida narx ustuniga bosing). Qarz = narx × guruhga qo'shilgan oydan hozirgi oygacha oylar soni − o'quvchining to'lovlari. Narxi 0 bo'lgan guruhlar hisoblanmaydi. Migratsiya: `npm run migration:run`.
 
-SMS eslatmalar: Qarzdorlar yorlig'ida tanlangan (yoki hammasiga) ota-onaga to'lov eslatmasi yuboriladi; bir o'quvchiga 3 kun ichida qayta yuborilmaydi, barcha urinishlar `notifications` jadvaliga yoziladi. Standart provayder `log` (haqiqatan jo'natmaydi). Eskiz uchun `SMS_PROVIDER=eskiz`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` (Eskiz integratsiyasi haqiqiy hisob bilan hali sinalmagan).
-
+SMS eslatmalar: Qarzdorlar yorlig'ida tanlangan (yoki hammasiga) ota-onaga to'lov eslatmasi yuboriladi; bir o'quvchiga 3 kun ichida qayta yuborilmaydi, barcha urinishlar `notifications` jadvaliga yoziladi. Standart provayder `log` (haqiqatan jo'natmaydi). Eskiz uchun `SMS_PROVIDER=eskiz`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` (Eskiz integratsiyasi haqiqiy hisob bilan hali sinalmagan).
+
+
+
 ## Testlar
 
 ```bash
