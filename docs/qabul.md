@@ -24,6 +24,7 @@ Mock rejimda examiner va planshet **bir brauzerda** (turli oyna) ishlaydi; haqiq
 
 | Nima | Taklif |
 |---|---|
+| Qulay dars vaqti | `students.preferred_times text[]` (menejer formasida belgilanadi: ertalab / tushdan keyin / kechqurun / dam olish kunlari). Hozir mockda (`schedule`). Guruhga biriktirishda menejerga ko'rsatilsin. |
 | CEFR da'vosi | `students.claimed_cefr` (`A1`..`C2`, null). `POST /students` va `GET /students/exam/queue` qaytarsin (`claimedCefr`). |
 | Planshetlar | jadval `exam_tablets(id 1..5, last_seen, student_id, mode, subject, phase, started_at)`. |
 | Heartbeat | `POST /exam/tablets/:id/ping` |

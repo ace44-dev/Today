@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpenCheck, CalendarDays, Check, ChevronRight, CircleUserRound, GraduationCap, LogOut, RotateCw, Save, ShieldCheck, Smartphone, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BookOpenCheck, CalendarCheck, CalendarDays, Check, ChevronRight, GraduationCap, LogOut, MessageSquare, RotateCw, Save, ShieldCheck, Smartphone, UserRound, Users } from 'lucide-react';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, loginAdmin, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
+import KpiPanel from '../results/KpiPanel';
+import { seedDemoData } from '../results/demoSeed';
+import TeacherEventsPage from '../teacher/TeacherEventsPage';
+import TeacherMessagesPage from '../teacher/TeacherMessagesPage';
+import '../teacher/teacher-results.css';
+import '../messages/messages.css';
 import './telegram-teacher.css';
 
-type View = 'login' | 'today' | 'groups' | 'plans' | 'journal' | 'profile';
-type TabView = 'today' | 'groups' | 'plans' | 'profile';
+type View = 'login' | 'today' | 'groups' | 'plans' | 'events' | 'messages' | 'journal' | 'profile';
+type TabView = 'today' | 'groups' | 'plans' | 'events' | 'messages' | 'profile';
 type JournalReturn = 'today' | 'groups' | 'plans';
 
 const apiDate = () => {
@@ -227,9 +233,15 @@ export default function TelegramTeacherApp() {
         </> : <div className="tg-empty-state"><span><CalendarDays size={22} /></span><strong>O‘quvchilar topilmadi</strong><p>Guruhga o‘quvchilar biriktirilgach, jurnal shu yerda ochiladi.</p></div>}
       </>}
 
+      {view === 'events' && <TeacherEventsPage />}
+      {view === 'messages' && <TeacherMessagesPage />}
+
       {view === 'profile' && <>
         <header className="tg-page-title"><div><p className="tg-kicker">SHAXSIY MA’LUMOT</p><h1>Profil</h1><p className="tg-subtitle">Telegram kabinetingiz.</p></div></header>
         <section className="tg-profile-card"><span className="tg-profile-avatar">{initials}</span><h2>{user?.fullName ?? 'O‘qituvchi'}</h2><p>O‘qituvchi</p><div className="tg-profile-divider" /><ProfileRow Icon={Smartphone} label="Email" value={user?.email ?? '—'} /><ProfileRow Icon={BookOpenCheck} label="Maktab" value="Roziy" /><ProfileRow Icon={Users} label="Filial" value="Asosiy filial" /></section>
+        <div className="tg-kpi-block"><KpiPanel embedded /></div>
+        {user && <button className="tg-demo" type="button" onClick={() => { seedDemoData(user.id, user.fullName); setNotice('Namunaviy ma’lumot qo‘shildi (mock).'); }}>Namunaviy ma’lumot qo‘shish (mock)</button>}
+        {notice && <p className="tg-notice" role="status"><Check size={17} />{notice}</p>}
         <button className="tg-logout" type="button" onClick={signOut}><LogOut size={18} /> Hisobdan chiqish</button>
       </>}
     </div>
@@ -237,7 +249,8 @@ export default function TelegramTeacherApp() {
       <button type="button" className={activeTab === 'today' ? 'active' : ''} onClick={() => goTab('today')}><CalendarDays size={19} /><span>Bugun</span></button>
       <button type="button" className={activeTab === 'groups' ? 'active' : ''} onClick={() => goTab('groups')}><Users size={19} /><span>Guruhlar</span></button>
       <button type="button" className={activeTab === 'plans' ? 'active' : ''} onClick={() => goTab('plans')}><BookOpenCheck size={19} /><span>Jurnal</span></button>
-      <button type="button" className={activeTab === 'profile' ? 'active' : ''} onClick={() => goTab('profile')}><CircleUserRound size={19} /><span>Profil</span></button>
+      <button type="button" className={activeTab === 'events' ? 'active' : ''} onClick={() => goTab('events')}><CalendarCheck size={19} /><span>Tadbirlar</span></button>
+      <button type="button" className={activeTab === 'messages' ? 'active' : ''} onClick={() => goTab('messages')}><MessageSquare size={19} /><span>Xabarlar</span></button>
     </nav>
   </main>;
 }

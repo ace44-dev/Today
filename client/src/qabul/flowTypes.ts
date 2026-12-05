@@ -5,6 +5,9 @@ export type CefrLevel = (typeof CEFR_LEVELS)[number]
 export const CEFR_SUBJECTS = ['Ingliz tili', 'IELTS']
 export const hasCefrSubject = (subjects: string[]) => subjects.some(subject => CEFR_SUBJECTS.includes(subject))
 
+/** O'quvchi uchun qulay dars vaqtlari (menejer formasida belgilanadi). */
+export const TIME_SLOTS = ['Ertalab (08:00–12:00)', 'Tushdan keyin (12:00–17:00)', 'Kechqurun (17:00–21:00)', 'Dam olish kunlari'] as const
+
 export const TABLET_COUNT = 5
 
 /** `placement` — darajani aniqlaydigan oddiy test (server), `cefr` — skill testlari (listening, reading). */
@@ -53,6 +56,8 @@ export type PsychSubmission = {
 export type QabulState = {
 	/** Menejer yozgan: o'quvchi o'zini shu CEFR darajasida deb aytdi. */
 	claims: Record<string, CefrLevel>
+	/** Menejer yozgan: o'quvchiga qulay dars vaqtlari. */
+	schedule: Record<string, string[]>
 	tablets: Tablet[]
 	outcomes: Record<string, CefrOutcome>
 	psych: Record<string, PsychSubmission>

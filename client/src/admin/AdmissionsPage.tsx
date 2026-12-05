@@ -4,8 +4,8 @@ import { parseStudentTranscript } from '../qabul/localParser'
 import { EMPTY_FORM, type StudentForm } from '../qabul/student'
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState } from 'react'
 import { submitStudentIntake } from '../services/api'
-import { CEFR_LEVELS, hasCefrSubject, type CefrLevel } from '../qabul/flowTypes'
-import { saveCefrClaim } from '../qabul/qabulStore'
+import { CEFR_LEVELS, TIME_SLOTS, hasCefrSubject, type CefrLevel } from '../qabul/flowTypes'
+import { saveCefrClaim, saveSchedulePreference } from '../qabul/qabulStore'
 import '../qabul/qabul.css'
 
 const SUBJECTS = [
@@ -53,6 +53,8 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 	const [form, setForm] = useState<StudentForm>(EMPTY_FORM)
 	/** Ixtiyoriy: o'quvchi o'zini shu CEFR darajasida deb aytsa, imtihon skill testlari bilan o'tadi. */
 	const [cefr, setCefr] = useState<CefrLevel | ''>('')
+	/** O'quvchiga qulay dars vaqtlari. */
+	const [slots, setSlots] = useState<string[]>([])
 	const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
 
 	const missingFields = getMissingFields(form)
@@ -138,6 +140,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 		try {
 			const saved = await submitStudentIntake(form)
 			if (cefr && hasCefrSubject(form.subjects)) saveCefrClaim(saved.id, cefr)
+			saveSchedulePreference(saved.id, slots)
 			setStage('saved')
 		} catch (cause) {
 			setError(cause instanceof Error && cause.message
@@ -151,6 +154,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 	function startOver() {
 		setForm(EMPTY_FORM)
 		setCefr('')
+		setSlots([])
 		setTranscript('')
 		setError('')
 		setStage('record')
@@ -213,6 +217,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 								<div className="form-grid"><Field label="Maktab yoki o‘qish joyi"><Input value={form.school} onChange={value => updateField('school', value)} placeholder="Masalan, 12-maktab" autoComplete="organization" /></Field><Field label="Ta’lim tili"><div className="choice-row" role="group">{["O'zbek", 'Rus'].map(language => <button aria-pressed={form.medium === language} className={`choice-option ${form.medium === language ? 'selected' : ''}`} key={language} type="button" onClick={() => updateField('medium', language)}>{language}</button>)}</div></Field></div>
 								<div className="form-grid mt-5"><Field label="Qiziqtirgan fanlar"><div className="subject-grid" role="group">{SUBJECTS.map(subject => <button aria-pressed={form.subjects.includes(subject)} type="button" key={subject} onClick={() => toggleSubject(subject)} className={`subject-option ${form.subjects.includes(subject) ? 'selected' : ''}`}><span>{subject}</span>{form.subjects.includes(subject) && <CheckIcon />}</button>)}</div></Field></div>
 								{hasCefrSubject(form.subjects) && <div className="form-grid mt-5"><Field label="CEFR darajasi (ixtiyoriy)"><div className="subject-grid" role="group" aria-label="CEFR darajasi">{CEFR_LEVELS.map(level => <button aria-pressed={cefr === level} type="button" key={level} onClick={() => setCefr(current => (current === level ? '' : level))} className={`subject-option ${cefr === level ? 'selected' : ''}`}><span>{level}</span>{cefr === level && <CheckIcon />}</button>)}</div></Field><small style={{ gridColumn: '1 / -1', opacity: 0.7 }}>O‘quvchi o‘zini shu darajada desa belgilang: imtihon listening va reading testlari bilan o‘tadi. Belgilanmasa oddiy daraja testi beriladi.</small></div>}
+								<div className="form-grid mt-5"><Field label="Qulay dars vaqti"><div className="subject-grid" role="group" aria-label="Qulay dars vaqti">{TIME_SLOTS.map(slot => <button aria-pressed={slots.includes(slot)} type="button" key={slot} onClick={() => setSlots(current => (current.includes(slot) ? current.filter(item => item !== slot) : [...current, slot]))} className={`subject-option ${slots.includes(slot) ? 'selected' : ''}`}><span>{slot}</span>{slots.includes(slot) && <CheckIcon />}</button>)}</div></Field></div>
 							</FormSection>
 							<div className="form-extra-section">
 								<h3 className="form-extra-heading">Ota-ona va qo‘shimcha ma’lumotlar</h3>

@@ -22,7 +22,7 @@ export const TABLET_ONLINE_MS = 15_000
 const emptyTablets = (): Tablet[] =>
 	Array.from({ length: TABLET_COUNT }, (_, index) => ({ id: index + 1, lastSeen: 0, assignment: null }))
 
-const initial = (): QabulState => ({ claims: {}, tablets: emptyTablets(), outcomes: {}, psych: {} })
+const initial = (): QabulState => ({ claims: {}, schedule: {}, tablets: emptyTablets(), outcomes: {}, psych: {} })
 
 let cachedRaw: string | null = null
 let cachedState: QabulState = initial()
@@ -42,6 +42,7 @@ function read(): QabulState {
 		const base = initial()
 		cachedState = {
 			claims: parsed.claims ?? base.claims,
+			schedule: parsed.schedule ?? base.schedule,
 			outcomes: parsed.outcomes ?? base.outcomes,
 			psych: parsed.psych ?? base.psych,
 			tablets: base.tablets.map(tablet => parsed.tablets?.find(saved => saved.id === tablet.id) ?? tablet),
@@ -91,6 +92,15 @@ export function saveCefrClaim(studentId: string, level: CefrLevel | '') {
 	if (level) claims[studentId] = level
 	else delete claims[studentId]
 	write({ ...state, claims })
+}
+
+/** Menejer: o'quvchiga qulay dars vaqtlari (bo'sh bo'lsa — o'chiriladi). */
+export function saveSchedulePreference(studentId: string, slots: string[]) {
+	const state = read()
+	const schedule = { ...state.schedule }
+	if (slots.length) schedule[studentId] = slots
+	else delete schedule[studentId]
+	write({ ...state, schedule })
 }
 
 /** Planshet sahifasi: "men tirikman". */

@@ -1,0 +1,26 @@
+/* Funksional minimal uslub — yakuniy dizayn oxirida qilinadi. */
+.msg-wrap { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 16px; min-height: 480px; }
+@media (max-width: 760px) { .msg-wrap { grid-template-columns: 1fr; } }
+.msg-list, .msg-thread { background: #fff; border: 1px solid #e2e0d8; border-radius: 12px; padding: 14px; }
+.msg-list-head { display: grid; gap: 10px; margin-bottom: 10px; }
+.msg-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.msg-tabs button { padding: 5px 10px; border: 1px solid #cfccc2; border-radius: 999px; background: #fff; cursor: pointer; font: inherit; font-size: .82rem; }
+.msg-tabs button.active { background: #2f6b57; color: #fff; border-color: #2f6b57; }
+.msg-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.msg-item { width: 100%; text-align: left; display: grid; gap: 2px; padding: 9px 10px; border: 1px solid #ece9df; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
+.msg-item.active { border-color: #2f6b57; background: #e8f4ee; }
+.msg-item-top { display: flex; justify-content: space-between; gap: 8px; }
+.msg-item small { color: #666; }
+.msg-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg-thread { display: grid; grid-template-rows: auto 1fr auto auto; gap: 10px; }
+.msg-thread > .results-empty { align-self: center; justify-self: center; }
+.msg-thread-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.msg-thread-head h2 { margin: 0; }
+.msg-thread-head small { color: #666; }
+.msg-bubbles { display: grid; gap: 8px; align-content: start; overflow-y: auto; max-height: 52vh; }
+.msg-bubble { max-width: 80%; padding: 8px 12px; border-radius: 12px; background: #f1efe8; display: grid; gap: 2px; justify-self: start; }
+.msg-bubble.own { background: #e8f4ee; justify-self: end; }
+.msg-bubble small { color: #777; font-size: .72rem; }
+.msg-bubble p { margin: 0; white-space: pre-wrap; }
+.msg-compose { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.msg-compose textarea { padding: 9px 10px; border: 1px solid #cfccc2; border-radius: 8px; font: inherit; }

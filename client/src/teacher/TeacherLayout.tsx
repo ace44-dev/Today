@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpenCheck, CalendarDays, ClipboardCheck, GraduationCap, ListChecks, LogOut, Menu, Users, X } from 'lucide-react';
+import { BookOpenCheck, CalendarDays, CalendarCheck, ClipboardCheck, GraduationCap, ListChecks, LogOut, Menu, MessageSquare, Upload, UserRound, Users, X } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
 import { teacherRoute } from './teacherRoutes';
@@ -13,6 +13,10 @@ const navigation = [
   { label: 'Jurnal', path: '/teacher/journal', Icon: ClipboardCheck },
   { label: 'O‘quvchilar', path: '/teacher/students', Icon: GraduationCap },
   { label: 'Vazifalar', path: '/teacher/tasks', Icon: ListChecks },
+  { label: 'Natijalar', path: '/teacher/results', Icon: Upload },
+  { label: 'Tadbirlar', path: '/teacher/events', Icon: CalendarCheck },
+  { label: 'Xabarlar', path: '/teacher/messages', Icon: MessageSquare },
+  { label: 'Profil', path: '/teacher/profile', Icon: UserRound },
 ];
 
 export default function TeacherLayout() {
