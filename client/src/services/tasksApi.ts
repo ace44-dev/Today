@@ -61,3 +61,19 @@ export const getMyNotifications = (limit = 30) =>
   adminApi<{ items: UserNotification[]; unread: number }>(`/my-notifications?limit=${limit}`);
 export const markNotificationRead = (id: number) => adminApi<{ ok: boolean }>(`/my-notifications/${id}/read`, { method: "PATCH" });
 export const markAllNotificationsRead = () => adminApi<{ ok: boolean }>("/my-notifications/read-all", { method: "POST" });
+
+export interface TaskCounts {
+  total: number;
+  completed: number;
+  inProgress: number;
+  pending: number;
+  overdue: number;
+  completionRate: number;
+}
+
+export interface TaskStats {
+  totals: TaskCounts;
+  byAssignee: Array<TaskCounts & { assigneeId: number; fullName: string; role: string; avgHours: number | null }>;
+}
+
+export const getTaskStats = () => adminApi<TaskStats>("/tasks/stats");

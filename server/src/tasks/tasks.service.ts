@@ -117,6 +117,50 @@ export class TasksService {
     return filters.status ? items.filter((task) => task.status === filters.status) : items;
   }
 
+  /** Direktor uchun hisobot: umumiy holat va xodimlar kesimida. */
+  async stats() {
+    const rows: Array<{
+      assigneeId: number; fullName: string; role: string;
+      total: number; completed: number; inProgress: number; pending: number; overdue: number;
+      avgHours: number | null;
+    }> = await this.dataSource.query(`
+      WITH t AS (
+        SELECT t.id, t.assignee_id, t.due_date,
+          COUNT(s.id)::int AS total_steps,
+          COUNT(s.completed_at)::int AS done_steps,
+          MAX(s.completed_at) AS finished_at, t.created_at
+        FROM tasks t LEFT JOIN task_steps s ON s.task_id = t.id
+        GROUP BY t.id
+      )
+      SELECT u.id AS "assigneeId", u.full_name AS "fullName", u.role,
+        COUNT(t.id)::int AS total,
+        COUNT(*) FILTER (WHERE t.total_steps > 0 AND t.done_steps = t.total_steps)::int AS completed,
+        COUNT(*) FILTER (WHERE t.done_steps > 0 AND t.done_steps < t.total_steps)::int AS "inProgress",
+        COUNT(*) FILTER (WHERE t.done_steps = 0)::int AS pending,
+        COUNT(*) FILTER (WHERE t.done_steps < t.total_steps AND t.due_date < CURRENT_DATE)::int AS overdue,
+        ROUND((AVG(EXTRACT(EPOCH FROM (t.finished_at - t.created_at)) / 3600)
+          FILTER (WHERE t.total_steps > 0 AND t.done_steps = t.total_steps))::numeric, 1)::float AS "avgHours"
+      FROM users u JOIN t ON t.assignee_id = u.id
+      GROUP BY u.id ORDER BY total DESC, u.full_name`);
+    const totals = rows.reduce(
+      (sum, row) => ({
+        total: sum.total + row.total,
+        completed: sum.completed + row.completed,
+        inProgress: sum.inProgress + row.inProgress,
+        pending: sum.pending + row.pending,
+        overdue: sum.overdue + row.overdue,
+      }),
+      { total: 0, completed: 0, inProgress: 0, pending: 0, overdue: 0 },
+    );
+    return {
+      totals: { ...totals, completionRate: totals.total ? Math.round((totals.completed / totals.total) * 100) : 0 },
+      byAssignee: rows.map((row) => ({
+        ...row,
+        completionRate: row.total ? Math.round((row.completed / row.total) * 100) : 0,
+      })),
+    };
+  }
+
   private async getRow(id: number): Promise<TaskRow> {
     const [row] = await this.dataSource.query(`${TASK_SELECT} WHERE t.id = $1`, [id]);
     if (!row) throw new NotFoundException('Vazifa topilmadi.');

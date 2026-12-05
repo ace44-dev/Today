@@ -31,6 +31,12 @@ export class TasksController {
     return this.tasksService.list(request.user!, { assigneeId: Number(assigneeId) || undefined, status });
   }
 
+  @Get('tasks/stats')
+  @Roles('admin')
+  stats() {
+    return this.tasksService.stats();
+  }
+
   @Get('tasks/assignees')
   @Roles('admin')
   assignees() {

@@ -315,6 +315,12 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     expect((await call('POST', '/my-notifications/read-all', 'manager')).status).toBe(201);
     expect((await call('GET', '/my-notifications', 'manager')).data.unread).toBe(0);
+    const stats = await call('GET', '/tasks/stats', 'admin');
+    expect(stats.status).toBe(200);
+    const mine = stats.data.byAssignee.find((r: { assigneeId: number }) => r.assigneeId === manager.id);
+    expect(mine).toMatchObject({ total: 1, completed: 1, completionRate: 100, overdue: 0 });
+    expect(stats.data.totals.completed).toBeGreaterThanOrEqual(1);
+    expect((await call('GET', '/tasks/stats', 'manager')).status).toBe(403);
     expect((await call('DELETE', `/tasks/${created.data.id}`, 'admin')).status).toBe(200);
   });
 

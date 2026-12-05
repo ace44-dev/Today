@@ -6,6 +6,8 @@ import {
   createTask,
   deleteTask,
   getTaskAssignees,
+  getTaskStats,
+  type TaskStats,
   getTasks,
   type Task,
   type TaskAssignee,
@@ -241,6 +243,78 @@ function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAs
   );
 }
 
+const formatHours = (hours: number | null) => {
+  if (hours === null) return "—";
+  return hours < 24 ? `${hours} soat` : `${Math.round((hours / 24) * 10) / 10} kun`;
+};
+
+/** Direktor uchun hisobot: umumiy raqamlar va xodimlar kesimida bajarilish. */
+function TaskReport({ stats }: { stats: TaskStats }) {
+  const { totals, byAssignee } = stats;
+  const cards: Array<[string, number | string, string]> = [
+    ["Jami vazifalar", totals.total, "text-gray-900"],
+    ["Bajarilgan", `${totals.completed} (${totals.completionRate}%)`, "text-green-700"],
+    ["Jarayonda", totals.inProgress, "text-amber-700"],
+    ["Boshlanmagan", totals.pending, "text-gray-700"],
+    ["Muddati o‘tgan", totals.overdue, totals.overdue ? "text-red-600" : "text-gray-700"],
+  ];
+  return (
+    <section aria-label="Vazifalar hisoboti" className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <h3 className="text-base font-bold text-gray-900">Hisobot</h3>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {cards.map(([label, value, color]) => (
+          <div key={label} className="rounded-xl bg-gray-50 p-3.5">
+            <p className="text-xs font-semibold text-gray-500">{label}</p>
+            <p className={`mt-1 text-xl font-bold ${color}`}>{value}</p>
+          </div>
+        ))}
+      </div>
+      {byAssignee.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="text-xs uppercase text-gray-500">
+              <tr>
+                <th className="py-2 pr-3">Xodim</th>
+                <th className="px-3 py-2">Jami</th>
+                <th className="px-3 py-2">Bajarilgan</th>
+                <th className="px-3 py-2">Jarayonda</th>
+                <th className="px-3 py-2">Boshlanmagan</th>
+                <th className="px-3 py-2">Muddati o‘tgan</th>
+                <th className="px-3 py-2">O‘rtacha muddat</th>
+                <th className="py-2 pl-3">Bajarilish</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {byAssignee.map((row) => (
+                <tr key={row.assigneeId}>
+                  <td className="py-2.5 pr-3">
+                    <strong className="block text-gray-900">{row.fullName}</strong>
+                    <span className="text-xs text-gray-500">{ROLE_LABELS[row.role] ?? row.role}</span>
+                  </td>
+                  <td className="px-3 py-2.5">{row.total}</td>
+                  <td className="px-3 py-2.5 text-green-700">{row.completed}</td>
+                  <td className="px-3 py-2.5 text-amber-700">{row.inProgress}</td>
+                  <td className="px-3 py-2.5">{row.pending}</td>
+                  <td className={`px-3 py-2.5 ${row.overdue ? "font-semibold text-red-600" : ""}`}>{row.overdue}</td>
+                  <td className="px-3 py-2.5">{formatHours(row.avgHours)}</td>
+                  <td className="py-2.5 pl-3">
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-100">
+                        <div className="h-full rounded-full bg-green-500" style={{ width: `${row.completionRate}%` }} />
+                      </div>
+                      <span className="text-xs font-semibold text-gray-600">{row.completionRate}%</span>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function TasksPage() {
   const isAdmin = getAdminUser()?.role === "admin";
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -250,18 +324,24 @@ export default function TasksPage() {
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
+  const [stats, setStats] = useState<TaskStats | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      setTasks(await getTasks({ status, assigneeId: assigneeId ? Number(assigneeId) : undefined }));
+      const [list, report] = await Promise.all([
+        getTasks({ status, assigneeId: assigneeId ? Number(assigneeId) : undefined }),
+        isAdmin ? getTaskStats() : Promise.resolve(null),
+      ]);
+      setTasks(list);
+      setStats(report);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Vazifalarni yuklab bo‘lmadi.");
     } finally {
       setLoading(false);
     }
-  }, [status, assigneeId]);
+  }, [status, assigneeId, isAdmin]);
 
   useEffect(() => {
     void load();
@@ -287,6 +367,8 @@ export default function TasksPage() {
           {isAdmin && <button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={17} /> Yangi vazifa</button>}
         </div>
       </div>
+
+      {stats && stats.totals.total > 0 && <TaskReport stats={stats} />}
 
       {error && <ErrorNote message={error} />}
       {loading && tasks.length === 0 ? (
