@@ -3,7 +3,7 @@ export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher' | 'exa
 const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher|examiner)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
-  /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|questions|finance|reports|users|settings|courses|applications|schedule|teachers)(?:\/|$)/;
+  /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|questions|finance|reports|users|settings|courses|applications|schedule|teachers|tasks)(?:\/|$)/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
 function isIpv4(hostname: string): boolean {

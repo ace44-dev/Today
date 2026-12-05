@@ -1,0 +1,248 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { DataSource } from 'typeorm';
+/** Vazifa oladigan rollar (o'qituvchi va o'quvchilar bu bo'limdan foydalanmaydi). */
+const ASSIGNEE_ROLES = ['admin', 'manager', 'examiner', 'publisher'];
+
+export class TaskStepDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  title: string;
+}
+
+export class CreateTaskDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  description?: string;
+
+  @Type(() => Number)
+  @IsInt()
+  assigneeId: number;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  dueDate?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => TaskStepDto)
+  steps: TaskStepDto[];
+}
+
+export type TaskStatus = 'pending' | 'in_progress' | 'completed';
+
+interface TaskRow {
+  id: number;
+  title: string;
+  description: string;
+  assigneeId: number;
+  assigneeName: string;
+  assigneeRole: string;
+  createdByName: string | null;
+  dueDate: string | null;
+  createdAt: string;
+  steps: Array<{ id: number; position: number; title: string; completedAt: string | null }>;
+}
+
+const TASK_SELECT = `
+  SELECT t.id, t.title, t.description,
+    t.assignee_id AS "assigneeId", a.full_name AS "assigneeName", a.role AS "assigneeRole",
+    c.full_name AS "createdByName", to_char(t.due_date, 'YYYY-MM-DD') AS "dueDate",
+    t.created_at AS "createdAt",
+    COALESCE((
+      SELECT json_agg(json_build_object('id', s.id, 'position', s.position, 'title', s.title,
+        'completedAt', s.completed_at) ORDER BY s.position)
+      FROM task_steps s WHERE s.task_id = t.id
+    ), '[]'::json) AS steps
+  FROM tasks t
+  JOIN users a ON a.id = t.assignee_id
+  LEFT JOIN users c ON c.id = t.created_by`;
+
+function present(row: TaskRow) {
+  const done = row.steps.filter((step) => step.completedAt).length;
+  const total = row.steps.length;
+  const status: TaskStatus = done === 0 ? 'pending' : done === total ? 'completed' : 'in_progress';
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    ...row,
+    status,
+    doneSteps: done,
+    totalSteps: total,
+    progress: total ? Math.round((done / total) * 100) : 0,
+    overdue: status !== 'completed' && row.dueDate !== null && row.dueDate < today,
+  };
+}
+
+@Injectable()
+export class TasksService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  /** Admin hammasini, boshqalar faqat o'ziga berilganlarni ko'radi. */
+  async list(user: { sub: number; role: string }, filters: { assigneeId?: number; status?: string } = {}) {
+    const params: unknown[] = [];
+    const where: string[] = [];
+    if (user.role !== 'admin') {
+      params.push(user.sub);
+      where.push(`t.assignee_id = $${params.length}`);
+    } else if (filters.assigneeId) {
+      params.push(filters.assigneeId);
+      where.push(`t.assignee_id = $${params.length}`);
+    }
+    const rows: TaskRow[] = await this.dataSource.query(
+      `${TASK_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY t.created_at DESC, t.id DESC LIMIT 500`,
+      params,
+    );
+    const items = rows.map(present);
+    return filters.status ? items.filter((task) => task.status === filters.status) : items;
+  }
+
+  private async getRow(id: number): Promise<TaskRow> {
+    const [row] = await this.dataSource.query(`${TASK_SELECT} WHERE t.id = $1`, [id]);
+    if (!row) throw new NotFoundException('Vazifa topilmadi.');
+    return row;
+  }
+
+  async get(id: number, user: { sub: number; role: string }) {
+    const row = await this.getRow(id);
+    if (user.role !== 'admin' && row.assigneeId !== user.sub) {
+      throw new ForbiddenException('Bu vazifa sizga berilmagan.');
+    }
+    return present(row);
+  }
+
+  /** Vazifa berish mumkin bo'lgan faol xodimlar. */
+  assignees() {
+    return this.dataSource.query(
+      `SELECT id, full_name AS "fullName", role FROM users
+       WHERE is_active = true AND role = ANY($1) ORDER BY role, full_name`,
+      [ASSIGNEE_ROLES],
+    );
+  }
+
+  async create(dto: CreateTaskDto, creatorId: number) {
+    const [assignee] = await this.dataSource.query(
+      `SELECT id FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
+      [dto.assigneeId, ASSIGNEE_ROLES],
+    );
+    if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
+    const titles = dto.steps.map((step) => step.title.trim()).filter(Boolean);
+    if (!titles.length) throw new BadRequestException('Kamida bitta bosqich kiriting.');
+
+    const taskId = await this.dataSource.transaction(async (manager) => {
+      const [task] = await manager.query(
+        `INSERT INTO tasks (title, description, assignee_id, created_by, due_date)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [dto.title.trim(), (dto.description ?? '').trim(), dto.assigneeId, creatorId, dto.dueDate ?? null],
+      );
+      for (const [index, title] of titles.entries()) {
+        await manager.query(`INSERT INTO task_steps (task_id, position, title) VALUES ($1, $2, $3)`, [
+          task.id,
+          index + 1,
+          title,
+        ]);
+      }
+      await manager.query(
+        `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_assigned', $2, $3, $4)`,
+        [
+          dto.assigneeId,
+          `Yangi vazifa: ${dto.title.trim()}`,
+          `${titles.length} ta bosqich${dto.dueDate ? `, muddat: ${dto.dueDate}` : ''}.`,
+          task.id,
+        ],
+      );
+      return task.id as number;
+    });
+    return present(await this.getRow(taskId));
+  }
+
+  /** Bosqichlar ketma-ket bajariladi: keyingisini faqat oldingisi bajarilgach belgilash mumkin. */
+  async completeStep(taskId: number, stepId: number, user: { sub: number; role: string }) {
+    const task = await this.getRow(taskId);
+    if (task.assigneeId !== user.sub) throw new ForbiddenException('Faqat vazifa egasi bosqichni belgilay oladi.');
+    const next = task.steps.find((step) => !step.completedAt);
+    if (!next) throw new BadRequestException('Vazifa allaqachon bajarilgan.');
+    if (next.id !== stepId) throw new BadRequestException('Bosqichlar ketma-ket bajariladi.');
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(`UPDATE task_steps SET completed_at = now(), completed_by = $2 WHERE id = $1`, [
+        stepId,
+        user.sub,
+      ]);
+      await manager.query(`UPDATE tasks SET updated_at = now() WHERE id = $1`, [taskId]);
+      const isLast = task.steps[task.steps.length - 1].id === stepId;
+      const [me] = await manager.query(`SELECT full_name FROM users WHERE id = $1`, [user.sub]);
+      const [creator] = await manager.query(`SELECT created_by FROM tasks WHERE id = $1`, [taskId]);
+      if (creator?.created_by && creator.created_by !== user.sub) {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, $2, $3, $4, $5)`,
+          [
+            creator.created_by,
+            isLast ? 'task_completed' : 'task_step_done',
+            isLast ? `Vazifa bajarildi: ${task.title}` : `Bosqich bajarildi: ${task.title}`,
+            `${me?.full_name ?? 'Xodim'}: «${next.title}» (${next.position}/${task.steps.length}).`,
+            taskId,
+          ],
+        );
+      }
+    });
+    return present(await this.getRow(taskId));
+  }
+
+  async remove(id: number) {
+    const result = await this.dataSource.query(`DELETE FROM tasks WHERE id = $1 RETURNING id`, [id]);
+    if (!result.length) throw new NotFoundException('Vazifa topilmadi.');
+    return { deleted: true };
+  }
+
+  // ---- Bildirishnomalar (foydalanuvchining o'zi uchun)
+
+  async notifications(userId: number, unreadOnly = false, limit = 50) {
+    const items = await this.dataSource.query(
+      `SELECT id, kind, title, body, task_id AS "taskId", read_at AS "readAt", created_at AS "createdAt"
+       FROM user_notifications WHERE user_id = $1 ${unreadOnly ? 'AND read_at IS NULL' : ''}
+       ORDER BY created_at DESC, id DESC LIMIT $2`,
+      [userId, Math.min(100, Math.max(1, limit))],
+    );
+    const [count] = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS n FROM user_notifications WHERE user_id = $1 AND read_at IS NULL`,
+      [userId],
+    );
+    return { items, unread: count.n as number };
+  }
+
+  async markRead(userId: number, id: number) {
+    await this.dataSource.query(
+      `UPDATE user_notifications SET read_at = now() WHERE id = $1 AND user_id = $2 AND read_at IS NULL`,
+      [id, userId],
+    );
+    return { ok: true };
+  }
+
+  async markAllRead(userId: number) {
+    await this.dataSource.query(`UPDATE user_notifications SET read_at = now() WHERE user_id = $1 AND read_at IS NULL`, [
+      userId,
+    ]);
+    return { ok: true };
+  }
+}

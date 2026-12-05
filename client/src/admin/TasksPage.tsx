@@ -1,0 +1,309 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Check, ClipboardCheck, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { getAdminUser } from "../services/auth";
+import {
+  completeTaskStep,
+  createTask,
+  deleteTask,
+  getTaskAssignees,
+  getTasks,
+  type Task,
+  type TaskAssignee,
+  type TaskStatus,
+} from "../services/tasksApi";
+import { FilterSelect } from "./listControls";
+import { ErrorNote } from "./studentUi";
+import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Administrator",
+  manager: "Menejer",
+  examiner: "Examiner",
+  publisher: "Nashriyot",
+};
+
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  pending: "Boshlanmagan",
+  in_progress: "Jarayonda",
+  completed: "Bajarilgan",
+};
+
+const STATUS_STYLES: Record<TaskStatus, string> = {
+  pending: "bg-gray-100 text-gray-700",
+  in_progress: "bg-amber-100 text-amber-800",
+  completed: "bg-green-100 text-green-700",
+};
+
+const formatDateTime = (iso: string) => {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
+
+const STRIPES = (color: string) =>
+  `repeating-linear-gradient(135deg, ${color} 0 6px, rgba(255,255,255,0.65) 6px 12px)`;
+
+/** Bosqichlar zanjiri: bajarilgan — qizil, keyingisi — oq, ulanish chiziqlari yo'l-yo'l. */
+function Stepper({ task, canAct, onComplete, busy }: { task: Task; canAct: boolean; onComplete: (stepId: number) => void; busy: boolean }) {
+  const nextId = task.steps.find((step) => !step.completedAt)?.id;
+  return (
+    <ol className="flex items-start overflow-x-auto rounded-2xl bg-[#3a3a3a] px-6 pb-4 pt-5">
+      {task.steps.map((step, index) => {
+        const done = Boolean(step.completedAt);
+        const isNext = step.id === nextId;
+        const previousDone = index > 0 && Boolean(task.steps[index - 1].completedAt);
+        return (
+          <li key={step.id} className="flex items-start">
+            {index > 0 && (
+              <span
+                aria-hidden
+                className="mt-[52px] h-3 w-10 shrink-0 sm:w-14"
+                style={{ background: STRIPES(done || previousDone ? "#5cb85c" : "#c9cccf") }}
+              />
+            )}
+            <div className="flex w-[104px] flex-col items-center gap-1.5 text-center">
+              <span className={`w-full truncate text-xs font-bold ${done ? "text-[#ff3b47]" : "text-white"}`} title={step.title}>
+                {step.title}
+              </span>
+              <button
+                type="button"
+                disabled={!canAct || !isNext || busy}
+                onClick={() => onComplete(step.id)}
+                aria-label={done ? `${step.title} — bajarilgan` : isNext && canAct ? `${step.title} — bajarildi deb belgilash` : step.title}
+                title={isNext && canAct ? "Bajarildi deb belgilash" : step.title}
+                className={`grid h-20 w-20 place-items-center rounded-xl shadow-lg transition ${
+                  done ? "bg-[#ff3b47]" : "bg-white"
+                } ${isNext && canAct ? "ring-4 ring-green-400/70 hover:scale-105" : "cursor-default"}`}
+              >
+                <span className={`grid h-9 w-9 place-items-center rounded-full ${done ? "bg-white text-[#ff3b47]" : "bg-gray-400 text-white"}`}>
+                  <Check size={20} strokeWidth={3} />
+                </span>
+              </button>
+              {step.completedAt && (
+                <span className="text-[11px] font-bold leading-tight text-[#ff3b47]">
+                  {formatDateTime(step.completedAt).replace(" ", "\n")}
+                </span>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function TaskCard({ task, isAdmin, onChanged, onError }: { task: Task; isAdmin: boolean; onChanged: () => void; onError: (message: string) => void }) {
+  const me = getAdminUser();
+  const [busy, setBusy] = useState(false);
+  const canAct = me?.id === task.assigneeId && task.status !== "completed";
+
+  async function complete(stepId: number) {
+    setBusy(true);
+    try {
+      await completeTaskStep(task.id, stepId);
+      onChanged();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : "Bosqichni belgilab bo‘lmadi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm(`«${task.title}» vazifasini o‘chirasizmi?`)) return;
+    try {
+      await deleteTask(task.id);
+      onChanged();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
+    }
+  }
+
+  return (
+    <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-base font-bold text-gray-900">{task.title}</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            {task.assigneeName} · {ROLE_LABELS[task.assigneeRole] ?? task.assigneeRole}
+            {task.createdByName && <> · Bergan: {task.createdByName}</>}
+            {task.dueDate && <> · Muddat: <span className={task.overdue ? "font-semibold text-red-600" : ""}>{task.dueDate}</span></>}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {task.overdue && <Badge className="bg-red-100 text-red-700">Muddati o‘tgan</Badge>}
+          <Badge className={STATUS_STYLES[task.status]}>{STATUS_LABELS[task.status]} · {task.doneSteps}/{task.totalSteps}</Badge>
+          {isAdmin && (
+            <button type="button" onClick={() => void remove()} aria-label="Vazifani o‘chirish" className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600">
+              <Trash2 size={17} />
+            </button>
+          )}
+        </div>
+      </header>
+      {task.description && <p className="mt-3 whitespace-pre-line text-sm text-gray-700">{task.description}</p>}
+      <div className="mt-4">
+        <div className="mb-3 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={task.progress} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${task.progress}%` }} />
+        </div>
+        <Stepper task={task} canAct={canAct} onComplete={(stepId) => void complete(stepId)} busy={busy} />
+        {canAct && <p className="mt-2 text-xs text-gray-500">Navbatdagi bosqich yashil ramkada. Bajargach ustiga bosib belgilang.</p>}
+      </div>
+    </article>
+  );
+}
+
+function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAssignee[]; onClose: () => void; onCreated: () => void }) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [steps, setSteps] = useState<string[]>(["", ""]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const setStep = (index: number, value: string) => setSteps((current) => current.map((item, i) => (i === index ? value : item)));
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const cleaned = steps.map((step) => step.trim()).filter(Boolean);
+    if (!assigneeId) return setError("Xodimni tanlang.");
+    if (cleaned.length === 0) return setError("Kamida bitta bosqich yozing.");
+    setSaving(true);
+    setError("");
+    try {
+      await createTask({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        assigneeId: Number(assigneeId),
+        dueDate: dueDate || undefined,
+        steps: cleaned.map((item) => ({ title: item })),
+      });
+      onCreated();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Vazifani saqlab bo‘lmadi.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title="Yangi vazifa" onClose={onClose} onSubmit={submit} wide>
+      {error && <ErrorNote message={error} />}
+      <label className="block text-sm font-semibold text-gray-700">
+        Vazifa nomi
+        <input className={`${inputClass} mt-1`} value={title} onChange={(event) => setTitle(event.target.value)} required minLength={2} maxLength={200} placeholder="Masalan: Yangi guruhlarni shakllantirish" />
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">
+        Izoh
+        <textarea className={`${inputClass} mt-1`} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} />
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-semibold text-gray-700">
+          Kimga beriladi
+          <select className={`${inputClass} mt-1`} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)} required>
+            <option value="">Xodimni tanlang</option>
+            {assignees.map((person) => (
+              <option key={person.id} value={person.id}>{person.fullName} — {ROLE_LABELS[person.role] ?? person.role}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold text-gray-700">
+          Muddat
+          <input type="date" className={`${inputClass} mt-1`} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+        </label>
+      </div>
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-gray-700">Bosqichlar (ketma-ket bajariladi)</legend>
+        <ol className="space-y-2">
+          {steps.map((step, index) => (
+            <li key={index} className="flex items-center gap-2">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-100 text-xs font-bold text-green-700">{index + 1}</span>
+              <input className={inputClass} value={step} onChange={(event) => setStep(index, event.target.value)} maxLength={200} placeholder={`${index + 1}-bosqich`} aria-label={`${index + 1}-bosqich`} />
+              {steps.length > 1 && (
+                <button type="button" onClick={() => setSteps((current) => current.filter((_, i) => i !== index))} aria-label={`${index + 1}-bosqichni olib tashlash`} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100">
+                  <X size={16} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+        {steps.length < 30 && (
+          <button type="button" onClick={() => setSteps((current) => [...current, ""])} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline">
+            <Plus size={15} /> Bosqich qo‘shish
+          </button>
+        )}
+      </fieldset>
+      <div className="flex justify-end gap-2 pt-2">
+        <button type="button" className={secondaryButton} onClick={onClose}>Bekor qilish</button>
+        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : "Vazifani berish"}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+export default function TasksPage() {
+  const isAdmin = getAdminUser()?.role === "admin";
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [status, setStatus] = useState("");
+  const [assigneeId, setAssigneeId] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setTasks(await getTasks({ status, assigneeId: assigneeId ? Number(assigneeId) : undefined }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Vazifalarni yuklab bo‘lmadi.");
+    } finally {
+      setLoading(false);
+    }
+  }, [status, assigneeId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (isAdmin) getTaskAssignees().then(setAssignees).catch(() => undefined);
+  }, [isAdmin]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Vazifalar</h2>
+          <p className="text-sm text-gray-500">{isAdmin ? "Xodimlarga bosqichma-bosqich vazifa bering va bajarilishini kuzating." : "Sizga berilgan vazifalar. Bosqichlarni ketma-ket belgilab boring."}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterSelect label="Holat" value={status} onChange={setStatus} options={(Object.keys(STATUS_LABELS) as TaskStatus[]).map((key) => ({ value: key, label: STATUS_LABELS[key] }))} />
+          {isAdmin && (
+            <FilterSelect label="Xodim" value={assigneeId} onChange={setAssigneeId} options={assignees.map((person) => ({ value: String(person.id), label: person.fullName }))} />
+          )}
+          <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilash"><RefreshCw size={16} /></button>
+          {isAdmin && <button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={17} /> Yangi vazifa</button>}
+        </div>
+      </div>
+
+      {error && <ErrorNote message={error} />}
+      {loading && tasks.length === 0 ? (
+        <p className="p-10 text-center text-sm text-gray-500">Yuklanmoqda…</p>
+      ) : tasks.length === 0 ? (
+        <div className="rounded-2xl border border-gray-200 bg-white">
+          <EmptyState icon={<ClipboardCheck size={40} />} title="Vazifalar yo‘q" text={isAdmin ? "«Yangi vazifa» tugmasi bilan birinchi vazifani bering." : "Hozircha sizga vazifa berilmagan."} />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {tasks.map((task) => (
+            <TaskCard key={task.id} task={task} isAdmin={isAdmin} onChanged={() => void load()} onError={setError} />
+          ))}
+        </div>
+      )}
+
+      {creating && <CreateTaskDialog assignees={assignees} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
+    </div>
+  );
+}

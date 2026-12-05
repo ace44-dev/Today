@@ -1,0 +1,63 @@
+import { adminApi } from "./adminApi";
+
+export type TaskStatus = "pending" | "in_progress" | "completed";
+
+export interface TaskStep {
+  id: number;
+  position: number;
+  title: string;
+  completedAt: string | null;
+}
+
+export interface Task {
+  id: number;
+  title: string;
+  description: string;
+  assigneeId: number;
+  assigneeName: string;
+  assigneeRole: string;
+  createdByName: string | null;
+  dueDate: string | null;
+  createdAt: string;
+  steps: TaskStep[];
+  status: TaskStatus;
+  doneSteps: number;
+  totalSteps: number;
+  progress: number;
+  overdue: boolean;
+}
+
+export interface TaskAssignee {
+  id: number;
+  fullName: string;
+  role: string;
+}
+
+export interface UserNotification {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  taskId: number | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export const getTasks = (params: { assigneeId?: number; status?: string } = {}) => {
+  const query = new URLSearchParams();
+  if (params.assigneeId) query.set("assigneeId", String(params.assigneeId));
+  if (params.status) query.set("status", params.status);
+  const suffix = query.toString();
+  return adminApi<Task[]>(`/tasks${suffix ? `?${suffix}` : ""}`);
+};
+export const getTaskAssignees = () => adminApi<TaskAssignee[]>("/tasks/assignees");
+export const createTask = (input: { title: string; description?: string; assigneeId: number; dueDate?: string; steps: Array<{ title: string }> }) =>
+  adminApi<Task>("/tasks", { method: "POST", body: JSON.stringify(input) });
+export const completeTaskStep = (taskId: number, stepId: number) =>
+  adminApi<Task>(`/tasks/${taskId}/steps/${stepId}/complete`, { method: "PATCH" });
+export const deleteTask = (id: number) => adminApi<{ deleted: boolean }>(`/tasks/${id}`, { method: "DELETE" });
+
+export const getMyNotifications = (limit = 30) =>
+  adminApi<{ items: UserNotification[]; unread: number }>(`/my-notifications?limit=${limit}`);
+export const markNotificationRead = (id: number) => adminApi<{ ok: boolean }>(`/my-notifications/${id}/read`, { method: "PATCH" });
+export const markAllNotificationsRead = () => adminApi<{ ok: boolean }>("/my-notifications/read-all", { method: "POST" });

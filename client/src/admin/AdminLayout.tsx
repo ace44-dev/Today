@@ -18,10 +18,12 @@ import {
   Wallet,
   BarChart3,
   Settings,
+  ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
+import NotificationBell from '../components/NotificationBell';
 import { moduleUrl, panelPath } from '../services/subdomains';
 
 const ROLE_LABELS: Record<AppRole, string> = {
@@ -45,6 +47,7 @@ const ALL: AppRole[] = ["admin", "manager", "examiner", "publisher"];
 
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["admin"], end: true },
+  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ALL },
   { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["admin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["admin", "manager", "examiner"] },
   { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["admin", "manager"] },
@@ -136,10 +139,13 @@ export default function AdminLayout() {
             <span className="admin-topbar-label">TODAY TA’LIM MARKAZI</span>
             <h1>Ma’muriy boshqaruv</h1>
           </div>
-          <span className="admin-status">
-            <span />
-            {ROLE_LABELS[role]}
-          </span>
+          <div className="flex items-center gap-3">
+            <NotificationBell tasksHref={panelPath('/admin/tasks')} />
+            <span className="admin-status">
+              <span />
+              {ROLE_LABELS[role]}
+            </span>
+          </div>
         </header>
 
         <section className="admin-content">

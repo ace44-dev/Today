@@ -23,6 +23,7 @@ import RoomsPage from './admin/RoomsPage';
 import FinancePage from './admin/FinancePage';
 import ReportsPage from './admin/ReportsPage';
 import SettingsPage from './admin/SettingsPage';
+import TasksPage from './admin/TasksPage';
 import QuestionsPage from './admin/QuestionsPage';
 import PanelHome from './admin/PanelHome';
 import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
@@ -123,6 +124,7 @@ function panelRoutes(base: string) {
             <Route path="reports" element={<ReportsPage />} />
           </Route>
 
+          <Route path="tasks" element={<TasksPage />} />
           <Route path="settings" element={<SettingsPage />} />
 
           {/* Eski manzillar */}

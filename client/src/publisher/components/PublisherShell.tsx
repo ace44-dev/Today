@@ -1,6 +1,8 @@
 import { BookOpen, ChartNoAxesCombined, ClipboardList, LogOut, Printer, ReceiptText } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
+import NotificationBell from '../../components/NotificationBell'
+import { moduleUrl } from '../../services/subdomains'
 import { getAdminUser, logoutAdmin } from '../../services/auth'
 import { PublisherDataProvider, usePublisherData } from '../PublisherDataContext'
 import '../publisher.css'
@@ -52,6 +54,7 @@ function PublisherFrame({ preview }: { preview: boolean }) {
 			<header className="pub-topbar">
 				<div className="pub-crumbs"><span>NASHRIYOT</span><i>/</i><strong>Today Press</strong></div>
 				<div className="pub-account">
+					<NotificationBell tasksHref={moduleUrl('admin', '/tasks')} />
 					<span className="pub-avatar is-small">{initials}</span>
 					<span className="pub-account-copy"><strong>{userName}</strong><small>NASHRIYOT OPERATORI</small></span>
 				</div>

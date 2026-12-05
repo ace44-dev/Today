@@ -18,6 +18,7 @@ import { SettingsModule } from './settings/settings.module.js';
 import { PublisherModule } from './publisher/publisher.module.js';
 import { SchoolModule } from './school/school.module.js';
 import { StudentModule } from './student/student.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { TelegramModule } from './telegram/telegram.module.js';
 import { HealthController } from './health.controller.js';
@@ -72,6 +73,7 @@ import { HealthController } from './health.controller.js';
     StudentModule,
     NotificationsModule,
     TelegramModule,
+    TasksModule,
   ],
 })
 export class AppModule {}
