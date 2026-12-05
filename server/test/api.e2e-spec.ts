@@ -315,6 +315,25 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     expect((await call('POST', '/my-notifications/read-all', 'manager')).status).toBe(201);
     expect((await call('GET', '/my-notifications', 'manager')).data.unread).toBe(0);
+    // tahrirlash, qayta tayinlash va muddat eslatmasi
+    const second2 = await call('POST', '/tasks', 'admin', { title: 'E2E tahrir', assigneeId: manager.id, dueDate: '2000-01-01', steps: [{ title: 'Bir' }] });
+    const tid = second2.data.id;
+    expect((await call('PATCH', `/tasks/${tid}`, 'manager', { title: 'nope nope' })).status).toBe(403);
+    const edited = await call('PATCH', `/tasks/${tid}`, 'admin', { title: 'E2E tahrir 2', dueDate: '', addSteps: [{ title: 'Ikki' }] });
+    expect(edited.data).toMatchObject({ title: 'E2E tahrir 2', dueDate: null, totalSteps: 2 });
+    expect((await call('PATCH', `/tasks/${tid}`, 'admin', { assigneeId: 999999 })).status).toBe(400);
+    const examinerId = assignees.data.find((u: { fullName: string }) => u.fullName === 'E2E examiner').id;
+    const moved = await call('PATCH', `/tasks/${tid}`, 'admin', { assigneeId: examinerId });
+    expect(moved.data.assigneeId).toBe(examinerId);
+    expect((await call('GET', '/my-notifications', 'examiner')).data.items.some((n: { title: string }) => n.title.includes('E2E tahrir 2'))).toBe(true);
+    expect((await call('GET', '/my-notifications', 'manager')).data.items.some((n: { kind: string }) => n.kind === 'task_revoked')).toBe(true);
+    await call('PATCH', `/tasks/${tid}`, 'admin', { dueDate: '2000-01-01' });
+    const due1 = await call('GET', '/my-notifications', 'examiner');
+    expect(due1.data.items.filter((n: { kind: string }) => n.kind === 'task_due')).toHaveLength(1);
+    const due2 = await call('GET', '/my-notifications', 'examiner');
+    expect(due2.data.items.filter((n: { kind: string }) => n.kind === 'task_due'), 'one reminder per day').toHaveLength(1);
+    expect((await call('DELETE', `/tasks/${tid}`, 'admin')).status).toBe(200);
+
     const stats = await call('GET', '/tasks/stats', 'admin');
     expect(stats.status).toBe(200);
     const mine = stats.data.byAssignee.find((r: { assigneeId: number }) => r.assigneeId === manager.id);

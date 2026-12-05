@@ -50,6 +50,37 @@ export class CreateTaskDto {
   steps: TaskStepDto[];
 }
 
+export class UpdateTaskDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  description?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  assigneeId?: number;
+
+  /** Bo'sh qator ('') muddatni olib tashlaydi. */
+  @IsOptional()
+  @Matches(/^(\d{4}-\d{2}-\d{2})?$/)
+  dueDate?: string;
+
+  /** Mavjud bosqichlar oxiriga qo'shiladi. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => TaskStepDto)
+  addSteps?: TaskStepDto[];
+}
+
 export type TaskStatus = 'pending' | 'in_progress' | 'completed';
 
 interface TaskRow {
@@ -220,6 +251,61 @@ export class TasksService {
     return present(await this.getRow(taskId));
   }
 
+  async update(id: number, dto: UpdateTaskDto, actorId: number) {
+    const task = await this.getRow(id);
+    const newTitles = (dto.addSteps ?? []).map((step) => step.title.trim()).filter(Boolean);
+    const reassigned = dto.assigneeId !== undefined && dto.assigneeId !== task.assigneeId;
+    if (task.steps.length + newTitles.length > 30) throw new BadRequestException('Bosqichlar soni 30 tadan oshmasin.');
+    if (reassigned) {
+      const [assignee] = await this.dataSource.query(
+        `SELECT id FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
+        [dto.assigneeId, ASSIGNEE_ROLES],
+      );
+      if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `UPDATE tasks SET title = COALESCE($2, title), description = COALESCE($3, description),
+           due_date = CASE WHEN $4::boolean THEN $5::date ELSE due_date END,
+           assignee_id = COALESCE($6, assignee_id), updated_at = now()
+         WHERE id = $1`,
+        [
+          id,
+          dto.title?.trim() ?? null,
+          dto.description?.trim() ?? null,
+          dto.dueDate !== undefined,
+          dto.dueDate || null,
+          reassigned ? dto.assigneeId : null,
+        ],
+      );
+      for (const [index, title] of newTitles.entries()) {
+        await manager.query(`INSERT INTO task_steps (task_id, position, title) VALUES ($1, $2, $3)`, [
+          id,
+          task.steps.length + index + 1,
+          title,
+        ]);
+      }
+      const title = dto.title?.trim() ?? task.title;
+      if (reassigned) {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_assigned', $2, $3, $4)`,
+          [dto.assigneeId, `Yangi vazifa: ${title}`, `${task.steps.length + newTitles.length} ta bosqich.`, id],
+        );
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_revoked', $2, '', NULL)`,
+          [task.assigneeId, `Vazifa boshqa xodimga o'tkazildi: ${title}`],
+        );
+      } else if (actorId !== task.assigneeId) {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_updated', $2, $3, $4)`,
+          [task.assigneeId, `Vazifa yangilandi: ${title}`, newTitles.length ? `${newTitles.length} ta yangi bosqich qo'shildi.` : '', id],
+        );
+      }
+    });
+    return present(await this.getRow(id));
+  }
+
   /** Bosqichlar ketma-ket bajariladi: keyingisini faqat oldingisi bajarilgach belgilash mumkin. */
   async completeStep(taskId: number, stepId: number, user: { sub: number; role: string }) {
     const task = await this.getRow(taskId);
@@ -261,7 +347,26 @@ export class TasksService {
 
   // ---- Bildirishnomalar (foydalanuvchining o'zi uchun)
 
+  /** Muddati ertaga yoki o'tib ketgan tugallanmagan vazifalar uchun kuniga bir marta eslatma yozadi. */
+  private async createDueReminders(userId: number) {
+    await this.dataSource.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body, task_id)
+       SELECT t.assignee_id, 'task_due',
+         CASE WHEN t.due_date < CURRENT_DATE THEN 'Muddati o''tgan: ' ELSE 'Muddat yaqin: ' END || t.title,
+         'Muddat: ' || to_char(t.due_date, 'YYYY-MM-DD'), t.id
+       FROM tasks t
+       WHERE t.assignee_id = $1 AND t.due_date IS NOT NULL AND t.due_date <= CURRENT_DATE + 1
+         AND EXISTS (SELECT 1 FROM task_steps s WHERE s.task_id = t.id AND s.completed_at IS NULL)
+         AND NOT EXISTS (
+           SELECT 1 FROM user_notifications n
+           WHERE n.user_id = t.assignee_id AND n.task_id = t.id AND n.kind = 'task_due'
+             AND n.created_at::date = CURRENT_DATE)`,
+      [userId],
+    );
+  }
+
   async notifications(userId: number, unreadOnly = false, limit = 50) {
+    await this.createDueReminders(userId);
     const items = await this.dataSource.query(
       `SELECT id, kind, title, body, task_id AS "taskId", read_at AS "readAt", created_at AS "createdAt"
        FROM user_notifications WHERE user_id = $1 ${unreadOnly ? 'AND read_at IS NULL' : ''}

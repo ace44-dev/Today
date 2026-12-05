@@ -14,7 +14,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { CreateTaskDto, TasksService } from './tasks.service.js';
+import { CreateTaskDto, TasksService, UpdateTaskDto } from './tasks.service.js';
 
 const STAFF = ['admin', 'manager', 'examiner', 'publisher', 'teacher'] as const;
 
@@ -53,6 +53,12 @@ export class TasksController {
   @Roles('admin')
   create(@Body() dto: CreateTaskDto, @Req() request: AuthenticatedRequest) {
     return this.tasksService.create(dto, request.user!.sub);
+  }
+
+  @Patch('tasks/:id')
+  @Roles('admin')
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTaskDto, @Req() request: AuthenticatedRequest) {
+    return this.tasksService.update(id, dto, request.user!.sub);
   }
 
   @Patch('tasks/:id/steps/:stepId/complete')

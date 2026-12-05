@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, ClipboardCheck, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Check, ClipboardCheck, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { getAdminUser } from "../services/auth";
 import {
   completeTaskStep,
   createTask,
+  updateTask,
   deleteTask,
   getTaskAssignees,
   getTaskStats,
@@ -95,7 +96,7 @@ function Stepper({ task, canAct, onComplete, busy }: { task: Task; canAct: boole
   );
 }
 
-function TaskCard({ task, isAdmin, onChanged, onError }: { task: Task; isAdmin: boolean; onChanged: () => void; onError: (message: string) => void }) {
+function TaskCard({ task, isAdmin, onChanged, onError, onEdit }: { task: Task; isAdmin: boolean; onChanged: () => void; onError: (message: string) => void; onEdit: () => void }) {
   const me = getAdminUser();
   const [busy, setBusy] = useState(false);
   const canAct = me?.id === task.assigneeId && task.status !== "completed";
@@ -137,6 +138,11 @@ function TaskCard({ task, isAdmin, onChanged, onError }: { task: Task; isAdmin: 
           {task.overdue && <Badge className="bg-red-100 text-red-700">Muddati o‘tgan</Badge>}
           <Badge className={STATUS_STYLES[task.status]}>{STATUS_LABELS[task.status]} · {task.doneSteps}/{task.totalSteps}</Badge>
           {isAdmin && (
+            <button type="button" onClick={onEdit} aria-label="Vazifani tahrirlash" className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+              <Pencil size={17} />
+            </button>
+          )}
+          {isAdmin && (
             <button type="button" onClick={() => void remove()} aria-label="Vazifani o‘chirish" className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600">
               <Trash2 size={17} />
             </button>
@@ -155,12 +161,13 @@ function TaskCard({ task, isAdmin, onChanged, onError }: { task: Task; isAdmin: 
   );
 }
 
-function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAssignee[]; onClose: () => void; onCreated: () => void }) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [assigneeId, setAssigneeId] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [steps, setSteps] = useState<string[]>(["", ""]);
+/** Yangi vazifa yoki (task berilsa) mavjudini tahrirlash: bajarilgan bosqichlar o'zgarmaydi, yangilari oxiriga qo'shiladi. */
+function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assignees: TaskAssignee[]; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [description, setDescription] = useState(task?.description ?? "");
+  const [assigneeId, setAssigneeId] = useState(task ? String(task.assigneeId) : "");
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
+  const [steps, setSteps] = useState<string[]>(task ? [] : ["", ""]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -170,18 +177,28 @@ function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAs
     event.preventDefault();
     const cleaned = steps.map((step) => step.trim()).filter(Boolean);
     if (!assigneeId) return setError("Xodimni tanlang.");
-    if (cleaned.length === 0) return setError("Kamida bitta bosqich yozing.");
+    if (!task && cleaned.length === 0) return setError("Kamida bitta bosqich yozing.");
     setSaving(true);
     setError("");
     try {
-      await createTask({
-        title: title.trim(),
-        description: description.trim() || undefined,
-        assigneeId: Number(assigneeId),
-        dueDate: dueDate || undefined,
-        steps: cleaned.map((item) => ({ title: item })),
-      });
-      onCreated();
+      if (task) {
+        await updateTask(task.id, {
+          title: title.trim(),
+          description: description.trim(),
+          assigneeId: Number(assigneeId),
+          dueDate,
+          addSteps: cleaned.map((item) => ({ title: item })),
+        });
+      } else {
+        await createTask({
+          title: title.trim(),
+          description: description.trim() || undefined,
+          assigneeId: Number(assigneeId),
+          dueDate: dueDate || undefined,
+          steps: cleaned.map((item) => ({ title: item })),
+        });
+      }
+      onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Vazifani saqlab bo‘lmadi.");
     } finally {
@@ -190,7 +207,7 @@ function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAs
   }
 
   return (
-    <Dialog title="Yangi vazifa" onClose={onClose} onSubmit={submit} wide>
+    <Dialog title={task ? "Vazifani tahrirlash" : "Yangi vazifa"} onClose={onClose} onSubmit={submit} wide>
       {error && <ErrorNote message={error} />}
       <label className="block text-sm font-semibold text-gray-700">
         Vazifa nomi
@@ -218,11 +235,17 @@ function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAs
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-gray-700">Bosqichlar (ketma-ket bajariladi)</legend>
         <ol className="space-y-2">
+          {task?.steps.map((step) => (
+            <li key={step.id} className="flex items-center gap-2">
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${step.completedAt ? "bg-[#ff3b47] text-white" : "bg-gray-100 text-gray-600"}`}>{step.position}</span>
+              <span className="flex-1 rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm text-gray-600">{step.title}{step.completedAt && " ✓"}</span>
+            </li>
+          ))}
           {steps.map((step, index) => (
             <li key={index} className="flex items-center gap-2">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-100 text-xs font-bold text-green-700">{index + 1}</span>
-              <input className={inputClass} value={step} onChange={(event) => setStep(index, event.target.value)} maxLength={200} placeholder={`${index + 1}-bosqich`} aria-label={`${index + 1}-bosqich`} />
-              {steps.length > 1 && (
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-100 text-xs font-bold text-green-700">{(task?.steps.length ?? 0) + index + 1}</span>
+              <input className={inputClass} value={step} onChange={(event) => setStep(index, event.target.value)} maxLength={200} placeholder={`${(task?.steps.length ?? 0) + index + 1}-bosqich`} aria-label={`${(task?.steps.length ?? 0) + index + 1}-bosqich`} />
+              {(task || steps.length > 1) && (
                 <button type="button" onClick={() => setSteps((current) => current.filter((_, i) => i !== index))} aria-label={`${index + 1}-bosqichni olib tashlash`} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100">
                   <X size={16} />
                 </button>
@@ -230,7 +253,7 @@ function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAs
             </li>
           ))}
         </ol>
-        {steps.length < 30 && (
+        {(task?.steps.length ?? 0) + steps.length < 30 && (
           <button type="button" onClick={() => setSteps((current) => [...current, ""])} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline">
             <Plus size={15} /> Bosqich qo‘shish
           </button>
@@ -238,7 +261,7 @@ function CreateTaskDialog({ assignees, onClose, onCreated }: { assignees: TaskAs
       </fieldset>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className={secondaryButton} onClick={onClose}>Bekor qilish</button>
-        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : "Vazifani berish"}</button>
+        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : task ? "Saqlash" : "Vazifani berish"}</button>
       </div>
     </Dialog>
   );
@@ -322,7 +345,7 @@ export default function TasksPage() {
   const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [dialog, setDialog] = useState<Task | "new" | null>(null);
   const [status, setStatus] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [stats, setStats] = useState<TaskStats | null>(null);
@@ -365,7 +388,7 @@ export default function TasksPage() {
             <FilterSelect label="Xodim" value={assigneeId} onChange={setAssigneeId} options={assignees.map((person) => ({ value: String(person.id), label: person.fullName }))} />
           )}
           <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilash"><RefreshCw size={16} /></button>
-          {isAdmin && <button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={17} /> Yangi vazifa</button>}
+          {isAdmin && <button type="button" className={primaryButton} onClick={() => setDialog("new")}><Plus size={17} /> Yangi vazifa</button>}
         </div>
       </div>
 
@@ -381,12 +404,12 @@ export default function TasksPage() {
       ) : (
         <div className="space-y-4">
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} isAdmin={isAdmin} onChanged={() => void load()} onError={setError} />
+            <TaskCard key={task.id} task={task} isAdmin={isAdmin} onChanged={() => void load()} onError={setError} onEdit={() => setDialog(task)} />
           ))}
         </div>
       )}
 
-      {creating && <CreateTaskDialog assignees={assignees} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
+      {dialog && <TaskDialog task={dialog === "new" ? undefined : dialog} assignees={assignees} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void load(); }} />}
     </div>
   );
 }

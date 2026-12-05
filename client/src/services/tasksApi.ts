@@ -53,6 +53,8 @@ export const getTasks = (params: { assigneeId?: number; status?: string } = {}) 
 export const getTaskAssignees = () => adminApi<TaskAssignee[]>("/tasks/assignees");
 export const createTask = (input: { title: string; description?: string; assigneeId: number; dueDate?: string; steps: Array<{ title: string }> }) =>
   adminApi<Task>("/tasks", { method: "POST", body: JSON.stringify(input) });
+export const updateTask = (id: number, input: { title?: string; description?: string; assigneeId?: number; dueDate?: string; addSteps?: Array<{ title: string }> }) =>
+  adminApi<Task>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 export const completeTaskStep = (taskId: number, stepId: number) =>
   adminApi<Task>(`/tasks/${taskId}/steps/${stepId}/complete`, { method: "PATCH" });
 export const deleteTask = (id: number) => adminApi<{ deleted: boolean }>(`/tasks/${id}`, { method: "DELETE" });
