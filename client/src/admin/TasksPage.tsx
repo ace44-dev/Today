@@ -22,6 +22,7 @@ const ROLE_LABELS: Record<string, string> = {
   manager: "Menejer",
   examiner: "Examiner",
   publisher: "Nashriyot",
+  teacher: "O‘qituvchi",
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {

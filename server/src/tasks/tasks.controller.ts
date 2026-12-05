@@ -16,7 +16,7 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles } from '../auth/roles.js';
 import { CreateTaskDto, TasksService } from './tasks.service.js';
 
-const STAFF = ['admin', 'manager', 'examiner', 'publisher'] as const;
+const STAFF = ['admin', 'manager', 'examiner', 'publisher', 'teacher'] as const;
 
 @ApiTags('Tasks')
 @ApiBearerAuth()

@@ -13,8 +13,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DataSource } from 'typeorm';
-/** Vazifa oladigan rollar (o'qituvchi va o'quvchilar bu bo'limdan foydalanmaydi). */
-const ASSIGNEE_ROLES = ['admin', 'manager', 'examiner', 'publisher'];
+/** Vazifa oladigan rollar (o'quvchilar bu bo'limdan foydalanmaydi). */
+const ASSIGNEE_ROLES = ['admin', 'manager', 'examiner', 'publisher', 'teacher'];
 
 export class TaskStepDto {
   @IsString()

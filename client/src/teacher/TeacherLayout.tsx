@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpenCheck, CalendarDays, ClipboardCheck, GraduationCap, LogOut, Menu, Users, X } from 'lucide-react';
+import { BookOpenCheck, CalendarDays, ClipboardCheck, GraduationCap, ListChecks, LogOut, Menu, Users, X } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
+import NotificationBell from '../components/NotificationBell';
 import { teacherRoute } from './teacherRoutes';
 import './teacher-shell.css';
 import './teacher.css';
@@ -11,6 +12,7 @@ const navigation = [
   { label: 'Guruhlarim', path: '/teacher/groups', Icon: Users },
   { label: 'Jurnal', path: '/teacher/journal', Icon: ClipboardCheck },
   { label: 'O‘quvchilar', path: '/teacher/students', Icon: GraduationCap },
+  { label: 'Vazifalar', path: '/teacher/tasks', Icon: ListChecks },
 ];
 
 export default function TeacherLayout() {
@@ -48,7 +50,7 @@ export default function TeacherLayout() {
     <div className="teacher-app-content">
       <header className="teacher-app-topbar">
         <div className="teacher-topbar-left"><button type="button" className="teacher-menu-toggle" aria-label={menuOpen ? 'Menyuni yopish' : 'Menyuni ochish'} onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={19} /> : <Menu size={19} />}</button><div className="teacher-breadcrumb"><span>O‘QITUVCHI</span><b>/</b><strong>{currentPage}</strong></div></div>
-        <div className="teacher-topbar-user"><span className="teacher-live-dot" /><span>{user?.fullName ?? 'O‘qituvchi'}</span></div>
+        <div className="teacher-topbar-user"><NotificationBell tasksHref={teacherRoute('/teacher/tasks')} /><span className="teacher-live-dot" /><span>{user?.fullName ?? 'O‘qituvchi'}</span></div>
       </header>
       <main className="teacher-main"><Outlet /></main>
       <footer className="teacher-app-footer"><span>TODAY TA’LIM</span><i /> Dars, rivojlanish va natija</footer>

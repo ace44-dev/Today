@@ -194,6 +194,7 @@ export default function App() {
               <Route path="/" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="groups" replace />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
+                <Route path="tasks" element={<TasksPage />} />
                 <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
                 <Route path="journal" element={<TeacherGroupPicker section="journal" />} />
@@ -223,6 +224,7 @@ export default function App() {
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="groups" replace />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
+                <Route path="tasks" element={<TasksPage />} />
                 <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
                 <Route path="journal" element={<TeacherGroupPicker section="journal" />} />

@@ -51,7 +51,7 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
   if (module === 'teacher') {
     const pathname = path === '/teacher' || path.startsWith('/teacher/')
       ? path.slice('/teacher'.length) || '/'
-      : path === '/' || path.startsWith('/groups/') || path.startsWith('/students/')
+      : path === '/' || path.startsWith('/groups/') || path.startsWith('/students/') || path === '/tasks'
         ? path
         : '/';
     return appendQueryAndHash(pathname, route);
