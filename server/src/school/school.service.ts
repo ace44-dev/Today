@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
+import { generateLessonPlans, LESSON_WINDOW_DAYS } from './lesson-plan-generator.js';
 import { StudentService } from '../student/student.service.js';
 import {
   CreateLessonPlanDto,
@@ -14,6 +15,12 @@ import {
   CreateTeacherDto,
   SaveLessonJournalDto,
 } from './dto/school.dto.js';
+
+const isIsoDate = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
 
 @Injectable()
 export class SchoolService {
@@ -151,6 +158,13 @@ export class SchoolService {
       [teacherId],
     );
     if (!teacher) throw new NotFoundException('O‘qituvchi topilmadi.');
+    // Jadval bo'yicha keyingi kunlar uchun dars rejalari (sinxronlangan guruhlar) doim tayyor turadi.
+    const synced = await this.dataSource.query(
+      `SELECT g.id FROM school_groups g JOIN teachers t ON t.id = g.teacher_id
+       WHERE t.user_id = $1 AND g.admin_group_id IS NOT NULL`,
+      [teacherId],
+    );
+    for (const row of synced) await generateLessonPlans(this.dataSource, row.id, null, LESSON_WINDOW_DAYS);
     const groups = await this.dataSource.query(`
       SELECT g.id, g.name, g.schedule,
         (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active = true) AS "studentCount",
@@ -227,6 +241,7 @@ export class SchoolService {
 
   async lessonJournal(teacherId: number, groupId: number, lessonDate: string) {
     await this.getTeacherGroup(teacherId, groupId);
+    if (isIsoDate(lessonDate)) await generateLessonPlans(this.dataSource, groupId, lessonDate, 0);
     const plans = await this.dataSource.query(`
       SELECT id, topic, homework FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2
     `, [groupId, lessonDate]);
@@ -278,6 +293,7 @@ export class SchoolService {
 
   async saveLessonJournal(teacherId: number, groupId: number, dto: SaveLessonJournalDto) {
     await this.getTeacherGroup(teacherId, groupId);
+    if (isIsoDate(dto.lesson_date)) await generateLessonPlans(this.dataSource, groupId, dto.lesson_date, 0);
     const plans = await this.dataSource.query(
       `SELECT id FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2`,
       [groupId, dto.lesson_date],

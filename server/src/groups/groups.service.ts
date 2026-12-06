@@ -7,6 +7,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { CreateGroupDto, UpdateGroupDto } from './dto/group.dto.js';
+import { refreshLessonPlans } from '../school/lesson-plan-generator.js';
 import { buildTeacherNotice } from './teacher-notice.js';
 
 const SELECT = `
@@ -221,6 +222,7 @@ export class GroupsService {
       await manager.query(`UPDATE school_groups SET name = $2, teacher_id = $3, schedule = $4::jsonb WHERE id = $1`,
         [existing.id, group.name, teacher.id, JSON.stringify(group.schedule ?? [])],
       );
+      await refreshLessonPlans(manager, existing.id);
       return existing.id;
     }
     const [created] = await manager.query(
@@ -228,6 +230,7 @@ export class GroupsService {
        VALUES ($1, $2, (SELECT id FROM filials ORDER BY id LIMIT 1), $4::jsonb, $3) RETURNING id`,
       [group.name, teacher.id, groupId, JSON.stringify(group.schedule ?? [])],
     );
+    await refreshLessonPlans(manager, created.id);
     return created.id;
   }
 

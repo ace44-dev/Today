@@ -18,7 +18,7 @@ config({ path: '.env' });
 
 const BASE = process.env.E2E_BASE_URL ?? `http://localhost:${process.env.PORT ?? 4000}/${process.env.API_PREFIX ?? 'api'}`;
 const PASSWORD = 'E2ePass12345';
-const ROLES = ['admin', 'manager', 'examiner', 'publisher', 'author', 'warehouse', 'branch', 'yurist'] as const;
+const ROLES = ['admin', 'manager', 'examiner', 'publisher', 'author', 'warehouse', 'branch', 'yurist', 'tablet'] as const;
 const emailOf = (role: string) => `e2e-${role}@test.local`;
 
 const db = new pg.Client({
@@ -103,12 +103,12 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
       ['GET', '/finance/debts', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
       ['GET', '/finance/summary', { admin: 200, manager: 403, publisher: 403, examiner: 403 }],
       ['GET', '/publisher/orders', { admin: 200, publisher: 200, manager: 403, examiner: 403 }],
-      ['GET', '/books', { warehouse: 200, branch: 200, yurist: 403, author: 403 }],
+      ['GET', '/books', { tablet: 403, warehouse: 200, branch: 200, yurist: 403, author: 403 }],
       ['GET', '/finance/debts', { yurist: 200, warehouse: 403, branch: 403, author: 403 }],
       ['GET', '/finance/payments', { yurist: 403, warehouse: 403 }],
       ['GET', '/notifications', { yurist: 200, branch: 403 }],
       ['GET', '/exam/questions', { author: 200, warehouse: 403, branch: 403, yurist: 403 }],
-      ['GET', '/tasks', { admin: 200, manager: 200, examiner: 200, publisher: 200, author: 200, warehouse: 200, branch: 200, yurist: 200 }],
+      ['GET', '/tasks', { tablet: 403, admin: 200, manager: 200, examiner: 200, publisher: 200, author: 200, warehouse: 200, branch: 200, yurist: 200 }],
       ['GET', '/my-notifications', { author: 200, warehouse: 200, branch: 200, yurist: 200 }],
     ];
     for (const [method, path, expected] of matrix) {
@@ -178,7 +178,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('PATCH', `/book-orders/${orderId}/payment`, 'publisher', { paidAmount: 20000 })).status).toBe(403);
   });
 
-  it('runs the exam flow in the examiner/manager cabinet (no tablets)', async () => {
+  it('runs the exam flow in the examiner/manager cabinet (examiner opens, the tablet account only solves)', async () => {
     for (const level of [1, 2, 3, 4]) {
       for (let n = 0; n < 12; n += 1) {
         await db.query(
@@ -195,10 +195,10 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     const queue = await call('GET', '/students/exam/queue', 'manager');
     expect(queue.status).toBe(200);
-    expect(queue.data.tablets).toBeUndefined();
     expect(queue.data.students.some((student: { id: string }) => student.id === id)).toBe(true);
     expect((await call('GET', '/students/exam/queue', 'publisher')).status).toBe(403);
-    expect((await call('GET', '/students/tablets/1/current', 'examiner')).status, 'tablet endpoints are gone').toBe(404);
+    expect((await call('GET', '/students/exam/queue', 'tablet')).status, 'tablet cannot read the queue').toBe(403);
+    expect((await call('POST', `/students/${id}/start`, 'tablet', { subject: 'E2E Fan' })).status, 'tablet cannot start tests').toBe(403);
 
     expect((await call('GET', `/students/${id}/test`, 'examiner')).status, 'no test before start').toBe(409);
     expect((await call('POST', `/students/${id}/start`, 'publisher', { subject: 'E2E Fan' })).status).toBe(403);
@@ -208,6 +208,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(started.status).toBe(200);
     expect(started.data.examStatus).toBe('in_progress');
 
+    expect((await call('GET', `/students/${id}/test`, 'tablet')).status, 'tablet gets the opened test').toBe(200);
     const test = await call('GET', `/students/${id}/test`, 'examiner');
     expect(test.status).toBe(200);
     expect(test.data.questions).toHaveLength(40);
@@ -278,6 +279,21 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(scheduled.data.schedule.map((slot: { day_of_week: number }) => slot.day_of_week), 'sorted by day').toEqual([1, 3]);
     expect((await db.query(`SELECT schedule FROM school_groups WHERE admin_group_id = $1`, [group.data.id])).rows[0].schedule).toEqual([slots[1], slots[0]]);
     expect((await call('PATCH', `/groups/${group.data.id}`, 'manager', { name: 'E2E Guruh T2' })).data.schedule, 'kept when omitted').toHaveLength(2);
+    // dars rejalari jadvaldagi kunlarga avtomatik yaratiladi, jadval o'zgarsa moslanadi
+    const planDays = async () => (await db.query(
+      `SELECT DISTINCT extract(isodow FROM lesson_date)::int AS d FROM lesson_plans p JOIN school_groups g ON g.id = p.group_id
+       WHERE g.admin_group_id = $1 AND p.lesson_date >= CURRENT_DATE ORDER BY d`, [group.data.id],
+    )).rows.map((row: { d: number }) => row.d);
+    expect(await planDays()).toEqual([1, 3]);
+    const plans = await db.query(
+      `SELECT p.topic FROM lesson_plans p JOIN school_groups g ON g.id = p.group_id WHERE g.admin_group_id = $1 AND p.lesson_date >= CURRENT_DATE`, [group.data.id],
+    );
+    expect(plans.rowCount).toBeGreaterThanOrEqual(4);
+    expect(plans.rows.every((row: { topic: string }) => row.topic === 'Mavzu kiritilmagan')).toBe(true);
+    await call('PATCH', `/groups/${group.data.id}`, 'manager', { schedule: [slots[0]] });
+    expect(await planDays(), 'removed day plans are dropped').toEqual([3]);
+    await call('PATCH', `/groups/${group.data.id}`, 'manager', { schedule: slots });
+    expect(await planDays()).toEqual([1, 3]);
     const stillIn = await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id]);
     expect(stillIn.rows[0].n).toBe(1);
     expect((await call('DELETE', `/groups/${group.data.id}/members/${id}`, 'manager')).status).toBe(200);
@@ -474,6 +490,41 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(again.data.summary.sent + again.data.summary.logged, 'no duplicate notice').toBe(0);
     expect((await call('GET', `/attendance/absent?date=${date}&groupId=${gid}`, 'manager')).data.find((r: { id: number }) => r.id === withPhone.id).notified).toBe(true);
     expect((await call('POST', '/attendance/absence-notices', 'manager', { date: '2099-03-03', studentIds: ids })).status).toBe(400);
+  });
+
+  it('stores role-specific profile fields, last login and locks after failed logins', async () => {
+    const make = (extra: Record<string, unknown>) =>
+      call('POST', '/users', 'admin', { fullName: 'E2E Profil', password: 'ProfilPass123', ...extra });
+    expect((await make({ email: 'e2e-prof1@test.local', role: 'branch' })).status, 'branch needs a branch name').toBe(400);
+    expect((await make({ email: 'e2e-prof2@test.local', role: 'manager', branchName: 'X' })).status, 'branch name only for branch').toBe(400);
+    const branch = await make({ email: 'e2e-prof3@test.local', role: 'branch', branchName: 'E2E Filial A', position: 'Sotuvchi' });
+    expect(branch.status).toBe(201);
+    expect(branch.data).toMatchObject({ branchName: 'E2E Filial A', position: 'Sotuvchi', lastLoginAt: null });
+    expect(branch.data.passwordChangedAt).not.toBeNull();
+    expect(branch.data).not.toHaveProperty('passwordHash');
+    const tablet = await make({ email: 'e2e-prof4@test.local', role: 'tablet', tabletNo: 5 });
+    expect(tablet.status).toBe(201);
+    expect((await make({ email: 'e2e-prof5@test.local', role: 'tablet', tabletNo: 5 })).status, 'tablet number is unique').toBe(409);
+    expect((await make({ email: 'e2e-prof6@test.local', role: 'tablet', tabletNo: 9 })).status).toBe(400);
+    const moved = await call('PATCH', `/users/${tablet.data.id}`, 'admin', { role: 'manager' });
+    expect(moved.data).toMatchObject({ role: 'manager', tabletNo: null });
+
+    const login = (password: string) =>
+      call('POST', '/auth/login', undefined, { email: 'e2e-prof3@test.local', password });
+    const ok = await login('ProfilPass123');
+    expect(ok.status).toBe(200);
+    expect(ok.data.user).toMatchObject({ role: 'branch', branchName: 'E2E Filial A', tabletNo: null });
+    await db.query(`UPDATE users SET failed_logins = 4 WHERE id = $1`, [branch.data.id]);
+    expect((await login('xato-parol')).status).toBe(401);
+    const locked = await login('ProfilPass123');
+    expect(locked.status, 'locked even with the right password').toBe(401);
+    expect(locked.data.message).toContain('bloklangan');
+    const listed = await call('GET', `/users?q=e2e-prof3`, 'admin');
+    const row = (Array.isArray(listed.data) ? listed.data : listed.data.items)[0];
+    expect(row.lockedUntil).not.toBeNull();
+    expect(row.lastLoginAt).not.toBeNull();
+    expect((await call('PATCH', `/users/${branch.data.id}`, 'admin', { unlock: true })).data.lockedUntil).toBeNull();
+    expect((await login('ProfilPass123')).status).toBe(200);
   });
 
   it('validates input', async () => {
