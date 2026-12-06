@@ -32,7 +32,7 @@ export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 
 /** Qaysi rol qaysi holatga o'tkaza oladi. */
 export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
-  admin: [...ORDER_STATUSES],
+  superadmin: [...ORDER_STATUSES],
   manager: ['cancelled', 'delivered'],
   publisher: ['accepted', 'printing', 'ready', 'delivering', 'delivered'],
   examiner: [],

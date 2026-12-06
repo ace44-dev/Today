@@ -597,7 +597,7 @@ async function seed() {
     throw new Error('Demo ma‘lumotlar allaqachon bor. Qayta yaratish uchun: node scripts/seed-demo.mjs --reset');
   }
 
-  const admin = await client.query(`SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1`);
+  const admin = await client.query(`SELECT id FROM users WHERE role = 'superadmin' ORDER BY id LIMIT 1`);
   const adminId = admin.rows[0]?.id ?? null;
 
   // Sinflar

@@ -23,7 +23,7 @@ import { UsersService } from './users.service.js';
 @ApiTags('Users')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('admin')
+@Roles('superadmin')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}

@@ -1,10 +1,10 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ClipboardCheck, ExternalLink, Gavel, GraduationCap, LayoutDashboard, MessageSquare, Users } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
-import { getAdminUser, logoutAdmin } from '../services/auth';
-import { isModuleSubdomain, moduleUrl } from '../services/subdomains';
+import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
+import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
 
-const ROLE_LABEL = { yurist: 'Yurist', admin: 'Administrator', manager: 'Menejer' } as const;
+const ROLE_LABEL = { yurist: 'Yurist', superadmin: 'Superadmin', manager: 'Menejer' } as const;
 
 /** Yuridik bo'lim kabineti: `yurist.` subdomenida ildizdan, asosiy saytda `/yurist` ostida. */
 export default function YuristShell() {
@@ -42,7 +42,7 @@ export default function YuristShell() {
             <div><strong>{user?.fullName ?? roleLabel}</strong><small>{roleLabel}</small></div>
           </div>
           {user?.role !== 'yurist' && (
-            <a className="admin-site-link" href={moduleUrl('admin', '/')}><ExternalLink size={16} /> Admin paneliga qaytish</a>
+            <a className="admin-site-link" href={moduleUrl(panelModuleFor(getUserRole()), '/')}><ExternalLink size={16} /> Admin paneliga qaytish</a>
           )}
           <button type="button" className="admin-site-link" onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }}>Chiqish</button>
         </div>

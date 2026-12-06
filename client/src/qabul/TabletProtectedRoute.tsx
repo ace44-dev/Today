@@ -7,7 +7,7 @@ export default function TabletProtectedRoute() {
 	const location = useLocation()
 	const role = getUserRole()
 
-	if (!getAdminToken() || (role !== 'tablet' && role !== 'admin')) {
+	if (!getAdminToken() || (role !== 'tablet' && role !== 'superadmin')) {
 		return <Navigate to="/login" replace state={{ from: location }} />
 	}
 

@@ -38,6 +38,6 @@ describe('book order flow', () => {
   it('gives examiners and teachers no order powers, admins all of them', () => {
     expect(ROLE_TARGETS.examiner).toEqual([]);
     expect(ROLE_TARGETS.teacher).toEqual([]);
-    expect([...ROLE_TARGETS.admin].sort()).toEqual([...ORDER_STATUSES].sort());
+    expect([...ROLE_TARGETS.superadmin].sort()).toEqual([...ORDER_STATUSES].sort());
   });
 });

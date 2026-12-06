@@ -1,6 +1,6 @@
-export type ModuleSubdomain = 'admin' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist';
+export type ModuleSubdomain = 'superadmin' | 'manager' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist';
 
-const MODULE_PREFIX = /^(?:admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist)\./i;
+const MODULE_PREFIX = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
   /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|questions|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance|messages|results|events)(?:\/|$)/;
@@ -109,9 +109,11 @@ function applyRoute(target: URL, path: string): URL {
 }
 
 export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
-  const configuredUrl = module === 'admin'
+  const configuredUrl = module === 'superadmin'
     ? import.meta.env.VITE_ADMIN_URL
-    : module === 'qabul'
+    : module === 'manager'
+      ? (import.meta.env as Record<string, string | undefined>).VITE_MANAGER_URL
+      : module === 'qabul'
       ? import.meta.env.VITE_QABUL_URL
       : module === 'teacher'
         ? import.meta.env.VITE_TEACHER_URL
@@ -134,8 +136,18 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
   return applyRoute(target, path).toString();
 }
 
-/** Panel yo'li: admin. subdomenida '/admin' prefiksi olib tashlanadi. */
+/** Panel (superadmin./manager.) subdomenida ishlayaptimi. */
+export function isPanelHost(hostname = window.location.hostname): boolean {
+  return /^(?:superadmin|manager)\./i.test(hostname);
+}
+
+/** Rolga mos panel subdomeni: menejer — `manager.`, qolgan panel xodimlari — `superadmin.`. */
+export function panelModuleFor(role: string | null | undefined): 'superadmin' | 'manager' {
+  return role === 'manager' ? 'manager' : 'superadmin';
+}
+
+/** Panel yo'li: panel subdomenida '/admin' prefiksi olib tashlanadi. */
 export function panelPath(path: string): string {
-  const onAdminHost = window.location.hostname.toLowerCase().startsWith('admin.');
+  const onAdminHost = isPanelHost();
   return onAdminHost ? path.replace(/^\/admin\/?/, '/') : path;
 }

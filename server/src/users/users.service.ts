@@ -136,7 +136,7 @@ export class UsersService {
     const user = await this.users.findOneBy({ id });
     if (!user) throw new NotFoundException('Foydalanuvchi topilmadi.');
 
-    if (id === actorId && (dto.isActive === false || (dto.role && dto.role !== 'admin'))) {
+    if (id === actorId && (dto.isActive === false || (dto.role && dto.role !== 'superadmin'))) {
       throw new BadRequestException(
         'O‘zingizning rolingizni o‘zgartirib yoki hisobingizni o‘chirib bo‘lmaydi.',
       );

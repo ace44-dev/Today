@@ -5,7 +5,7 @@ import { getAdminToken, getUserRole } from '../services/auth';
 export default function YuristProtectedRoute() {
   const location = useLocation();
   const role = getUserRole();
-  if (!getAdminToken() || (role !== 'yurist' && role !== 'admin' && role !== 'manager')) {
+  if (!getAdminToken() || (role !== 'yurist' && role !== 'superadmin' && role !== 'manager')) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   return <Outlet />;

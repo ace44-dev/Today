@@ -23,7 +23,7 @@ export default function LegalCasesPage() {
   const user = getAdminUser();
   const role = user?.role;
   const isYurist = role === "yurist";
-  const isAdmin = role === "admin";
+  const isAdmin = role === "superadmin";
   const me = user?.fullName ?? "Yurist";
   const { cases } = useLegal();
   const [filter, setFilter] = useState<CaseStatus | "all">("all");

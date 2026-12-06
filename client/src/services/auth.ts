@@ -3,7 +3,7 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 /** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
-export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher' | 'author' | 'yurist';
+export type StaffRole = 'superadmin' | 'manager' | 'examiner' | 'publisher' | 'author' | 'yurist';
 /**
  * `warehouse` — ombor mudiri, `branch` — filialdagi kitob buyurtmachisi.
  * Ular admin paneliga kirmaydi: har biri o'z modulida ishlaydi.
@@ -11,7 +11,7 @@ export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher' | 'author
 export type AppRole = StaffRole | 'teacher' | 'warehouse' | 'branch' | 'tablet';
 
 /** Admin paneliga kira oladigan rollar (yurist o'z `yurist.` modulida ishlaydi). */
-const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'publisher', 'author'];
+const STAFF_ROLES: StaffRole[] = ['superadmin', 'manager', 'examiner', 'publisher', 'author'];
 const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'yurist', 'teacher', 'warehouse', 'branch', 'tablet'];
 
 export interface AdminUser {
@@ -119,7 +119,13 @@ export function getAdminUser(): AdminUser | null {
   if (!user) return null;
 
   try {
-    return JSON.parse(user) as AdminUser;
+    const parsed = JSON.parse(user) as AdminUser;
+    // Eski sessiya: `admin` roli `superadmin` ga o'zgargan, token ham eskirgan — qayta kirish kerak.
+    if ((parsed.role as string) === 'admin') {
+      logoutAdmin();
+      return null;
+    }
+    return parsed;
   } catch {
     logoutAdmin();
     return null;
@@ -135,7 +141,7 @@ export function logoutAdmin(): void {
 
 /** Faqat administrator (nashriyot kabi admin-only modullar uchun). */
 export function isAdminLoggedIn(): boolean {
-  return Boolean(getAdminToken() && getAdminUser()?.role === 'admin');
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'superadmin');
 }
 
 /** Admin paneliga kira oladigan istalgan xodim (admin, menejer, examiner, tipografiya). */
@@ -174,7 +180,7 @@ export function getUserRole(): AppRole | null {
 
 /** Rol bo'yicha kirgandan keyin birinchi ochiladigan sahifa (admin moduli ichida). */
 export function homePathFor(role: AppRole): string {
-  if (role === 'manager') return '/admin/students';
+  if (role === 'manager') return '/admin/tasks';
   if (role === 'examiner') return '/admin/exam';
   if (role === 'publisher') return '/admin/book-orders';
   if (role === 'author') return '/admin/questions';

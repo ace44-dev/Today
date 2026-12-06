@@ -12,13 +12,13 @@ export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
   @Get()
-  @Roles('admin', 'manager', 'examiner', 'publisher')
+  @Roles('superadmin', 'manager', 'examiner', 'publisher')
   get() {
     return this.settingsService.get();
   }
 
   @Put()
-  @Roles('admin')
+  @Roles('superadmin')
   update(@Body() dto: UpdateSettingsDto) {
     return this.settingsService.update(dto);
   }

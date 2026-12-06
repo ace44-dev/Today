@@ -32,15 +32,15 @@ export class TasksController {
   }
 
   @Get('tasks/stats')
-  @Roles('admin')
+  @Roles('superadmin')
   stats() {
     return this.tasksService.stats();
   }
 
   @Get('tasks/assignees')
-  @Roles('admin')
-  assignees() {
-    return this.tasksService.assignees();
+  @Roles('superadmin', 'manager')
+  assignees(@Req() request: AuthenticatedRequest) {
+    return this.tasksService.assignees(request.user!.role);
   }
 
   @Get('tasks/:id')
@@ -50,15 +50,15 @@ export class TasksController {
   }
 
   @Post('tasks')
-  @Roles('admin')
+  @Roles('superadmin', 'manager')
   create(@Body() dto: CreateTaskDto, @Req() request: AuthenticatedRequest) {
-    return this.tasksService.create(dto, request.user!.sub);
+    return this.tasksService.create(dto, request.user!);
   }
 
   @Patch('tasks/:id')
-  @Roles('admin')
+  @Roles('superadmin', 'manager')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTaskDto, @Req() request: AuthenticatedRequest) {
-    return this.tasksService.update(id, dto, request.user!.sub);
+    return this.tasksService.update(id, dto, request.user!);
   }
 
   @Patch('tasks/:id/steps/:stepId/complete')
@@ -72,9 +72,9 @@ export class TasksController {
   }
 
   @Delete('tasks/:id')
-  @Roles('admin')
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.tasksService.remove(id);
+  @Roles('superadmin', 'manager')
+  remove(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
+    return this.tasksService.remove(id, request.user!);
   }
 
   @Get('my-notifications')

@@ -48,7 +48,7 @@ export class JwtAuthGuard implements CanActivate {
       this.reflector.getAllAndOverride<AppRole[] | undefined>(ROLES_KEY, [
         context.getHandler(),
         context.getClass(),
-      ]) ?? ['admin'];
+      ]) ?? ['superadmin'];
 
     if (!allowed.includes(payload.role)) {
       throw new ForbiddenException('Bu amal uchun huquqingiz yetarli emas.');

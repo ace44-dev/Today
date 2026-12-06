@@ -19,7 +19,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: "Administrator",
+  superadmin: "Superadmin",
   manager: "Menejer",
   examiner: "Examiner",
   publisher: "Nashriyot",
@@ -102,6 +102,7 @@ function Stepper({ task, canAct, onComplete, busy }: { task: Task; canAct: boole
 
 function TaskCard({ task, isAdmin, onChanged, onError, onEdit }: { task: Task; isAdmin: boolean; onChanged: () => void; onError: (message: string) => void; onEdit: () => void }) {
   const me = getAdminUser();
+  const canEdit = isAdmin && (me?.role === "superadmin" || task.createdById === me?.id);
   const [busy, setBusy] = useState(false);
   const canAct = me?.id === task.assigneeId && task.status !== "completed";
 
@@ -141,12 +142,12 @@ function TaskCard({ task, isAdmin, onChanged, onError, onEdit }: { task: Task; i
         <div className="flex items-center gap-2">
           {task.overdue && <Badge className="bg-red-100 text-red-700">Muddati o‘tgan</Badge>}
           <Badge className={STATUS_STYLES[task.status]}>{STATUS_LABELS[task.status]} · {task.doneSteps}/{task.totalSteps}</Badge>
-          {isAdmin && (
+          {canEdit && (
             <button type="button" onClick={onEdit} aria-label="Vazifani tahrirlash" className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
               <Pencil size={17} />
             </button>
           )}
-          {isAdmin && (
+          {canEdit && (
             <button type="button" onClick={() => void remove()} aria-label="Vazifani o‘chirish" className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600">
               <Trash2 size={17} />
             </button>
@@ -344,7 +345,9 @@ function TaskReport({ stats }: { stats: TaskStats }) {
 }
 
 export default function TasksPage() {
-  const isAdmin = getAdminUser()?.role === "admin";
+  const role = getAdminUser()?.role;
+  const isSuperadmin = role === "superadmin";
+  const isAdmin = isSuperadmin || role === "manager";
   const [tasks, setTasks] = useState<Task[]>([]);
   const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -360,7 +363,7 @@ export default function TasksPage() {
     try {
       const [list, report] = await Promise.all([
         getTasks({ status, assigneeId: assigneeId ? Number(assigneeId) : undefined }),
-        isAdmin ? getTaskStats() : Promise.resolve(null),
+        isSuperadmin ? getTaskStats() : Promise.resolve(null),
       ]);
       setTasks(list);
       setStats(report);
@@ -369,7 +372,7 @@ export default function TasksPage() {
     } finally {
       setLoading(false);
     }
-  }, [status, assigneeId, isAdmin]);
+  }, [status, assigneeId, isSuperadmin]);
 
   useEffect(() => {
     void load();
@@ -384,7 +387,7 @@ export default function TasksPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Vazifalar</h2>
-          <p className="text-sm text-gray-500">{isAdmin ? "Xodimlarga bosqichma-bosqich vazifa bering va bajarilishini kuzating." : "Sizga berilgan vazifalar. Bosqichlarni ketma-ket belgilab boring."}</p>
+          <p className="text-sm text-gray-500">{isSuperadmin ? "Xodimlarga bosqichma-bosqich vazifa bering va bajarilishini kuzating." : isAdmin ? "Superadmin bergan vazifalarni bajaring, o‘qituvchilarga esa o‘zingiz vazifa bering." : "Sizga berilgan vazifalar. Bosqichlarni ketma-ket belgilab boring."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <FilterSelect label="Holat" value={status} onChange={setStatus} options={(Object.keys(STATUS_LABELS) as TaskStatus[]).map((key) => ({ value: key, label: STATUS_LABELS[key] }))} />

@@ -93,6 +93,7 @@ interface TaskRow {
   assigneeName: string;
   assigneeRole: string;
   createdByName: string | null;
+  createdById: number | null;
   dueDate: string | null;
   createdAt: string;
   steps: Array<{ id: number; position: number; title: string; completedAt: string | null }>;
@@ -101,7 +102,7 @@ interface TaskRow {
 const TASK_SELECT = `
   SELECT t.id, t.title, t.description,
     t.assignee_id AS "assigneeId", a.full_name AS "assigneeName", a.role AS "assigneeRole",
-    c.full_name AS "createdByName", to_char(t.due_date, 'YYYY-MM-DD') AS "dueDate",
+    c.full_name AS "createdByName", t.created_by AS "createdById", to_char(t.due_date, 'YYYY-MM-DD') AS "dueDate",
     t.created_at AS "createdAt",
     COALESCE((
       SELECT json_agg(json_build_object('id', s.id, 'position', s.position, 'title', s.title,
@@ -131,11 +132,18 @@ function present(row: TaskRow) {
 export class TasksService {
   constructor(private readonly dataSource: DataSource) {}
 
-  /** Admin hammasini, boshqalar faqat o'ziga berilganlarni ko'radi. */
+  /** Superadmin hammasini, menejer o'ziga berilgan va o'zi bergan vazifalarni, boshqalar faqat o'ziga berilganlarni ko'radi. */
   async list(user: { sub: number; role: string }, filters: { assigneeId?: number; status?: string } = {}) {
     const params: unknown[] = [];
     const where: string[] = [];
-    if (user.role !== 'admin') {
+    if (user.role === 'manager') {
+      params.push(user.sub);
+      where.push(`(t.assignee_id = $${params.length} OR t.created_by = $${params.length})`);
+      if (filters.assigneeId) {
+        params.push(filters.assigneeId);
+        where.push(`t.assignee_id = $${params.length}`);
+      }
+    } else if (user.role !== 'superadmin') {
       params.push(user.sub);
       where.push(`t.assignee_id = $${params.length}`);
     } else if (filters.assigneeId) {
@@ -202,25 +210,40 @@ export class TasksService {
 
   async get(id: number, user: { sub: number; role: string }) {
     const row = await this.getRow(id);
-    if (user.role !== 'admin' && row.assigneeId !== user.sub) {
+    if (user.role !== 'superadmin' && row.assigneeId !== user.sub && !(user.role === 'manager' && row.createdById === user.sub)) {
       throw new ForbiddenException('Bu vazifa sizga berilmagan.');
     }
     return present(row);
   }
 
+  /** Menejer faqat o'zi bergan vazifani o'zgartira/o'chira oladi; superadmin hammasini. */
+  private async assertCanManage(taskId: number, actor: { sub: number; role: string }) {
+    const row = await this.getRow(taskId);
+    if (actor.role !== 'superadmin' && row.createdById !== actor.sub) {
+      throw new ForbiddenException('Faqat o‘zingiz bergan vazifani o‘zgartira olasiz.');
+    }
+    return row;
+  }
+
+  /** Vazifa berish mumkin bo'lgan rollar: superadmin — hamma xodim, menejer — faqat o'qituvchilar. */
+  private assigneeRolesFor(actorRole: string): readonly string[] {
+    return actorRole === 'manager' ? ['teacher'] : ASSIGNEE_ROLES;
+  }
+
   /** Vazifa berish mumkin bo'lgan faol xodimlar. */
-  assignees() {
+  assignees(actorRole: string) {
     return this.dataSource.query(
       `SELECT id, full_name AS "fullName", role FROM users
        WHERE is_active = true AND role = ANY($1) ORDER BY role, full_name`,
-      [ASSIGNEE_ROLES],
+      [this.assigneeRolesFor(actorRole)],
     );
   }
 
-  async create(dto: CreateTaskDto, creatorId: number) {
+  async create(dto: CreateTaskDto, actor: { sub: number; role: string }) {
+    const creatorId = actor.sub;
     const [assignee] = await this.dataSource.query(
       `SELECT id FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
-      [dto.assigneeId, ASSIGNEE_ROLES],
+      [dto.assigneeId, this.assigneeRolesFor(actor.role)],
     );
     if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
     const titles = dto.steps.map((step) => step.title.trim()).filter(Boolean);
@@ -253,15 +276,16 @@ export class TasksService {
     return present(await this.getRow(taskId));
   }
 
-  async update(id: number, dto: UpdateTaskDto, actorId: number) {
-    const task = await this.getRow(id);
+  async update(id: number, dto: UpdateTaskDto, actor: { sub: number; role: string }) {
+    const actorId = actor.sub;
+    const task = await this.assertCanManage(id, actor);
     const newTitles = (dto.addSteps ?? []).map((step) => step.title.trim()).filter(Boolean);
     const reassigned = dto.assigneeId !== undefined && dto.assigneeId !== task.assigneeId;
     if (task.steps.length + newTitles.length > 30) throw new BadRequestException('Bosqichlar soni 30 tadan oshmasin.');
     if (reassigned) {
       const [assignee] = await this.dataSource.query(
         `SELECT id FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
-        [dto.assigneeId, ASSIGNEE_ROLES],
+        [dto.assigneeId, this.assigneeRolesFor(actor.role)],
       );
       if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
     }
@@ -341,7 +365,8 @@ export class TasksService {
     return present(await this.getRow(taskId));
   }
 
-  async remove(id: number) {
+  async remove(id: number, actor: { sub: number; role: string }) {
+    await this.assertCanManage(id, actor);
     const result = await this.dataSource.query(`DELETE FROM tasks WHERE id = $1 RETURNING id`, [id]);
     if (!result.length) throw new NotFoundException('Vazifa topilmadi.');
     return { deleted: true };

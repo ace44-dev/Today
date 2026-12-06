@@ -49,7 +49,7 @@ async function createAdmin() {
     const result = await client.query(
       `INSERT INTO users
         (full_name, email, phone, password_hash, role, created_at, updated_at)
-       VALUES ($1, $2, NULL, $3, 'admin', NOW(), NOW())
+       VALUES ($1, $2, NULL, $3, 'superadmin', NOW(), NOW())
        RETURNING id, full_name, email, role`,
       [fullName, email, passwordHash],
     );

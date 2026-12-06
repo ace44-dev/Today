@@ -30,7 +30,7 @@ const SUBJECT_OPTIONS = [
 
 export default function StudentsPage() {
   const role = getUserRole();
-  const canManage = role === "admin" || role === "manager";
+  const canManage = role === "superadmin" || role === "manager";
 
   const [stats, setStats] = useState<StudentStats | null>(null);
   const [filter, setFilter] = useState<StudentStatus | "all">("all");

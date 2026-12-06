@@ -8,7 +8,7 @@ import { SetMetadata } from '@nestjs/common';
  * `yurist` — yuridik bo'lim xodimi (moliyadan kelgan shikoyatlarni hal qiladi).
  */
 export const STAFF_ROLES = [
-  'admin',
+  'superadmin',
   'manager',
   'examiner',
   'publisher',

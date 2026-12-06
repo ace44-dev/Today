@@ -7,7 +7,7 @@ export default function BookflowProtectedRoute({ role }: { role: 'warehouse' | '
 	const location = useLocation()
 	const current = getUserRole()
 
-	if (!getAdminToken() || (current !== role && current !== 'admin')) {
+	if (!getAdminToken() || (current !== role && current !== 'superadmin')) {
 		return <Navigate to="/login" replace state={{ from: location }} />
 	}
 

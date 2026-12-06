@@ -27,10 +27,10 @@ import {
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
-import { moduleUrl, panelPath } from '../services/subdomains';
+import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
 
 const ROLE_LABELS: Record<AppRole, string> = {
-  admin: "Administrator",
+  superadmin: "Superadmin",
   manager: "Menejer",
   examiner: "Examiner",
   teacher: "O‘qituvchi",
@@ -51,40 +51,40 @@ interface NavItem {
   end?: boolean;
 }
 
-const ALL: AppRole[] = ["admin", "manager", "examiner", "publisher", "author"];
+const ALL: AppRole[] = ["superadmin", "manager", "examiner", "publisher", "author"];
 
 const navigation: NavItem[] = [
-  { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["admin"], end: true },
+  { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["superadmin"], end: true },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ALL },
-  { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["admin", "manager"] },
-  { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["admin", "manager", "examiner"] },
-  { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["admin", "manager"] },
-  { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: ["admin", "manager"] },
-  { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["admin", "manager"] },
-  { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["admin", "manager"] },
-  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager"] },
-  { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["admin"] },
-  { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["admin"] },
-  { section: "AKADEMIK", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: ["admin", "manager"] },
-  { section: "AKADEMIK", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: ["admin", "manager"] },
-  { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["admin"] },
-  { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["admin", "author"] },
-  { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["admin"] },
-  { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["admin", "manager"] },
-  { section: "MOLIYA VA HISOBOT", label: "Hisobotlar", path: "/admin/reports", icon: BarChart3, roles: ["admin"] },
-  { section: "ARIZALAR", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare, roles: ["admin", "manager"] },
-  { section: "TIZIM", label: "Foydalanuvchilar", path: "/admin/users", icon: ShieldCheck, roles: ["admin"] },
+  { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["superadmin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["superadmin", "manager", "examiner"] },
+  { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["superadmin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: ["superadmin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["superadmin", "manager"] },
+  { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["superadmin", "manager"] },
+  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["superadmin", "manager"] },
+  { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["superadmin"] },
+  { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["superadmin"] },
+  { section: "AKADEMIK", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: ["superadmin", "manager"] },
+  { section: "AKADEMIK", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: ["superadmin", "manager"] },
+  { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["superadmin"] },
+  { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["superadmin", "author"] },
+  { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["superadmin"] },
+  { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["superadmin", "manager"] },
+  { section: "MOLIYA VA HISOBOT", label: "Hisobotlar", path: "/admin/reports", icon: BarChart3, roles: ["superadmin"] },
+  { section: "ARIZALAR", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare, roles: ["superadmin", "manager"] },
+  { section: "TIZIM", label: "Foydalanuvchilar", path: "/admin/users", icon: ShieldCheck, roles: ["superadmin"] },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ALL },
 ];
 
 export default function AdminLayout() {
   const navigate = useNavigate();
   const user = getAdminUser();
-  const role = user?.role ?? "admin";
-  const isAdminSubdomain = window.location.hostname.toLowerCase().startsWith('admin.');
+  const role = user?.role ?? "superadmin";
+  const isAdminSubdomain = isPanelHost();
   const isPanelSubdomain = isAdminSubdomain || window.location.hostname.toLowerCase().startsWith('qabul.');
   const publicSiteUrl = isPanelSubdomain
-    ? `${window.location.protocol}//${window.location.hostname.replace(/^(admin|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
+    ? `${window.location.protocol}//${window.location.hostname.replace(/^(superadmin|manager|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
   const items = navigation.filter((item) => item.roles.includes(role));
 
@@ -129,13 +129,13 @@ export default function AdminLayout() {
               <small>{ROLE_LABELS[role]}</small>
             </div>
           </div>
-          {(role === 'admin' || role === 'manager') && (
+          {(role === 'superadmin' || role === 'manager') && (
             <a className="admin-site-link" href={moduleUrl('yurist', '/')}>
               <Gavel size={16} />
               Yuridik bo‘lim
             </a>
           )}
-          {(role === 'publisher' || role === 'admin') && (
+          {(role === 'publisher' || role === 'superadmin') && (
             <a className="admin-site-link" href={moduleUrl('publisher', '/')}>
               <Printer size={16} />
               Nashriyot portali

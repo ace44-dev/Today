@@ -3,13 +3,13 @@ import MessagesWorkspace from '../messages/MessagesWorkspace';
 import type { ThreadKind } from '../messages/messagesStore';
 import '../teacher/teacher-results.css';
 
-const ROLE_LABEL = { admin: 'Administrator', manager: 'Menejer', yurist: 'Yurist' } as const;
+const ROLE_LABEL = { superadmin: 'Superadmin', manager: 'Menejer', yurist: 'Yurist' } as const;
 
 export default function MessagesInboxPage() {
   const user = getAdminUser();
   const role = user?.role;
   // Yurist faqat yuridik murojaatlarni, admin/menejer umumiy va apellyatsiyalarni (admin yuridikni ham) ko'radi.
-  const kinds: ThreadKind[] = role === 'yurist' ? ['legal'] : role === 'admin' ? ['general', 'appeal', 'legal'] : ['general', 'appeal'];
+  const kinds: ThreadKind[] = role === 'yurist' ? ['legal'] : role === 'superadmin' ? ['general', 'appeal', 'legal'] : ['general', 'appeal'];
   const label = role && role in ROLE_LABEL ? ROLE_LABEL[role as keyof typeof ROLE_LABEL] : 'Xodim';
   return <div className="results-page">
     <header>

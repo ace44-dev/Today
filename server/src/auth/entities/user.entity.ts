@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 
 export type UserRole =
-  | 'admin'
+  | 'superadmin'
   | 'manager'
   | 'examiner'
   | 'teacher'

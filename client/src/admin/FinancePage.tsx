@@ -34,7 +34,7 @@ type Tab = "payments" | "debts" | "expenses" | "summary";
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
 
 export default function FinancePage() {
-  const isAdmin = getUserRole() === "admin";
+  const isAdmin = getUserRole() === "superadmin";
   const [tab, setTab] = useState<Tab>("payments");
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());

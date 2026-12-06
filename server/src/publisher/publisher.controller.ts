@@ -28,7 +28,7 @@ import { PublisherService } from './publisher.service.js';
 @ApiTags('Publisher')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('admin', 'publisher')
+@Roles('superadmin', 'publisher')
 @Controller('publisher')
 export class PublisherController {
   constructor(private readonly publisherService: PublisherService) {}

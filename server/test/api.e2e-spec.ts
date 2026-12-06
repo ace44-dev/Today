@@ -18,7 +18,7 @@ config({ path: '.env' });
 
 const BASE = process.env.E2E_BASE_URL ?? `http://localhost:${process.env.PORT ?? 4000}/${process.env.API_PREFIX ?? 'api'}`;
 const PASSWORD = 'E2ePass12345';
-const ROLES = ['admin', 'manager', 'examiner', 'publisher', 'author', 'warehouse', 'branch', 'yurist', 'tablet'] as const;
+const ROLES = ['superadmin', 'manager', 'examiner', 'publisher', 'author', 'warehouse', 'branch', 'yurist', 'tablet'] as const;
 const emailOf = (role: string) => `e2e-${role}@test.local`;
 
 const db = new pg.Client({
@@ -93,25 +93,25 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   });
 
   it('rejects wrong credentials and unauthenticated requests', async () => {
-    expect((await call('POST', '/auth/login', undefined, { email: emailOf('admin'), password: 'wrong-password-1' })).status).toBe(401);
+    expect((await call('POST', '/auth/login', undefined, { email: emailOf('superadmin'), password: 'wrong-password-1' })).status).toBe(401);
     expect((await call('GET', '/books')).status).toBe(401);
     expect((await call('GET', '/finance/summary')).status).toBe(401);
   });
 
   it('enforces the role matrix', async () => {
     const matrix: [string, string, Record<string, number>][] = [
-      ['GET', '/books', { admin: 200, manager: 200, publisher: 200, examiner: 403 }],
-      ['GET', '/finance/payments', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
-      ['GET', '/notifications', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
-      ['GET', '/finance/debts', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
-      ['GET', '/finance/summary', { admin: 200, manager: 403, publisher: 403, examiner: 403 }],
-      ['GET', '/publisher/orders', { admin: 200, publisher: 200, manager: 403, examiner: 403 }],
+      ['GET', '/books', { superadmin: 200, manager: 200, publisher: 200, examiner: 403 }],
+      ['GET', '/finance/payments', { superadmin: 200, manager: 200, publisher: 403, examiner: 403 }],
+      ['GET', '/notifications', { superadmin: 200, manager: 200, publisher: 403, examiner: 403 }],
+      ['GET', '/finance/debts', { superadmin: 200, manager: 200, publisher: 403, examiner: 403 }],
+      ['GET', '/finance/summary', { superadmin: 200, manager: 403, publisher: 403, examiner: 403 }],
+      ['GET', '/publisher/orders', { superadmin: 200, publisher: 200, manager: 403, examiner: 403 }],
       ['GET', '/books', { tablet: 403, warehouse: 200, branch: 200, yurist: 403, author: 403 }],
       ['GET', '/finance/debts', { yurist: 200, warehouse: 403, branch: 403, author: 403 }],
       ['GET', '/finance/payments', { yurist: 403, warehouse: 403 }],
       ['GET', '/notifications', { yurist: 200, branch: 403 }],
       ['GET', '/exam/questions', { author: 200, warehouse: 403, branch: 403, yurist: 403 }],
-      ['GET', '/tasks', { tablet: 403, admin: 200, manager: 200, examiner: 200, publisher: 200, author: 200, warehouse: 200, branch: 200, yurist: 200 }],
+      ['GET', '/tasks', { tablet: 403, superadmin: 200, manager: 200, examiner: 200, publisher: 200, author: 200, warehouse: 200, branch: 200, yurist: 200 }],
       ['GET', '/my-notifications', { author: 200, warehouse: 200, branch: 200, yurist: 200 }],
     ];
     for (const [method, path, expected] of matrix) {
@@ -263,7 +263,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     )).rows[0].id;
     const teachers = await call('GET', '/groups/teachers', 'manager');
     expect(teachers.data.some((t: { id: number }) => t.id === teacher)).toBe(true);
-    const adminId = (await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('admin')])).rows[0].id;
+    const adminId = (await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('superadmin')])).rows[0].id;
     expect((await call('POST', '/groups', 'manager', { name: 'E2E Guruh T', subject: 'E2E Fan', level: 3, teacherId: adminId })).status, 'only teachers').toBe(400);
     const group = await call('POST', '/groups', 'manager', { name: 'E2E Guruh T', subject: 'E2E Fan', level: 3, teacherId: teacher });
     expect(group.status).toBe(201);
@@ -362,13 +362,13 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const shapes: [string, string][] = [
       ['/groups?page=1&pageSize=5', 'manager'],
       ['/finance/payments?page=1&pageSize=5&from=2020-01-01', 'manager'],
-      ['/finance/expenses?page=1&pageSize=5&from=2020-01-01', 'admin'],
+      ['/finance/expenses?page=1&pageSize=5&from=2020-01-01', 'superadmin'],
       ['/finance/debts?page=1&pageSize=5', 'manager'],
       ['/book-orders?page=1&pageSize=5', 'manager'],
       ['/books?page=1&pageSize=5', 'manager'],
-      ['/users?page=1&pageSize=5', 'admin'],
-      ['/exam/questions?page=1&pageSize=5', 'admin'],
-      ['/applications?page=1&pageSize=5', 'admin'],
+      ['/users?page=1&pageSize=5', 'superadmin'],
+      ['/exam/questions?page=1&pageSize=5', 'superadmin'],
+      ['/applications?page=1&pageSize=5', 'superadmin'],
     ];
     for (const [path, role] of shapes) {
       const response = await call('GET', path, role);
@@ -382,7 +382,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(typeof payments.data.totalAmount).toBe('number');
     const debts = await call('GET', '/finance/debts?page=1&pageSize=2', 'manager');
     expect(debts.data.totals.students).toBe(debts.data.total);
-    expect((await call('GET', '/users?page=1&role=publisher&q=e2e', 'admin')).data.items.every((u: { role: string }) => u.role === 'publisher')).toBe(true);
+    expect((await call('GET', '/users?page=1&role=publisher&q=e2e', 'superadmin')).data.items.every((u: { role: string }) => u.role === 'publisher')).toBe(true);
     expect((await call('GET', '/book-orders?payment=bogus', 'manager')).status).toBe(400);
     const active = await call('GET', '/book-orders?page=1&status=active&payment=unpaid&q=1', 'manager');
     expect(active.status).toBe(200);
@@ -395,14 +395,14 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   it('assigns step-by-step tasks and notifies the assignee and the director', async () => {
     const me = await call('GET', '/my-notifications', 'manager');
     expect(me.status).toBe(200);
-    const assignees = await call('GET', '/tasks/assignees', 'admin');
+    const assignees = await call('GET', '/tasks/assignees', 'superadmin');
     const manager = assignees.data.find((u: { fullName: string }) => u.fullName === 'E2E manager');
     expect(manager, 'manager is assignable').toBeTruthy();
     expect((await call('GET', '/tasks/assignees', 'manager')).status).toBe(403);
     expect((await call('POST', '/tasks', 'manager', { title: 'x y', assigneeId: manager.id, steps: [{ title: 'a' }] })).status).toBe(403);
-    expect((await call('POST', '/tasks', 'admin', { title: 'E2E vazifa', assigneeId: manager.id, steps: [] })).status).toBe(400);
+    expect((await call('POST', '/tasks', 'superadmin', { title: 'E2E vazifa', assigneeId: manager.id, steps: [] })).status).toBe(400);
 
-    const created = await call('POST', '/tasks', 'admin', {
+    const created = await call('POST', '/tasks', 'superadmin', {
       title: 'E2E vazifa',
       assigneeId: manager.id,
       dueDate: '2099-01-01',
@@ -427,37 +427,37 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(done.data).toMatchObject({ status: 'completed', progress: 100 });
     expect((await call('PATCH', `/tasks/${created.data.id}/steps/${second.id}/complete`, 'manager')).status).toBe(400);
 
-    const directorInbox = await call('GET', '/my-notifications', 'admin');
+    const directorInbox = await call('GET', '/my-notifications', 'superadmin');
     expect(directorInbox.data.items.some((n: { kind: string }) => n.kind === 'task_completed')).toBe(true);
 
     expect((await call('POST', '/my-notifications/read-all', 'manager')).status).toBe(201);
     expect((await call('GET', '/my-notifications', 'manager')).data.unread).toBe(0);
     // tahrirlash, qayta tayinlash va muddat eslatmasi
-    const second2 = await call('POST', '/tasks', 'admin', { title: 'E2E tahrir', assigneeId: manager.id, dueDate: '2000-01-01', steps: [{ title: 'Bir' }] });
+    const second2 = await call('POST', '/tasks', 'superadmin', { title: 'E2E tahrir', assigneeId: manager.id, dueDate: '2000-01-01', steps: [{ title: 'Bir' }] });
     const tid = second2.data.id;
     expect((await call('PATCH', `/tasks/${tid}`, 'manager', { title: 'nope nope' })).status).toBe(403);
-    const edited = await call('PATCH', `/tasks/${tid}`, 'admin', { title: 'E2E tahrir 2', dueDate: '', addSteps: [{ title: 'Ikki' }] });
+    const edited = await call('PATCH', `/tasks/${tid}`, 'superadmin', { title: 'E2E tahrir 2', dueDate: '', addSteps: [{ title: 'Ikki' }] });
     expect(edited.data).toMatchObject({ title: 'E2E tahrir 2', dueDate: null, totalSteps: 2 });
-    expect((await call('PATCH', `/tasks/${tid}`, 'admin', { assigneeId: 999999 })).status).toBe(400);
+    expect((await call('PATCH', `/tasks/${tid}`, 'superadmin', { assigneeId: 999999 })).status).toBe(400);
     const examinerId = assignees.data.find((u: { fullName: string }) => u.fullName === 'E2E examiner').id;
-    const moved = await call('PATCH', `/tasks/${tid}`, 'admin', { assigneeId: examinerId });
+    const moved = await call('PATCH', `/tasks/${tid}`, 'superadmin', { assigneeId: examinerId });
     expect(moved.data.assigneeId).toBe(examinerId);
     expect((await call('GET', '/my-notifications', 'examiner')).data.items.some((n: { title: string }) => n.title.includes('E2E tahrir 2'))).toBe(true);
     expect((await call('GET', '/my-notifications', 'manager')).data.items.some((n: { kind: string }) => n.kind === 'task_revoked')).toBe(true);
-    await call('PATCH', `/tasks/${tid}`, 'admin', { dueDate: '2000-01-01' });
+    await call('PATCH', `/tasks/${tid}`, 'superadmin', { dueDate: '2000-01-01' });
     const due1 = await call('GET', '/my-notifications', 'examiner');
     expect(due1.data.items.filter((n: { kind: string }) => n.kind === 'task_due')).toHaveLength(1);
     const due2 = await call('GET', '/my-notifications', 'examiner');
     expect(due2.data.items.filter((n: { kind: string }) => n.kind === 'task_due'), 'one reminder per day').toHaveLength(1);
-    expect((await call('DELETE', `/tasks/${tid}`, 'admin')).status).toBe(200);
+    expect((await call('DELETE', `/tasks/${tid}`, 'superadmin')).status).toBe(200);
 
-    const stats = await call('GET', '/tasks/stats', 'admin');
+    const stats = await call('GET', '/tasks/stats', 'superadmin');
     expect(stats.status).toBe(200);
     const mine = stats.data.byAssignee.find((r: { assigneeId: number }) => r.assigneeId === manager.id);
     expect(mine).toMatchObject({ total: 1, completed: 1, completionRate: 100, overdue: 0 });
     expect(stats.data.totals.completed).toBeGreaterThanOrEqual(1);
     expect((await call('GET', '/tasks/stats', 'manager')).status).toBe(403);
-    expect((await call('DELETE', `/tasks/${created.data.id}`, 'admin')).status).toBe(200);
+    expect((await call('DELETE', `/tasks/${created.data.id}`, 'superadmin')).status).toBe(200);
   });
 
   it('reports attendance and notifies parents about absences', async () => {
@@ -492,9 +492,9 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const report = await call('GET', `/attendance?from=2099-02-01&to=2099-02-28&groupId=${gid}`, 'manager');
     expect(report.status).toBe(200);
     expect(report.data.summary).toMatchObject({ students: 2, lessons: 2, absent: 2, rate: 0 });
-    const paged = await call('GET', `/attendance?page=1&pageSize=1&from=2099-02-01&to=2099-02-28&groupId=${gid}&q=davomat`, 'admin');
+    const paged = await call('GET', `/attendance?page=1&pageSize=1&from=2099-02-01&to=2099-02-28&groupId=${gid}&q=davomat`, 'superadmin');
     expect(paged.data).toMatchObject({ total: 1, page: 1, pageSize: 1 });
-    expect((await call('GET', '/attendance?from=bad', 'admin')).status).toBe(400);
+    expect((await call('GET', '/attendance?from=bad', 'superadmin')).status).toBe(400);
 
     const absent = await call('GET', `/attendance/absent?date=${date}&groupId=${gid}`, 'manager');
     expect(absent.data).toHaveLength(2);
@@ -599,7 +599,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
   it('stores role-specific profile fields, last login and locks after failed logins', async () => {
     const make = (extra: Record<string, unknown>) =>
-      call('POST', '/users', 'admin', { fullName: 'E2E Profil', password: 'ProfilPass123', ...extra });
+      call('POST', '/users', 'superadmin', { fullName: 'E2E Profil', password: 'ProfilPass123', ...extra });
     expect((await make({ email: 'e2e-prof1@test.local', role: 'branch' })).status, 'branch needs a branch name').toBe(400);
     expect((await make({ email: 'e2e-prof2@test.local', role: 'manager', branchName: 'X' })).status, 'branch name only for branch').toBe(400);
     const branch = await make({ email: 'e2e-prof3@test.local', role: 'branch', branchName: 'E2E Filial A', position: 'Sotuvchi' });
@@ -620,11 +620,11 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const locked = await login('ProfilPass123');
     expect(locked.status, 'locked even with the right password').toBe(401);
     expect(locked.data.message).toContain('bloklangan');
-    const listed = await call('GET', `/users?q=e2e-prof3`, 'admin');
+    const listed = await call('GET', `/users?q=e2e-prof3`, 'superadmin');
     const row = (Array.isArray(listed.data) ? listed.data : listed.data.items)[0];
     expect(row.lockedUntil).not.toBeNull();
     expect(row.lastLoginAt).not.toBeNull();
-    expect((await call('PATCH', `/users/${branch.data.id}`, 'admin', { unlock: true })).data.lockedUntil).toBeNull();
+    expect((await call('PATCH', `/users/${branch.data.id}`, 'superadmin', { unlock: true })).data.lockedUntil).toBeNull();
     expect((await login('ProfilPass123')).status).toBe(200);
   });
 

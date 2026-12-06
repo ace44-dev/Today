@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { homePathFor, loginAdmin } from '../../services/auth';
-import { isModuleSubdomain, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
+import { isModuleSubdomain, modulePath, moduleUrl, panelModuleFor, type ModuleSubdomain } from '../../services/subdomains';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -51,11 +51,11 @@ export default function AdminLogin() {
               ? 'qabul'
             : account.user.role === 'examiner' || examinerRequested
               ? 'examiner'
-              : account.user.role === 'publisher' || publisherRequested ? 'publisher' : 'admin';
+              : account.user.role === 'publisher' || publisherRequested ? 'publisher' : panelModuleFor(account.user.role);
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
       const destination = target === 'warehouse' || target === 'branch' || target === 'qabul' || target === 'publisher'
         ? undefined
-        : from ?? (target === 'admin' || target === 'yurist' ? homePathFor(account.user.role) : undefined);
+        : from ?? (target === 'superadmin' || target === 'manager' || target === 'yurist' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);
       if (!isModuleSubdomain(target)) {
         window.location.assign(moduleUrl(target, path));

@@ -12,7 +12,7 @@ class AdminOnly {
   handle() {}
 }
 class Shared {
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   handle() {}
 }
 
@@ -36,7 +36,7 @@ describe('JwtAuthGuard', () => {
   });
 
   it('rejects a token signed with another secret', async () => {
-    const forged = await new JwtService({ secret: 'y'.repeat(64) }).signAsync({ sub: 1, email: 'a@b.uz', role: 'admin' });
+    const forged = await new JwtService({ secret: 'y'.repeat(64) }).signAsync({ sub: 1, email: 'a@b.uz', role: 'superadmin' });
     await expect(guard.canActivate(contextFor(Shared, `Bearer ${forged}`).context)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
@@ -52,7 +52,7 @@ describe('JwtAuthGuard', () => {
   });
 
   it('defaults to admin-only when no roles are declared', async () => {
-    await expect(guard.canActivate(contextFor(AdminOnly, `Bearer ${await tokenFor('admin')}`).context)).resolves.toBe(true);
+    await expect(guard.canActivate(contextFor(AdminOnly, `Bearer ${await tokenFor('superadmin')}`).context)).resolves.toBe(true);
     await expect(guard.canActivate(contextFor(AdminOnly, `Bearer ${await tokenFor('manager')}`).context)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

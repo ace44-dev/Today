@@ -21,19 +21,19 @@ export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
 
   @Get()
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   list() {
     return this.roomsService.list();
   }
 
   @Post()
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   create(@Body() dto: CreateRoomDto) {
     return this.roomsService.create(dto);
   }
 
   @Patch(':id')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateRoomDto) {
     return this.roomsService.update(id, dto);
   }

@@ -6,7 +6,7 @@ import { ErrorNote } from "./studentUi";
 import { inputClass, primaryButton } from "./ui";
 
 export default function SettingsPage() {
-  const isAdmin = getUserRole() === "admin";
+  const isAdmin = getUserRole() === "superadmin";
   const user = getAdminUser();
 
   return (

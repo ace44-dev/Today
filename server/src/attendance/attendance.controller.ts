@@ -12,7 +12,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 @ApiTags('Attendance')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('admin', 'manager')
+@Roles('superadmin', 'manager')
 @Controller('attendance')
 export class AttendanceController {
   constructor(private readonly attendanceService: AttendanceService) {}

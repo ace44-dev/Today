@@ -36,7 +36,7 @@ export class StudentsController {
   // ---- Qabul (menejer) ----
 
   @Get()
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   @ApiOperation({ summary: 'O‘quvchilar ro‘yxati (holat va qidiruv bilan)' })
   list(
     @Query('status') status?: string,
@@ -53,13 +53,13 @@ export class StudentsController {
   }
 
   @Get('stats')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   stats() {
     return this.studentsService.stats();
   }
 
   @Post()
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   @UseGuards(RateLimitGuard)
   @RateLimit(20, 60)
   @HttpCode(HttpStatus.CREATED)
@@ -74,7 +74,7 @@ export class StudentsController {
   // ---- Imtihon: navbat (examiner va menejer) ----
 
   @Get('exam/queue')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   @ApiOperation({ summary: 'Test navbati: bugungi va davom etayotgan o‘quvchilar' })
   examQueue() {
     return this.studentsService.getExamQueue();
@@ -83,20 +83,20 @@ export class StudentsController {
   // ---- Bitta o'quvchi ----
 
   @Get(':id')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.findOne(id);
   }
 
   @Get(':id/group-suggestions')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   @ApiOperation({ summary: 'Daraja bo‘yicha mos guruhlar' })
   groupSuggestions(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.groupSuggestions(id);
   }
 
   @Post(':id/start')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'O‘quvchi uchun testni ochish (savollar tuziladi)' })
   startExam(
@@ -107,14 +107,14 @@ export class StudentsController {
   }
 
   @Get(':id/test')
-  @Roles('admin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'examiner', 'tablet')
   @ApiOperation({ summary: 'Ochilgan test savollari (to‘g‘ri javoblarsiz)' })
   getTest(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.getTest(id);
   }
 
   @Post(':id/cancel-test')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Davom etayotgan testni bekor qilish' })
   cancelTest(@Param('id', ParseUUIDPipe) id: string) {
@@ -122,7 +122,7 @@ export class StudentsController {
   }
 
   @Post(':id/tests')
-  @Roles('admin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'examiner', 'tablet')
   @ApiOperation({ summary: 'Javoblarni yuborish (server tekshiradi)' })
   saveTestResult(
     @Param('id', ParseUUIDPipe) id: string,

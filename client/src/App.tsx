@@ -6,7 +6,7 @@ import HomePage from './HomePage';
 import AdminLogin from './admin/admin/AdminLogin';
 import ProtectedRoute from './admin/ProtectedRoute';
 
-import AdminLayout from './admin/AdminLayout';
+import PanelShell from './admin/PanelShell';
 import AdminDashboard from './admin/AdminDashboard';
 import CoursesPage from './admin/CoursesPage';
 import ApplicationsPage from './admin/ApplicationsPage';
@@ -49,7 +49,7 @@ import TeacherGroupPicker from './teacher/TeacherGroupPicker';
 import TeacherSchedulePage from './teacher/TeacherSchedulePage';
 import ExaminerProtectedRoute from './admin/ExaminerProtectedRoute';
 import ExaminerLayout from './examiner/ExaminerLayout';
-import { sharedLoginHostname } from './services/subdomains';
+import { isPanelHost, sharedLoginHostname } from './services/subdomains';
 import PublisherProtectedRoute from './publisher/PublisherProtectedRoute';
 import PublisherShell from './publisher/components/PublisherShell';
 import PublisherDashboard from './publisher/DashboardPage';
@@ -113,18 +113,17 @@ function panelRoutes(base: string) {
   return (
     <>
       {/* To'liq ekranli ish oynasi (menyusiz) */}
-      <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
+      <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
         <Route path={`${base}/students/new`} element={<RegisterStudentPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
-        <Route path={root} element={<AdminLayout />}>
+        <Route path={root} element={<PanelShell />}>
           <Route index element={<PanelHome dashboard={<AdminDashboard />} base={base} />} />
 
-          <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
             <Route path="groups" element={<GroupsPage />} />
-            <Route path="books" element={<BooksPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="attendance" element={<AttendancePage />} />
@@ -132,23 +131,24 @@ function panelRoutes(base: string) {
             <Route path="events" element={<EventsManagePage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'manager', 'examiner']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin', 'examiner']} />}>
             <Route path="exam" element={<ExaminerPanel />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="messages" element={<MessagesInboxPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin']} />}>
+            <Route path="books" element={<BooksPage />} />
             <Route path="book-orders" element={<BookOrdersPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'author']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin', 'author']} />}>
             <Route path="questions" element={<QuestionsPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
@@ -227,14 +227,14 @@ function tabletRoutes(prefix: string) {
 function QabulToAdminRedirect() {
   useEffect(() => {
     const { protocol, hostname, port } = window.location;
-    window.location.replace(`${protocol}//${hostname.replace(/^qabul\./, 'admin.')}${port ? `:${port}` : ''}/exam`);
+    window.location.replace(`${protocol}//${hostname.replace(/^qabul\./, 'superadmin.')}${port ? `:${port}` : ''}/exam`);
   }, []);
   return null;
 }
 
 export default function App() {
   const hostname = window.location.hostname.toLowerCase();
-  const isAdminSubdomain = hostname.startsWith('admin.');
+  const isAdminSubdomain = isPanelHost(hostname);
   const isQabulSubdomain = hostname.startsWith('qabul.');
   const isTeacherSubdomain = hostname.startsWith('teacher.');
   const isPublisherSubdomain = hostname.startsWith('publisher.');

@@ -24,7 +24,7 @@ import {
 } from './dto/exam.dto.js';
 import { ExamService } from './exam.service.js';
 
-const QUESTION_MANAGERS = ['admin', 'author'] as const;
+const QUESTION_MANAGERS = ['superadmin', 'author'] as const;
 
 @ApiTags('Exam')
 @ApiBearerAuth()
@@ -34,7 +34,7 @@ export class ExamController {
   constructor(private readonly examService: ExamService) {}
 
   @Get('subjects')
-  @Roles('admin', 'examiner', ...QUESTION_MANAGERS)
+  @Roles('superadmin', 'examiner', ...QUESTION_MANAGERS)
   subjects() {
     return this.examService.subjects();
   }

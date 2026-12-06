@@ -28,7 +28,7 @@ export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}
 
   @Get('payments')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   listPayments(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -48,19 +48,19 @@ export class FinanceController {
   }
 
   @Post('payments')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   createPayment(@Body() dto: CreatePaymentDto, @Req() request: AuthenticatedRequest) {
     return this.financeService.createPayment(dto, request.user!.sub);
   }
 
   @Delete('payments/:id')
-  @Roles('admin')
+  @Roles('superadmin')
   deletePayment(@Param('id', ParseIntPipe) id: number) {
     return this.financeService.deletePayment(id);
   }
 
   @Get('expenses')
-  @Roles('admin')
+  @Roles('superadmin')
   listExpenses(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -73,19 +73,19 @@ export class FinanceController {
   }
 
   @Post('expenses')
-  @Roles('admin')
+  @Roles('superadmin')
   createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest) {
     return this.financeService.createExpense(dto, request.user!.sub);
   }
 
   @Delete('expenses/:id')
-  @Roles('admin')
+  @Roles('superadmin')
   deleteExpense(@Param('id', ParseIntPipe) id: number) {
     return this.financeService.deleteExpense(id);
   }
 
   @Get('debts')
-  @Roles('admin', 'manager', 'yurist')
+  @Roles('superadmin', 'manager', 'yurist')
   debts(
     @Query('groupId') groupId?: string,
     @Query('q') q?: string,
@@ -100,7 +100,7 @@ export class FinanceController {
   }
 
   @Get('summary')
-  @Roles('admin')
+  @Roles('superadmin')
   summary(@Query('months') months?: string) {
     const parsed = Math.floor(Number(months));
     return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12);

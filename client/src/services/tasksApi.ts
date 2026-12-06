@@ -17,6 +17,7 @@ export interface Task {
   assigneeName: string;
   assigneeRole: string;
   createdByName: string | null;
+  createdById: number | null;
   dueDate: string | null;
   createdAt: string;
   steps: TaskStep[];

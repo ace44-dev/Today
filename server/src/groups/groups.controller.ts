@@ -30,7 +30,7 @@ export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
 
   @Get()
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   list(
     @Query('q') q?: string,
     @Query('subject') subject?: string,
@@ -50,31 +50,31 @@ export class GroupsController {
   }
 
   @Get('teachers')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   teachers() {
     return this.groupsService.teachers();
   }
 
   @Get(':id')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.groupsService.findOne(id);
   }
 
   @Post()
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   create(@Body() dto: CreateGroupDto) {
     return this.groupsService.create(dto);
   }
 
   @Patch(':id')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGroupDto) {
     return this.groupsService.update(id, dto);
   }
 
   @Post(':id/members')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   addMember(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: AddGroupMemberDto,
@@ -83,7 +83,7 @@ export class GroupsController {
   }
 
   @Delete(':id/members/:studentId')
-  @Roles('admin', 'manager')
+  @Roles('superadmin', 'manager')
   removeMember(
     @Param('id', ParseIntPipe) id: number,
     @Param('studentId', ParseUUIDPipe) studentId: string,

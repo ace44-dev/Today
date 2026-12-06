@@ -8,7 +8,7 @@ import ModuleRedirect from './ModuleRedirect';
 export default function PanelHome({ dashboard }: { dashboard: ReactNode; base: string }) {
   const role = getUserRole();
 
-  if (role === 'admin') return <>{dashboard}</>;
+  if (role === 'superadmin') return <>{dashboard}</>;
 
   if (role === 'publisher') return <ModuleRedirect module="publisher" />;
 
