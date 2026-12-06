@@ -51,6 +51,9 @@ async function cleanup() {
   await db.query(`DELETE FROM book_orders WHERE branch LIKE 'E2E %'`);
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
+  await db.query(
+    `UPDATE exam_tablets SET device_id = NULL, last_seen = NULL, student_id = NULL, student_name = NULL, subject = NULL, mode = NULL, cefr = NULL, phase = NULL, started_at = NULL`,
+  );
   await db.query(`DELETE FROM exam_questions WHERE subject = 'E2E Fan'`);
   await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM groups WHERE name LIKE 'E2E %'`);
@@ -490,6 +493,51 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(again.data.summary.sent + again.data.summary.logged, 'no duplicate notice').toBe(0);
     expect((await call('GET', `/attendance/absent?date=${date}&groupId=${gid}`, 'manager')).data.find((r: { id: number }) => r.id === withPhone.id).notified).toBe(true);
     expect((await call('POST', '/attendance/absence-notices', 'manager', { date: '2099-03-03', studentIds: ids })).status).toBe(400);
+  });
+
+  it('keeps tablet state on the server: one device per tablet, random free assignment, forward-only phases', async () => {
+    const student = await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, subjects, consent)
+       VALUES ('E2E Planshet o‘quvchi', '901112244', ARRAY['E2E Fan'], true) RETURNING id`,
+    );
+    const studentId: string = student.rows[0].id;
+    const list = await call('GET', '/exam-tablets', 'tablet');
+    expect(list.status).toBe(200);
+    expect(list.data).toHaveLength(5);
+    expect((await call('GET', '/exam-tablets', 'publisher')).status).toBe(403);
+    expect(list.data.every((tablet: Record<string, unknown>) => !('deviceId' in tablet))).toBe(true);
+
+    const assign = (role: string) =>
+      call('POST', '/exam-tablets/assign', role, { studentId, subject: 'E2E Fan', mode: 'placement' });
+    expect((await assign('examiner')).status, 'no tablet is online yet').toBe(409);
+    expect((await assign('tablet')).status).toBe(403);
+
+    expect((await call('POST', '/exam-tablets/3/ping', 'tablet', { deviceId: 'e2e-device-aaaa' })).status).toBe(200);
+    const taken = await call('POST', '/exam-tablets/3/ping', 'tablet', { deviceId: 'e2e-device-bbbb' });
+    expect(taken.status, 'another device cannot take a live tablet').toBe(409);
+    expect((await call('POST', '/exam-tablets/3/ping', 'tablet', { deviceId: 'e2e-device-aaaa' })).data.mine).toBe(true);
+    expect((await call('POST', '/exam-tablets/3/ping', 'examiner', { deviceId: 'e2e-device-cccc' })).status).toBe(403);
+    const mine = await call('GET', '/exam-tablets?deviceId=e2e-device-aaaa', 'tablet');
+    expect(mine.data.find((tablet: { id: number }) => tablet.id === 3)).toMatchObject({ online: true, mine: true });
+
+    const assigned = await assign('examiner');
+    expect(assigned.status).toBe(200);
+    expect(assigned.data.tabletId).toBe(3);
+    expect((await assign('examiner')).status, 'student is already on a tablet').toBe(409);
+    expect((await call('PATCH', '/exam-tablets/3/phase', 'tablet', { phase: 'psych' })).status).toBe(200);
+    expect((await call('PATCH', '/exam-tablets/3/phase', 'tablet', { phase: 'psych' })).status, 'no going back').toBe(400);
+    const state = await call('GET', '/exam-tablets', 'examiner');
+    expect(state.data.find((tablet: { id: number }) => tablet.id === 3).assignment).toMatchObject({
+      studentName: 'E2E Planshet o‘quvchi', phase: 'psych', mode: 'placement',
+    });
+
+    expect((await call('POST', '/exam-tablets/3/leave', 'tablet', { deviceId: 'e2e-device-bbbb' })).status).toBe(200);
+    expect((await call('POST', '/exam-tablets/3/ping', 'tablet', { deviceId: 'e2e-device-bbbb' })).status, 'leave by a stranger changes nothing').toBe(409);
+    expect((await call('DELETE', '/exam-tablets/3/assignment', 'examiner')).status).toBe(200);
+    expect((await call('GET', '/exam-tablets', 'examiner')).data.find((tablet: { id: number }) => tablet.id === 3).assignment).toBeNull();
+    expect((await call('POST', '/exam-tablets/3/leave', 'tablet', { deviceId: 'e2e-device-aaaa' })).status).toBe(200);
+    expect((await call('POST', '/exam-tablets/3/ping', 'tablet', { deviceId: 'e2e-device-bbbb' })).status, 'freed after leave').toBe(200);
+    expect((await call('POST', '/exam-tablets/9/ping', 'tablet', { deviceId: 'e2e-device-aaaa' })).status).toBe(404);
   });
 
   it('stores role-specific profile fields, last login and locks after failed logins', async () => {

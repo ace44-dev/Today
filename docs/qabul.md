@@ -15,10 +15,19 @@ Backend tayyor bo'lgach faqat shu fayl API chaqiruvlariga almashtiriladi. Oddiy 
 
 ## Planshet paneli
 
-`/tablet/1` … `/tablet/5` (`qabul.` subdomenida ham). Planshetning **o'z paneli** va o'z akkaunti bor: yangi rol `tablet` (migratsiya `1798000000000-AddTabletRole`, `roles.ts`). Admin "Foydalanuvchilar"da `tablet` rolida akkaunt yaratadi; u login qilgach `qabul.` subdomenidagi planshet paneliga (`/tablet`) tushadi va planshet raqamini tanlaydi. Administrator ham sinash uchun kira oladi.
-**Backend:** oddiy daraja testi uchun `tablet` roliga `GET /students/:id/test` va `POST /students/:id/tests` ruxsati kerak (faqat shu planshetga biriktirilgan o'quvchi uchun).
-Sahifa har 5 soniyada "tirikman" signali yuboradi (`lastSeen`); 15 soniya signal bo'lmasa planshet o'chiq hisoblanadi va tanlanmaydi.
-Mock rejimda examiner va planshet **bir brauzerda** (turli oyna) ishlaydi; haqiqiy qurilmalar uchun server (polling yoki WebSocket) kerak.
+Bitta umumiy `tablet` akkaunti bilan kiriladi; keyin `/tablet` sahifasida 5 ta planshetdan biri tanlanadi (`/tablet/1` … `/tablet/5`, `qabul.` subdomenida ham). **Holat serverda** (jadval `exam_tablets`, migratsiya `1798900000000`, modul `server/src/exam-tablets`):
+
+| Endpoint | Kim | Vazifa |
+|---|---|---|
+| `GET /exam-tablets?deviceId=` | admin, manager, examiner, tablet | 5 ta planshet: `online`, `mine`, `assignment` |
+| `POST /exam-tablets/:n/ping { deviceId }` | tablet, admin | Qurilma planshetni egallaydi/signal beradi; boshqa qurilma ishlatayotgan bo'lsa 409 |
+| `POST /exam-tablets/:n/leave { deviceId }` | tablet, admin | Qurilma chiqib ketadi (planshet bo'shaydi) |
+| `POST /exam-tablets/assign` | admin, manager, examiner | Testni tasodifiy bo'sh va yoniq planshetga biriktiradi (tranzaksiya, `SKIP LOCKED`); bo'sh yo'q → 409 |
+| `PATCH /exam-tablets/:n/phase` | tablet, admin | `psych` → `done` (faqat oldinga) |
+| `DELETE /exam-tablets/:n/assignment` | admin, manager, examiner, tablet | Planshetni bo'shatadi |
+
+Qurilma `deviceId`ni `localStorage`da saqlaydi. Sahifa har 5 soniyada signal yuboradi; 15 soniya signal bo'lmasa planshet "o'chiq" va boshqa qurilma uchun bo'sh. Oddiy daraja testi uchun `tablet` roliga `GET /students/:id/test` va `POST /students/:id/tests` ruxsat etilgan.
+**Hali mock (localStorage):** CEFR da'vosi, CEFR natijasi va psixotest javoblari — ular hali bazaga ko'chmagan, shuning uchun faqat bitta brauzerda ko'rinadi.
 
 ## Backend yozadigan narsalar
 
@@ -26,11 +35,6 @@ Mock rejimda examiner va planshet **bir brauzerda** (turli oyna) ishlaydi; haqiq
 |---|---|
 | Qulay dars vaqti | `students.preferred_times text[]` (menejer formasida belgilanadi: ertalab / tushdan keyin / kechqurun / dam olish kunlari). Hozir mockda (`schedule`). Guruhga biriktirishda menejerga ko'rsatilsin. |
 | CEFR da'vosi | `students.claimed_cefr` (`A1`..`C2`, null). `POST /students` va `GET /students/exam/queue` qaytarsin (`claimedCefr`). |
-| Planshetlar | jadval `exam_tablets(id 1..5, last_seen, student_id, mode, subject, phase, started_at)`. |
-| Heartbeat | `POST /exam/tablets/:id/ping` |
-| Boshlash | `POST /exam/tablets/assign { studentId, subject }` — server o'zi tasodifiy bo'sh yoniq planshetni tanlaydi (poyga holatidan himoya: tranzaksiya), `{ tabletId }` qaytaradi. Bo'sh yo'q → 409. |
-| Planshet holati | `GET /exam/tablets/:id` (polling) → `assignment` yoki `null`. |
-| Faza | `PATCH /exam/tablets/:id/phase { phase: 'psych' \| 'done' }`, tugagach `DELETE /exam/tablets/:id/assignment`. |
 | CEFR test savollari | `GET /exam/cefr-test?studentId=` → `{ skill: 'listening' \| 'reading', text, audioUrl?, questions: [{prompt, choices}] }[]`. **To'g'ri javob klientga yuborilmasin**, server tekshirsin (hozir namuna `skillBank.ts`da, javoblari bilan). |
 | CEFR natija | `POST /students/:id/cefr-result { skills: [{skill, answers}] }` → `{ skills: [{skill, correct, total}], confirmed }`. Qoida: ikkala skill 60%+ bo'lsa da'vo qilingan daraja tasdiqlanadi (o'zgartirish mumkin). |
 | Psixotest | `POST /students/:id/survey { answers: { [questionId]: optionIndex } }`; savollar `psychQuestions.ts`da (keyin bazaga ko'chirish mumkin). Faqat menejer/admin ko'radi. |

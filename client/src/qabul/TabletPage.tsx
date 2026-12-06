@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Hourglass, Tablet as TabletIcon } from 'lucide-react'
 
 import ExamTestRunner from './ExamTestRunner'
 import PsychTest from './PsychTest'
 import SkillTestRunner from './SkillTestRunner'
 import { TABLET_COUNT, type SkillResult } from './flowTypes'
-import { isTabletOnline, pingTablet, releaseTablet, saveOutcome, savePsych, setTabletPhase } from './qabulStore'
-import { useNow, useQabul } from './useQabul'
+import { saveOutcome, savePsych } from './qabulStore'
+import { leaveTablet, pingTablet, releaseTablet, setTabletPhase, useTablets } from './tabletApi'
 import './exam-test.css'
 
 const PING_MS = 5000
@@ -20,22 +20,22 @@ const TABLET_NO_KEY = 'today_tablet_no'
  */
 export function TabletPicker() {
 	const [search] = useSearchParams()
-	const state = useQabul()
-	const now = useNow()
+	const { tablets, loaded } = useTablets()
 	const saved = Number(window.localStorage.getItem(TABLET_NO_KEY))
-	const savedTablet = state.tablets.find(tablet => tablet.id === saved)
-	// Oxirgi ishlatilgan planshet hozir bo'sh bo'lsa, tanlash oynasi o'tkazib yuboriladi.
-	if (!search.has('change') && savedTablet && !isTabletOnline(savedTablet, now)) return <Navigate to={`/tablet/${saved}`} replace />
+	const savedTablet = tablets.find(tablet => tablet.id === saved)
+	// Oxirgi ishlatilgan planshet hozir bo'sh (yoki shu qurilmaniki) bo'lsa, tanlash oynasi o'tkazib yuboriladi.
+	if (!search.has('change') && savedTablet && (!savedTablet.online || savedTablet.mine)) return <Navigate to={`/tablet/${saved}`} replace />
 	return (
 		<main className="exam-run-shell">
 			<div className="exam-run-orbit" aria-hidden="true" />
 			<section className="exam-run-ready-card">
 				<span className="exam-run-setup-icon"><TabletIcon size={28} /></span>
 				<h1>Planshetni tanlang</h1>
-				<p>Bo‘sh planshetlardan birini tanlang. Band planshetni boshqa qurilma ishlatmoqda.</p>
+				<p>{search.get('busy') ? 'Bu planshetni boshqa qurilma ishlatmoqda. Boshqasini tanlang.' : 'Bo‘sh planshetlardan birini tanlang. Band planshetni boshqa qurilma ishlatmoqda.'}</p>
+				{loaded && tablets.length === 0 && <p>Planshetlar ro‘yxatini yuklab bo‘lmadi.</p>}
 				<div className="exam-run-ready-actions">
-					{state.tablets.map(tablet => {
-						const busy = isTabletOnline(tablet, now) && tablet.id !== saved
+					{tablets.map(tablet => {
+						const busy = tablet.online && !tablet.mine
 						const label = tablet.assignment ? `${tablet.assignment.studentName} testda` : busy ? 'band' : 'bo‘sh'
 						return (
 							<Link key={tablet.id} to={busy ? '#' : `/tablet/${tablet.id}`} onClick={event => busy && event.preventDefault()} aria-disabled={busy}>
@@ -58,24 +58,36 @@ export default function TabletPage() {
 	const params = useParams()
 	const tabletId = Number(params.n)
 	const valid = Number.isInteger(tabletId) && tabletId >= 1 && tabletId <= TABLET_COUNT
-	const state = useQabul()
-	const assignment = valid ? state.tablets.find(tablet => tablet.id === tabletId)?.assignment ?? null : null
+	const navigate = useNavigate()
+	const { tablets, refresh } = useTablets()
+	const assignment = valid ? tablets.find(tablet => tablet.id === tabletId)?.assignment ?? null : null
 	const [paused, setPaused] = useState(false)
 
 	useEffect(() => {
 		if (!valid) return undefined
-		window.localStorage.setItem(TABLET_NO_KEY, String(tabletId))
-		pingTablet(tabletId)
-		const timer = window.setInterval(() => pingTablet(tabletId), PING_MS)
-		return () => window.clearInterval(timer)
-	}, [valid, tabletId])
+		let active = true
+		const ping = () => pingTablet(tabletId).then(
+			() => window.localStorage.setItem(TABLET_NO_KEY, String(tabletId)),
+			() => {
+				// 409: planshetni boshqa qurilma ishlatmoqda
+				if (active) navigate('/tablet?change=1&busy=1', { replace: true })
+			},
+		)
+		void ping()
+		const timer = window.setInterval(() => void ping(), PING_MS)
+		return () => {
+			active = false
+			window.clearInterval(timer)
+			void leaveTablet(tabletId).catch(() => undefined)
+		}
+	}, [valid, tabletId, navigate])
 
 	const phase = assignment?.phase
 	useEffect(() => {
 		if (phase !== 'done') return undefined
-		const timer = window.setTimeout(() => releaseTablet(tabletId), 8000)
+		const timer = window.setTimeout(() => void releaseTablet(tabletId).then(refresh, refresh), 8000)
 		return () => window.clearTimeout(timer)
-	}, [phase, tabletId])
+	}, [phase, tabletId, refresh])
 	useEffect(() => setPaused(false), [assignment?.studentId])
 
 	if (!valid) return <Navigate to="/tablet" replace />
@@ -115,7 +127,7 @@ export default function TabletPage() {
 				studentName={assignment.studentName}
 				onDone={answers => {
 					savePsych(assignment.studentId, { answers, finishedAt: new Date().toISOString() })
-					setTabletPhase(tabletId, 'done')
+					void setTabletPhase(tabletId, 'done').then(refresh)
 				}}
 			/>
 		)
@@ -135,7 +147,7 @@ export default function TabletPage() {
 						confirmed: skills.every(skill => skill.correct / skill.total >= 0.6),
 						finishedAt: new Date().toISOString(),
 					})
-					setTabletPhase(tabletId, 'psych')
+					void setTabletPhase(tabletId, 'psych').then(refresh)
 				}}
 			/>
 		)
@@ -157,7 +169,7 @@ export default function TabletPage() {
 		<ExamTestRunner
 			key={assignment.studentId}
 			studentId={assignment.studentId}
-			onClose={finished => (finished ? setTabletPhase(tabletId, 'psych') : setPaused(true))}
+			onClose={finished => (finished ? void setTabletPhase(tabletId, 'psych').then(refresh) : setPaused(true))}
 		/>
 	)
 }

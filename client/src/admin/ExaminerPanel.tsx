@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Clock3, FileCheck2, Play, RefreshCw, Tablet as TabletIcon, Users, X } from 'lucide-react';
 import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, type ExaminerQueueStudent } from '../services/api';
 import { CEFR_SUBJECTS, type ExamMode } from '../qabul/flowTypes';
-import { assignRandomTablet, isTabletOnline, releaseTablet } from '../qabul/qabulStore';
-import { useNow, useQabul } from '../qabul/useQabul';
+import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
+import { useQabul } from '../qabul/useQabul';
 import { ResultChips } from './studentUi';
 import './examiner-panel.css';
 
@@ -19,7 +19,7 @@ export default function ExaminerPanel() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<Record<string, string>>({});
   const qabul = useQabul();
-  const now = useNow();
+  const { tablets, refresh: refreshTablets } = useTablets();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -55,16 +55,20 @@ export default function ExaminerPanel() {
     setError('');
     setNotice('');
     try {
-      if (!qabul.tablets.some((tablet) => !tablet.assignment && isTabletOnline(tablet, Date.now()))) {
+      if (!tablets.some((tablet) => !tablet.assignment && tablet.online)) {
         setError('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
         return;
       }
       if (mode === 'placement') await startStudentTest(studentId, subject);
-      const assigned = assignRandomTablet({ studentId, studentName: student.fullName, subject, mode });
-      if (!assigned.ok) {
+      let assigned: { tabletId: number };
+      try {
+        assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? qabul.claims[studentId] ?? null : null });
+      } catch (cause) {
         if (mode === 'placement') await cancelStudentTest(studentId);
-        setError(assigned.error);
+        setError(cause instanceof Error ? cause.message : 'Planshetni biriktirib bo‘lmadi.');
         return;
+      } finally {
+        await refreshTablets();
       }
       setNotice(`${student.fullName} uchun test ${assigned.tabletId}-planshetda boshlandi.`);
       await refresh();
@@ -77,14 +81,15 @@ export default function ExaminerPanel() {
   }
 
   async function cancelExam(student: ExaminerQueueStudent) {
-    const job = qabul.tablets.find((tablet) => tablet.assignment?.studentId === student.id)?.assignment;
+    const job = tablets.find((tablet) => tablet.assignment?.studentId === student.id)?.assignment;
     if (job?.phase !== 'done' && !window.confirm(`${student.fullName} uchun davom etayotgan testni bekor qilasizmi? Belgilangan javoblar saqlanmaydi.`)) return;
     setBusyId(student.id);
     setError('');
     try {
-      const onTablet = qabul.tablets.find((tablet) => tablet.assignment?.studentId === student.id);
+      const onTablet = tablets.find((tablet) => tablet.assignment?.studentId === student.id);
       if (!onTablet || (onTablet.assignment?.mode === 'placement' && onTablet.assignment.phase === 'test')) await cancelStudentTest(student.id);
-      if (onTablet) releaseTablet(onTablet.id);
+      if (onTablet) await releaseTablet(onTablet.id);
+      await refreshTablets();
       try {
         window.localStorage.removeItem(`today_exam_session_v3_${student.id}`);
       } catch {
@@ -101,7 +106,7 @@ export default function ExaminerPanel() {
 
   const students = queue?.students ?? [];
   // Navbatda: yangi o'quvchilar va hali boshqa fanlari qolgan, test topshirib bo'lganlar
-  const onTablet = new Set(qabul.tablets.flatMap((tablet) => (tablet.assignment ? [tablet.assignment.studentId] : [])));
+  const onTablet = new Set(tablets.flatMap((tablet) => (tablet.assignment ? [tablet.assignment.studentId] : [])));
   const waiting = students.filter((student) => student.status !== 'grouped' && !onTablet.has(student.id) && (
     student.examStatus === 'waiting' || (student.examStatus === 'completed' && untestedSubjects(student).length > 0)
   ));
@@ -133,8 +138,8 @@ export default function ExaminerPanel() {
       <section className="examiner-active-list">
         <div className="examiner-section-heading"><div><h3>Planshetlar</h3><p>Bo‘sh planshetlardan biri tasodifiy tanlanadi. Planshet sahifasi: <code>/tablet/1</code> … <code>/tablet/5</code>.</p></div></div>
         <div className="active-exam-list">
-          {qabul.tablets.map((tablet) => {
-            const online = isTabletOnline(tablet, now);
+          {tablets.map((tablet) => {
+            const online = tablet.online;
             const job = tablet.assignment;
             const student = job ? students.find((entry) => entry.id === job.studentId) : undefined;
             return <article key={tablet.id}>

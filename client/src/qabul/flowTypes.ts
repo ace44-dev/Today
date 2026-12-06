@@ -14,23 +14,6 @@ export const TABLET_COUNT = 5
 export type ExamMode = 'placement' | 'cefr'
 export type TabletPhase = 'test' | 'psych' | 'done'
 
-export type TabletAssignment = {
-	studentId: string
-	studentName: string
-	subject: string
-	mode: ExamMode
-	cefr: CefrLevel | null
-	phase: TabletPhase
-	startedAt: string
-}
-
-export type Tablet = {
-	id: number
-	/** Planshet sahifasi oxirgi marta shu vaqtda "tirik" ekanini bildirgan (ms). */
-	lastSeen: number
-	assignment: TabletAssignment | null
-}
-
 export type SkillName = 'listening' | 'reading'
 
 export type SkillResult = {
@@ -58,7 +41,6 @@ export type QabulState = {
 	claims: Record<string, CefrLevel>
 	/** Menejer yozgan: o'quvchiga qulay dars vaqtlari. */
 	schedule: Record<string, string[]>
-	tablets: Tablet[]
 	outcomes: Record<string, CefrOutcome>
 	psych: Record<string, PsychSubmission>
 }

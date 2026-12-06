@@ -20,6 +20,7 @@ import { SchoolModule } from './school/school.module.js';
 import { StudentModule } from './student/student.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
+import { ExamTabletsModule } from './exam-tablets/exam-tablets.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { TelegramModule } from './telegram/telegram.module.js';
 import { HealthController } from './health.controller.js';
@@ -75,6 +76,7 @@ import { HealthController } from './health.controller.js';
     NotificationsModule,
     TelegramModule,
     TasksModule,
+    ExamTabletsModule,
     AttendanceModule,
   ],
 })
