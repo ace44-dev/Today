@@ -1,11 +1,12 @@
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
 import { moduleUrl } from '../services/subdomains';
 import ExaminerDashboard from './ExaminerDashboard';
-import './examiner-shell.css';
+import '../teacher/tp.css';
+import './tp-examiner.css';
 
 export default function ExaminerLayout() {
   const navigate = useNavigate();
@@ -18,14 +19,18 @@ export default function ExaminerLayout() {
     navigate('/login', { replace: true });
   }
 
-  return <div className="examiner-app">
-    <header className="examiner-app-header">
-      <a className="examiner-app-brand" href="/">
-        <span className="examiner-app-mark"><ShieldCheck size={21} /></span>
-        <span><strong>TODAY <i>TA’LIM</i></strong><small>IMTIHON MARKAZI</small></span>
-      </a>
-      <div className="examiner-app-user"><NotificationBell tasksHref={moduleUrl('superadmin', '/tasks')} /><span className="examiner-app-avatar">{initials}</span><span><strong>{fullName}</strong><small>Imtihonchi</small></span><button type="button" onClick={signOut} aria-label="Tizimdan chiqish"><LogOut size={17} /></button></div>
-    </header>
-    <main className="examiner-app-main"><ExaminerDashboard /></main>
+  return <div className="tp-app tp-xshell">
+    <div className="tp-content">
+      <header className="tp-topbar tp-xbar">
+        <a className="tp-brand" href="/"><span className="tp-brand-mark" aria-hidden="true">T</span><span className="tp-brand-copy"><b>Today Ta’lim</b><small>Imtihon markazi</small></span></a>
+        <div className="tp-topbar-end">
+          <NotificationBell tasksHref={moduleUrl('superadmin', '/tasks')} />
+          <span className="tp-user-avatar" aria-hidden="true">{initials}</span>
+          <span className="tp-user-copy tp-xuser"><b>{fullName}</b><small>Imtihonchi</small></span>
+          <button type="button" className="tp-icon-btn" onClick={signOut} title="Chiqish" aria-label="Tizimdan chiqish"><LogOut size={17} strokeWidth={1.8} /></button>
+        </div>
+      </header>
+      <main className="tp-main tp-xmain"><ExaminerDashboard /></main>
+    </div>
   </div>;
 }

@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useState } from 'react';
+import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, type ExaminerQueueStudent } from '../services/api';
+import { CEFR_SUBJECTS, type CefrLevel, type ExamMode } from '../qabul/flowTypes';
+import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
+
+/** Hali test topshirilmagan fanlar. */
+export const untestedSubjects = (student: ExaminerQueueStudent) =>
+  student.subjects.filter((name) => !student.testResults.some((result) => result.subject === name));
+
+/** Imtihonchi stoli: navbat, planshetlar va testni boshlash/bekor qilish (admin `ExaminerPanel` bilan bir xil qoidalar). */
+export function useExamDesk() {
+  const [queue, setQueue] = useState<ExamQueueData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [subjects, setSubjects] = useState<Record<string, string>>({});
+  const { tablets, refresh: refreshTablets } = useTablets();
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const refresh = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
+    try {
+      setQueue(await getExamQueue());
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Navbatni yuklab bo‘lmadi.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 5000);
+    return () => window.clearInterval(interval);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  /** O'quvchi o'zini CEFR darajasida desa va fan ingliz tili bo'lsa — skill testi, aks holda oddiy daraja testi. */
+  const modeFor = (student: ExaminerQueueStudent, subject: string): ExamMode =>
+    student.claimedCefr && CEFR_SUBJECTS.includes(subject) ? 'cefr' : 'placement';
+
+  async function begin(studentId: string) {
+    const student = queue?.students.find((entry) => entry.id === studentId);
+    const subject = subjects[studentId] ?? (student ? untestedSubjects(student)[0] ?? student.subjects[0] : undefined);
+    if (!student || !subject) return;
+    const mode = modeFor(student, subject);
+    setBusyId(studentId);
+    setError('');
+    setNotice('');
+    try {
+      if (!tablets.some((tablet) => !tablet.assignment && tablet.online)) {
+        setError('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
+        return;
+      }
+      if (mode === 'placement') await startStudentTest(studentId, subject);
+      let assigned: { tabletId: number };
+      try {
+        assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? (student.claimedCefr as CefrLevel | null) : null });
+      } catch (cause) {
+        if (mode === 'placement') await cancelStudentTest(studentId);
+        setError(cause instanceof Error ? cause.message : 'Planshetni biriktirib bo‘lmadi.');
+        return;
+      } finally {
+        await refreshTablets();
+      }
+      setNotice(`${student.fullName} uchun test ${assigned.tabletId}-planshetda boshlandi.`);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Testni boshlash imkoni bo‘lmadi.');
+      await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function cancel(student: { id: string; fullName: string }) {
+    const onTablet = tablets.find((tablet) => tablet.assignment?.studentId === student.id);
+    if (onTablet?.assignment?.phase !== 'done' && !window.confirm(`${student.fullName} uchun davom etayotgan testni bekor qilasizmi? Belgilangan javoblar saqlanmaydi.`)) return;
+    setBusyId(student.id);
+    setError('');
+    try {
+      if (!onTablet || (onTablet.assignment?.mode === 'placement' && onTablet.assignment.phase === 'test')) await cancelStudentTest(student.id);
+      if (onTablet) await releaseTablet(onTablet.id);
+      await refreshTablets();
+      try { window.localStorage.removeItem(`today_exam_session_v3_${student.id}`); } catch { /* e'tiborsiz */ }
+      setNotice('Test bekor qilindi, planshet bo‘shatildi, o‘quvchi navbatga qaytdi.');
+      await refresh(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Testni bekor qilib bo‘lmadi.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const students = queue?.students ?? [];
+  const onTablet = new Set(tablets.flatMap((tablet) => (tablet.assignment ? [tablet.assignment.studentId] : [])));
+  // Navbatda: yangi o'quvchilar va hali boshqa fanlari qolgan, test topshirib bo'lganlar
+  const waiting = students.filter((student) => student.status !== 'grouped' && !onTablet.has(student.id) && (
+    student.examStatus === 'waiting' || (student.examStatus === 'completed' && untestedSubjects(student).length > 0)
+  ));
+  // Serverda jarayonda, lekin planshetga biriktirilmagan (eski) testlar
+  const stuck = students.filter((student) => student.examStatus === 'in_progress' && !onTablet.has(student.id));
+  const completed = students.filter((student) => student.examStatus === 'completed');
+  const freeTablets = tablets.filter((tablet) => tablet.online && !tablet.assignment).length;
+
+  return {
+    loading, refreshing, busyId, error, notice, setError, setNotice, tablets, students, waiting, stuck, completed, freeTablets,
+    inProgress: onTablet.size + stuck.length,
+    subjectFor: (student: ExaminerQueueStudent) => subjects[student.id] ?? (untestedSubjects(student).length ? untestedSubjects(student) : student.subjects)[0] ?? '',
+    setSubject: (studentId: string, subject: string) => setSubjects((current) => ({ ...current, [studentId]: subject })),
+    refresh, begin, cancel,
+  };
+}

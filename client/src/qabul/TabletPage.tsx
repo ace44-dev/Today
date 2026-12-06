@@ -39,7 +39,7 @@ export function TabletPicker() {
 						const label = tablet.assignment ? `${tablet.assignment.studentName} testda` : busy ? 'band' : 'bo‘sh'
 						return (
 							<Link key={tablet.id} to={busy ? '#' : `/tablet/${tablet.id}`} onClick={event => busy && event.preventDefault()} aria-disabled={busy}>
-								<button type="button" disabled={busy} title={label}>{tablet.id}<small style={{ display: 'block', fontSize: 11 }}>{label}</small></button>
+								<button type="button" disabled={busy} title={label}>{tablet.id}<small style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{label}</small></button>
 							</Link>
 						)
 					})}
