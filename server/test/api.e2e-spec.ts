@@ -398,8 +398,11 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const assignees = await call('GET', '/tasks/assignees', 'superadmin');
     const manager = assignees.data.find((u: { fullName: string }) => u.fullName === 'E2E manager');
     expect(manager, 'manager is assignable').toBeTruthy();
-    expect((await call('GET', '/tasks/assignees', 'manager')).status).toBe(403);
-    expect((await call('POST', '/tasks', 'manager', { title: 'x y', assigneeId: manager.id, steps: [{ title: 'a' }] })).status).toBe(403);
+    const managerView = await call('GET', '/tasks/assignees', 'manager');
+    expect(managerView.status).toBe(200);
+    expect(managerView.data.some((u: { role: string }) => u.role === 'manager' || u.role === 'superadmin')).toBe(false);
+    expect((await call('POST', '/tasks', 'manager', { title: 'x y', assigneeId: manager.id, steps: [{ title: 'a' }] })).status).toBe(400);
+    expect((await call('GET', '/tasks/assignees', 'examiner')).status).toBe(403);
     expect((await call('POST', '/tasks', 'superadmin', { title: 'E2E vazifa', assigneeId: manager.id, steps: [] })).status).toBe(400);
 
     const created = await call('POST', '/tasks', 'superadmin', {
