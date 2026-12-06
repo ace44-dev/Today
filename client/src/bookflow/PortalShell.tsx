@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import { Boxes, ChartNoAxesCombined, ClipboardList, LogOut, Printer, ReceiptText, RotateCcw, Store, Warehouse, type LucideIcon } from 'lucide-react'
+import { Boxes, ChartNoAxesCombined, ClipboardCheck, ClipboardList, LogOut, Printer, ReceiptText, RotateCcw, Store, Warehouse, type LucideIcon } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
+import NotificationBell from '../components/NotificationBell'
 import { getAdminUser, logoutAdmin } from '../services/auth'
 import { BookflowProvider } from './BookflowProvider'
 import { useBookflow } from './useBookflow'
@@ -20,6 +21,7 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'So‘rovlar', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'receive' },
 		{ label: 'Mavjud kitoblar', to: '/stock', icon: Boxes, end: false },
 		{ label: 'To‘lovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue' },
+		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false },
 	],
 	warehouse: [
 		{ label: 'Umumiy ko‘rinish', to: '/', icon: ChartNoAxesCombined, end: true },
@@ -27,6 +29,7 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'Ombor va filiallar', to: '/stock', icon: Boxes, end: false },
 		{ label: 'Tipografiya', to: '/print-orders', icon: Printer, end: false, badgeKey: 'print' },
 		{ label: 'To‘lovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue' },
+		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false },
 	],
 }
 
@@ -89,6 +92,7 @@ function Frame({ variant }: { variant: PortalVariant }) {
 			<header className="pub-topbar">
 				<div className="pub-crumbs"><span>{copy.label}</span><i>/</i><strong>{variant === 'branch' ? branchName : 'Markaziy ombor'}</strong></div>
 				<div className="pub-account">
+					<NotificationBell tasksHref={route('/tasks')} />
 					<span className="pub-avatar is-small">{initials}</span>
 					<span className="pub-account-copy"><strong>{userName}</strong><small>{copy.role}</small></span>
 				</div>

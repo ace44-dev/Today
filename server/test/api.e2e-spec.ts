@@ -18,7 +18,7 @@ config({ path: '.env' });
 
 const BASE = process.env.E2E_BASE_URL ?? `http://localhost:${process.env.PORT ?? 4000}/${process.env.API_PREFIX ?? 'api'}`;
 const PASSWORD = 'E2ePass12345';
-const ROLES = ['admin', 'manager', 'examiner', 'publisher'] as const;
+const ROLES = ['admin', 'manager', 'examiner', 'publisher', 'author', 'warehouse', 'branch', 'yurist'] as const;
 const emailOf = (role: string) => `e2e-${role}@test.local`;
 
 const db = new pg.Client({
@@ -103,6 +103,13 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
       ['GET', '/finance/debts', { admin: 200, manager: 200, publisher: 403, examiner: 403 }],
       ['GET', '/finance/summary', { admin: 200, manager: 403, publisher: 403, examiner: 403 }],
       ['GET', '/publisher/orders', { admin: 200, publisher: 200, manager: 403, examiner: 403 }],
+      ['GET', '/books', { warehouse: 200, branch: 200, yurist: 403, author: 403 }],
+      ['GET', '/finance/debts', { yurist: 200, warehouse: 403, branch: 403, author: 403 }],
+      ['GET', '/finance/payments', { yurist: 403, warehouse: 403 }],
+      ['GET', '/notifications', { yurist: 200, branch: 403 }],
+      ['GET', '/exam/questions', { author: 200, warehouse: 403, branch: 403, yurist: 403 }],
+      ['GET', '/tasks', { admin: 200, manager: 200, examiner: 200, publisher: 200, author: 200, warehouse: 200, branch: 200, yurist: 200 }],
+      ['GET', '/my-notifications', { author: 200, warehouse: 200, branch: 200, yurist: 200 }],
     ];
     for (const [method, path, expected] of matrix) {
       for (const [role, status] of Object.entries(expected)) {
@@ -146,6 +153,22 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await status('publisher', 'ready')).status).toBe(201);
     expect((await status('publisher', 'delivered')).status).toBe(201);
     expect((await status('publisher', 'cancelled')).status, 'delivered is final').toBeGreaterThanOrEqual(400);
+  });
+
+  it('lets a branch see only its own orders, and the warehouse cancel/deliver', async () => {
+    const own = await call('POST', '/book-orders', 'branch', {
+      items: [{ bookId, quantity: 1 }],
+      branch: 'E2E filial (branch)',
+    });
+    expect(own.status).toBe(201);
+    const mine = await call('GET', '/book-orders', 'branch');
+    expect(mine.status).toBe(200);
+    const rows = Array.isArray(mine.data) ? mine.data : mine.data.items;
+    expect(rows.some((row: { id: number }) => row.id === own.data.id)).toBe(true);
+    expect(rows.some((row: { id: number }) => row.id === orderId), "branch must not see the manager's order").toBe(false);
+    expect((await call('GET', `/book-orders/${orderId}`, 'branch')).status).toBe(404);
+    expect((await call('POST', `/book-orders/${orderId}/status`, 'branch', { status: 'cancelled' })).status).toBeGreaterThanOrEqual(400);
+    expect((await call('POST', `/book-orders/${own.data.id}/status`, 'warehouse', { status: 'cancelled' })).status).toBe(201);
   });
 
   it('records payments and does not let the paid amount decrease', async () => {

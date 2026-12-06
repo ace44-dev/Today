@@ -29,6 +29,10 @@ import {
   UpdateBookDto,
 } from './dto/books.dto.js';
 
+/** Filial xodimi faqat o'zi bergan buyurtmalarni ko'radi; boshqa rollar uchun cheklov yo'q. */
+const ownerOf = (request: AuthenticatedRequest) =>
+  request.user!.role === 'branch' ? request.user!.sub : undefined;
+
 @ApiTags('Books')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -39,7 +43,7 @@ export class BooksController {
   // ---- Katalog ----
 
   @Get('books')
-  @Roles('admin', 'manager', 'publisher')
+  @Roles('admin', 'manager', 'publisher', 'warehouse', 'branch')
   listBooks(
     @Query('q') q?: string,
     @Query('category') category?: string,
@@ -70,8 +74,9 @@ export class BooksController {
   // ---- Buyurtmalar ----
 
   @Get('book-orders')
-  @Roles('admin', 'manager', 'publisher')
+  @Roles('admin', 'manager', 'publisher', 'warehouse', 'branch')
   listOrders(
+    @Req() request: AuthenticatedRequest,
     @Query('status') status?: string,
     @Query('q') q?: string,
     @Query('payment') payment?: string,
@@ -84,29 +89,29 @@ export class BooksController {
     if (payment && !['paid', 'partial', 'unpaid'].includes(payment)) {
       throw new BadRequestException('Noto‘g‘ri to‘lov holati.');
     }
-    return this.booksService.listOrders(status, { q, payment, paging: parsePage(page, pageSize) });
+    return this.booksService.listOrders(status, { q, payment, ownerId: ownerOf(request), paging: parsePage(page, pageSize) });
   }
 
   @Get('book-orders/counts')
-  @Roles('admin', 'manager', 'publisher')
-  orderCounts() {
-    return this.booksService.orderCounts();
+  @Roles('admin', 'manager', 'publisher', 'warehouse', 'branch')
+  orderCounts(@Req() request: AuthenticatedRequest) {
+    return this.booksService.orderCounts(ownerOf(request));
   }
 
   @Get('book-orders/:id')
-  @Roles('admin', 'manager', 'publisher')
-  findOrder(@Param('id', ParseIntPipe) id: number) {
-    return this.booksService.findOrder(id);
+  @Roles('admin', 'manager', 'publisher', 'warehouse', 'branch')
+  findOrder(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
+    return this.booksService.findOrder(id, ownerOf(request));
   }
 
   @Post('book-orders')
-  @Roles('admin', 'manager')
+  @Roles('admin', 'manager', 'warehouse', 'branch')
   createOrder(@Body() dto: CreateOrderDto, @Req() request: AuthenticatedRequest) {
     return this.booksService.createOrder(dto, request.user!.sub);
   }
 
   @Post('book-orders/:id/status')
-  @Roles('admin', 'manager', 'publisher')
+  @Roles('admin', 'manager', 'publisher', 'warehouse', 'branch')
   changeStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ChangeStatusDto,
@@ -125,7 +130,7 @@ export class BooksController {
   }
 
   @Patch('book-orders/:id/payment')
-  @Roles('admin', 'manager')
+  @Roles('admin', 'manager', 'warehouse')
   setPayment(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: PaymentDto,

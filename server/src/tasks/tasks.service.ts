@@ -13,8 +13,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DataSource } from 'typeorm';
-/** Vazifa oladigan rollar (o'quvchilar bu bo'limdan foydalanmaydi). */
-const ASSIGNEE_ROLES = ['admin', 'manager', 'examiner', 'publisher', 'teacher'];
+import { STAFF_ROLES } from '../auth/roles.js';
+/** Vazifa oladigan rollar: tizimga kira oladigan barcha xodimlar (o'quvchilar bundan tashqari). */
+const ASSIGNEE_ROLES: readonly string[] = STAFF_ROLES;
 
 export class TaskStepDto {
   @IsString()

@@ -13,10 +13,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
-import { Roles } from '../auth/roles.js';
+import { Roles, STAFF_ROLES } from '../auth/roles.js';
 import { CreateTaskDto, TasksService, UpdateTaskDto } from './tasks.service.js';
 
-const STAFF = ['admin', 'manager', 'examiner', 'publisher', 'teacher'] as const;
+const STAFF = STAFF_ROLES;
 
 @ApiTags('Tasks')
 @ApiBearerAuth()

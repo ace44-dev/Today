@@ -85,7 +85,7 @@ export class FinanceController {
   }
 
   @Get('debts')
-  @Roles('admin', 'manager')
+  @Roles('admin', 'manager', 'yurist')
   debts(
     @Query('groupId') groupId?: string,
     @Query('q') q?: string,

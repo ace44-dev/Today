@@ -36,7 +36,7 @@ export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get()
-  @Roles('admin', 'manager')
+  @Roles('admin', 'manager', 'yurist')
   list(@Query('limit') limit?: string) {
     return this.notificationsService.list(Number(limit) || 100);
   }

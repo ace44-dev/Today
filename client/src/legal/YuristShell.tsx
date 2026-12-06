@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ExternalLink, Gavel, GraduationCap, LayoutDashboard, MessageSquare, Users } from 'lucide-react';
+import { ClipboardCheck, ExternalLink, Gavel, GraduationCap, LayoutDashboard, MessageSquare, Users } from 'lucide-react';
+import NotificationBell from '../components/NotificationBell';
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl } from '../services/subdomains';
 
@@ -17,6 +18,7 @@ export default function YuristShell() {
     { label: 'Shikoyatlar', path: `${base}/cases`, icon: Gavel, end: false },
     { label: 'Qarzdorlar', path: `${base}/debtors`, icon: Users, end: false },
     { label: 'Xabarlar', path: `${base}/messages`, icon: MessageSquare, end: false },
+    { label: 'Vazifalar', path: `${base}/tasks`, icon: ClipboardCheck, end: false },
   ];
 
   return (
@@ -48,7 +50,7 @@ export default function YuristShell() {
       <main className="admin-main">
         <header className="admin-topbar">
           <div><span className="admin-topbar-label">TODAY TA’LIM MARKAZI</span><h1>Yuridik bo‘lim</h1></div>
-          <span className="admin-status"><span />{roleLabel}</span>
+          <span className="admin-status"><NotificationBell tasksHref={`${base}/tasks`} /><span />{roleLabel}</span>
         </header>
         <section className="admin-content"><Outlet /></section>
       </main>

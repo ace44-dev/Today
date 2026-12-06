@@ -20,7 +20,6 @@ const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "author", label: "Savol tuzuvchi" },
   { value: "warehouse", label: "Ombor mudiri" },
   { value: "branch", label: "Filial (kitob buyurtmachisi)" },
-  { value: "tablet", label: "Imtihon plansheti" },
   { value: "yurist", label: "Yurist (yuridik bo‘lim)" },
 ];
 

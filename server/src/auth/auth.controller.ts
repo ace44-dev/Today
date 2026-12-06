@@ -32,7 +32,7 @@ export class AuthController {
 
   @Post('login')
   @UseGuards(RateLimitGuard)
-  @RateLimit(8, 60)
+  @RateLimit(10, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Admin yoki modul xodimi tizimga kirishi',

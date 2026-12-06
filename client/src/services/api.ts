@@ -290,7 +290,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "admin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist";
+  role: "admin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "yurist";
   isActive: boolean;
   createdAt: string;
 }

@@ -39,10 +39,10 @@ export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   teacher: [],
   student: [],
   author: [],
-  // Ombor va filial kitob oqimi alohida modulda (backend yozilgach) ruxsat oladi.
-  warehouse: [],
-  branch: [],
-  tablet: [],
+  // Ombor mudiri va filial xodimi buyurtmani bekor qila oladi va yetkazilganini qabul qiladi
+  // (filial faqat o'z buyurtmalarida: `ownerId` bo'yicha cheklanadi).
+  warehouse: ['cancelled', 'delivered'],
+  branch: ['cancelled', 'delivered'],
   yurist: [],
 };
 
@@ -156,10 +156,12 @@ export class BooksService {
 
   listOrders(
     status?: string,
-    filters: { q?: string; payment?: string; paging?: PageParams | null } = {},
+    filters: { q?: string; payment?: string; ownerId?: number; paging?: PageParams | null } = {},
   ) {
     const term = likeTerm(filters.q);
-    const where = new WhereBuilder().add((p) => `o.status = ${p}`, status === 'active' ? undefined : status);
+    const where = new WhereBuilder()
+      .add((p) => `o.created_by = ${p}`, filters.ownerId)
+      .add((p) => `o.status = ${p}`, status === 'active' ? undefined : status);
     if (status === 'active') where.raw("o.status NOT IN ('delivered', 'cancelled')");
     where
       .add(
@@ -188,9 +190,11 @@ export class BooksService {
   }
 
   /** Holatlar bo'yicha buyurtmalar soni (chip hisoblagichlari uchun). */
-  async orderCounts() {
+  async orderCounts(ownerId?: number) {
     const rows: { status: string; count: number }[] = await this.dataSource.query(
-      `SELECT status, COUNT(*)::int AS count FROM book_orders GROUP BY status`,
+      `SELECT status, COUNT(*)::int AS count FROM book_orders
+       ${ownerId === undefined ? '' : 'WHERE created_by = $1'} GROUP BY status`,
+      ownerId === undefined ? [] : [ownerId],
     );
     const counts: Record<string, number> = { all: 0, active: 0 };
     for (const row of rows) {
@@ -201,10 +205,11 @@ export class BooksService {
     return counts;
   }
 
-  async findOrder(id: number) {
+  /** `ownerId` berilsa (filial xodimi), faqat shu foydalanuvchi bergan buyurtma ko'rinadi. */
+  async findOrder(id: number, ownerId?: number) {
     const [order] = await this.dataSource.query(
-      `${ORDER_SELECT} WHERE o.id = $1`,
-      [id],
+      `${ORDER_SELECT} WHERE o.id = $1 ${ownerId === undefined ? '' : 'AND o.created_by = $2'}`,
+      ownerId === undefined ? [id] : [id, ownerId],
     );
     if (!order) throw new NotFoundException('Buyurtma topilmadi.');
 
@@ -289,10 +294,12 @@ export class BooksService {
   ) {
     await this.dataSource.transaction(async (manager) => {
       const [order] = await manager.query(
-        `SELECT status FROM book_orders WHERE id = $1 FOR UPDATE`,
+        `SELECT status, created_by AS "createdBy" FROM book_orders WHERE id = $1 FOR UPDATE`,
         [id],
       );
-      if (!order) throw new NotFoundException('Buyurtma topilmadi.');
+      if (!order || (user.role === 'branch' && order.createdBy !== user.id)) {
+        throw new NotFoundException('Buyurtma topilmadi.');
+      }
 
       if (!TRANSITIONS[order.status as OrderStatus].includes(dto.status)) {
         throw new BadRequestException(
@@ -313,7 +320,7 @@ export class BooksService {
         [id, dto.status, dto.note?.trim() ?? '', user.id],
       );
     });
-    return this.findOrder(id);
+    return this.findOrder(id, user.role === 'branch' ? user.id : undefined);
   }
 
   async setPricing(id: number, dto: PricingDto) {

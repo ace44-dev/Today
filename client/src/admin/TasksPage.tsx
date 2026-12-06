@@ -24,6 +24,10 @@ const ROLE_LABELS: Record<string, string> = {
   examiner: "Examiner",
   publisher: "Nashriyot",
   teacher: "O‘qituvchi",
+  author: "Savol tuzuvchi",
+  warehouse: "Ombor mudiri",
+  branch: "Filial",
+  yurist: "Yurist",
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {

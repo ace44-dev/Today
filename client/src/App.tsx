@@ -71,8 +71,6 @@ import WarehouseRequests from './bookflow/warehouse/WarehouseRequests';
 import WarehouseStock from './bookflow/warehouse/WarehouseStock';
 import WarehousePrintOrders from './bookflow/warehouse/WarehousePrintOrders';
 import WarehousePayments from './bookflow/warehouse/WarehousePayments';
-import TabletPage, { TabletPicker } from './qabul/TabletPage';
-import TabletProtectedRoute from './qabul/TabletProtectedRoute';
 
 function SharedLoginEntry() {
   const location = useLocation();
@@ -178,6 +176,7 @@ function yuristRoutes(prefix: string) {
         <Route path="cases" element={<LegalCasesPage />} />
         <Route path="debtors" element={<LegalDebtorsPage />} />
         <Route path="messages" element={<MessagesInboxPage />} />
+        <Route path="tasks" element={<TasksPage />} />
       </Route>
     </Route>
   );
@@ -195,6 +194,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="requests" element={<BranchRequests />} />
             <Route path="stock" element={<BranchStock />} />
             <Route path="payments" element={<BranchPayments />} />
+            <Route path="tasks" element={<TasksPage />} />
           </>
         ) : (
           <>
@@ -203,6 +203,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="stock" element={<WarehouseStock />} />
             <Route path="print-orders" element={<WarehousePrintOrders />} />
             <Route path="payments" element={<WarehousePayments />} />
+            <Route path="tasks" element={<TasksPage />} />
           </>
         )}
       </Route>
@@ -210,17 +211,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
   );
 }
 
-/** Planshetning o'z paneli: `tablet` roli (yoki admin) bilan kiriladi. Kutish rejimida turadi, examiner boshlaganda test o'zi ochiladi. */
-function tabletRoutes(prefix: string) {
-  return (
-    <Route element={<TabletProtectedRoute />}>
-      <Route path={`${prefix}/tablet`} element={<TabletPicker />} />
-      <Route path={`${prefix}/tablet/:n`} element={<TabletPage />} />
-    </Route>
-  );
-}
-
-/** `qabul.` subdomeni planshet paneli (`/tablet/:n`); boshqa manzillar admin kabinetidagi "Imtihon" sahifasiga o'tadi. */
+/** `qabul.` subdomeni: barcha manzillar admin kabinetidagi "Imtihon" sahifasiga o'tadi. */
 function QabulToAdminRedirect() {
   useEffect(() => {
     const { protocol, hostname, port } = window.location;
@@ -288,10 +279,8 @@ export default function App() {
           </>
         ) : isQabulSubdomain ? (
           <>
-            {/* Eski planshet manzili: imtihon endi admin kabinetidagi "Imtihon" sahifasida */}
+            {/* Imtihon admin kabinetidagi "Imtihon" sahifasida */}
             <Route path="/login" element={<SharedLoginEntry />} />
-            {tabletRoutes('')}
-            <Route path="/" element={<Navigate to="/tablet" replace />} />
             <Route path="*" element={<QabulToAdminRedirect />} />
           </>
         ) : isTeacherSubdomain ? (
@@ -335,7 +324,6 @@ export default function App() {
             <Route path="/branch/login" element={<LoginAliasRedirect />} />
             <Route path="/yurist/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
-            {tabletRoutes('')}
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="groups" replace />} />

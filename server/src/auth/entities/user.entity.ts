@@ -16,7 +16,6 @@ export type UserRole =
   | 'author'
   | 'warehouse'
   | 'branch'
-  | 'tablet'
   | 'yurist';
 
 @Entity('users')

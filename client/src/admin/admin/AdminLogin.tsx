@@ -47,13 +47,11 @@ export default function AdminLogin() {
           ? 'warehouse'
           : account.user.role === 'branch'
             ? 'branch'
-            : account.user.role === 'tablet'
-              ? 'qabul'
             : account.user.role === 'examiner' || examinerRequested
               ? 'examiner'
               : publisherRequested ? 'publisher' : 'admin';
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
-      const destination = target === 'warehouse' || target === 'branch' || target === 'qabul'
+      const destination = target === 'warehouse' || target === 'branch'
         ? undefined
         : from ?? (target === 'admin' || target === 'yurist' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);

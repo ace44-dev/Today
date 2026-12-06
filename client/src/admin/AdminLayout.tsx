@@ -39,7 +39,6 @@ const ROLE_LABELS: Record<AppRole, string> = {
   yurist: "Yurist",
   warehouse: "Ombor mudiri",
   branch: "Filial",
-  tablet: "Imtihon plansheti",
 };
 
 interface NavItem {
@@ -51,7 +50,7 @@ interface NavItem {
   end?: boolean;
 }
 
-const ALL: AppRole[] = ["admin", "manager", "examiner", "publisher"];
+const ALL: AppRole[] = ["admin", "manager", "examiner", "publisher", "author"];
 
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["admin"], end: true },
