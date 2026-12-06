@@ -1,0 +1,30 @@
+import { Controller, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { Roles } from '../auth/roles.js';
+import { DOCUMENT_MAX_BYTES, IMAGE_MAX_BYTES, UploadsService } from './uploads.service.js';
+
+@ApiTags('Uploads')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('uploads')
+export class UploadsController {
+  constructor(private readonly uploads: UploadsService) {}
+
+  @Post('image')
+  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: IMAGE_MAX_BYTES, files: 1 } }))
+  image(@UploadedFile() file?: Express.Multer.File) {
+    return this.uploads.save(file, 'image');
+  }
+
+  @Post('document')
+  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1 } }))
+  document(@UploadedFile() file?: Express.Multer.File) {
+    return this.uploads.save(file, 'document');
+  }
+}

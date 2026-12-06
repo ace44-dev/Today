@@ -32,9 +32,12 @@ export type JournalRosterEntry = {
   conductGrade: number | null;
   attendance: 'present' | 'absent' | 'late';
   note: string;
+  /** O'quvchi topshirgan uy vazifasi (matn va/yoki fayl). */
+  submissionAnswer?: string | null;
+  submissionFileUrl?: string | null;
 };
 export type LessonJournalData = {
-  lesson: { id: number; topic: string; homework: string } | null;
+  lesson: { id: number; topic: string; homework: string; materialUrl: string | null; materialName: string } | null;
   students: JournalRosterEntry[];
 };
 export type JournalLessonSummary = {
@@ -55,6 +58,9 @@ export type JournalLessonSummary = {
 export type JournalSaveInput = {
   lesson_date: string;
   homework: string;
+  /** Dars materiali; bo'sh qator — olib tashlash, yuborilmasa o'zgarmaydi. */
+  materialUrl?: string;
+  materialName?: string;
   entries: Array<{
     student_id: number;
     lesson_grade: number | null;

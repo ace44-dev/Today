@@ -34,6 +34,9 @@ export class Course {
   @Column({ name: "duration_weeks", type: "integer" })
   durationWeeks: number;
 
+  @Column({ name: "image_url", type: "text", nullable: true })
+  imageUrl: string | null;
+
   @Column({ name: "is_active", type: "boolean", default: true })
   isActive: boolean;
 

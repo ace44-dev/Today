@@ -23,6 +23,8 @@ import { TasksModule } from './tasks/tasks.module.js';
 import { ExamTabletsModule } from './exam-tablets/exam-tablets.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { TelegramModule } from './telegram/telegram.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
+import { SiteModule } from './site/site.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -75,6 +77,8 @@ import { HealthController } from './health.controller.js';
     StudentModule,
     NotificationsModule,
     TelegramModule,
+    UploadsModule,
+    SiteModule,
     TasksModule,
     ExamTabletsModule,
     AttendanceModule,

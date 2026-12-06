@@ -1,5 +1,6 @@
 import { BookOpen, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import FileUpload from './FileUpload'
 import {
 	createCourse,
 	deleteCourse,
@@ -17,6 +18,7 @@ const emptyForm: CourseInput = {
 	price: '0',
 	durationWeeks: 12,
 	isActive: true,
+	imageUrl: '',
 }
 
 const CYRILLIC_TO_LATIN: Record<string, string> = {
@@ -80,6 +82,7 @@ export default function CoursesPage() {
 			price: course.price,
 			durationWeeks: course.durationWeeks,
 			isActive: course.isActive,
+			imageUrl: course.imageUrl ?? '',
 		})
 		setError('')
 		setFormOpen(true)
@@ -260,6 +263,9 @@ export default function CoursesPage() {
 							/>{' '}
 							Faol kurs
 						</label>
+						<div className='sm:col-span-2'>
+							<FileUpload kind='image' label='Kurs rasmi (saytda ko‘rinadi)' value={form.imageUrl ?? ''} onChange={url => setField('imageUrl', url)} aspect='aspect-[16/9]' />
+						</div>
 						<label className='text-sm font-semibold text-gray-700 sm:col-span-2'>
 							Tavsif
 							<textarea

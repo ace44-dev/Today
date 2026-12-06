@@ -1,3 +1,4 @@
+import { IsUploadPath } from '../../uploads/upload-path.js';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -103,6 +104,13 @@ export class SaveLessonJournalDto {
 
   @IsString() @MaxLength(2000)
   homework: string;
+
+  /** Dars materiali (yuklangan fayl yo'li). Bo'sh qator — olib tashlash; yuborilmasa o'zgarmaydi. */
+  @IsUploadPath()
+  materialUrl?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  materialName?: string;
 
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
   @ValidateNested({ each: true }) @Type(() => JournalEntryDto)

@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { StudentModule } from '../student/student.module.js';
+import { UploadsModule } from '../uploads/uploads.module.js';
 import { SchoolController } from './school.controller.js';
 import { SchoolService } from './school.service.js';
 import { TeacherAuthGuard } from './teacher-auth.guard.js';
 
 @Module({
-  imports: [AuthModule, StudentModule],
+  imports: [AuthModule, StudentModule, UploadsModule],
   controllers: [SchoolController],
   providers: [SchoolService, TeacherAuthGuard],
 })

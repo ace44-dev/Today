@@ -54,6 +54,9 @@ export interface HomeworkItem {
   lessonDate: string;
   topic: string;
   homework: string;
+  materialUrl: string | null;
+  materialName: string;
+  submissionFileUrl: string | null;
   submissionStatus: 'pending' | 'approved' | 'rejected' | null;
   submissionAnswer: string | null;
   reviewNote: string | null;
@@ -119,10 +122,24 @@ export async function loginStudent(accessCode: string, password: string) {
 export const getStudentMe = () => request<StudentProfile>('/student/me');
 export const getStudentDashboard = () => request<StudentDashboard>('/student/dashboard');
 export const getStudentHomework = () => request<{ homework: HomeworkItem[] }>('/student/homework');
-export const submitHomework = (lessonId: number, answer: string) =>
+export const submitHomework = (lessonId: number, answer: string, fileUrl?: string) =>
   request<{ saved: boolean; status: string; coinsAwarded: number }>(`/student/homework/${lessonId}/submit`, {
-    method: 'POST', body: JSON.stringify({ answer }),
+    method: 'POST', body: JSON.stringify({ answer, ...(fileUrl ? { fileUrl } : {}) }),
   });
+
+/** Uy vazifasi uchun rasm yoki PDF yuklaydi; saqlangan fayl yo'lini qaytaradi. */
+export async function uploadStudentFile(file: File): Promise<string> {
+  const token = getStudentToken();
+  if (!token) throw new Error('O‘quvchi hisobi bilan kiring.');
+  const isPdf = file.type === 'application/pdf';
+  if (file.size > (isPdf ? 20 : 5) * 1024 * 1024) throw new Error(`Fayl hajmi ${isPdf ? 20 : 5} MB dan oshmasligi kerak.`);
+  const body = new FormData();
+  body.append('file', file);
+  const response = await fetch(`${API_URL}/uploads/${isPdf ? 'document' : 'image'}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
+  const payload = await response.json().catch(() => ({})) as { url?: string; message?: string | string[] };
+  if (!response.ok || !payload.url) throw new Error((Array.isArray(payload.message) ? payload.message.join(' ') : payload.message) || 'Faylni yuklab bo‘lmadi.');
+  return payload.url;
+}
 export const getStudentShop = () => request<ShopData>('/student/shop');
 export const buyShopItem = (itemId: number) =>
   request<{ bought: boolean; title: string; coinsLeft: number }>('/student/shop/buy', {

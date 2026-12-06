@@ -5,7 +5,9 @@ import {
 	GraduationCap,
 	Users,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import Reveal from './components/Reveal'
+import { assetUrl, getSiteTeachers } from './services/siteApi'
 
 type Teacher = {
 	name: string
@@ -16,7 +18,8 @@ type Teacher = {
 	alt: string
 }
 
-const teachers: Teacher[] = [
+/** Server javob bermasa ko'rsatiladigan zaxira ro'yxat. */
+const fallbackTeachers: Teacher[] = [
 	{
 		name: 'Aziza Karimova',
 		subject: 'Ingliz tili · IELTS / CEFR',
@@ -54,6 +57,23 @@ const teachers: Teacher[] = [
 const label = 'text-[11px] font-extrabold uppercase tracking-[0.24em] text-moss'
 
 export default function TeachersSection() {
+	const [teachers, setTeachers] = useState<Teacher[]>(fallbackTeachers)
+	useEffect(() => {
+		getSiteTeachers()
+			.then(rows => {
+				setTeachers(
+					rows.map(row => ({
+						name: row.name,
+						subject: row.subject,
+						experience: row.experience,
+						tag: row.tag,
+						image: assetUrl(row.imageUrl),
+						alt: `${row.name} — ${row.subject}`,
+					})),
+				)
+			})
+			.catch(() => undefined)
+	}, [])
 	return (
 		<section
 			id='teachers'
@@ -86,16 +106,20 @@ export default function TeachersSection() {
 						>
 							<article className='group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-line bg-paper p-2.5 transition-all duration-500 hover:-translate-y-2 hover:border-moss/40 hover:shadow-[0_36px_70px_-42px_rgba(22,163,74,0.6)]'>
 								<div className='relative overflow-hidden rounded-[1.35rem] bg-mint'>
-									<img
-										src={teacher.image}
-										alt={teacher.alt}
-										loading='lazy'
-										className='aspect-[4/5] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]'
-									/>
-									<span className='absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-cream/95 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.1em] text-forest shadow-sm backdrop-blur'>
+									{teacher.image ? (
+										<img
+											src={teacher.image}
+											alt={teacher.alt}
+											loading='lazy'
+											className='aspect-[4/5] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]'
+										/>
+									) : (
+										<div className='aspect-[4/5] w-full' />
+									)}
+									{teacher.experience && <span className='absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-cream/95 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.1em] text-forest shadow-sm backdrop-blur'>
 										<GraduationCap size={12} className='text-moss' />
 										{teacher.experience} tajriba
-									</span>
+									</span>}
 								</div>
 
 								<div className='flex flex-1 flex-col px-3 pb-3 pt-5'>

@@ -4,6 +4,7 @@ import { IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-v
 import { Type } from 'class-transformer';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { StudentAuthGuard, type StudentRequestUser } from './student-auth.guard.js';
+import { IsUploadPath } from '../uploads/upload-path.js';
 import { StudentService } from './student.service.js';
 import type { Request } from 'express';
 
@@ -13,7 +14,9 @@ class StudentLoginDto {
 }
 
 class SubmitHomeworkDto {
-  @IsString() @IsNotEmpty() @MaxLength(4000) answer!: string;
+  @IsOptional() @IsString() @MaxLength(4000) answer: string = '';
+
+  @IsUploadPath() fileUrl?: string;
 }
 
 class BuyItemDto {
@@ -60,7 +63,7 @@ export class StudentController {
     @Param('lessonId', ParseIntPipe) lessonId: number,
     @Body() dto: SubmitHomeworkDto,
   ) {
-    return this.studentService.submitHomework(request.user!.sub, lessonId, dto.answer);
+    return this.studentService.submitHomework(request.user!.sub, lessonId, dto.answer, dto.fileUrl);
   }
 
   @Get('shop')

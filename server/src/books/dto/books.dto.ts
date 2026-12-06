@@ -11,6 +11,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -69,6 +70,16 @@ export class CreateBookDto {
   @IsString()
   @MaxLength(60)
   category?: string;
+
+  /** Yuklangan muqova (`/uploads/...`); bo'sh qator — muqovani olib tashlash. */
+  @IsOptional()
+  @Matches(/^(\/uploads\/[\w.-]+)?$/, { message: 'Muqova manzili noto‘g‘ri. Avval rasmni yuklang.' })
+  coverImage?: string;
+
+  /** Yuklangan PDF (`/uploads/...`); bo'sh qator — faylni olib tashlash. */
+  @IsOptional()
+  @Matches(/^(\/uploads\/[\w.-]+)?$/, { message: 'Fayl manzili noto‘g‘ri. Avval faylni yuklang.' })
+  fileUrl?: string;
 }
 
 export class UpdateBookDto extends PartialType(CreateBookDto) {

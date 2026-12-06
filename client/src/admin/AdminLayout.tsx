@@ -22,6 +22,7 @@ import {
   CalendarCheck,
   MessageSquare,
   Gavel,
+  Globe,
   type LucideIcon,
 } from "lucide-react";
 
@@ -69,6 +70,7 @@ const navigation: NavItem[] = [
   { section: "AKADEMIK", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: ["superadmin", "manager"] },
   { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["superadmin"] },
   { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["superadmin", "author"] },
+  { section: "ARIZALAR", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: ["superadmin"] },
   { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["superadmin"] },
   { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["superadmin", "manager"] },
   { section: "MOLIYA VA HISOBOT", label: "Hisobotlar", path: "/admin/reports", icon: BarChart3, roles: ["superadmin"] },

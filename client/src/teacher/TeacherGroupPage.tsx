@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CalendarDays, Check, ClipboardCheck, LoaderCircle, Save, Users } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import FileUpload from '../admin/FileUpload';
+import { assetUrl } from '../services/siteApi';
 import { getTeacherGroup, getTeacherJournal, getTeacherJournalRange, saveTeacherJournal, type JournalLessonSummary, type JournalRosterEntry } from '../services/teacherApi';
 import { teacherRoute } from './teacherRoutes';
 import TeacherLessonPlanPanel from './TeacherLessonPlanPanel';
@@ -25,6 +27,7 @@ export default function TeacherGroupPage() {
   const [periodLessons, setPeriodLessons] = useState<JournalLessonSummary[]>([]);
   const [periodLoading, setPeriodLoading] = useState(false);
   const [homework, setHomework] = useState('');
+  const [material, setMaterial] = useState('');
   const [date, setDate] = useState(localDate());
   const [mode, setMode] = useState<ViewMode>('day');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -49,6 +52,7 @@ export default function TeacherGroupPage() {
     setLesson(journal.lesson);
     setRows(journal.students);
     setHomework(journal.lesson?.homework ?? '');
+    setMaterial(journal.lesson?.materialUrl ?? '');
   }, [groupId]);
 
   useEffect(() => {
@@ -100,6 +104,8 @@ export default function TeacherGroupPage() {
       await saveTeacherJournal(groupId, {
         lesson_date: date,
         homework,
+        materialUrl: material,
+        materialName: material ? (material === lesson.materialUrl ? lesson.materialName : 'Dars materiali') : '',
         entries: rows.map((row) => ({
           student_id: row.studentId,
           lesson_grade: row.attendance === 'absent' ? null : row.lessonGrade,
@@ -129,8 +135,9 @@ export default function TeacherGroupPage() {
       {mode !== 'day' ? <>{error && <p className="teacher-alert" role="alert">{error}</p>}<TeacherJournalPeriod lessons={periodLessons} loading={periodLoading} onOpenLesson={(selectedDate) => { setDate(selectedDate); setMode('day'); }} /></> : !lesson ? <div className="teacher-plan-required"><span><CalendarDays size={21} /></span><div><strong>Bu kun uchun dars rejasi yo‘q</strong><p>Dars mavzusini menejer rejalashtiradi. Reja kiritilgach, jurnalni to‘ldirishingiz mumkin.</p></div></div> : <>
         <div className="teacher-lesson-banner"><span>BUGUNGI MAVZU</span><strong>{lesson.topic}</strong></div>
         <div className="teacher-journal-legend"><span><i className="grade-dot low" /> 1–2: past</span><span><i className="grade-dot middle" /> 3: qoniqarli</span><span><i className="grade-dot good" /> 4–5: yaxshi</span><small>Har bir baho alohida saqlanadi</small></div>
-        <div className="teacher-journal-table-wrap"><table className="teacher-journal-table teacher-journal-ratings"><thead><tr><th>O‘quvchi</th><th>Davomat</th><th>Dars bahosi</th><th>Uyga vazifa</th><th>Xulq bahosi</th><th>Izoh</th></tr></thead><tbody>{rows.map((row) => <tr key={row.studentId}><td><strong>{row.fullName}</strong><small>{row.grade}</small></td><td><select className={`attendance-select ${row.attendance}`} value={row.attendance} onChange={(event) => updateAttendance(row.studentId, event.target.value as JournalRow['attendance'])}><option value="present">Keldi</option><option value="late">Kechikdi</option><option value="absent">Kelmagan</option></select></td>{([['lessonGrade', 'Dars'], ['homeworkGrade', 'Uyga vazifa'], ['conductGrade', 'Xulq']] as const).map(([key, label]) => <td key={key}><div className="teacher-rating-cell"><span>{label}</span><div className="teacher-grade-picker">{[1, 2, 3, 4, 5].map((grade) => <button type="button" key={grade} disabled={row.attendance === 'absent' && key !== 'homeworkGrade'} aria-label={`${label}: ${grade} baho`} aria-pressed={row[key] === grade} className={`grade-${grade} ${row[key] === grade ? 'selected' : ''}`} onClick={() => updateRow(row.studentId, key, row[key] === grade ? null : grade)}>{grade}</button>)}</div></div></td>)}<td><input className="teacher-note-input" value={row.note} onChange={(event) => updateRow(row.studentId, 'note', event.target.value)} placeholder="Qisqa izoh" /></td></tr>)}</tbody></table></div>
+        <div className="teacher-journal-table-wrap"><table className="teacher-journal-table teacher-journal-ratings"><thead><tr><th>O‘quvchi</th><th>Davomat</th><th>Dars bahosi</th><th>Uyga vazifa</th><th>Xulq bahosi</th><th>Izoh</th></tr></thead><tbody>{rows.map((row) => <tr key={row.studentId}><td><strong>{row.fullName}</strong><small>{row.grade}</small>{row.submissionFileUrl && <a href={assetUrl(row.submissionFileUrl)} target="_blank" rel="noreferrer"><small>Uy vazifasi fayli</small></a>}{row.submissionAnswer && <small title={row.submissionAnswer}>Javob topshirgan</small>}</td><td><select className={`attendance-select ${row.attendance}`} value={row.attendance} onChange={(event) => updateAttendance(row.studentId, event.target.value as JournalRow['attendance'])}><option value="present">Keldi</option><option value="late">Kechikdi</option><option value="absent">Kelmagan</option></select></td>{([['lessonGrade', 'Dars'], ['homeworkGrade', 'Uyga vazifa'], ['conductGrade', 'Xulq']] as const).map(([key, label]) => <td key={key}><div className="teacher-rating-cell"><span>{label}</span><div className="teacher-grade-picker">{[1, 2, 3, 4, 5].map((grade) => <button type="button" key={grade} disabled={row.attendance === 'absent' && key !== 'homeworkGrade'} aria-label={`${label}: ${grade} baho`} aria-pressed={row[key] === grade} className={`grade-${grade} ${row[key] === grade ? 'selected' : ''}`} onClick={() => updateRow(row.studentId, key, row[key] === grade ? null : grade)}>{grade}</button>)}</div></div></td>)}<td><input className="teacher-note-input" value={row.note} onChange={(event) => updateRow(row.studentId, 'note', event.target.value)} placeholder="Qisqa izoh" /></td></tr>)}</tbody></table></div>
         <label className="teacher-homework-field">Shu dars uchun uyga vazifa<textarea value={homework} onChange={(event) => setHomework(event.target.value)} maxLength={2000} placeholder="Vazifa va bajarish bo‘yicha izoh…" /></label>
+        <div className="teacher-homework-field"><FileUpload kind="document" label="Dars materiali (PDF, o‘quvchilar ilovasida ko‘rinadi)" value={material} onChange={setMaterial} /></div>
         {error && <p className="teacher-alert" role="alert">{error}</p>}{notice && <p className="teacher-success" role="status"><Check size={15} /> {notice}</p>}
         <div className="teacher-save-row"><span>Kelmagan o‘quvchiga dars va xulq bahosi qo‘yilmaydi; uyga vazifa alohida baholanadi.</span><button type="button" onClick={() => void saveJournal()} disabled={saving || !rows.length}>{saving ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />} {saving ? 'Saqlanmoqda…' : 'Jurnalni saqlash'}</button></div>
       </>}

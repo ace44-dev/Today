@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { assetUrl } from '../services/siteApi';
 import {
   ArrowRight, BookOpen, BookOpenCheck, Check, ChevronRight,
   CircleUserRound, Clock, Coins, Flame, Gift, GraduationCap, Home, Lock, LogOut,
@@ -8,7 +9,7 @@ import '../telegram/telegram-teacher.css';
 import './student-app.css';
 import {
   buyShopItem, getStudentDashboard, getStudentHomework, getStudentMe, getStudentShop, getStudentUser, isStudentLoggedIn,
-  loginStudent, logoutStudent, submitHomework,
+  loginStudent, logoutStudent, submitHomework, uploadStudentFile,
   type HomeworkItem, type ShopData, type StudentDashboard, type StudentProfile, type StudentUser,
 } from './studentApi';
 
@@ -69,6 +70,8 @@ export default function StudentApp() {
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [openHomework, setOpenHomework] = useState<number | null>(null);
   const [answer, setAnswer] = useState('');
+  const [hwFile, setHwFile] = useState('');
+  const [hwFileBusy, setHwFileBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [buying, setBuying] = useState<number | null>(null);
   const [hwFilter, setHwFilter] = useState<HomeworkFilter>('all');
@@ -142,12 +145,12 @@ export default function StudentApp() {
   }
 
   async function handleSubmit(lessonId: number) {
-    if (!answer.trim()) { setError('Javob matnini kiriting.'); return; }
+    if (!answer.trim() && !hwFile) { setError('Javob matnini kiriting yoki fayl biriktiring.'); return; }
     setSubmitting(true); setError(''); setNotice('');
     try {
-      const result = await submitHomework(lessonId, answer);
+      const result = await submitHomework(lessonId, answer, hwFile);
       setNotice(`Yuborildi · +${result.coinsAwarded} coin`);
-      setAnswer(''); setOpenHomework(null);
+      setAnswer(''); setHwFile(''); setOpenHomework(null);
       void loadHomework(); void loadDashboard();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Yuborilmadi.'); }
     finally { setSubmitting(false); }
@@ -320,7 +323,7 @@ export default function StudentApp() {
             const meta = item.submissionStatus ? statusMeta[item.submissionStatus] : null;
             const open = openHomework === item.lessonId;
             return <article key={item.lessonId} className={`st-hw-card ${open ? 'open' : ''}`}>
-              <button type="button" className="st-hw-head" onClick={() => { setOpenHomework(open ? null : item.lessonId); setAnswer(item.submissionAnswer ?? ''); }}>
+              <button type="button" className="st-hw-head" onClick={() => { setOpenHomework(open ? null : item.lessonId); setAnswer(item.submissionAnswer ?? ''); setHwFile(item.submissionFileUrl ?? ''); }}>
                 <span className={`st-status-dot ${meta?.tone ?? ''}`} />
                 <span className="st-hw-main"><strong>{item.topic}</strong><small>{fmtDate(item.lessonDate)}</small></span>
                 {meta && <span className={`st-hw-status ${meta.tone}`}>{meta.label}</span>}
@@ -329,12 +332,22 @@ export default function StudentApp() {
               </button>
               {open && <div className="st-hw-body">
                 <p className="st-hw-text">{item.homework}</p>
+                {item.materialUrl && <p className="st-hw-text"><a href={assetUrl(item.materialUrl)} target="_blank" rel="noreferrer">{item.materialName || 'Dars materiali'} (PDF)</a></p>}
                 {item.submissionStatus === 'approved' && <p className="st-hw-note ok"><Check size={14} /> O'qituvchi tasdiqladi{item.reviewNote ? ` · ${item.reviewNote}` : ''}</p>}
                 {item.submissionStatus === 'pending' && <p className="st-hw-note wait"><Clock size={14} /> Ko'rib chiqilmoqda</p>}
                 {item.submissionStatus === 'rejected' && item.reviewNote && <p className="st-hw-note bad">{item.reviewNote}</p>}
                 {(item.submissionStatus === null || item.submissionStatus === 'rejected') && <form className="st-hw-form" onSubmit={(e) => { e.preventDefault(); void handleSubmit(item.lessonId); }}>
                   <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Javobingizni shu yerga yozing…" rows={3} />
-                  <button className="st-btn-primary sm" type="submit" disabled={submitting}>{submitting ? 'Yuborilmoqda…' : <><Send size={14} /> Yuborish</>}</button>
+                  <label className="st-hw-file">
+                    <span>{hwFileBusy ? 'Yuklanmoqda…' : hwFile ? 'Fayl biriktirildi ✓ (almashtirish)' : 'Rasm yoki PDF biriktirish'}</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={hwFileBusy} style={{ display: 'block', marginTop: 6 }} onChange={(e) => {
+                      const file = e.target.files?.[0]; e.target.value = '';
+                      if (!file) return;
+                      setHwFileBusy(true); setError('');
+                      uploadStudentFile(file).then(setHwFile).catch((cause) => setError(cause instanceof Error ? cause.message : 'Faylni yuklab bo‘lmadi.')).finally(() => setHwFileBusy(false));
+                    }} />
+                  </label>
+                  <button className="st-btn-primary sm" type="submit" disabled={submitting || hwFileBusy}>{submitting ? 'Yuborilmoqda…' : <><Send size={14} /> Yuborish</>}</button>
                 </form>}
               </div>}
             </article>;

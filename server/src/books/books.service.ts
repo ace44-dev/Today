@@ -8,6 +8,7 @@ import { DataSource } from 'typeorm';
 import type { AppRole } from '../auth/roles.js';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import {
   type ChangeStatusDto,
   type CreateBookDto,
@@ -52,6 +53,7 @@ const DEFAULT_BRANCH = 'Markaz';
 const BOOK_SELECT = `
   SELECT id, title, subject, grade, pages, description,
          price::float8 AS price, category,
+         cover_image AS "coverImage", file_url AS "fileUrl",
          is_active AS "isActive", created_at AS "createdAt"
   FROM books`;
 
@@ -82,7 +84,10 @@ const ORDER_SELECT = `
 
 @Injectable()
 export class BooksService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly uploads: UploadsService,
+  ) {}
 
   // ---- Katalog ----
 
@@ -105,8 +110,8 @@ export class BooksService {
 
   async createBook(dto: CreateBookDto) {
     const rows = await this.dataSource.query(
-      `INSERT INTO books (title, subject, grade, pages, description, price, category)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO books (title, subject, grade, pages, description, price, category, cover_image, file_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
       [
         dto.title.trim(),
         dto.subject?.trim() ?? '',
@@ -115,6 +120,8 @@ export class BooksService {
         dto.description?.trim() ?? '',
         dto.price ?? null,
         dto.category?.trim() ?? '',
+        dto.coverImage || null,
+        dto.fileUrl || null,
       ],
     );
     const [book] = await this.dataSource.query(`${BOOK_SELECT} WHERE id = $1`, [rows[0].id]);
@@ -132,7 +139,8 @@ export class BooksService {
       await this.dataSource.query(
         `UPDATE books
          SET title = $2, subject = $3, grade = $4, pages = $5,
-             description = $6, is_active = $7, price = $8, category = $9
+             description = $6, is_active = $7, price = $8, category = $9,
+             cover_image = $10, file_url = $11
          WHERE id = $1
          RETURNING id`,
         [
@@ -145,11 +153,16 @@ export class BooksService {
           dto.isActive ?? current.is_active,
           dto.price === undefined ? current.price : dto.price,
           dto.category?.trim() ?? current.category,
+          dto.coverImage === undefined ? current.cover_image : dto.coverImage || null,
+          dto.fileUrl === undefined ? current.file_url : dto.fileUrl || null,
         ],
       ),
     );
     if (!updated[0]) throw new NotFoundException('Kitob topilmadi.');
     const [book] = await this.dataSource.query(`${BOOK_SELECT} WHERE id = $1`, [id]);
+    // Almashtirilgan yoki olib tashlangan fayl diskda qolib ketmasin.
+    if (current.cover_image !== (book.coverImage ?? null)) await this.uploads.remove(current.cover_image);
+    if (current.file_url !== (book.fileUrl ?? null)) await this.uploads.remove(current.file_url);
     return book;
   }
 

@@ -7,13 +7,14 @@ import { DataSource } from 'typeorm';
 import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, type Paged } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import type { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
 
 const PAYMENT_SELECT = `
   SELECT p.id, p.student_id AS "studentId", s.full_name AS "studentName",
          p.group_id AS "groupId", g.name AS "groupName",
          p.amount::float8 AS amount, p.method, p.paid_at::text AS "paidAt",
-         p.note, p.created_at AS "createdAt", u.full_name AS "createdByName"
+         p.note, p.receipt_url AS "receiptUrl", p.created_at AS "createdAt", u.full_name AS "createdByName"
   FROM payments p
   JOIN student_intakes s ON s.id = p.student_id
   LEFT JOIN groups g ON g.id = p.group_id
@@ -21,13 +22,16 @@ const PAYMENT_SELECT = `
 
 const EXPENSE_SELECT = `
   SELECT e.id, e.category, e.amount::float8 AS amount,
-         e.spent_at::text AS "spentAt", e.note, e.created_at AS "createdAt",
+         e.spent_at::text AS "spentAt", e.note, e.receipt_url AS "receiptUrl", e.created_at AS "createdAt",
          u.full_name AS "createdByName"
   FROM expenses e LEFT JOIN users u ON u.id = e.created_by`;
 
 @Injectable()
 export class FinanceService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly uploads: UploadsService,
+  ) {}
 
   private range(from?: string, to?: string) {
     return {
@@ -86,8 +90,8 @@ export class FinanceService {
     }
 
     const rows = await this.dataSource.query(
-      `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by)
-       VALUES ($1, $2, $3, $4, COALESCE($5::date, current_date), $6, $7)
+      `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by, receipt_url)
+       VALUES ($1, $2, $3, $4, COALESCE($5::date, current_date), $6, $7, $8)
        RETURNING id`,
       [
         dto.studentId,
@@ -97,6 +101,7 @@ export class FinanceService {
         dto.paidAt ?? null,
         dto.note?.trim() ?? '',
         userId,
+        dto.receiptUrl || null,
       ],
     );
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
@@ -105,9 +110,10 @@ export class FinanceService {
 
   async deletePayment(id: number) {
     const deleted = returnedRows(
-      await this.dataSource.query(`DELETE FROM payments WHERE id = $1 RETURNING id`, [id]),
+      await this.dataSource.query(`DELETE FROM payments WHERE id = $1 RETURNING id, receipt_url`, [id]),
     );
     if (!deleted[0]) throw new NotFoundException('To‘lov topilmadi.');
+    await this.uploads.remove((deleted[0] as { receipt_url?: string }).receipt_url);
     return { message: 'To‘lov o‘chirildi.' };
   }
 
@@ -142,9 +148,9 @@ export class FinanceService {
 
   async createExpense(dto: CreateExpenseDto, userId: number) {
     const rows = await this.dataSource.query(
-      `INSERT INTO expenses (category, amount, spent_at, note, created_by)
-       VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5) RETURNING id`,
-      [dto.category.trim(), dto.amount, dto.spentAt ?? null, dto.note?.trim() ?? '', userId],
+      `INSERT INTO expenses (category, amount, spent_at, note, created_by, receipt_url)
+       VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5, $6) RETURNING id`,
+      [dto.category.trim(), dto.amount, dto.spentAt ?? null, dto.note?.trim() ?? '', userId, dto.receiptUrl || null],
     );
     const [expense] = await this.dataSource.query(`${EXPENSE_SELECT} WHERE e.id = $1`, [rows[0].id]);
     return expense;
@@ -152,9 +158,10 @@ export class FinanceService {
 
   async deleteExpense(id: number) {
     const deleted = returnedRows(
-      await this.dataSource.query(`DELETE FROM expenses WHERE id = $1 RETURNING id`, [id]),
+      await this.dataSource.query(`DELETE FROM expenses WHERE id = $1 RETURNING id, receipt_url`, [id]),
     );
     if (!deleted[0]) throw new NotFoundException('Xarajat topilmadi.');
+    await this.uploads.remove((deleted[0] as { receipt_url?: string }).receipt_url);
     return { message: 'Xarajat o‘chirildi.' };
   }
 

@@ -4,6 +4,8 @@ import { createBook, getBooksPage, updateBook, type Book } from "../services/boo
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
+import FileUpload from "./FileUpload";
+import { assetUrl } from "../services/siteApi";
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
@@ -77,8 +79,18 @@ export default function BooksPage() {
                 {books.map((book) => (
                   <tr key={book.id} className={book.isActive ? "" : "opacity-60"}>
                     <td className="px-5 py-4">
-                      <strong className="block text-gray-900">{book.title}</strong>
-                      {book.description && <span className="mt-1 block max-w-sm text-xs text-gray-500">{book.description}</span>}
+                      <div className="flex items-center gap-3">
+                        {book.coverImage ? (
+                          <img src={assetUrl(book.coverImage)} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-gray-200 object-cover" />
+                        ) : (
+                          <span className="grid h-14 w-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-300"><BookMarked size={16} /></span>
+                        )}
+                        <div>
+                          <strong className="block text-gray-900">{book.title}</strong>
+                          {book.description && <span className="mt-1 block max-w-sm text-xs text-gray-500">{book.description}</span>}
+                          {book.fileUrl && <a href={assetUrl(book.fileUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-green-700 hover:underline">PDF</a>}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-5 py-4 text-gray-700">{book.subject || "—"}</td>
                     <td className="px-5 py-4 text-gray-700">{book.grade || "—"}</td>
@@ -125,6 +137,8 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
   const [price, setPrice] = useState(book?.price != null ? String(book.price) : "");
   const [category, setCategory] = useState(book?.category ?? "");
   const [description, setDescription] = useState(book?.description ?? "");
+  const [coverImage, setCoverImage] = useState(book?.coverImage?.startsWith("/uploads/") ? book.coverImage : "");
+  const [fileUrl, setFileUrl] = useState(book?.fileUrl ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -138,6 +152,9 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
       grade: grade.trim(),
       description: description.trim(),
       category: category.trim(),
+      // Nashriyot kiritgan data URL muqovaga tegmaymiz: faqat yuklangan fayl o'zgarganda yuboriladi.
+      ...(coverImage || book?.coverImage?.startsWith("/uploads/") ? { coverImage } : {}),
+      fileUrl,
       ...(pages ? { pages: Number(pages) } : {}),
       ...(price !== "" ? { price: Number(price) } : {}),
     };
@@ -159,6 +176,7 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
           <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
         </div>
         <ErrorNote message={error} />
+        <FileUpload kind="image" label="Muqova rasmi" value={coverImage} onChange={setCoverImage} aspect="aspect-[3/4]" />
         <label className="block text-sm font-semibold text-gray-700">Nomi
           <input required minLength={2} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
@@ -184,6 +202,7 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
         <label className="block text-sm font-semibold text-gray-700">Izoh
           <textarea rows={3} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
+        <FileUpload kind="document" label="Kitob fayli (PDF)" value={fileUrl} onChange={setFileUrl} />
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
           {saving ? "Saqlanmoqda…" : "Saqlash"}
         </button>

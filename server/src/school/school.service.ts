@@ -8,6 +8,7 @@ import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { generateLessonPlans, LESSON_WINDOW_DAYS } from './lesson-plan-generator.js';
 import { StudentService } from '../student/student.service.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import {
   CreateLessonPlanDto,
   CreateSchoolGroupDto,
@@ -27,6 +28,7 @@ export class SchoolService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly studentService: StudentService,
+    private readonly uploads: UploadsService,
   ) {}
 
   async adminBootstrap() {
@@ -243,15 +245,18 @@ export class SchoolService {
     await this.getTeacherGroup(teacherId, groupId);
     if (isIsoDate(lessonDate)) await generateLessonPlans(this.dataSource, groupId, lessonDate, 0);
     const plans = await this.dataSource.query(`
-      SELECT id, topic, homework FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2
+      SELECT id, topic, homework, material_url AS "materialUrl", material_name AS "materialName"
+      FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2
     `, [groupId, lessonDate]);
     const students = await this.dataSource.query(`
       SELECT s.id AS "studentId", s.full_name AS "fullName", s.grade,
              e.lesson_grade AS "lessonGrade", e.homework_grade AS "homeworkGrade",
              e.conduct_grade AS "conductGrade", coalesce(e.attendance, 'present') AS attendance,
-             coalesce(e.note, '') AS note
+             coalesce(e.note, '') AS note,
+             hs.answer AS "submissionAnswer", hs.file_url AS "submissionFileUrl"
       FROM school_students s
       LEFT JOIN lesson_journal_entries e ON e.student_id = s.id AND e.lesson_id = $2
+      LEFT JOIN homework_submissions hs ON hs.student_id = s.id AND hs.lesson_id = $2
       WHERE s.group_id = $1 AND s.is_active = true ORDER BY s.full_name
     `, [groupId, plans[0]?.id ?? -1]);
     return { lesson: plans[0] ?? null, students };
@@ -295,7 +300,7 @@ export class SchoolService {
     await this.getTeacherGroup(teacherId, groupId);
     if (isIsoDate(dto.lesson_date)) await generateLessonPlans(this.dataSource, groupId, dto.lesson_date, 0);
     const plans = await this.dataSource.query(
-      `SELECT id FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2`,
+      `SELECT id, material_url FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2`,
       [groupId, dto.lesson_date],
     );
     const lesson = plans[0];
@@ -316,6 +321,12 @@ export class SchoolService {
         `UPDATE lesson_plans SET homework = $2, updated_at = now() WHERE id = $1`,
         [lesson.id, dto.homework.trim()],
       );
+      if (dto.materialUrl !== undefined) {
+        await manager.query(
+          `UPDATE lesson_plans SET material_url = $2, material_name = $3 WHERE id = $1`,
+          [lesson.id, dto.materialUrl || null, dto.materialUrl ? (dto.materialName ?? '').trim() : ''],
+        );
+      }
       for (const entry of dto.entries) {
         await manager.query(`
           INSERT INTO lesson_journal_entries (lesson_id, student_id, lesson_grade, homework_grade, conduct_grade, attendance, note)
@@ -339,6 +350,9 @@ export class SchoolService {
       }
       await this.studentService.awardJournalCoins(manager, lesson.id, dto.entries);
     });
+    if (dto.materialUrl !== undefined && (dto.materialUrl || null) !== lesson.material_url) {
+      await this.uploads.remove(lesson.material_url);
+    }
     return { saved: true };
   }
 

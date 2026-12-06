@@ -49,6 +49,8 @@ export interface Course {
   price: string;
   durationWeeks: number;
   isActive: boolean;
+  /** Yuklangan kurs rasmi (`/uploads/...`). */
+  imageUrl?: string | null;
 }
 
 export type CourseInput = Omit<Course, "id">;
@@ -321,6 +323,7 @@ export interface StaffUser {
   position: string | null;
   branchName: string | null;
   subject: string | null;
+  avatarUrl: string | null;
   lastLoginAt: string | null;
   /** Ketma-ket xato urinishlar tufayli bloklangan bo'lsa, qulf tugash vaqti. */
   lockedUntil: string | null;

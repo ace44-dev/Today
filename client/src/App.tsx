@@ -18,6 +18,7 @@ import ExaminerPanel from './admin/ExaminerPanel';
 import GroupsPage from './admin/GroupsPage';
 import UsersPage from './admin/UsersPage';
 import BooksPage from './admin/BooksPage';
+import SitePage from './admin/SitePage';
 import BookOrdersPage from './admin/BookOrdersPage';
 import RoomsPage from './admin/RoomsPage';
 import FinancePage from './admin/FinancePage';
@@ -154,6 +155,7 @@ function panelRoutes(base: string) {
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="teachers" element={<TeachersPage />} />
+            <Route path="site" element={<SitePage />} />
             <Route path="reports" element={<ReportsPage />} />
           </Route>
 

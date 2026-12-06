@@ -12,6 +12,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { IsUploadPath } from '../uploads/upload-path.js';
 
 export const PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
 
@@ -43,6 +44,10 @@ export class CreatePaymentDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
+
+  /** To'lov/xarajat cheki (yuklangan fayl yo'li). */
+  @IsUploadPath()
+  receiptUrl?: string;
 }
 
 export class CreateExpenseDto {
@@ -65,4 +70,8 @@ export class CreateExpenseDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
+
+  /** To'lov/xarajat cheki (yuklangan fayl yo'li). */
+  @IsUploadPath()
+  receiptUrl?: string;
 }

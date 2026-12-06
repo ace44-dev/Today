@@ -15,9 +15,9 @@ import {
   JwtAuthGuard,
   type AuthenticatedRequest,
 } from '../auth/guards/jwt-auth.guard.js';
-import { Roles } from '../auth/roles.js';
+import { Roles, STAFF_ROLES } from '../auth/roles.js';
 import { parsePage } from '../common/pagination.js';
-import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
+import { CreateUserDto, SetAvatarDto, UpdateUserDto } from './dto/user.dto.js';
 import { UsersService } from './users.service.js';
 
 @ApiTags('Users')
@@ -47,6 +47,12 @@ export class UsersController {
   @Post()
   create(@Body() dto: CreateUserDto) {
     return this.usersService.create(dto);
+  }
+
+  @Patch('me/avatar')
+  @Roles(...STAFF_ROLES)
+  setAvatar(@Body() dto: SetAvatarDto, @Req() request: AuthenticatedRequest) {
+    return this.usersService.setAvatar(request.user!.sub, dto.avatarUrl ?? '');
   }
 
   @Patch(':id')

@@ -10,6 +10,10 @@ export interface Book {
   /** Katalog narxi (bir nusxa); buyurtmada shu narx qayd etiladi. */
   price: number | null;
   category: string;
+  /** Yuklangan muqova rasmi (`/uploads/...`) yoki nashriyot kiritgan data URL. */
+  coverImage: string | null;
+  /** Yuklangan PDF (`/uploads/...`). */
+  fileUrl: string | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -22,6 +26,9 @@ export type BookInput = {
   description?: string;
   price?: number;
   category?: string;
+  /** Bo'sh qator — olib tashlash. */
+  coverImage?: string;
+  fileUrl?: string;
 };
 
 export type OrderStatus = "new" | "accepted" | "printing" | "ready" | "delivering" | "delivered" | "cancelled";

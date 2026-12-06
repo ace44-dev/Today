@@ -1,4 +1,5 @@
 
+import { IsUploadPath } from '../../uploads/upload-path.js';
 import {
   IsBoolean,
   IsNumber,
@@ -43,4 +44,8 @@ export class CreateCourseDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** Kurs rasmi (yuklangan fayl yo'li). */
+  @IsUploadPath()
+  imageUrl?: string;
 }

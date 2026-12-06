@@ -63,6 +63,10 @@ export class User {
   @Column({ type: 'varchar', length: 100, nullable: true })
   subject: string | null;
 
+  /** Profil rasmi (yuklangan fayl yo'li). */
+  @Column({ name: 'avatar_url', type: 'text', nullable: true })
+  avatarUrl: string | null;
+
   @Column({ name: 'last_login_at', type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 

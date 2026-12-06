@@ -23,6 +23,8 @@ export interface AdminUser {
   branchName?: string | null;
   position?: string | null;
   subject?: string | null;
+  /** Profil rasmi (`/uploads/...`). */
+  avatarUrl?: string | null;
 }
 
 interface LoginResponse {
@@ -105,6 +107,15 @@ function adoptSharedSession(): void {
   if (!token || !user) return;
   sessionStorage.setItem(TOKEN_KEY, token);
   sessionStorage.setItem(USER_KEY, user);
+}
+
+/** Profil rasmi o'zgargach saqlangan sessiyadagi foydalanuvchini yangilaydi. */
+export function setStoredAvatar(avatarUrl: string | null): void {
+  const user = getAdminUser();
+  if (!user) return;
+  const next = JSON.stringify({ ...user, avatarUrl });
+  sessionStorage.setItem(USER_KEY, next);
+  writeSharedCookie(USER_KEY, next);
 }
 
 export function getAdminToken(): string | null {

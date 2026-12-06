@@ -9,7 +9,13 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { IsUploadPath } from '../../uploads/upload-path.js';
 import { STAFF_ROLES, type StaffRole } from '../../auth/roles.js';
+
+export class SetAvatarDto {
+  @IsUploadPath()
+  avatarUrl?: string;
+}
 
 export class CreateUserDto {
   @IsString()
@@ -56,6 +62,10 @@ export class CreateUserDto {
   @IsString()
   @MaxLength(100)
   subject?: string;
+
+  /** Profil rasmi (yuklangan fayl yo'li). Bo'sh qator — olib tashlash. */
+  @IsUploadPath()
+  avatarUrl?: string;
 }
 
 export class UpdateUserDto {

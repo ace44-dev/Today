@@ -631,6 +631,110 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await login('ProfilPass123')).status).toBe(200);
   });
 
+  it('uploads images/PDF, edits site teachers and attaches files to books', async () => {
+    const upload = async (role: string, kind: string, bytes: Buffer, type: string) => {
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(bytes)], { type }), 'x.bin');
+      const response = await fetch(`${BASE}/uploads/${kind}`, { method: 'POST', headers: { authorization: `Bearer ${tokens[role]}` }, body: form });
+      const text = await response.text();
+      return { status: response.status, data: text ? JSON.parse(text) : null };
+    };
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.4 '), Buffer.alloc(64)]);
+
+    expect((await upload('tablet', 'image', png, 'image/png')).status, 'tablet cannot upload').toBe(403);
+    expect((await upload('superadmin', 'image', Buffer.from('<script>alert(1)</script>'.padEnd(64)), 'image/png')).status, 'not an image').toBe(400);
+    expect((await upload('superadmin', 'image', pdf, 'image/png')).status, 'pdf is not an image').toBe(400);
+    expect((await upload('superadmin', 'document', png, 'application/pdf')).status, 'png is not a document').toBe(400);
+    const image = await upload('superadmin', 'image', png, 'image/png');
+    expect(image.status).toBe(201);
+    expect(image.data.url).toMatch(/^\/uploads\/[\w-]+\.png$/);
+    const served = await fetch(`${BASE}${image.data.url}`);
+    expect(served.status, 'uploaded file is served').toBe(200);
+    expect(served.headers.get('content-type')).toContain('image/png');
+    const doc = await upload('superadmin', 'document', pdf, 'application/pdf');
+    expect(doc.status).toBe(201);
+
+    // Sayt o'qituvchilari: ochiq o'qish, faqat superadmin tahrir qiladi
+    const created = await call('POST', '/site/teachers', 'superadmin', { name: 'E2E Ustoz', subject: 'Fizika', imageUrl: image.data.url });
+    expect(created.status).toBe(201);
+    expect((await call('POST', '/site/teachers', 'manager', { name: 'E2E Ustoz 2' })).status).toBe(403);
+    expect((await call('POST', '/site/teachers', 'superadmin', { name: 'E2E Ustoz 3', imageUrl: 'https://evil.example/x.png' })).status).toBe(400);
+    expect((await call('GET', '/site/teachers')).data.some((t: { name: string }) => t.name === 'E2E Ustoz')).toBe(true);
+    await call('PATCH', `/site/teachers/${created.data.id}`, 'superadmin', { isActive: false });
+    expect((await call('GET', '/site/teachers')).data.some((t: { name: string }) => t.name === 'E2E Ustoz')).toBe(false);
+    expect((await call('PATCH', '/site/info', 'manager', { phone: '1' })).status).toBe(403);
+    expect((await call('PATCH', '/site/info', 'superadmin', { telegram: 'http://x' })).status).toBe(400);
+    expect((await call('PATCH', '/site/info', 'superadmin', { phone: '+998 90 000 00 00' })).data.phone).toBe('+998 90 000 00 00');
+    await call('PATCH', '/site/info', 'superadmin', { phone: '' });
+    expect((await call('GET', '/site/info')).data.phone).toBeNull();
+    expect((await call('DELETE', `/site/teachers/${created.data.id}`, 'superadmin')).status).toBe(200);
+    expect((await fetch(`${BASE}${image.data.url}`)).status, 'file removed with the teacher').toBe(404);
+
+    // Kitob: muqova va fayl
+    const book = await call('POST', '/books', 'superadmin', { title: 'E2E rasmli kitob', coverImage: doc.data.url, fileUrl: doc.data.url });
+    expect(book.status).toBe(201);
+    expect(book.data).toMatchObject({ coverImage: doc.data.url, fileUrl: doc.data.url });
+    expect((await call('POST', '/books', 'superadmin', { title: 'E2E rasmli kitob 2', coverImage: 'javascript:alert(1)' })).status).toBe(400);
+    const cleared = await call('PATCH', `/books/${book.data.id}`, 'superadmin', { coverImage: '', fileUrl: '' });
+    expect(cleared.data).toMatchObject({ coverImage: null, fileUrl: null });
+    expect((await fetch(`${BASE}${doc.data.url}`)).status, 'replaced file removed').toBe(404);
+  });
+
+  it('attaches uploaded files to courses, avatars, receipts, logo and gallery', async () => {
+    const upload = async (role: string, kind: string, bytes: Buffer) => {
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(bytes)]), 'x.bin');
+      const response = await fetch(`${BASE}/uploads/${kind}`, { method: 'POST', headers: { authorization: `Bearer ${tokens[role]}` }, body: form });
+      return { status: response.status, data: await response.json() };
+    };
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+    const exists = async (url: string) => (await fetch(`${BASE}${url}`)).status === 200;
+    const img = async () => (await upload('superadmin', 'image', png)).data.url as string;
+
+    // Kurs rasmi
+    const courseImage = await img();
+    const course = await call('POST', '/courses', 'superadmin', {
+      title: 'E2E kurs', slug: `e2e-kurs-${Date.now()}`, description: 'E2E tavsif', category: 'E2E', price: 1, durationWeeks: 1, imageUrl: courseImage,
+    });
+    expect(course.status).toBe(201);
+    expect(course.data.imageUrl).toBe(courseImage);
+    expect((await call('POST', '/courses', 'superadmin', { title: 'E2E kurs 2', slug: 'e2e-kurs-x', description: 'E2E tavsif', category: 'E2E', price: 1, durationWeeks: 1, imageUrl: 'http://evil/x.png' })).status).toBe(400);
+    const swapped = await img();
+    expect((await call('PATCH', `/courses/${course.data.id}`, 'superadmin', { imageUrl: swapped })).data.imageUrl).toBe(swapped);
+    expect(await exists(courseImage), 'old course image removed').toBe(false);
+    await db.query(`DELETE FROM courses WHERE id = $1`, [course.data.id]);
+
+    // Xodim rasmi: o'zi va superadmin
+    const mine = await img();
+    expect((await call('PATCH', '/users/me/avatar', 'examiner', { avatarUrl: mine })).data.avatarUrl).toBe(mine);
+    expect((await call('PATCH', '/users/me/avatar', 'examiner', { avatarUrl: 'x' })).status).toBe(400);
+    expect((await call('PATCH', '/users/me/avatar', 'examiner', { avatarUrl: '' })).data.avatarUrl).toBeNull();
+    expect(await exists(mine), 'removed avatar deleted').toBe(false);
+
+    // Xarajat cheki
+    const receipt = await img();
+    const expense = await call('POST', '/finance/expenses', 'superadmin', { category: 'E2E chek', amount: 5, receiptUrl: receipt });
+    expect(expense.status).toBe(201);
+    expect(expense.data.receiptUrl).toBe(receipt);
+    expect((await call('DELETE', `/finance/expenses/${expense.data.id}`, 'superadmin')).status).toBe(200);
+    expect(await exists(receipt), 'receipt removed with expense').toBe(false);
+
+    // Logotip va galereya
+    const logo = await img();
+    expect((await call('PATCH', '/site/info', 'superadmin', { logoUrl: logo })).data.logoUrl).toBe(logo);
+    expect((await call('GET', '/site/info')).data.logoUrl).toBe(logo);
+    expect((await call('PATCH', '/site/info', 'superadmin', { logoUrl: '' })).data.logoUrl).toBeNull();
+    expect(await exists(logo), 'old logo removed').toBe(false);
+    const photo = await img();
+    expect((await call('POST', '/site/gallery', 'manager', { imageUrl: photo })).status).toBe(403);
+    const item = await call('POST', '/site/gallery', 'superadmin', { imageUrl: photo, caption: 'E2E' });
+    expect(item.status).toBe(201);
+    expect((await call('GET', '/site/gallery')).data.some((g: { id: number }) => g.id === item.data.id)).toBe(true);
+    expect((await call('DELETE', `/site/gallery/${item.data.id}`, 'superadmin')).status).toBe(200);
+    expect(await exists(photo), 'gallery photo removed').toBe(false);
+  });
+
   it('validates input', async () => {
     expect((await call('POST', '/book-orders', 'manager', { items: [] })).status).toBe(400);
     expect((await call('POST', '/books', 'manager', { title: 'E2E x', unknownField: 1 })).status).toBe(400);

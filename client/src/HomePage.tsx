@@ -21,20 +21,44 @@ import {
 } from "lucide-react";
 import AboutSection from "./AboutSection";
 import TeachersSection from "./TeachersSection";
+import GallerySection from "./GallerySection";
 import CountUp from "./components/CountUp";
 import Reveal from "./components/Reveal";
+import { assetUrl, getSiteInfo } from "./services/siteApi";
 import { getCourses, getSchedules, submitApplication, type Schedule } from "./services/api";
 
 /* ---------- Aloqa ma'lumotlari (bitta joyda) ---------- */
-const CONTACT = {
+const DEFAULT_CONTACT = {
   phoneLabel: "+998 95 223 00 65",
   phoneHref: "tel:+998952230065",
   instagram: "https://www.instagram.com/today_talim_markazi/",
   telegram: "https://t.me/today_Lc",
   site: "https://testtoday.uz",
+  logo: "/logo.png",
   address: "Xorazm viloyati",
   mapLink: "https://www.google.com/maps/search/?api=1&query=Urganch%2C+Xorazm+viloyati%2C+Uzbekistan",
 };
+
+/** Superadmin saytda o'zgartirgan aloqa ma'lumotlari; kiritilmaganlari uchun yuqoridagi standart qiymat. */
+function useContact() {
+  const [contact, setContact] = useState(DEFAULT_CONTACT);
+  useEffect(() => {
+    getSiteInfo()
+      .then((info) =>
+        setContact((current) => ({
+          ...current,
+          ...(info.phone ? { phoneLabel: info.phone, phoneHref: `tel:+${info.phone.replace(/\D/g, "")}` } : {}),
+          ...(info.instagram ? { instagram: info.instagram } : {}),
+          ...(info.telegram ? { telegram: info.telegram } : {}),
+          ...(info.address ? { address: info.address } : {}),
+          ...(info.mapLink ? { mapLink: info.mapLink } : {}),
+          ...(info.logoUrl ? { logo: assetUrl(info.logoUrl) } : {}),
+        })),
+      )
+      .catch(() => undefined);
+  }, []);
+  return contact;
+}
 
 /* ---------- Kurslar ---------- */
 interface CourseCard {
@@ -43,6 +67,7 @@ interface CourseCard {
   category: string;
   duration: string;
   price?: string;
+  image?: string;
 }
 
 const c = (title: string, subtitle: string, category: string, duration: string): CourseCard => ({
@@ -160,6 +185,7 @@ function normalizePhone(raw: string) {
 }
 
 function HomePage() {
+  const CONTACT = useContact();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [courses, setCourses] = useState<CourseCard[]>(FALLBACK_COURSES);
@@ -191,6 +217,7 @@ function HomePage() {
             category: item.category || "Boshqa",
             duration: formatDuration(item.durationWeeks),
             price: price > 0 ? `${price.toLocaleString("uz-UZ")} so‘m` : undefined,
+            image: item.imageUrl ? assetUrl(item.imageUrl) : undefined,
           };
         });
         setCourses(mapped);
@@ -347,7 +374,7 @@ function HomePage() {
           <a href="#home" className="flex shrink-0 items-center gap-3" onClick={closeMenu}>
             <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-cream">
               <img
-                src="/logo.png"
+                src={CONTACT.logo}
                 alt="Today Ta'lim Markazi logotipi"
                 className="h-full w-full scale-[1.55] object-cover"
               />
@@ -689,6 +716,9 @@ function HomePage() {
                 {visible.map((item, index) => (
                   <Reveal key={`${item.title}-${index}`} delay={(index % 3) * 70} className="h-full">
                     <article className="group flex h-full flex-col rounded-[1.6rem] border border-line bg-paper p-6 transition-all duration-300 hover:-translate-y-1.5 hover:border-moss hover:bg-moss hover:text-cream hover:shadow-[0_34px_60px_-32px_rgba(22,163,74,0.6)]">
+                      {item.image && (
+                        <img src={item.image} alt="" loading="lazy" className="-mx-6 -mt-6 mb-5 h-40 w-[calc(100%+3rem)] max-w-none rounded-t-[1.6rem] object-cover" />
+                      )}
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-full bg-mint px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-forest transition-colors group-hover:bg-cream/15 group-hover:text-cream">
                           {formatCategory(item.category)}
@@ -789,6 +819,7 @@ function HomePage() {
 
         {/* ---------- O‘qituvchilar ---------- */}
         <TeachersSection />
+        <GallerySection />
 
         {/* ---------- Dars jadvali ---------- */}
         {schedules.length > 0 && (

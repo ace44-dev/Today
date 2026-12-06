@@ -1,5 +1,7 @@
 import { Mail, ShieldCheck } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
+import { MyAvatar } from '../admin/FileUpload';
+import { assetUrl } from '../services/siteApi';
 import KpiPanel from '../results/KpiPanel';
 import './teacher-results.css';
 
@@ -15,12 +17,13 @@ export default function TeacherProfilePage() {
       </div>
     </header>
     <section className="results-list profile-card">
-      <span className="profile-avatar">{initials}</span>
+      <span className="profile-avatar">{user?.avatarUrl ? <img src={assetUrl(user.avatarUrl)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : initials}</span>
       <div>
         <h2>{user?.fullName ?? 'O‘qituvchi'}</h2>
         <p className="profile-line"><ShieldCheck size={15} /> O‘qituvchi</p>
         <p className="profile-line"><Mail size={15} /> {user?.email ?? '—'}</p>
       </div>
+      <MyAvatar />
     </section>
     <KpiPanel />
   </div>;

@@ -13,3 +13,6 @@ client/.vite/
 graphify/
 _to_delete_graphify_partial/
 config.bat
+
+# Yuklangan fayllar
+server/uploads/

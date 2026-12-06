@@ -101,6 +101,7 @@ export interface Payment {
   method: PaymentMethod;
   paidAt: string;
   note: string;
+  receiptUrl: string | null;
   createdByName: string | null;
 }
 
@@ -110,6 +111,7 @@ export interface Expense {
   amount: number;
   spentAt: string;
   note: string;
+  receiptUrl: string | null;
   createdByName: string | null;
 }
 
@@ -165,13 +167,14 @@ export const createPayment = (input: {
   method: PaymentMethod;
   paidAt?: string;
   note?: string;
+  receiptUrl?: string;
 }) => adminApi<Payment>("/finance/payments", { method: "POST", body: JSON.stringify(input) });
 export const deletePayment = (id: number) => adminApi<{ message: string }>(`/finance/payments/${id}`, { method: "DELETE" });
 
 export const getExpenses = (from: string, to: string) => adminApi<Expense[]>(`/finance/expenses${range(from, to)}`);
 export const getExpensesPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<Expense> & { totalAmount: number }>(`/finance/expenses${buildQuery(params)}`);
-export const createExpense = (input: { category: string; amount: number; spentAt?: string; note?: string }) =>
+export const createExpense = (input: { category: string; amount: number; spentAt?: string; note?: string; receiptUrl?: string }) =>
   adminApi<Expense>("/finance/expenses", { method: "POST", body: JSON.stringify(input) });
 export const deleteExpense = (id: number) => adminApi<{ message: string }>(`/finance/expenses/${id}`, { method: "DELETE" });
 

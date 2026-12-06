@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { QueryFailedError, Repository } from "typeorm";
+import { UploadsService } from "../uploads/uploads.service.js";
 import { Course } from "./entities/course.entity.js";
 import { CreateCourseDto } from "./dto/create-course.dto.js";
 import { UpdateCourseDto } from "./dto/update-course.dto.js";
@@ -14,6 +15,7 @@ export class CoursesService {
   constructor(
     @InjectRepository(Course)
     private readonly courseRepository: Repository<Course>,
+    private readonly uploads: UploadsService,
   ) {}
 
   async findAll(): Promise<Course[]> {
@@ -48,6 +50,7 @@ export class CoursesService {
       price: String(dto.price),
       durationWeeks: dto.durationWeeks,
       isActive: dto.isActive ?? true,
+      imageUrl: dto.imageUrl || null,
     });
 
     try {
@@ -66,10 +69,13 @@ export class CoursesService {
 
   async update(id: number, dto: UpdateCourseDto): Promise<Course> {
     const course = await this.findOne(id);
-    Object.assign(course, dto);
+    const previousImage = course.imageUrl;
+    Object.assign(course, dto, dto.imageUrl === undefined ? {} : { imageUrl: dto.imageUrl || null });
 
     try {
-      return await this.courseRepository.save(course);
+      const saved = await this.courseRepository.save(course);
+      if (previousImage !== saved.imageUrl) await this.uploads.remove(previousImage);
+      return saved;
     } catch (error) {
       if (
         error instanceof QueryFailedError &&

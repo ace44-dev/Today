@@ -9,6 +9,8 @@ import {
 import { getAdminUser } from "../services/auth";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
+import FileUpload from "./FileUpload";
+import { assetUrl } from "../services/siteApi";
 import { ErrorNote, formatDate } from "./studentUi";
 
 const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
@@ -128,6 +130,7 @@ export default function UsersPage() {
                   return (
                     <tr key={user.id} className={user.isActive ? "" : "opacity-60"}>
                       <td className="px-5 py-4">
+                        {user.avatarUrl && <img src={assetUrl(user.avatarUrl)} alt="" loading="lazy" className="mb-2 h-10 w-10 rounded-full border border-gray-200 object-cover" />}
                         <strong className="block text-gray-900">{user.fullName}{isMe && <span className="ml-2 text-xs font-normal text-gray-400">(siz)</span>}</strong>
                         <span className="text-xs text-gray-500">{user.email}</span>
                         <span className="mt-1 block text-xs text-gray-600">{user.phone || "Telefon kiritilmagan"}</span>
@@ -188,11 +191,12 @@ function Dialog({ title, onClose, onSubmit, children }: { title: string; onClose
   );
 }
 
-type Profile = { position: string; branchName: string; subject: string };
+type Profile = { position: string; branchName: string; subject: string; avatarUrl: string };
 const emptyProfile = (user?: StaffUser): Profile => ({
   position: user?.position ?? "",
   branchName: user?.branchName ?? "",
   subject: user?.subject ?? "",
+  avatarUrl: user?.avatarUrl ?? "",
 });
 
 /** Faqat tanlangan rolga tegishli maydonlar ko'rsatiladi. */
@@ -200,6 +204,7 @@ function ProfileFields({ role, value, onChange }: { role: StaffUser["role"]; val
   const set = (patch: Partial<Profile>) => onChange({ ...value, ...patch });
   return (
     <>
+      <FileUpload kind="image" label="Profil rasmi (ixtiyoriy)" value={value.avatarUrl} onChange={(url) => set({ avatarUrl: url })} aspect="aspect-square" />
       <label className="block text-sm font-semibold text-gray-700">Lavozim <span className="font-normal text-gray-500">(ixtiyoriy)</span>
         <input maxLength={120} value={value.position} onChange={(e) => set({ position: e.target.value })} className={`mt-1.5 ${inputClass}`} />
       </label>
@@ -220,6 +225,7 @@ function ProfileFields({ role, value, onChange }: { role: StaffUser["role"]; val
 
 const profilePayload = (role: StaffUser["role"], value: Profile) => ({
   position: value.position.trim(),
+  avatarUrl: value.avatarUrl,
   ...(role === "branch" ? { branchName: value.branchName.trim() } : {}),
   ...(role === "teacher" ? { subject: value.subject.trim() } : {}),
 });

@@ -20,7 +20,8 @@ export async function adminApi<T>(
     headers: {
       ...options.headers,
       Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
+      // FormData (fayl yuklash) uchun brauzer o'zi boundary bilan Content-Type qo'yadi.
+      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     },
   });
 

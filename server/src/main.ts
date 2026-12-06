@@ -4,6 +4,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
 import { assertSecureConfig } from "./common/security.js";
+import { UPLOAD_DIR } from "./uploads/uploads.service.js";
 
 async function bootstrap() {
   // Zaif yoki ochiq maxfiy kalit bilan ishga tushishdan oldin to'xtatamiz.
@@ -36,6 +37,17 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   app.setGlobalPrefix(process.env.API_PREFIX ?? "api");
+
+  // Yuklangan rasm va fayllar: /<API_PREFIX>/uploads/<nom>. Nomlar tasodifiy; papka ro'yxati ko'rsatilmaydi.
+  app.useStaticAssets(UPLOAD_DIR, {
+    prefix: `/${process.env.API_PREFIX ?? "api"}/uploads/`,
+    index: false,
+    maxAge: "7d",
+    setHeaders: (res) => {
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+    },
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({

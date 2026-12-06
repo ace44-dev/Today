@@ -3,6 +3,7 @@ import { KeyRound, Settings } from "lucide-react";
 import { changePassword, getSettings, saveSettings } from "../services/academicApi";
 import { getAdminUser, getUserRole } from "../services/auth";
 import { ErrorNote } from "./studentUi";
+import { MyAvatar } from "./FileUpload";
 import { inputClass, primaryButton } from "./ui";
 
 export default function SettingsPage() {
@@ -20,6 +21,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
+        <section className="rounded-2xl border border-gray-200 bg-white p-6"><MyAvatar /></section>
         <PasswordCard />
         {isAdmin && <CenterCard />}
       </div>

@@ -7,6 +7,7 @@ import {
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { UploadsService } from '../uploads/uploads.service.js';
 
 const COIN_HOMEWORK_SUBMIT = 5;
 const COIN_ATTENDANCE = 1;
@@ -18,6 +19,7 @@ export class StudentService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly jwt: JwtService,
+    private readonly uploads: UploadsService,
   ) {}
 
   async login(accessCode: string, password: string) {
@@ -158,19 +160,21 @@ export class StudentService {
     const profile = await this.profile(studentId);
     const rows = await this.dataSource.query(
       `SELECT l.id AS "lessonId", l.lesson_date::text AS "lessonDate", l.topic, l.homework,
-              hs.status AS "submissionStatus", hs.answer AS "submissionAnswer", hs.review_note AS "reviewNote"
+              l.material_url AS "materialUrl", l.material_name AS "materialName",
+              hs.status AS "submissionStatus", hs.answer AS "submissionAnswer", hs.file_url AS "submissionFileUrl",
+              hs.review_note AS "reviewNote"
        FROM lesson_plans l
        LEFT JOIN homework_submissions hs ON hs.lesson_id = l.id AND hs.student_id = $1
-       WHERE l.group_id = $2 AND l.homework <> '' AND l.lesson_date <= CURRENT_DATE + INTERVAL '14 days'
+       WHERE l.group_id = $2 AND (l.homework <> '' OR l.material_url IS NOT NULL) AND l.lesson_date <= CURRENT_DATE + INTERVAL '14 days'
        ORDER BY l.lesson_date DESC LIMIT 30`,
       [studentId, profile.groupId],
     );
     return { homework: rows };
   }
 
-  async submitHomework(studentId: number, lessonId: number, answer: string) {
+  async submitHomework(studentId: number, lessonId: number, answer: string, fileUrl?: string) {
     const text = answer.trim();
-    if (!text) throw new BadRequestException('Javob matnini kiriting.');
+    if (!text && !fileUrl) throw new BadRequestException('Javob matnini kiriting yoki fayl biriktiring.');
     const owns = await this.dataSource.query(
       `SELECT l.id FROM lesson_plans l
        JOIN school_groups g ON g.id = l.group_id
@@ -180,13 +184,18 @@ export class StudentService {
     );
     if (!owns.length) throw new NotFoundException('Vazifa topilmadi.');
 
-    const [submission] = await this.dataSource.query(
-      `INSERT INTO homework_submissions (student_id, lesson_id, answer)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (student_id, lesson_id) DO UPDATE SET answer = EXCLUDED.answer, status = 'pending', review_note = '', reviewed_at = NULL
-       RETURNING id, status`,
-      [studentId, lessonId, text.slice(0, 4000)],
+    const [previous] = await this.dataSource.query(
+      `SELECT file_url FROM homework_submissions WHERE student_id = $1 AND lesson_id = $2`,
+      [studentId, lessonId],
     );
+    const [submission] = await this.dataSource.query(
+      `INSERT INTO homework_submissions (student_id, lesson_id, answer, file_url)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (student_id, lesson_id) DO UPDATE SET answer = EXCLUDED.answer, file_url = EXCLUDED.file_url, status = 'pending', review_note = '', reviewed_at = NULL
+       RETURNING id, status`,
+      [studentId, lessonId, text.slice(0, 4000), fileUrl || null],
+    );
+    if (previous && previous.file_url !== (fileUrl || null)) await this.uploads.remove(previous.file_url);
 
     // Coin berish — faqat birinchi topshirishda
     await this.dataSource.query(

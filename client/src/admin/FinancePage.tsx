@@ -27,6 +27,8 @@ import { formatIsoDate } from "../services/dates";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
+import FileUpload from "./FileUpload";
+import { assetUrl } from "../services/siteApi";
 import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 
 type Tab = "payments" | "debts" | "expenses" | "summary";
@@ -238,7 +240,7 @@ export default function FinancePage() {
                   {paymentsList.items.map((p) => (
                     <tr key={p.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(p.paidAt)}</td>
-                      <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}</td>
+                      <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}{p.receiptUrl && <a href={assetUrl(p.receiptUrl)} target="_blank" rel="noreferrer" className="block text-xs font-semibold text-green-700 hover:underline">Chek</a>}</td>
                       <td className="px-5 py-4 text-gray-700">{p.groupName ?? "—"}</td>
                       <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{METHOD_LABEL[p.method]}</Badge></td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(p.amount)}</td>
@@ -312,7 +314,7 @@ export default function FinancePage() {
                     <tr key={e.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(e.spentAt)}</td>
                       <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
-                      <td className="px-5 py-4 text-gray-600">{e.note || "—"}</td>
+                      <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Chek</a>}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
                       <td className="px-5 py-4 text-right"><button type="button" aria-label="Xarajatni o‘chirish" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>
                     </tr>
@@ -369,6 +371,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [paidAt, setPaidAt] = useState(todayIso());
   const [note, setNote] = useState("");
+  const [receiptUrl, setReceiptUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -392,6 +395,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         method,
         paidAt,
         note: note.trim() || undefined,
+        receiptUrl: receiptUrl || undefined,
       });
       onSaved();
     } catch (cause) {
@@ -433,6 +437,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       <label className="block text-sm font-semibold text-gray-700">Izoh
         <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan, dekabr oyi uchun" className={`mt-1.5 ${inputClass}`} />
       </label>
+      <FileUpload kind="image" label="Chek rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
       <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "To‘lovni saqlash"}</button>
     </Dialog>
   );
@@ -443,6 +448,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const [amount, setAmount] = useState("");
   const [spentAt, setSpentAt] = useState(todayIso());
   const [note, setNote] = useState("");
+  const [receiptUrl, setReceiptUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -451,7 +457,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     setSaving(true);
     setError("");
     try {
-      await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim() || undefined });
+      await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim() || undefined, receiptUrl: receiptUrl || undefined });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bo‘lmadi.");
@@ -477,6 +483,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       <label className="block text-sm font-semibold text-gray-700">Izoh
         <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />
       </label>
+      <FileUpload kind="image" label="Chek yoki hujjat rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
       <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlash"}</button>
     </Dialog>
   );

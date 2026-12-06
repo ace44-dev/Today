@@ -10,6 +10,7 @@ import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import { User } from '../auth/entities/user.entity.js';
 import { STAFF_ROLES } from '../auth/roles.js';
 import { likeTerm, toPaged, type PageParams } from '../common/pagination.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
 
 function publicUser(user: User) {
@@ -23,6 +24,7 @@ function publicUser(user: User) {
     position: user.position,
     branchName: user.branchName,
     subject: user.subject,
+    avatarUrl: user.avatarUrl,
     lastLoginAt: user.lastLoginAt,
     lockedUntil: user.lockedUntil && user.lockedUntil.getTime() > Date.now() ? user.lockedUntil : null,
     passwordChangedAt: user.passwordChangedAt,
@@ -34,6 +36,7 @@ type ProfileInput = {
   position?: string;
   branchName?: string;
   subject?: string;
+  avatarUrl?: string;
 };
 
 /** Rolga xos maydonlar: faqat o'z roliga tegishli bo'lsa qabul qilinadi, boshqa rolga o'tganda tozalanadi. */
@@ -51,6 +54,7 @@ function applyProfile(user: User, input: ProfileInput, roleChanged: boolean) {
     if (user.role !== 'branch' && text(input.branchName)) reject('Filial nomi');
     user.branchName = text(input.branchName);
   }
+  if (input.avatarUrl !== undefined) user.avatarUrl = text(input.avatarUrl);
   if (input.subject !== undefined) {
     if (user.role !== 'teacher' && text(input.subject)) reject('Fan');
     user.subject = text(input.subject);
@@ -70,6 +74,7 @@ export class UsersService {
     @InjectRepository(User)
     private readonly users: Repository<User>,
     private readonly dataSource: DataSource,
+    private readonly uploads: UploadsService,
   ) {}
 
   async list(filters: { q?: string; role?: string; active?: boolean; paging?: PageParams | null } = {}) {
@@ -143,6 +148,7 @@ export class UsersService {
     }
 
     const previousRole = user.role;
+    const previousAvatar = user.avatarUrl;
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
     if (dto.role !== undefined && dto.role !== user.role) {
@@ -185,11 +191,24 @@ export class UsersService {
     }
 
     try {
-      return publicUser(await this.users.save(user));
+      const saved = await this.users.save(user);
+      if (previousAvatar !== saved.avatarUrl) await this.uploads.remove(previousAvatar);
+      return publicUser(saved);
     } catch (error) {
       const message = conflictMessage(error);
       if (message) throw new ConflictException(message);
       throw error;
     }
+  }
+
+  /** Xodim o'z profil rasmini almashtiradi (bo'sh qator — olib tashlaydi). */
+  async setAvatar(userId: number, avatarUrl: string) {
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user) throw new NotFoundException('Foydalanuvchi topilmadi.');
+    const previous = user.avatarUrl;
+    user.avatarUrl = avatarUrl.trim() || null;
+    const saved = await this.users.save(user);
+    if (previous !== saved.avatarUrl) await this.uploads.remove(previous);
+    return { avatarUrl: saved.avatarUrl };
   }
 }
