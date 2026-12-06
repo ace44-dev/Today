@@ -132,7 +132,7 @@ export class StudentsController {
   }
 
   @Post(':id/cefr-result')
-  @Roles('admin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'CEFR skill testi natijasi (tasdiqlanganlik serverda hisoblanadi)' })
   saveCefrResult(
@@ -144,7 +144,7 @@ export class StudentsController {
   }
 
   @Post(':id/survey')
-  @Roles('admin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Psixologik so‘rovnoma javoblari' })
   saveSurvey(
