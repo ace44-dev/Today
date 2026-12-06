@@ -52,6 +52,7 @@ async function cleanup() {
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
   await db.query(`DELETE FROM exam_questions WHERE subject = 'E2E Fan'`);
+  await db.query(`DELETE FROM groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
 }
@@ -157,8 +158,8 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     for (const level of [1, 2, 3]) {
       for (let n = 0; n < 12; n += 1) {
         await db.query(
-          'INSERT INTO exam_questions (subject, level, position, prompt, answer) VALUES ($1, $2, $3, $4, $5)',
-          ['E2E Fan', level, n, `E2E savol ${level}-${n}`, `javob ${level}-${n}`],
+          'INSERT INTO exam_questions (subject, level, position, prompt, answer, topic) VALUES ($1, $2, $3, $4, $5, $6)',
+          ['E2E Fan', level, n, `E2E savol ${level}-${n}`, `javob ${level}-${n}`, 'E2E Mavzu'],
         );
       }
     }
@@ -198,15 +199,41 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const correct: number[] = stored.rows[0].test_questions.map((q: { answerIndex: number }) => q.answerIndex);
 
     expect((await call('POST', `/students/${id}/tests`, 'examiner', { subject: 'E2E Fan', answers: [0] })).status, 'all questions required').toBe(400);
-    const done = await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers: correct });
+    const answers = correct.map((answer, index) => (index < 2 ? (answer + 1) % 4 : answer));
+    const done = await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers });
     expect(done.status).toBe(201);
-    expect(done.data).toMatchObject({ score: 30, total: 30, reached_level: 3, status: 'tested' });
+    expect(done.data).toMatchObject({ score: 28, total: 30, reached_level: 3, status: 'tested' });
     expect((await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers: correct })).status, 'cannot submit twice').toBe(409);
 
     const student = await call('GET', `/students/${id}`, 'manager');
-    expect(student.data.testResults[0]).toMatchObject({ subject: 'E2E Fan', score: 30, reached_level: 3 });
+    expect(student.data.testResults[0]).toMatchObject({ subject: 'E2E Fan', score: 28, reached_level: 3 });
+    expect(student.data.testResults[0].analysis.topics[0]).toMatchObject({ topic: 'E2E Mavzu', correct: 28, total: 30 });
+    expect(student.data.testResults[0].analysis.levels[0]).toMatchObject({ level: 1, correct: 8, total: 10 });
     expect(student.data.examStatus).toBe('completed');
     expect((await call('GET', `/students/${id}/group-suggestions`, 'manager')).status).toBe(200);
+
+    // guruhga qo'shilganda o'qituvchiga natija va zaif mavzular bildirishnomasi boradi
+    const teacher = (await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role) VALUES ('E2E ustoz2', 'e2e-ustoz2@test.local', 'x', 'teacher') RETURNING id`,
+    )).rows[0].id;
+    const teachers = await call('GET', '/groups/teachers', 'manager');
+    expect(teachers.data.some((t: { id: number }) => t.id === teacher)).toBe(true);
+    const adminId = (await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('admin')])).rows[0].id;
+    expect((await call('POST', '/groups', 'manager', { name: 'E2E Guruh T', subject: 'E2E Fan', level: 3, teacherId: adminId })).status, 'only teachers').toBe(400);
+    const group = await call('POST', '/groups', 'manager', { name: 'E2E Guruh T', subject: 'E2E Fan', level: 3, teacherId: teacher });
+    expect(group.status).toBe(201);
+    expect(group.data).toMatchObject({ teacherId: teacher, teacherName: 'E2E ustoz2' });
+    expect((await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id })).status).toBe(201);
+    const notice = await db.query(`SELECT title, body FROM user_notifications WHERE user_id = $1 AND kind = 'student_added'`, [teacher]);
+    expect(notice.rows).toHaveLength(1);
+    expect(notice.rows[0].title).toContain('E2E O‘quvchi');
+    expect(notice.rows[0].body).toContain('E2E Fan: 28/30');
+    expect(notice.rows[0].body).toContain('1-daraja 8/10');
+    expect(notice.rows[0].body).toContain('Zaif mavzular: E2E Mavzu (28/30)');
+    await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id });
+    expect((await db.query(`SELECT 1 FROM user_notifications WHERE user_id = $1`, [teacher])).rowCount, 'no duplicate notice').toBe(1);
+    const noTeacher = await call('PATCH', `/groups/${group.data.id}`, 'manager', { teacherId: null });
+    expect(noTeacher.data.teacherId).toBeNull();
   });
 
   it('searches, filters and paginates lists on the server', async () => {

@@ -15,6 +15,12 @@ export type StudentTestResult = {
   completed_at: string;
   confirmed?: boolean;
   reviewed_at?: string;
+  /** Daraja/mavzu bo'yicha tafsilot (yangi testlarda). */
+  analysis?: {
+    levels: Array<{ level: number; correct: number; total: number }>;
+    topics: Array<{ topic: string; correct: number; total: number }>;
+    wrong: string[];
+  };
 };
 
 export type StudentExamStatus = 'waiting' | 'in_progress' | 'completed';
@@ -24,6 +30,7 @@ export type StudentExamQuestion = {
   prompt: string;
   choices: string[];
   answerIndex: number;
+  topic?: string;
 };
 
 @Entity('student_intakes')

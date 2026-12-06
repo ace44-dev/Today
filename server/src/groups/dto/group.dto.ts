@@ -51,6 +51,13 @@ export class CreateGroupDto {
   @Min(0)
   @Max(1_000_000_000)
   monthlyFee?: number;
+
+  /** Guruh o'qituvchisi (foydalanuvchi id). null — olib tashlash. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  teacherId?: number | null;
 }
 
 export class UpdateGroupDto extends PartialType(CreateGroupDto) {

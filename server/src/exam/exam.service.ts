@@ -16,7 +16,7 @@ import type {
 export const QUESTIONS_PER_LEVEL = 10;
 
 const QUESTION_SELECT = `
-  SELECT id, subject, level, prompt, answer, options, correct_index AS "correctIndex",
+  SELECT id, subject, level, topic, prompt, answer, options, correct_index AS "correctIndex",
          is_active AS "isActive", created_at AS "createdAt"
   FROM exam_questions`;
 
@@ -68,7 +68,7 @@ export class ExamService {
       .add((p) => `subject = ${p}`, subject)
       .add((p) => `level = ${p}::int`, level)
       .add((p) => `is_active = ${p}::boolean`, filters.active)
-      .add((p) => `(lower(prompt) LIKE ${p} OR lower(answer) LIKE ${p})`, likeTerm(filters.q));
+      .add((p) => `(lower(prompt) LIKE ${p} OR lower(answer) LIKE ${p} OR lower(topic) LIKE ${p})`, likeTerm(filters.q));
     return queryPaged(this.dataSource, {
       select: QUESTION_SELECT,
       countFrom: 'SELECT COUNT(*)::int AS n FROM exam_questions',
@@ -110,8 +110,8 @@ export class ExamService {
       [dto.subject.trim(), dto.level],
     );
     const rows = await this.dataSource.query(
-      `INSERT INTO exam_questions (subject, level, position, prompt, answer, options, correct_index)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO exam_questions (subject, level, position, prompt, answer, options, correct_index, topic)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [
         dto.subject.trim(),
         dto.level,
@@ -120,6 +120,7 @@ export class ExamService {
         answer,
         options ? JSON.stringify(options) : null,
         correctIndex,
+        (dto.topic ?? '').trim(),
       ],
     );
     return this.findQuestion(rows[0].id);
@@ -136,7 +137,7 @@ export class ExamService {
       await this.dataSource.query(
         `UPDATE exam_questions
          SET subject = $2, level = $3, prompt = $4, answer = $5, is_active = $6,
-             options = $7, correct_index = $8
+             options = $7, correct_index = $8, topic = $9
          WHERE id = $1 RETURNING id`,
         [
           id,
@@ -147,6 +148,7 @@ export class ExamService {
           dto.isActive ?? current.isActive,
           resolved.options ? JSON.stringify(resolved.options) : null,
           resolved.correctIndex,
+          dto.topic === undefined ? current.topic : dto.topic.trim(),
         ],
       ),
     );
@@ -180,8 +182,9 @@ export class ExamService {
       answer: string;
       options: string[] | null;
       correctIndex: number | null;
+      topic: string;
     }[] = await this.dataSource.query(
-      `SELECT level, prompt, answer, options, correct_index AS "correctIndex"
+      `SELECT level, prompt, answer, options, correct_index AS "correctIndex", topic
        FROM exam_questions
        WHERE subject = $1 AND is_active = true`,
       [subject],
@@ -221,6 +224,7 @@ export class ExamService {
           prompt: row.prompt,
           choices,
           answerIndex,
+          topic: row.topic,
         });
       }
     }
@@ -234,11 +238,12 @@ export class ExamService {
    */
   async buildSnapshot(subject: string): Promise<ExamQuestion[]> {
     const { questions } = await this.buildTest(subject);
-    return questions.map(({ prompt, choices, answerIndex }, id) => ({
+    return questions.map(({ prompt, choices, answerIndex, topic }, id) => ({
       id,
       prompt,
       choices,
       answerIndex,
+      topic,
     }));
   }
 

@@ -4,6 +4,7 @@ import {
   createGroup,
   getGroup,
   getGroupsPage,
+  getGroupTeachers,
   removeGroupMember,
   updateGroup,
   type Group,
@@ -26,6 +27,7 @@ const inputClass =
 export default function GroupsPage() {
   const [actionError, setActionError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [teachers, setTeachers] = useState<Array<{ id: number; fullName: string }>>([]);
   const [openGroup, setOpenGroup] = useState<GroupDetail | null>(null);
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
@@ -40,6 +42,10 @@ export default function GroupsPage() {
   const { items: groups, loading, total, reload: load } = list;
   const error = actionError || list.error;
   const hasFilters = Boolean(search || subject || level || active);
+
+  useEffect(() => {
+    getGroupTeachers().then(setTeachers).catch(() => undefined);
+  }, []);
 
   async function open(id: number) {
     setActionError("");
@@ -110,7 +116,7 @@ export default function GroupsPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Daraja</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">Oylik narx</th><th className="px-5 py-4">O‘quvchilar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Daraja</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">O‘qituvchi</th><th className="px-5 py-4">Oylik narx</th><th className="px-5 py-4">O‘quvchilar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
@@ -119,6 +125,7 @@ export default function GroupsPage() {
                     <td className="px-5 py-4 text-gray-700">{group.subject}</td>
                     <td className="px-5 py-4 text-gray-700">{group.level}-daraja</td>
                     <td className="px-5 py-4 text-gray-700">{group.roomName ?? "—"}</td>
+                    <td className="px-5 py-4"><TeacherCell group={group} teachers={teachers} onSaved={() => void load()} onError={setActionError} /></td>
                     <td className="px-5 py-4"><FeeCell group={group} onSaved={() => void load()} /></td>
                     <td className="px-5 py-4 text-gray-700">{group.memberCount} / {group.capacity}</td>
                     <td className="px-5 py-4">
@@ -185,6 +192,23 @@ export default function GroupsPage() {
   );
 }
 
+function TeacherCell({ group, teachers, onSaved, onError }: { group: Group; teachers: Array<{ id: number; fullName: string }>; onSaved: () => void; onError: (message: string) => void }) {
+  async function change(value: string) {
+    try {
+      await updateGroup(group.id, { teacherId: value ? Number(value) : null });
+      onSaved();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : "O‘qituvchini o‘zgartirib bo‘lmadi.");
+    }
+  }
+  return (
+    <select aria-label={`${group.name} o‘qituvchisi`} value={group.teacherId ?? ""} onChange={(event) => void change(event.target.value)} className="max-w-[180px] rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-green-500">
+      <option value="">Biriktirilmagan</option>
+      {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+    </select>
+  );
+}
+
 function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState("");
   const [subject, setSubject] = useState(SUBJECTS[0]);
@@ -193,12 +217,15 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [roomId, setRoomId] = useState("");
   const [monthlyFee, setMonthlyFee] = useState(0);
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [teachers, setTeachers] = useState<Array<{ id: number; fullName: string }>>([]);
+  const [teacherId, setTeacherId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     getRooms().then((all) => setRooms(all.filter((r) => r.isActive))).catch(() => undefined);
     getSettings().then((s) => setCapacity(s.defaultGroupCapacity)).catch(() => undefined);
+    getGroupTeachers().then(setTeachers).catch(() => undefined);
   }, []);
 
   async function submit(event: FormEvent) {
@@ -206,7 +233,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
     setSaving(true);
     setError("");
     try {
-      await createGroup({ name: name.trim(), subject, level, capacity, monthlyFee, roomId: roomId ? Number(roomId) : null });
+      await createGroup({ name: name.trim(), subject, level, capacity, monthlyFee, roomId: roomId ? Number(roomId) : null, teacherId: teacherId ? Number(teacherId) : null });
       onCreated();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Guruhni yaratib bo‘lmadi.");
@@ -249,6 +276,13 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
             <option value="">Biriktirilmagan</option>
             {rooms.map((room) => <option key={room.id} value={room.id}>{room.name} ({room.capacity} o‘rin)</option>)}
           </select>
+        </label>
+        <label className="block text-sm font-semibold text-gray-700">O‘qituvchi
+          <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Biriktirilmagan</option>
+            {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">O‘quvchi guruhga qo‘shilganda o‘qituvchiga uning ma’lumotlari, test natijasi va zaif mavzulari bildirishnoma bo‘lib boradi.</span>
         </label>
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
           {saving ? "Saqlanmoqda…" : "Guruh yaratish"}

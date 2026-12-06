@@ -201,6 +201,7 @@ export default function QuestionsPage() {
                   ) : (
                     <p className="mt-1 text-sm text-green-700">To‘g‘ri javob: {question.answer}</p>
                   )}
+                  {question.topic && <p className="mt-1 text-xs text-gray-500">Mavzu: {question.topic}</p>}
                 </div>
                 <div className="flex flex-none items-center gap-2">
                   {!question.isActive && <Badge className="bg-gray-100 text-gray-600">Arxivda</Badge>}
@@ -249,6 +250,7 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
       : ["", "", "", ""];
   const [options, setOptions] = useState<string[]>(initialOptions);
   const [correctIndex, setCorrectIndex] = useState(question?.correctIndex ?? 0);
+  const [topic, setTopic] = useState(question?.topic ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -275,6 +277,7 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
       prompt: prompt.trim(),
       options: trimmed,
       correctIndex,
+      topic: topic.trim(),
     };
     try {
       if (question) await updateExamQuestion(question.id, input);
@@ -329,6 +332,10 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
           ))}
         </div>
       </fieldset>
+      <label className="block text-sm font-semibold text-gray-700">Mavzu (ixtiyoriy)
+        <input maxLength={120} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Kasrlar" className={`mt-1.5 ${inputClass}`} />
+        <span className="mt-1 block text-xs font-normal text-gray-500">O‘quvchi guruhga qo‘shilganda o‘qituvchiga qaysi mavzularda bilimi kamligi shu bo‘yicha yuboriladi.</span>
+      </label>
       <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlash"}</button>
     </Dialog>
   );

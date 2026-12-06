@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
+import { analyzeExamAnswers, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
 
 // 40 savol: 4 daraja × 10 ta. To'g'ri javob har doim 0-variant.
 const questions: ExamQuestion[] = Array.from({ length: 40 }, (_, id) => ({
@@ -61,5 +61,32 @@ describe('scoreExamAnswers', () => {
   it('counts unanswered questions as mistakes', () => {
     const answers = correctAnswers.map((answer, index) => (index < 3 ? -1 : answer));
     expect(scoreExamAnswers(questions, answers).reachedLevel).toBe(1);
+  });
+});
+
+describe('analyzeExamAnswers', () => {
+  const topical = questions.map((question, id) => ({ ...question, topic: id < 5 ? 'Kasrlar' : id < 10 ? 'Tenglamalar' : id < 20 ? '' : 'Geometriya' }));
+
+  it('reports levels, weakest topics first, and wrong questions', () => {
+    const answers = correctAnswers.map((answer, index) => (index === 1 || index === 2 || index === 7 ? wrong(answer) : answer));
+    const result = analyzeExamAnswers(topical, answers);
+    expect(result.levels).toEqual([
+      { level: 1, correct: 7, total: 10 },
+      { level: 2, correct: 10, total: 10 },
+      { level: 3, correct: 10, total: 10 },
+      { level: 4, correct: 10, total: 10 },
+    ]);
+    expect(result.topics).toEqual([
+      { topic: 'Kasrlar', correct: 3, total: 5 },
+      { topic: 'Tenglamalar', correct: 4, total: 5 },
+      { topic: 'Geometriya', correct: 20, total: 20 },
+    ]);
+    expect(result.wrong).toEqual(['Savol 2', 'Savol 3', 'Savol 8']);
+  });
+
+  it('skips topics for questions without one and caps wrong list at 8', () => {
+    const result = analyzeExamAnswers(questions, correctAnswers.map(wrong));
+    expect(result.topics).toEqual([]);
+    expect(result.wrong).toHaveLength(8);
   });
 });

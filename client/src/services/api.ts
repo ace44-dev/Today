@@ -264,6 +264,8 @@ export interface Group {
   monthlyFee: number;
   roomId: number | null;
   roomName: string | null;
+  teacherId: number | null;
+  teacherName: string | null;
   isActive: boolean;
   createdAt: string;
   memberCount: number;
@@ -279,7 +281,9 @@ export interface GroupSuggestion {
   groups: { id: number; name: string; subject: string; level: number; capacity: number; memberCount: number }[];
 }
 
-export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number };
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null };
+
+export const getGroupTeachers = () => adminApi<Array<{ id: number; fullName: string }>>("/groups/teachers");
 
 export interface StaffUser {
   id: number;

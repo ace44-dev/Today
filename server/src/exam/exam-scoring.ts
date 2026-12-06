@@ -3,6 +3,8 @@ export type ExamQuestion = {
   prompt: string;
   choices: string[];
   answerIndex: number;
+  /** Savol mavzusi (ixtiyoriy; eski testlarda yo'q). */
+  topic?: string;
 };
 
 export type ExamScore = {
@@ -35,4 +37,39 @@ export function scoreExamAnswers(questions: ExamQuestion[], answers: number[]): 
     else break;
   }
   return { score, total: questions.length, reachedLevel: Math.min(reachedLevel, EXAM_LEVEL_COUNT) };
+}
+
+export type ExamAnalysis = {
+  /** Har darajada nechta savolga to'g'ri javob berilgan. */
+  levels: Array<{ level: number; correct: number; total: number }>;
+  /** Mavzusi ko'rsatilgan savollar bo'yicha natija (eng zaifi birinchi). */
+  topics: Array<{ topic: string; correct: number; total: number }>;
+  /** Xato javob berilgan savollar matni (ko'pi bilan 8 ta). */
+  wrong: string[];
+};
+
+/** Natijaning tafsiloti: daraja va mavzu kesimida, xato savollar. O'qituvchiga bildirishnoma uchun saqlanadi. */
+export function analyzeExamAnswers(questions: ExamQuestion[], answers: number[]): ExamAnalysis {
+  const levels = Array.from({ length: EXAM_LEVEL_COUNT }, (_, index) => ({ level: index + 1, correct: 0, total: 0 }));
+  const topics = new Map<string, { topic: string; correct: number; total: number }>();
+  const wrong: string[] = [];
+  questions.forEach((question, index) => {
+    const ok = answers[index] === question.answerIndex;
+    const level = levels[Math.min(EXAM_LEVEL_COUNT - 1, Math.floor(index / EXAM_QUESTIONS_PER_LEVEL))];
+    level.total += 1;
+    if (ok) level.correct += 1;
+    else if (wrong.length < 8) wrong.push(question.prompt);
+    const name = question.topic?.trim();
+    if (name) {
+      const entry = topics.get(name) ?? { topic: name, correct: 0, total: 0 };
+      entry.total += 1;
+      if (ok) entry.correct += 1;
+      topics.set(name, entry);
+    }
+  });
+  return {
+    levels,
+    topics: [...topics.values()].sort((a, b) => a.correct / a.total - b.correct / b.total || a.topic.localeCompare(b.topic)),
+    wrong,
+  };
 }

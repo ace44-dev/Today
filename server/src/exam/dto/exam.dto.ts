@@ -55,6 +55,11 @@ export class CreateExamQuestionDto {
   @Min(0)
   @Max(3)
   correctIndex?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  topic?: string;
 }
 
 export class UpdateExamQuestionDto extends PartialType(CreateExamQuestionDto) {

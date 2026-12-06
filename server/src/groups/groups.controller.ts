@@ -49,6 +49,12 @@ export class GroupsController {
     });
   }
 
+  @Get('teachers')
+  @Roles('admin', 'manager')
+  teachers() {
+    return this.groupsService.teachers();
+  }
+
   @Get(':id')
   @Roles('admin', 'manager', 'examiner')
   findOne(@Param('id', ParseIntPipe) id: number) {

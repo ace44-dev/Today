@@ -3,18 +3,21 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { CreateGroupDto, UpdateGroupDto } from './dto/group.dto.js';
+import { buildTeacherNotice } from './teacher-notice.js';
 
 const SELECT = `
   SELECT g.id, g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
          g.room_id AS "roomId", r.name AS "roomName",
+         g.teacher_user_id AS "teacherId", t.full_name AS "teacherName",
          g.is_active AS "isActive", g.created_at AS "createdAt",
          (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
   FROM groups g
-  LEFT JOIN rooms r ON r.id = g.room_id`;
+  LEFT JOIN rooms r ON r.id = g.room_id
+  LEFT JOIN users t ON t.id = g.teacher_user_id`;
 
 @Injectable()
 export class GroupsService {
@@ -39,7 +42,7 @@ export class GroupsService {
       );
     return queryPaged(this.dataSource, {
       select: SELECT,
-      countFrom: 'SELECT COUNT(*)::int AS n FROM groups g LEFT JOIN rooms r ON r.id = g.room_id',
+      countFrom: 'SELECT COUNT(*)::int AS n FROM groups g LEFT JOIN rooms r ON r.id = g.room_id LEFT JOIN users t ON t.id = g.teacher_user_id',
       where,
       orderBy: 'g.is_active DESC, g.subject, g.level, g.name, g.id',
       paging: filters.paging ?? null,
@@ -62,14 +65,31 @@ export class GroupsService {
     return { ...rows[0], members };
   }
 
+  /** Guruhga biriktirish mumkin bo'lgan faol o'qituvchilar. */
+  teachers() {
+    return this.dataSource.query(
+      `SELECT id, full_name AS "fullName" FROM users WHERE role = 'teacher' AND is_active = true ORDER BY full_name`,
+    );
+  }
+
+  private async assertTeacher(teacherId: number | null | undefined) {
+    if (teacherId === undefined || teacherId === null) return;
+    const rows = await this.dataSource.query(
+      `SELECT 1 FROM users WHERE id = $1 AND role = 'teacher' AND is_active = true`,
+      [teacherId],
+    );
+    if (!rows.length) throw new BadRequestException('Tanlangan o‘qituvchi topilmadi.');
+  }
+
   async create(dto: CreateGroupDto) {
+    await this.assertTeacher(dto.teacherId);
     const [setting] = await this.dataSource.query(
       `SELECT value FROM settings WHERE key = 'defaultGroupCapacity'`,
     );
     const defaultCapacity = Number(setting?.value);
     const rows = await this.dataSource.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
       [
         dto.name.trim(),
         dto.subject.trim(),
@@ -77,6 +97,7 @@ export class GroupsService {
         dto.capacity ?? (defaultCapacity > 0 ? defaultCapacity : 15),
         dto.roomId ?? null,
         dto.monthlyFee ?? 0,
+        dto.teacherId ?? null,
       ],
     );
     return this.findOne(rows[0].id);
@@ -84,6 +105,7 @@ export class GroupsService {
 
   async update(id: number, dto: UpdateGroupDto) {
     const current = await this.findOne(id);
+    await this.assertTeacher(dto.teacherId);
     const capacity = dto.capacity ?? current.capacity;
     if (capacity < current.memberCount) {
       throw new BadRequestException(
@@ -93,7 +115,7 @@ export class GroupsService {
     await this.dataSource.query(
       `UPDATE groups
        SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
-           room_id = $7, monthly_fee = $8
+           room_id = $7, monthly_fee = $8, teacher_user_id = $9
        WHERE id = $1`,
       [
         id,
@@ -104,6 +126,7 @@ export class GroupsService {
         dto.isActive ?? current.isActive,
         dto.roomId === undefined ? current.roomId : dto.roomId,
         dto.monthlyFee ?? current.monthlyFee,
+        dto.teacherId === undefined ? current.teacherId : dto.teacherId,
       ],
     );
     return this.findOne(id);
@@ -135,17 +158,45 @@ export class GroupsService {
         throw new BadRequestException('Guruhda bo‘sh joy qolmagan.');
       }
 
-      await manager.query(
-        `INSERT INTO group_members (group_id, student_id)
-         VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-        [groupId, studentId],
+      const inserted = returnedRows(
+        await manager.query(
+          `INSERT INTO group_members (group_id, student_id)
+           VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING student_id`,
+          [groupId, studentId],
+        ),
       );
+      if (inserted[0]) await this.notifyTeacher(manager, groupId, studentId);
       await manager.query(
         `UPDATE student_intakes SET status = 'grouped' WHERE id = $1`,
         [studentId],
       );
     });
     return this.findOne(groupId);
+  }
+
+  /** O'quvchi guruhga qo'shilganda guruh o'qituvchisiga ma'lumot, test natijasi va zaif mavzular boradi. */
+  private async notifyTeacher(manager: EntityManager, groupId: number, studentId: string) {
+    const [group] = await manager.query(
+      `SELECT name, subject, level, teacher_user_id AS "teacherId" FROM groups WHERE id = $1`,
+      [groupId],
+    );
+    if (!group?.teacherId) return;
+    const [student] = await manager.query(
+      `SELECT full_name AS "fullName", grade, test_results AS "testResults" FROM student_intakes WHERE id = $1`,
+      [studentId],
+    );
+    const notice = buildTeacherNotice({
+      groupName: group.name,
+      subject: group.subject,
+      level: group.level,
+      studentName: student.fullName,
+      grade: student.grade ?? '',
+      results: student.testResults ?? [],
+    });
+    await manager.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'student_added', $2, $3)`,
+      [group.teacherId, notice.title, notice.body],
+    );
   }
 
   async removeMember(groupId: number, studentId: string) {

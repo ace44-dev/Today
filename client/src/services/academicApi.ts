@@ -7,6 +7,7 @@ export interface ExamQuestion {
   id: number;
   subject: string;
   level: number;
+  topic: string;
   prompt: string;
   answer: string;
   /** Saqlangan 4 ta javob varianti (bo'lmasa null — variantlar avtomatik). */
@@ -30,6 +31,7 @@ export type ExamQuestionInput = {
   answer?: string;
   options?: string[];
   correctIndex?: number;
+  topic?: string;
 };
 
 export const getExamSubjects = () => adminApi<ExamSubject[]>("/exam/subjects");

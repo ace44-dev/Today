@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead, type UserNotification } from "../services/tasksApi";
@@ -12,6 +12,15 @@ function ago(iso: string): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} soat oldin`;
   return new Date(iso).toLocaleDateString("uz-UZ");
+}
+
+function NotificationRow({ item, href, onRead, children }: { item: UserNotification; href: string | null; onRead: () => void; children: ReactNode }) {
+  const className = `block w-full border-b border-gray-50 px-4 py-3 text-left hover:bg-gray-50 ${item.readAt ? "" : "bg-green-50/60"}`;
+  return href ? (
+    <a href={href} onClick={onRead} className={className}>{children}</a>
+  ) : (
+    <button type="button" onClick={onRead} className={className}>{children}</button>
+  );
 }
 
 /** Bildirishnomalar qo'ng'irog'i: o'qilmaganlar soni va ro'yxat; bosilsa vazifalar sahifasiga olib boradi. */
@@ -81,18 +90,14 @@ export default function NotificationBell({ tasksHref }: { tasksHref: string }) {
             {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">Bildirishnomalar yo‘q</li>}
             {items.map((item) => (
               <li key={item.id}>
-                <a
-                  href={tasksHref}
-                  onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }}
-                  className={`block border-b border-gray-50 px-4 py-3 hover:bg-gray-50 ${item.readAt ? "" : "bg-green-50/60"}`}
-                >
+                <NotificationRow item={item} href={item.taskId ? tasksHref : null} onRead={() => { if (!item.readAt) void markNotificationRead(item.id).then(load); }}>
                   <span className="flex items-start justify-between gap-2">
                     <span className="text-sm font-semibold text-gray-900">{item.title}</span>
                     {!item.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-500" />}
                   </span>
-                  {item.body && <span className="mt-0.5 block text-xs text-gray-600">{item.body}</span>}
+                  {item.body && <span className="mt-0.5 block whitespace-pre-line text-xs text-gray-600">{item.body}</span>}
                   <span className="mt-1 block text-[11px] text-gray-400">{ago(item.createdAt)}</span>
-                </a>
+                </NotificationRow>
               </li>
             ))}
           </ul>

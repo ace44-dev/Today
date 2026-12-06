@@ -8,7 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
-import { scoreExamAnswers } from '../exam/exam-scoring.js';
+import { analyzeExamAnswers, scoreExamAnswers } from '../exam/exam-scoring.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import {
@@ -284,6 +284,7 @@ export class StudentsService {
       }
 
       const result = scoreExamAnswers(questions, dto.answers);
+      const analysis = analyzeExamAnswers(questions, dto.answers);
 
       intake.testResults = [
         ...(intake.testResults ?? []).filter((item) => item.subject !== subject),
@@ -293,6 +294,7 @@ export class StudentsService {
           total: result.total,
           reached_level: result.reachedLevel,
           completed_at: new Date().toISOString(),
+          analysis,
         },
       ];
       intake.examStatus = 'completed';
