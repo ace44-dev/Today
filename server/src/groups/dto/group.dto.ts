@@ -1,6 +1,8 @@
 import { PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsNumber,
@@ -11,7 +13,9 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { GroupScheduleItemDto } from '../../school/dto/school.dto.js';
 
 export class CreateGroupDto {
   @IsString()
@@ -58,6 +62,14 @@ export class CreateGroupDto {
   @IsInt()
   @Min(1)
   teacherId?: number | null;
+
+  /** Haftalik dars jadvali (bo'sh massiv — jadval yo'q). O'qituvchi jurnaliga ham ko'chadi. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(7)
+  @ValidateNested({ each: true })
+  @Type(() => GroupScheduleItemDto)
+  schedule?: GroupScheduleItemDto[];
 }
 
 export class UpdateGroupDto extends PartialType(CreateGroupDto) {

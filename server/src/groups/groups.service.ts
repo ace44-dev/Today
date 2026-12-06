@@ -13,7 +13,7 @@ const SELECT = `
   SELECT g.id, g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
          g.room_id AS "roomId", r.name AS "roomName",
          g.teacher_user_id AS "teacherId", t.full_name AS "teacherName",
-         g.is_active AS "isActive", g.created_at AS "createdAt",
+         g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt",
          (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
   FROM groups g
   LEFT JOIN rooms r ON r.id = g.room_id
@@ -81,15 +81,32 @@ export class GroupsService {
     if (!rows.length) throw new BadRequestException('Tanlangan o‘qituvchi topilmadi.');
   }
 
+  /** Kunlar takrorlanmasligi va tugash vaqti boshlanishdan keyin bo'lishi shart; kun/vaqt bo'yicha tartiblanadi. */
+  private normalizeSchedule(schedule: { day_of_week: number; start_time: string; end_time: string }[] | undefined) {
+    if (!schedule) return undefined;
+    const days = new Set<number>();
+    for (const slot of schedule) {
+      if (slot.end_time <= slot.start_time) {
+        throw new BadRequestException('Dars tugash vaqti boshlanish vaqtidan keyin bo‘lishi kerak.');
+      }
+      if (days.has(slot.day_of_week)) throw new BadRequestException('Bir kun jadvalda ikki marta kiritilgan.');
+      days.add(slot.day_of_week);
+    }
+    return [...schedule]
+      .sort((a, b) => a.day_of_week - b.day_of_week)
+      .map(({ day_of_week, start_time, end_time }) => ({ day_of_week, start_time, end_time }));
+  }
+
   async create(dto: CreateGroupDto) {
     await this.assertTeacher(dto.teacherId);
+    const schedule = this.normalizeSchedule(dto.schedule) ?? [];
     const [setting] = await this.dataSource.query(
       `SELECT value FROM settings WHERE key = 'defaultGroupCapacity'`,
     );
     const defaultCapacity = Number(setting?.value);
     const rows = await this.dataSource.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING id`,
       [
         dto.name.trim(),
         dto.subject.trim(),
@@ -98,14 +115,18 @@ export class GroupsService {
         dto.roomId ?? null,
         dto.monthlyFee ?? 0,
         dto.teacherId ?? null,
+        JSON.stringify(schedule),
       ],
     );
-    return this.findOne(rows[0].id);
+    const id = rows[0].id as number;
+    if (dto.teacherId) await this.dataSource.transaction((manager) => this.syncJournalMembers(manager, id));
+    return this.findOne(id);
   }
 
   async update(id: number, dto: UpdateGroupDto) {
     const current = await this.findOne(id);
     await this.assertTeacher(dto.teacherId);
+    const schedule = this.normalizeSchedule(dto.schedule) ?? current.schedule ?? [];
     const capacity = dto.capacity ?? current.capacity;
     if (capacity < current.memberCount) {
       throw new BadRequestException(
@@ -116,7 +137,7 @@ export class GroupsService {
       await manager.query(
         `UPDATE groups
          SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
-             room_id = $7, monthly_fee = $8, teacher_user_id = $9
+             room_id = $7, monthly_fee = $8, teacher_user_id = $9, schedule = $10::jsonb
          WHERE id = $1`,
         [
           id,
@@ -128,6 +149,7 @@ export class GroupsService {
           dto.roomId === undefined ? current.roomId : dto.roomId,
           dto.monthlyFee ?? current.monthlyFee,
           dto.teacherId === undefined ? current.teacherId : dto.teacherId,
+          JSON.stringify(schedule),
         ],
       );
       // O'qituvchi yoki nom o'zgarsa, o'qituvchi jurnali ham moslanadi (mavjud a'zolar qo'shiladi).
@@ -185,7 +207,7 @@ export class GroupsService {
    */
   private async syncJournalGroup(manager: EntityManager, groupId: number): Promise<number | null> {
     const [group] = await manager.query(
-      `SELECT name, teacher_user_id AS "teacherUserId" FROM groups WHERE id = $1`,
+      `SELECT name, schedule, teacher_user_id AS "teacherUserId" FROM groups WHERE id = $1`,
       [groupId],
     );
     const [existing] = await manager.query(`SELECT id FROM school_groups WHERE admin_group_id = $1`, [groupId]);
@@ -196,13 +218,15 @@ export class GroupsService {
     await manager.query(`INSERT INTO teachers (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`, [group.teacherUserId]);
     const [teacher] = await manager.query(`SELECT id FROM teachers WHERE user_id = $1`, [group.teacherUserId]);
     if (existing) {
-      await manager.query(`UPDATE school_groups SET name = $2, teacher_id = $3 WHERE id = $1`, [existing.id, group.name, teacher.id]);
+      await manager.query(`UPDATE school_groups SET name = $2, teacher_id = $3, schedule = $4::jsonb WHERE id = $1`,
+        [existing.id, group.name, teacher.id, JSON.stringify(group.schedule ?? [])],
+      );
       return existing.id;
     }
     const [created] = await manager.query(
       `INSERT INTO school_groups (name, teacher_id, filial_id, schedule, admin_group_id)
-       VALUES ($1, $2, (SELECT id FROM filials ORDER BY id LIMIT 1), '[]'::jsonb, $3) RETURNING id`,
-      [group.name, teacher.id, groupId],
+       VALUES ($1, $2, (SELECT id FROM filials ORDER BY id LIMIT 1), $4::jsonb, $3) RETURNING id`,
+      [group.name, teacher.id, groupId, JSON.stringify(group.schedule ?? [])],
     );
     return created.id;
   }

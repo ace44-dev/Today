@@ -255,6 +255,13 @@ export interface StudentStats {
   grouped: number;
 }
 
+/** Haftalik dars: day_of_week 1 (Dushanba) … 7 (Yakshanba), vaqt HH:MM. */
+export interface GroupSlot {
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+}
+
 export interface Group {
   id: number;
   name: string;
@@ -266,6 +273,7 @@ export interface Group {
   roomName: string | null;
   teacherId: number | null;
   teacherName: string | null;
+  schedule: GroupSlot[];
   isActive: boolean;
   createdAt: string;
   memberCount: number;
@@ -281,7 +289,7 @@ export interface GroupSuggestion {
   groups: { id: number; name: string; subject: string; level: number; capacity: number; memberCount: number }[];
 }
 
-export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null };
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; schedule?: GroupSlot[] };
 
 export const getGroupTeachers = () => adminApi<Array<{ id: number; fullName: string }>>("/groups/teachers");
 

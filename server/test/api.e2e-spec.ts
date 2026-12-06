@@ -269,6 +269,15 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const renamed = await call('PATCH', `/groups/${group.data.id}`, 'manager', { name: 'E2E Guruh T2' });
     expect(renamed.status).toBe(200);
     expect((await db.query(`SELECT name FROM school_groups WHERE admin_group_id = $1`, [group.data.id])).rows[0].name).toBe('E2E Guruh T2');
+    // jadval: menejer guruhidan o'qituvchi jurnaliga ko'chadi
+    const slots = [{ day_of_week: 3, start_time: '16:00', end_time: '17:30' }, { day_of_week: 1, start_time: '14:00', end_time: '15:30' }];
+    expect((await call('PATCH', `/groups/${group.data.id}`, 'manager', { schedule: [{ day_of_week: 1, start_time: '15:00', end_time: '14:00' }] })).status, 'end before start').toBe(400);
+    expect((await call('PATCH', `/groups/${group.data.id}`, 'manager', { schedule: [slots[0], slots[0]] })).status, 'duplicate day').toBe(400);
+    const scheduled = await call('PATCH', `/groups/${group.data.id}`, 'manager', { schedule: slots });
+    expect(scheduled.status).toBe(200);
+    expect(scheduled.data.schedule.map((slot: { day_of_week: number }) => slot.day_of_week), 'sorted by day').toEqual([1, 3]);
+    expect((await db.query(`SELECT schedule FROM school_groups WHERE admin_group_id = $1`, [group.data.id])).rows[0].schedule).toEqual([slots[1], slots[0]]);
+    expect((await call('PATCH', `/groups/${group.data.id}`, 'manager', { name: 'E2E Guruh T2' })).data.schedule, 'kept when omitted').toHaveLength(2);
     const stillIn = await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id]);
     expect(stillIn.rows[0].n).toBe(1);
     expect((await call('DELETE', `/groups/${group.data.id}/members/${id}`, 'manager')).status).toBe(200);
