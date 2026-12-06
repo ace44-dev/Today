@@ -540,6 +540,46 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('POST', '/exam-tablets/9/ping', 'tablet', { deviceId: 'e2e-device-aaaa' })).status).toBe(404);
   });
 
+  it('stores the CEFR claim, preferred times, CEFR result and survey in the database', async () => {
+    const intake = {
+      full_name: 'E2E CEFR o‘quvchi', phone1: '+998 90 111 22 33', phone2: '+998 90 111 22 34', birth_date: '2012-05-01',
+      district: 'Urganch shahri', mahalla: 'Markaz', street: 'Ko‘cha', house_no: '1', school: '1-maktab', grade: '7-sinf',
+      father_name: 'Ota', father_job: 'Ish', father_phone: '+998 90 111 22 35',
+      mother_name: 'Ona', mother_job: 'Ish', mother_phone: '+998 90 111 22 36',
+      subjects: ['Ingliz tili'], medium: 'O‘zbek', goal: 'Til o‘rganish', source: 'Instagram', consent: true,
+      claimed_cefr: 'B1', preferred_times: ['Ertalab (08:00–12:00)', 'Dam olish kunlari'],
+    };
+    expect((await call('POST', '/students', 'manager', { ...intake, claimed_cefr: 'Z9' })).status).toBe(400);
+    expect((await call('POST', '/students', 'manager', { ...intake, preferred_times: ['Yarim tunda'] })).status).toBe(400);
+    const created = await call('POST', '/students', 'manager', intake);
+    expect(created.status).toBe(201);
+    const id: string = created.data.id;
+    const other = await call('POST', '/students', 'manager', { ...intake, full_name: 'E2E Fan o‘quvchi', subjects: ['Fizika'] });
+    expect((await call('GET', `/students/${other.data.id}`, 'manager')).data.claimedCefr, 'claim is ignored without an English subject').toBeNull();
+
+    const row = async () => (await call('GET', '/students/exam/queue', 'examiner')).data.students.find((student: { id: string }) => student.id === id);
+    expect(await row()).toMatchObject({ claimedCefr: 'B1', preferredTimes: ['Ertalab (08:00–12:00)', 'Dam olish kunlari'], cefrOutcome: null, psychSubmitted: false });
+
+    const skills = [{ skill: 'listening', correct: 8, total: 10 }, { skill: 'reading', correct: 5, total: 10 }];
+    expect((await call('POST', `/students/${id}/cefr-result`, 'tablet', { skills })).status, 'tablet only for its own student').toBe(403);
+    expect((await call('POST', `/students/${id}/survey`, 'tablet', { answers: { q1: 1 } })).status).toBe(403);
+    expect((await call('POST', `/students/${id}/cefr-result`, 'publisher', { skills })).status).toBe(403);
+
+    expect((await call('POST', '/exam-tablets/2/ping', 'tablet', { deviceId: 'e2e-device-cefr1' })).status).toBe(200);
+    const assigned = await call('POST', '/exam-tablets/assign', 'examiner', { studentId: id, subject: 'Ingliz tili', mode: 'cefr', cefr: 'B1' });
+    expect(assigned.status).toBe(200);
+    expect((await call('POST', `/students/${id}/cefr-result`, 'tablet', { skills: [skills[0]] })).status, 'both skills required').toBe(400);
+    expect((await call('POST', `/students/${id}/cefr-result`, 'tablet', { skills: [{ skill: 'reading', correct: 11, total: 10 }, skills[0]] })).status).toBe(400);
+    const saved = await call('POST', `/students/${id}/cefr-result`, 'tablet', { skills });
+    expect(saved.status).toBe(200);
+    expect(saved.data).toMatchObject({ claimed: 'B1', confirmed: false });
+    expect((await call('POST', `/students/${id}/cefr-result`, 'tablet', { skills: [skills[0], { skill: 'reading', correct: 7, total: 10 }] })).data.confirmed, '60%+ in both').toBe(true);
+    expect((await call('POST', `/students/${id}/survey`, 'tablet', { answers: {} })).status).toBe(400);
+    expect((await call('POST', `/students/${id}/survey`, 'tablet', { answers: { q1: 2, q2: 0 } })).status).toBe(200);
+    expect(await row()).toMatchObject({ cefrOutcome: { claimed: 'B1', confirmed: true }, psychSubmitted: true });
+    expect((await call('GET', `/students/${id}`, 'manager')).data).not.toHaveProperty('psych_answers');
+  });
+
   it('stores role-specific profile fields, last login and locks after failed logins', async () => {
     const make = (extra: Record<string, unknown>) =>
       call('POST', '/users', 'admin', { fullName: 'E2E Profil', password: 'ProfilPass123', ...extra });

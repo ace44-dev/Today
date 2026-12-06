@@ -22,6 +22,7 @@ import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
+import { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
 import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 
@@ -128,5 +129,29 @@ export class StudentsController {
     @Body() dto: CreateStudentTestResultDto,
   ) {
     return this.studentsService.saveTestResult(id, dto);
+  }
+
+  @Post(':id/cefr-result')
+  @Roles('admin', 'manager', 'examiner', 'tablet')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'CEFR skill testi natijasi (tasdiqlanganlik serverda hisoblanadi)' })
+  saveCefrResult(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CefrResultDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.studentsService.saveCefrResult(id, dto, request.user!.role);
+  }
+
+  @Post(':id/survey')
+  @Roles('admin', 'manager', 'examiner', 'tablet')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Psixologik so‘rovnoma javoblari' })
+  saveSurvey(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SurveyDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.studentsService.saveSurvey(id, dto, request.user!.role);
   }
 }

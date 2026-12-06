@@ -27,17 +27,13 @@ Bitta umumiy `tablet` akkaunti bilan kiriladi; keyin `/tablet` sahifasida 5 ta p
 | `DELETE /exam-tablets/:n/assignment` | admin, manager, examiner, tablet | Planshetni bo'shatadi |
 
 Qurilma `deviceId`ni `localStorage`da saqlaydi. Sahifa har 5 soniyada signal yuboradi; 15 soniya signal bo'lmasa planshet "o'chiq" va boshqa qurilma uchun bo'sh. Oddiy daraja testi uchun `tablet` roliga `GET /students/:id/test` va `POST /students/:id/tests` ruxsat etilgan.
-**Hali mock (localStorage):** CEFR da'vosi, CEFR natijasi va psixotest javoblari — ular hali bazaga ko'chmagan, shuning uchun faqat bitta brauzerda ko'rinadi.
+**Bazada** (`student_intakes`, migratsiya `1799000000000`): `claimed_cefr` va `preferred_times` (menejer `POST /students` da yuboradi: `claimed_cefr`, `preferred_times`), `cefr_outcome` (`POST /students/:id/cefr-result { skills: [{skill, correct, total}] }` — ikkala skill 60%+ bo'lsa `confirmed`, serverda hisoblanadi), `psych_answers` + `psych_finished_at` (`POST /students/:id/survey { answers }`; javoblar faqat saqlanadi, API'da qaytarilmaydi). Planshet akkaunti bu ikki natijani faqat o'ziga biriktirilgan o'quvchi uchun yoza oladi. CEFR savollari va javoblar kaliti hali klientda (`skillBank.ts`), ball hisobini klient yuboradi.
 
 ## Backend yozadigan narsalar
 
 | Nima | Taklif |
 |---|---|
-| Qulay dars vaqti | `students.preferred_times text[]` (menejer formasida belgilanadi: ertalab / tushdan keyin / kechqurun / dam olish kunlari). Hozir mockda (`schedule`). Guruhga biriktirishda menejerga ko'rsatilsin. |
-| CEFR da'vosi | `students.claimed_cefr` (`A1`..`C2`, null). `POST /students` va `GET /students/exam/queue` qaytarsin (`claimedCefr`). |
 | CEFR test savollari | `GET /exam/cefr-test?studentId=` → `{ skill: 'listening' \| 'reading', text, audioUrl?, questions: [{prompt, choices}] }[]`. **To'g'ri javob klientga yuborilmasin**, server tekshirsin (hozir namuna `skillBank.ts`da, javoblari bilan). |
-| CEFR natija | `POST /students/:id/cefr-result { skills: [{skill, answers}] }` → `{ skills: [{skill, correct, total}], confirmed }`. Qoida: ikkala skill 60%+ bo'lsa da'vo qilingan daraja tasdiqlanadi (o'zgartirish mumkin). |
-| Psixotest | `POST /students/:id/survey { answers: { [questionId]: optionIndex } }`; savollar `psychQuestions.ts`da (keyin bazaga ko'chirish mumkin). Faqat menejer/admin ko'radi. |
 
 ## Hozircha yo'q
 

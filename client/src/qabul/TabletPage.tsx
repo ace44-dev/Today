@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Hourglass, Tablet as TabletIcon } from 'lucide-react'
 
@@ -6,7 +6,7 @@ import ExamTestRunner from './ExamTestRunner'
 import PsychTest from './PsychTest'
 import SkillTestRunner from './SkillTestRunner'
 import { TABLET_COUNT, type SkillResult } from './flowTypes'
-import { saveOutcome, savePsych } from './qabulStore'
+import { saveCefrResult, saveSurvey } from '../services/api'
 import { leaveTablet, pingTablet, releaseTablet, setTabletPhase, useTablets } from './tabletApi'
 import './exam-test.css'
 
@@ -62,6 +62,23 @@ export default function TabletPage() {
 	const { tablets, refresh } = useTablets()
 	const assignment = valid ? tablets.find(tablet => tablet.id === tabletId)?.assignment ?? null : null
 	const [paused, setPaused] = useState(false)
+	const [saveError, setSaveError] = useState('')
+	const retryRef = useRef<(() => void) | null>(null)
+
+	/** Natijani serverga saqlaydi, so'ng keyingi bosqichga o'tadi. Xato bo'lsa, natija yo'qolmaydi: qayta urinish mumkin. */
+	function finish(save: () => Promise<unknown>, next: 'psych' | 'done') {
+		const run = () => {
+			setSaveError('')
+			save()
+				.then(() => setTabletPhase(tabletId, next))
+				.then(() => { retryRef.current = null; return refresh() })
+				.catch(cause => {
+					retryRef.current = run
+					setSaveError(cause instanceof Error ? cause.message : 'Natijani saqlab bo‘lmadi.')
+				})
+		}
+		run()
+	}
 
 	useEffect(() => {
 		if (!valid) return undefined
@@ -123,33 +140,32 @@ export default function TabletPage() {
 
 	if (assignment.phase === 'psych') {
 		return (
+			<>
+		{saveError && <div role="alert" style={{ position: 'fixed', top: 12, left: 12, right: 12, zIndex: 300, background: '#fef2f2', color: '#991b1b', padding: '10px 14px', borderRadius: 12, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ flex: 1 }}>{saveError}</span><button type="button" onClick={() => retryRef.current?.()}>Qayta urinish</button></div>}
 			<PsychTest
 				studentName={assignment.studentName}
 				onDone={answers => {
-					savePsych(assignment.studentId, { answers, finishedAt: new Date().toISOString() })
-					void setTabletPhase(tabletId, 'done').then(refresh)
+					finish(() => saveSurvey(assignment.studentId, answers), 'done')
 				}}
 			/>
+			</>
 		)
 	}
 
 	if (assignment.mode === 'cefr' && assignment.cefr) {
 		const claimed = assignment.cefr
 		return (
+			<>
+		{saveError && <div role="alert" style={{ position: 'fixed', top: 12, left: 12, right: 12, zIndex: 300, background: '#fef2f2', color: '#991b1b', padding: '10px 14px', borderRadius: 12, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ flex: 1 }}>{saveError}</span><button type="button" onClick={() => retryRef.current?.()}>Qayta urinish</button></div>}
 			<SkillTestRunner
 				key={assignment.studentId}
 				studentName={assignment.studentName}
 				level={claimed}
 				onDone={(skills: SkillResult[]) => {
-					saveOutcome(assignment.studentId, {
-						claimed,
-						skills,
-						confirmed: skills.every(skill => skill.correct / skill.total >= 0.6),
-						finishedAt: new Date().toISOString(),
-					})
-					void setTabletPhase(tabletId, 'psych').then(refresh)
+					finish(() => saveCefrResult(assignment.studentId, skills), 'psych')
 				}}
 			/>
+			</>
 		)
 	}
 

@@ -76,7 +76,7 @@ export function submitApplication(input: {
   });
 }
 
-export function submitStudentIntake(input: StudentForm) {
+export function submitStudentIntake(input: StudentForm & { claimed_cefr?: string; preferred_times?: string[] }) {
 	return adminApi<{ id: string; saved: boolean }>("/students", { method: "POST", body: JSON.stringify(input) });
 }
 
@@ -99,8 +99,26 @@ export type ExaminerQueueStudent = {
   examStatus: "waiting" | "in_progress" | "completed";
   testSubject: string | null;
   testResults: StudentTestResultInput[];
+  /** O'quvchi o'zini shu CEFR darajasida deydi (menejer kiritgan). */
+  claimedCefr: string | null;
+  preferredTimes: string[];
+  cefrOutcome: CefrOutcomeData | null;
+  psychSubmitted: boolean;
   createdAt: string;
 };
+
+export type CefrOutcomeData = {
+  claimed: string;
+  skills: { skill: "listening" | "reading"; correct: number; total: number }[];
+  confirmed: boolean;
+  finishedAt: string;
+};
+
+export const saveCefrResult = (studentId: string, skills: CefrOutcomeData["skills"]) =>
+  adminApi<CefrOutcomeData>(`/students/${studentId}/cefr-result`, { method: "POST", body: JSON.stringify({ skills }) });
+
+export const saveSurvey = (studentId: string, answers: Record<string, number>) =>
+  adminApi<{ saved: boolean }>(`/students/${studentId}/survey`, { method: "POST", body: JSON.stringify({ answers }) });
 
 export type ExamQueueData = {
   students: ExaminerQueueStudent[];

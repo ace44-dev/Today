@@ -5,6 +5,14 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+export type CefrOutcome = {
+  claimed: string;
+  skills: { skill: 'listening' | 'reading'; correct: number; total: number }[];
+  /** Ikkala skill ham 60%+ bo'lsa — aytilgan daraja tasdiqlangan. */
+  confirmed: boolean;
+  finishedAt: string;
+};
+
 export type StudentStatus = 'waiting' | 'testing' | 'tested' | 'grouped';
 
 export type StudentTestResult = {
@@ -119,6 +127,25 @@ export class StudentIntake {
   /** Test ochilganda tuzilgan 40 savol (javoblar bilan) — tekshirish shundan. */
   @Column({ name: 'test_questions', type: 'jsonb', nullable: true })
   testQuestions: StudentExamQuestion[] | null;
+
+  /** O'quvchi o'zini shu CEFR darajasida deydi (menejer yozadi). */
+  @Column({ name: 'claimed_cefr', type: 'varchar', length: 2, nullable: true })
+  claimedCefr: string | null;
+
+  /** Qulay dars vaqtlari (menejer formasida belgilanadi). */
+  @Column({ name: 'preferred_times', type: 'text', array: true, default: () => "'{}'" })
+  preferredTimes: string[];
+
+  /** CEFR skill testi natijasi (planshet yozadi). */
+  @Column({ name: 'cefr_outcome', type: 'jsonb', nullable: true })
+  cefrOutcome: CefrOutcome | null;
+
+  /** Psixologik so'rovnoma: savol id → tanlangan variant indeksi. */
+  @Column({ name: 'psych_answers', type: 'jsonb', nullable: true })
+  psychAnswers: Record<string, number> | null;
+
+  @Column({ name: 'psych_finished_at', type: 'timestamptz', nullable: true })
+  psychFinishedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

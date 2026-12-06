@@ -6,11 +6,21 @@ import {
   IsBoolean,
   IsIn,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
 } from 'class-validator';
 
+export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+/** CEFR (skill) testi faqat shu fanlar uchun beriladi. */
+export const CEFR_SUBJECTS = ['Ingliz tili', 'IELTS'];
+const TIME_SLOTS = [
+  'Ertalab (08:00–12:00)',
+  'Tushdan keyin (12:00–17:00)',
+  'Kechqurun (17:00–21:00)',
+  'Dam olish kunlari',
+];
 const VALID_GRADES = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
   'Tayyorlov sinfi',
@@ -136,4 +146,15 @@ export class CreateStudentIntakeDto {
   @IsBoolean()
   @Equals(true)
   consent: boolean;
+
+  /** O'quvchi o'zini shu CEFR darajasida deydi (faqat ingliz tili / IELTS uchun). */
+  @IsOptional()
+  @IsIn(CEFR_LEVELS)
+  claimed_cefr?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(4)
+  @IsIn(TIME_SLOTS, { each: true })
+  preferred_times?: string[];
 }

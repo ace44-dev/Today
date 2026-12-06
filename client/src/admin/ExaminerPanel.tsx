@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Clock3, FileCheck2, Play, RefreshCw, Tablet as TabletIcon, Users, X } from 'lucide-react';
 import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, type ExaminerQueueStudent } from '../services/api';
-import { CEFR_SUBJECTS, type ExamMode } from '../qabul/flowTypes';
+import { CEFR_SUBJECTS, type CefrLevel, type ExamMode } from '../qabul/flowTypes';
 import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
-import { useQabul } from '../qabul/useQabul';
 import { ResultChips } from './studentUi';
 import './examiner-panel.css';
 
@@ -18,7 +17,6 @@ export default function ExaminerPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<Record<string, string>>({});
-  const qabul = useQabul();
   const { tablets, refresh: refreshTablets } = useTablets();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -43,14 +41,14 @@ export default function ExaminerPanel() {
   }, [refresh]);
 
   /** O'quvchi o'zini CEFR darajasida desa va fan ingliz tili bo'lsa — skill testi, aks holda oddiy daraja testi. */
-  const modeFor = (studentId: string, subject: string): ExamMode =>
-    qabul.claims[studentId] && CEFR_SUBJECTS.includes(subject) ? 'cefr' : 'placement';
+  const modeFor = (student: ExaminerQueueStudent, subject: string): ExamMode =>
+    student.claimedCefr && CEFR_SUBJECTS.includes(subject) ? 'cefr' : 'placement';
 
   async function beginExam(studentId: string) {
     const student = queue?.students.find((entry) => entry.id === studentId);
     const subject = subjects[studentId] ?? (student ? untestedSubjects(student)[0] ?? student.subjects[0] : undefined);
     if (!student || !subject) return;
-    const mode = modeFor(studentId, subject);
+    const mode = modeFor(student, subject);
     setBusyId(studentId);
     setError('');
     setNotice('');
@@ -62,7 +60,7 @@ export default function ExaminerPanel() {
       if (mode === 'placement') await startStudentTest(studentId, subject);
       let assigned: { tabletId: number };
       try {
-        assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? qabul.claims[studentId] ?? null : null });
+        assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? (student.claimedCefr as CefrLevel | null) : null });
       } catch (cause) {
         if (mode === 'placement') await cancelStudentTest(studentId);
         setError(cause instanceof Error ? cause.message : 'Planshetni biriktirib bo‘lmadi.');
@@ -168,7 +166,7 @@ export default function ExaminerPanel() {
               return <tr key={student.id}>
                 <td><strong>{student.fullName}</strong><small>{student.phone}</small></td>
                 <td>{student.grade}</td>
-                <td><select value={subject} onChange={(event) => setSubjects((current) => ({ ...current, [student.id]: event.target.value }))} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{modeFor(student.id, subject) === 'cefr' && <small>CEFR {qabul.claims[student.id]} · skill testi</small>}</td>
+                <td><select value={subject} onChange={(event) => setSubjects((current) => ({ ...current, [student.id]: event.target.value }))} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{modeFor(student, subject) === 'cefr' && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
                 <td>{new Date(student.createdAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}</td>
                 <td><button type="button" className="exam-start-button" onClick={() => void beginExam(student.id)} disabled={busyId === student.id || !subject}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boshlash <ArrowUpRight size={15} /></button></td>
               </tr>;
@@ -179,7 +177,7 @@ export default function ExaminerPanel() {
 
       {completed.length > 0 && <section className="examiner-queue"><div className="examiner-section-heading"><div><h3>Bugungi natijalar</h3><p>Test topshirgan o‘quvchilar va erishgan darajalari. Guruhga biriktirishni menejer «O‘quvchilar» bo‘limida bajaradi.</p></div><span className="queue-count">{completed.length} o‘quvchi</span></div>
         <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Natijalar</th></tr></thead><tbody>
-          {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{student.phone}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{qabul.psych[student.id] && <small>So‘rovnoma topshirgan</small>}{qabul.outcomes[student.id] && <small>CEFR {qabul.outcomes[student.id].claimed}: {qabul.outcomes[student.id].confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({qabul.outcomes[student.id].skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
+          {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{student.phone}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{student.psychSubmitted && <small>So‘rovnoma topshirgan</small>}{student.cefrOutcome && <small>CEFR {student.cefrOutcome.claimed}: {student.cefrOutcome.confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({student.cefrOutcome.skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
         </tbody></table></div>
       </section>}
     </main>

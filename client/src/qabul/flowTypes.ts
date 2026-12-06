@@ -21,26 +21,3 @@ export type SkillResult = {
 	correct: number
 	total: number
 }
-
-export type CefrOutcome = {
-	claimed: CefrLevel
-	skills: SkillResult[]
-	/** Ikkala skill ham 60%+ bo'lsa — aytilgan daraja tasdiqlangan. */
-	confirmed: boolean
-	finishedAt: string
-}
-
-export type PsychSubmission = {
-	/** savol id -> tanlangan variant indeksi */
-	answers: Record<string, number>
-	finishedAt: string
-}
-
-export type QabulState = {
-	/** Menejer yozgan: o'quvchi o'zini shu CEFR darajasida deb aytdi. */
-	claims: Record<string, CefrLevel>
-	/** Menejer yozgan: o'quvchiga qulay dars vaqtlari. */
-	schedule: Record<string, string[]>
-	outcomes: Record<string, CefrOutcome>
-	psych: Record<string, PsychSubmission>
-}

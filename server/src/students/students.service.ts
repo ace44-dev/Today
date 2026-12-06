@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,7 +10,8 @@ import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
 import { analyzeExamAnswers, scoreExamAnswers } from '../exam/exam-scoring.js';
-import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
+import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
+import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import {
   StudentIntake,
@@ -35,6 +37,8 @@ const SELECT = `
          s.exam_status AS "examStatus",
          s.test_subject AS "testSubject",
          s.test_results AS "testResults", s.created_at AS "createdAt",
+         s.claimed_cefr AS "claimedCefr", s.preferred_times AS "preferredTimes",
+         s.cefr_outcome AS "cefrOutcome", (s.psych_finished_at IS NOT NULL) AS "psychSubmitted",
          u.full_name AS "registeredByName",
          ${GROUPS_SUBQUERY} AS groups
   FROM student_intakes s
@@ -129,6 +133,11 @@ export class StudentsService {
       goal: dto.goal?.trim() ?? '',
       source: dto.source?.trim() ?? '',
       consent: dto.consent,
+      claimedCefr:
+        dto.claimed_cefr && dto.subjects.some((subject) => CEFR_SUBJECTS.includes(subject.trim()))
+          ? dto.claimed_cefr
+          : null,
+      preferredTimes: dto.preferred_times ?? [],
       status: 'waiting',
       registeredBy,
       examStatus: 'waiting',
@@ -169,9 +178,55 @@ export class StudentsService {
         examStatus: student.examStatus,
         testSubject: student.testSubject,
         testResults: student.testResults,
+        claimedCefr: student.claimedCefr,
+        preferredTimes: student.preferredTimes,
+        cefrOutcome: student.cefrOutcome,
+        psychSubmitted: student.psychFinishedAt !== null,
         createdAt: student.createdAt,
       })),
     };
+  }
+
+  /** Planshet akkaunti faqat o'ziga biriktirilgan o'quvchi uchun natija yoza oladi. */
+  private async assertTabletAccess(id: string, role: string) {
+    if (role !== 'tablet') return;
+    const [row] = await this.dataSource.query(`SELECT 1 FROM exam_tablets WHERE student_id = $1`, [id]);
+    if (!row) throw new ForbiddenException('Bu o‘quvchi hech bir planshetga biriktirilmagan.');
+  }
+
+  /** CEFR skill testi natijasi: tasdiqlanganlik (ikkala skill 60%+) serverda hisoblanadi. */
+  async saveCefrResult(id: string, dto: CefrResultDto, role: string) {
+    await this.assertTabletAccess(id, role);
+    const intake = await this.studentIntakes.findOneBy({ id });
+    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!intake.claimedCefr) throw new BadRequestException('Bu o‘quvchi uchun CEFR darajasi kiritilmagan.');
+    const skills = dto.skills;
+    if (new Set(skills.map((skill) => skill.skill)).size !== skills.length || skills.some((skill) => skill.correct > skill.total)) {
+      throw new BadRequestException('CEFR natijasi noto‘g‘ri.');
+    }
+    const outcome = {
+      claimed: intake.claimedCefr,
+      skills: skills.map(({ skill, correct, total }) => ({ skill, correct, total })),
+      confirmed: skills.every((skill) => skill.correct / skill.total >= 0.6),
+      finishedAt: new Date().toISOString(),
+    };
+    await this.dataSource.query(`UPDATE student_intakes SET cefr_outcome = $2::jsonb WHERE id = $1`, [id, JSON.stringify(outcome)]);
+    return outcome;
+  }
+
+  /** Psixologik so'rovnoma javoblari: faqat saqlanadi (ball hisoblanmaydi). */
+  async saveSurvey(id: string, dto: SurveyDto, role: string) {
+    await this.assertTabletAccess(id, role);
+    const entries = Object.entries(dto.answers);
+    if (entries.length === 0 || entries.length > 50 || entries.some(([key, value]) => key.length > 40 || !Number.isInteger(value) || value < 0 || value > 9)) {
+      throw new BadRequestException('So‘rovnoma javoblari noto‘g‘ri.');
+    }
+    const rows = await this.dataSource.query(
+      `UPDATE student_intakes SET psych_answers = $2::jsonb, psych_finished_at = now() WHERE id = $1 RETURNING id`,
+      [id, JSON.stringify(dto.answers)],
+    );
+    if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('O‘quvchi topilmadi.');
+    return { saved: true };
   }
 
   /**

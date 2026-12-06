@@ -5,7 +5,6 @@ import { EMPTY_FORM, type StudentForm } from '../qabul/student'
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState } from 'react'
 import { submitStudentIntake } from '../services/api'
 import { CEFR_LEVELS, TIME_SLOTS, hasCefrSubject, type CefrLevel } from '../qabul/flowTypes'
-import { saveCefrClaim, saveSchedulePreference } from '../qabul/qabulStore'
 import '../qabul/qabul.css'
 
 const SUBJECTS = [
@@ -138,9 +137,11 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 		setSaving(true)
 		setError('')
 		try {
-			const saved = await submitStudentIntake(form)
-			if (cefr && hasCefrSubject(form.subjects)) saveCefrClaim(saved.id, cefr)
-			saveSchedulePreference(saved.id, slots)
+			await submitStudentIntake({
+				...form,
+				claimed_cefr: cefr && hasCefrSubject(form.subjects) ? cefr : undefined,
+				preferred_times: slots,
+			})
 			setStage('saved')
 		} catch (cause) {
 			setError(cause instanceof Error && cause.message
