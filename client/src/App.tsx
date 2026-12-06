@@ -259,6 +259,7 @@ export default function App() {
                 <Route path="books" element={<PublisherBooks />} />
                 <Route path="accounts" element={<PublisherAccounts />} />
                 <Route path="reports" element={<PublisherReports />} />
+                <Route path="tasks" element={<TasksPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -370,6 +371,7 @@ export default function App() {
                 <Route path="books" element={<PublisherBooks />} />
                 <Route path="accounts" element={<PublisherAccounts />} />
                 <Route path="reports" element={<PublisherReports />} />
+                <Route path="tasks" element={<TasksPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

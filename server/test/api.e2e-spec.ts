@@ -158,6 +158,23 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await status('publisher', 'cancelled')).status, 'delivered is final').toBeGreaterThanOrEqual(400);
   });
 
+  it('allocates publisher-portal payments to orders and reverses them on edit/delete', async () => {
+    const paid = async () => Number((await db.query(`SELECT paid_amount FROM book_orders WHERE id = $1`, [orderId])).rows[0].paid_amount);
+    const before = await paid();
+    expect((await call('POST', '/publisher/payments', 'manager', { branch: 'E2E filial', amount: 1000 })).status).toBe(403);
+    const added = await call('POST', '/publisher/payments', 'publisher', { branch: 'E2E filial', amount: 5000, orderId });
+    expect(added.status).toBe(201);
+    expect(await paid(), 'payment goes to the chosen order').toBe(before + 5000);
+    const payId = added.data.id;
+    expect((await call('PATCH', `/publisher/payments/${payId}`, 'publisher', { amount: 8000 })).status).toBe(200);
+    expect(await paid(), 'edit reverses the old amount first').toBe(before + 8000);
+    expect((await call('PATCH', `/publisher/payments/${payId}`, 'publisher', { amount: 0 })).status).toBe(400);
+    expect((await call('DELETE', `/publisher/payments/${payId}`, 'publisher')).status).toBe(200);
+    expect(await paid(), 'delete restores the order').toBe(before);
+    expect((await call('DELETE', `/publisher/payments/${payId}`, 'publisher')).status).toBe(404);
+    expect((await call('POST', '/publisher/payments', 'publisher', { branch: 'Boshqa filial', amount: 1000, orderId })).status, 'order of another branch').toBe(400);
+  });
+
   it('lets a branch see only its own orders, and the warehouse cancel/deliver', async () => {
     const own = await call('POST', '/book-orders', 'branch', {
       items: [{ bookId, quantity: 1 }],

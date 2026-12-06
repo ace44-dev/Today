@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
-import { BookOpen, ChartNoAxesCombined, ClipboardList, FileBarChart, Printer, ReceiptText } from 'lucide-react'
+import { BookOpen, ChartNoAxesCombined, ClipboardCheck, ClipboardList, FileBarChart, Printer, ReceiptText } from 'lucide-react'
 import { Outlet, useNavigate } from 'react-router-dom'
 
 import { useSpineCollapsed } from '../../bookflow/hooks'
 import Spine from '../../bookflow/Spine'
+import NotificationBell from '../../components/NotificationBell'
 import { getAdminUser, logoutAdmin } from '../../services/auth'
 import { PublisherDataProvider, usePublisherData } from '../PublisherDataContext'
 import '../../bookflow/bookflow.css'
@@ -15,6 +16,7 @@ const NAV_ITEMS = [
 	{ label: 'Kitoblar', to: '/books', icon: BookOpen, end: false },
 	{ label: 'Hisob-kitob', to: '/accounts', icon: ReceiptText, end: false },
 	{ label: 'Hisobotlar', to: '/reports', icon: FileBarChart, end: false },
+	{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false },
 ] as const
 
 function PublisherFrame({ preview }: { preview: boolean }) {
@@ -43,6 +45,7 @@ function PublisherFrame({ preview }: { preview: boolean }) {
 			items={NAV_ITEMS.map(item => ({ ...item, to: route(item.to), badge: item.to === '/orders' ? newCount : 0 }))}
 			userName={userName}
 			role="NASHRIYOT XODIMI"
+			bell={<NotificationBell spine tasksHref={route('/tasks')} />}
 			onSignOut={handleSignOut}
 		/>
 		<div className="bf-body">
