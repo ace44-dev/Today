@@ -155,7 +155,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   });
 
   it('runs the exam flow in the examiner/manager cabinet (no tablets)', async () => {
-    for (const level of [1, 2, 3]) {
+    for (const level of [1, 2, 3, 4]) {
       for (let n = 0; n < 12; n += 1) {
         await db.query(
           'INSERT INTO exam_questions (subject, level, position, prompt, answer, topic) VALUES ($1, $2, $3, $4, $5, $6)',
@@ -186,7 +186,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     const test = await call('GET', `/students/${id}/test`, 'examiner');
     expect(test.status).toBe(200);
-    expect(test.data.questions).toHaveLength(30);
+    expect(test.data.questions).toHaveLength(40);
     expect(JSON.stringify(test.data)).not.toMatch(/answerIndex|"answer"/);
 
     const cancelled = await call('POST', `/students/${id}/cancel-test`, 'examiner');
@@ -202,12 +202,12 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const answers = correct.map((answer, index) => (index < 2 ? (answer + 1) % 4 : answer));
     const done = await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers });
     expect(done.status).toBe(201);
-    expect(done.data).toMatchObject({ score: 28, total: 30, reached_level: 3, status: 'tested' });
+    expect(done.data).toMatchObject({ score: 38, total: 40, reached_level: 4, status: 'tested' });
     expect((await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers: correct })).status, 'cannot submit twice').toBe(409);
 
     const student = await call('GET', `/students/${id}`, 'manager');
-    expect(student.data.testResults[0]).toMatchObject({ subject: 'E2E Fan', score: 28, reached_level: 3 });
-    expect(student.data.testResults[0].analysis.topics[0]).toMatchObject({ topic: 'E2E Mavzu', correct: 28, total: 30 });
+    expect(student.data.testResults[0]).toMatchObject({ subject: 'E2E Fan', score: 38, reached_level: 4 });
+    expect(student.data.testResults[0].analysis.topics[0]).toMatchObject({ topic: 'E2E Mavzu', correct: 38, total: 40 });
     expect(student.data.testResults[0].analysis.levels[0]).toMatchObject({ level: 1, correct: 8, total: 10 });
     expect(student.data.examStatus).toBe('completed');
     expect((await call('GET', `/students/${id}/group-suggestions`, 'manager')).status).toBe(200);
@@ -227,9 +227,9 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const notice = await db.query(`SELECT title, body FROM user_notifications WHERE user_id = $1 AND kind = 'student_added'`, [teacher]);
     expect(notice.rows).toHaveLength(1);
     expect(notice.rows[0].title).toContain('E2E O‘quvchi');
-    expect(notice.rows[0].body).toContain('E2E Fan: 28/30');
+    expect(notice.rows[0].body).toContain('E2E Fan: 38/40');
     expect(notice.rows[0].body).toContain('1-daraja 8/10');
-    expect(notice.rows[0].body).toContain('Zaif mavzular: E2E Mavzu (28/30)');
+    expect(notice.rows[0].body).toContain('Zaif mavzular: E2E Mavzu (38/40)');
     await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id });
     expect((await db.query(`SELECT 1 FROM user_notifications WHERE user_id = $1`, [teacher])).rowCount, 'no duplicate notice').toBe(1);
     const noTeacher = await call('PATCH', `/groups/${group.data.id}`, 'manager', { teacherId: null });

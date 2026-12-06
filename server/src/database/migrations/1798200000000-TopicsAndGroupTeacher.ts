@@ -4,8 +4,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Savollarga ixtiyoriy mavzu (zaif mavzularni aniqlash uchun) va guruhga o'qituvchi
  * (o'quvchi guruhga qo'shilganda o'qituvchiga bildirishnoma borishi uchun).
  */
-export class TopicsAndGroupTeacher1797800000000 implements MigrationInterface {
-  name = 'TopicsAndGroupTeacher1797800000000';
+export class TopicsAndGroupTeacher1798200000000 implements MigrationInterface {
+  name = 'TopicsAndGroupTeacher1798200000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`ALTER TABLE "exam_questions" ADD "topic" varchar(120) NOT NULL DEFAULT ''`);
