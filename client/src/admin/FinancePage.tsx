@@ -149,7 +149,7 @@ export default function FinancePage() {
       studentId: item.studentId, studentName: item.fullName, groupName: item.groups, amount: item.debt,
       createdByName: getAdminUser()?.fullName ?? "Moliya",
     });
-    setError(result.ok ? "" : result.error);
+    setActionError(result.ok ? "" : result.error);
   }
 
   function toggle(id: string) {
