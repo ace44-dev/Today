@@ -15,7 +15,8 @@ import {
 import { DataSource } from 'typeorm';
 import { STAFF_ROLES } from '../auth/roles.js';
 /** Vazifa oladigan rollar: tizimga kira oladigan barcha xodimlar (o'quvchilar bundan tashqari). */
-const ASSIGNEE_ROLES: readonly string[] = STAFF_ROLES;
+/** Vazifa olishi mumkin bo'lganlar: planshet akkaunti shaxs emas, unga vazifa berilmaydi. */
+const ASSIGNEE_ROLES: readonly string[] = STAFF_ROLES.filter((role) => role !== 'tablet');
 
 export class TaskStepDto {
   @IsString()

@@ -298,8 +298,16 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "admin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "yurist";
+  role: "admin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist";
   isActive: boolean;
+  position: string | null;
+  branchName: string | null;
+  subject: string | null;
+  tabletNo: number | null;
+  lastLoginAt: string | null;
+  /** Ketma-ket xato urinishlar tufayli bloklangan bo'lsa, qulf tugash vaqti. */
+  lockedUntil: string | null;
+  passwordChangedAt: string | null;
   createdAt: string;
 }
 
@@ -327,7 +335,9 @@ export const removeGroupMember = (groupId: number, studentId: string) =>
 export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
 export const getStaffUsersPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<StaffUser>>(`/users${buildQuery(params)}`);
-export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password: string; role: StaffUser["role"] }) =>
+export type StaffProfileInput = { position?: string; branchName?: string; subject?: string; tabletNo?: number | null };
+
+export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password: string; role: StaffUser["role"] } & StaffProfileInput) =>
   adminApi<StaffUser>("/users", { method: "POST", body: JSON.stringify(input) });
-export const updateStaffUser = (id: number, input: Partial<{ fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string }>) =>
+export const updateStaffUser = (id: number, input: Partial<{ fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
   adminApi<StaffUser>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });

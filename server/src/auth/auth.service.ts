@@ -14,6 +14,10 @@ import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LOGIN_ROLES } from './roles.js';
 
+/** Ketma-ket shuncha xato paroldan keyin akkaunt vaqtincha bloklanadi. */
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -33,6 +37,7 @@ export class AuthService {
       throw new BadRequestException('Joriy parol noto‘g‘ri.');
     }
     user.passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    user.passwordChangedAt = new Date();
     await this.userRepository.save(user);
     return { message: 'Parol almashtirildi.' };
   }
@@ -54,16 +59,33 @@ export class AuthService {
       );
     }
 
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      throw new UnauthorizedException(
+        `Ko‘p marta xato urinish. Hisob vaqtincha bloklangan, ${LOCK_MINUTES} daqiqadan so‘ng qayta urinib ko‘ring yoki administratorga murojaat qiling.`,
+      );
+    }
+
     const passwordMatches = await bcrypt.compare(
       dto.password,
       user.passwordHash,
     );
 
     if (!passwordMatches) {
+      user.failedLogins += 1;
+      if (user.failedLogins >= MAX_FAILED_LOGINS) {
+        user.lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60_000);
+        user.failedLogins = 0;
+      }
+      await this.userRepository.save(user);
       throw new UnauthorizedException(
         'Email yoki parol noto‘g‘ri.',
       );
     }
+
+    user.failedLogins = 0;
+    user.lockedUntil = null;
+    user.lastLoginAt = new Date();
+    await this.userRepository.save(user);
 
     const payload = {
       sub: user.id,
@@ -82,6 +104,10 @@ export class AuthService {
         fullName: user.fullName,
         email: user.email,
         role: user.role,
+        position: user.position,
+        branchName: user.branchName,
+        subject: user.subject,
+        tabletNo: user.tabletNo,
       },
     };
   }

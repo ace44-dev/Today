@@ -1,12 +1,15 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 import { STAFF_ROLES, type StaffRole } from '../../auth/roles.js';
@@ -38,6 +41,32 @@ export class CreateUserDto {
 
   @IsIn(STAFF_ROLES)
   role: StaffRole;
+
+  /** Lavozim. Bo'sh qator — o'chiriladi. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  position?: string;
+
+  /** Filial nomi (faqat `branch` roli uchun). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  branchName?: string;
+
+  /** O'qituvchi fani (faqat `teacher` roli uchun). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  subject?: string;
+
+  /** Planshet raqami 1–5 (faqat `tablet` roli uchun); null — olib tashlash. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  tabletNo?: number | null;
 }
 
 export class UpdateUserDto {
@@ -61,6 +90,37 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** Lavozim. Bo'sh qator — o'chiriladi. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  position?: string;
+
+  /** Filial nomi (faqat `branch` roli uchun). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  branchName?: string;
+
+  /** O'qituvchi fani (faqat `teacher` roli uchun). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  subject?: string;
+
+  /** Planshet raqami 1–5 (faqat `tablet` roli uchun); null — olib tashlash. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  tabletNo?: number | null;
+
+  /** true — ketma-ket xato urinishlar tufayli qo'yilgan qulfni olib tashlaydi. */
+  @IsOptional()
+  @IsBoolean()
+  unlock?: boolean;
 
   /** Berilsa, parol almashtiriladi. */
   @IsOptional()

@@ -20,10 +20,18 @@ const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "author", label: "Savol tuzuvchi" },
   { value: "warehouse", label: "Ombor mudiri" },
   { value: "branch", label: "Filial (kitob buyurtmachisi)" },
+  { value: "tablet", label: "Imtihon plansheti" },
   { value: "yurist", label: "Yurist (yuridik bo‘lim)" },
 ];
 
 const roleLabel = (role: StaffUser["role"]) => ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
+
+/** Rolga xos qisqa tavsif: filial, fan, planshet raqami, lavozim. */
+const profileLine = (user: StaffUser) =>
+  [user.position, user.branchName && `Filial: ${user.branchName}`, user.subject && `Fan: ${user.subject}`, user.tabletNo && `Planshet ${user.tabletNo}`].filter(Boolean).join(" · ");
+
+const dateTime = (value: string | null) =>
+  value ? new Date(value).toLocaleString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
@@ -33,7 +41,7 @@ export default function UsersPage() {
   const [actionError, setActionError] = useState("");
   const [creating, setCreating] = useState(false);
   const [resetting, setResetting] = useState<StaffUser | null>(null);
-  const [editingPhone, setEditingPhone] = useState<StaffUser | null>(null);
+  const [editing, setEditing] = useState<StaffUser | null>(null);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
@@ -54,6 +62,16 @@ export default function UsersPage() {
       await load();
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : "Rolni o‘zgartirib bo‘lmadi.");
+    }
+  }
+
+  async function unlock(user: StaffUser) {
+    setActionError("");
+    try {
+      await updateStaffUser(user.id, { unlock: true });
+      await load();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Qulfni olib bo‘lmadi.");
     }
   }
 
@@ -100,9 +118,9 @@ export default function UsersPage() {
           <p className="p-10 text-center text-sm text-gray-500">{hasFilters ? "Hech narsa topilmadi. Filtr yoki qidiruvni o‘zgartirib ko‘ring." : "Xodimlar hozircha yo‘q."}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Qo‘shilgan</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Oxirgi kirish</th><th className="px-5 py-4">Qo‘shilgan</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {users.map((user) => {
@@ -113,7 +131,8 @@ export default function UsersPage() {
                         <strong className="block text-gray-900">{user.fullName}{isMe && <span className="ml-2 text-xs font-normal text-gray-400">(siz)</span>}</strong>
                         <span className="text-xs text-gray-500">{user.email}</span>
                         <span className="mt-1 block text-xs text-gray-600">{user.phone || "Telefon kiritilmagan"}</span>
-                        <button type="button" onClick={() => setEditingPhone(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Telefonni tahrirlash</button>
+                        {profileLine(user) && <span className="mt-1 block text-xs text-gray-600">{profileLine(user)}</span>}
+                        <button type="button" onClick={() => setEditing(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Tahrirlash</button>
                       </td>
                       <td className="px-5 py-4">
                         <select aria-label={`${user.fullName} roli`} disabled={isMe} value={user.role} onChange={(e) => void changeRole(user, e.target.value as StaffUser["role"])} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none focus:border-green-500 disabled:opacity-60">
@@ -122,7 +141,11 @@ export default function UsersPage() {
                       </td>
                       <td className="px-5 py-4">
                         <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${user.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{user.isActive ? "Faol" : "O‘chirilgan"}</span>
+                        {user.lockedUntil && (
+                          <button type="button" onClick={() => void unlock(user)} className="mt-2 block rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100" title={`${dateTime(user.lockedUntil)} gacha bloklangan`}>Bloklangan · qulfdan chiqarish</button>
+                        )}
                       </td>
+                      <td className="whitespace-nowrap px-5 py-4 text-xs text-gray-600">{dateTime(user.lastLoginAt)}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-xs text-gray-600">{formatDate(user.createdAt)}</td>
                       <td className="px-5 py-4">
                         <div className="flex gap-2">
@@ -146,7 +169,7 @@ export default function UsersPage() {
 
       {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
       {resetting && <PasswordDialog user={resetting} onClose={() => setResetting(null)} />}
-      {editingPhone && <PhoneDialog user={editingPhone} onClose={() => setEditingPhone(null)} onSaved={() => { setEditingPhone(null); void load(); }} />}
+      {editing && <EditUserDialog user={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
     </div>
   );
 }
@@ -165,12 +188,59 @@ function Dialog({ title, onClose, onSubmit, children }: { title: string; onClose
   );
 }
 
+type Profile = { position: string; branchName: string; subject: string; tabletNo: string };
+const emptyProfile = (user?: StaffUser): Profile => ({
+  position: user?.position ?? "",
+  branchName: user?.branchName ?? "",
+  subject: user?.subject ?? "",
+  tabletNo: user?.tabletNo ? String(user.tabletNo) : "",
+});
+
+/** Faqat tanlangan rolga tegishli maydonlar ko'rsatiladi. */
+function ProfileFields({ role, value, onChange }: { role: StaffUser["role"]; value: Profile; onChange: (next: Profile) => void }) {
+  const set = (patch: Partial<Profile>) => onChange({ ...value, ...patch });
+  return (
+    <>
+      <label className="block text-sm font-semibold text-gray-700">Lavozim <span className="font-normal text-gray-500">(ixtiyoriy)</span>
+        <input maxLength={120} value={value.position} onChange={(e) => set({ position: e.target.value })} className={`mt-1.5 ${inputClass}`} />
+      </label>
+      {role === "branch" && (
+        <label className="block text-sm font-semibold text-gray-700">Filial nomi
+          <input required maxLength={120} value={value.branchName} onChange={(e) => set({ branchName: e.target.value })} placeholder="Masalan, Chilonzor filiali" className={`mt-1.5 ${inputClass}`} />
+          <span className="mt-1 block text-xs font-normal text-gray-500">Kitob buyurtmalarida shu filial nomi avtomatik yoziladi.</span>
+        </label>
+      )}
+      {role === "teacher" && (
+        <label className="block text-sm font-semibold text-gray-700">Fan
+          <input maxLength={100} value={value.subject} onChange={(e) => set({ subject: e.target.value })} className={`mt-1.5 ${inputClass}`} />
+        </label>
+      )}
+      {role === "tablet" && (
+        <label className="block text-sm font-semibold text-gray-700">Planshet raqami
+          <select value={value.tabletNo} onChange={(e) => set({ tabletNo: e.target.value })} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Kirishda tanlanadi</option>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}-planshet</option>)}
+          </select>
+        </label>
+      )}
+    </>
+  );
+}
+
+const profilePayload = (role: StaffUser["role"], value: Profile) => ({
+  position: value.position.trim(),
+  ...(role === "branch" ? { branchName: value.branchName.trim() } : {}),
+  ...(role === "teacher" ? { subject: value.subject.trim() } : {}),
+  ...(role === "tablet" ? { tabletNo: value.tabletNo ? Number(value.tabletNo) : null } : {}),
+});
+
 function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<StaffUser["role"]>("manager");
+  const [profile, setProfile] = useState<Profile>(emptyProfile());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -179,7 +249,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     setSaving(true);
     setError("");
     try {
-      await createStaffUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, password, role });
+      await createStaffUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, password, role, ...profilePayload(role, profile) });
       onCreated();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Xodimni yaratib bo‘lmadi.");
@@ -204,6 +274,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
           {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
       </label>
+      <ProfileFields role={role} value={profile} onChange={setProfile} />
       <label className="block text-sm font-semibold text-gray-700">Parol (kamida 8 belgi)
         <input type="password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={`mt-1.5 ${inputClass}`} />
       </label>
@@ -214,8 +285,10 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   );
 }
 
-function PhoneDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: () => void }) {
+function EditUserDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: () => void }) {
+  const [fullName, setFullName] = useState(user.fullName);
   const [phone, setPhone] = useState(user.phone ?? "");
+  const [profile, setProfile] = useState<Profile>(emptyProfile(user));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -224,21 +297,26 @@ function PhoneDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: () 
     setSaving(true);
     setError("");
     try {
-      await updateStaffUser(user.id, { phone: phone.trim() });
+      await updateStaffUser(user.id, { fullName: fullName.trim(), phone: phone.trim(), ...profilePayload(user.role, profile) });
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Telefon raqamini saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={`Telefon raqami — ${user.fullName}`} onClose={onClose} onSubmit={submit}>
+    <Dialog title={`Tahrirlash — ${user.email}`} onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
+      <label className="block text-sm font-semibold text-gray-700">F.I.Sh
+        <input required minLength={3} maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+      </label>
       <label className="block text-sm font-semibold text-gray-700">Telefon raqami
         <input type="tel" required={user.role === "teacher"} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
       </label>
       {user.role === "teacher" && <p className="text-xs leading-5 text-gray-500">O‘qituvchi Telegram botga shu raqamni yuborib profilini tasdiqlaydi.</p>}
+      <ProfileFields role={user.role} value={profile} onChange={setProfile} />
+      <p className="text-xs text-gray-500">Parol oxirgi marta almashtirilgan: {dateTime(user.passwordChangedAt)}</p>
       <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
         {saving ? "Saqlanmoqda…" : "Saqlash"}
       </button>

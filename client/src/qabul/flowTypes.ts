@@ -8,8 +8,28 @@ export const hasCefrSubject = (subjects: string[]) => subjects.some(subject => C
 /** O'quvchi uchun qulay dars vaqtlari (menejer formasida belgilanadi). */
 export const TIME_SLOTS = ['Ertalab (08:00–12:00)', 'Tushdan keyin (12:00–17:00)', 'Kechqurun (17:00–21:00)', 'Dam olish kunlari'] as const
 
+export const TABLET_COUNT = 5
+
 /** `placement` — darajani aniqlaydigan oddiy test (server), `cefr` — skill testlari (listening, reading). */
 export type ExamMode = 'placement' | 'cefr'
+export type TabletPhase = 'test' | 'psych' | 'done'
+
+export type TabletAssignment = {
+	studentId: string
+	studentName: string
+	subject: string
+	mode: ExamMode
+	cefr: CefrLevel | null
+	phase: TabletPhase
+	startedAt: string
+}
+
+export type Tablet = {
+	id: number
+	/** Planshet sahifasi oxirgi marta shu vaqtda "tirik" ekanini bildirgan (ms). */
+	lastSeen: number
+	assignment: TabletAssignment | null
+}
 
 export type SkillName = 'listening' | 'reading'
 
@@ -38,6 +58,7 @@ export type QabulState = {
 	claims: Record<string, CefrLevel>
 	/** Menejer yozgan: o'quvchiga qulay dars vaqtlari. */
 	schedule: Record<string, string[]>
+	tablets: Tablet[]
 	outcomes: Record<string, CefrOutcome>
 	psych: Record<string, PsychSubmission>
 }

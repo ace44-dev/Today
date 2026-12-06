@@ -106,7 +106,7 @@ export class StudentsController {
   }
 
   @Get(':id/test')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('admin', 'manager', 'examiner', 'tablet')
   @ApiOperation({ summary: 'Ochilgan test savollari (to‘g‘ri javoblarsiz)' })
   getTest(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.getTest(id);
@@ -121,7 +121,7 @@ export class StudentsController {
   }
 
   @Post(':id/tests')
-  @Roles('admin', 'manager', 'examiner')
+  @Roles('admin', 'manager', 'examiner', 'tablet')
   @ApiOperation({ summary: 'Javoblarni yuborish (server tekshiradi)' })
   saveTestResult(
     @Param('id', ParseUUIDPipe) id: string,

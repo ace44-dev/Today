@@ -15,7 +15,7 @@ import {
   type OrderStatus,
   type PaymentStatus,
 } from "../services/booksApi";
-import { getUserRole, type AppRole } from "../services/auth";
+import { getAdminUser, getUserRole, type AppRole } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
@@ -57,6 +57,7 @@ const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   yurist: [],
   warehouse: ["cancelled", "delivered"],
   branch: ["cancelled", "delivered"],
+  tablet: [],
 };
 
 const FILTERS: { value: OrderStatus | "active" | "all"; label: string }[] = [
@@ -208,7 +209,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [dueDate, setDueDate] = useState("");
   const [note, setNote] = useState("");
-  const [branch, setBranch] = useState("");
+  const [branch, setBranch] = useState(() => getAdminUser()?.branchName ?? "");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [saving, setSaving] = useState(false);

@@ -8,11 +8,11 @@ export type StaffRole = 'admin' | 'manager' | 'examiner' | 'publisher' | 'author
  * `warehouse` — ombor mudiri, `branch` — filialdagi kitob buyurtmachisi.
  * Ular admin paneliga kirmaydi: har biri o'z modulida ishlaydi.
  */
-export type AppRole = StaffRole | 'teacher' | 'warehouse' | 'branch';
+export type AppRole = StaffRole | 'teacher' | 'warehouse' | 'branch' | 'tablet';
 
 /** Admin paneliga kira oladigan rollar (yurist o'z `yurist.` modulida ishlaydi). */
 const STAFF_ROLES: StaffRole[] = ['admin', 'manager', 'examiner', 'publisher', 'author'];
-const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'yurist', 'teacher', 'warehouse', 'branch'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'yurist', 'teacher', 'warehouse', 'branch', 'tablet'];
 
 export interface AdminUser {
   id: number;
@@ -21,6 +21,10 @@ export interface AdminUser {
   role: AppRole;
   /** Filial xodimi uchun: u ishlaydigan filial nomi (server qaytarsa). */
   branchName?: string | null;
+  position?: string | null;
+  subject?: string | null;
+  /** Planshet akkaunti uchun: planshet raqami (1–5). */
+  tabletNo?: number | null;
 }
 
 interface LoginResponse {
@@ -158,6 +162,10 @@ export function isBranchLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'branch');
 }
 
+export function isTabletLoggedIn(): boolean {
+  return Boolean(getAdminToken() && getAdminUser()?.role === 'tablet');
+}
+
 export function isExaminerLoggedIn(): boolean {
   return Boolean(getAdminToken() && getAdminUser()?.role === 'examiner');
 }
@@ -176,5 +184,6 @@ export function homePathFor(role: AppRole): string {
   if (role === 'teacher') return '/';
   if (role === 'warehouse') return '/warehouse';
   if (role === 'branch') return '/branch';
+  if (role === 'tablet') return '/tablet';
   return '/admin';
 }

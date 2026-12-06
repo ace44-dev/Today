@@ -71,6 +71,8 @@ import WarehouseRequests from './bookflow/warehouse/WarehouseRequests';
 import WarehouseStock from './bookflow/warehouse/WarehouseStock';
 import WarehousePrintOrders from './bookflow/warehouse/WarehousePrintOrders';
 import WarehousePayments from './bookflow/warehouse/WarehousePayments';
+import TabletPage, { TabletPicker } from './qabul/TabletPage';
+import TabletProtectedRoute from './qabul/TabletProtectedRoute';
 
 function SharedLoginEntry() {
   const location = useLocation();
@@ -211,7 +213,17 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
   );
 }
 
-/** `qabul.` subdomeni: barcha manzillar admin kabinetidagi "Imtihon" sahifasiga o'tadi. */
+/** Planshetning o'z paneli: `tablet` roli (yoki admin) bilan kiriladi. Kutish rejimida turadi, examiner boshlaganda test o'zi ochiladi. */
+function tabletRoutes(prefix: string) {
+  return (
+    <Route element={<TabletProtectedRoute />}>
+      <Route path={`${prefix}/tablet`} element={<TabletPicker />} />
+      <Route path={`${prefix}/tablet/:n`} element={<TabletPage />} />
+    </Route>
+  );
+}
+
+/** `qabul.` subdomeni planshet paneli (`/tablet/:n`); boshqa manzillar admin kabinetidagi "Imtihon" sahifasiga o'tadi. */
 function QabulToAdminRedirect() {
   useEffect(() => {
     const { protocol, hostname, port } = window.location;
@@ -279,8 +291,10 @@ export default function App() {
           </>
         ) : isQabulSubdomain ? (
           <>
-            {/* Imtihon admin kabinetidagi "Imtihon" sahifasida */}
+            {/* Planshet paneli; imtihonni examiner admin kabinetidagi "Imtihon" sahifasidan boshlaydi */}
             <Route path="/login" element={<SharedLoginEntry />} />
+            {tabletRoutes('')}
+            <Route path="/" element={<Navigate to="/tablet" replace />} />
             <Route path="*" element={<QabulToAdminRedirect />} />
           </>
         ) : isTeacherSubdomain ? (
@@ -324,6 +338,7 @@ export default function App() {
             <Route path="/branch/login" element={<LoginAliasRedirect />} />
             <Route path="/yurist/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
+            {tabletRoutes('')}
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="groups" replace />} />

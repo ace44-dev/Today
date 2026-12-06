@@ -16,6 +16,7 @@ export type UserRole =
   | 'author'
   | 'warehouse'
   | 'branch'
+  | 'tablet'
   | 'yurist';
 
 @Entity('users')
@@ -49,6 +50,34 @@ export class User {
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
+
+  /** Lavozim (ixtiyoriy). */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  position: string | null;
+
+  /** Filial xodimi (`branch`) qaysi filial nomidan buyurtma beradi. */
+  @Column({ name: 'branch_name', type: 'varchar', length: 120, nullable: true })
+  branchName: string | null;
+
+  /** O'qituvchining fani. */
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  subject: string | null;
+
+  /** Planshet akkaunti (`tablet`) qaysi planshet (1–5) ekani. */
+  @Column({ name: 'tablet_no', type: 'smallint', nullable: true })
+  tabletNo: number | null;
+
+  @Column({ name: 'last_login_at', type: 'timestamptz', nullable: true })
+  lastLoginAt: Date | null;
+
+  @Column({ name: 'failed_logins', type: 'integer', default: 0 })
+  failedLogins: number;
+
+  @Column({ name: 'locked_until', type: 'timestamptz', nullable: true })
+  lockedUntil: Date | null;
+
+  @Column({ name: 'password_changed_at', type: 'timestamptz', nullable: true })
+  passwordChangedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

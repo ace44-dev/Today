@@ -20,8 +20,57 @@ function publicUser(user: User) {
     phone: user.phone,
     role: user.role,
     isActive: user.isActive,
+    position: user.position,
+    branchName: user.branchName,
+    subject: user.subject,
+    tabletNo: user.tabletNo,
+    lastLoginAt: user.lastLoginAt,
+    lockedUntil: user.lockedUntil && user.lockedUntil.getTime() > Date.now() ? user.lockedUntil : null,
+    passwordChangedAt: user.passwordChangedAt,
     createdAt: user.createdAt,
   };
+}
+
+type ProfileInput = {
+  position?: string;
+  branchName?: string;
+  subject?: string;
+  tabletNo?: number | null;
+};
+
+/** Rolga xos maydonlar: faqat o'z roliga tegishli bo'lsa qabul qilinadi, boshqa rolga o'tganda tozalanadi. */
+function applyProfile(user: User, input: ProfileInput, roleChanged: boolean) {
+  const text = (value: string) => value.trim() || null;
+  const reject = (field: string) => {
+    throw new BadRequestException(`${field} bu rol uchun kiritilmaydi.`);
+  };
+  if (roleChanged) {
+    if (user.role !== 'branch') user.branchName = null;
+    if (user.role !== 'teacher') user.subject = null;
+    if (user.role !== 'tablet') user.tabletNo = null;
+  }
+  if (input.position !== undefined) user.position = text(input.position);
+  if (input.branchName !== undefined) {
+    if (user.role !== 'branch' && text(input.branchName)) reject('Filial nomi');
+    user.branchName = text(input.branchName);
+  }
+  if (input.subject !== undefined) {
+    if (user.role !== 'teacher' && text(input.subject)) reject('Fan');
+    user.subject = text(input.subject);
+  }
+  if (input.tabletNo !== undefined) {
+    if (user.role !== 'tablet' && input.tabletNo !== null) reject('Planshet raqami');
+    user.tabletNo = input.tabletNo;
+  }
+}
+
+function conflictMessage(error: unknown): string | null {
+  if (!(error instanceof QueryFailedError)) return null;
+  const driver = (error as QueryFailedError & { driverError?: { code?: string; constraint?: string } }).driverError;
+  if (driver?.code !== '23505') return null;
+  return driver.constraint === 'UQ_users_tablet_no'
+    ? 'Bu planshet raqami boshqa akkauntga biriktirilgan.'
+    : 'Bu email bilan foydalanuvchi mavjud.';
 }
 
 @Injectable()
@@ -66,7 +115,12 @@ export class UsersService {
       passwordHash: await bcrypt.hash(dto.password, 12),
       role: dto.role,
       isActive: true,
+      passwordChangedAt: new Date(),
     });
+    applyProfile(user, dto, false);
+    if (dto.role === 'branch' && !user.branchName) {
+      throw new BadRequestException('Filial xodimi uchun filial nomi kiritilishi shart.');
+    }
 
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -81,13 +135,8 @@ export class UsersService {
         return publicUser(saved);
       });
     } catch (error) {
-      if (
-        error instanceof QueryFailedError &&
-        (error as QueryFailedError & { driverError?: { code?: string } })
-          .driverError?.code === '23505'
-      ) {
-        throw new ConflictException('Bu email bilan foydalanuvchi mavjud.');
-      }
+      const message = conflictMessage(error);
+      if (message) throw new ConflictException(message);
       throw error;
     }
   }
@@ -102,6 +151,7 @@ export class UsersService {
       );
     }
 
+    const previousRole = user.role;
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
     if (dto.role !== undefined && dto.role !== user.role) {
@@ -131,9 +181,24 @@ export class UsersService {
       }
       user.role = dto.role;
     }
+    applyProfile(user, dto, dto.role !== undefined && dto.role !== previousRole);
     if (dto.isActive !== undefined) user.isActive = dto.isActive;
-    if (dto.password) user.passwordHash = await bcrypt.hash(dto.password, 12);
+    if (dto.password) {
+      user.passwordHash = await bcrypt.hash(dto.password, 12);
+      user.passwordChangedAt = new Date();
+      dto.unlock = true;
+    }
+    if (dto.unlock) {
+      user.failedLogins = 0;
+      user.lockedUntil = null;
+    }
 
-    return publicUser(await this.users.save(user));
+    try {
+      return publicUser(await this.users.save(user));
+    } catch (error) {
+      const message = conflictMessage(error);
+      if (message) throw new ConflictException(message);
+      throw error;
+    }
   }
 }

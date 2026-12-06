@@ -43,6 +43,7 @@ export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   // (filial faqat o'z buyurtmalarida: `ownerId` bo'yicha cheklanadi).
   warehouse: ['cancelled', 'delivered'],
   branch: ['cancelled', 'delivered'],
+  tablet: [],
   yurist: [],
 };
 

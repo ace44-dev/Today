@@ -16,7 +16,7 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles, STAFF_ROLES } from '../auth/roles.js';
 import { CreateTaskDto, TasksService, UpdateTaskDto } from './tasks.service.js';
 
-const STAFF = STAFF_ROLES;
+const STAFF = STAFF_ROLES.filter((role) => role !== 'tablet');
 
 @ApiTags('Tasks')
 @ApiBearerAuth()
