@@ -19,6 +19,7 @@ import {
   BarChart3,
   Settings,
   ClipboardCheck,
+  CalendarCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -51,6 +52,7 @@ const navigation: NavItem[] = [
   { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["admin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["admin", "manager", "examiner"] },
   { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["admin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: ["admin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["admin", "manager"] },
   { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["admin", "manager"] },
   { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager", "publisher"] },

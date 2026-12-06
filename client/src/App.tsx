@@ -24,6 +24,7 @@ import FinancePage from './admin/FinancePage';
 import ReportsPage from './admin/ReportsPage';
 import SettingsPage from './admin/SettingsPage';
 import TasksPage from './admin/TasksPage';
+import AttendancePage from './admin/AttendancePage';
 import QuestionsPage from './admin/QuestionsPage';
 import PanelHome from './admin/PanelHome';
 import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
@@ -104,6 +105,7 @@ function panelRoutes(base: string) {
             <Route path="books" element={<BooksPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="finance" element={<FinancePage />} />
+            <Route path="attendance" element={<AttendancePage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['admin', 'manager', 'examiner']} />}>

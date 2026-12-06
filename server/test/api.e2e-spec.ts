@@ -52,6 +52,7 @@ async function cleanup() {
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
   await db.query(`DELETE FROM exam_questions WHERE subject = 'E2E Fan'`);
+  await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
 }
 
@@ -341,6 +342,58 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(stats.data.totals.completed).toBeGreaterThanOrEqual(1);
     expect((await call('GET', '/tasks/stats', 'manager')).status).toBe(403);
     expect((await call('DELETE', `/tasks/${created.data.id}`, 'admin')).status).toBe(200);
+  });
+
+  it('reports attendance and notifies parents about absences', async () => {
+    const date = '2099-02-03';
+    const teacher = await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role) VALUES ('E2E ustoz', 'e2e-ustoz@test.local', 'x', 'teacher') RETURNING id`,
+    );
+    await db.query(`INSERT INTO teachers (user_id) VALUES ($1)`, [teacher.rows[0].id]);
+    const intake = await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, father_phone, subjects, consent)
+       VALUES ('E2E Davomat', '901110000', '+998 90 111 22 33', ARRAY['E2E Fan'], true) RETURNING id`,
+    );
+    const group = await db.query(
+      `INSERT INTO school_groups (name, teacher_id, filial_id)
+       VALUES ('E2E davomat guruh', (SELECT id FROM teachers WHERE user_id = $1), (SELECT id FROM filials ORDER BY id LIMIT 1)) RETURNING id`,
+      [teacher.rows[0].id],
+    );
+    const stu = await db.query(
+      `INSERT INTO school_students (group_id, full_name, intake_id) VALUES ($1, 'E2E Davomat', $2), ($1, 'E2E Ikkinchi', NULL) RETURNING id, full_name`,
+      [group.rows[0].id, intake.rows[0].id],
+    );
+    const lesson = await db.query(
+      `INSERT INTO lesson_plans (group_id, lesson_date, topic, created_by) VALUES ($1, $2, 'E2E', $3) RETURNING id`,
+      [group.rows[0].id, date, teacher.rows[0].id],
+    );
+    for (const row of stu.rows) {
+      await db.query(`INSERT INTO lesson_journal_entries (lesson_id, student_id, attendance) VALUES ($1, $2, 'absent')`, [lesson.rows[0].id, row.id]);
+    }
+    const gid = group.rows[0].id;
+
+    expect((await call('GET', '/attendance', 'examiner')).status).toBe(403);
+    const report = await call('GET', `/attendance?from=2099-02-01&to=2099-02-28&groupId=${gid}`, 'manager');
+    expect(report.status).toBe(200);
+    expect(report.data.summary).toMatchObject({ students: 2, lessons: 2, absent: 2, rate: 0 });
+    const paged = await call('GET', `/attendance?page=1&pageSize=1&from=2099-02-01&to=2099-02-28&groupId=${gid}&q=davomat`, 'admin');
+    expect(paged.data).toMatchObject({ total: 1, page: 1, pageSize: 1 });
+    expect((await call('GET', '/attendance?from=bad', 'admin')).status).toBe(400);
+
+    const absent = await call('GET', `/attendance/absent?date=${date}&groupId=${gid}`, 'manager');
+    expect(absent.data).toHaveLength(2);
+    const withPhone = absent.data.find((r: { fullName: string }) => r.fullName === 'E2E Davomat');
+    expect(withPhone).toMatchObject({ canNotify: true, notified: false });
+    const ids = absent.data.map((r: { id: number }) => r.id);
+
+    const sent = await call('POST', '/attendance/absence-notices', 'manager', { date, studentIds: ids });
+    expect(sent.status).toBe(200);
+    expect(sent.data.summary.skipped).toBe(1);
+    expect(sent.data.summary.sent + sent.data.summary.logged).toBe(1);
+    const again = await call('POST', '/attendance/absence-notices', 'manager', { date, studentIds: ids });
+    expect(again.data.summary.sent + again.data.summary.logged, 'no duplicate notice').toBe(0);
+    expect((await call('GET', `/attendance/absent?date=${date}&groupId=${gid}`, 'manager')).data.find((r: { id: number }) => r.id === withPhone.id).notified).toBe(true);
+    expect((await call('POST', '/attendance/absence-notices', 'manager', { date: '2099-03-03', studentIds: ids })).status).toBe(400);
   });
 
   it('validates input', async () => {
