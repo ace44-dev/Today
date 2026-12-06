@@ -1,26 +1,49 @@
-/* Funksional minimal uslub — yakuniy dizayn oxirida qilinadi. */
-.msg-wrap { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 16px; min-height: 480px; }
-@media (max-width: 760px) { .msg-wrap { grid-template-columns: 1fr; } }
-.msg-list, .msg-thread { background: #fff; border: 1px solid #e2e0d8; border-radius: 12px; padding: 14px; }
-.msg-list-head { display: grid; gap: 10px; margin-bottom: 10px; }
+/* Chat uslubi (funksional); yakuniy dizayn oxirida qilinadi. */
+.msg-wrap { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 0; height: min(70vh, 640px); min-height: 420px; background: #fff; border: 1px solid #e2e0d8; border-radius: 12px; overflow: hidden; }
+.msg-list, .msg-thread { background: #fff; min-height: 0; }
+.msg-list { border-right: 1px solid #e2e0d8; display: flex; flex-direction: column; overflow: hidden; }
+.msg-list-head { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid #ece9df; }
+.msg-search { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #f1efe8; color: #777; }
+.msg-search input { border: 0; background: transparent; outline: 0; font: inherit; width: 100%; }
 .msg-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.msg-tabs button { padding: 5px 10px; border: 1px solid #cfccc2; border-radius: 999px; background: #fff; cursor: pointer; font: inherit; font-size: .82rem; }
+.msg-tabs button { padding: 4px 10px; border: 1px solid #cfccc2; border-radius: 999px; background: #fff; cursor: pointer; font: inherit; font-size: .8rem; }
 .msg-tabs button.active { background: #2f6b57; color: #fff; border-color: #2f6b57; }
-.msg-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.msg-item { width: 100%; text-align: left; display: grid; gap: 2px; padding: 9px 10px; border: 1px solid #ece9df; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
-.msg-item.active { border-color: #2f6b57; background: #e8f4ee; }
-.msg-item-top { display: flex; justify-content: space-between; gap: 8px; }
-.msg-item small { color: #666; }
-.msg-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.msg-thread { display: grid; grid-template-rows: auto 1fr auto auto; gap: 10px; }
-.msg-thread > .results-empty { align-self: center; justify-self: center; }
-.msg-thread-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
-.msg-thread-head h2 { margin: 0; }
-.msg-thread-head small { color: #666; }
-.msg-bubbles { display: grid; gap: 8px; align-content: start; overflow-y: auto; max-height: 52vh; }
-.msg-bubble { max-width: 80%; padding: 8px 12px; border-radius: 12px; background: #f1efe8; display: grid; gap: 2px; justify-self: start; }
-.msg-bubble.own { background: #e8f4ee; justify-self: end; }
-.msg-bubble small { color: #777; font-size: .72rem; }
-.msg-bubble p { margin: 0; white-space: pre-wrap; }
-.msg-compose { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
-.msg-compose textarea { padding: 9px 10px; border: 1px solid #cfccc2; border-radius: 8px; font: inherit; }
+.msg-list ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.msg-item { width: 100%; text-align: left; display: flex; gap: 10px; padding: 10px 12px; border: 0; border-bottom: 1px solid #f1efe8; background: #fff; cursor: pointer; font: inherit; }
+.msg-item:hover { background: #f8f7f2; }
+.msg-item.active { background: #e8f4ee; }
+.msg-item-body { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.msg-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.msg-item-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-item-top time { color: #888; font-size: .74rem; flex-shrink: 0; }
+.msg-item-top time.unread { color: #2f6b57; font-weight: 700; }
+.msg-item-subject { font-size: .82rem; color: #444; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-preview { color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg-kind { color: #2f6b57; font-size: .7rem; }
+.msg-avatar { width: 40px; height: 40px; border-radius: 50%; color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.msg-thread { display: flex; flex-direction: column; background: #efeae2; }
+.msg-thread > .results-empty { margin: auto; }
+.msg-thread-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #e2e0d8; }
+.msg-thread-title { flex: 1; min-width: 0; }
+.msg-thread-title h2 { margin: 0; font-size: 1rem; }
+.msg-thread-title small { color: #666; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-back { display: none; border: 0; background: transparent; font-size: 1.3rem; cursor: pointer; }
+.msg-bubbles { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 3px; }
+.msg-row { display: flex; flex-direction: column; gap: 3px; }
+.msg-day { align-self: center; margin: 8px 0; }
+.msg-day span { background: rgba(255,255,255,.85); color: #666; font-size: .72rem; padding: 3px 10px; border-radius: 999px; }
+.msg-bubble { max-width: 75%; padding: 6px 10px 4px; border-radius: 10px; border-top-left-radius: 2px; background: #fff; align-self: flex-start; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.msg-bubble.own { background: #d9f0e3; align-self: flex-end; border-top-left-radius: 10px; border-top-right-radius: 2px; }
+.msg-author { display: block; color: #2f6b57; font-weight: 600; font-size: .72rem; margin-bottom: 1px; }
+.msg-bubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-meta { display: flex; justify-content: flex-end; align-items: center; gap: 3px; color: #8a8a8a; font-size: .68rem; margin-top: 1px; }
+.msg-meta .seen { color: #2b8cd6; }
+.msg-compose { display: flex; align-items: flex-end; gap: 8px; padding: 10px; background: #f6f4ee; border-top: 1px solid #e2e0d8; }
+.msg-compose textarea { flex: 1; padding: 9px 12px; border: 1px solid #cfccc2; border-radius: 18px; font: inherit; resize: none; max-height: 120px; }
+.msg-send { border-radius: 50%; width: 40px; height: 40px; padding: 0; justify-content: center; }
+@media (max-width: 760px) {
+  .msg-wrap { grid-template-columns: 1fr; }
+  .msg-list.has-active { display: none; }
+  .msg-thread:not(.has-active) { display: none; }
+  .msg-back { display: block; }
+}

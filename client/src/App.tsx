@@ -41,6 +41,8 @@ import MessagesInboxPage from './admin/MessagesInboxPage';
 import LegalCasesPage from './admin/LegalCasesPage';
 import YuristProtectedRoute from './legal/YuristProtectedRoute';
 import YuristShell from './legal/YuristShell';
+import LegalDashboardPage from './legal/LegalDashboardPage';
+import LegalDebtorsPage from './legal/LegalDebtorsPage';
 import EventsManagePage from './admin/EventsManagePage';
 import TeacherGroupsPage from './teacher/TeacherGroupsPage';
 import TeacherGroupPicker from './teacher/TeacherGroupPicker';
@@ -172,7 +174,9 @@ function yuristRoutes(prefix: string) {
   return (
     <Route element={<YuristProtectedRoute />}>
       <Route path={prefix || '/'} element={<YuristShell />}>
-        <Route index element={<LegalCasesPage />} />
+        <Route index element={<LegalDashboardPage />} />
+        <Route path="cases" element={<LegalCasesPage />} />
+        <Route path="debtors" element={<LegalDebtorsPage />} />
         <Route path="messages" element={<MessagesInboxPage />} />
       </Route>
     </Route>

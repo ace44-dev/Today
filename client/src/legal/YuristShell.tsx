@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ExternalLink, Gavel, GraduationCap, MessageSquare } from 'lucide-react';
+import { ExternalLink, Gavel, GraduationCap, LayoutDashboard, MessageSquare, Users } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl } from '../services/subdomains';
 
@@ -13,7 +13,9 @@ export default function YuristShell() {
   const base = onSubdomain ? '' : '/yurist';
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
   const items = [
-    { label: 'Shikoyatlar', path: base || '/', icon: Gavel, end: true },
+    { label: 'Umumiy ko‘rinish', path: base || '/', icon: LayoutDashboard, end: true },
+    { label: 'Shikoyatlar', path: `${base}/cases`, icon: Gavel, end: false },
+    { label: 'Qarzdorlar', path: `${base}/debtors`, icon: Users, end: false },
     { label: 'Xabarlar', path: `${base}/messages`, icon: MessageSquare, end: false },
   ];
 

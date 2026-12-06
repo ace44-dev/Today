@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Send, X } from 'lucide-react';
-import { createThread, kindLabel, markSeen, postMessage, setThreadStatus, THREAD_KINDS, unreadCount, type ThreadKind, type ThreadSide } from './messagesStore';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Check, CheckCheck, Plus, Search, Send, X } from 'lucide-react';
+import { createThread, DEMO_TEACHERS, kindLabel, markSeen, postMessage, seedDemoThreads, setThreadStatus, THREAD_KINDS, unreadCount, type Thread, type ThreadKind, type ThreadSide } from './messagesStore';
 import { useMessages } from './useMessages';
 import './messages.css';
 
@@ -27,21 +27,33 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState({ kind: creatableKinds[0] ?? 'general' as ThreadKind, subject: '', text: '' });
   const [createError, setCreateError] = useState('');
+  const [search, setSearch] = useState('');
+  const endRef = useRef<HTMLDivElement>(null);
+
+  // Demo (mock) suhbatlar — chat haqiqiydek ko'rinishi uchun, bir marta yaratiladi.
+  useEffect(() => { seedDemoThreads(side === 'teacher' ? [{ id: teacherId ?? 0, name: viewerName }] : DEMO_TEACHERS); }, [side, teacherId, viewerName]);
 
   const mine = useMemo(
     () => threads.filter((thread) => visibleKinds.includes(thread.kind) && (teacherId === undefined || thread.teacherId === teacherId))
       .filter((thread) => filter === 'all' || thread.kind === filter)
+      .filter((thread) => !search.trim() || `${thread.subject} ${thread.teacherName}`.toLowerCase().includes(search.trim().toLowerCase()))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [threads, visibleKinds, teacherId, filter],
+    [threads, visibleKinds, teacherId, filter, search],
   );
   const active = mine.find((thread) => thread.id === activeId) ?? null;
 
   useEffect(() => { if (active) markSeen(active.id, side); }, [active, active?.messages.length, side]);
 
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [active?.id, active?.messages.length]);
+
   const author = { side, name: viewerName, roleLabel: viewerRoleLabel };
 
-  function send(event: FormEvent) {
-    event.preventDefault();
+  function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); }
+  }
+
+  function send(event?: FormEvent) {
+    event?.preventDefault();
     if (!active) return;
     const result = postMessage(active.id, author, text);
     if (!result.ok) { setError(result.error); return; }
@@ -57,10 +69,12 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
   }
 
   const kindTabs = THREAD_KINDS.filter((kind) => visibleKinds.includes(kind.id));
+  const peerName = (thread: Thread) => side === 'staff' ? thread.teacherName : thread.kind === 'legal' ? 'Yuridik bo‘lim' : 'Administratsiya';
 
   return <div className="msg-wrap">
-    <aside className="msg-list">
+    <aside className={`msg-list ${active ? 'has-active' : ''}`}>
       <div className="msg-list-head">
+        <div className="msg-search"><Search size={15} /><input type="search" aria-label="Suhbatlarni qidirish" placeholder="Qidirish…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         {kindTabs.length > 1 && <div className="msg-tabs">
           <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Barchasi</button>
           {kindTabs.map((kind) => <button key={kind.id} type="button" className={filter === kind.id ? 'active' : ''} onClick={() => setFilter(kind.id)}>{kind.label}</button>)}
@@ -70,31 +84,53 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
       {mine.length === 0 ? <p className="results-empty">Suhbatlar yo‘q.</p> : <ul>
         {mine.map((thread) => {
           const unread = unreadCount(thread, side);
+          const last = thread.messages[thread.messages.length - 1];
+          const name = peerName(thread);
           return <li key={thread.id}><button type="button" className={`msg-item ${thread.id === activeId ? 'active' : ''}`} onClick={() => { setActiveId(thread.id); setError(''); }}>
-            <span className="msg-item-top"><b>{thread.subject}</b>{unread > 0 && <i className="results-badge">{unread}</i>}</span>
-            <small>{kindLabel(thread.kind)}{side === 'staff' ? ` · ${thread.teacherName}` : ''}{thread.status === 'closed' ? ' · yopilgan' : ''}</small>
-            <small className="msg-preview">{thread.messages[thread.messages.length - 1]?.text}</small>
+            <Avatar name={name} />
+            <span className="msg-item-body">
+              <span className="msg-item-top"><b>{name}</b><time className={unread > 0 ? 'unread' : ''}>{listTime(last?.at)}</time></span>
+              <span className="msg-item-subject">{thread.subject}</span>
+              <span className="msg-item-top">
+                <small className="msg-preview">{last?.side === side ? 'Siz: ' : ''}{last?.text}</small>
+                {unread > 0 && <i className="results-badge">{unread}</i>}
+              </span>
+              <small className="msg-kind">{kindLabel(thread.kind)}{thread.status === 'closed' ? ' · yopilgan' : ''}</small>
+            </span>
           </button></li>;
         })}
       </ul>}
     </aside>
 
-    <section className="msg-thread">
+    <section className={`msg-thread ${active ? 'has-active' : ''}`}>
       {!active ? <p className="results-empty">Suhbatni tanlang{creatableKinds.length > 0 ? ' yoki yangi murojaat oching' : ''}.</p> : <>
         <header className="msg-thread-head">
-          <div><h2>{active.subject}</h2><small>{kindLabel(active.kind)} · {active.teacherName}{active.status === 'closed' ? ' · yopilgan' : ''}</small></div>
+          <button type="button" className="msg-back" aria-label="Orqaga" onClick={() => setActiveId(null)}>←</button>
+          <Avatar name={peerName(active)} />
+          <div className="msg-thread-title"><h2>{peerName(active)}</h2><small>{active.subject} · {kindLabel(active.kind)}{active.status === 'closed' ? ' · yopilgan' : ''}</small></div>
           {canClose && <button type="button" className="results-secondary" onClick={() => setThreadStatus(active.id, active.status === 'open' ? 'closed' : 'open')}>{active.status === 'open' ? 'Yopish' : 'Qayta ochish'}</button>}
         </header>
         <div className="msg-bubbles">
-          {active.messages.map((message) => <div key={message.id} className={`msg-bubble ${message.side === side ? 'own' : ''}`}>
-            <small>{message.authorName} · {message.authorRoleLabel} · {new Date(message.at).toLocaleString('uz-UZ')}</small>
-            <p>{message.text}</p>
-          </div>)}
+          {active.messages.map((message, index) => {
+            const own = message.side === side;
+            const prev = active.messages[index - 1];
+            const newDay = !prev || dayKey(prev.at) !== dayKey(message.at);
+            const peerSeen = message.side === 'teacher' ? active.staffSeenAt : active.teacherSeenAt;
+            return <div key={message.id} className="msg-row">
+              {newDay && <div className="msg-day"><span>{dayLabel(message.at)}</span></div>}
+              <div className={`msg-bubble ${own ? 'own' : ''}`}>
+                {!own && (!prev || prev.side !== message.side || newDay) && <small className="msg-author">{message.authorName} · {message.authorRoleLabel}</small>}
+                <p>{message.text}</p>
+                <span className="msg-meta">{clock(message.at)}{own && (peerSeen >= message.at ? <CheckCheck size={14} className="seen" aria-label="O‘qilgan" /> : <Check size={14} aria-label="Yuborilgan" />)}</span>
+              </div>
+            </div>;
+          })}
+          <div ref={endRef} />
         </div>
         {error && <p className="results-alert" role="alert">{error}</p>}
         <form className="msg-compose" onSubmit={send}>
-          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Xabar yozing…" />
-          <button type="submit" className="results-primary"><Send size={16} /> Yuborish</button>
+          <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder="Xabar yozing… (Enter — yuborish)" aria-label="Xabar" />
+          <button type="submit" className="results-primary msg-send" aria-label="Yuborish"><Send size={16} /></button>
         </form>
       </>}
     </section>
@@ -115,3 +151,21 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
     </div>}
   </div>;
 }
+
+const AVATAR_COLORS = ['#2f6b57', '#3b6ea8', '#a85a3b', '#7a4fa0', '#b08a1e', '#3b8c93'];
+function Avatar({ name }: { name: string }) {
+  const color = AVATAR_COLORS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  return <span className="msg-avatar" style={{ background: color }} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const clock = (iso: string) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+const dayLabel = (iso: string) => {
+  const now = new Date();
+  if (dayKey(iso) === dayKey(now.toISOString())) return 'Bugun';
+  if (dayKey(iso) === dayKey(new Date(now.getTime() - 86_400_000).toISOString())) return 'Kecha';
+  const d = new Date(iso);
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+};
+const listTime = (iso?: string) => !iso ? '' : dayKey(iso) === dayKey(new Date().toISOString()) ? clock(iso) : dayLabel(iso) === 'Kecha' ? 'Kecha' : dayLabel(iso).slice(0, 5);
