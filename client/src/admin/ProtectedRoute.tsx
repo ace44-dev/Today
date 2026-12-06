@@ -6,6 +6,7 @@ import {
   type AppRole,
 } from '../services/auth';
 import { panelPath } from '../services/subdomains';
+import ModuleRedirect from './ModuleRedirect';
 
 /** Kirmagan bo'lsa loginga, roli mos kelmasa o'z bosh sahifasiga yuboradi. */
 export default function ProtectedRoute({ roles }: { roles?: AppRole[] }) {
@@ -23,6 +24,7 @@ export default function ProtectedRoute({ roles }: { roles?: AppRole[] }) {
 
   const role = getUserRole();
   if (roles && role && !roles.includes(role)) {
+    if (role === 'publisher') return <ModuleRedirect module="publisher" />;
     return <Navigate to={panelPath(homePathFor(role))} replace />;
   }
 

@@ -39,6 +39,14 @@ export const NEXT_ACTION_LABEL: Record<
 	delivering: 'Yetkazildi deb belgilash',
 }
 
+/** Jadval qatori uchun qisqa yozuv. */
+export const NEXT_SHORT_LABEL: Record<Exclude<OrderStatus, 'delivered'>, string> = {
+	new: 'Boshlash',
+	preparing: 'Tayyor',
+	ready: 'Yetkazishga',
+	delivering: 'Yetkazildi',
+}
+
 export const SORT_LABEL: Record<SortKey, string> = {
 	newest: 'Eng yangi birinchi',
 	oldest: 'Eng eski birinchi',

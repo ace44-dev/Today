@@ -36,3 +36,9 @@ export const getPortalPayments = () => adminApi<PublisherPayment[]>("/publisher/
 
 export const createPortalPayment = (payment: Omit<PublisherPayment, "id">) =>
   adminApi<PublisherPayment>("/publisher/payments", { method: "POST", body: JSON.stringify(payment) });
+
+export const updatePortalPayment = (id: string, payment: Pick<PublisherPayment, "date" | "amount" | "note" | "orderId">) =>
+  adminApi<PublisherPayment>(`/publisher/payments/${id}`, { method: "PATCH", body: JSON.stringify(payment) });
+
+export const deletePortalPayment = (id: string) =>
+  adminApi<{ ok: true }>(`/publisher/payments/${id}`, { method: "DELETE" });

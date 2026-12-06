@@ -51,9 +51,9 @@ export default function AdminLogin() {
               ? 'qabul'
             : account.user.role === 'examiner' || examinerRequested
               ? 'examiner'
-              : publisherRequested ? 'publisher' : 'admin';
+              : account.user.role === 'publisher' || publisherRequested ? 'publisher' : 'admin';
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
-      const destination = target === 'warehouse' || target === 'branch' || target === 'qabul'
+      const destination = target === 'warehouse' || target === 'branch' || target === 'qabul' || target === 'publisher'
         ? undefined
         : from ?? (target === 'admin' || target === 'yurist' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);

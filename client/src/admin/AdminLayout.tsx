@@ -62,7 +62,7 @@ const navigation: NavItem[] = [
   { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: ["admin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["admin", "manager"] },
   { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["admin", "manager"] },
-  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager", "publisher"] },
+  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["admin", "manager"] },
   { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["admin"] },
   { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["admin"] },
   { section: "AKADEMIK", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: ["admin", "manager"] },

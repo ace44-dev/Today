@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -18,6 +19,7 @@ import { Roles } from '../auth/roles.js';
 import {
   PortalBookDto,
   PortalPaymentDto,
+  PortalPaymentUpdateDto,
   PortalStatusDto,
 } from './publisher.dto.js';
 import { PublisherService } from './publisher.service.js';
@@ -68,5 +70,15 @@ export class PublisherController {
   @Post('payments')
   addPayment(@Body() dto: PortalPaymentDto, @Req() request: AuthenticatedRequest) {
     return this.publisherService.addPayment(dto, request.user!.sub);
+  }
+
+  @Patch('payments/:id')
+  updatePayment(@Param('id', ParseIntPipe) id: number, @Body() dto: PortalPaymentUpdateDto) {
+    return this.publisherService.updatePayment(id, dto);
+  }
+
+  @Delete('payments/:id')
+  removePayment(@Param('id', ParseIntPipe) id: number) {
+    return this.publisherService.removePayment(id);
   }
 }

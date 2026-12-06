@@ -256,7 +256,7 @@
 .bf-item-main > small { color: var(--bf-muted); font-size: 12.5px; }
 .bf-item-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .bf-item-side small { color: var(--bf-faint); }
-.bf-amount { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bf-amount { white-space: nowrap; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bf-amount small { margin-left: 3px; color: var(--bf-faint); font-size: 11px; font-weight: 600; }
 .bf-due { font-size: 12.5px; font-weight: 600; color: var(--bf-muted); }
 .bf-due.is-overdue { color: var(--bf-danger); }
@@ -483,5 +483,7 @@
 .bf-track.is-compact .bf-track-step + .bf-track-step::before { width: 14px; }
 .bf-track.is-compact .bf-track-node { width: 24px; height: 24px; }
 
-.bf-spine-bell { display: flex; justify-content: flex-start; padding: 0 4px; }
-.bf-app.is-collapsed .bf-spine-bell { justify-content: center; }
+.bf-spine-foot > div:has(> .bf-bell) { position: relative; }
+.bf-bell { width: 100%; border: 1px solid transparent; background: transparent; text-align: left; }
+.bf-bell > .bf-badge { position: static; }
+.bf-bell span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

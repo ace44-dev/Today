@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead, type UserNotification } from "../services/tasksApi";
@@ -24,8 +24,9 @@ function NotificationRow({ item, href, onRead, children }: { item: UserNotificat
 }
 
 /** Bildirishnomalar qo'ng'irog'i: o'qilmaganlar soni va ro'yxat; bosilsa vazifalar sahifasiga olib boradi. */
-export default function NotificationBell({ tasksHref }: { tasksHref: string }) {
+export default function NotificationBell({ tasksHref, spine = false }: { tasksHref: string; spine?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>({});
   const [items, setItems] = useState<UserNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -66,18 +67,28 @@ export default function NotificationBell({ tasksHref }: { tasksHref: string }) {
         type="button"
         aria-label={unread ? `Bildirishnomalar: ${unread} ta yangi` : "Bildirishnomalar"}
         aria-expanded={open}
-        onClick={() => { setOpen((value) => !value); void load(); }}
-        className="relative grid h-10 w-10 place-items-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+        onClick={(event) => {
+          if (spine && !open) {
+            // Yon panel ichida kesilmasligi uchun menyu tugmaning o'ng tomonida `fixed` ochiladi.
+            const rect = event.currentTarget.getBoundingClientRect();
+            setPlace({ position: "fixed", left: rect.right + 12, bottom: Math.max(12, window.innerHeight - rect.bottom - 4), marginTop: 0 });
+          }
+          setOpen((value) => !value);
+          void load();
+        }}
+        className={spine ? "bf-spine-link bf-bell" : "relative grid h-10 w-10 place-items-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}
       >
-        <Bell size={19} />
-        {unread > 0 && (
+        <Bell size={19} strokeWidth={1.9} />
+        {spine && <span>Bildirishnomalar</span>}
+        {spine && unread > 0 && <b className="bf-badge">{unread > 99 ? "99+" : unread}</b>}
+        {!spine && unread > 0 && (
           <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[11px] font-bold leading-5 text-white">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Bildirishnomalar" className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-xl">
+        <div role="dialog" aria-label="Bildirishnomalar" style={spine ? place : undefined} className={`${spine ? "z-[200]" : "absolute right-0 z-50 mt-2"} w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-xl`}>
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
             <strong className="text-sm text-gray-900">Bildirishnomalar</strong>
             {unread > 0 && (

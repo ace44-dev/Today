@@ -26,6 +26,8 @@ export interface Order {
 	/** Mahalliy vaqt: 2026-12-01T09:12:00 */
 	createdAt: string
 	status: OrderStatus
+	/** Shu buyurtma bo'yicha to'langan summa. */
+	paid?: number
 	lines: OrderLine[]
 	note?: string
 }

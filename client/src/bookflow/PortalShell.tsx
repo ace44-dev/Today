@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
-import { Boxes, ChartNoAxesCombined, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, LogOut, Printer, ReceiptText, Store, Warehouse, type LucideIcon } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Boxes, ChartNoAxesCombined, ClipboardCheck, ClipboardList, Printer, ReceiptText, Store, Warehouse, type LucideIcon } from 'lucide-react'
+import { Outlet, useNavigate } from 'react-router-dom'
 
 import NotificationBell from '../components/NotificationBell'
 import { getAdminUser, logoutAdmin } from '../services/auth'
+import { useSpineCollapsed } from './hooks'
+import Spine from './Spine'
 import { BookflowProvider } from './BookflowProvider'
 import { useBookflow } from './useBookflow'
 import { overdueShipments, requestState } from './selectors'
@@ -39,17 +41,10 @@ const COPY: Record<PortalVariant, { brand: string; sub: string; label: string; r
 
 function Frame({ variant }: { variant: PortalVariant }) {
 	const navigate = useNavigate()
-	const [collapsed, setCollapsed] = useState(() => localStorage.getItem('bf_spine_collapsed') === '1')
-	function toggle() {
-		setCollapsed(value => {
-			localStorage.setItem('bf_spine_collapsed', value ? '0' : '1')
-			return !value
-		})
-	}
+	const [collapsed, toggle] = useSpineCollapsed()
 	const { state, branchId, branchName, now } = useBookflowFrame()
 	const copy = COPY[variant]
 	const userName = getAdminUser()?.fullName ?? (variant === 'warehouse' ? 'Ombor mudiri' : 'Filial xodimi')
-	const initials = userName.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()
 	const onOwnHost = window.location.hostname.toLowerCase().startsWith(`${variant}.`)
 	const route = (path: string) => (onOwnHost ? path : `/${variant}${path === '/' ? '' : path}`)
 
@@ -69,32 +64,20 @@ function Frame({ variant }: { variant: PortalVariant }) {
 	}
 
 	return <div className={`bf-app${collapsed ? ' is-collapsed' : ''}`}>
-		<aside className="bf-spine">
-			<button type="button" className="bf-spine-toggle" onClick={toggle} aria-label={collapsed ? 'Panelni ochish' : 'Panelni yopish'} title={collapsed ? 'Ochish' : 'Yopish'}>{collapsed ? <ChevronRight size={14} strokeWidth={2.4} /> : <ChevronLeft size={14} strokeWidth={2.4} />}</button>
-			<a className="bf-brand" href={route('/')}>
-				<span className="bf-brand-mark"><copy.icon size={19} strokeWidth={1.9} /></span>
-				<span className="bf-brand-copy"><strong>TODAY <i>{copy.brand}</i></strong><small>{variant === 'branch' ? branchName : copy.sub}</small></span>
-			</a>
-			<div className="bf-spine-label">ISH JARAYONI</div>
-			<nav className="bf-spine-nav" aria-label="Bo‘limlar">
-				{NAV[variant].map(({ label, to, icon: Icon, end, badgeKey }) => {
-					const count = badgeKey ? badges[badgeKey] : 0
-					return <NavLink key={to} to={route(to)} end={end} title={collapsed ? label : undefined} className={({ isActive }) => `bf-spine-link${isActive ? ' active' : ''}`}>
-						<Icon size={19} strokeWidth={1.9} />
-						<span>{label}</span>
-						{count > 0 && <b className="bf-badge">{count}</b>}
-					</NavLink>
-				})}
-			</nav>
-			<div className="bf-spine-foot">
-				<div className="bf-spine-bell"><NotificationBell tasksHref={route('/tasks')} /></div>
-				<div className="bf-spine-profile">
-					<span className="bf-avatar">{initials}</span>
-					<span className="bf-spine-profile-copy"><strong>{userName}</strong><small>{copy.role}</small></span>
-					<button type="button" className="bf-spine-logout" aria-label="Tizimdan chiqish" onClick={signOut}><LogOut size={17} /></button>
-				</div>
-			</div>
-		</aside>
+		<Spine
+			collapsed={collapsed}
+			onToggle={toggle}
+			brandIcon={copy.icon}
+			brand="TODAY"
+			accent={copy.brand}
+			sub={variant === 'branch' ? branchName : copy.sub}
+			home={route('/')}
+			items={NAV[variant].map(item => ({ label: item.label, to: route(item.to), icon: item.icon, end: item.end, badge: item.badgeKey ? badges[item.badgeKey] : 0 }))}
+			userName={userName}
+			role={copy.role}
+			bell={<NotificationBell spine tasksHref={route('/tasks')} />}
+			onSignOut={signOut}
+		/>
 		<div className="bf-body">
 			<main className="bf-main">
 				<Outlet />

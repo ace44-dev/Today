@@ -3,12 +3,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
 	createPortalBook,
 	createPortalPayment,
+	deletePortalPayment,
 	getPortalBooks,
 	getPortalOrders,
 	getPortalPayments,
 	setPortalOrderStatus,
 	updatePortalBook,
+	updatePortalPayment,
 } from '../services/publisherApi'
+import { redistribute } from './accounting'
 import { MOCK_NOW, MOCK_ORDERS } from './mockOrders'
 import type { Order, OrderStatus } from './types'
 
@@ -17,6 +20,8 @@ export type PublisherBook = {
 	title: string
 	category: string
 	price: number
+	/** Tannarx (bir nusxa); bo'sh bo'lsa foyda hisoblanmaydi. */
+	costPrice?: number
 	active: boolean
 	cover: string
 	coverColor: string
@@ -29,6 +34,8 @@ export type PublisherPayment = {
 	date: string
 	amount: number
 	note: string
+	/** To'lov birinchi navbatda yozilgan buyurtma (ixtiyoriy). */
+	orderId?: number
 }
 
 /**
@@ -53,6 +60,8 @@ type PublisherData = {
 	saveBook: (book: PublisherBook) => Promise<boolean>
 	toggleBook: (bookId: string) => Promise<boolean>
 	addPayment: (payment: Omit<PublisherPayment, 'id'>) => Promise<boolean>
+	updatePayment: (id: string, patch: Pick<PublisherPayment, 'date' | 'amount' | 'note' | 'orderId'>) => Promise<boolean>
+	removePayment: (id: string) => Promise<boolean>
 }
 
 const MOCK_BOOKS: PublisherBook[] = [
@@ -88,12 +97,14 @@ function orderIdOf(order: Order | undefined): number | null {
 
 export function PublisherDataProvider({ children, mode = 'api' }: { children: ReactNode; mode?: PublisherDataMode }) {
 	const isMock = mode === 'mock'
-	const [orders, setOrders] = useState<Order[]>(isMock ? MOCK_ORDERS : [])
+	const [rawOrders, setOrders] = useState<Order[]>(isMock ? MOCK_ORDERS : [])
 	const [books, setBooks] = useState<PublisherBook[]>(isMock ? MOCK_BOOKS : [])
 	const [payments, setPayments] = useState<PublisherPayment[]>(isMock ? MOCK_PAYMENTS : [])
 	const [loading, setLoading] = useState(!isMock)
 	const [error, setError] = useState('')
 	const busy = useRef(0)
+	// Mock rejimda to'langan summa to'lovlar jurnalidan hisoblanadi; API rejimda server beradi.
+	const orders = useMemo(() => (isMock ? redistribute(rawOrders, payments) : rawOrders), [isMock, rawOrders, payments])
 	const ordersRef = useRef(orders)
 	useEffect(() => {
 		ordersRef.current = orders
@@ -190,14 +201,57 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		}
 		busy.current += 1
 		try {
-			const saved = await createPortalPayment(payment)
-			setPayments(list => [saved, ...list])
-			// To'lov buyurtmalarga taqsimlanadi, shuning uchun hisob-kitob qayta yuklanadi.
-			setOrders(await getPortalOrders())
+			await createPortalPayment(payment)
+			// To'lov buyurtmalarga taqsimlanadi, shuning uchun hammasi qayta yuklanadi.
+			const [nextOrders, nextPayments] = await Promise.all([getPortalOrders(), getPortalPayments()])
+			setOrders(nextOrders)
+			setPayments(nextPayments)
 			setError('')
 			return true
 		} catch (cause) {
 			setError(messageOf(cause, 'To‘lovni saqlab bo‘lmadi.'))
+			return false
+		} finally {
+			busy.current -= 1
+		}
+	}, [isMock])
+
+	const updatePayment = useCallback(async (id: string, patch: Pick<PublisherPayment, 'date' | 'amount' | 'note' | 'orderId'>) => {
+		if (isMock) {
+			setPayments(list => list.map(item => (item.id === id ? { ...item, ...patch } : item)))
+			return true
+		}
+		busy.current += 1
+		try {
+			await updatePortalPayment(id, patch)
+			const [nextOrders, nextPayments] = await Promise.all([getPortalOrders(), getPortalPayments()])
+			setOrders(nextOrders)
+			setPayments(nextPayments)
+			setError('')
+			return true
+		} catch (cause) {
+			setError(messageOf(cause, 'To‘lovni o‘zgartirib bo‘lmadi.'))
+			return false
+		} finally {
+			busy.current -= 1
+		}
+	}, [isMock])
+
+	const removePayment = useCallback(async (id: string) => {
+		if (isMock) {
+			setPayments(list => list.filter(item => item.id !== id))
+			return true
+		}
+		busy.current += 1
+		try {
+			await deletePortalPayment(id)
+			const [nextOrders, nextPayments] = await Promise.all([getPortalOrders(), getPortalPayments()])
+			setOrders(nextOrders)
+			setPayments(nextPayments)
+			setError('')
+			return true
+		} catch (cause) {
+			setError(messageOf(cause, 'To‘lovni o‘chirib bo‘lmadi.'))
 			return false
 		} finally {
 			busy.current -= 1
@@ -217,7 +271,9 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		saveBook,
 		toggleBook,
 		addPayment,
-	}), [orders, books, payments, isMock, loading, error, reload, changeOrderStatus, saveBook, toggleBook, addPayment])
+		updatePayment,
+		removePayment,
+	}), [orders, books, payments, isMock, loading, error, reload, changeOrderStatus, saveBook, toggleBook, addPayment, updatePayment, removePayment])
 
 	return <Context.Provider value={value}>{children}</Context.Provider>
 }

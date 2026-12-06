@@ -3,13 +3,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { BooksService } from '../books/books.service.js';
 import type { OrderStatus } from '../books/dto/books.dto.js';
 import {
   PORTAL_STAGES,
   type PortalBookDto,
   type PortalPaymentDto,
+  type PortalPaymentUpdateDto,
   type PortalStage,
 } from './publisher.dto.js';
 
@@ -59,13 +60,14 @@ interface OrderRow {
   customer_name: string;
   customer_phone: string;
   branch: string;
+  paid: number;
   created_by_name: string | null;
   lines: { bookId: string; title: string; unitPrice: number; quantity: number }[];
 }
 
 const ORDER_SQL = `
   SELECT o.id, o.status, o.note, o.created_at, o.customer_name, o.customer_phone,
-         o.branch, u.full_name AS created_by_name,
+         o.branch, o.paid_amount::float8 AS paid, u.full_name AS created_by_name,
          COALESCE((
            SELECT json_agg(json_build_object(
                     'bookId', i.book_id::text,
@@ -97,6 +99,7 @@ export class PublisherService {
       branch: row.branch || centerName,
       createdAt: new Date(row.created_at).toISOString(),
       status: stage ?? 'new',
+      paid: row.paid,
       lines: row.lines,
       ...(row.note ? { note: row.note } : {}),
     };
@@ -176,12 +179,14 @@ export class PublisherService {
     cover_text: string;
     cover_color: string;
     cover_image: string | null;
+    cost_price: number | null;
   }) {
     return {
       id: String(row.id),
       title: row.title,
       category: row.category,
       price: row.price ?? 0,
+      ...(row.cost_price !== null && row.cost_price !== undefined ? { costPrice: row.cost_price } : {}),
       active: row.is_active,
       cover: row.cover_text || row.title.toLocaleUpperCase('uz-UZ'),
       coverColor: row.cover_color || COVER_COLORS[row.id % COVER_COLORS.length],
@@ -191,7 +196,7 @@ export class PublisherService {
 
   private readonly BOOK_SQL = `
     SELECT id, title, category, price::float8 AS price, is_active,
-           cover_text, cover_color, cover_image
+           cover_text, cover_color, cover_image, cost_price::float8 AS cost_price
     FROM books`;
 
   async books() {
@@ -203,8 +208,8 @@ export class PublisherService {
 
   async createBook(dto: PortalBookDto) {
     const rows = await this.dataSource.query(
-      `INSERT INTO books (title, category, price, is_active, cover_text, cover_color, cover_image)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO books (title, category, price, is_active, cover_text, cover_color, cover_image, cost_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [
         dto.title.trim(),
         dto.category?.trim() ?? '',
@@ -213,6 +218,7 @@ export class PublisherService {
         dto.cover?.trim() ?? '',
         dto.coverColor ?? '',
         dto.coverImage ?? null,
+        dto.costPrice ?? null,
       ],
     );
     return this.findBook(rows[0].id);
@@ -225,7 +231,8 @@ export class PublisherService {
       `UPDATE books
        SET title = $2, category = $3, price = $4, is_active = $5,
            cover_text = $6, cover_color = $7,
-           cover_image = COALESCE($8, cover_image)
+           cover_image = COALESCE($8, cover_image),
+           cost_price = $9
        WHERE id = $1`,
       [
         id,
@@ -236,6 +243,7 @@ export class PublisherService {
         dto.cover?.trim() ?? '',
         dto.coverColor ?? '',
         dto.coverImage ?? null,
+        dto.costPrice ?? null,
       ],
     );
     return this.findBook(id);
@@ -249,64 +257,128 @@ export class PublisherService {
 
   // ---- Hisob-kitob (filiallar kesimida to'lovlar jurnali) ----
 
+  private readonly PAYMENT_SQL = `
+    SELECT id::text AS id, branch, paid_at::text AS date,
+           amount::float8 AS amount, note, order_id AS "orderId"
+    FROM book_payments`;
+
   async payments() {
-    return this.dataSource.query(
-      `SELECT id::text AS id, branch, paid_at::text AS date,
-              amount::float8 AS amount, note
-       FROM book_payments
-       ORDER BY paid_at DESC, id DESC LIMIT 500`,
-    );
+    return this.dataSource.query(`${this.PAYMENT_SQL} ORDER BY paid_at DESC, id DESC LIMIT 1000`);
+  }
+
+  private round2(value: number) {
+    return Math.round(value * 100) / 100;
   }
 
   /**
-   * To'lovni jurnalga yozadi va filialning eng eski to'lanmagan
-   * buyurtmalari bo'yicha taqsimlaydi (to'lov holati admin panelda ham yangilanadi).
+   * To'lovni buyurtmalarga taqsimlaydi: avval `orderId` (berilgan bo'lsa), keyin
+   * filialning eng eski to'lanmagan buyurtmalari. Qolgan summa avans bo'lib jurnalda turadi.
    */
-  async addPayment(dto: PortalPaymentDto, userId: number) {
+  private async allocate(manager: EntityManager, paymentId: number, branch: string, amount: number, orderId?: number) {
     const centerName = await this.booksService.defaultBranch();
-    const branch = dto.branch.trim();
+    const open: { id: number; total: number; paid: number }[] = await manager.query(
+      `SELECT o.id, t.total::float8 AS total, o.paid_amount::float8 AS paid
+       FROM book_orders o
+       JOIN (
+         SELECT order_id, SUM(quantity * unit_price) AS total
+         FROM book_order_items GROUP BY order_id
+         HAVING COUNT(*) FILTER (WHERE unit_price IS NULL) = 0
+       ) t ON t.order_id = o.id
+       WHERE o.status <> 'cancelled'
+         AND COALESCE(NULLIF(o.branch, ''), $2) = $1
+         AND t.total > o.paid_amount
+       ORDER BY (o.id = $3) DESC, o.created_at, o.id
+       FOR UPDATE OF o`,
+      [branch, centerName, orderId ?? 0],
+    );
+    if (orderId && !open.some((order) => order.id === orderId)) {
+      throw new BadRequestException('Bu buyurtma bo‘yicha qarz yo‘q yoki u boshqa filialga tegishli.');
+    }
 
+    let remaining = amount;
+    for (const order of open) {
+      if (remaining <= 0) break;
+      const take = Math.min(remaining, this.round2(order.total - order.paid));
+      await manager.query(`UPDATE book_orders SET paid_amount = paid_amount + $2, updated_at = now() WHERE id = $1`, [order.id, take]);
+      await manager.query(`INSERT INTO book_payment_allocations (payment_id, order_id, amount) VALUES ($1, $2, $3)`, [paymentId, order.id, take]);
+      remaining = this.round2(remaining - take);
+    }
+  }
+
+  /** To'lov ta'sirini buyurtmalardan qaytaradi (tahrirlash/o'chirish uchun). */
+  private async release(manager: EntityManager, paymentId: number, branch: string, amount: number) {
+    const allocations: { order_id: number; amount: number }[] = await manager.query(
+      `SELECT order_id, amount::float8 AS amount FROM book_payment_allocations WHERE payment_id = $1`,
+      [paymentId],
+    );
+    if (allocations.length > 0) {
+      for (const item of allocations) {
+        await manager.query(`UPDATE book_orders SET paid_amount = GREATEST(paid_amount - $2, 0), updated_at = now() WHERE id = $1`, [item.order_id, item.amount]);
+      }
+      await manager.query(`DELETE FROM book_payment_allocations WHERE payment_id = $1`, [paymentId]);
+      return;
+    }
+
+    // Taqsimot yozilmagan eski to'lov: filialning eng yangi to'langan buyurtmalaridan qaytariladi.
+    const centerName = await this.booksService.defaultBranch();
+    const paidOrders: { id: number; paid: number }[] = await manager.query(
+      `SELECT id, paid_amount::float8 AS paid FROM book_orders
+       WHERE paid_amount > 0 AND COALESCE(NULLIF(branch, ''), $2) = $1
+       ORDER BY created_at DESC, id DESC FOR UPDATE`,
+      [branch, centerName],
+    );
+    let remaining = amount;
+    for (const order of paidOrders) {
+      if (remaining <= 0) break;
+      const take = Math.min(remaining, order.paid);
+      await manager.query(`UPDATE book_orders SET paid_amount = paid_amount - $2, updated_at = now() WHERE id = $1`, [order.id, take]);
+      remaining = this.round2(remaining - take);
+    }
+  }
+
+  async addPayment(dto: PortalPaymentDto, userId: number) {
+    const branch = dto.branch.trim();
     const id = await this.dataSource.transaction(async (manager) => {
       const [payment] = await manager.query(
-        `INSERT INTO book_payments (branch, amount, paid_at, note, created_by)
-         VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5) RETURNING id`,
-        [branch, dto.amount, dto.date ?? null, dto.note?.trim() || 'Qo‘lda kiritilgan to‘lov', userId],
+        `INSERT INTO book_payments (branch, amount, paid_at, note, order_id, created_by)
+         VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5, $6) RETURNING id`,
+        [branch, dto.amount, dto.date ?? null, dto.note?.trim() || 'Qo‘lda kiritilgan to‘lov', dto.orderId ?? null, userId],
       );
-
-      const open: { id: number; total: number; paid: number }[] = await manager.query(
-        `SELECT o.id, t.total::float8 AS total, o.paid_amount::float8 AS paid
-         FROM book_orders o
-         JOIN (
-           SELECT order_id, SUM(quantity * unit_price) AS total
-           FROM book_order_items GROUP BY order_id
-           HAVING COUNT(*) FILTER (WHERE unit_price IS NULL) = 0
-         ) t ON t.order_id = o.id
-         WHERE o.status <> 'cancelled'
-           AND COALESCE(NULLIF(o.branch, ''), $2) = $1
-           AND t.total > o.paid_amount
-         ORDER BY o.created_at, o.id
-         FOR UPDATE OF o`,
-        [branch, centerName],
-      );
-
-      let remaining = dto.amount;
-      for (const order of open) {
-        if (remaining <= 0) break;
-        const take = Math.min(remaining, Math.round((order.total - order.paid) * 100) / 100);
-        await manager.query(
-          `UPDATE book_orders SET paid_amount = paid_amount + $2, updated_at = now() WHERE id = $1`,
-          [order.id, take],
-        );
-        remaining = Math.round((remaining - take) * 100) / 100;
-      }
+      await this.allocate(manager, payment.id, branch, dto.amount, dto.orderId);
       return payment.id as number;
     });
+    return this.findPayment(id);
+  }
 
-    const [row] = await this.dataSource.query(
-      `SELECT id::text AS id, branch, paid_at::text AS date, amount::float8 AS amount, note
-       FROM book_payments WHERE id = $1`,
-      [id],
-    );
+  async updatePayment(id: number, dto: PortalPaymentUpdateDto) {
+    await this.dataSource.transaction(async (manager) => {
+      const [payment] = await manager.query(`SELECT id, branch, amount::float8 AS amount FROM book_payments WHERE id = $1 FOR UPDATE`, [id]);
+      if (!payment) throw new NotFoundException('To‘lov topilmadi.');
+      await this.release(manager, id, payment.branch, payment.amount);
+      await manager.query(
+        `UPDATE book_payments
+         SET amount = $2, paid_at = COALESCE($3::date, paid_at), note = COALESCE($4, note), order_id = $5
+         WHERE id = $1`,
+        [id, dto.amount, dto.date ?? null, dto.note?.trim() || null, dto.orderId ?? null],
+      );
+      await this.allocate(manager, id, payment.branch, dto.amount, dto.orderId);
+    });
+    return this.findPayment(id);
+  }
+
+  async removePayment(id: number) {
+    await this.dataSource.transaction(async (manager) => {
+      const [payment] = await manager.query(`SELECT id, branch, amount::float8 AS amount FROM book_payments WHERE id = $1 FOR UPDATE`, [id]);
+      if (!payment) throw new NotFoundException('To‘lov topilmadi.');
+      await this.release(manager, id, payment.branch, payment.amount);
+      await manager.query(`DELETE FROM book_payments WHERE id = $1`, [id]);
+    });
+    return { ok: true };
+  }
+
+  private async findPayment(id: number) {
+    const [row] = await this.dataSource.query(`${this.PAYMENT_SQL} WHERE id = $1`, [id]);
+    if (!row) throw new NotFoundException('To‘lov topilmadi.');
     return row;
   }
 }

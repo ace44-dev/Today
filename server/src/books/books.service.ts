@@ -389,10 +389,14 @@ export class BooksService {
         [id, dto.paidAmount],
       );
       if (delta > 0) {
-        await manager.query(
+        const [payment] = await manager.query(
           `INSERT INTO book_payments (branch, amount, note, order_id, created_by)
-           VALUES ($1, $2, $3, $4, $5)`,
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
           [order.branch || (await this.defaultBranch()), delta, `#${id} buyurtma uchun`, id, userId],
+        );
+        await manager.query(
+          `INSERT INTO book_payment_allocations (payment_id, order_id, amount) VALUES ($1, $2, $3)`,
+          [payment.id, id, delta],
         );
       }
     });

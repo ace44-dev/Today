@@ -140,7 +140,7 @@ function panelRoutes(base: string) {
             <Route path="messages" element={<MessagesInboxPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['admin', 'manager', 'publisher']} />}>
+          <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
             <Route path="book-orders" element={<BookOrdersPage />} />
           </Route>
 

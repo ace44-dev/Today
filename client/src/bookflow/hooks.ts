@@ -73,17 +73,27 @@ export function useSort<T>(rows: T[], accessors: Record<string, (row: T) => stri
 }
 
 /** Ustunlar ko'rinishi brauzerda eslab qolinadi. */
-export function useStoredSet(key: string, all: string[]) {
+export function useStoredSet(key: string, all: string[], initial: string[] = all) {
 	const [value, setValue] = useState<string[]>(() => {
 		try {
 			const raw = localStorage.getItem(key)
 			const parsed = raw ? (JSON.parse(raw) as string[]) : null
-			return parsed ? parsed.filter(item => all.includes(item)) : all
-		} catch { return all }
+			return parsed ? parsed.filter(item => all.includes(item)) : initial
+		} catch { return initial }
 	})
 	const update = useCallback((next: string[]) => {
 		setValue(next)
 		try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* xotira to'la bo'lsa e'tiborsiz */ }
 	}, [key])
 	return [value, update] as const
+}
+
+/** Panel yig'ilgan/ochiqligi brauzerda eslab qolinadi. */
+export function useSpineCollapsed(storageKey = 'bf_spine_collapsed') {
+	const [collapsed, setCollapsed] = useState(() => localStorage.getItem(storageKey) === '1')
+	const toggle = () => setCollapsed(value => {
+		localStorage.setItem(storageKey, value ? '0' : '1')
+		return !value
+	})
+	return [collapsed, toggle] as const
 }
