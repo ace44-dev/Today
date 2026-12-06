@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Boxes, ChartNoAxesCombined, ClipboardCheck, ClipboardList, LogOut, Printer, ReceiptText, RotateCcw, Store, Warehouse, type LucideIcon } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Boxes, ChartNoAxesCombined, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, LogOut, Printer, ReceiptText, Store, Warehouse, type LucideIcon } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import NotificationBell from '../components/NotificationBell'
@@ -8,7 +8,6 @@ import { BookflowProvider } from './BookflowProvider'
 import { useBookflow } from './useBookflow'
 import { overdueShipments, requestState } from './selectors'
 import { WAREHOUSE } from './types'
-import '../publisher/publisher.css'
 import './bookflow.css'
 
 export type PortalVariant = 'warehouse' | 'branch'
@@ -40,7 +39,14 @@ const COPY: Record<PortalVariant, { brand: string; sub: string; label: string; r
 
 function Frame({ variant }: { variant: PortalVariant }) {
 	const navigate = useNavigate()
-	const { state, branchId, branchName, canSwitchBranch, setBranchId, now, actions, toast } = useBookflowFrame()
+	const [collapsed, setCollapsed] = useState(() => localStorage.getItem('bf_spine_collapsed') === '1')
+	function toggle() {
+		setCollapsed(value => {
+			localStorage.setItem('bf_spine_collapsed', value ? '0' : '1')
+			return !value
+		})
+	}
+	const { state, branchId, branchName, now } = useBookflowFrame()
 	const copy = COPY[variant]
 	const userName = getAdminUser()?.fullName ?? (variant === 'warehouse' ? 'Ombor mudiri' : 'Filial xodimi')
 	const initials = userName.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()
@@ -62,48 +68,35 @@ function Frame({ variant }: { variant: PortalVariant }) {
 		navigate('/login', { replace: true })
 	}
 
-	return <div className="publisher-app">
-		<aside className="pub-spine">
-			<a className="pub-brand" href={route('/')}>
-				<span className="pub-brand-mark"><copy.icon size={19} strokeWidth={1.7} /></span>
-				<span className="pub-brand-copy"><strong>TODAY <i>{copy.brand}</i></strong><small>{copy.sub}</small></span>
+	return <div className={`bf-app${collapsed ? ' is-collapsed' : ''}`}>
+		<aside className="bf-spine">
+			<button type="button" className="bf-spine-toggle" onClick={toggle} aria-label={collapsed ? 'Panelni ochish' : 'Panelni yopish'} title={collapsed ? 'Ochish' : 'Yopish'}>{collapsed ? <ChevronRight size={14} strokeWidth={2.4} /> : <ChevronLeft size={14} strokeWidth={2.4} />}</button>
+			<a className="bf-brand" href={route('/')}>
+				<span className="bf-brand-mark"><copy.icon size={19} strokeWidth={1.9} /></span>
+				<span className="bf-brand-copy"><strong>TODAY <i>{copy.brand}</i></strong><small>{variant === 'branch' ? branchName : copy.sub}</small></span>
 			</a>
-			<div className="pub-spine-label">ISH JARAYONI</div>
-			<nav className="pub-spine-nav" aria-label="Bo‘limlar">
+			<div className="bf-spine-label">ISH JARAYONI</div>
+			<nav className="bf-spine-nav" aria-label="Bo‘limlar">
 				{NAV[variant].map(({ label, to, icon: Icon, end, badgeKey }) => {
 					const count = badgeKey ? badges[badgeKey] : 0
-					return <NavLink key={to} to={route(to)} end={end} className={({ isActive }) => `pub-spine-link${isActive ? ' active' : ''}`}>
-						<Icon size={17} strokeWidth={1.8} />
+					return <NavLink key={to} to={route(to)} end={end} title={collapsed ? label : undefined} className={({ isActive }) => `bf-spine-link${isActive ? ' active' : ''}`}>
+						<Icon size={19} strokeWidth={1.9} />
 						<span>{label}</span>
 						{count > 0 && <b className="bf-badge">{count}</b>}
 					</NavLink>
 				})}
 			</nav>
-			<div className="pub-spine-foot">
-				<div className="pub-spine-note"><span>✳</span><strong>{copy.note[0]}<br />{copy.note[1]}</strong><small>SO‘ROVDAN TO‘LOVGACHA</small></div>
-				<div className="pub-spine-profile">
-					<span className="pub-avatar">{initials}</span>
-					<span className="pub-spine-profile-copy"><strong>{userName}</strong><small>{variant === 'branch' ? branchName.toUpperCase() : copy.role}</small></span>
-					<button type="button" className="pub-spine-logout" aria-label="Tizimdan chiqish" onClick={signOut}><LogOut size={16} /></button>
+			<div className="bf-spine-foot">
+				<div className="bf-spine-bell"><NotificationBell tasksHref={route('/tasks')} /></div>
+				<div className="bf-spine-profile">
+					<span className="bf-avatar">{initials}</span>
+					<span className="bf-spine-profile-copy"><strong>{userName}</strong><small>{copy.role}</small></span>
+					<button type="button" className="bf-spine-logout" aria-label="Tizimdan chiqish" onClick={signOut}><LogOut size={17} /></button>
 				</div>
 			</div>
 		</aside>
-		<div className="pub-body">
-			<header className="pub-topbar">
-				<div className="pub-crumbs"><span>{copy.label}</span><i>/</i><strong>{variant === 'branch' ? branchName : 'Markaziy ombor'}</strong></div>
-				<div className="pub-account">
-					<NotificationBell tasksHref={route('/tasks')} />
-					<span className="pub-avatar is-small">{initials}</span>
-					<span className="pub-account-copy"><strong>{userName}</strong><small>{copy.role}</small></span>
-				</div>
-			</header>
-			<main className="pub-main">
-				<div className="bf-demo-bar" style={{ marginBottom: 18 }}>
-					<span className="pub-demo"><i /> Namuna rejim</span>
-					<span>Backend ulanmagan: ma’lumot shu brauzerda saqlanadi, ombor va filial oynalari bir-birini ko‘radi.</span>
-					{variant === 'branch' && canSwitchBranch && <select value={branchId} onChange={event => setBranchId(event.target.value)} aria-label="Filialni tanlash">{state.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>}
-					<button type="button" className="pub-btn is-ghost is-quiet" onClick={() => { actions.resetDemo(); toast('Namuna ma’lumotlar qayta tiklandi.') }}><RotateCcw size={14} /> Qayta tiklash</button>
-				</div>
+		<div className="bf-body">
+			<main className="bf-main">
 				<Outlet />
 			</main>
 		</div>

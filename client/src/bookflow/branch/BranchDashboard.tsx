@@ -1,10 +1,12 @@
-import { AlertTriangle, ArrowRight, BookOpen, CircleDollarSign, ClipboardList, PackageCheck, Timer } from 'lucide-react'
+import { AlertTriangle, ArrowRight, BookOpen, CheckCircle2, CircleDollarSign, ClipboardList, PackageCheck, Plus, Timer } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { useBookflow } from '../useBookflow'
-import { branchDebt, dueLabel, overdueShipments, paymentState, REQUEST_STATE_LABEL, requestState, shipmentTotal, totalStock, formatSum } from '../selectors'
-import { Kpi, PageHead, Pill } from '../ui'
-import { fmtDate, REQUEST_TONE, summarize } from '../format'
+import { branchDebt, dueLabel, formatSum, overdueShipments, paymentState, requestState, shipmentTotal, totalStock } from '../selectors'
+import { Kpi, PageHead } from '../ui'
+import { RequestTrack, StatusPill } from '../track'
+import { trackSteps } from '../trackSteps'
+import { fmtDate, summarize } from '../format'
 
 export default function BranchDashboard() {
 	const { state, branchId, now, actions, report } = useBookflow()
@@ -18,52 +20,62 @@ export default function BranchDashboard() {
 	const dueSoon = shipments.filter(item => paymentState(item, now) === 'due_soon')
 	const active = requests.filter(item => !['closed', 'cancelled'].includes(requestState(item, state)))
 	const base = (path: string) => (window.location.hostname.toLowerCase().startsWith('branch.') ? path : `/branch${path}`)
+	const nothing = overdue.length + toReceive.length + dueSoon.length === 0
 
-	return <div className="pub-view">
-		<PageHead title={`${branch?.name ?? 'Filial'} filiali`} sub="Kitob so‘rovlari, filialdagi qoldiq va ombor mudiriga to‘lanadigan qarz bir joyda.">
-			<Link className="pub-btn" to={base('/requests')}><ClipboardList size={15} /> Kitob so‘rash</Link>
+	return <div className="bf-view">
+		<PageHead title={`${branch?.name ?? 'Filial'} filiali`}>
+			<Link className="bf-btn" to={base('/requests')}><Plus size={14} /> Kitob so‘rash</Link>
 		</PageHead>
 
 		<section className="bf-kpis" aria-label="Filial ko‘rsatkichlari">
-			<Kpi hero label="JORIY QARZ" value={formatSum(debt)} unit="so‘m" icon={<CircleDollarSign size={16} />} foot={<>{shipments.filter(item => !item.paidAt).length} ta yuborma to‘lanmagan</>} />
-			<Kpi danger={overdue.length > 0} label="MUDDATI O‘TGAN" value={overdue.length} unit="ta" icon={<AlertTriangle size={16} />} foot={overdue.length ? <>{formatSum(overdueSum)} so‘m kechikkan</> : <>Kechikish yo‘q</>} />
-			<Kpi label="FAOL SO‘ROVLAR" value={active.length} unit="ta" icon={<ClipboardList size={16} />} foot={<>{toReceive.length} ta yuborma qabulni kutmoqda</>} />
-			<Kpi label="FILIALDAGI KITOB" value={totalStock(state, branchId)} unit="dona" icon={<BookOpen size={16} />} foot={<Link to={base('/stock')}>Mavjud kitoblar <ArrowRight size={12} /></Link>} />
+			<Kpi hero label="JORIY QARZ" value={formatSum(debt)} unit="so‘m" icon={<CircleDollarSign size={14} />} foot={<>{shipments.filter(item => !item.paidAt).length} ta yuborma to‘lanmagan</>} />
+			<Kpi danger={overdue.length > 0} label="MUDDATI O‘TGAN" value={overdue.length} unit="ta" icon={<AlertTriangle size={14} />} foot={overdue.length ? <>{formatSum(overdueSum)} so‘m kechikkan</> : <>Kechikish yo‘q</>} />
+			<Kpi label="FAOL SO‘ROVLAR" value={active.length} unit="ta" icon={<ClipboardList size={14} />} foot={<Link to={base('/requests')}>{toReceive.length} ta yuborma qabulni kutmoqda <ArrowRight size={11} /></Link>} />
+			<Kpi label="FILIALDAGI KITOB" value={totalStock(state, branchId)} unit="dona" icon={<BookOpen size={14} />} foot={<Link to={base('/stock')}>Mavjud kitoblar <ArrowRight size={11} /></Link>} />
 		</section>
 
-		{(overdue.length > 0 || toReceive.length > 0 || dueSoon.length > 0) && <section className="bf-attentions" aria-label="Diqqat talab qiladi">
-			{overdue.map(item => <div key={item.id} className="bf-attention is-danger">
-				<i><AlertTriangle size={17} /></i>
-				<p><strong>{item.number}</strong> uchun to‘lov muddati o‘tgan<small>{formatSum(shipmentTotal(item))} so‘m · {dueLabel(item, now)} · muddat {fmtDate(item.dueDate)}</small></p>
-				<Link className="pub-btn is-ghost is-quiet" to={base('/payments')}>To‘lovlar</Link>
-			</div>)}
-			{toReceive.map(item => <div key={item.id} className="bf-attention is-warn">
-				<i><PackageCheck size={17} /></i>
-				<p><strong>{item.number}</strong> yuborildi — kitoblarni sanab qabul qiling<small>{summarize(state, item.lines)} · {fmtDate(item.shippedAt)}</small></p>
-				<button type="button" className="pub-btn is-quiet" onClick={() => report(actions.receiveShipment(item.id), `${item.number} qabul qilindi.`)}>Qabul qildim</button>
-			</div>)}
-			{dueSoon.map(item => <div key={item.id} className="bf-attention is-warn">
-				<i><Timer size={17} /></i>
-				<p><strong>{item.number}</strong> to‘lov muddati yaqin<small>{formatSum(shipmentTotal(item))} so‘m · {dueLabel(item, now)} · muddat {fmtDate(item.dueDate)}</small></p>
-				<Link className="pub-btn is-ghost is-quiet" to={base('/payments')}>To‘lovlar</Link>
-			</div>)}
-		</section>}
+		<div className="bf-two">
+			<section className="bf-panel">
+				<header className="bf-panel-head"><h2>Oxirgi so‘rovlar</h2><Link className="bf-link" to={base('/requests')}>Hammasi <ArrowRight size={11} /></Link></header>
+				<div className="bf-table-wrap">
+					<table className="bf-data-table is-flush">
+						<thead><tr><th>So‘rov</th><th>Jarayon</th><th>Holat</th><th>Kitoblar</th><th>Sana</th></tr></thead>
+						<tbody>{requests.slice(0, 6).map(item => {
+							const status = requestState(item, state)
+							return <tr key={item.id}>
+								<td><Link className="bf-id" to={base('/requests')}>{item.number}</Link></td>
+								<td><RequestTrack steps={trackSteps(item, state, status)} /></td>
+								<td><StatusPill status={status} /></td>
+								<td className="bf-cell-books" title={summarize(state, item.lines, 10)}>{summarize(state, item.lines, 1)}</td>
+								<td className="bf-nowrap">{fmtDate(item.createdAt)}</td>
+							</tr>
+						})}</tbody>
+					</table>
+					{requests.length === 0 && <div className="bf-empty">Hali so‘rov yuborilmagan.</div>}
+				</div>
+			</section>
 
-		<section className="pub-card">
-			<header className="pub-card-head">
-				<div><span className="pub-card-kicker">OXIRGI SO‘ROVLAR</span><h2 className="pub-card-title">So‘rovlar holati</h2><p className="pub-card-sub">Ombor mudiri qabul qilgan va yuborgan kitoblar.</p></div>
-				<Link className="pub-card-link" to={base('/requests')}>Hammasi <ArrowRight size={13} /></Link>
-			</header>
-			<div className="bf-list">
-				{requests.slice(0, 5).map(item => {
-					const status = requestState(item, state)
-					return <div className="bf-item" key={item.id}>
-						<div className="bf-item-main"><strong>{item.number}</strong><small>{summarize(state, item.lines)} · {fmtDate(item.createdAt)}</small></div>
-						<div className="bf-item-side"><Pill tone={REQUEST_TONE[status]}>{REQUEST_STATE_LABEL[status]}</Pill></div>
-					</div>
-				})}
-				{requests.length === 0 && <div className="pub-empty">Hali so‘rov yuborilmagan.</div>}
-			</div>
-		</section>
+			<section className="bf-panel" aria-label="Diqqat talab qiladi">
+				<header className="bf-panel-head"><h2>Diqqat talab qiladi</h2>{!nothing && <span className="bf-count">{overdue.length + toReceive.length + dueSoon.length}</span>}</header>
+				<div className="bf-todo">
+					{overdue.map(item => <div key={item.id} className="bf-todo-item is-danger">
+						<i><AlertTriangle size={13} /></i>
+						<p><strong>{item.number}</strong> to‘lov muddati o‘tgan<small>{formatSum(shipmentTotal(item))} so‘m · {dueLabel(item, now)}</small></p>
+						<Link className="bf-btn is-ghost is-quiet" to={base('/payments')}>To‘lovlar</Link>
+					</div>)}
+					{toReceive.map(item => <div key={item.id} className="bf-todo-item is-warn">
+						<i><PackageCheck size={13} /></i>
+						<p><strong>{item.number}</strong> yuborildi: sanab qabul qiling<small>{summarize(state, item.lines, 2)}</small></p>
+						<button type="button" className="bf-btn is-dark is-quiet" onClick={() => report(actions.receiveShipment(item.id), `${item.number} qabul qilindi.`)}>Qabul qildim</button>
+					</div>)}
+					{dueSoon.map(item => <div key={item.id} className="bf-todo-item is-warn">
+						<i><Timer size={13} /></i>
+						<p><strong>{item.number}</strong> to‘lov muddati yaqin<small>{formatSum(shipmentTotal(item))} so‘m · {dueLabel(item, now)}</small></p>
+						<Link className="bf-btn is-ghost is-quiet" to={base('/payments')}>To‘lovlar</Link>
+					</div>)}
+					{nothing && <div className="bf-empty is-ok"><CheckCircle2 size={18} />Hammasi joyida: kutilayotgan ish yo‘q.</div>}
+				</div>
+			</section>
+		</div>
 	</div>
 }

@@ -29,11 +29,11 @@ export function Modal({ kicker, title, onClose, wide, children }: { kicker: stri
 		return () => window.removeEventListener('keydown', onKey)
 	}, [onClose])
 
-	return <div className="pub-modal-layer" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-		<section className={`pub-modal${wide ? ' bf-modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-			<header className="pub-modal-head">
-				<div><span className="pub-card-kicker">{kicker}</span><h2 className="pub-modal-title">{title}</h2></div>
-				<button type="button" className="pub-icon-btn" onClick={onClose} aria-label="Yopish"><X size={16} /></button>
+	return <div className="bf-modal-layer" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+		<section className={`bf-modal${wide ? ' bf-modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+			<header className="bf-modal-head">
+				<div><span className="bf-card-kicker">{kicker}</span><h2 className="bf-modal-title">{title}</h2></div>
+				<button type="button" className="bf-icon-btn" onClick={onClose} aria-label="Yopish"><X size={16} /></button>
 			</header>
 			{children}
 		</section>
@@ -62,7 +62,7 @@ export function LinesEditor({ state, values, onChange, hint, maxFor }: {
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-	return <div className="pub-empty">{children}</div>
+	return <div className="bf-empty">{children}</div>
 }
 
 export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
@@ -73,10 +73,10 @@ export function PageHead({ title, sub, children }: { title: string; sub?: string
 }
 
 export function Kpi({ label, value, unit, icon, foot, hero, danger }: { label: string; value: ReactNode; unit?: string; icon: ReactNode; foot?: ReactNode; hero?: boolean; danger?: boolean }) {
-	return <article className={`pub-kpi bf-kpi${hero ? ' is-hero' : ''}${danger ? ' is-danger' : ''}`}>
-		<div className="pub-kpi-top"><span>{label}</span><span className="pub-kpi-icon">{icon}</span></div>
-		<strong className="pub-kpi-value">{value}{unit && <small>{unit}</small>}</strong>
-		{foot && <footer className="pub-kpi-foot">{foot}</footer>}
+	return <article className={`bf-kpi bf-kpi${hero ? ' is-hero' : ''}${danger ? ' is-danger' : ''}`}>
+		<div className="bf-kpi-top"><span>{label}</span><span className="bf-kpi-icon">{icon}</span></div>
+		<strong className="bf-kpi-value">{value}{unit && <small>{unit}</small>}</strong>
+		{foot && <footer className="bf-kpi-foot">{foot}</footer>}
 	</article>
 }
 
