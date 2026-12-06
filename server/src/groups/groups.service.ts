@@ -112,23 +112,27 @@ export class GroupsService {
         'Sig‘im guruhdagi o‘quvchilar sonidan kam bo‘lishi mumkin emas.',
       );
     }
-    await this.dataSource.query(
-      `UPDATE groups
-       SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
-           room_id = $7, monthly_fee = $8, teacher_user_id = $9
-       WHERE id = $1`,
-      [
-        id,
-        dto.name?.trim() ?? current.name,
-        dto.subject?.trim() ?? current.subject,
-        dto.level ?? current.level,
-        capacity,
-        dto.isActive ?? current.isActive,
-        dto.roomId === undefined ? current.roomId : dto.roomId,
-        dto.monthlyFee ?? current.monthlyFee,
-        dto.teacherId === undefined ? current.teacherId : dto.teacherId,
-      ],
-    );
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `UPDATE groups
+         SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
+             room_id = $7, monthly_fee = $8, teacher_user_id = $9
+         WHERE id = $1`,
+        [
+          id,
+          dto.name?.trim() ?? current.name,
+          dto.subject?.trim() ?? current.subject,
+          dto.level ?? current.level,
+          capacity,
+          dto.isActive ?? current.isActive,
+          dto.roomId === undefined ? current.roomId : dto.roomId,
+          dto.monthlyFee ?? current.monthlyFee,
+          dto.teacherId === undefined ? current.teacherId : dto.teacherId,
+        ],
+      );
+      // O'qituvchi yoki nom o'zgarsa, o'qituvchi jurnali ham moslanadi (mavjud a'zolar qo'shiladi).
+      await this.syncJournalMembers(manager, id);
+    });
     return this.findOne(id);
   }
 
@@ -165,6 +169,7 @@ export class GroupsService {
           [groupId, studentId],
         ),
       );
+      await this.syncJournalMembers(manager, groupId, studentId);
       if (inserted[0]) await this.notifyTeacher(manager, groupId, studentId);
       await manager.query(
         `UPDATE student_intakes SET status = 'grouped' WHERE id = $1`,
@@ -172,6 +177,54 @@ export class GroupsService {
       );
     });
     return this.findOne(groupId);
+  }
+
+  /**
+   * Menejer guruhini o'qituvchi jurnalidagi guruh bilan moslaydi (yo'q bo'lsa yaratadi,
+   * o'qituvchi/nom o'zgargan bo'lsa yangilaydi). O'qituvchi yo'q bo'lsa jurnal guruhi o'quvchilari yashiriladi.
+   */
+  private async syncJournalGroup(manager: EntityManager, groupId: number): Promise<number | null> {
+    const [group] = await manager.query(
+      `SELECT name, teacher_user_id AS "teacherUserId" FROM groups WHERE id = $1`,
+      [groupId],
+    );
+    const [existing] = await manager.query(`SELECT id FROM school_groups WHERE admin_group_id = $1`, [groupId]);
+    if (!group?.teacherUserId) {
+      if (existing) await manager.query(`UPDATE school_students SET is_active = false WHERE group_id = $1`, [existing.id]);
+      return null;
+    }
+    await manager.query(`INSERT INTO teachers (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`, [group.teacherUserId]);
+    const [teacher] = await manager.query(`SELECT id FROM teachers WHERE user_id = $1`, [group.teacherUserId]);
+    if (existing) {
+      await manager.query(`UPDATE school_groups SET name = $2, teacher_id = $3 WHERE id = $1`, [existing.id, group.name, teacher.id]);
+      return existing.id;
+    }
+    const [created] = await manager.query(
+      `INSERT INTO school_groups (name, teacher_id, filial_id, schedule, admin_group_id)
+       VALUES ($1, $2, (SELECT id FROM filials ORDER BY id LIMIT 1), '[]'::jsonb, $3) RETURNING id`,
+      [group.name, teacher.id, groupId],
+    );
+    return created.id;
+  }
+
+  /** Guruh a'zolarini o'qituvchi jurnaliga qo'shadi (yoki qayta faollashtiradi). */
+  private async syncJournalMembers(manager: EntityManager, groupId: number, onlyStudentId?: string) {
+    const schoolGroupId = await this.syncJournalGroup(manager, groupId);
+    if (!schoolGroupId) return;
+    await manager.query(
+      `INSERT INTO school_students (group_id, full_name, grade, admission_level, intake_id)
+       SELECT $2, i.full_name, COALESCE(i.grade, ''),
+              COALESCE((SELECT left(r.subject || ': ' || r.reached_level || '-daraja', 120)
+                        FROM jsonb_to_recordset(i.test_results) AS r(subject text, reached_level int)
+                        WHERE r.subject = g.subject LIMIT 1), ''),
+              i.id
+       FROM group_members m
+       JOIN student_intakes i ON i.id = m.student_id
+       JOIN groups g ON g.id = m.group_id
+       WHERE m.group_id = $1 AND ($3::uuid IS NULL OR m.student_id = $3::uuid)
+       ON CONFLICT (group_id, intake_id) WHERE intake_id IS NOT NULL DO UPDATE SET is_active = true`,
+      [groupId, schoolGroupId, onlyStudentId ?? null],
+    );
   }
 
   /** O'quvchi guruhga qo'shilganda guruh o'qituvchisiga ma'lumot, test natijasi va zaif mavzular boradi. */
@@ -207,6 +260,11 @@ export class GroupsService {
         [groupId, studentId],
       );
       if (!returnedRows(deleted)[0]) throw new NotFoundException('O‘quvchi guruhda yo‘q.');
+      await manager.query(
+        `UPDATE school_students SET is_active = false
+         WHERE intake_id = $2 AND group_id IN (SELECT id FROM school_groups WHERE admin_group_id = $1)`,
+        [groupId, studentId],
+      );
 
       // Boshqa guruhi qolmasa, holati natijaga qarab qaytariladi.
       await manager.query(

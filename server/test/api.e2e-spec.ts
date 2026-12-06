@@ -52,6 +52,7 @@ async function cleanup() {
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
   await db.query(`DELETE FROM exam_questions WHERE subject = 'E2E Fan'`);
+  await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
@@ -232,8 +233,28 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(notice.rows[0].body).toContain('Zaif mavzular: E2E Mavzu (38/40)');
     await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id });
     expect((await db.query(`SELECT 1 FROM user_notifications WHERE user_id = $1`, [teacher])).rowCount, 'no duplicate notice').toBe(1);
+    // o'qituvchi jurnali: guruh va o'quvchi avtomatik paydo bo'ladi
+    const journal = await db.query(
+      `SELECT g.id, g.name, t.user_id AS "teacherUserId",
+              (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active AND s.intake_id = $2) AS active
+       FROM school_groups g JOIN teachers t ON t.id = g.teacher_id WHERE g.admin_group_id = $1`,
+      [group.data.id, id],
+    );
+    expect(journal.rows[0]).toMatchObject({ name: 'E2E Guruh T', teacherUserId: teacher, active: 1 });
+    const student2 = await db.query(`SELECT admission_level FROM school_students WHERE intake_id = $1`, [id]);
+    expect(student2.rows[0].admission_level).toBe('E2E Fan: 4-daraja');
+    const renamed = await call('PATCH', `/groups/${group.data.id}`, 'manager', { name: 'E2E Guruh T2' });
+    expect(renamed.status).toBe(200);
+    expect((await db.query(`SELECT name FROM school_groups WHERE admin_group_id = $1`, [group.data.id])).rows[0].name).toBe('E2E Guruh T2');
+    const stillIn = await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id]);
+    expect(stillIn.rows[0].n).toBe(1);
+    expect((await call('DELETE', `/groups/${group.data.id}/members/${id}`, 'manager')).status).toBe(200);
+    expect((await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id])).rows[0].n).toBe(0);
+    expect((await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id })).status).toBe(201);
+    expect((await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id])).rows[0].n, 're-add reactivates').toBe(1);
     const noTeacher = await call('PATCH', `/groups/${group.data.id}`, 'manager', { teacherId: null });
     expect(noTeacher.data.teacherId).toBeNull();
+    expect((await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id])).rows[0].n, 'hidden without teacher').toBe(0);
   });
 
   it('searches, filters and paginates lists on the server', async () => {
