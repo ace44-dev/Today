@@ -23,7 +23,6 @@ function publicUser(user: User) {
     position: user.position,
     branchName: user.branchName,
     subject: user.subject,
-    tabletNo: user.tabletNo,
     lastLoginAt: user.lastLoginAt,
     lockedUntil: user.lockedUntil && user.lockedUntil.getTime() > Date.now() ? user.lockedUntil : null,
     passwordChangedAt: user.passwordChangedAt,
@@ -35,7 +34,6 @@ type ProfileInput = {
   position?: string;
   branchName?: string;
   subject?: string;
-  tabletNo?: number | null;
 };
 
 /** Rolga xos maydonlar: faqat o'z roliga tegishli bo'lsa qabul qilinadi, boshqa rolga o'tganda tozalanadi. */
@@ -47,7 +45,6 @@ function applyProfile(user: User, input: ProfileInput, roleChanged: boolean) {
   if (roleChanged) {
     if (user.role !== 'branch') user.branchName = null;
     if (user.role !== 'teacher') user.subject = null;
-    if (user.role !== 'tablet') user.tabletNo = null;
   }
   if (input.position !== undefined) user.position = text(input.position);
   if (input.branchName !== undefined) {
@@ -58,19 +55,13 @@ function applyProfile(user: User, input: ProfileInput, roleChanged: boolean) {
     if (user.role !== 'teacher' && text(input.subject)) reject('Fan');
     user.subject = text(input.subject);
   }
-  if (input.tabletNo !== undefined) {
-    if (user.role !== 'tablet' && input.tabletNo !== null) reject('Planshet raqami');
-    user.tabletNo = input.tabletNo;
-  }
 }
 
 function conflictMessage(error: unknown): string | null {
   if (!(error instanceof QueryFailedError)) return null;
-  const driver = (error as QueryFailedError & { driverError?: { code?: string; constraint?: string } }).driverError;
+  const driver = (error as QueryFailedError & { driverError?: { code?: string } }).driverError;
   if (driver?.code !== '23505') return null;
-  return driver.constraint === 'UQ_users_tablet_no'
-    ? 'Bu planshet raqami boshqa akkauntga biriktirilgan.'
-    : 'Bu email bilan foydalanuvchi mavjud.';
+  return 'Bu email bilan foydalanuvchi mavjud.';
 }
 
 @Injectable()

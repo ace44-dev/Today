@@ -107,7 +107,6 @@ export class AuthService {
         position: user.position,
         branchName: user.branchName,
         subject: user.subject,
-        tabletNo: user.tabletNo,
       },
     };
   }

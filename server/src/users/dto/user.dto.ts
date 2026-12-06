@@ -1,15 +1,12 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   Matches,
-  Max,
   MaxLength,
-  Min,
   MinLength,
 } from 'class-validator';
 import { STAFF_ROLES, type StaffRole } from '../../auth/roles.js';
@@ -59,14 +56,6 @@ export class CreateUserDto {
   @IsString()
   @MaxLength(100)
   subject?: string;
-
-  /** Planshet raqami 1–5 (faqat `tablet` roli uchun); null — olib tashlash. */
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(5)
-  tabletNo?: number | null;
 }
 
 export class UpdateUserDto {
@@ -108,14 +97,6 @@ export class UpdateUserDto {
   @IsString()
   @MaxLength(100)
   subject?: string;
-
-  /** Planshet raqami 1–5 (faqat `tablet` roli uchun); null — olib tashlash. */
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(5)
-  tabletNo?: number | null;
 
   /** true — ketma-ket xato urinishlar tufayli qo'yilgan qulfni olib tashlaydi. */
   @IsOptional()

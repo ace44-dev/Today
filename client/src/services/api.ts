@@ -303,7 +303,6 @@ export interface StaffUser {
   position: string | null;
   branchName: string | null;
   subject: string | null;
-  tabletNo: number | null;
   lastLoginAt: string | null;
   /** Ketma-ket xato urinishlar tufayli bloklangan bo'lsa, qulf tugash vaqti. */
   lockedUntil: string | null;
@@ -335,7 +334,7 @@ export const removeGroupMember = (groupId: number, studentId: string) =>
 export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
 export const getStaffUsersPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<StaffUser>>(`/users${buildQuery(params)}`);
-export type StaffProfileInput = { position?: string; branchName?: string; subject?: string; tabletNo?: number | null };
+export type StaffProfileInput = { position?: string; branchName?: string; subject?: string };
 
 export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password: string; role: StaffUser["role"] } & StaffProfileInput) =>
   adminApi<StaffUser>("/users", { method: "POST", body: JSON.stringify(input) });

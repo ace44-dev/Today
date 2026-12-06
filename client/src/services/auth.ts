@@ -23,8 +23,6 @@ export interface AdminUser {
   branchName?: string | null;
   position?: string | null;
   subject?: string | null;
-  /** Planshet akkaunti uchun: planshet raqami (1–5). */
-  tabletNo?: number | null;
 }
 
 interface LoginResponse {

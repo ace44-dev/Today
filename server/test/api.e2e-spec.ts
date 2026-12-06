@@ -502,18 +502,14 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(branch.data).toMatchObject({ branchName: 'E2E Filial A', position: 'Sotuvchi', lastLoginAt: null });
     expect(branch.data.passwordChangedAt).not.toBeNull();
     expect(branch.data).not.toHaveProperty('passwordHash');
-    const tablet = await make({ email: 'e2e-prof4@test.local', role: 'tablet', tabletNo: 5 });
-    expect(tablet.status).toBe(201);
-    expect((await make({ email: 'e2e-prof5@test.local', role: 'tablet', tabletNo: 5 })).status, 'tablet number is unique').toBe(409);
-    expect((await make({ email: 'e2e-prof6@test.local', role: 'tablet', tabletNo: 9 })).status).toBe(400);
-    const moved = await call('PATCH', `/users/${tablet.data.id}`, 'admin', { role: 'manager' });
-    expect(moved.data).toMatchObject({ role: 'manager', tabletNo: null });
+    const tablet = await make({ email: 'e2e-prof4@test.local', role: 'tablet' });
+    expect(tablet.status, 'one shared tablet account').toBe(201);
 
     const login = (password: string) =>
       call('POST', '/auth/login', undefined, { email: 'e2e-prof3@test.local', password });
     const ok = await login('ProfilPass123');
     expect(ok.status).toBe(200);
-    expect(ok.data.user).toMatchObject({ role: 'branch', branchName: 'E2E Filial A', tabletNo: null });
+    expect(ok.data.user).toMatchObject({ role: 'branch', branchName: 'E2E Filial A' });
     await db.query(`UPDATE users SET failed_logins = 4 WHERE id = $1`, [branch.data.id]);
     expect((await login('xato-parol')).status).toBe(401);
     const locked = await login('ProfilPass123');

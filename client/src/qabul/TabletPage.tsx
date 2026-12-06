@@ -6,30 +6,43 @@ import ExamTestRunner from './ExamTestRunner'
 import PsychTest from './PsychTest'
 import SkillTestRunner from './SkillTestRunner'
 import { TABLET_COUNT, type SkillResult } from './flowTypes'
-import { pingTablet, releaseTablet, saveOutcome, savePsych, setTabletPhase } from './qabulStore'
-import { getAdminUser } from '../services/auth'
-import { useQabul } from './useQabul'
+import { isTabletOnline, pingTablet, releaseTablet, saveOutcome, savePsych, setTabletPhase } from './qabulStore'
+import { useNow, useQabul } from './useQabul'
 import './exam-test.css'
 
 const PING_MS = 5000
 const TABLET_NO_KEY = 'today_tablet_no'
 
-/** `/tablet` — planshet raqamini tanlash. */
+/**
+ * `/tablet` — bitta umumiy akkaunt bilan kirgandan keyin 5 ta planshetdan birini tanlash.
+ * Boshqa qurilma ishlatayotgan (signal berib turgan) planshet "band" va tanlanmaydi;
+ * shu qurilma oxirgi ishlatgan planshet bo'lsa, to'g'ridan-to'g'ri ochiladi.
+ */
 export function TabletPicker() {
 	const [search] = useSearchParams()
-	// Akkauntga planshet raqami biriktirilgan bo'lsa, o'sha ochiladi.
-	const assigned = getAdminUser()?.tabletNo
-	const saved = !search.has('change') && assigned ? assigned : Number(window.localStorage.getItem(TABLET_NO_KEY))
-	if (!search.has('change') && Number.isInteger(saved) && saved >= 1 && saved <= TABLET_COUNT) return <Navigate to={`/tablet/${saved}`} replace />
+	const state = useQabul()
+	const now = useNow()
+	const saved = Number(window.localStorage.getItem(TABLET_NO_KEY))
+	const savedTablet = state.tablets.find(tablet => tablet.id === saved)
+	// Oxirgi ishlatilgan planshet hozir bo'sh bo'lsa, tanlash oynasi o'tkazib yuboriladi.
+	if (!search.has('change') && savedTablet && !isTabletOnline(savedTablet, now)) return <Navigate to={`/tablet/${saved}`} replace />
 	return (
 		<main className="exam-run-shell">
 			<div className="exam-run-orbit" aria-hidden="true" />
 			<section className="exam-run-ready-card">
 				<span className="exam-run-setup-icon"><TabletIcon size={28} /></span>
-				<h1>Planshet raqami</h1>
-				<p>Bu qurilma qaysi planshet bo‘ladi?</p>
+				<h1>Planshetni tanlang</h1>
+				<p>Bo‘sh planshetlardan birini tanlang. Band planshetni boshqa qurilma ishlatmoqda.</p>
 				<div className="exam-run-ready-actions">
-					{Array.from({ length: TABLET_COUNT }, (_, index) => <Link key={index} to={`/tablet/${index + 1}`}><button type="button">{index + 1}</button></Link>)}
+					{state.tablets.map(tablet => {
+						const busy = isTabletOnline(tablet, now) && tablet.id !== saved
+						const label = tablet.assignment ? `${tablet.assignment.studentName} testda` : busy ? 'band' : 'bo‘sh'
+						return (
+							<Link key={tablet.id} to={busy ? '#' : `/tablet/${tablet.id}`} onClick={event => busy && event.preventDefault()} aria-disabled={busy}>
+								<button type="button" disabled={busy} title={label}>{tablet.id}<small style={{ display: 'block', fontSize: 11 }}>{label}</small></button>
+							</Link>
+						)
+					})}
 				</div>
 			</section>
 		</main>
@@ -76,6 +89,7 @@ export default function TabletPage() {
 					<span className="exam-run-kicker">PLANSHET {tabletId}</span>
 					<h1>Kutilmoqda</h1>
 					<p>Examiner testni boshlaganda bu yerda o‘zi ochiladi.</p>
+					<div className="exam-run-ready-actions"><Link to="/tablet?change=1"><button type="button">Planshetni almashtirish</button></Link></div>
 				</section>
 			</main>
 		)

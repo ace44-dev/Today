@@ -28,7 +28,7 @@ const roleLabel = (role: StaffUser["role"]) => ROLE_OPTIONS.find((r) => r.value 
 
 /** Rolga xos qisqa tavsif: filial, fan, planshet raqami, lavozim. */
 const profileLine = (user: StaffUser) =>
-  [user.position, user.branchName && `Filial: ${user.branchName}`, user.subject && `Fan: ${user.subject}`, user.tabletNo && `Planshet ${user.tabletNo}`].filter(Boolean).join(" · ");
+  [user.position, user.branchName && `Filial: ${user.branchName}`, user.subject && `Fan: ${user.subject}`].filter(Boolean).join(" · ");
 
 const dateTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -188,12 +188,11 @@ function Dialog({ title, onClose, onSubmit, children }: { title: string; onClose
   );
 }
 
-type Profile = { position: string; branchName: string; subject: string; tabletNo: string };
+type Profile = { position: string; branchName: string; subject: string };
 const emptyProfile = (user?: StaffUser): Profile => ({
   position: user?.position ?? "",
   branchName: user?.branchName ?? "",
   subject: user?.subject ?? "",
-  tabletNo: user?.tabletNo ? String(user.tabletNo) : "",
 });
 
 /** Faqat tanlangan rolga tegishli maydonlar ko'rsatiladi. */
@@ -215,14 +214,6 @@ function ProfileFields({ role, value, onChange }: { role: StaffUser["role"]; val
           <input maxLength={100} value={value.subject} onChange={(e) => set({ subject: e.target.value })} className={`mt-1.5 ${inputClass}`} />
         </label>
       )}
-      {role === "tablet" && (
-        <label className="block text-sm font-semibold text-gray-700">Planshet raqami
-          <select value={value.tabletNo} onChange={(e) => set({ tabletNo: e.target.value })} className={`mt-1.5 ${inputClass}`}>
-            <option value="">Kirishda tanlanadi</option>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}-planshet</option>)}
-          </select>
-        </label>
-      )}
     </>
   );
 }
@@ -231,7 +222,6 @@ const profilePayload = (role: StaffUser["role"], value: Profile) => ({
   position: value.position.trim(),
   ...(role === "branch" ? { branchName: value.branchName.trim() } : {}),
   ...(role === "teacher" ? { subject: value.subject.trim() } : {}),
-  ...(role === "tablet" ? { tabletNo: value.tabletNo ? Number(value.tabletNo) : null } : {}),
 });
 
 function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {

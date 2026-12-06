@@ -63,10 +63,6 @@ export class User {
   @Column({ type: 'varchar', length: 100, nullable: true })
   subject: string | null;
 
-  /** Planshet akkaunti (`tablet`) qaysi planshet (1–5) ekani. */
-  @Column({ name: 'tablet_no', type: 'smallint', nullable: true })
-  tabletNo: number | null;
-
   @Column({ name: 'last_login_at', type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 
