@@ -18,6 +18,12 @@ function baseHostname(hostname: string): string {
   return host.replace(MODULE_PREFIX, '');
 }
 
+/** Mahalliy ishlab chiqish manzili (localhost, IP, nip.io) — faqat demo ma'lumot uchun ishlatiladi. */
+export function isLocalDevHost(hostname = window.location.hostname): boolean {
+  const host = hostname.trim().toLowerCase().replace(/\.$/, '');
+  return host === 'localhost' || host.endsWith('.localhost') || isIpv4(host) || host.endsWith('.nip.io');
+}
+
 /** Shared login always lives on the base host; module hosts only host their panel. */
 export function sharedLoginHostname(hostname: string): string | null {
   const base = baseHostname(hostname);

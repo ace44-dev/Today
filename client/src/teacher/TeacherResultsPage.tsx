@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { AlertTriangle, FileText, Plus, Upload, X } from 'lucide-react';
+import { AlertTriangle, FileText, Plus, Trophy, Upload } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
-import { getTeacherDashboard, type TeacherGroup } from '../services/teacherApi';
+import { getTeacherDashboard, getTeacherGroup, type TeacherGroup } from '../services/teacherApi';
 import { addResult, markWarningsRead, readFileAsResult, RESULT_TYPES, typeById, type ResultFile, type ResultTypeId } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
-import './teacher-results.css';
+import TpModal from './TpModal';
+import './tp.css';
 
+const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const today = () => new Date().toISOString().slice(0, 10);
 const emptyForm = { studentName: '', groupName: '', typeId: 'cefr' as ResultTypeId, score: '', organization: '', certificateNo: '', examDate: today(), note: '' };
+const dateLabel = (iso: string) => { const date = new Date(`${iso}T12:00:00`); return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`; };
 
 export default function TeacherResultsPage() {
   const user = getAdminUser();
   const teacherId = user?.id ?? 0;
   const { results, warnings } = useResults();
   const [groups, setGroups] = useState<TeacherGroup[]>([]);
+  const [students, setStudents] = useState<string[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<ResultFile | null>(null);
   const [fileKey, setFileKey] = useState(0);
@@ -21,25 +25,23 @@ export default function TeacherResultsPage() {
   const [notice, setNotice] = useState('');
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    getTeacherDashboard().then((data) => setGroups(data.groups)).catch(() => setGroups([]));
-  }, []);
+  useEffect(() => { getTeacherDashboard().then((data) => setGroups(data.groups)).catch(() => setGroups([])); }, []);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    const group = groups.find((item) => item.name === form.groupName);
+    if (!group) { setStudents([]); return undefined; }
+    let alive = true;
+    getTeacherGroup(group.id).then((data) => { if (alive) setStudents(data.students.map((student) => student.fullName)); }).catch(() => { if (alive) setStudents([]); });
+    return () => { alive = false; };
+  }, [form.groupName, groups]);
 
   const myResults = useMemo(() => results.filter((result) => result.teacherId === teacherId), [results, teacherId]);
   const myWarnings = useMemo(() => warnings.filter((warning) => warning.teacherId === teacherId), [warnings, teacherId]);
   const unread = myWarnings.filter((warning) => !warning.read);
+  const totalKpi = myResults.reduce((sum, result) => sum + (result.flag ? 0 : result.kpi), 0);
   const kpiPreview = typeById(form.typeId).kpi;
 
-  function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
+  function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) { setForm((current) => ({ ...current, [key]: value })); }
 
   async function pickFile(selected: File | undefined) {
     setError('');
@@ -56,80 +58,89 @@ export default function TeacherResultsPage() {
     if (!result.ok) { setError(result.error); return; }
     setNotice(`Natija saqlandi. +${kpiPreview} KPI berildi.`);
     setForm({ ...emptyForm, examDate: today() });
-    setFile(null);
-    setFileKey((key) => key + 1);
-    setOpen(false);
+    setFile(null); setFileKey((key) => key + 1); setOpen(false);
   }
 
   function openModal() { setError(''); setNotice(''); setOpen(true); }
 
-  return <div className="teacher-workspace-page results-page">
-    <header className="teacher-page-heading">
+  return <div className="tp-page tp-narrow">
+    <header className="tp-head tp-head-row">
       <div>
-        <span className="teacher-page-eyebrow">O‘qituvchi ish joyi</span>
         <h1>Natijalar</h1>
-        <p>O‘quvchilar olgan natijalarni fayli va to‘liq ma’lumoti bilan yuklang. Har bir natija uchun KPI beriladi.</p>
+        <p>{myResults.length ? `${myResults.length} ta natija · jami ${totalKpi} KPI` : 'O‘quvchilar natijalarini yuklang, har biri uchun KPI beriladi'}</p>
       </div>
-      <button type="button" className="results-primary" onClick={openModal}><Plus size={17} /> Natija kiritish</button>
+      <button type="button" className="tp-btn is-primary" onClick={openModal}><Plus size={16} /> Natija kiritish</button>
     </header>
 
-    {notice && <p className="results-notice" role="status">{notice}</p>}
+    {notice && <p className="tp-notice" role="status">{notice}</p>}
 
-    {myWarnings.length > 0 && <section className="results-warnings" aria-label="Ogohlantirishlar">
-      <h2><AlertTriangle size={18} /> Ogohlantirishlar {unread.length > 0 && <span className="results-badge">{unread.length} yangi</span>}</h2>
-      <ul>{myWarnings.map((warning) => <li key={warning.id} className={warning.read ? '' : 'is-new'}>
-        <p>{warning.message}</p><small>{new Date(warning.createdAt).toLocaleString('uz-UZ')}</small>
-      </li>)}</ul>
-      {unread.length > 0 && <button type="button" className="results-secondary" onClick={() => markWarningsRead(teacherId)}>O‘qildi deb belgilash</button>}
+    {myWarnings.length > 0 && <section className={`tp-warn ${unread.length ? 'is-new' : ''}`} aria-label="Ogohlantirishlar">
+      <div className="tp-warn-head">
+        <h2><AlertTriangle size={16} /> Ogohlantirishlar {unread.length > 0 && <span className="tp-count-badge">{unread.length} yangi</span>}</h2>
+        {unread.length > 0 && <button type="button" className="tp-btn" onClick={() => markWarningsRead(teacherId)}>O‘qildi</button>}
+      </div>
+      <ul>{myWarnings.map((warning) => <li key={warning.id} className={warning.read ? '' : 'is-new'}><p>{warning.message}</p><small>{new Date(warning.createdAt).toLocaleString('uz-UZ')}</small></li>)}</ul>
     </section>}
 
-    {open && <div className="results-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-    <form className="results-form results-modal" role="dialog" aria-modal="true" aria-labelledby="results-modal-title" onSubmit={submit}>
-      <div className="results-modal-head"><h2 id="results-modal-title">Yangi natija kiritish</h2><button type="button" className="results-close" aria-label="Yopish" onClick={() => setOpen(false)}><X size={18} /></button></div>
-      {error && <p className="results-alert" role="alert">{error}</p>}
-      <div className="results-grid">
-        <label>O‘quvchi (ism-familiya)<input value={form.studentName} onChange={(e) => update('studentName', e.target.value)} required /></label>
-        <label>Guruh
-          <select value={form.groupName} onChange={(e) => update('groupName', e.target.value)}>
-            <option value="">— tanlanmagan —</option>
-            {groups.map((group) => <option key={group.id} value={group.name}>{group.name}</option>)}
-          </select>
-        </label>
-        <label>Natija turi
-          <select value={form.typeId} onChange={(e) => update('typeId', e.target.value as ResultTypeId)}>
-            {RESULT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label} (+{type.kpi} KPI)</option>)}
-          </select>
-        </label>
-        <label>Ball / daraja<input value={form.score} onChange={(e) => update('score', e.target.value)} placeholder="masalan: B2 yoki 6.5" required /></label>
-        <label>Bergan tashkilot<input value={form.organization} onChange={(e) => update('organization', e.target.value)} placeholder="masalan: British Council" /></label>
-        <label>Sertifikat raqami<input value={form.certificateNo} onChange={(e) => update('certificateNo', e.target.value)} /></label>
-        <label>Natija olingan sana<input type="date" max={today()} value={form.examDate} onChange={(e) => update('examDate', e.target.value)} required /></label>
-        <label className="results-file">Fayl (rasm yoki PDF, 1,5 MB gacha)
-          <input key={fileKey} type="file" accept="image/*,application/pdf" onChange={(e) => void pickFile(e.target.files?.[0])} />
-        </label>
-      </div>
-      <label>Izoh<textarea rows={2} value={form.note} onChange={(e) => update('note', e.target.value)} /></label>
-      <p className="results-hint">Kiritilgan ma’lumot tekshiriladi. Noto‘g‘ri bo‘lsa, KPI bekor qilinadi va sizga ogohlantirish yuboriladi.</p>
-      <button type="submit" className="results-primary"><Upload size={17} /> Saqlash (+{kpiPreview} KPI)</button>
-    </form>
+    {myResults.length === 0 ? <div className="tp-card"><div className="tp-empty">
+      <Trophy size={24} /><b>Hali natija yuklanmagan</b><span>Sertifikat yoki olimpiada natijasini fayli bilan kiriting, KPI avtomatik hisoblanadi.</span>
+      <button type="button" className="tp-btn is-primary" onClick={openModal}><Plus size={16} /> Birinchi natijani kiritish</button>
+    </div></div> : <div className="tp-card tp-reslist" role="table" aria-label="Yuklangan natijalar">
+      <div className="tp-reshead" role="row"><span>O‘quvchi</span><span>Natija</span><span>Sana</span><span>KPI</span><span /></div>
+      {myResults.map((result) => <div key={result.id} role="row" className={`tp-res ${result.flag ? 'is-flagged' : ''}`}>
+        <div className="tp-res-student"><strong>{result.studentName}</strong><small>{result.groupName || 'Guruh ko‘rsatilmagan'}</small></div>
+        <div className="tp-res-type"><strong>{typeById(result.typeId).label}</strong><small>{result.score}{result.organization ? ` · ${result.organization}` : ''}{result.certificateNo ? ` · №${result.certificateNo}` : ''}</small></div>
+        <div className="tp-res-date">{dateLabel(result.examDate)}</div>
+        <div className="tp-res-kpi">{result.flag ? <span className="tp-chip is-missing">Bekor qilindi</span> : <span className="tp-chip is-live">+{result.kpi} KPI</span>}</div>
+        <div className="tp-res-file">{result.file && <a className="tp-btn" href={result.file.dataUrl} download={result.file.name}><FileText size={15} /> Fayl</a>}</div>
+        {result.flag && <p className="tp-res-reason"><AlertTriangle size={14} /> Noto‘g‘ri deb topildi: {result.flag.reason}</p>}
+      </div>)}
     </div>}
 
-    <section className="results-list">
-      <h2>Yuklangan natijalar ({myResults.length})</h2>
-      {myResults.length === 0 ? <p className="results-empty">Hali natija yuklanmagan.</p> : <ul>
-        {myResults.map((result) => <li key={result.id} className={result.flag ? 'is-flagged' : ''}>
-          <div>
-            <strong>{result.studentName}</strong>
-            <span>{typeById(result.typeId).label} · {result.score}{result.groupName ? ` · ${result.groupName}` : ''}</span>
-            <small>{result.examDate}{result.organization ? ` · ${result.organization}` : ''}{result.certificateNo ? ` · №${result.certificateNo}` : ''}</small>
-            {result.flag && <em>Noto‘g‘ri deb topildi: {result.flag.reason}</em>}
-          </div>
-          <div className="results-side">
-            <b className={result.flag ? 'is-revoked' : ''}>{result.flag ? '0' : `+${result.kpi}`} KPI</b>
-            {result.file && <a href={result.file.dataUrl} download={result.file.name}><FileText size={15} /> Fayl</a>}
-          </div>
-        </li>)}
-      </ul>}
-    </section>
+    {open && <TpModal title="Yangi natija" onClose={() => setOpen(false)} wide>
+      <form className="tp-form" onSubmit={submit}>
+        {error && <p className="tp-alert" role="alert">{error}</p>}
+        <div className="tp-form-grid">
+          <label className="tp-field">Guruh
+            <select value={form.groupName} onChange={(event) => { update('groupName', event.target.value); update('studentName', ''); }}>
+              <option value="">Tanlanmagan</option>
+              {groups.map((group) => <option key={group.id} value={group.name}>{group.name}</option>)}
+            </select>
+          </label>
+          <label className="tp-field">O‘quvchi (ism-familiya)
+            <input value={form.studentName} onChange={(event) => update('studentName', event.target.value)} list="tp-result-students" required autoComplete="off" placeholder={students.length ? 'Ro‘yxatdan tanlang yoki yozing' : ''} />
+            <datalist id="tp-result-students">{students.map((name) => <option key={name} value={name} />)}</datalist>
+          </label>
+          <label className="tp-field">Natija turi
+            <select value={form.typeId} onChange={(event) => update('typeId', event.target.value as ResultTypeId)}>
+              {RESULT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label} (+{type.kpi} KPI)</option>)}
+            </select>
+          </label>
+          <label className="tp-field">Ball yoki daraja
+            <input value={form.score} onChange={(event) => update('score', event.target.value)} placeholder="masalan: B2 yoki 6.5" required />
+          </label>
+          <label className="tp-field">Bergan tashkilot
+            <input value={form.organization} onChange={(event) => update('organization', event.target.value)} placeholder="masalan: British Council" />
+          </label>
+          <label className="tp-field">Sertifikat raqami
+            <input value={form.certificateNo} onChange={(event) => update('certificateNo', event.target.value)} />
+          </label>
+          <label className="tp-field">Natija olingan sana
+            <input type="date" max={today()} value={form.examDate} onChange={(event) => update('examDate', event.target.value)} required />
+          </label>
+          <label className="tp-field">Fayl (rasm yoki PDF, 1,5 MB gacha)
+            <input key={fileKey} type="file" className="tp-file" accept="image/*,application/pdf" onChange={(event) => void pickFile(event.target.files?.[0])} />
+          </label>
+        </div>
+        <label className="tp-field">Izoh
+          <textarea rows={2} value={form.note} onChange={(event) => update('note', event.target.value)} />
+        </label>
+        <p className="tp-hint">Kiritilgan ma’lumot tekshiriladi. Noto‘g‘ri bo‘lsa, KPI bekor qilinadi va sizga ogohlantirish yuboriladi.</p>
+        <footer className="tp-modal-foot">
+          <button type="button" className="tp-btn" onClick={() => setOpen(false)}>Bekor qilish</button>
+          <button type="submit" className="tp-btn is-primary"><Upload size={16} /> Saqlash (+{kpiPreview} KPI)</button>
+        </footer>
+      </form>
+    </TpModal>}
   </div>;
 }

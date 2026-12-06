@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarDays, ClipboardCheck, GraduationCap, Users } from 'lucide-react';
+import { TriangleAlert, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getTeacherDashboard, type TeacherDashboardData } from '../services/teacherApi';
+import { getTeacherDashboard, type TeacherDashboardData, type TeacherGroup } from '../services/teacherApi';
 import { teacherRoute } from './teacherRoutes';
-import './teacher-pages.css';
+import { nextLessonText } from './nextLesson';
+import './tp.css';
 
-const dayLabels = ['Du', 'Se', 'Cho', 'Pay', 'Ju', 'Sha', 'Ya'];
+const LOW_GRADE = 3;
+
+const gradeOf = (group: TeacherGroup) => (group.averageGrade != null && Number.isFinite(Number(group.averageGrade)) ? Number(group.averageGrade) : null);
 
 export default function TeacherGroupsPage() {
   const [data, setData] = useState<TeacherDashboardData | null>(null);
@@ -17,59 +20,47 @@ export default function TeacherGroupsPage() {
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Guruhlarni yuklab bo‘lmadi.'));
   }, []);
 
-  const stats = useMemo(() => {
-    if (!data) return null;
-    return {
-      groups: data.groups.length,
-      students: data.groups.reduce((sum, group) => sum + group.studentCount, 0),
-      weeklyLessons: data.groups.reduce((sum, group) => sum + group.schedule.length, 0),
-    };
-  }, [data]);
+  const totalStudents = useMemo(() => data?.groups.reduce((sum, group) => sum + group.studentCount, 0) ?? 0, [data]);
 
-  return <div className="teacher-workspace-page teacher-groups-studio">
-    <header className="teacher-page-heading">
-      <div>
-        <span className="teacher-page-eyebrow">O‘qituvchi ish joyi</span>
-        <h1>Guruhlarim</h1>
-        <p>Sizga biriktirilgan sinflar, o‘quvchilar va dars jadvali — hammasi bir joyda.</p>
-      </div>
-      {stats ? <div className="teacher-heading-stats">
-        <span><b>{stats.groups}</b> guruh</span>
-        <span><b>{stats.students}</b> o‘quvchi</span>
-        <span><b>{stats.weeklyLessons}</b> dars / hafta</span>
-      </div> : null}
+  return <div className="tp-page">
+    <header className="tp-head">
+      <h1>Guruhlarim</h1>
+      <p>{data ? `${data.groups.length} guruh · ${totalStudents} o‘quvchi` : 'Sizga biriktirilgan guruhlar'}</p>
     </header>
 
-    <div className="teacher-quick-actions">
-      <Link to={teacherRoute('/teacher/schedule')}><CalendarDays size={16} />Dars jadvali</Link>
-      <Link to={teacherRoute('/teacher/journal')}><ClipboardCheck size={16} />Jurnal</Link>
-      <Link to={teacherRoute('/teacher/students')}><GraduationCap size={16} />O‘quvchilar</Link>
-    </div>
-
-    {error && <p className="teacher-alert" role="alert">{error}</p>}
-    {!data ? <div className="teacher-loading">Guruhlar yuklanmoqda…</div> : data.groups.length ? <section className="teacher-page-groups">{data.groups.map((group) => <Link className="teacher-page-group-card" to={teacherRoute(`/teacher/groups/${group.id}`)} key={group.id}>
-      <div className="teacher-page-group-top">
-        <span className="teacher-page-group-icon"><Users size={18} /></span>
-        {group.averageGrade != null && Number.isFinite(Number(group.averageGrade))
-          ? <span className="teacher-page-score">{Number(group.averageGrade).toFixed(1)}<small>o‘rtacha</small></span>
-          : <span className="teacher-group-open">Ochish <ArrowRight size={14} /></span>}
+    {error && <p className="tp-alert" role="alert">{error}</p>}
+    {!data ? <div className="tp-card"><div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /></div></div>
+      : data.groups.length ? <div className="tp-group-grid">
+        {data.groups.map((group) => {
+          const avg = gradeOf(group);
+          const low = avg != null && avg < LOW_GRADE;
+          const next = nextLessonText(group.schedule);
+          return <article className="tp-card tp-gcard" key={group.id}>
+            <div className="tp-gcard-top">
+              <div className="tp-group-name">
+                <Link to={teacherRoute(`/teacher/groups/${group.id}`)}><strong>{group.name}</strong></Link>
+                <small>{[group.subject, group.roomName].filter(Boolean).join(' · ') || 'Fan va xona kiritilmagan'}</small>
+              </div>
+              <div className={`tp-gcard-grade ${low ? 'is-low' : ''}`}>
+                <b>{avg != null ? avg.toFixed(1) : '—'}</b>
+                <span>{low ? <><TriangleAlert size={11} /> Diqqat</> : 'o‘rtacha baho'}</span>
+              </div>
+            </div>
+            <dl className="tp-gcard-facts">
+              <div><dt>O‘quvchilar</dt><dd>{group.studentCount} ta</dd></div>
+              <div><dt>Keyingi dars</dt><dd className={next?.soon ? 'tp-soon' : ''}>{next ? next.label : 'Jadval yo‘q'}</dd></div>
+              <div><dt>Dars / hafta</dt><dd>{group.schedule.length} ta</dd></div>
+            </dl>
+            <div className="tp-group-actions">
+              <Link className="tp-btn is-primary" to={teacherRoute(`/teacher/groups/${group.id}`)}>Jurnalni ochish</Link>
+            </div>
+          </article>;
+        })}
       </div>
-      <span className="teacher-page-eyebrow">Guruh</span>
-      <h2>{group.name}</h2>
-      <div className="teacher-page-group-stats">
-        <span><GraduationCap size={15} />{group.studentCount} o‘quvchi</span>
-        <span><CalendarDays size={14} />{group.schedule.length} dars / hafta</span>
-      </div>
-      <div className="teacher-page-mini-schedule">
-        {group.schedule.length
-          ? group.schedule.map((slot, index) => <span key={`${slot.day_of_week}-${index}`} className={`teacher-day-chip shade-${index % 4}`}><b>{dayLabels[slot.day_of_week - 1]}</b>{slot.start_time.slice(0, 5)}</span>)
-          : <small>Haftalik jadval kiritilmagan</small>}
-      </div>
-      <footer>Jurnal va o‘quvchilar <ArrowRight size={15} /></footer>
-    </Link>)}</section> : <EmptyState title="Sizga guruh biriktirilmagan" description="Administrator guruhni biriktirgach, o‘quvchilar, jadval va jurnal shu sahifada ko‘rinadi." />}
+      : <EmptyState title="Sizga guruh biriktirilmagan" description="Menejer guruhni biriktirgach, o‘quvchilar, jadval va jurnal shu sahifada ko‘rinadi." />}
   </div>;
 }
 
 export function EmptyState({ title, description }: { title: string; description: string }) {
-  return <div className="teacher-page-empty"><span><Users size={21} /></span><div><strong>{title}</strong><p>{description}</p></div></div>;
+  return <div className="tp-card"><div className="tp-empty"><Users size={22} /><b>{title}</b><span>{description}</span></div></div>;
 }

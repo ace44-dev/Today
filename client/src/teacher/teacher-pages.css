@@ -2,7 +2,7 @@
 .teacher-page-eyebrow { display:block; color:#7f8d7e; font-size:9px; font-weight:800; letter-spacing:.14em; }
 .teacher-page-heading h1 { margin:7px 0 4px; color:#1a3023; font:700 clamp(28px,3vw,38px)/1.08 'Manrope',sans-serif; letter-spacing:-.045em; }
 .teacher-page-heading p { margin:0; color:#748176; font-size:13px; }
-.teacher-page-count,.teacher-page-heading-icon { display:inline-flex; align-items:center; gap:8px; flex:none; padding:10px 13px; border:1px solid #e0e7de; border-radius:11px; color:#52715a; background:#fff; font-size:11px; font-weight:700; }
+.teacher-page-count, .teacher-page-heading-icon { display:inline-flex; align-items:center; gap:8px; flex:none; padding:10px 13px; border:1px solid #e0e7de; border-radius:11px; color:#52715a; background:#fff; font-size:11px; font-weight:700; }
 .teacher-page-heading-icon { display:grid; place-items:center; width:42px; height:42px; padding:0; border-radius:13px; color:#276444; background:#edf4e9; }
 .teacher-page-groups { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .teacher-page-group-card { display:grid; gap:11px; min-width:0; padding:19px; border:1px solid #e3e9e1; border-radius:16px; color:inherit; background:#fff; text-decoration:none; transition:transform .18s,border-color .18s,box-shadow .18s; }
@@ -17,15 +17,15 @@
 .teacher-page-empty { display:flex; align-items:center; gap:13px; padding:18px; border:1px dashed #dce5d9; border-radius:13px; background:#fbfcf9; }.teacher-page-empty > span { display:grid; place-items:center; flex:none; width:41px; height:41px; border-radius:12px; color:#33714c; background:#eaf2e6; }.teacher-page-empty strong { color:#344839; font-size:12px; }.teacher-page-empty p { margin:4px 0 0; color:#7e8b7f; font-size:11px; line-height:1.45; }.teacher-page-empty i { display:none; }
 .teacher-picker-list { overflow:hidden; border:1px solid #e3e9e1; border-radius:15px; background:white; }.teacher-picker-row { display:grid; grid-template-columns:40px minmax(0,1fr) 100px 34px; align-items:center; gap:13px; padding:13px 16px; border-bottom:1px solid #edf0eb; color:inherit; text-decoration:none; }.teacher-picker-row:last-child { border-bottom:0; }.teacher-picker-row:hover { background:#fafcf9; }.teacher-picker-index { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; color:#246241; background:#e9f1e5; font:700 11px 'Manrope',sans-serif; }.teacher-picker-index.shade-1 { color:#48675b; background:#e9f0ed; }.teacher-picker-index.shade-2 { color:#886a31; background:#f5f0e2; }.teacher-picker-index.shade-3 { color:#526c84; background:#edf1f6; }.teacher-picker-info { display:grid; gap:4px; min-width:0; }.teacher-picker-info strong { overflow:hidden; color:#293d30; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }.teacher-picker-info small { display:flex; align-items:center; gap:7px; color:#849085; font-size:10px; }.teacher-picker-info small i { width:3px; height:3px; border-radius:50%; background:#a4afa3; }.teacher-picker-meta { color:#899289; text-align:right; font-size:9px; }.teacher-picker-meta b { margin-left:5px; color:#325d3e; font-size:13px; }.teacher-picker-arrow { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; color:#42654a; background:#f1f5ee; }.teacher-picker-footnote { display:flex; align-items:center; gap:7px; margin-top:13px; color:#839084; font-size:10px; }
 .teacher-schedule-summary { display:flex; align-items:center; gap:14px; padding:10px 13px; border:1px solid #e2e8df; border-radius:11px; background:white; color:#748074; font-size:10px; }.teacher-schedule-summary b { color:#285d3d; font:700 15px 'Manrope',sans-serif; }.teacher-schedule-summary i { width:1px; height:24px; background:#e4e9e2; }
-.teacher-full-schedule,.teacher-planned-lessons { padding:19px; border:1px solid #e2e8df; border-radius:17px; background:#fff; box-shadow:0 7px 24px #2e49340a; }.teacher-full-schedule-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:15px; border-bottom:1px solid #edf0eb; }.teacher-full-schedule-toolbar > div:first-child { display:grid; gap:4px; }.teacher-full-schedule-toolbar strong { color:#314637; font:700 14px 'Manrope',sans-serif; }.teacher-schedule-controls { display:flex; gap:5px; }.teacher-schedule-controls button { display:grid; place-items:center; min-width:34px; height:33px; padding:0 9px; border:1px solid #e2e8df; border-radius:9px; color:#49614d; background:white; cursor:pointer; font:600 10px 'Manrope',sans-serif; }.teacher-schedule-controls button:hover { border-color:#b9cdb7; background:#f5f8f2; }
+.teacher-full-schedule, .teacher-planned-lessons { padding:19px; border:1px solid #e2e8df; border-radius:17px; background:#fff; box-shadow:0 7px 24px #2e49340a; }.teacher-full-schedule-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:15px; border-bottom:1px solid #edf0eb; }.teacher-full-schedule-toolbar > div:first-child { display:grid; gap:4px; }.teacher-full-schedule-toolbar strong { color:#314637; font:700 14px 'Manrope',sans-serif; }.teacher-schedule-controls { display:flex; gap:5px; }.teacher-schedule-controls button { display:grid; place-items:center; min-width:34px; height:33px; padding:0 9px; border:1px solid #e2e8df; border-radius:9px; color:#49614d; background:white; cursor:pointer; font:600 10px 'Manrope',sans-serif; }.teacher-schedule-controls button:hover { border-color:#b9cdb7; background:#f5f8f2; }
 .teacher-schedule-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; padding:13px 0 15px; border-bottom:1px solid #edf0eb; }.teacher-schedule-week button { display:grid; justify-items:center; gap:5px; min-width:0; padding:9px 4px; border:1px solid transparent; border-radius:10px; color:#69776b; background:#f6f8f4; cursor:pointer; }.teacher-schedule-week button:hover { border-color:#dce7d8; }.teacher-schedule-week button.active { color:#f4f7ef; background:#1b5238; }.teacher-schedule-week button > span { font-size:9px; }.teacher-schedule-week button > b { display:grid; place-items:center; width:29px; height:29px; border-radius:50%; font:700 12px 'Manrope',sans-serif; }.teacher-schedule-week button.active > b { color:#1a4931; background:#d6e9b7; }.teacher-schedule-week button > small { color:#8a958a; font-size:8px; }.teacher-schedule-week button.active > small { color:#c4d5c4; }
 .teacher-selected-day-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; padding:17px 2px 10px; }.teacher-selected-day-heading h2 { margin:4px 0 0; color:#263b2d; font:700 17px 'Manrope',sans-serif; text-transform:capitalize; }.teacher-selected-day-heading > span { color:#858f84; font-size:10px; }
 .teacher-schedule-agenda { display:grid; }.teacher-schedule-lesson { display:grid; grid-template-columns:105px 4px minmax(0,1fr) auto; align-items:center; gap:13px; padding:12px 8px; border-top:1px solid #eef1ed; color:inherit; text-decoration:none; }.teacher-schedule-lesson:hover { background:#fafcf9; }.teacher-agenda-time { display:flex; align-items:center; gap:7px; color:#778478; font-size:10px; }.teacher-agenda-time b { color:#2e6845; font:700 12px 'Manrope',sans-serif; }.teacher-agenda-time i { width:15px; height:1px; background:#b6c2b5; }.teacher-agenda-color { width:4px; height:32px; border-radius:9px; background:#588d5f; }.teacher-agenda-main { display:grid; gap:3px; }.teacher-agenda-main strong { color:#324638; font-size:12px; }.teacher-agenda-main small { color:#879187; font-size:10px; }.teacher-agenda-action { display:flex; align-items:center; gap:6px; color:#55705a; font-size:9px; font-weight:700; }
 .teacher-schedule-empty { display:grid; justify-items:center; gap:7px; padding:31px 12px 26px; border-top:1px solid #eef1ed; color:#879287; }.teacher-schedule-empty svg { color:#809681; }.teacher-schedule-empty strong { color:#4c5f50; font-size:12px; }.teacher-schedule-empty span { font-size:10px; }
 .teacher-planned-lessons { margin-top:15px; }.teacher-planned-lessons .teacher-section-title { margin-bottom:11px; }.teacher-planned-lessons .teacher-section-title h2 { margin:6px 0 3px; font-size:18px; }.teacher-planned-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }.teacher-planned-row { display:grid; grid-template-columns:50px minmax(0,1fr) 27px; align-items:center; gap:10px; padding:11px 4px; border-top:1px solid #edf0eb; color:inherit; text-decoration:none; }.teacher-planned-row:hover { background:#fafcf9; }.teacher-planned-date { color:#4e7054; font:700 11px 'Manrope',sans-serif; text-transform:capitalize; }.teacher-planned-topic { display:grid; gap:3px; min-width:0; }.teacher-planned-topic strong { overflow:hidden; color:#34483a; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }.teacher-planned-topic small { color:#899389; font-size:9px; }.teacher-planned-arrow { display:grid; place-items:center; width:26px; height:26px; border-radius:8px; color:#57715a; background:#f1f5ef; }.teacher-planned-empty { display:flex; align-items:center; gap:8px; padding:15px; border:1px dashed #e0e7de; border-radius:10px; color:#7d897e; font-size:11px; }
-.teacher-insights-grid { display:grid; grid-template-columns:minmax(220px,.7fr) minmax(0,1.5fr); gap:13px; }.teacher-insight-feature { display:flex; flex-direction:column; justify-content:center; min-height:206px; padding:22px; border-radius:15px; color:#ecf4e9; background:#1b5037; }.teacher-insight-feature > span,.teacher-insight-list header > div > span { color:#aac1ac; font-size:9px; font-weight:800; letter-spacing:.12em; }.teacher-insight-feature > strong { margin:13px 0 5px; color:#f7f8ee; font:700 41px 'Manrope',sans-serif; }.teacher-insight-feature > strong i { padding-left:4px; color:#bfd0bb; font:500 14px 'Manrope',sans-serif; font-style:normal; }.teacher-insight-feature p { margin:0; color:#c1d0c3; font-size:10px; }.teacher-insight-meter { overflow:hidden; height:5px; margin-top:20px; border-radius:9px; background:#ffffff24; }.teacher-insight-meter i { display:block; height:100%; border-radius:9px; background:#d2e8ac; }.teacher-insight-list { padding:16px; border:1px solid #e2e8df; border-radius:15px; background:white; }.teacher-insight-list header { display:flex; justify-content:space-between; gap:10px; margin-bottom:9px; }.teacher-insight-list header > div { display:grid; gap:4px; }.teacher-insight-list header > div > span { color:#829080; }.teacher-insight-list header > div > strong { color:#314536; font:700 13px 'Manrope',sans-serif; }.teacher-insight-list header > a { display:flex; align-items:center; gap:5px; color:#426849; text-decoration:none; font-size:9px; }.teacher-insight-list header > a svg { transform:rotate(180deg); }.teacher-insight-student { display:grid; grid-template-columns:25px minmax(120px,1fr) minmax(60px,.8fr) 28px; align-items:center; gap:9px; min-height:37px; border-top:1px solid #eff2ee; }.teacher-insight-student > span { color:#9aa398; font-size:9px; }.teacher-insight-student > strong { overflow:hidden; color:#506052; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }.teacher-insight-student > i { overflow:hidden; height:5px; border-radius:9px; background:#eef1ec; }.teacher-insight-student > i b { display:block; height:100%; border-radius:9px; background:#5c9567; }.teacher-insight-student > em { color:#315e3e; text-align:right; font:700 11px 'Manrope',sans-serif; font-style:normal; }.teacher-insight-list > p { color:#859085; font-size:11px; }
+.teacher-insights-grid { display:grid; grid-template-columns:minmax(220px,.7fr) minmax(0,1.5fr); gap:13px; }.teacher-insight-feature { display:flex; flex-direction:column; justify-content:center; min-height:206px; padding:22px; border-radius:15px; color:#ecf4e9; background:#1b5037; }.teacher-insight-feature > span, .teacher-insight-list header > div > span { color:#aac1ac; font-size:9px; font-weight:800; letter-spacing:.12em; }.teacher-insight-feature > strong { margin:13px 0 5px; color:#f7f8ee; font:700 41px 'Manrope',sans-serif; }.teacher-insight-feature > strong i { padding-left:4px; color:#bfd0bb; font:500 14px 'Manrope',sans-serif; font-style:normal; }.teacher-insight-feature p { margin:0; color:#c1d0c3; font-size:10px; }.teacher-insight-meter { overflow:hidden; height:5px; margin-top:20px; border-radius:9px; background:#ffffff24; }.teacher-insight-meter i { display:block; height:100%; border-radius:9px; background:#d2e8ac; }.teacher-insight-list { padding:16px; border:1px solid #e2e8df; border-radius:15px; background:white; }.teacher-insight-list header { display:flex; justify-content:space-between; gap:10px; margin-bottom:9px; }.teacher-insight-list header > div { display:grid; gap:4px; }.teacher-insight-list header > div > span { color:#829080; }.teacher-insight-list header > div > strong { color:#314536; font:700 13px 'Manrope',sans-serif; }.teacher-insight-list header > a { display:flex; align-items:center; gap:5px; color:#426849; text-decoration:none; font-size:9px; }.teacher-insight-list header > a svg { transform:rotate(180deg); }.teacher-insight-student { display:grid; grid-template-columns:25px minmax(120px,1fr) minmax(60px,.8fr) 28px; align-items:center; gap:9px; min-height:37px; border-top:1px solid #eff2ee; }.teacher-insight-student > span { color:#9aa398; font-size:9px; }.teacher-insight-student > strong { overflow:hidden; color:#506052; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }.teacher-insight-student > i { overflow:hidden; height:5px; border-radius:9px; background:#eef1ec; }.teacher-insight-student > i b { display:block; height:100%; border-radius:9px; background:#5c9567; }.teacher-insight-student > em { color:#315e3e; text-align:right; font:700 11px 'Manrope',sans-serif; font-style:normal; }.teacher-insight-list > p { color:#859085; font-size:11px; }
 @media(max-width:1050px) { .teacher-page-groups { grid-template-columns:repeat(2,minmax(0,1fr)); }.teacher-insights-grid { grid-template-columns:1fr; } }
-@media(max-width:700px) { .teacher-page-heading { align-items:flex-start; }.teacher-page-heading p { max-width:440px; font-size:11px; line-height:1.5; }.teacher-page-groups { grid-template-columns:1fr; }.teacher-page-empty { align-items:flex-start; }.teacher-page-empty i { display:none; }.teacher-picker-row { grid-template-columns:35px minmax(0,1fr) 28px; gap:9px; padding:12px; }.teacher-picker-meta { display:none; }.teacher-picker-info small { overflow:hidden; white-space:nowrap; }.teacher-schedule-summary { gap:8px; padding:8px; font-size:8px; }.teacher-schedule-summary b { font-size:12px; }.teacher-full-schedule,.teacher-planned-lessons { padding:13px; }.teacher-schedule-week { overflow-x:auto; grid-template-columns:repeat(7,72px); }.teacher-schedule-week button > span { font-size:8px; }.teacher-schedule-lesson { grid-template-columns:84px 4px minmax(0,1fr); gap:9px; }.teacher-agenda-action { display:none; }.teacher-planned-list { grid-template-columns:1fr; }.teacher-insights-grid { grid-template-columns:1fr; }.teacher-insight-feature { min-height:170px; }.teacher-insight-student { grid-template-columns:22px minmax(90px,1fr) minmax(45px,.7fr) 25px; gap:6px; } }
+@media(max-width:700px) { .teacher-page-heading { align-items:flex-start; }.teacher-page-heading p { max-width:440px; font-size:11px; line-height:1.5; }.teacher-page-groups { grid-template-columns:1fr; }.teacher-page-empty { align-items:flex-start; }.teacher-page-empty i { display:none; }.teacher-picker-row { grid-template-columns:35px minmax(0,1fr) 28px; gap:9px; padding:12px; }.teacher-picker-meta { display:none; }.teacher-picker-info small { overflow:hidden; white-space:nowrap; }.teacher-schedule-summary { gap:8px; padding:8px; font-size:8px; }.teacher-schedule-summary b { font-size:12px; }.teacher-full-schedule, .teacher-planned-lessons { padding:13px; }.teacher-schedule-week { overflow-x:auto; grid-template-columns:repeat(7,72px); }.teacher-schedule-week button > span { font-size:8px; }.teacher-schedule-lesson { grid-template-columns:84px 4px minmax(0,1fr); gap:9px; }.teacher-agenda-action { display:none; }.teacher-planned-list { grid-template-columns:1fr; }.teacher-insights-grid { grid-template-columns:1fr; }.teacher-insight-feature { min-height:170px; }.teacher-insight-student { grid-template-columns:22px minmax(90px,1fr) minmax(45px,.7fr) 25px; gap:6px; } }
 
 /* Teacher workspace refresh: quieter hierarchy, larger touch targets, no KPI decoration. */
 .teacher-page-heading { margin-bottom:28px; }
@@ -59,7 +59,7 @@
 .teacher-tabs button { min-height:41px; padding:0 15px; border-radius:10px; color:#68766b; font-size:12px; font-weight:700; }
 .teacher-tabs button.active { color:#155a38; background:#edf5ea; box-shadow:inset 0 0 0 1px #dcebd9; }
 .teacher-tabs button i { color:#39714d; background:#dcebd9; }
-.teacher-journal-card,.teacher-plan-card { border-color:#e4e9e2; border-radius:18px; box-shadow:0 3px 14px #1a2c1c05; }
+.teacher-journal-card, .teacher-plan-card { border-color:#e4e9e2; border-radius:18px; box-shadow:0 3px 14px #1a2c1c05; }
 @media(max-width:700px) {
   .teacher-page-heading h1 { font-size:30px; }
   .teacher-page-heading p { font-size:12px; }
@@ -80,7 +80,7 @@
 .teacher-page-today:hover { border-color:#b9d2bd; background:#f7faf6; }
 .teacher-schedule-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(270px,320px); align-items:start; gap:16px; }
 .teacher-schedule-main { min-width:0; }
-.teacher-full-schedule,.teacher-rail-card { overflow:hidden; padding:18px; border:1px solid #e5e9e3; border-radius:15px; background:#fff; box-shadow:0 4px 18px #17271907; }
+.teacher-full-schedule, .teacher-rail-card { overflow:hidden; padding:18px; border:1px solid #e5e9e3; border-radius:15px; background:#fff; box-shadow:0 4px 18px #17271907; }
 .teacher-full-schedule-toolbar { padding-bottom:14px; }
 .teacher-full-schedule-toolbar strong { font-size:15px; letter-spacing:-.025em; }
 .teacher-schedule-controls { align-items:center; gap:6px; }
@@ -92,7 +92,7 @@
 .teacher-schedule-week button > b { width:31px; height:31px; font-size:13px; }
 .teacher-schedule-week button > small { font-size:9px; }
 .teacher-schedule-week button.active { border-color:#165b3b; color:#fff; background:#165b3b; box-shadow:0 5px 13px #165b3b1f; }
-.teacher-schedule-week button.active > span,.teacher-schedule-week button.active > small { color:#d7e7d8; }
+.teacher-schedule-week button.active > span, .teacher-schedule-week button.active > small { color:#d7e7d8; }
 .teacher-schedule-week button.active > b { color:#19452f; background:#d9e9b5; }
 .teacher-selected-day-heading { align-items:center; padding:14px 2px 9px; }
 .teacher-selected-day-heading h2 { font-size:16px; }
@@ -130,137 +130,7 @@
 @media(max-width:800px) { .teacher-schedule-layout { grid-template-columns:1fr; }.teacher-schedule-rail { grid-template-columns:repeat(2,minmax(0,1fr)); }.teacher-rail-card { min-width:0; } }
 @media(max-width:560px) { .teacher-schedule-page .teacher-page-heading { align-items:flex-start; }.teacher-page-today { flex:none; min-height:38px; padding:0 10px; font-size:10px; }.teacher-schedule-week { grid-template-columns:repeat(7,minmax(39px,1fr)); gap:3px; }.teacher-schedule-week button { min-height:70px; padding:7px 1px; }.teacher-schedule-week button > span { font-size:8px; }.teacher-schedule-week button > b { width:27px; height:27px; font-size:11px; }.teacher-schedule-week button > small { font-size:7px; }.teacher-full-schedule-toolbar { align-items:flex-start; flex-wrap:wrap; }.teacher-schedule-rail { grid-template-columns:1fr; }.teacher-schedule-lesson { grid-template-columns:82px 4px minmax(0,1fr); gap:9px; }.teacher-agenda-action { display:none; } }
 
-/* Refined application frame and light cool workspace surfaces from the supplied reference. */
-body:has(.teacher-app-shell) { background:#e8ebf0; }
-.teacher-app-shell { min-height:calc(100vh - 18px); margin:9px; overflow:hidden; border:1px solid #e1e5ec; border-radius:18px; background:#f7f8fb; box-shadow:0 14px 45px #202a3510; }
-.teacher-sidebar { flex-basis:238px; width:238px; padding:19px 13px 13px; border-right-color:#e2e5ec; background:#f0f1f6; }
-.teacher-sidebar-brand { margin:0 2px; padding:3px 8px 19px; border-bottom-color:#e0e3eb; }
-.teacher-sidebar-mark { width:40px; height:40px; border-radius:12px; box-shadow:none; }
-.teacher-sidebar-section-label { padding-top:23px; color:#858c9b; font-size:9px; }
-.teacher-sidebar-link { min-height:42px; border-radius:10px; color:#656d7a; font-size:12px; }
-.teacher-sidebar-link:hover { color:#26352c; background:#ffffffa8; }
-.teacher-sidebar-link.active { border-color:#e4e7ee; color:#1d593a; background:#fff; box-shadow:0 2px 8px #25303c0a; }
-.teacher-sidebar-link.active:before { left:-14px; }
-.teacher-sidebar-school { border-color:#e0e4eb; background:#ffffffa6; }
-.teacher-sidebar-user { border-top-color:#e0e3eb; }
-.teacher-app-content { background:#f8f9fc; }
-.teacher-app-topbar { height:60px; border-bottom-color:#e6e8ee; background:#ffffffed; }
-.teacher-app-content .teacher-main { min-height:calc(100vh - 87px); padding-top:27px; }
-.teacher-app-footer { border-top-color:#e6e8ee; background:#f8f9fc; }
-.teacher-schedule-page .teacher-page-heading { margin-bottom:20px; }
-.teacher-schedule-layout { grid-template-columns:minmax(0,1fr) 296px; gap:15px; }
-.teacher-schedule-rail { gap:11px; padding:8px; border:1px solid #e7e8ef; border-radius:17px; background:#f0f0f6; }
-.teacher-full-schedule,.teacher-rail-card { border-color:#e5e8ee; box-shadow:0 2px 8px #202a3507; }
-.teacher-full-schedule { padding:16px; }
-.teacher-schedule-week button { min-height:78px; border-color:#eceef2; background:#f7f8fa; }
-.teacher-schedule-week button.active { border-color:#175c3c; background:#175c3c; }
-.teacher-rail-card { padding:14px; }
-.teacher-plan-rail { background:#fff; }
-.teacher-shortcuts { background:#f9f9fc; }
-.teacher-shortcuts-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:5px; }
-.teacher-shortcuts-grid > a { display:grid; justify-items:center; align-content:start; gap:7px; min-height:73px; padding:10px 3px 7px; border:1px solid #e8eaf0; border-radius:10px; color:#5b6470; background:#fff; text-decoration:none; transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease; }
-.teacher-shortcuts-grid > a:hover { transform:translateY(-2px); border-color:#bfd4c1; box-shadow:0 5px 12px #1f3e2910; }
-.teacher-shortcuts-grid > a > span { display:grid; place-items:center; width:31px; height:31px; border-radius:9px; color:#256745; background:#edf5eb; }
-.teacher-shortcuts-grid > a > b { font-size:9px; font-weight:750; text-align:center; }
-@media(max-width:800px) { .teacher-app-shell { min-height:100vh; margin:0; border:0; border-radius:0; box-shadow:none; }.teacher-schedule-rail { grid-template-columns:repeat(2,minmax(0,1fr)); }.teacher-app-content .teacher-main { min-height:calc(100vh - 102px); } }
-@media(max-width:560px) { .teacher-schedule-rail { grid-template-columns:1fr; padding:0; border:0; background:transparent; }.teacher-shortcuts-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }.teacher-app-content .teacher-main { padding-top:20px; } }
 
-/* Keep the teacher workspace inside the viewport; only the content column scrolls. */
-body:has(.teacher-app-shell) {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
-}
-
-#root:has(.teacher-app-shell) {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.teacher-app-shell {
-  height: calc(100dvh - 18px);
-  min-height: 0;
-  overflow: hidden;
-}
-
-.teacher-sidebar {
-  height: 100%;
-  max-height: 100%;
-  overflow: hidden;
-}
-
-.teacher-sidebar-spacer {
-  min-height: 0;
-}
-
-.teacher-app-content {
-  height: 100%;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.teacher-app-content .teacher-main {
-  min-height: 0;
-}
-
-.teacher-app-footer {
-  flex: 0 0 auto;
-}
-
-@media (max-width: 800px) {
-  .teacher-app-shell {
-    height: 100dvh;
-  }
-}
-
-@media (max-width: 700px) {
-  .teacher-sidebar {
-    height: 100dvh;
-    max-height: 100dvh;
-  }
-}
-
-/* White studio: Dribbble Edu.Link / SIMAN patterns — white canvas, pastel chips, quiet cards. */
-body:has(.teacher-app-shell),
-#root:has(.teacher-app-shell) {
-  background: #fff;
-}
-
-.teacher-app-shell {
-  min-height: 0;
-  height: 100dvh;
-  margin: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 0;
-  background: #fff;
-  box-shadow: none;
-}
-
-.teacher-sidebar,
-.teacher-app-content,
-.teacher-app-topbar,
-.teacher-app-footer {
-  background: #fff;
-}
-
-.teacher-sidebar {
-  flex-basis: 248px;
-  width: 248px;
-  border-right-color: #eceef2;
-}
-
-.teacher-sidebar-link.active {
-  border-color: #e4eee8;
-  color: #14553b;
-  background: #edf7f1;
-  box-shadow: none;
-}
-
-.teacher-sidebar-link.active::before { content: none; }
 
 .teacher-page-heading {
   align-items: flex-end;
@@ -403,8 +273,7 @@ body:has(.teacher-app-shell),
 
 .teacher-page-mini-schedule { gap: 6px; min-height: 30px; }
 
-.teacher-day-chip,
-.teacher-page-mini-schedule span {
+.teacher-day-chip, .teacher-page-mini-schedule span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -438,12 +307,7 @@ body:has(.teacher-app-shell),
   background: #fff;
 }
 
-.teacher-full-schedule,
-.teacher-rail-card,
-.teacher-journal-card,
-.teacher-plan-card,
-.teacher-picker-list,
-.teacher-group-heading {
+.teacher-full-schedule, .teacher-rail-card, .teacher-journal-card, .teacher-plan-card, .teacher-picker-list, .teacher-group-heading {
   border-color: #eceef2;
   background: #fff;
   box-shadow: none;
@@ -465,14 +329,11 @@ body:has(.teacher-app-shell),
 }
 
 @media (max-width: 900px) {
-  .teacher-page-groups,
-  .teacher-quick-actions { grid-template-columns: 1fr 1fr; }
+  .teacher-page-groups, .teacher-quick-actions { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 700px) {
   .teacher-page-heading { align-items: flex-start; flex-direction: column; }
-  .teacher-page-groups,
-  .teacher-quick-actions { grid-template-columns: 1fr; }
-  .teacher-app-shell { margin: 0; border-radius: 0; }
+  .teacher-page-groups, .teacher-quick-actions { grid-template-columns: 1fr; }
 }
 

@@ -1,0 +1,97 @@
+/* Kunlik dars jadvali — vaqt, fan, xona va holat ustunlari */
+.teacher-app-shell .teacher-app-content .teacher-daily .teacher-page-heading { align-items: center; margin: 0 0 14px; }
+.teacher-app-shell .teacher-app-content .teacher-daily .teacher-page-heading h1 { font-size: 22px; line-height: 1.2; }
+.teacher-app-shell .teacher-app-content .teacher-daily .teacher-page-eyebrow { margin: 0 0 2px; font-size: 12px; }
+.teacher-app-shell .teacher-app-content .teacher-daily .teacher-daily-date { height: 38px; }
+.teacher-app-shell .teacher-app-content .teacher-daily .teacher-daily-arrows button { width: 38px; height: 36px; }
+.teacher-app-shell .teacher-app-content .teacher-daily .teacher-daily-summary { margin-bottom: 14px; padding: 9px 16px; }
+.teacher-app-shell .teacher-app-content:has(.teacher-daily) .teacher-main { padding-top: 22px; }
+.teacher-app-shell .teacher-app-content .teacher-daily .teacher-daily-controls { display: flex; align-items: center; gap: 8px; }
+.teacher-daily-date { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid var(--ui-line); border-radius: 12px; color: var(--ui-muted); background: #fff; }
+.teacher-daily-date input { border: 0; outline: 0; color: var(--ui-ink); background: none; font: 700 14px Manrope, sans-serif; }
+.teacher-daily-arrows { display: inline-flex; overflow: hidden; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff; }
+.teacher-daily-arrows button { display: grid; place-items: center; width: 42px; height: 42px; border: 0; color: var(--ui-ink); background: none; cursor: pointer; }
+.teacher-daily-arrows button + button { border-left: 1px solid var(--ui-line); }
+.teacher-daily-arrows button:hover { background: var(--ui-soft); }
+
+.teacher-daily-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 0 0 20px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  color: var(--ui-text);
+  background: var(--ui-accent-soft);
+  font-size: 14px;
+}
+.teacher-daily-summary > strong { color: var(--ui-ink); font-size: 14px; font-weight: 800; letter-spacing: 0.02em; }
+.teacher-daily-summary > i { width: 1px; height: 18px; background: #c9ccee; }
+.teacher-daily-summary > span { display: inline-flex; align-items: center; gap: 7px; }
+.teacher-daily-summary em { width: 10px; height: 10px; border-radius: 3px; }
+.teacher-daily-summary em.done, .teacher-daily-row.done { --tone: #16a34a; --tone-soft: #e8f7ee; }
+.teacher-daily-summary em.ongoing, .teacher-daily-row.ongoing { --tone: #2563eb; --tone-soft: #e8f0fe; }
+.teacher-daily-summary em.upcoming, .teacher-daily-row.upcoming { --tone: #f59e0b; --tone-soft: #fff4de; }
+.teacher-daily-summary em.done { background: #16a34a; }
+.teacher-daily-summary em.ongoing { background: #2563eb; }
+.teacher-daily-summary em.upcoming { background: #f59e0b; }
+.teacher-daily-next { margin-left: auto; color: var(--ui-ink); font-weight: 700; }
+
+.teacher-daily-section { margin: 0 0 22px; }
+.teacher-daily-section > h2 { margin: 0 0 10px; color: var(--ui-muted); font: 700 14px Manrope, sans-serif; }
+
+.teacher-daily-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1.3fr) minmax(0, 1fr) 210px;
+  align-items: stretch;
+  overflow: hidden;
+  margin: 0 0 10px;
+  border: 1px solid #dfe1ea;
+  border-radius: 12px;
+  color: inherit;
+  background: #fff;
+  text-decoration: none;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.teacher-daily-row::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--tone); }
+.teacher-daily-row:hover { border-color: #c9cddb; box-shadow: 0 4px 14px rgb(21 21 46 / 6%); }
+.teacher-daily-row > div { display: grid; align-content: center; gap: 4px; min-width: 0; padding: 14px 18px; }
+.teacher-daily-row > div + div { border-left: 1px solid var(--ui-line); }
+.teacher-daily-time { padding-left: 24px !important; }
+.teacher-daily-time small { color: var(--ui-faint); font: 700 12px Manrope, sans-serif; letter-spacing: 0.08em; }
+.teacher-daily-time b { color: var(--ui-ink); font: 700 16px Manrope, sans-serif; white-space: nowrap; }
+.teacher-daily-subject strong { color: var(--ui-ink); font: 700 16px/1.3 Manrope, sans-serif; }
+.teacher-daily-subject small, .teacher-daily-place small { overflow: hidden; color: var(--ui-muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.teacher-daily-place strong { display: flex; align-items: center; gap: 8px; color: var(--ui-ink); font: 700 15px Manrope, sans-serif; }
+.teacher-daily-place strong svg { flex: none; color: var(--ui-accent); }
+.teacher-daily-place small { display: flex; align-items: center; gap: 6px; }
+.teacher-daily-status { grid-auto-flow: column; justify-content: space-between; align-items: center; }
+.teacher-daily-pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; color: var(--tone); background: var(--tone-soft); font: 700 13px Manrope, sans-serif; white-space: nowrap; }
+.teacher-daily-go { color: var(--ui-faint); transition: transform 0.15s, color 0.15s; }
+.teacher-daily-row:hover .teacher-daily-go { color: var(--ui-ink); transform: translateX(3px); }
+.teacher-daily-row.done .teacher-daily-subject strong,
+.teacher-daily-row.done .teacher-daily-time b { color: #5d6073; }
+
+.teacher-daily-break { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; color: var(--ui-muted); font-size: 13px; }
+.teacher-daily-break::before, .teacher-daily-break::after { content: ''; flex: 1; height: 1px; background: var(--ui-line); }
+.teacher-daily-break span { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border: 1px solid var(--ui-line); border-radius: 999px; background: #fff; }
+
+.teacher-daily-empty { display: grid; justify-items: center; gap: 8px; padding: 56px 20px; border: 1px dashed #d5d8e3; border-radius: 14px; color: var(--ui-muted); background: #fff; text-align: center; }
+.teacher-daily-empty svg { color: var(--ui-accent); }
+.teacher-daily-empty strong { color: var(--ui-ink); font-size: 17px; }
+
+@media (max-width: 1100px) {
+  .teacher-daily-row { grid-template-columns: 1fr 1fr; }
+  .teacher-daily-row > div + div { border-left: 0; }
+  .teacher-daily-row > div:nth-child(n + 3) { border-top: 1px solid var(--ui-line); }
+  .teacher-daily-row > div:nth-child(even) { border-left: 1px solid var(--ui-line); }
+}
+@media (max-width: 600px) {
+  .teacher-daily-row { grid-template-columns: 1fr; }
+  .teacher-daily-row > div { border-left: 0 !important; }
+  .teacher-daily-row > div + div { border-top: 1px solid var(--ui-line); }
+  .teacher-daily-next { margin-left: 0; }
+  .teacher-app-shell .teacher-app-content .teacher-daily .teacher-daily-controls { flex-wrap: wrap; }
+}

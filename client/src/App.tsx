@@ -30,6 +30,8 @@ import QuestionsPage from './admin/QuestionsPage';
 import PanelHome from './admin/PanelHome';
 import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
 import TeacherLayout from './teacher/TeacherLayout';
+import TeacherTodayPage from './teacher/TeacherTodayPage';
+import TeacherTasksPage from './teacher/TeacherTasksPage';
 import TeacherGroupPage from './teacher/TeacherGroupPage';
 import TeacherStudentPage from './teacher/TeacherStudentPage';
 import TeacherResultsPage from './teacher/TeacherResultsPage';
@@ -37,7 +39,6 @@ import TeacherKpiPage from './teacher/TeacherKpiPage';
 import ResultsReviewPage from './admin/ResultsReviewPage';
 import TeacherEventsPage from './teacher/TeacherEventsPage';
 import TeacherProfilePage from './teacher/TeacherProfilePage';
-import TeacherMessagesPage from './teacher/TeacherMessagesPage';
 import MessagesInboxPage from './admin/MessagesInboxPage';
 import LegalCasesPage from './admin/LegalCasesPage';
 import YuristProtectedRoute from './legal/YuristProtectedRoute';
@@ -305,19 +306,20 @@ export default function App() {
             <Route path="/login" element={<SharedLoginEntry />} />
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/" element={<TeacherLayout />}>
-                <Route index element={<Navigate to="groups" replace />} />
+                <Route index element={<Navigate to="today" replace />} />
+                <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
-                <Route path="tasks" element={<TasksPage />} />
+                <Route path="tasks" element={<TeacherTasksPage />} />
                 <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
-                <Route path="journal" element={<TeacherGroupPicker section="journal" />} />
-                <Route path="students" element={<TeacherGroupPicker section="students" />} />
+                <Route path="journal" element={<TeacherGroupPicker />} />
+                <Route path="students" element={<Navigate to="../groups" relative="path" replace />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
                 <Route path="profile" element={<TeacherProfilePage />} />
-                <Route path="messages" element={<TeacherMessagesPage />} />
+                <Route path="messages" element={<Navigate to="../groups" relative="path" replace />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -344,19 +346,20 @@ export default function App() {
             {tabletRoutes('')}
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/teacher" element={<TeacherLayout />}>
-                <Route index element={<Navigate to="groups" replace />} />
+                <Route index element={<Navigate to="today" replace />} />
+                <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
-                <Route path="tasks" element={<TasksPage />} />
+                <Route path="tasks" element={<TeacherTasksPage />} />
                 <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
-                <Route path="journal" element={<TeacherGroupPicker section="journal" />} />
-                <Route path="students" element={<TeacherGroupPicker section="students" />} />
+                <Route path="journal" element={<TeacherGroupPicker />} />
+                <Route path="students" element={<Navigate to="../groups" relative="path" replace />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
                 <Route path="profile" element={<TeacherProfilePage />} />
-                <Route path="messages" element={<TeacherMessagesPage />} />
+                <Route path="messages" element={<Navigate to="../groups" relative="path" replace />} />
               </Route>
             </Route>
             {panelRoutes('/admin')}

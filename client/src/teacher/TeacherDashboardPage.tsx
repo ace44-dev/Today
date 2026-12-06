@@ -164,7 +164,7 @@ export default function TeacherDashboardPage() {
           <article className="teacher-dash-stat">
             <span className="teacher-dash-stat-icon mint"><GraduationCap size={18} /></span>
             <div><small>O‘quvchilar</small><strong>{stats.students || '—'}</strong></div>
-            <Link to={teacherRoute('/teacher/students')} aria-label="O‘quvchilar"><ArrowRight size={15} /></Link>
+            <Link to={teacherRoute('/teacher/groups')} aria-label="O‘quvchilar"><ArrowRight size={15} /></Link>
           </article>
           <article className="teacher-dash-stat">
             <span className="teacher-dash-stat-icon sky"><CalendarDays size={18} /></span>
@@ -234,7 +234,7 @@ export default function TeacherDashboardPage() {
           <div className="teacher-dash-quick-grid">
             <Link to={teacherRoute('/teacher/journal')}><span><ClipboardCheck size={17} /></span><b>Jurnal</b></Link>
             <Link to={teacherRoute('/teacher/groups')}><span><BookOpenCheck size={17} /></span><b>Guruhlar</b></Link>
-            <Link to={teacherRoute('/teacher/students')}><span><GraduationCap size={17} /></span><b>O‘quvchilar</b></Link>
+            <Link to={teacherRoute('/teacher/groups')}><span><GraduationCap size={17} /></span><b>O‘quvchilar</b></Link>
             <Link to={teacherRoute('/teacher/schedule')}><span><CalendarDays size={17} /></span><b>Jadval</b></Link>
           </div>
         </section>

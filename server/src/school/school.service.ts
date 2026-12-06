@@ -168,7 +168,7 @@ export class SchoolService {
     );
     for (const row of synced) await generateLessonPlans(this.dataSource, row.id, null, LESSON_WINDOW_DAYS);
     const groups = await this.dataSource.query(`
-      SELECT g.id, g.name, g.schedule,
+      SELECT g.id, g.name, g.schedule, ag.subject AS subject, rm.name AS "roomName",
         (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active = true) AS "studentCount",
         (SELECT round(avg(rating.value)::numeric, 1)
          FROM lesson_journal_entries e
@@ -181,6 +181,8 @@ export class SchoolService {
          WHERE l.group_id = g.id AND rating.value IS NOT NULL AND rating.eligible) AS "averageGrade",
         (SELECT min(l.lesson_date)::text FROM lesson_plans l WHERE l.group_id = g.id AND l.lesson_date >= CURRENT_DATE) AS "nextLessonDate"
       FROM school_groups g
+      LEFT JOIN groups ag ON ag.id = g.admin_group_id
+      LEFT JOIN rooms rm ON rm.id = ag.room_id
       JOIN teachers t ON t.id = g.teacher_id
       JOIN filials f ON f.id = g.filial_id
       JOIN schools s ON s.id = f.school_id
