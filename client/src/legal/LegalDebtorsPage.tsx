@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { CalendarClock, Phone, Users } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { CalendarClock, ChevronRight, Phone, Search, Users } from "lucide-react";
 import { getAdminUser } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
-import { Badge, Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "../admin/ui";
+import { money, todayIso } from "../admin/ui";
 import { useLegal } from "./useLegal";
 import { useCollection } from "./useCollection";
 import { categoryLabel, type LegalCase } from "./legalStore";
@@ -10,28 +11,25 @@ import {
   addContact, addPromise, channelLabel, CHANNELS, getCollection, isPromiseOverdue, setPromiseStatus, setStage, STAGES, stageLabel,
   type Channel, type Stage,
 } from "./collectionStore";
+import { LyBadge, LyDrawer, LyEmpty, LyPageHead, type Tone } from "./lyUi";
 
-const STAGE_STYLE: Record<Stage, string> = {
-  reminder: "bg-gray-100 text-gray-700",
-  notice: "bg-amber-50 text-amber-700",
-  claim: "bg-orange-50 text-orange-700",
-  court: "bg-red-50 text-red-700",
-  settled: "bg-green-50 text-green-800",
-};
+const STAGE_TONE: Record<Stage, Tone> = { reminder: "neutral", notice: "accent", claim: "warn", court: "bad", settled: "ok" };
+type Filter = Stage | "all" | "overdue";
 
 /** Qarzdorlar bilan ish: ochiq shikoyatlar bo'yicha undirish bosqichi, to'lov va'dalari, aloqa tarixi. */
 export default function LegalDebtorsPage() {
   const me = getAdminUser()?.fullName ?? "Yurist";
   const { cases } = useLegal();
   const { byCase } = useCollection();
-  const [stageFilter, setStageFilter] = useState<Stage | "all" | "overdue">("all");
+  const [params, setParams] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [activeId, setActiveId] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel>("call");
   const [result, setResult] = useState("");
   const [promiseDate, setPromiseDate] = useState("");
   const [promiseAmount, setPromiseAmount] = useState("");
   const [error, setError] = useState("");
+  const activeId = params.get("case");
 
   const open = useMemo(() => cases.filter((item) => item.status === "new" || item.status === "in_progress"), [cases]);
   const rows = useMemo(() => open.map((item) => {
@@ -41,16 +39,23 @@ export default function LegalDebtorsPage() {
   }), [open, byCase]);
 
   const visible = rows.filter(({ item, col, overdue }) => {
-    if (stageFilter === "overdue" ? !overdue : stageFilter !== "all" && col.stage !== stageFilter) return false;
+    if (filter === "overdue" ? !overdue : filter !== "all" && col.stage !== filter) return false;
     const q = query.trim().toLowerCase();
     return !q || `${item.studentName} ${item.groupName}`.toLowerCase().includes(q);
   });
 
   const active: LegalCase | null = open.find((item) => item.id === activeId) ?? null;
   const activeCol = active ? (byCase[active.id] ?? getCollection(active.id)) : null;
-  const totalDebt = open.reduce((sum, item) => sum + item.amount, 0);
+  const visibleDebt = visible.reduce((sum, row) => sum + row.item.amount, 0);
+  const tabs: { id: Filter; label: string; count: number; bad?: boolean }[] = [
+    { id: "all", label: "Hammasi", count: rows.length },
+    ...STAGES.filter((s) => s.id !== "settled").map((s) => ({ id: s.id as Filter, label: s.label, count: rows.filter((r) => r.col.stage === s.id).length })),
+    { id: "overdue", label: "Va‘dasi o‘tgan", count: rows.filter((r) => r.overdue).length, bad: true },
+  ];
 
   const run = (res: { ok: true } | { ok: false; error: string }) => { setError(res.ok ? "" : res.error); return res.ok; };
+  const openCase = (id: string) => { setError(""); setParams({ case: id }, { replace: true }); };
+  const closeCase = () => { setParams({}, { replace: true }); };
 
   function submitContact(event: FormEvent) {
     event.preventDefault();
@@ -62,104 +67,141 @@ export default function LegalDebtorsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900"><Users size={22} /> Qarzdorlar bilan ish</h2>
-        <p className="text-sm text-gray-500">Ochiq shikoyatlar bo‘yicha undirish bosqichi, to‘lov va‘dalari va aloqa tarixi. Hal qilish — “Shikoyatlar” bo‘limida.</p>
-      </div>
+    <div className="ly-page">
+      <LyPageHead title="Qarzdorlar" description="Ochiq shikoyatlar bo‘yicha undirish bosqichi, to‘lov va‘dalari va aloqa tarixi. Ishni yopish — “Shikoyatlar” bo‘limida." />
 
-      <div className="flex flex-wrap items-center gap-2">
-        {([{ id: "all", label: `Hammasi (${rows.length})` }, ...STAGES.filter((s) => s.id !== "settled").map((s) => ({ id: s.id, label: s.label })), { id: "overdue", label: `Va‘dasi o‘tgan (${rows.filter((r) => r.overdue).length})` }] as { id: Stage | "all" | "overdue"; label: string }[]).map((tab) => (
-          <button key={tab.id} type="button" onClick={() => setStageFilter(tab.id)} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${stageFilter === tab.id ? "bg-green-600 text-white" : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}>{tab.label}</button>
-        ))}
-        <input type="search" aria-label="Qarzdorni qidirish" placeholder="Ism yoki guruh" value={query} onChange={(e) => setQuery(e.target.value)} className="ml-auto w-56 rounded-xl border border-gray-200 px-3 py-2 text-sm" />
-      </div>
-      <p className="text-sm text-gray-600"><strong className="text-red-600">{money(totalDebt)}</strong> umumiy qarz · {open.length} ta qarzdor</p>
+      <section className="ly-panel">
+        <div className="ly-toolbar">
+          <div className="ly-tabs" role="group" aria-label="Bosqich bo‘yicha filtr">
+            {tabs.map((tab) => (
+              <button key={tab.id} type="button" aria-pressed={filter === tab.id} className={`ly-tab${tab.bad ? " is-bad" : ""}`} onClick={() => setFilter(tab.id)}>
+                {tab.label} <em>{tab.count}</em>
+              </button>
+            ))}
+          </div>
+          <label className="ly-search">
+            <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+            <input type="search" className="ly-input" aria-label="Qarzdorni qidirish" placeholder="Ism yoki guruh bo‘yicha qidirish" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+        </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         {visible.length === 0 ? (
-          <EmptyState icon={<Users size={34} />} title="Qarzdor topilmadi" text="Ochiq shikoyat yo‘q yoki filtrga mos qarzdor yo‘q." />
+          <LyEmpty icon={<Users size={24} strokeWidth={1.5} />} title="Qarzdor topilmadi" text="Ochiq shikoyat yo‘q yoki tanlangan filtrga mos qarzdor yo‘q." />
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-              <tr><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Bosqich</th><th className="px-5 py-4">Keyingi va‘da</th><th className="px-5 py-4">Oxirgi aloqa</th><th className="px-5 py-4" /></tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {visible.map(({ item, col, nextPromise, overdue, lastContact }) => (
-                <tr key={item.id} className={overdue ? "bg-red-50/40" : ""}>
-                  <td className="px-5 py-4 font-semibold text-gray-900">{item.studentName}<small className="block font-normal text-gray-500">{categoryLabel(item.category)}</small></td>
-                  <td className="px-5 py-4 text-gray-600">{item.groupName || "—"}</td>
-                  <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-red-600">{money(item.amount)}</td>
-                  <td className="px-5 py-4"><Badge className={STAGE_STYLE[col.stage]}>{stageLabel(col.stage)}</Badge></td>
-                  <td className="whitespace-nowrap px-5 py-4">{nextPromise ? <span className={overdue ? "font-semibold text-red-600" : "text-gray-700"}>{formatIsoDate(nextPromise.date)} · {money(nextPromise.amount)}</span> : <span className="text-gray-400">—</span>}</td>
-                  <td className="whitespace-nowrap px-5 py-4 text-gray-600">{lastContact ? formatIsoDate(lastContact) : "—"}</td>
-                  <td className="px-5 py-4"><button type="button" className={secondaryButton} onClick={() => { setActiveId(item.id); setError(""); }}>Ochish</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="ly-table-wrap">
+            <table className="ly-table">
+              <thead>
+                <tr><th>O‘quvchi</th><th className="num">Qarz</th><th>Bosqich</th><th>Keyingi va‘da</th><th>Oxirgi aloqa</th><th aria-label="Ochish" /></tr>
+              </thead>
+              <tbody>
+                {visible.map(({ item, col, nextPromise, overdue, lastContact }) => (
+                  <tr key={item.id} className={`is-click${overdue ? " is-late" : ""}`} onClick={() => openCase(item.id)}>
+                    <td>
+                      <div className="ly-who">
+                        <span className="ly-avatar" aria-hidden="true">{item.studentName.charAt(0).toUpperCase()}</span>
+                        <span>
+                          <b>{item.studentName}</b>
+                          <small>{item.groupName || "Guruh yo‘q"} · {categoryLabel(item.category)}</small>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="num"><b>{money(item.amount)}</b></td>
+                    <td>
+                      <LyBadge tone={STAGE_TONE[col.stage]} dot>{stageLabel(col.stage)}</LyBadge>
+                      <div className={`ly-track ly-track--${col.stage}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
+                    </td>
+                    <td>
+                      {nextPromise ? (
+                        <>
+                          <b className={overdue ? "is-bad" : undefined}>{formatIsoDate(nextPromise.date)}</b>
+                          <small>{money(nextPromise.amount)}{overdue && " · muddati o‘tgan"}</small>
+                        </>
+                      ) : <span className="is-muted">—</span>}
+                    </td>
+                    <td>{lastContact ? formatIsoDate(lastContact) : <span className="is-muted">Aloqa yo‘q</span>}</td>
+                    <td>
+                      <button type="button" className="ly-icon-btn" aria-label={`${item.studentName} — ochish`} onClick={(e) => { e.stopPropagation(); openCase(item.id); }}>
+                        <ChevronRight size={18} strokeWidth={1.75} className="ly-chev" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+        <div className="ly-foot">
+          <span>{visible.length} ta qarzdor ko‘rsatilmoqda</span>
+          <span>Umumiy qarz: <b>{money(visibleDebt)}</b></span>
+        </div>
+      </section>
 
       {active && activeCol && (
-        <Dialog title={active.studentName} wide onClose={() => setActiveId(null)}>
-          <p className="text-sm text-gray-600">{active.groupName || "Guruh yo‘q"} · qarz <strong className="text-red-600">{money(active.amount)}</strong> · {active.title}</p>
-          {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+        <LyDrawer title={active.studentName} subtitle={`${active.groupName || "Guruh yo‘q"} · ${active.title}`} onClose={closeCase}>
+          {error && <p role="alert" className="ly-alert">{error}</p>}
 
-          <div>
-            <span className="mb-2 block text-xs font-semibold uppercase text-gray-500">Undirish bosqichi</span>
-            <div className="flex flex-wrap gap-2">
+          <div className="ly-facts">
+            <div className="ly-fact"><small>Qarz summasi</small><b>{money(active.amount)}</b></div>
+            <div className="ly-fact"><small>Joriy bosqich</small><b>{stageLabel(activeCol.stage)}</b></div>
+          </div>
+
+          <section className="ly-section">
+            <h3>Undirish bosqichi</h3>
+            <div className="ly-stepper">
               {STAGES.map((s) => (
-                <button key={s.id} type="button" onClick={() => run(setStage(active.id, s.id))} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${activeCol.stage === s.id ? "bg-green-600 text-white" : "border border-gray-200 text-gray-700 hover:bg-gray-50"}`}>{s.label}</button>
+                <button key={s.id} type="button" aria-pressed={activeCol.stage === s.id} className="ly-step" onClick={() => run(setStage(active.id, s.id))}>{s.label}</button>
               ))}
             </div>
-          </div>
+          </section>
 
-          <div className="space-y-2">
-            <span className="flex items-center gap-1 text-xs font-semibold uppercase text-gray-500"><CalendarClock size={14} /> To‘lov va‘dalari</span>
-            <form onSubmit={submitPromise} className="flex flex-wrap gap-2">
-              <input type="date" aria-label="Va‘da sanasi" min={todayIso()} value={promiseDate} onChange={(e) => setPromiseDate(e.target.value)} className={`${inputClass} !w-44`} />
-              <input type="number" min={1} aria-label="Va‘da summasi" placeholder="Summa, so‘m" value={promiseAmount} onChange={(e) => setPromiseAmount(e.target.value)} className={`${inputClass} !w-44`} />
-              <button type="submit" className={primaryButton}>Va‘da qo‘shish</button>
+          <section className="ly-section">
+            <h3><CalendarClock size={16} strokeWidth={1.75} /> To‘lov va‘dalari</h3>
+            <form onSubmit={submitPromise} className="ly-form">
+              <label className="ly-field"><span>Sana</span><input type="date" className="ly-input" min={todayIso()} value={promiseDate} onChange={(e) => setPromiseDate(e.target.value)} /></label>
+              <label className="ly-field"><span>Summa, so‘m</span><input type="number" min={1} className="ly-input" placeholder="0" value={promiseAmount} onChange={(e) => setPromiseAmount(e.target.value)} /></label>
+              <button type="submit" className="ly-btn ly-btn--primary">Qo‘shish</button>
             </form>
-            {activeCol.promises.length === 0 ? <p className="text-sm text-gray-400">Va‘da yo‘q.</p> : (
-              <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+            {activeCol.promises.length === 0 ? <p className="ly-none" style={{ padding: 0 }}>Hali va‘da yozilmagan.</p> : (
+              <ul className="ly-list">
                 {activeCol.promises.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                    <span className={isPromiseOverdue(p) ? "font-semibold text-red-600" : "text-gray-800"}>{formatIsoDate(p.date)} · {money(p.amount)}{isPromiseOverdue(p) && " (muddati o‘tdi)"}</span>
+                  <li key={p.id}>
+                    <span className={isPromiseOverdue(p) ? "is-bad" : undefined}>{formatIsoDate(p.date)} · {money(p.amount)}{isPromiseOverdue(p) && " · muddati o‘tgan"}</span>
                     {p.status === "pending" ? (
-                      <span className="flex gap-2">
-                        <button type="button" className="rounded-lg border border-green-200 px-2.5 py-1 text-xs font-semibold text-green-700 hover:bg-green-50" onClick={() => run(setPromiseStatus(active.id, p.id, "kept"))}>Bajarildi</button>
-                        <button type="button" className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={() => run(setPromiseStatus(active.id, p.id, "broken"))}>Bajarilmadi</button>
+                      <span className="ly-actions">
+                        <button type="button" className="ly-btn ly-btn--sm ly-btn--ok" onClick={() => run(setPromiseStatus(active.id, p.id, "kept"))}>Bajarildi</button>
+                        <button type="button" className="ly-btn ly-btn--sm ly-btn--bad" onClick={() => run(setPromiseStatus(active.id, p.id, "broken"))}>Bajarilmadi</button>
                       </span>
-                    ) : <Badge className={p.status === "kept" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}>{p.status === "kept" ? "Bajarildi" : "Bajarilmadi"}</Badge>}
+                    ) : <LyBadge tone={p.status === "kept" ? "ok" : "bad"}>{p.status === "kept" ? "Bajarildi" : "Bajarilmadi"}</LyBadge>}
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </section>
 
-          <div className="space-y-2">
-            <span className="flex items-center gap-1 text-xs font-semibold uppercase text-gray-500"><Phone size={14} /> Aloqa tarixi</span>
-            <form onSubmit={submitContact} className="flex flex-wrap gap-2">
-              <select aria-label="Aloqa turi" value={channel} onChange={(e) => setChannel(e.target.value as Channel)} className={`${inputClass} !w-44`}>
-                {CHANNELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-              <input aria-label="Aloqa natijasi" placeholder="Natija: nima kelishildi?" value={result} onChange={(e) => setResult(e.target.value)} className={`${inputClass} min-w-48 flex-1`} />
-              <button type="submit" className={primaryButton}>Yozish</button>
+          <section className="ly-section">
+            <h3><Phone size={16} strokeWidth={1.75} /> Aloqa tarixi</h3>
+            <form onSubmit={submitContact} className="ly-form ly-form--contact">
+              <label className="ly-field">
+                <span>Aloqa turi</span>
+                <select className="ly-select" value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
+                  {CHANNELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+              </label>
+              <label className="ly-field"><span>Natija</span><input className="ly-input" placeholder="Nima kelishildi?" value={result} onChange={(e) => setResult(e.target.value)} /></label>
+              <button type="submit" className="ly-btn ly-btn--primary">Yozish</button>
             </form>
-            {activeCol.contacts.length === 0 ? <p className="text-sm text-gray-400">Aloqa yozuvi yo‘q.</p> : (
-              <ul className="space-y-2">
+            {activeCol.contacts.length === 0 ? <p className="ly-none" style={{ padding: 0 }}>Aloqa yozuvi yo‘q.</p> : (
+              <ul className="ly-timeline">
                 {activeCol.contacts.map((c) => (
-                  <li key={c.id} className="rounded-xl bg-gray-50 px-4 py-2.5 text-sm">
-                    <span className="text-xs text-gray-500">{channelLabel(c.channel)} · {c.authorName} · {formatIsoDate(c.at)}</span>
-                    <p className="text-gray-800">{c.result}</p>
+                  <li key={c.id}>
+                    <small>{channelLabel(c.channel)} · {c.authorName} · {formatIsoDate(c.at)}</small>
+                    <p>{c.result}</p>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
-        </Dialog>
+          </section>
+        </LyDrawer>
       )}
     </div>
   );

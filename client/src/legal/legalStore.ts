@@ -4,6 +4,7 @@
  * API ulanganda faqat shu fayl almashtiriladi.
  */
 import type { ActionResult } from '../results/resultsStore';
+import { demoCases } from './legalSeed';
 
 export type CaseSource = 'finance' | 'academic' | 'other';
 export const SOURCES: { id: CaseSource; label: string }[] = [
@@ -85,7 +86,8 @@ function load(): State {
       if (Array.isArray(parsed.cases)) return parsed;
     }
   } catch { /* buzilgan yozuv — bo'sh holatdan boshlaymiz */ }
-  return { cases: [] };
+  /* Faqat dev: saqlangan ma'lumot bo'lmasa, namuna (demo) shikoyatlar bilan boshlaymiz. */
+  return { cases: import.meta.env.DEV ? demoCases(calcBonus) : [] };
 }
 
 let state: State = load();

@@ -3,6 +3,7 @@
  * Kalit — shikoyat (`LegalCase.id`). API ulanganda faqat shu fayl almashtiriladi.
  */
 import type { ActionResult } from '../results/resultsStore';
+import { demoCollections } from './legalSeed';
 
 export type Stage = 'reminder' | 'notice' | 'claim' | 'court' | 'settled';
 export const STAGES: { id: Stage; label: string }[] = [
@@ -39,7 +40,7 @@ function load(): State {
       if (parsed.byCase && typeof parsed.byCase === 'object') return parsed;
     }
   } catch { /* buzilgan yozuv — bo'sh holatdan boshlaymiz */ }
-  return { byCase: {} };
+  return { byCase: import.meta.env.DEV ? demoCollections() : {} };
 }
 
 let state: State = load();
