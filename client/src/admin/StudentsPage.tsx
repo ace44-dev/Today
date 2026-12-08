@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, UserPlus, UsersRound, X } from "lucide-react";
+import { RefreshCw, UserPlus, UsersRound } from "lucide-react";
 import {
   addGroupMember,
   getGroupSuggestions,
@@ -15,6 +15,7 @@ import { getUserRole } from "../services/auth";
 import { panelPath } from "../services/subdomains";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
+import { Dialog, primaryButton } from "./ui";
 import { ErrorNote, formatDate, ResultChips, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
 
 const GRADE_OPTIONS = [
@@ -80,11 +81,11 @@ export default function StudentsPage() {
           <p>Ro‘yxatdan o‘tgan o‘quvchilar, imtihon natijalari va guruhlari.</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={refreshAll} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={refreshAll} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
             <RefreshCw size={16} /> Yangilash
           </button>
           {canManage && (
-            <Link to={panelPath("/admin/students/new")} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
+            <Link to={panelPath("/admin/students/new")} className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-green-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700">
               <UserPlus size={16} /> Yangi o‘quvchi
             </Link>
           )}
@@ -93,7 +94,7 @@ export default function StudentsPage() {
 
       <ErrorNote message={error} />
 
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
           {chips.map((chip) => (
             <button
@@ -101,14 +102,15 @@ export default function StudentsPage() {
               type="button"
               aria-pressed={filter === chip.value}
               onClick={() => setFilter(chip.value)}
-              className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${filter === chip.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}
+              className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${filter === chip.value ? "border-green-600 bg-green-600 text-white shadow-sm" : "border-gray-200 bg-white text-gray-700 hover:border-green-500 hover:bg-green-50"}`}
             >
-              {chip.label} <span className="opacity-70">{counts[chip.value] ?? 0}</span>
+              {chip.label}
+              <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold ${filter === chip.value ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"}`}>{counts[chip.value] ?? 0}</span>
             </button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon bo‘yicha qidirish" />
+          <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon bo‘yicha qidirish" className="min-w-60 flex-1 md:max-w-md" />
           <FilterSelect label="Sinf" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
           <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECT_OPTIONS} />
         </div>
@@ -132,7 +134,7 @@ export default function StudentsPage() {
                   <th className="px-5 py-4">Fanlar va natijalar</th>
                   <th className="px-5 py-4">Holati</th>
                   <th className="px-5 py-4">Guruh</th>
-                  <th className="px-5 py-4">Ro‘yxatdan o‘tgan</th>
+                  <th className="whitespace-nowrap px-5 py-4">Ro‘yxatdan o‘tgan</th>
                   {canManage && <th className="px-5 py-4">Amal</th>}
                 </tr>
               </thead>
@@ -228,56 +230,46 @@ function AssignGroupDialog({ student, onClose, onChanged }: { student: Student; 
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Guruhga biriktirish" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-bold text-gray-900">{student.fullName}</h3>
-            <p className="text-sm text-gray-500">Daraja natijasiga mos guruhlar</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
+    <Dialog title={student.fullName} description="Daraja natijasiga mos guruhlar" onClose={onClose} wide>
+      <ErrorNote message={error} />
+
+      {!suggestions ? (
+        <p className="py-6 text-center text-sm text-gray-500">Yuklanmoqda…</p>
+      ) : (
+        <div className="space-y-5">
+          {suggestions.map((item) => (
+            <section key={item.subject}>
+              <h4 className="mb-2 text-sm font-bold text-gray-900">
+                {item.subject} <span className="font-normal text-gray-500">· {item.level}-daraja</span>
+              </h4>
+              {item.groups.length === 0 ? (
+                <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                  Bu daraja uchun bo‘sh joyli guruh yo‘q. “Guruhlar” bo‘limida yangi guruh oching.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {item.groups.map((group) => (
+                    <li key={group.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3">
+                      <div>
+                        <strong className="block text-sm text-gray-900">{group.name}</strong>
+                        <small className="text-gray-500">{group.memberCount} / {group.capacity} o‘quvchi</small>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyGroup === group.id || added.includes(group.id)}
+                        onClick={() => void add(group.id)}
+                        className={primaryButton}
+                      >
+                        {added.includes(group.id) ? "Qo‘shildi" : "Qo‘shish"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
         </div>
-
-        <ErrorNote message={error} />
-
-        {!suggestions ? (
-          <p className="py-6 text-center text-sm text-gray-500">Yuklanmoqda…</p>
-        ) : (
-          <div className="space-y-5">
-            {suggestions.map((item) => (
-              <section key={item.subject}>
-                <h4 className="mb-2 text-sm font-bold text-gray-900">
-                  {item.subject} <span className="font-normal text-gray-500">· {item.level}-daraja</span>
-                </h4>
-                {item.groups.length === 0 ? (
-                  <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-500">
-                    Bu daraja uchun bo‘sh joyli guruh yo‘q. “Guruhlar” bo‘limida yangi guruh oching.
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {item.groups.map((group) => (
-                      <li key={group.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3">
-                        <div>
-                          <strong className="block text-sm text-gray-900">{group.name}</strong>
-                          <small className="text-gray-500">{group.memberCount} / {group.capacity} o‘quvchi</small>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={busyGroup === group.id || added.includes(group.id)}
-                          onClick={() => void add(group.id)}
-                          className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
-                        >
-                          {added.includes(group.id) ? "Qo‘shildi" : "Qo‘shish"}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 }

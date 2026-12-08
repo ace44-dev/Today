@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, UsersRound, X } from "lucide-react";
+import { Plus, RefreshCw, UsersRound } from "lucide-react";
 import {
   createGroup,
   getGroup,
@@ -15,15 +15,13 @@ import { getRooms, getSettings, type Room } from "../services/academicApi";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
-import { money } from "./ui";
+import { Dialog, inputClass, money, primaryButton } from "./ui";
 
 const SUBJECTS = [
   "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
   "Huquq", "Geografiya", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
 ];
 
-const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
 
 export default function GroupsPage() {
   const [actionError, setActionError] = useState("");
@@ -97,7 +95,7 @@ export default function GroupsPage() {
 
       <ErrorNote message={error} />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidirish" />
         <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECTS.map((value) => ({ value, label: value }))} />
         <FilterSelect label="Daraja" value={level} onChange={setLevel} options={[1, 2, 3].map((value) => ({ value: String(value), label: `${value}-daraja` }))} />
@@ -115,30 +113,26 @@ export default function GroupsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left text-sm">
+            <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Daraja</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">O‘qituvchi</th><th className="px-5 py-4">Dars jadvali</th><th className="px-5 py-4">Oylik narx</th><th className="px-5 py-4">O‘quvchilar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">O‘qituvchi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Oylik narx</th><th className="whitespace-nowrap px-3 py-3.5">O‘quvchilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
                   <tr key={group.id} className={group.isActive ? "" : "opacity-60"}>
-                    <td className="px-5 py-4"><strong className="text-gray-900">{group.name}</strong></td>
-                    <td className="px-5 py-4 text-gray-700">{group.subject}</td>
-                    <td className="px-5 py-4 text-gray-700">{group.level}-daraja</td>
-                    <td className="px-5 py-4 text-gray-700">{group.roomName ?? "—"}</td>
-                    <td className="px-5 py-4"><TeacherCell group={group} teachers={teachers} onSaved={() => void load()} onError={setActionError} /></td>
-                    <td className="px-5 py-4"><ScheduleCell group={group} onSaved={() => void load()} onError={setActionError} /></td>
-                    <td className="px-5 py-4"><FeeCell group={group} onSaved={() => void load()} /></td>
-                    <td className="px-5 py-4 text-gray-700">{group.memberCount} / {group.capacity}</td>
-                    <td className="px-5 py-4">
-                      <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${group.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>
-                        {group.isActive ? "Faol" : "Yopilgan"}
-                      </span>
+                    <td className="min-w-[170px] px-3 py-3.5"><strong className="block text-gray-900">{group.name}</strong>
+                      <small className="block whitespace-nowrap text-gray-500">{group.subject} · {group.level}-daraja</small>
+                      {!group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>
+                    <td className="px-3 py-3.5"><TeacherCell group={group} teachers={teachers} onSaved={() => void load()} onError={setActionError} /></td>
+                    <td className="min-w-[170px] px-3 py-3.5"><ScheduleCell group={group} onSaved={() => void load()} onError={setActionError} /></td>
+                    <td className="whitespace-nowrap px-3 py-3.5"><FeeCell group={group} onSaved={() => void load()} /></td>
+                    <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-gray-900">{group.memberCount} <span className="font-normal text-gray-500">/ {group.capacity}</span></td>
+                                        <td className="px-3 py-3.5">
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => void open(group.id)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50">O‘quvchilar</button>
-                        <button type="button" onClick={() => void toggleActive(group)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                        <button type="button" onClick={() => void open(group.id)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">O‘quvchilar</button>
+                        <button type="button" onClick={() => void toggleActive(group)} className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
                           {group.isActive ? "Yopish" : "Ochish"}
                         </button>
                       </div>
@@ -163,32 +157,28 @@ export default function GroupsPage() {
       )}
 
       {openGroup && (
-        <div role="dialog" aria-modal="true" aria-label={openGroup.name} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">{openGroup.name}</h3>
-                <p className="text-sm text-gray-500">{openGroup.subject} · {openGroup.level}-daraja · {openGroup.memberCount} / {openGroup.capacity}</p>
-              </div>
-              <button type="button" onClick={() => setOpenGroup(null)} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
-            </div>
-            {openGroup.members.length === 0 ? (
-              <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">Guruhda hali o‘quvchi yo‘q.</p>
-            ) : (
-              <ul className="divide-y divide-gray-100">
-                {openGroup.members.map((member) => (
-                  <li key={member.id} className="flex items-center justify-between gap-3 py-3">
-                    <div>
-                      <strong className="block text-sm text-gray-900">{member.fullName}</strong>
-                      <small className="text-gray-500">{member.phone1} · {member.grade}</small>
-                    </div>
-                    <button type="button" onClick={() => void removeMember(openGroup.id, member.id)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50">Chiqarish</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+        <Dialog
+          title={openGroup.name}
+          description={`${openGroup.subject} · ${openGroup.level}-daraja · ${openGroup.memberCount} / ${openGroup.capacity} o‘quvchi`}
+          onClose={() => setOpenGroup(null)}
+          wide
+        >
+          {openGroup.members.length === 0 ? (
+            <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">Guruhda hali o‘quvchi yo‘q.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {openGroup.members.map((member) => (
+                <li key={member.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div>
+                    <strong className="block text-sm text-gray-900">{member.fullName}</strong>
+                    <small className="text-gray-500">{member.phone1} · {member.grade}</small>
+                  </div>
+                  <button type="button" onClick={() => void removeMember(openGroup.id, member.id)} className="inline-flex h-9 items-center rounded-lg border border-gray-200 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50">Chiqarish</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Dialog>
       )}
     </div>
   );
@@ -204,7 +194,7 @@ function TeacherCell({ group, teachers, onSaved, onError }: { group: Group; teac
     }
   }
   return (
-    <select aria-label={`${group.name} o‘qituvchisi`} value={group.teacherId ?? ""} onChange={(event) => void change(event.target.value)} className="max-w-[180px] rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-green-500">
+    <select aria-label={`${group.name} o‘qituvchisi`} value={group.teacherId ?? ""} onChange={(event) => void change(event.target.value)} className="h-9 max-w-[180px] rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-green-500">
       <option value="">Biriktirilmagan</option>
       {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
     </select>
@@ -245,65 +235,66 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Yangi guruh" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-gray-900">Yangi guruh</h3>
-          <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
-        </div>
-        <ErrorNote message={error} />
-        <label className="block text-sm font-semibold text-gray-700">Guruh nomi
-          <input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Masalan, Matematika A1" className={`mt-1.5 ${inputClass}`} />
-        </label>
-        <label className="block text-sm font-semibold text-gray-700">Fan
-          <select value={subject} onChange={(e) => setSubject(e.target.value)} className={`mt-1.5 ${inputClass}`}>
-            {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
+    <Dialog title="Yangi guruh" onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      <label className="block text-sm font-semibold text-gray-700">Guruh nomi
+        <input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Masalan, Matematika A1" className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Fan
+        <select value={subject} onChange={(e) => setSubject(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+          {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
+        </select>
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold text-gray-700">Daraja
+          <select value={level} onChange={(e) => setLevel(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
+            {[1, 2, 3, 4].map((item) => <option key={item} value={item}>{item}-daraja</option>)}
           </select>
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm font-semibold text-gray-700">Daraja
-            <select value={level} onChange={(e) => setLevel(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
-              {[1, 2, 3, 4].map((item) => <option key={item} value={item}>{item}-daraja</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-semibold text-gray-700">Sig‘im
-            <input type="number" min={1} max={200} required value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
-          </label>
-        </div>
-        <label className="block text-sm font-semibold text-gray-700">Oylik to‘lov narxi (so‘m)
-          <input type="number" min={0} step={1000} value={monthlyFee} onChange={(e) => setMonthlyFee(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
-          <span className="mt-1 block text-xs font-normal text-gray-500">0 bo‘lsa, bu guruh uchun qarz hisoblanmaydi.</span>
+        <label className="block text-sm font-semibold text-gray-700">Sig‘im
+          <input type="number" min={1} max={200} required value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
         </label>
-        <label className="block text-sm font-semibold text-gray-700">Sinf (xona)
-          <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
-            <option value="">Biriktirilmagan</option>
-            {rooms.map((room) => <option key={room.id} value={room.id}>{room.name} ({room.capacity} o‘rin)</option>)}
-          </select>
-        </label>
-        <label className="block text-sm font-semibold text-gray-700">O‘qituvchi
-          <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
-            <option value="">Biriktirilmagan</option>
-            {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
-          </select>
-          <span className="mt-1 block text-xs font-normal text-gray-500">O‘quvchi guruhga qo‘shilganda o‘qituvchiga uning ma’lumotlari, test natijasi va zaif mavzulari bildirishnoma bo‘lib boradi.</span>
-        </label>
-        <div className="text-sm font-semibold text-gray-700">Dars jadvali
-          <div className="mt-1.5"><ScheduleEditor value={schedule} onChange={setSchedule} /></div>
-          <span className="mt-1 block text-xs font-normal text-gray-500">O‘qituvchi biriktirilsa, jadval uning jurnaliga ham ko‘chadi.</span>
-        </div>
-        <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-          {saving ? "Saqlanmoqda…" : "Guruh yaratish"}
-        </button>
-      </form>
-    </div>
+      </div>
+      <label className="block text-sm font-semibold text-gray-700">Oylik to‘lov narxi (so‘m)
+        <input type="number" min={0} step={1000} value={monthlyFee} onChange={(e) => setMonthlyFee(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
+        <span className="mt-1 block text-xs font-normal text-gray-500">0 bo‘lsa, bu guruh uchun qarz hisoblanmaydi.</span>
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Sinf (xona)
+        <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+          <option value="">Biriktirilmagan</option>
+          {rooms.map((room) => <option key={room.id} value={room.id}>{room.name} ({room.capacity} o‘rin)</option>)}
+        </select>
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">O‘qituvchi
+        <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+          <option value="">Biriktirilmagan</option>
+          {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+        </select>
+        <span className="mt-1 block text-xs font-normal text-gray-500">O‘quvchi guruhga qo‘shilganda o‘qituvchiga uning ma’lumotlari, test natijasi va zaif mavzulari bildirishnoma bo‘lib boradi.</span>
+      </label>
+      <div className="text-sm font-semibold text-gray-700">Dars jadvali
+        <div className="mt-1.5"><ScheduleEditor value={schedule} onChange={setSchedule} /></div>
+        <span className="mt-1 block text-xs font-normal text-gray-500">O‘qituvchi biriktirilsa, jadval uning jurnaliga ham ko‘chadi.</span>
+      </div>
+      <button type="submit" disabled={saving} className={`${primaryButton} w-full`}>
+        {saving ? "Saqlanmoqda…" : "Guruh yaratish"}
+      </button>
+    </Dialog>
   );
 }
 
 const DAYS = ["Du", "Se", "Chor", "Pay", "Ju", "Sha", "Yak"];
 const DEFAULT_SLOT = { start_time: "14:00", end_time: "15:30" };
 
-const scheduleSummary = (schedule: GroupSlot[]) =>
-  schedule.length ? schedule.map((slot) => `${DAYS[slot.day_of_week - 1]} ${slot.start_time}–${slot.end_time}`).join(", ") : "";
+/** Bir xil vaqtli kunlar birlashtiriladi: "Du, Chor, Ju · 15:00–16:30". */
+const scheduleLines = (schedule: GroupSlot[]) => {
+  const byTime = new Map<string, string[]>();
+  for (const slot of schedule) {
+    const key = `${slot.start_time}–${slot.end_time}`;
+    byTime.set(key, [...(byTime.get(key) ?? []), DAYS[slot.day_of_week - 1]]);
+  }
+  return [...byTime].map(([time, days]) => `${days.join(", ")} · ${time}`);
+};
 
 /** Haftaning kunlarini belgilab, har biriga vaqt qo'yiladi. */
 function ScheduleEditor({ value, onChange }: { value: GroupSlot[]; onChange: (next: GroupSlot[]) => void }) {
@@ -357,22 +348,16 @@ function ScheduleCell({ group, onSaved, onError }: { group: Group; onSaved: () =
 
   return (
     <>
-      <button type="button" aria-label={`${group.name} jadvalini o‘zgartirish`} onClick={() => { setDraft(group.schedule); setEditing(true); }} className="max-w-[200px] rounded-lg px-2 py-1 text-left text-xs text-gray-700 hover:bg-green-50">
-        {scheduleSummary(group.schedule) || <span className="text-gray-400">Belgilanmagan</span>}
+      <button type="button" aria-label={`${group.name} jadvalini o‘zgartirish`} onClick={() => { setDraft(group.schedule); setEditing(true); }} className="rounded-lg px-2 py-1 text-left text-xs leading-5 text-gray-700 transition hover:bg-green-50">
+        {group.schedule.length ? scheduleLines(group.schedule).map((line) => <span key={line} className="block whitespace-nowrap">{line}</span>) : <span className="text-gray-400">Belgilanmagan</span>}
       </button>
       {editing && (
-        <div role="dialog" aria-modal="true" aria-label="Dars jadvali" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-gray-900">{group.name}: dars jadvali</h3>
-              <button type="button" onClick={() => setEditing(false)} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
-            </div>
-            <ScheduleEditor value={draft} onChange={setDraft} />
-            <button type="button" disabled={saving} onClick={() => void save()} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-              {saving ? "Saqlanmoqda…" : "Saqlash"}
-            </button>
-          </div>
-        </div>
+        <Dialog title="Dars jadvali" description={group.name} onClose={() => setEditing(false)}>
+          <ScheduleEditor value={draft} onChange={setDraft} />
+          <button type="button" disabled={saving} onClick={() => void save()} className={`${primaryButton} w-full`}>
+            {saving ? "Saqlanmoqda…" : "Saqlash"}
+          </button>
+        </Dialog>
       )}
     </>
   );

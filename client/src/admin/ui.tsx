@@ -1,15 +1,29 @@
 /* eslint-disable react-refresh/only-export-components -- umumiy yordamchilar va komponentlar bir faylda; faqat dev HMR'ga ta'sir qiladi */
-import type { FormEvent, ReactNode } from "react";
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 export const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
+  "h-10 w-full rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-500/20";
 
 export const primaryButton =
-  "inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-green-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:opacity-50";
 
 export const secondaryButton =
-  "inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50 disabled:opacity-50";
+
+/** Sahifa sarlavhasi: belgi + nom + izoh, o'ngda amallar. Barcha bo'limlarda bir xil ko'rinadi. */
+export function PageHeader({ icon, title, description, actions }: { icon: ReactNode; title: string; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="admin-page-title">
+      <span className="admin-page-icon">{icon}</span>
+      <div className="min-w-0">
+        <h2>{title}</h2>
+        {description && <p>{description}</p>}
+      </div>
+      {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2 lg:shrink-0 lg:flex-nowrap">{actions}</div>}
+    </div>
+  );
+}
 
 export const money = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} so‘m`;
 
@@ -21,33 +35,89 @@ export function Badge({ className, children }: { className: string; children: Re
   return <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${className}`}>{children}</span>;
 }
 
-/** Modal oyna: forma bilan yoki oddiy kontent bilan. */
+/**
+ * Qo'lda yozilgan modallar uchun (results-modal): Esc bilan yopish, sahifa aylanishini bloklash,
+ * fokusni oyna ichiga olish va yopilgach qaytarish. Modal ichida bir marta render qilinadi.
+ */
+export function ModalEffects({ onClose, selector = ".results-modal" }: { onClose: () => void; selector?: string }) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const panel = document.querySelector<HTMLElement>(selector);
+    panel?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])")?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onCloseRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
+  }, [selector]);
+  return null;
+}
+
+/**
+ * Modal oyna: forma bilan yoki oddiy kontent bilan.
+ * Esc bilan yopiladi, ochiq vaqtda sahifa aylanmaydi, fokus oyna ichida boshlanadi va yopilgach qaytadi.
+ * Sarlavha doim ko'rinadi, uzun kontent oyna ichida aylanadi; tor ekranda pastdan chiqadi.
+ */
 export function Dialog({
   title,
+  description,
   onClose,
   onSubmit,
   wide,
   children,
 }: {
   title: string;
+  description?: ReactNode;
   onClose: () => void;
   onSubmit?: (event: FormEvent) => void;
   wide?: boolean;
   children: ReactNode;
 }) {
-  const body = (
+  const titleId = useId();
+  const panelRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    const first = panel?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])");
+    (first ?? panel?.querySelector<HTMLElement>("button"))?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onCloseRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
+  }, []);
+
+  const className = `mg-modal flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-2xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`;
+  const inner = (
     <>
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-bold text-gray-900">{title}</h3>
-        <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
+      <div className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-100 px-6 py-4">
+        <div className="min-w-0">
+          <h3 id={titleId} className="text-lg font-bold leading-7 text-gray-900">{title}</h3>
+          {description && <p className="mt-0.5 text-sm text-gray-500">{description}</p>}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Yopish" className="-mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"><X size={18} /></button>
       </div>
-      <div className="space-y-4">{children}</div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">{children}</div>
     </>
   );
-  const shell = `max-h-[90vh] w-full ${wide ? "max-w-2xl" : "max-w-md"} overflow-y-auto rounded-2xl bg-white p-6 shadow-xl`;
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      {onSubmit ? <form onSubmit={onSubmit} className={shell}>{body}</form> : <div className={shell}>{body}</div>}
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="mg-overlay fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
+      {onSubmit
+        ? <form ref={panelRef as React.RefObject<HTMLFormElement>} onSubmit={onSubmit} className={className}>{inner}</form>
+        : <section ref={panelRef} className={className}>{inner}</section>}
     </div>
   );
 }

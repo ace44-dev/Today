@@ -1,14 +1,19 @@
+import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   CalendarCheck,
   CalendarDays,
+  CalendarRange,
   ClipboardCheck,
   DoorOpen,
   ExternalLink,
   FileCheck2,
   GraduationCap,
   Gavel,
+  LogOut,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   UserPlus,
   UsersRound,
@@ -18,6 +23,8 @@ import {
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
+import './manager-shell.css';
+import './manager-glass.css';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
 
 interface NavItem {
@@ -41,8 +48,18 @@ const navigation: NavItem[] = [
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings },
 ];
 
+const COLLAPSE_KEY = "mg-collapsed";
+const readCollapsed = () => localStorage.getItem(COLLAPSE_KEY) === "1";
+
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+function todayLabel() {
+  const now = new Date();
+  return `${now.getDate()} ${MONTHS[now.getMonth()]}, ${now.getFullYear()}`;
+}
+
 export default function ManagerLayout() {
   const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const user = getAdminUser();
   const host = window.location.hostname.toLowerCase();
   const isPanelSubdomain = isPanelHost(host) || host.startsWith('qabul.');
@@ -50,73 +67,92 @@ export default function ManagerLayout() {
     ? `${window.location.protocol}//${window.location.hostname.replace(/^(superadmin|manager|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
   const branch = user?.branchName?.trim();
+  const sections = Array.from(new Set(navigation.map((item) => item.section)));
 
   return (
-    <div className="admin-shell">
-      <aside className="admin-sidebar">
-        <a href={panelPath(navigation[0].path)} className="admin-brand">
-          <span className="admin-brand-icon"><GraduationCap size={25} /></span>
+    <div className={`mg-app mg-t-glass${collapsed ? " is-collapsed" : ""}`}>
+      <aside className="mg-sidebar">
+        <a href={panelPath(navigation[0].path)} className="mg-brand" title="Today Ta’lim — Menejer paneli">
+          <span className="mg-brand-mark"><GraduationCap size={22} /></span>
           <span>
-            <strong>Today Ta’lim</strong>
+            <b>Today Ta’lim</b>
             <small>MENEJER PANELI</small>
           </span>
         </a>
 
-        <nav className="admin-nav">
-          {navigation.map(({ label, path, icon: Icon, section }, index) => (
-            <div key={path} className="contents">
-              {(index === 0 || navigation[index - 1].section !== section) && (
-                <div className="admin-menu-title">{section}</div>
-              )}
-              <NavLink
-                to={panelPath(path)}
-                className={({ isActive }) => `admin-nav-link ${isActive ? "active" : ""}`}
-              >
-                <Icon size={19} />
-                <span>{label}</span>
-              </NavLink>
+        <nav className="mg-nav" aria-label="Menejer menyusi">
+          {sections.map((section) => (
+            <div key={section} className="mg-nav-group">
+              <div className="mg-nav-title">{section}</div>
+              {navigation.filter((item) => item.section === section).map(({ label, path, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  to={panelPath(path)}
+                  title={label}
+                  className={({ isActive }) => `mg-nav-link${isActive ? " is-active" : ""}`}
+                >
+                  <Icon size={20} />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
             </div>
           ))}
         </nav>
 
-        <div className="admin-sidebar-bottom">
-          <div className="admin-profile">
-            <div className="admin-avatar">{(user?.fullName ?? "M").charAt(0).toUpperCase()}</div>
+        <div className="mg-side-foot">
+          <div className="mg-user">
+            <div className="mg-avatar">{(user?.fullName ?? "M").charAt(0).toUpperCase()}</div>
             <div>
-              <strong>{user?.fullName ?? "Menejer"}</strong>
+              <b>{user?.fullName ?? "Menejer"}</b>
               <small>{branch ? `Menejer · ${branch}` : "Menejer"}</small>
             </div>
+            <button
+              type="button"
+              title="Chiqish"
+              aria-label="Chiqish"
+              onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }}
+              className="mg-user-exit"
+            >
+              <LogOut size={18} />
+            </button>
           </div>
-          <a className="admin-site-link" href={moduleUrl('yurist', '/')}>
-            <Gavel size={16} />
-            Yuridik bo‘lim
+          <a className="mg-side-btn" href={moduleUrl('yurist', '/')} title="Yuridik bo‘lim">
+            <Gavel size={18} />
+            <span>Yuridik bo‘lim</span>
           </a>
-          <a className="admin-site-link" href={publicSiteUrl}>
-            <ExternalLink size={16} />
-            Asosiy saytga qaytish
+          <a className="mg-side-btn" href={publicSiteUrl} title="Asosiy saytga qaytish">
+            <ExternalLink size={18} />
+            <span>Asosiy saytga qaytish</span>
           </a>
-          <button type="button" onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }} className="admin-site-link">
-            Chiqish
-          </button>
         </div>
       </aside>
 
-      <main className="admin-main">
-        <header className="admin-topbar">
-          <div>
-            <span className="admin-topbar-label">{branch ? `FILIAL · ${branch.toUpperCase()}` : 'FILIAL BOSHQARUVI'}</span>
+      <main className="mg-main">
+        <header className="mg-topbar">
+          <div className="mg-topbar-left">
+            <button
+              type="button"
+              className="mg-collapse"
+              aria-label={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              aria-expanded={!collapsed}
+              title={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? "0" : "1"); return !value; })}
+            >
+              {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            </button>
+            <div>
+            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : 'Filial boshqaruvi'}</span>
             <h1>Menejer paneli</h1>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="mg-topbar-right">
+            <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />
-            <span className="admin-status">
-              <span />
-              Menejer
-            </span>
+            <span className="mg-role"><i />Menejer</span>
           </div>
         </header>
 
-        <section className="admin-content">
+        <section className="mg-content">
           <Outlet />
         </section>
       </main>

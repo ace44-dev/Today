@@ -4,7 +4,7 @@ import { getAbsentStudents, getAttendanceGroups, getAttendancePage, sendAbsenceN
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { useDebounced, usePagedList } from "./usePagedList";
-import { Badge, EmptyState, inputClass, primaryButton, secondaryButton, daysAgoIso, todayIso } from "./ui";
+import { Badge, EmptyState, inputClass, PageHeader, primaryButton, secondaryButton, daysAgoIso, todayIso } from "./ui";
 
 type Tab = "report" | "absent";
 
@@ -191,14 +191,11 @@ export default function AttendancePage() {
   }, []);
 
   const tabClass = (value: Tab) =>
-    `rounded-xl px-4 py-2 text-sm font-semibold ${tab === value ? "bg-green-600 text-white" : "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50"}`;
+    `inline-flex h-10 items-center rounded-[10px] border px-4 text-sm font-semibold transition ${tab === value ? "border-green-600 bg-green-600 text-white shadow-sm" : "border-gray-200 bg-white text-gray-700 hover:border-green-500 hover:bg-green-50"}`;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Davomat</h2>
-        <p className="text-sm text-gray-500">O‘qituvchilar jurnalidagi davomat: hisobot va kelmaganlarning ota-onasiga xabar.</p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader icon={<CalendarCheck size={24} />} title="Davomat" description="O‘qituvchilar jurnalidagi davomat: hisobot va kelmaganlarning ota-onasiga xabar." />
       <div className="flex gap-2" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "report"} className={tabClass("report")} onClick={() => setTab("report")}>Hisobot</button>
         <button type="button" role="tab" aria-selected={tab === "absent"} className={tabClass("absent")} onClick={() => setTab("absent")}>Kelmaganlar (kun)</button>

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { FileText } from 'lucide-react';
+import { FileCheck2, FileText } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
 import { flagResult, typeById } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
 import '../teacher/teacher-results.css';
+import { PageHeader } from './ui';
 
 export default function ResultsReviewPage() {
   const { results } = useResults();
@@ -21,10 +22,7 @@ export default function ResultsReviewPage() {
   }
 
   return <div className="results-page results-review">
-    <header>
-      <h1>O‘qituvchi natijalari</h1>
-      <p>O‘qituvchilar yuklagan natijalarni tekshiring. Noto‘g‘ri ma’lumot topilsa, KPI bekor qilinadi va o‘qituvchiga ogohlantirish beriladi.</p>
-    </header>
+    <PageHeader icon={<FileCheck2 size={24} />} title="O‘qituvchi natijalari" description="O‘qituvchilar yuklagan natijalarni tekshiring. Noto‘g‘ri ma’lumot topilsa, KPI bekor qilinadi va o‘qituvchiga ogohlantirish beriladi." />
     {error && <p className="results-alert" role="alert">{error}</p>}
     {notice && <p className="results-notice" role="status">{notice}</p>}
     <section className="results-list">

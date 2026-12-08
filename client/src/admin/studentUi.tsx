@@ -4,10 +4,10 @@ import type { StudentStatus, StudentTestResult } from "../services/api";
 type ResultLike = Pick<StudentTestResult, "subject" | "score" | "total" | "reached_level">;
 
 export const STATUS_META: Record<StudentStatus, { label: string; badge: string }> = {
-  waiting: { label: "Imtihon kutmoqda", badge: "bg-orange-50 text-orange-700" },
-  testing: { label: "Testda", badge: "bg-blue-50 text-blue-700" },
-  tested: { label: "Test topshirgan", badge: "bg-purple-50 text-purple-700" },
-  grouped: { label: "Guruhda", badge: "bg-green-50 text-green-700" },
+  waiting: { label: "Imtihon kutmoqda", badge: "bg-orange-100 text-orange-800" },
+  testing: { label: "Testda", badge: "bg-blue-100 text-blue-800" },
+  tested: { label: "Test topshirgan", badge: "bg-purple-100 text-purple-800" },
+  grouped: { label: "Guruhda", badge: "bg-green-100 text-green-800" },
 };
 
 export const STATUS_ORDER: StudentStatus[] = ["waiting", "testing", "tested", "grouped"];
@@ -37,7 +37,7 @@ export function ResultChips({ results }: { results: ResultLike[] }) {
         <span
           key={result.subject}
           title={`${result.score} / ${result.total} to‘g‘ri`}
-          className="rounded-lg bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-800"
+          className="rounded-lg bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800"
         >
           {result.subject}: {result.reached_level}-daraja
           <span className="ml-1 font-normal text-green-700">({result.score}/{result.total})</span>

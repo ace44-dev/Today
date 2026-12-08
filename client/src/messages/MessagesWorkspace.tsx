@@ -3,6 +3,7 @@ import { Check, CheckCheck, Plus, Search, Send, X } from 'lucide-react';
 import { createThread, DEMO_TEACHERS, kindLabel, markSeen, postMessage, seedDemoThreads, setThreadStatus, THREAD_KINDS, unreadCount, type Thread, type ThreadKind, type ThreadSide } from './messagesStore';
 import { useMessages } from './useMessages';
 import './messages.css';
+import { ModalEffects } from '../admin/ui';
 
 type Props = {
   side: ThreadSide;
@@ -136,6 +137,7 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
     </section>
 
     {creating && <div className="results-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setCreating(false); }}>
+      <ModalEffects onClose={() => setCreating(false)} />
       <form className="results-form results-modal" role="dialog" aria-modal="true" aria-labelledby="msg-new-title" onSubmit={create}>
         <div className="results-modal-head"><h2 id="msg-new-title">Yangi murojaat</h2><button type="button" className="results-close" aria-label="Yopish" onClick={() => setCreating(false)}><X size={18} /></button></div>
         {createError && <p className="results-alert" role="alert">{createError}</p>}

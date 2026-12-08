@@ -20,7 +20,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-gray-200 bg-white p-6"><MyAvatar /></section>
         <PasswordCard />
         {isAdmin && <CenterCard />}

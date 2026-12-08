@@ -23,7 +23,7 @@ export function SearchBox({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-9 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50 [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-[10px] border border-gray-200 bg-white pl-10 pr-9 text-sm text-gray-900 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-500/20 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
@@ -59,7 +59,7 @@ export function FilterSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50"
+        className="h-10 rounded-[10px] border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-500/20"
       >
         <option value="">{label}: {allLabel.toLowerCase()}</option>
         {options.map((option) => (
@@ -119,7 +119,7 @@ export function Pagination({
               value={pageSize}
               disabled={disabled}
               onChange={(event) => onPageSize(Number(event.target.value))}
-              className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-green-500"
+              className="h-9 rounded-lg border border-gray-200 bg-white px-2 text-sm outline-none focus:border-green-500"
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>{size} ta</option>

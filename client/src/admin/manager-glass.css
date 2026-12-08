@@ -1,0 +1,193 @@
+/*
+ * Menejer paneli — "GLASS" mavzusi (jiddiy variant). Shishasimon qatlamlar saqlangan, lekin
+ * to'q ko'k-ink asos + zumrad yashil urg'u, kichikroq radius (10/12), nursiz yupqa soyalar.
+ * Faqat `.mg-t-glass` ichida ishlaydi; markup `manager-shell.css` bilan umumiy.
+ * Ritm: 4 px. Boshqaruv 40, menyu bandi 40, radius 10 (boshqaruv) / 12 (karta) / 16 (yon panel).
+ */
+.mg-app.mg-t-glass {
+  /* Tailwind palitrasi: sovuq slate tuslari + zumrad */
+  --color-gray-50: #f6f8fb;
+  --color-gray-100: #eaeff6;
+  --color-gray-200: #d8dfeb;
+  --color-gray-300: #b9c3d6;
+  --color-gray-400: #76839d;
+  --color-gray-500: #526079;
+  --color-gray-600: #3d4a62;
+  --color-gray-700: #2a354b;
+  --color-gray-800: #1a2438;
+  --color-gray-900: #0f1b33;
+  --color-green-50: #e6f6ee;
+  --color-green-100: #cdeedd;
+  --color-green-200: #a4dfc0;
+  --color-green-500: #1f9d6a;
+  --color-green-600: #0f1b33;
+  --color-green-700: #0a6b43;
+  --color-green-800: #08583a;
+
+  --mg-bg: #e9edf4;
+  --mg-text: #0f1b33;
+  --mg-text-2: #3d4a62;
+  --mg-text-3: #526079;
+  --mg-line: #d8dfeb;
+  --mg-forest: #0f1b33;
+  --mg-lime: #4fd1a1;
+  --mg-accent: #0a6b43;
+  --mg-focus: 0 0 0 3px rgb(31 157 106 / 35%);
+  --mg-glass: rgb(255 255 255 / 66%);
+  --mg-glass-line: rgb(255 255 255 / 82%);
+  --mg-shadow: 0 1px 2px rgb(15 27 51 / 6%), 0 8px 24px rgb(15 27 51 / 6%);
+
+  position: relative;
+  isolation: isolate;
+  background: var(--mg-bg);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.mg-t-glass::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(620px 420px at 6% 2%, #4fd1a133, transparent 70%),
+    radial-gradient(720px 520px at 94% 8%, #6f86d633, transparent 70%),
+    radial-gradient(640px 520px at 72% 98%, #4fd1a126, transparent 70%),
+    linear-gradient(180deg, #f2f5fa, #e5eaf2);
+}
+
+/* ---------- Yon panel ---------- */
+.mg-t-glass .mg-sidebar {
+  top: 16px;
+  height: calc(100vh - 32px);
+  margin: 16px 0 16px 16px;
+  border: 1px solid var(--mg-glass-line);
+  border-radius: 16px;
+  background: var(--mg-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: var(--mg-shadow);
+  color: var(--mg-text-2);
+}
+.mg-t-glass .mg-brand { border-bottom: 1px solid rgb(15 27 51 / 8%); color: var(--mg-text); }
+.mg-t-glass .mg-brand-mark { border-radius: 10px; background: var(--mg-forest); color: var(--mg-lime); }
+.mg-t-glass .mg-brand small { color: var(--mg-text-3); letter-spacing: .1em; }
+.mg-t-glass .mg-nav-title { color: var(--color-gray-400); }
+.mg-t-glass .mg-nav-link { border-radius: 8px; color: var(--mg-text-2); font-weight: 500; }
+.mg-t-glass .mg-nav-link svg { color: var(--color-gray-400); }
+.mg-t-glass .mg-nav-link:hover { background: rgb(15 27 51 / 6%); color: var(--mg-text); }
+.mg-t-glass .mg-nav-link:hover svg { color: var(--mg-text); }
+.mg-t-glass .mg-nav-link.is-active { background: var(--mg-forest); color: #fff; font-weight: 600; box-shadow: 0 2px 8px rgb(15 27 51 / 22%); }
+.mg-t-glass .mg-nav-link.is-active svg { color: var(--mg-lime); }
+.mg-t-glass .mg-side-foot { border-top: 1px solid rgb(15 27 51 / 8%); }
+.mg-t-glass .mg-user { border-radius: 10px; background: rgb(255 255 255 / 70%); }
+.mg-t-glass .mg-avatar { background: var(--mg-forest); color: var(--mg-lime); }
+.mg-t-glass .mg-user b { color: var(--mg-text); }
+.mg-t-glass .mg-user small { color: var(--mg-text-3); }
+.mg-t-glass .mg-user-exit { color: var(--mg-text-3); border-radius: 8px; }
+.mg-t-glass .mg-user-exit:hover { background: #fee2e2; color: #b91c1c; }
+.mg-t-glass .mg-side-btn { border-radius: 8px; color: var(--mg-text-2); }
+.mg-t-glass .mg-side-btn svg { color: var(--color-gray-400); }
+.mg-t-glass .mg-side-btn:hover { background: rgb(15 27 51 / 6%); color: var(--mg-text); }
+
+/* ---------- Topbar ---------- */
+.mg-t-glass .mg-topbar {
+  top: 16px;
+  height: 64px;
+  margin: 16px 32px 0;
+  padding: 0 20px;
+  border: 1px solid var(--mg-glass-line);
+  border-radius: 12px;
+  background: var(--mg-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: var(--mg-shadow);
+}
+.mg-t-glass .mg-topbar-label { color: var(--mg-accent); }
+.mg-t-glass .mg-date { border-radius: 10px; border-color: var(--mg-line); background: rgb(255 255 255 / 70%); font-weight: 500; }
+.mg-t-glass .mg-date svg { color: var(--mg-text-3); }
+.mg-t-glass .mg-role { border-radius: 10px; background: var(--mg-forest); color: #fff; }
+.mg-t-glass .mg-role i { background: var(--mg-lime); box-shadow: 0 0 0 3px rgb(79 209 161 / 25%); }
+.mg-t-glass .mg-collapse { border-color: var(--mg-line); background: rgb(255 255 255 / 70%); }
+.mg-t-glass .mg-content { padding-top: 24px; }
+
+/* ---------- Kartalar, jadvallar, boshqaruvlar ----------
+ * Yengillik: kartalarda backdrop-filter yo'q (fon silliq gradient, blur ko'rinmaydi, lekin GPU'ni yeydi).
+ * Blur faqat yon panelda (qimirlamaydi) va topbarda (ostidan kontent aylanadi). */
+.mg-t-glass .bg-white {
+  background-color: rgb(255 255 255 / 72%);
+}
+.mg-t-glass .rounded-2xl { border-radius: 12px; }
+.mg-t-glass .rounded-xl { border-radius: 10px; }
+.mg-t-glass .rounded-2xl.border, .mg-t-glass .admin-empty {
+  border-color: var(--mg-glass-line);
+  box-shadow: var(--mg-shadow);
+}
+.mg-t-glass .admin-empty { border-radius: 12px; border-style: solid; background: rgb(255 255 255 / 66%); color: var(--mg-text-3); }
+.mg-t-glass input, .mg-t-glass select, .mg-t-glass textarea { background-color: rgb(255 255 255 / 88%); border-radius: 10px; }
+.mg-t-glass input.bg-white, .mg-t-glass select.bg-white, .mg-t-glass button.bg-white, .mg-t-glass label.bg-white { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Modal oynalar: qattiq oq sirt, aniq soya; orqa fon biroz xiralashadi */
+.mg-t-glass .mg-overlay, .mg-t-glass .results-modal-backdrop { background: rgb(15 27 51 / 50%); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.mg-t-glass .mg-modal, .mg-t-glass .results-form.results-modal { background-color: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 24px 64px rgb(15 27 51 / 30%); border: 0; }
+.mg-t-glass .results-form.results-modal { border-radius: 16px; padding: 24px; }
+.mg-t-glass .results-modal-head { margin: 0 0 16px; padding-bottom: 16px; border-bottom: 1px solid var(--color-gray-100); }
+.mg-t-glass .results-modal-head h2 { margin: 0; font-size: 18px; line-height: 28px; font-weight: 700; }
+.mg-t-glass .results-close { width: 36px; height: 36px; place-items: center; border-radius: 8px; color: var(--mg-text-3); }
+.mg-t-glass .results-close:hover { background: var(--color-gray-100); color: var(--mg-text); }
+.mg-t-glass .results-secondary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 40px; margin-top: 12px; font-size: 14px; }
+.mg-t-glass .results-modal .results-primary { width: 100%; justify-content: center; margin-top: 16px; height: 44px; }
+.mg-t-glass table thead { background: rgb(246 248 251 / 80%); }
+.mg-t-glass table th { color: var(--mg-text-3); }
+.mg-t-glass table tbody tr:hover { background: rgb(255 255 255 / 70%); }
+.mg-t-glass .divide-y > :not(:first-child) { border-color: rgb(15 27 51 / 8%); }
+
+/* Sahifa sarlavhasi: ixcham, to'q belgi */
+.mg-t-glass .admin-page-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--mg-forest); color: var(--mg-lime); box-shadow: none; }
+.mg-t-glass .admin-page-title h2 { color: var(--mg-text); font-weight: 700; }
+
+/* Asosiy tugma: to'q ink, oq matn */
+.mg-t-glass .bg-green-600 { box-shadow: 0 1px 2px rgb(15 27 51 / 18%); }
+.mg-t-glass .hover\:bg-green-700:hover { background-color: #22304f; }
+.mg-t-glass .rounded-\[10px\] { border-radius: 10px; }
+
+/* Filtr chiplari/tablar: to'rtburchak (pill emas), faol — to'q ink */
+.mg-t-glass button[aria-pressed], .mg-t-glass [role="tab"] { border-radius: 10px; }
+.mg-t-glass button[aria-pressed="true"], .mg-t-glass [role="tab"][aria-selected="true"] { background: var(--mg-forest); border-color: var(--mg-forest); color: #fff; box-shadow: 0 1px 2px rgb(15 27 51 / 18%); }
+.mg-t-glass button[aria-pressed="true"] > span { background: rgb(255 255 255 / 18%); color: #fff; }
+
+/* Xabarlar, natijalar */
+.mg-t-glass .msg-tabs button { border-radius: 8px; }
+.mg-t-glass .msg-tabs button.active { background: var(--mg-forest); border-color: var(--mg-forest); color: #fff; }
+.mg-t-glass .msg-item.active { background: rgb(230 246 238 / 70%); box-shadow: inset 3px 0 0 var(--color-green-500); }
+.mg-t-glass .msg-search { border-radius: 10px; }
+.mg-t-glass .msg-wrap, .mg-t-glass .results-form, .mg-t-glass .results-list, .mg-t-glass .results-warnings {
+  border-color: var(--mg-glass-line);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 68%);
+  box-shadow: var(--mg-shadow);
+}
+.mg-t-glass .msg-list, .mg-t-glass .msg-compose, .mg-t-glass .msg-thread-head, .mg-t-glass .msg-item { background: transparent; }
+.mg-t-glass .msg-thread { background: rgb(234 239 246 / 60%); }
+.mg-t-glass .msg-bubble { border-radius: 10px; border-top-left-radius: 3px; }
+.mg-t-glass .msg-bubble.own { background: var(--color-green-100); border-top-left-radius: 10px; border-top-right-radius: 3px; }
+.mg-t-glass .results-primary { background: var(--mg-forest); border-radius: 10px; }
+.mg-t-glass .results-primary:hover { background: #22304f; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mg-t-glass .mg-sidebar, .mg-t-glass .mg-topbar { background: rgb(255 255 255 / 96%); }
+  .mg-t-glass .bg-white { background-color: #fff; }
+}
+
+/* ---------- Adaptiv ---------- */
+/* Yig'ilgan yon menyu: shisha panel kengligi 72 px */
+.mg-t-glass.is-collapsed .mg-brand-mark { margin: 0; }
+
+@media (max-width: 1100px) {
+  .mg-t-glass { --mg-sidebar: 72px; }
+  .mg-t-glass .mg-sidebar { margin-left: 12px; }
+  .mg-t-glass .mg-topbar { margin: 12px 20px 0; top: 12px; }
+  .mg-t-glass .mg-nav-group + .mg-nav-group { border-top-color: rgb(15 27 51 / 8%); }
+}
+@media (max-width: 720px) {
+  .mg-t-glass .mg-topbar { margin: 12px 12px 0; padding: 0 12px; height: 56px; }
+  .mg-t-glass .mg-sidebar { margin: 12px 0 12px 8px; top: 12px; height: calc(100vh - 24px); }
+}

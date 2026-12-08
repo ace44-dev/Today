@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, Plus, Trash2, X } from 'lucide-react';
 import { APPEAL_KINDS, cancelEvent, completeEvent, createEvent, resolveAppeal, setAttendance } from '../results/eventsStore';
 import { useEvents } from '../results/useEvents';
 import FileUpload from './FileUpload';
 import { assetUrl } from '../services/siteApi';
 import '../teacher/teacher-results.css';
+import { ModalEffects, PageHeader } from './ui';
 
 type RoleDraft = { name: string; kpi: number; slots: number };
 const emptyRole = (): RoleDraft => ({ name: '', kpi: 5, slots: 1 });
@@ -46,10 +47,12 @@ export default function EventsManagePage() {
   }
 
   return <div className="results-page results-review">
-    <header className="events-admin-head">
-      <div><h1>Tadbirlar</h1><p>Tadbir va rollarni yarating. Tadbir yakunlanganda qatnashgan o‘qituvchilarga rol KPI’si beriladi.</p></div>
-      <button type="button" className="results-primary" onClick={() => { setFormError(''); setNotice(''); setOpen(true); }}><Plus size={17} /> Yangi tadbir</button>
-    </header>
+    <PageHeader
+      icon={<CalendarDays size={24} />}
+      title="Tadbirlar"
+      description="Tadbir va rollarni yarating. Tadbir yakunlanganda qatnashgan o‘qituvchilarga rol KPI’si beriladi."
+      actions={<button type="button" className="results-primary" onClick={() => { setFormError(''); setNotice(''); setOpen(true); }}><Plus size={17} /> Yangi tadbir</button>}
+    />
     {error && <p className="results-alert" role="alert">{error}</p>}
     {notice && <p className="results-notice" role="status">{notice}</p>}
 
@@ -99,6 +102,7 @@ export default function EventsManagePage() {
     </section>
 
     {open && <div className="results-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+      <ModalEffects onClose={() => setOpen(false)} />
       <form className="results-form results-modal" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" onSubmit={submit}>
         <div className="results-modal-head"><h2 id="event-modal-title">Yangi tadbir</h2><button type="button" className="results-close" aria-label="Yopish" onClick={() => setOpen(false)}><X size={18} /></button></div>
         {formError && <p className="results-alert" role="alert">{formError}</p>}

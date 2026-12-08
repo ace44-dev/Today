@@ -16,7 +16,7 @@ import {
 } from "../services/tasksApi";
 import { FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
-import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
+import { Badge, Dialog, EmptyState, inputClass, PageHeader, primaryButton, secondaryButton } from "./ui";
 
 const ROLE_LABELS: Record<string, string> = {
   superadmin: "Superadmin",
@@ -42,56 +42,56 @@ const STATUS_STYLES: Record<TaskStatus, string> = {
   completed: "bg-green-100 text-green-700",
 };
 
+const pad2 = (value: number) => String(value).padStart(2, "0");
+/** KK.OO.YYYY SS:DD */
 const formatDateTime = (iso: string) => {
   const date = new Date(iso);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+};
+/** YYYY-MM-DD (yoki ISO) -> KK.OO.YYYY */
+const formatDay = (value: string) => {
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return year && month && day ? `${day}.${month}.${year}` : value;
 };
 
-const STRIPES = (color: string) =>
-  `repeating-linear-gradient(135deg, ${color} 0 6px, rgba(255,255,255,0.65) 6px 12px)`;
-
-/** Bosqichlar zanjiri: bajarilgan — qizil, keyingisi — oq, ulanish chiziqlari yo'l-yo'l. */
+/** Bosqichlar zanjiri: bajarilgan — yashil belgi, navbatdagi — to'q ramka, qolganlari — kulrang. */
 function Stepper({ task, canAct, onComplete, busy }: { task: Task; canAct: boolean; onComplete: (stepId: number) => void; busy: boolean }) {
   const nextId = task.steps.find((step) => !step.completedAt)?.id;
   return (
-    <ol className="flex items-start overflow-x-auto rounded-2xl bg-[#3a3a3a] px-6 pb-4 pt-5">
+    <ol className="flex overflow-x-auto rounded-xl border border-gray-100 bg-gray-50 px-5 py-4">
       {task.steps.map((step, index) => {
         const done = Boolean(step.completedAt);
         const isNext = step.id === nextId;
-        const previousDone = index > 0 && Boolean(task.steps[index - 1].completedAt);
+        const last = index === task.steps.length - 1;
+        const actionable = isNext && canAct;
         return (
-          <li key={step.id} className="flex items-start">
-            {index > 0 && (
-              <span
-                aria-hidden
-                className="mt-[52px] h-3 w-10 shrink-0 sm:w-14"
-                style={{ background: STRIPES(done || previousDone ? "#5cb85c" : "#c9cccf") }}
-              />
-            )}
-            <div className="flex w-[104px] flex-col items-center gap-1.5 text-center">
-              <span className={`w-full truncate text-xs font-bold ${done ? "text-[#ff3b47]" : "text-white"}`} title={step.title}>
-                {step.title}
-              </span>
+          <li key={step.id} className={`flex min-w-[148px] flex-col ${last ? "" : "flex-1"}`}>
+            <div className="flex items-center">
               <button
                 type="button"
-                disabled={!canAct || !isNext || busy}
+                disabled={!actionable || busy}
                 onClick={() => onComplete(step.id)}
-                aria-label={done ? `${step.title} — bajarilgan` : isNext && canAct ? `${step.title} — bajarildi deb belgilash` : step.title}
-                title={isNext && canAct ? "Bajarildi deb belgilash" : step.title}
-                className={`grid h-20 w-20 place-items-center rounded-xl shadow-lg transition ${
-                  done ? "bg-[#ff3b47]" : "bg-white"
-                } ${isNext && canAct ? "ring-4 ring-green-400/70 hover:scale-105" : "cursor-default"}`}
+                aria-label={done ? `${step.title} — bajarilgan` : actionable ? `${step.title} — bajarildi deb belgilash` : step.title}
+                title={actionable ? "Bajarildi deb belgilash" : step.title}
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold transition ${
+                  done
+                    ? "bg-green-500 text-white"
+                    : isNext
+                      ? "border-2 border-gray-900 bg-white text-gray-900"
+                      : "border border-gray-200 bg-white text-gray-400"
+                } ${actionable ? "ring-4 ring-green-500/25 hover:bg-green-50" : "cursor-default"}`}
               >
-                <span className={`grid h-9 w-9 place-items-center rounded-full ${done ? "bg-white text-[#ff3b47]" : "bg-gray-400 text-white"}`}>
-                  <Check size={20} strokeWidth={3} />
-                </span>
+                {done ? <Check size={18} strokeWidth={3} /> : index + 1}
               </button>
-              {step.completedAt && (
-                <span className="text-[11px] font-bold leading-tight text-[#ff3b47]">
-                  {formatDateTime(step.completedAt).replace(" ", "\n")}
-                </span>
-              )}
+              {!last && <span aria-hidden className={`mx-2 h-0.5 flex-1 rounded-full ${done ? "bg-green-500" : "bg-gray-200"}`} />}
+            </div>
+            <div className="mt-2 pr-3">
+              <span className={`block text-sm font-semibold leading-5 ${done || isNext ? "text-gray-900" : "text-gray-500"}`}>{step.title}</span>
+              {step.completedAt ? (
+                <span className="mt-0.5 block text-xs text-gray-500">{formatDateTime(step.completedAt)}</span>
+              ) : isNext ? (
+                <span className="mt-0.5 block text-xs font-semibold text-green-700">Navbatdagi bosqich</span>
+              ) : null}
             </div>
           </li>
         );
@@ -136,7 +136,7 @@ function TaskCard({ task, isAdmin, onChanged, onError, onEdit }: { task: Task; i
           <p className="mt-1 text-sm text-gray-500">
             {task.assigneeName} · {ROLE_LABELS[task.assigneeRole] ?? task.assigneeRole}
             {task.createdByName && <> · Bergan: {task.createdByName}</>}
-            {task.dueDate && <> · Muddat: <span className={task.overdue ? "font-semibold text-red-600" : ""}>{task.dueDate}</span></>}
+            {task.dueDate && <> · Muddat: <span className={task.overdue ? "font-semibold text-red-600" : ""}>{formatDay(task.dueDate)}</span></>}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -160,7 +160,7 @@ function TaskCard({ task, isAdmin, onChanged, onError, onEdit }: { task: Task; i
           <div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${task.progress}%` }} />
         </div>
         <Stepper task={task} canAct={canAct} onComplete={(stepId) => void complete(stepId)} busy={busy} />
-        {canAct && <p className="mt-2 text-xs text-gray-500">Navbatdagi bosqich yashil ramkada. Bajargach ustiga bosib belgilang.</p>}
+        {canAct && <p className="mt-2 text-xs text-gray-500">Bajargach, navbatdagi bosqich raqamini bosib belgilang.</p>}
       </div>
     </article>
   );
@@ -383,21 +383,22 @@ export default function TasksPage() {
   }, [isAdmin]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Vazifalar</h2>
-          <p className="text-sm text-gray-500">{isSuperadmin ? "Xodimlarga bosqichma-bosqich vazifa bering va bajarilishini kuzating." : isAdmin ? "Superadmin bergan vazifalarni bajaring, o‘qituvchilarga esa o‘zingiz vazifa bering." : "Sizga berilgan vazifalar. Bosqichlarni ketma-ket belgilab boring."}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterSelect label="Holat" value={status} onChange={setStatus} options={(Object.keys(STATUS_LABELS) as TaskStatus[]).map((key) => ({ value: key, label: STATUS_LABELS[key] }))} />
-          {isAdmin && (
-            <FilterSelect label="Xodim" value={assigneeId} onChange={setAssigneeId} options={assignees.map((person) => ({ value: String(person.id), label: person.fullName }))} />
-          )}
-          <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilash"><RefreshCw size={16} /></button>
-          {isAdmin && <button type="button" className={primaryButton} onClick={() => setDialog("new")}><Plus size={17} /> Yangi vazifa</button>}
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icon={<ClipboardCheck size={24} />}
+        title="Vazifalar"
+        description={isSuperadmin ? "Xodimlarga bosqichma-bosqich vazifa bering va bajarilishini kuzating." : isAdmin ? "Superadmin bergan vazifalarni bajaring, o‘qituvchilarga esa o‘zingiz vazifa bering." : "Sizga berilgan vazifalar. Bosqichlarni ketma-ket belgilab boring."}
+        actions={
+          <>
+            <FilterSelect label="Holat" value={status} onChange={setStatus} options={(Object.keys(STATUS_LABELS) as TaskStatus[]).map((key) => ({ value: key, label: STATUS_LABELS[key] }))} />
+            {isAdmin && (
+              <FilterSelect label="Xodim" value={assigneeId} onChange={setAssigneeId} options={assignees.map((person) => ({ value: String(person.id), label: person.fullName }))} />
+            )}
+            <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilash"><RefreshCw size={16} /></button>
+            {isAdmin && <button type="button" className={primaryButton} onClick={() => setDialog("new")}><Plus size={17} /> Yangi vazifa</button>}
+          </>
+        }
+      />
 
       {stats && stats.totals.total > 0 && <TaskReport stats={stats} />}
 
