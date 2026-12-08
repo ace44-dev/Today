@@ -231,19 +231,18 @@ export class StudentsService {
 
   /** Bugun ro'yxatdan o'tganlar va testi davom etayotganlar (examiner va menejer ko'radi). */
   async getExamQueue() {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    // Kutayotganlar va davom etayotganlar kunidan qat'i nazar ko'rinadi; yakunlanganlar — bugun natija olganlar.
+    // "Bugun" — Toshkent vaqti bilan (server UTC da ishlasa ham tun yarmi bo'yicha to'g'ri).
+    const DAY_START = `(date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')`;
+    // Kutayotganlar, davom etayotganlar va hali boshqa fanlari qolganlar kunidan qat'i nazar ko'rinadi (7 kun);
+    // yakunlanganlar — bugun natija olganlar.
     const students = await this.studentIntakes
       .createQueryBuilder('s')
-      .where('s.created_at >= :start', { start: startOfToday })
+      .where(`s.created_at >= ${DAY_START}`)
       .orWhere("s.exam_status = 'in_progress'")
-      .orWhere("(s.exam_status = 'waiting' AND s.status <> 'grouped' AND s.created_at >= :recent)", {
-        recent: new Date(startOfToday.getTime() - 7 * 24 * 3600 * 1000),
-      })
+      .orWhere(`(s.exam_status = 'waiting' AND s.status <> 'grouped' AND s.created_at >= ${DAY_START} - interval '7 days')`)
+      .orWhere(`(s.exam_status = 'completed' AND s.status = 'testing' AND s.created_at >= ${DAY_START} - interval '7 days')`)
       .orWhere(
-        `EXISTS (SELECT 1 FROM jsonb_array_elements(s.test_results) r WHERE (r->>'completed_at')::timestamptz >= :start)`,
-        { start: startOfToday },
+        `EXISTS (SELECT 1 FROM jsonb_array_elements(s.test_results) r WHERE (r->>'completed_at')::timestamptz >= ${DAY_START})`,
       )
       .orderBy('s.created_at', 'ASC')
       .getMany();

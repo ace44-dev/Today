@@ -111,7 +111,10 @@ export default function ExaminerPanel() {
   ));
   // Serverda jarayonda, lekin planshetga biriktirilmagan (eski) testlar
   const active = students.filter((student) => student.examStatus === 'in_progress' && !onTablet.has(student.id));
-  const completed = students.filter((student) => student.examStatus === 'completed');
+  const dayStart = new Date().setHours(0, 0, 0, 0);
+  const completed = students.filter((student) => student.examStatus === 'completed' && (
+    new Date(student.createdAt).getTime() >= dayStart || student.testResults.some((result) => result.completed_at && new Date(result.completed_at).getTime() >= dayStart)
+  ));
 
   return (
     <main className="examiner-panel">

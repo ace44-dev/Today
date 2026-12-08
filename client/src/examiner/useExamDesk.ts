@@ -108,7 +108,11 @@ export function useExamDesk() {
   ));
   // Serverda jarayonda, lekin planshetga biriktirilmagan (eski) testlar
   const stuck = students.filter((student) => student.examStatus === 'in_progress' && !onTablet.has(student.id));
-  const completed = students.filter((student) => student.examStatus === 'completed');
+  // Bugun yakunlanganlar: bugun ro'yxatdan o'tgan yoki bugun natija olgan (eski, boshqa fani qolganlar bu yerga kirmaydi)
+  const dayStart = new Date().setHours(0, 0, 0, 0);
+  const completed = students.filter((student) => student.examStatus === 'completed' && (
+    new Date(student.createdAt).getTime() >= dayStart || student.testResults.some((result) => result.completed_at && new Date(result.completed_at).getTime() >= dayStart)
+  ));
   const freeTablets = tablets.filter((tablet) => tablet.online && !tablet.assignment).length;
 
   return {

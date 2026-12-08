@@ -100,7 +100,7 @@ export type ExaminerQueueStudent = {
   status: StudentStatus;
   examStatus: "waiting" | "in_progress" | "completed";
   testSubject: string | null;
-  testResults: StudentTestResultInput[];
+  testResults: (StudentTestResultInput & { completed_at?: string })[];
   /** O'quvchi o'zini shu CEFR darajasida deydi (menejer kiritgan). */
   claimedCefr: string | null;
   preferredTimes: string[];

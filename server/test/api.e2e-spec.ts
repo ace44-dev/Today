@@ -545,6 +545,19 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(row.examStatus).toBe('completed');
   });
 
+  it('keeps partly tested students (other subjects left) in the queue on later days', async () => {
+    const created = await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, subjects, consent, status, exam_status, test_results, created_at)
+       VALUES ('E2E Yarim test', '901112266', ARRAY['E2E Fan', 'E2E Fan 2'], true, 'testing', 'completed',
+               jsonb_build_array(jsonb_build_object('subject', 'E2E Fan', 'score', 5, 'total', 10, 'reached_level', 1,
+                                 'completed_at', (now() - interval '2 days')::text)),
+               now() - interval '3 days') RETURNING id`,
+    );
+    const id: string = created.rows[0].id;
+    const queue = await call('GET', '/students/exam/queue', 'examiner');
+    expect(queue.data.students.some((student: { id: string }) => student.id === id), 'student with untested subjects stays visible').toBe(true);
+  });
+
   it('keeps tablet state on the server: one device per tablet, random free assignment, forward-only phases', async () => {
     const student = await db.query(
       `INSERT INTO student_intakes (full_name, phone1, subjects, consent)
