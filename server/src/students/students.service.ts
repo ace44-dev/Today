@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
 import { analyzeExamAnswers, scoreExamAnswers } from '../exam/exam-scoring.js';
@@ -50,6 +50,9 @@ export const STUDENT_STATUSES: StudentStatus[] = [
   'tested',
   'grouped',
 ];
+
+const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const CEFR_SUBJECT_NAMES = ['Ingliz tili', 'IELTS'];
 
 @Injectable()
 export class StudentsService {
@@ -160,13 +163,20 @@ export class StudentsService {
   async getExamQueue() {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
-    const students = await this.studentIntakes.find({
-      where: [
-        { createdAt: MoreThanOrEqual(startOfToday) },
-        { examStatus: 'in_progress' },
-      ],
-      order: { createdAt: 'ASC' },
-    });
+    // Kutayotganlar va davom etayotganlar kunidan qat'i nazar ko'rinadi; yakunlanganlar — bugun natija olganlar.
+    const students = await this.studentIntakes
+      .createQueryBuilder('s')
+      .where('s.created_at >= :start', { start: startOfToday })
+      .orWhere("s.exam_status = 'in_progress'")
+      .orWhere("(s.exam_status = 'waiting' AND s.status <> 'grouped' AND s.created_at >= :recent)", {
+        recent: new Date(startOfToday.getTime() - 7 * 24 * 3600 * 1000),
+      })
+      .orWhere(
+        `EXISTS (SELECT 1 FROM jsonb_array_elements(s.test_results) r WHERE (r->>'completed_at')::timestamptz >= :start)`,
+        { start: startOfToday },
+      )
+      .orderBy('s.created_at', 'ASC')
+      .getMany();
     return {
       students: students.map((student) => ({
         id: student.id,
@@ -210,7 +220,35 @@ export class StudentsService {
       confirmed: skills.every((skill) => skill.correct / skill.total >= 0.6),
       finishedAt: new Date().toISOString(),
     };
-    await this.dataSource.query(`UPDATE student_intakes SET cefr_outcome = $2::jsonb WHERE id = $1`, [id, JSON.stringify(outcome)]);
+    // Test qaysi fandan ekani planshet biriktirilishidan olinadi (bo'lmasa — anketadagi CEFR fani).
+    const [tablet] = await this.dataSource.query(`SELECT subject FROM exam_tablets WHERE student_id = $1`, [id]);
+    const subject: string | undefined = tablet?.subject ?? intake.subjects.find((name) => CEFR_SUBJECT_NAMES.includes(name));
+    if (!subject) throw new BadRequestException('CEFR testi uchun fan aniqlanmadi.');
+
+    // Natija oddiy test natijasi kabi hisobga olinadi: o'quvchi navbatdan chiqadi va guruhga biriktirilishi mumkin.
+    // Daraja: A1–A2 → 1, B1–B2 → 2, C1–C2 → 3; tasdiqlanmasa bir daraja past (kamida 1).
+    const claimedIndex = Math.max(0, CEFR_ORDER.indexOf(intake.claimedCefr));
+    const claimedLevel = Math.floor(claimedIndex / 2) + 1;
+    const reachedLevel = outcome.confirmed ? claimedLevel : Math.max(1, claimedLevel - 1);
+    const testResults = [
+      ...(intake.testResults ?? []).filter((item) => item.subject !== subject),
+      {
+        subject,
+        score: skills.reduce((sum, skill) => sum + skill.correct, 0),
+        total: skills.reduce((sum, skill) => sum + skill.total, 0),
+        reached_level: reachedLevel,
+        completed_at: outcome.finishedAt,
+        confirmed: outcome.confirmed,
+      },
+    ];
+    const allTested = intake.subjects.every((name) => testResults.some((item) => item.subject === name));
+    await this.dataSource.query(
+      `UPDATE student_intakes
+       SET cefr_outcome = $2::jsonb, test_results = $3::jsonb, exam_status = 'completed',
+           status = CASE WHEN status = 'grouped' THEN 'grouped' WHEN $4::boolean THEN 'tested' ELSE 'testing' END
+       WHERE id = $1`,
+      [id, JSON.stringify(outcome), JSON.stringify(testResults), allTested],
+    );
     return outcome;
   }
 

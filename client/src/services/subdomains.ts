@@ -157,3 +157,31 @@ export function panelPath(path: string): string {
   const onAdminHost = isPanelHost();
   return onAdminHost ? path.replace(/^\/admin\/?/, '/') : path;
 }
+
+/** Rolning o'z moduli (kirgandan keyin shu subdomenga o'tadi). */
+export function moduleForRole(role: string | null | undefined): ModuleSubdomain {
+  switch (role) {
+    case 'yurist': return 'yurist';
+    case 'teacher': return 'teacher';
+    case 'warehouse': return 'warehouse';
+    case 'branch': return 'branch';
+    case 'tablet': return 'qabul';
+    case 'examiner': return 'examiner';
+    case 'publisher': return 'publisher';
+    case 'manager': return 'manager';
+    default: return 'superadmin';
+  }
+}
+
+/** Modul himoyalari bilan bir xil qoida: rol shu modulga kira oladimi (superadmin — hammasiga). */
+export function canEnterModule(role: string | null | undefined, module: ModuleSubdomain): boolean {
+  if (!role) return false;
+  if (role === 'superadmin') return true;
+  if (module === 'yurist') return role === 'yurist' || role === 'manager';
+  return moduleForRole(role) === module;
+}
+
+const MODULES: readonly string[] = ['superadmin', 'manager', 'qabul', 'teacher', 'publisher', 'examiner', 'warehouse', 'branch', 'yurist'];
+export function isModuleName(value: string | null | undefined): value is ModuleSubdomain {
+  return Boolean(value && MODULES.includes(value));
+}

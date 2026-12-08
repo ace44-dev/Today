@@ -517,6 +517,33 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('POST', '/attendance/absence-notices', 'manager', { date: '2099-03-03', studentIds: ids })).status).toBe(400);
   });
 
+  it('records CEFR results as a finished test and keeps older waiting students in the queue', async () => {
+    const created = await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, subjects, consent, claimed_cefr, created_at)
+       VALUES ('E2E CEFR o‘quvchi', '901112255', ARRAY['Ingliz tili'], true, 'B1', now() - interval '3 days') RETURNING id`,
+    );
+    const id: string = created.rows[0].id;
+
+    const before = await call('GET', '/students/exam/queue', 'examiner');
+    expect(before.data.students.some((student: { id: string }) => student.id === id), 'waiting student from 3 days ago is still queued').toBe(true);
+
+    const skills = [{ skill: 'listening', correct: 8, total: 10 }, { skill: 'reading', correct: 7, total: 10 }];
+    expect((await call('POST', `/students/${id}/cefr-result`, 'examiner', { skills: [skills[0]] })).status).toBe(400);
+    const saved = await call('POST', `/students/${id}/cefr-result`, 'examiner', { skills });
+    expect(saved.status).toBe(200);
+    expect(saved.data.confirmed).toBe(true);
+
+    const student = await call('GET', `/students/${id}`, 'manager');
+    expect(student.data.examStatus).toBe('completed');
+    expect(student.data.status).toBe('tested');
+    expect(student.data.testResults[0]).toMatchObject({ subject: 'Ingliz tili', score: 15, total: 20, reached_level: 2 });
+
+    const after = await call('GET', `/students/exam/queue`, 'examiner');
+    const row = after.data.students.find((entry: { id: string }) => entry.id === id);
+    expect(row, 'finished today → visible in the completed list').toBeTruthy();
+    expect(row.examStatus).toBe('completed');
+  });
+
   it('keeps tablet state on the server: one device per tablet, random free assignment, forward-only phases', async () => {
     const student = await db.query(
       `INSERT INTO student_intakes (full_name, phone1, subjects, consent)

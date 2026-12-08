@@ -1,11 +1,12 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
+  getAdminToken,
   getUserRole,
   homePathFor,
   isStaffLoggedIn,
   type AppRole,
 } from '../services/auth';
-import { panelPath } from '../services/subdomains';
+import { moduleForRole, panelPath } from '../services/subdomains';
 import ModuleRedirect from './ModuleRedirect';
 
 /** Kirmagan bo'lsa loginga, roli mos kelmasa o'z bosh sahifasiga yuboradi. */
@@ -13,6 +14,9 @@ export default function ProtectedRoute({ roles }: { roles?: AppRole[] }) {
   const location = useLocation();
 
   if (!isStaffLoggedIn()) {
+    // Kirgan, lekin panel xodimi emas (o'qituvchi, yurist, ombor...) — o'z moduliga.
+    const other = getUserRole();
+    if (getAdminToken() && other) return <ModuleRedirect module={moduleForRole(other)} />;
     return (
       <Navigate
         to="/login"

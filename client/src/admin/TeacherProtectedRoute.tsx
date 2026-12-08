@@ -1,10 +1,5 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { isTeacherLoggedIn } from '../services/auth';
+import ModuleGuard from './ModuleGuard';
 
 export default function TeacherProtectedRoute() {
-  const location = useLocation();
-  if (!isTeacherLoggedIn()) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
-  }
-  return <Outlet />;
+  return <ModuleGuard roles={['teacher']} />;
 }

@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { homePathFor, loginAdmin } from '../../services/auth';
-import { isModuleSubdomain, modulePath, moduleUrl, panelModuleFor, type ModuleSubdomain } from '../../services/subdomains';
+import { canEnterModule, isModuleName, isModuleSubdomain, moduleForRole, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -33,25 +33,12 @@ export default function AdminLogin() {
         ? `${originRoute.pathname ?? '/'}${originRoute.search ?? ''}${originRoute.hash ?? ''}`
         : new URLSearchParams(location.search).get('returnTo');
       const account = await loginAdmin(email.trim(), password);
-      const publisherRequested = new URLSearchParams(location.search).get('returnModule') === 'publisher'
-        || Boolean(from && (from === '/publisher' || from.startsWith('/publisher/')));
-      const examinerRequested = new URLSearchParams(location.search).get('returnModule') === 'examiner'
-        || Boolean(from && (from === '/examiner' || from.startsWith('/examiner/')));
-      const yuristRequested = new URLSearchParams(location.search).get('returnModule') === 'yurist'
-        || Boolean(from && (from === '/yurist' || from.startsWith('/yurist/')));
-      const target: ModuleSubdomain = account.user.role === 'yurist' || yuristRequested
-        ? 'yurist'
-        : account.user.role === 'teacher'
-        ? 'teacher'
-        : account.user.role === 'warehouse'
-          ? 'warehouse'
-          : account.user.role === 'branch'
-            ? 'branch'
-            : account.user.role === 'tablet'
-              ? 'qabul'
-            : account.user.role === 'examiner' || examinerRequested
-              ? 'examiner'
-              : account.user.role === 'publisher' || publisherRequested ? 'publisher' : panelModuleFor(account.user.role);
+      const params = new URLSearchParams(location.search);
+      const requested = params.get('returnModule') ?? (from ? from.split(/[/?#]/)[1] : '');
+      // So'ralgan modul faqat rol unga kira olsa hisobga olinadi; aks holda rolning o'z moduli (aylanib qolmaslik uchun).
+      const target: ModuleSubdomain = isModuleName(requested) && requested !== 'superadmin' && requested !== 'manager' && canEnterModule(account.user.role, requested)
+        ? requested
+        : moduleForRole(account.user.role);
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
       const destination = target === 'warehouse' || target === 'branch' || target === 'qabul' || target === 'publisher'
         ? undefined
