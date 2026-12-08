@@ -3,9 +3,10 @@ import { ChevronRight } from 'lucide-react';
 import './mobile.css';
 
 /** Ekran sarlavhasi: kichik izoh + katta nom + profil avatari. */
-export function ScreenHeader({ eyebrow, title, initials, onProfile }: { eyebrow?: string; title: string; initials?: string; onProfile?: () => void }) {
+export function ScreenHeader({ eyebrow, title, initials, onProfile, aside }: { eyebrow?: string; title: string; initials?: string; onProfile?: () => void; aside?: ReactNode }) {
   return <header className="m-header">
     <div><p>{eyebrow}</p><h1>{title}</h1></div>
+    {aside}
     {onProfile && <button type="button" className="m-avatar" onClick={onProfile} aria-label="Profil">{initials}</button>}
   </header>;
 }

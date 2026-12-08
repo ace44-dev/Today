@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { CalendarDays, Check, MapPin, School, TrendingUp, ChevronLeft, ChevronRight, Eye, EyeOff, Clock, GraduationCap, Lock, LogOut, Mail, MessageSquare, RotateCw, ShieldCheck, UserRound, X } from 'lucide-react';
+import { CalendarDays, Check, MapPin, School, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, loginAdmin, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import KpiPanel from '../results/KpiPanel';
@@ -16,6 +16,7 @@ import TeacherMessagesPage from '../teacher/TeacherMessagesPage';
 import '../teacher/teacher-results.css';
 import '../messages/messages.css';
 import './telegram-teacher.css';
+import MobileLogin from './mobile/MobileLogin';
 import { Empty, Loading, Notice, ScreenHeader, Section, Segmented, Sheet, TabBar } from './mobile/ui';
 import { haptic, hasNativeBack, useNativeBack, useTelegramChrome } from './mobile/telegramChrome';
 
@@ -71,7 +72,6 @@ export default function TelegramTeacherApp() {
   const [lessonExists, setLessonExists] = useState(false);
   const [homework, setHomework] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -288,26 +288,11 @@ export default function TelegramTeacherApp() {
   const journalSlot = (journalLesson?.schedule ?? selectedGroup?.schedule ?? []).find((item) => item.day_of_week === dayNumberOf(journalDate));
   const journalWhen = [formatLessonDate(journalDate), journalSlot ? `${journalSlot.start_time.slice(0, 5)}–${journalSlot.end_time.slice(0, 5)}` : '', journalTopic].filter(Boolean).join(' · ');
 
-  if (view === 'login') return <main className="tg-app tg-login-page">
-    <form className="tg-login-card" onSubmit={(event) => { event.preventDefault(); void handleLogin(); }} noValidate>
-      <div className="tg-login-brand"><span className="tg-login-mark"><GraduationCap size={26} /></span><span><b>Today Ta’lim</b><small>O‘QITUVCHI KABINETI</small></span></div>
-      <h1>Kabinetga kirish</h1>
-      <p className="tg-login-lead">Davomat, baho va jurnalni telefoningizdan tez boshqaring.</p>
-      {error && <p className="tg-alert" role="alert">{error}</p>}
-      <label className="tg-field"><span>Email</span>
-        <div><Mail size={18} /><input type="email" inputMode="email" autoComplete="username" autoCapitalize="none" placeholder="ism@today.uz" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} /></div>
-      </label>
-      <label className="tg-field"><span>Parol</span>
-        <div><Lock size={18} /><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Parolingiz" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
-          <button type="button" className="tg-eye" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-        </div>
-      </label>
-      <button className="tg-login-button" type="submit" disabled={busy}>
-        {busy ? <><RotateCw size={18} className="tg-spin" /> Kirilmoqda…</> : <>Kirish <ChevronRight size={18} /></>}
-      </button>
-      <p className="tg-login-foot"><ShieldCheck size={14} /> Faqat o‘qituvchi hisobi bilan kirish mumkin</p>
-    </form>
-  </main>;
+  if (view === 'login') return <MobileLogin
+    role="O‘qituvchi" title="Xush kelibsiz" subtitle="Davomat, baho va jurnalni telefoningizdan tez boshqaring."
+    identifier={{ label: 'Email', placeholder: 'ism@today.uz', icon: <Mail size={20} />, value: email, onChange: setEmail, type: 'email', inputMode: 'email', autoComplete: 'username' }}
+    password={password} onPassword={setPassword} busy={busy} error={error} onSubmit={() => void handleLogin()}
+    hint="Faqat o‘qituvchi hisobi bilan kirish mumkin" restoreChrome="#faf6ee" />;
 
   const tabs = [
     { id: 'today', label: 'Darslar', icon: <CalendarDays size={22} /> },

@@ -5,31 +5,7 @@
 .tg-alert{margin:0;padding:12px 14px;border-radius:13px;background:#fdeceb;color:#b3392f;font-size:14px;line-height:1.45}
 @keyframes tg-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 /* Kirish ekrani — boshqa panellar bilan bir xil uslub (navy #1e1b2e + zumrad #5b3df5, Inter). */
-.tg-login-page{display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));font-family:Inter,system-ui,sans-serif;background:radial-gradient(900px 480px at 100% -10%,rgb(91 61 245 / 10%),transparent 60%),radial-gradient(700px 420px at -10% 110%,rgb(30 27 46 / 10%),transparent 60%),#faf6ee}
-.tg-login-card{width:min(100%,420px);display:grid;gap:16px;padding:28px 24px 24px;background:rgb(255 255 255 / 86%);border:1px solid #e0d8c8;border-radius:24px;box-shadow:0 24px 60px -30px rgb(30 27 46 / 35%);animation:tg-up .5s cubic-bezier(.2,.7,.2,1) both}
 @keyframes tg-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.tg-login-brand{display:flex;align-items:center;gap:12px}
-.tg-login-mark{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:14px;background:#1e1b2e;color:#a99bff}
-.tg-login-brand b{display:block;color:#1e1b2e;font-size:16px;font-weight:800;line-height:20px}
-.tg-login-brand small{display:block;margin-top:2px;color:#4f4b63;font-size:11px;font-weight:700;letter-spacing:.12em}
-.tg-login-card h1{margin:8px 0 0;color:#1e1b2e;font-family:Inter,system-ui,sans-serif;font-size:28px;font-weight:800;line-height:36px;letter-spacing:-.02em}
-.tg-login-lead{margin:-8px 0 4px;color:#4f4b63;font-size:15px;line-height:24px}
-.tg-login-card .tg-alert{margin:0;font-size:14px}
-.tg-field{display:grid;gap:8px}
-.tg-field>span{color:#4f4b63;font-size:13px;font-weight:700}
-.tg-field>div{display:flex;align-items:center;gap:12px;height:52px;padding:0 14px;background:#fff;border:1px solid #e0d8c8;border-radius:14px;color:#6b6780;transition:border-color .15s,box-shadow .15s}
-.tg-field>div:focus-within{border-color:#5b3df5;box-shadow:0 0 0 4px rgb(91 61 245 / 15%);color:#4527d8}
-.tg-field input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:#1e1b2e;font-size:16px;font-family:inherit;outline:0}
-.tg-field input::placeholder{color:#6b6780}
-.tg-field input:disabled{opacity:.6}
-.tg-eye{display:grid;place-items:center;width:40px;height:40px;margin-right:-10px;border:0;border-radius:10px;background:transparent;color:#4f4b63}
-.tg-eye:active{background:#f0eadf}
-.tg-login-button{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;margin-top:4px;border:0;border-radius:14px;background:#1e1b2e;color:#fff;font-size:16px;font-weight:700;font-family:inherit;transition:background-color .15s,transform .15s}
-.tg-login-button:hover:not(:disabled){background:#1a2d52}
-.tg-login-button:active:not(:disabled){transform:translateY(1px)}
-.tg-login-button:disabled{opacity:.65;cursor:wait}
-.tg-login-foot{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;color:#6b6780;font-size:12px;line-height:16px}
-@media (prefers-reduced-motion:reduce){.tg-login-card{animation:none}}
 
 /* Veb komponentlar (Tadbirlar, Xabarlar, KPI) mobil ilova ichida */
 .tg-v-events,.tg-v-messages{position:relative}

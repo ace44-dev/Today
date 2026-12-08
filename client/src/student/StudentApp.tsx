@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { assetUrl } from '../services/siteApi';
 import {
-  ArrowRight, BookOpen, BookOpenCheck, Check, ChevronRight,
-  CircleUserRound, Clock, Coins, Flame, Gift, GraduationCap, Home, Lock, LogOut,
-  RotateCw, Send, ShoppingBag, Sparkles, Star, Ticket, TrendingUp, X,
+  BookOpen, BookOpenCheck, Check, ChevronRight, CircleUserRound, Clock, Coins, Flame, Gift, Home, Lock, LogOut,
+  Paperclip, Send, ShoppingBag, Sparkles, Star, Ticket, UserRound,
 } from 'lucide-react';
+import MobileLogin from '../telegram/mobile/MobileLogin';
+import { Empty, Loading, Notice, ScreenHeader, Section, Sheet, TabBar } from '../telegram/mobile/ui';
+import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
 import '../telegram/telegram-teacher.css';
 import './student-app.css';
 import {
@@ -36,7 +38,6 @@ const todayIso = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 const subjectOf = (groupName: string) => groupName.split('·')[1]?.trim() || groupName.split('·')[0]?.trim() || 'Dars';
-const gradeTone = (grade: number | null) => (grade == null ? 'none' : grade >= 5 ? 'top' : grade === 4 ? 'good' : grade === 3 ? 'mid' : 'low');
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 const statusMeta: Record<string, { label: string; tone: string }> = {
   pending: { label: 'Tekshirilmoqda', tone: 'wait' },
@@ -52,8 +53,6 @@ function giftIcon(title: string) {
   return <Gift size={17} />;
 }
 
-type TelegramWebApp = { initData?: string; ready?: () => void; expand?: () => void };
-declare global { interface Window { Telegram?: { WebApp?: TelegramWebApp } } }
 
 export default function StudentApp() {
   const [view, setView] = useState<View>('login');
@@ -75,15 +74,15 @@ export default function StudentApp() {
   const [submitting, setSubmitting] = useState(false);
   const [buying, setBuying] = useState<number | null>(null);
   const [hwFilter, setHwFilter] = useState<HomeworkFilter>('all');
-  const [rankIndex, setRankIndex] = useState(0);
-  const tg = window.Telegram?.WebApp;
+  useTelegramChrome('#f3f9ec');
 
   const loadDashboard = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [dash, hw] = await Promise.all([getStudentDashboard(), getStudentHomework().catch(() => null)]);
+      const [dash, hw, shopData] = await Promise.all([getStudentDashboard(), getStudentHomework().catch(() => null), getStudentShop().catch(() => null)]);
       setDashboard(dash);
       if (hw) setHomework(hw.homework);
+      if (shopData) setShop(shopData);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Yuklanmadi.'); }
     finally { setLoading(false); }
   }, []);
@@ -106,14 +105,12 @@ export default function StudentApp() {
     setLoading(true); setError('');
     try {
       setProfile(await getStudentMe());
-      setRankIndex(0);
       const hw = await getStudentHomework().catch(() => null);
       if (hw) setHomework(hw.homework);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Profil yuklanmadi.'); }
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { tg?.ready?.(); tg?.expand?.(); }, [tg]);
   useEffect(() => {
     if (isStudentLoggedIn()) {
       setView('home'); setUser(getStudentUser());
@@ -178,8 +175,6 @@ export default function StudentApp() {
   const recentAverage = gradedRecent.length
     ? gradedRecent.reduce((sum, grade) => sum + (grade.lessonGrade ?? 0), 0) / gradedRecent.length
     : null;
-  const averagePct = recentAverage != null ? Math.min(100, (recentAverage / 5) * 100) : 0;
-  const activityPct = Math.min(100, (Math.min(streakCount, 7) / 7) * 100);
   const unlockedBadges = [
     profile ? profile.streak >= 3 : false,
     (profile?.averageGrade ?? 0) >= 4.5,
@@ -203,281 +198,194 @@ export default function StudentApp() {
   const todayGrades = allGrades.filter((grade) => grade.lessonDate === todayIso());
   const latestDate = allGrades[0]?.lessonDate;
   const shownGrades = todayGrades.length ? todayGrades : allGrades.filter((grade) => grade.lessonDate === latestDate);
+  const todoHomework = homework.filter((item) => !item.submissionStatus || item.submissionStatus === 'rejected').sort((a, b) => b.lessonDate.localeCompare(a.lessonDate));
+  const firstTodo = todoHomework[0];
+  const myRank = dashboard ? dashboard.leaderboard.findIndex((entry) => entry.fullName === dashboard.student.fullName) : -1;
+  const goalItem = shop ? ([...shop.items].sort((a, b) => a.costCoins - b.costCoins).find((item) => item.costCoins > coins) ?? null) : null;
+  const affordable = shop ? shop.items.filter((item) => item.costCoins <= coins).length : 0;
   const rankList = profile?.leaderboard ?? [];
-  const rankMember = rankList.length ? rankList[rankIndex % rankList.length] : null;
+  function startHomework(item: HomeworkItem) {
+    setView('homework'); setError(''); setNotice('');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    setOpenHomework(item.lessonId); setAnswer(item.submissionAnswer ?? ''); setHwFile(item.submissionFileUrl ?? '');
+  }
+  const openItem = homework.find((item) => item.lessonId === openHomework) ?? null;
 
-  if (view === 'login') return <main className="st-app st-login">
-    <div className="st-login-stage">
-      <span className="st-login-badge"><GraduationCap size={22} /></span>
-      <p className="st-login-kicker">Today Ta'lim · Roziy maktabi</p>
-      <h1>Har kuni bir qadam.<br /><em>Har kuni bir coin.</em></h1>
-      <p className="st-login-lead">Baholar, uyga vazifalar va yutuqlaringiz — hammasi bitta joyda. O'qing, bajaring va coin yig'ib sovg'a oling.</p>
-      <ul className="st-login-points">
-        <li><span><BookOpenCheck size={15} /></span>Baholar va davomat bir joyda</li>
-        <li><span><Send size={15} /></span>Uyga vazifani onlayn yuboring</li>
-        <li><span><Coins size={15} /></span>Coin yig'ib, sovg'alarga almashtiring</li>
-      </ul>
-    </div>
-    <section className="st-login-card">
-      <span className="st-login-logo"><GraduationCap size={25} /></span>
-      <p className="st-login-brand">Today <em>Ta'lim</em></p>
-      <h2 className="st-login-title">Xush <b>kelibsiz</b></h2>
-      <p className="st-login-sub">Kod va parolingiz bilan tizimga kiring.</p>
-      {error && <p className="st-login-error" role="alert">{error}</p>}
-      <form className="st-login-form" onSubmit={(e) => { e.preventDefault(); void handleLogin(); }}>
-        <label className="st-field"><span>Kod</span><input type="text" placeholder="7S-009" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} disabled={busy} autoCapitalize="characters" autoComplete="username" /></label>
-        <label className="st-field"><span>Parol</span><input type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} autoComplete="current-password" /></label>
-        <button className="st-btn-primary" type="submit" disabled={busy}>{busy ? 'Kirilmoqda…' : <>Kirish <ArrowRight size={17} /></>}</button>
-      </form>
-      <p className="st-login-hint">Kod va parolni sinf rahbaridan oling.</p>
-    </section>
-  </main>;
+  useEffect(() => {
+    const color = view === 'home' ? '#1f8f4a' : '#f3f9ec';
+    try { telegram()?.setHeaderColor?.(color); telegram()?.setBackgroundColor?.(view === 'home' ? '#f3f9ec' : color); } catch { /* eski Telegram */ }
+  }, [view]);
+  useEffect(() => {
+    const previous = document.body.style.background;
+    document.body.style.background = '#f3f9ec';
+    return () => { document.body.style.background = previous; };
+  }, []);
+  useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 3200); return () => window.clearTimeout(timer); }, [notice]);
 
-  return <main className="st-app">
-    <header className="st-topbar">
-      <button className="st-avatar" type="button" onClick={() => goTab('profile')} aria-label="Profil">{initials}</button>
-      <div className="st-topbar-titles"><b>Salom, {firstName}</b><small>{todayLabel()}</small></div>
-      <div className="st-topbar-actions">
-        <span className="st-coin-chip"><Coins size={13} />{coins}</span>
-        <button className={`st-icon-btn ${loading ? 'spin' : ''}`} type="button" onClick={() => void loadDashboard()} aria-label="Yangilash"><RotateCw size={15} /></button>
-      </div>
-    </header>
+  if (view === 'login') return <MobileLogin
+    role="O‘quvchi" title="Xush kelibsiz" subtitle="Baholar, uyga vazifalar va coinlaringiz — hammasi bitta joyda."
+    identifier={{ label: 'Kod', placeholder: '7S-009', icon: <UserRound size={20} />, value: code, onChange: (value) => setCode(value.toUpperCase()), autoCapitalize: 'characters', autoComplete: 'username' }}
+    password={password} onPassword={setPassword} busy={busy} error={error} onSubmit={() => void handleLogin()}
+    hint="Kod va parolni sinf rahbaridan oling" restoreChrome="#faf6ee" />;
 
-    <div className="st-content">
-      {notice && <div className="st-toast ok" role="status"><Check size={16} />{notice}</div>}
-      {error && <div className="st-toast bad" role="alert"><X size={16} />{error}</div>}
+  const tabs = [
+    { id: 'home', label: 'Bosh', icon: <Home size={22} /> },
+    { id: 'homework', label: 'Vazifalar', icon: <BookOpenCheck size={22} />, badge: pendingHomework },
+    { id: 'shop', label: 'Do‘kon', icon: <ShoppingBag size={22} /> },
+    { id: 'profile', label: 'Profil', icon: <CircleUserRound size={22} /> },
+  ];
 
-      <div className="st-view" key={view}>
-        {view === 'home' && <>
-          {loading && !dashboard ? <Skeleton /> : dashboard && <>
-            <section className="st-grades-card">
-              <div className="st-grades-head">
-                <div>
-                  <h2>Bugungi baholar</h2>
-                  <p>Xulq · Uyga vazifa · Dars</p>
-                </div>
-                <span className="st-head-chip">{todayGrades.length ? 'Bugun' : latestDate ? fmtDate(latestDate) : '—'}</span>
-              </div>
-              {shownGrades.length ? <div className="st-grades-list">
-                {shownGrades.map((grade, i) => <article className="st-grade-item" key={`${grade.lessonDate}-${i}`}>
-                  <div className="st-grade-top">
-                    <div className="st-grade-subject">
-                      <b>{subjectOf(grade.groupName)}</b>
-                      <small>{grade.topic}</small>
-                    </div>
-                    <span className={`st-att ${grade.attendance === 'absent' ? 'no' : grade.attendance === 'late' ? 'late' : 'ok'}`}>
-                      {grade.attendance === 'absent' ? 'Kelmadi' : grade.attendance === 'late' ? 'Kechikdi' : 'Qatnashdi'}
-                    </span>
-                  </div>
-                  <div className="st-g3">
-                    <GradeCell label="Xulq" value={grade.conductGrade} />
-                    <GradeCell label="Vazifa" value={grade.homeworkGrade} />
-                    <GradeCell label="Dars" value={grade.lessonGrade} />
-                  </div>
-                </article>)}
-              </div> : <p className="st-empty-line">Hali baho qo'yilmagan.</p>}
-              {!todayGrades.length && shownGrades.length > 0 && <p className="st-grades-note">Bugun baho qo'yilmagan — so'nggi dars ko'rsatildi.</p>}
-            </section>
+  return <main className={`m-app st-mobile st-v-${view}`}>
+    {error && <Notice tone="error">{error}</Notice>}
 
-            {nextLesson && <section className="st-card">
-              <div className="st-card-head"><h2>Keyingi dars</h2><span className="hint">{formatGroupShort(dashboard.student.groupName)}</span></div>
-              <div className="st-row">
-                <span className="st-date-tile"><strong>{parseLocal(nextLesson.lessonDate).getDate()}</strong><small>{monthShort(nextLesson.lessonDate)}</small></span>
-                <div className="st-row-main">
-                  <b>{nextLesson.topic}</b>
-                  <small>{nextLesson.hasHomework ? <><BookOpenCheck size={11} /> Uyga vazifa bor</> : 'Dars mavzusi'}</small>
-                </div>
-                {nextLesson.hasHomework && pendingHomework > 0
-                  ? <span className="st-count-pill">{pendingHomework}</span>
-                  : <span className="st-row-go"><ChevronRight size={14} /></span>}
-              </div>
-            </section>}
+    {view === 'home' && <div className="m-stage st-home" key="home">
+      <header className="st-hero">
+        <div className="st-hero-top">
+          <span>{todayLabel()}</span>
+          <button type="button" className="m-coins" onClick={() => goTab('shop')} aria-label={`${coins} coin. Do‘konni ochish`}><Coins size={16} />{coins}</button>
+        </div>
+        <h1>Salom, {firstName || 'o‘quvchi'}</h1>
+        {dashboard && <div className="st-strip">
+          <div><b>{recentAverage != null ? recentAverage.toFixed(1) : '—'}</b><small>O‘rtacha baho</small></div>
+          <div><b>{myRank >= 0 ? `${myRank + 1}-o‘rin` : '—'}</b><small>{dashboard.leaderboard.length ? `sinfda ${dashboard.leaderboard.length} dan` : 'sinfda'}</small></div>
+          <div><b><Flame size={18} />{streakCount}</b><small>kun ketma-ket</small></div>
+        </div>}
+      </header>
+      {loading && !dashboard ? <Loading /> : dashboard && <>
+        {firstTodo ? <button type="button" className="st-next" onClick={() => startHomework(firstTodo)}>
+          <span className="m-ico is-lg"><BookOpenCheck size={22} /></span>
+          <span className="m-card-body"><small>{firstTodo.submissionStatus === 'rejected' ? 'Qayta topshiring' : todoHomework.length > 1 ? `Uyga vazifa · yana ${todoHomework.length - 1} ta` : 'Uyga vazifa'}</small><b>{firstTodo.topic}</b></span>
+          <span className="st-go">Topshirish</span>
+        </button> : nextLesson ? <button type="button" className="st-next" onClick={() => goTab('homework')}>
+          <span className="m-ico is-lg"><Clock size={22} /></span>
+          <span className="m-card-body"><small>Keyingi dars · {fmtDate(nextLesson.lessonDate)}</small><b>{nextLesson.topic}</b></span>
+          <ChevronRight size={20} className="m-chev" />
+        </button> : <div className="st-next is-done"><span className="m-ico is-lg"><Check size={22} /></span><span className="m-card-body"><small>Hammasi tayyor</small><b>Barcha vazifalar topshirilgan</b></span></div>}
 
-            <section className="st-card">
-              <div className="st-card-head"><h2>Akademik ko'rsatkich</h2><span className="st-head-chip">Bu oy</span></div>
-              <div className="st-progress">
-                <div className="st-progress-row"><span>O'rtacha baho</span><b>{recentAverage != null ? `${recentAverage.toFixed(1)} / 5` : '—'}</b></div>
-                <div className="st-progress-track"><span className="st-progress-fill" style={{ width: `${averagePct}%` }} /></div>
-              </div>
-              <div className="st-progress">
-                <div className="st-progress-row"><span>Haftalik faollik</span><b>{Math.min(streakCount, 7)} / 7</b></div>
-                <div className="st-progress-track"><span className="st-progress-fill soft" style={{ width: `${activityPct}%` }} /></div>
-              </div>
-              <button className="st-btn-soft" type="button" onClick={() => goTab('homework')}>
-                Vazifalar{pendingHomework > 0 ? ` · ${pendingHomework} ta` : ''} <ArrowRight size={16} />
-              </button>
-            </section>
-          </>}
-        </>}
-
-        {view === 'homework' && <>
-          <header className="st-page-head">
-            <div className="st-page-titles"><h1>Vazifalar</h1><p>Uyga vazifalarni shu yerdan topshiring</p></div>
-            {pendingHomework > 0 && <span className="st-count-badge">{pendingHomework} ta</span>}
-            <button className={`st-icon-btn ${loading ? 'spin' : ''}`} type="button" onClick={() => void loadHomework()} aria-label="Yangilash"><RotateCw size={15} /></button>
-          </header>
-          <div className="st-chips" role="tablist" aria-label="Vazifa filtri">
-            {homeworkFilters.map((filter) => <button key={filter.id} type="button" role="tab" aria-selected={hwFilter === filter.id} className={`st-chip ${hwFilter === filter.id ? 'active' : ''}`} onClick={() => setHwFilter(filter.id)}>{filter.label}<span>{filter.count}</span></button>)}
-          </div>
-          {loading && !homework.length ? <Skeleton /> : filteredHomework.length ? <div className="st-card st-hw-list">{filteredHomework.map((item) => {
-            const meta = item.submissionStatus ? statusMeta[item.submissionStatus] : null;
-            const open = openHomework === item.lessonId;
-            return <article key={item.lessonId} className={`st-hw-card ${open ? 'open' : ''}`}>
-              <button type="button" className="st-hw-head" onClick={() => { setOpenHomework(open ? null : item.lessonId); setAnswer(item.submissionAnswer ?? ''); setHwFile(item.submissionFileUrl ?? ''); }}>
-                <span className={`st-status-dot ${meta?.tone ?? ''}`} />
-                <span className="st-hw-main"><strong>{item.topic}</strong><small>{fmtDate(item.lessonDate)}</small></span>
-                {meta && <span className={`st-hw-status ${meta.tone}`}>{meta.label}</span>}
-                {(!item.submissionStatus || item.submissionStatus === 'rejected') && <span className="st-hw-cta">Topshirish</span>}
-                <ChevronRight size={15} className="st-hw-chevron" />
-              </button>
-              {open && <div className="st-hw-body">
-                <p className="st-hw-text">{item.homework}</p>
-                {item.materialUrl && <p className="st-hw-text"><a href={assetUrl(item.materialUrl)} target="_blank" rel="noreferrer">{item.materialName || 'Dars materiali'} (PDF)</a></p>}
-                {item.submissionStatus === 'approved' && <p className="st-hw-note ok"><Check size={14} /> O'qituvchi tasdiqladi{item.reviewNote ? ` · ${item.reviewNote}` : ''}</p>}
-                {item.submissionStatus === 'pending' && <p className="st-hw-note wait"><Clock size={14} /> Ko'rib chiqilmoqda</p>}
-                {item.submissionStatus === 'rejected' && item.reviewNote && <p className="st-hw-note bad">{item.reviewNote}</p>}
-                {(item.submissionStatus === null || item.submissionStatus === 'rejected') && <form className="st-hw-form" onSubmit={(e) => { e.preventDefault(); void handleSubmit(item.lessonId); }}>
-                  <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Javobingizni shu yerga yozing…" rows={3} />
-                  <label className="st-hw-file">
-                    <span>{hwFileBusy ? 'Yuklanmoqda…' : hwFile ? 'Fayl biriktirildi ✓ (almashtirish)' : 'Rasm yoki PDF biriktirish'}</span>
-                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={hwFileBusy} style={{ display: 'block', marginTop: 6 }} onChange={(e) => {
-                      const file = e.target.files?.[0]; e.target.value = '';
-                      if (!file) return;
-                      setHwFileBusy(true); setError('');
-                      uploadStudentFile(file).then(setHwFile).catch((cause) => setError(cause instanceof Error ? cause.message : 'Faylni yuklab bo‘lmadi.')).finally(() => setHwFileBusy(false));
-                    }} />
-                  </label>
-                  <button className="st-btn-primary sm" type="submit" disabled={submitting || hwFileBusy}>{submitting ? 'Yuborilmoqda…' : <><Send size={14} /> Yuborish</>}</button>
-                </form>}
-              </div>}
-            </article>;
-          })}</div> : <div className="st-card"><div className="st-empty"><BookOpenCheck size={26} /><p>{homework.length ? "Bu filtrda vazifa yo'q" : "Vazifalar yo'q"}</p></div></div>}
-        </>}
-
-        {view === 'shop' && <>
-          <header className="st-page-head"><div className="st-page-titles"><h1>Do'kon</h1><p>Coinlaringizni sovg'alarga almashtiring</p></div></header>
-          {loading && !shop ? <Skeleton /> : shop && <>
-            <div className="st-wallet">
-              <span className="st-wallet-icon"><Coins size={21} /></span>
-              <div className="st-wallet-copy"><strong>{shop.coins}</strong><small>coin balans</small></div>
-              <p className="st-wallet-note">Coin yig'ib, sovg'alarga almashtiring</p>
+        <Section title={todayGrades.length ? 'Bugungi baholar' : 'So‘nggi dars baholari'} aside={<span className="m-aside">{todayGrades.length ? 'Bugun' : latestDate ? fmtDate(latestDate) : ''}</span>}>
+          {shownGrades.length ? <div className="st-grades">{shownGrades.map((grade, index) => <article key={`${grade.lessonDate}-${index}`}>
+            <header>
+              <span className="m-card-body"><b>{subjectOf(grade.groupName)}</b><small>{grade.topic}</small></span>
+              <span className={`m-att-chip is-${grade.attendance === 'absent' ? 'absent' : grade.attendance === 'late' ? 'late' : 'present'}`}>{grade.attendance === 'absent' ? 'Kelmadi' : grade.attendance === 'late' ? 'Kechikdi' : 'Keldi'}</span>
+            </header>
+            <div className="m-g3">
+              <GradeCell label="Xulq" value={grade.conductGrade} />
+              <GradeCell label="Vazifa" value={grade.homeworkGrade} />
+              <GradeCell label="Dars" value={grade.lessonGrade} />
             </div>
-            <div className="st-card st-shop-list">{shop.items.map((item) => {
-              const afford = shop.coins >= item.costCoins;
-              return <div key={item.id} className="st-shop-row">
-                <span className="st-shop-icon">{giftIcon(item.title)}</span>
-                <div className="st-shop-main"><strong>{item.title}</strong><small>{item.description}</small></div>
-                <div className="st-shop-side">
-                  <span className="st-cost"><Coins size={11} />{item.costCoins}</span>
-                  <button type="button" className="st-buy" disabled={buying !== null || !afford} onClick={() => void handleBuy(item.id)}>
-                    {buying === item.id ? '…' : afford ? 'Olish' : 'Yetmadi'}
-                  </button>
-                </div>
-              </div>;
-            })}</div>
-            {shop.purchases.length > 0 && <section className="st-card">
-              <div className="st-card-head"><h2>Xaridlar tarixi</h2></div>
-              <div>{shop.purchases.map((purchase) => <div key={purchase.id} className="st-purchase-row">
-                <span>{purchase.title}</span><small>{fmtDate(purchase.createdAt.slice(0, 10))}</small><strong>−{purchase.costCoins}</strong>
-              </div>)}</div>
-            </section>}
-          </>}
-        </>}
+          </article>)}</div> : <p className="m-daysum">Hali baho qo‘yilmagan.</p>}
+        </Section>
 
-        {view === 'profile' && <>
-          <header className="st-page-head"><div className="st-page-titles"><h1>Profil</h1><p>Shaxsiy ma'lumotlar va yutuqlar</p></div></header>
-          {loading && !profile ? <Skeleton /> : profile && <>
-            <section className="st-profile-head">
-              <span className="st-avatar xl">{initials}</span>
-              <div>
-                <h2>{profile.fullName}</h2>
-                <p>{profile.groupName}</p>
-                <div className="st-chiprow">{profile.grade && <span>{profile.grade}</span>}{profile.schoolName && <span>{profile.schoolName}</span>}{profile.filialName && <span>{profile.filialName}</span>}</div>
-              </div>
-            </section>
-            <section className="st-stats-grid">
-              <Stat icon={<TrendingUp size={15} />} label="O'rtacha baho" value={profile.averageGrade != null ? String(profile.averageGrade) : '—'} />
-              <Stat icon={<Flame size={15} />} label="Streak" value={`${profile.streak} kun`} />
-              <Stat icon={<Coins size={15} />} label="Coin" value={String(profile.coins)} />
-              <Stat icon={<BookOpenCheck size={15} />} label="Guruh" value={profile.groupName.split('·')[0].trim()} />
-            </section>
+        {shop && shop.items.length > 0 && <button type="button" className="st-goal" onClick={() => goTab('shop')}>
+          <span className="st-goal-top"><span className="m-ico"><Gift size={18} /></span><span className="m-card-body"><small>{goalItem ? 'Keyingi sovg‘a' : 'Sovg‘a olishga tayyor'}</small><b>{goalItem ? goalItem.title : `${affordable} ta sovg‘ani olish mumkin`}</b></span><ChevronRight size={18} className="m-chev" /></span>
+          {goalItem && <><span className="st-bar"><i style={{ width: `${Math.min(100, Math.round((coins / goalItem.costCoins) * 100))}%` }} /></span>
+          <small className="st-goal-note"><b>{goalItem.costCoins - coins} coin</b> qoldi · {coins} / {goalItem.costCoins}</small></>}
+        </button>}
+      </>}
+    </div>}
 
-            {rankMember && <section className="st-card st-rank-card">
-              <div className="st-card-head">
-                <h2>Sinf reytingi</h2>
-                <span className="st-head-chip">{rankIndex + 1} / {rankList.length}</span>
-              </div>
-              <div className={`st-rank-view ${rankMember.fullName === profile.fullName ? 'me' : ''}`}>
-                <span className="st-rank-pos">#{rankList.indexOf(rankMember) + 1}</span>
-                <span className="st-rank-avatar">{initialsOf(rankMember.fullName)}</span>
-                <div className="st-rank-main">
-                  <b>{rankMember.fullName}</b>
-                  <small>{rankMember.attended} darsda qatnashgan</small>
-                </div>
-                <span className="st-rank-score">{rankMember.averageGrade ?? '—'}</span>
-              </div>
-              <button className="st-btn-soft" type="button" onClick={() => setRankIndex((i) => (i + 1) % rankList.length)}>
-                Keyingisi <ArrowRight size={16} />
-              </button>
-              <div className="st-rank-dots" aria-hidden="true">
-                {rankList.map((member, i) => <span key={member.fullName} className={i === rankIndex % rankList.length ? 'on' : ''} />)}
-              </div>
-            </section>}
-
-            <section className="st-card">
-              <div className="st-card-head"><h2>Yutuqlar</h2><span className="hint">{unlockedBadges} / 4</span></div>
-              <div>
-                <Badge icon={<Flame size={17} />} label="Streak" desc={`${profile.streak} kun`} active={profile.streak >= 3} />
-                <Badge icon={<Star size={17} />} label="A'lo" desc="4.5+ o'rtacha" active={(profile.averageGrade ?? 0) >= 4.5} />
-                <Badge icon={<Coins size={17} />} label="To'plovchi" desc="100+ coin" active={profile.coins >= 100} />
-                <Badge icon={<Check size={17} />} label="Faol" desc="Vazifa topshiradi" active={homework.some((h) => h.submissionStatus === 'approved')} />
-              </div>
-            </section>
-          </>}
-          <button className="st-logout" type="button" onClick={signOut}><LogOut size={15} /> Chiqish</button>
-        </>}
+    {view === 'homework' && <div className="m-stage" key="homework">
+      <ScreenHeader eyebrow={pendingHomework ? `${pendingHomework} ta bajarilmagan` : 'Hammasi topshirilgan'} title="Vazifalar" />
+      <div className="m-chips" role="tablist" aria-label="Vazifa filtri">
+        {homeworkFilters.map((filter) => <button key={filter.id} type="button" role="tab" aria-selected={hwFilter === filter.id} className={hwFilter === filter.id ? 'is-on' : ''} onClick={() => setHwFilter(filter.id)}>{filter.label}<i>{filter.count}</i></button>)}
       </div>
-    </div>
+      {loading && !homework.length ? <Loading /> : filteredHomework.length ? <ul className="m-cards">{filteredHomework.map((item) => {
+        const meta = item.submissionStatus ? statusMeta[item.submissionStatus] : null;
+        return <li key={item.lessonId}><button type="button" onClick={() => { setOpenHomework(item.lessonId); setAnswer(item.submissionAnswer ?? ''); setHwFile(item.submissionFileUrl ?? ''); haptic.tap(); }}>
+          <span className="m-card-time"><b>{parseLocal(item.lessonDate).getDate()}</b><small>{monthShort(item.lessonDate)}</small></span>
+          <span className="m-card-body"><b>{item.topic}</b><small>{item.homework || 'Uyga vazifa'}</small></span>
+          <span className={`m-pill is-${meta?.tone ?? 'todo'}`}>{meta?.label ?? 'Topshirish'}</span>
+        </button></li>;
+      })}</ul> : <Empty title={homework.length ? 'Bu filtrda vazifa yo‘q' : 'Vazifalar yo‘q'} text="Yangi vazifa qo‘yilganda shu yerda ko‘rinadi." />}
+    </div>}
 
-    <nav className="st-tabbar" aria-label="Bo'limlar">
-      <TabButton active={activeTab === 'home'} onClick={() => goTab('home')} icon={<Home size={20} />} label="Bosh" />
-      <TabButton active={activeTab === 'homework'} onClick={() => goTab('homework')} icon={<BookOpenCheck size={20} />} label="Vazifalar" badge={pendingHomework || undefined} />
-      <TabButton active={activeTab === 'shop'} onClick={() => goTab('shop')} icon={<ShoppingBag size={20} />} label="Do'kon" />
-      <TabButton active={activeTab === 'profile'} onClick={() => goTab('profile')} icon={<CircleUserRound size={20} />} label="Profil" />
-    </nav>
+    {view === 'shop' && <div className="m-stage" key="shop">
+      <ScreenHeader eyebrow="Coinlaringizni sovg‘alarga almashtiring" title="Do‘kon" />
+      {loading && !shop ? <Loading /> : shop && <>
+        <div className="m-wallet"><span className="m-ico is-lg"><Coins size={22} /></span><span><small>Balans</small><b>{shop.coins}</b></span><em>coin</em></div>
+        <Section title="Sovg‘alar">
+          <ul className="m-shoplist">{shop.items.map((item) => {
+            const afford = shop.coins >= item.costCoins;
+            return <li key={item.id}>
+              <span className="m-ico is-lg">{giftIcon(item.title)}</span>
+              <span className="m-card-body"><b>{item.title}</b><small>{item.description}</small></span>
+              <button type="button" className={`m-buy ${afford ? '' : 'is-off'}`} disabled={buying !== null || !afford} onClick={() => void handleBuy(item.id)}>
+                {buying === item.id ? '…' : <><Coins size={14} />{item.costCoins}</>}
+              </button>
+            </li>;
+          })}</ul>
+        </Section>
+        {shop.purchases.length > 0 && <Section title="Xaridlar tarixi">
+          <ul className="m-menu m-plain">{shop.purchases.map((purchase) => <li key={purchase.id}>
+            <span className="m-menu-t">{purchase.title}</span><span className="m-menu-v">{fmtDate(purchase.createdAt.slice(0, 10))} · −{purchase.costCoins}</span>
+          </li>)}</ul>
+        </Section>}
+      </>}
+    </div>}
+
+    {view === 'profile' && <div className="m-stage m-profile" key="profile">
+      {loading && !profile ? <Loading /> : profile && <>
+        <header className="m-me"><span className="m-me-avatar">{initials}</span><h1>{profile.fullName}</h1><p>{profile.groupName}</p></header>
+        <div className="m-tiles is-3">
+          <div className="m-tile"><small>O‘rtacha</small><b>{profile.averageGrade != null ? profile.averageGrade : '—'}</b></div>
+          <div className="m-tile"><small>Ketma-ket</small><b>{profile.streak}<i>kun</i></b></div>
+          <div className="m-tile"><small>Coin</small><b>{profile.coins}</b></div>
+        </div>
+        {rankList.length > 0 && <Section title="Sinf reytingi">
+          <ul className="m-menu m-rank">{rankList.map((member, index) => <li key={member.fullName} className={member.fullName === profile.fullName ? 'is-me' : ''}>
+            <span className="m-pos">{index + 1}</span><span className="m-menu-t">{member.fullName}</span><span className="m-menu-v">{member.averageGrade ?? '—'}</span>
+          </li>)}</ul>
+        </Section>}
+        <Section title="Yutuqlar" aside={<span className="m-aside">{unlockedBadges} / 4</span>}>
+          <ul className="m-menu">
+            <Badge icon={<Flame size={18} />} label="Ketma-ket" desc={`${profile.streak} kun`} active={profile.streak >= 3} />
+            <Badge icon={<Star size={18} />} label="A‘lo o‘quvchi" desc="O‘rtacha 4.5 va yuqori" active={(profile.averageGrade ?? 0) >= 4.5} />
+            <Badge icon={<Coins size={18} />} label="To‘plovchi" desc="100 va undan ko‘p coin" active={profile.coins >= 100} />
+            <Badge icon={<Check size={18} />} label="Faol" desc="Vazifa topshirgan" active={homework.some((h) => h.submissionStatus === 'approved')} />
+          </ul>
+        </Section>
+        <ul className="m-menu m-gapped">
+          {profile.schoolName && <li><span className="m-menu-t">Maktab</span><span className="m-menu-v">{profile.schoolName}</span></li>}
+          {profile.filialName && <li><span className="m-menu-t">Filial</span><span className="m-menu-v">{profile.filialName}</span></li>}
+          {profile.grade && <li><span className="m-menu-t">Sinf</span><span className="m-menu-v">{profile.grade}</span></li>}
+        </ul>
+        <ul className="m-menu m-gapped"><li><button type="button" className="is-danger" onClick={() => { if (window.confirm('Hisobdan chiqasizmi?')) signOut(); }}><LogOut size={18} /> Hisobdan chiqish</button></li></ul>
+      </>}
+    </div>}
+
+    {notice && <div className="m-toast is-low" role="status">{notice}</div>}
+
+    {openItem && <Sheet title={openItem.topic} subtitle={fmtDate(openItem.lessonDate)} onClose={() => setOpenHomework(null)}
+      footer={(openItem.submissionStatus === null || openItem.submissionStatus === 'rejected') ? <button type="submit" form="hw-form" className="m-btn is-block" disabled={submitting || hwFileBusy}>{submitting ? 'Yuborilmoqda…' : <><Send size={16} /> Yuborish</>}</button> : undefined}>
+      <p className="m-hw-text">{openItem.homework || 'Vazifa matni yo‘q.'}</p>
+      {openItem.materialUrl && <a className="m-hw-link" href={assetUrl(openItem.materialUrl)} target="_blank" rel="noreferrer"><BookOpen size={16} /> {openItem.materialName || 'Dars materiali'} (PDF)</a>}
+      {openItem.submissionStatus === 'approved' && <Notice tone="success">O‘qituvchi tasdiqladi{openItem.reviewNote ? ` · ${openItem.reviewNote}` : ''}</Notice>}
+      {openItem.submissionStatus === 'pending' && <Notice><Clock size={14} /> Ko‘rib chiqilmoqda</Notice>}
+      {openItem.submissionStatus === 'rejected' && openItem.reviewNote && <Notice tone="error">{openItem.reviewNote}</Notice>}
+      {(openItem.submissionStatus === null || openItem.submissionStatus === 'rejected') && <form id="hw-form" className="m-hw-form" onSubmit={(event) => { event.preventDefault(); void handleSubmit(openItem.lessonId); }}>
+        <textarea className="m-field" value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Javobingizni shu yerga yozing…" rows={5} aria-label="Javob" />
+        <label className="m-file"><Paperclip size={18} /><span>{hwFileBusy ? 'Yuklanmoqda…' : hwFile ? 'Fayl biriktirildi ✓ (almashtirish)' : 'Rasm yoki PDF biriktirish'}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={hwFileBusy} onChange={(event) => {
+            const file = event.target.files?.[0]; event.target.value = '';
+            if (!file) return;
+            setHwFileBusy(true); setError('');
+            uploadStudentFile(file).then(setHwFile).catch((cause) => setError(cause instanceof Error ? cause.message : 'Faylni yuklab bo‘lmadi.')).finally(() => setHwFileBusy(false));
+          }} />
+        </label>
+      </form>}
+    </Sheet>}
+
+    <TabBar tabs={tabs} active={activeTab} onChange={(id) => goTab(id as TabView)} />
   </main>;
-}
-
-function formatGroupShort(groupName: string) {
-  const [grade, subject] = groupName.split('·').map((part) => part.trim());
-  return subject ? `${grade} · ${subject}` : groupName;
 }
 
 function GradeCell({ label, value }: { label: string; value: number | null }) {
-  return <div className={`st-g3-cell ${gradeTone(value)}`}>
-    <span>{label}</span>
-    <strong>{value ?? '—'}</strong>
-  </div>;
-}
-
-function TabButton({ active, onClick, icon, label, badge }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; badge?: number }) {
-  return <button type="button" className={active ? 'active' : ''} onClick={onClick} aria-current={active ? 'page' : undefined}>
-    <span className="st-tab-icon">{icon}{badge ? <i className="st-tab-badge">{badge}</i> : null}</span><span>{label}</span>
-  </button>;
-}
-
-function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return <div className="st-stat"><span className="st-stat-icon">{icon}</span><div><small>{label}</small><strong>{value}</strong></div></div>;
+  return <div className={`m-gcell ${value ? `g${value}` : 'is-none'}`}><small>{label}</small><b>{value ?? '—'}</b></div>;
 }
 
 function Badge({ icon, label, desc, active }: { icon: ReactNode; label: string; desc: string; active: boolean }) {
-  return <div className={`st-badge-row ${active ? 'active' : 'locked'}`}>
-    <span className="st-badge-icon">{icon}</span>
-    <div className="st-badge-main"><strong>{label}</strong><small>{desc}</small></div>
-    <span className="st-badge-state">{active ? <Check size={14} /> : <Lock size={13} />}</span>
-  </div>;
-}
-
-function Skeleton() {
-  return <div className="st-skeleton"><span /><span /><span /></div>;
+  return <li className={active ? '' : 'is-locked'}>
+    <span className="m-ico">{icon}</span><span className="m-card-body"><b>{label}</b><small>{desc}</small></span>
+    <span className="m-state">{active ? <Check size={16} /> : <Lock size={15} />}</span>
+  </li>;
 }
