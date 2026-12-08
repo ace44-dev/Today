@@ -1,0 +1,91 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { RESULT_KPI, type CreateTeacherResultDto, type FlagResultDto } from './teacher-results.dto.js';
+
+const TYPE_LABELS: Record<string, string> = {
+  cefr: 'CEFR sertifikati', ielts: 'IELTS', toefl: 'TOEFL', milliy: 'Milliy sertifikat', olimpiada: 'Olimpiada / tanlov', boshqa: 'Boshqa natija',
+};
+
+const RESULT_SELECT = `
+  SELECT id::text AS id, teacher_id AS "teacherId", teacher_name AS "teacherName", student_name AS "studentName",
+         group_name AS "groupName", type_id AS "typeId", score, organization, certificate_no AS "certificateNo",
+         exam_date::text AS "examDate", note,
+         json_build_object('name', file_name, 'url', file_url) AS file,
+         kpi, created_at AS "createdAt",
+         CASE WHEN flag_at IS NULL THEN NULL
+              ELSE json_build_object('reason', flag_reason, 'by', flag_by, 'at', flag_at) END AS flag
+  FROM teacher_results`;
+
+const WARNING_SELECT = `
+  SELECT id::text AS id, teacher_id AS "teacherId", result_id::text AS "resultId", message,
+         created_at AS "createdAt", read
+  FROM teacher_result_warnings`;
+
+@Injectable()
+export class TeacherResultsService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  /** O'qituvchi faqat o'zining natija va ogohlantirishlarini ko'radi; admin/menejer — hammasini. */
+  async list(actor: { sub: number; role: string }) {
+    if (actor.role === 'teacher') {
+      const results = await this.dataSource.query(`${RESULT_SELECT} WHERE teacher_id = $1 ORDER BY created_at DESC, id DESC`, [actor.sub]);
+      const warnings = await this.dataSource.query(`${WARNING_SELECT} WHERE teacher_id = $1 ORDER BY created_at DESC, id DESC`, [actor.sub]);
+      return { results, warnings };
+    }
+    const results = await this.dataSource.query(`${RESULT_SELECT} ORDER BY created_at DESC, id DESC`);
+    const warnings = await this.dataSource.query(`${WARNING_SELECT} ORDER BY created_at DESC, id DESC`);
+    return { results, warnings };
+  }
+
+  async create(dto: CreateTeacherResultDto, actor: { sub: number }) {
+    const [{ today }] = await this.dataSource.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS today`);
+    if (dto.examDate > today) throw new BadRequestException('Sana kelajakda bo‘lishi mumkin emas.');
+    const studentName = dto.studentName.trim().replace(/\s+/g, ' ');
+    const certificateNo = dto.certificateNo.trim();
+    const [duplicate] = await this.dataSource.query(
+      `SELECT id FROM teacher_results
+       WHERE flag_at IS NULL AND type_id = $1
+         AND ((($2 <> '') AND lower(btrim(certificate_no)) = lower($2))
+              OR (lower(regexp_replace(btrim(student_name), '\\s+', ' ', 'g')) = lower($3) AND exam_date = $4::date))
+       LIMIT 1`,
+      [dto.typeId, certificateNo, studentName, dto.examDate],
+    );
+    if (duplicate) throw new ConflictException('Bu natija avval kiritilgan (sertifikat raqami yoki o‘quvchi/tur/sana mos keldi).');
+    const [user] = await this.dataSource.query(`SELECT full_name FROM users WHERE id = $1`, [actor.sub]);
+    const [row] = await this.dataSource.query(
+      `INSERT INTO teacher_results (teacher_id, teacher_name, student_name, group_name, type_id, score, organization,
+                                    certificate_no, exam_date, note, file_url, file_name, kpi)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+      [actor.sub, user?.full_name ?? 'O‘qituvchi', studentName, dto.groupName.trim(), dto.typeId, dto.score.trim(),
+        dto.organization.trim(), certificateNo, dto.examDate, dto.note.trim(), dto.fileUrl, dto.fileName.trim(), RESULT_KPI[dto.typeId]],
+    );
+    const [created] = await this.dataSource.query(`${RESULT_SELECT} WHERE id = $1`, [row.id]);
+    return created;
+  }
+
+  /** Noto'g'ri deb belgilash: KPI bekor qilinadi (mijozda hisoblanadi), o'qituvchiga ogohlantirish yoziladi. */
+  async flag(id: number, dto: FlagResultDto, actor: { sub: number }) {
+    const reason = dto.reason.trim();
+    if (reason.length < 5) throw new BadRequestException('Sababni kamida bir necha so‘z bilan yozing.');
+    const [reviewer] = await this.dataSource.query(`SELECT full_name FROM users WHERE id = $1`, [actor.sub]);
+    await this.dataSource.transaction(async (manager) => {
+      const [target] = await manager.query(`SELECT teacher_id, student_name, type_id, kpi, flag_at FROM teacher_results WHERE id = $1 FOR UPDATE`, [id]);
+      if (!target) throw new NotFoundException('Natija topilmadi.');
+      if (target.flag_at) throw new ConflictException('Bu natija allaqachon noto‘g‘ri deb belgilangan.');
+      await manager.query(`UPDATE teacher_results SET flag_reason = $2, flag_by = $3, flag_at = now() WHERE id = $1`,
+        [id, reason, reviewer?.full_name ?? 'Administrator']);
+      await manager.query(
+        `INSERT INTO teacher_result_warnings (teacher_id, result_id, message) VALUES ($1, $2, $3)`,
+        [target.teacher_id, id,
+          `“${target.student_name}” (${TYPE_LABELS[target.type_id] ?? target.type_id}) natijasi noto‘g‘ri deb topildi. Sabab: ${reason}. ${target.kpi} KPI bekor qilindi.`],
+      );
+    });
+    const [updated] = await this.dataSource.query(`${RESULT_SELECT} WHERE id = $1`, [id]);
+    return updated;
+  }
+
+  async markWarningsRead(actor: { sub: number }) {
+    await this.dataSource.query(`UPDATE teacher_result_warnings SET read = true WHERE teacher_id = $1 AND read = false`, [actor.sub]);
+    return { ok: true };
+  }
+}

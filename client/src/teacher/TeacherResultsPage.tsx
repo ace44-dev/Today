@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, FileText, Plus, Trophy, Upload } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
 import { getTeacherDashboard, getTeacherGroup, type TeacherGroup } from '../services/teacherApi';
-import { addResult, markWarningsRead, readFileAsResult, RESULT_TYPES, typeById, type ResultFile, type ResultTypeId } from '../results/resultsStore';
+import { addResult, checkResultFile, markWarningsRead, RESULT_FILE_ACCEPT, RESULT_TYPES, typeById, type ResultTypeId } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
 import TpModal from './TpModal';
 import './tp.css';
@@ -19,7 +19,8 @@ export default function TeacherResultsPage() {
   const [groups, setGroups] = useState<TeacherGroup[]>([]);
   const [students, setStudents] = useState<string[]>([]);
   const [form, setForm] = useState(emptyForm);
-  const [file, setFile] = useState<ResultFile | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
   const [fileKey, setFileKey] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -43,18 +44,22 @@ export default function TeacherResultsPage() {
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) { setForm((current) => ({ ...current, [key]: value })); }
 
-  async function pickFile(selected: File | undefined) {
+  function pickFile(selected: File | undefined) {
     setError('');
     if (!selected) { setFile(null); return; }
-    try { setFile(await readFileAsResult(selected)); }
-    catch (cause) { setFile(null); setFileKey((key) => key + 1); setError(cause instanceof Error ? cause.message : 'Faylni yuklab bo‘lmadi.'); }
+    const problem = checkResultFile(selected);
+    if (problem) { setFile(null); setFileKey((key) => key + 1); setError(problem); return; }
+    setFile(selected);
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     setError(''); setNotice('');
     if (!user) { setError('Qayta kiring.'); return; }
-    const result = addResult({ ...form, teacherId, teacherName: user.fullName, file });
+    setSaving(true);
+    const result = await addResult({ ...form, file });
+    setSaving(false);
     if (!result.ok) { setError(result.error); return; }
     setNotice(`Natija saqlandi. +${kpiPreview} KPI berildi.`);
     setForm({ ...emptyForm, examDate: today() });
@@ -77,7 +82,7 @@ export default function TeacherResultsPage() {
     {myWarnings.length > 0 && <section className={`tp-warn ${unread.length ? 'is-new' : ''}`} aria-label="Ogohlantirishlar">
       <div className="tp-warn-head">
         <h2><AlertTriangle size={16} /> Ogohlantirishlar {unread.length > 0 && <span className="tp-count-badge">{unread.length} yangi</span>}</h2>
-        {unread.length > 0 && <button type="button" className="tp-btn" onClick={() => markWarningsRead(teacherId)}>O‘qildi</button>}
+        {unread.length > 0 && <button type="button" className="tp-btn" onClick={() => void markWarningsRead(teacherId)}>O‘qildi</button>}
       </div>
       <ul>{myWarnings.map((warning) => <li key={warning.id} className={warning.read ? '' : 'is-new'}><p>{warning.message}</p><small>{new Date(warning.createdAt).toLocaleString('uz-UZ')}</small></li>)}</ul>
     </section>}
@@ -92,7 +97,7 @@ export default function TeacherResultsPage() {
         <div className="tp-res-type"><strong>{typeById(result.typeId).label}</strong><small>{result.score}{result.organization ? ` · ${result.organization}` : ''}{result.certificateNo ? ` · №${result.certificateNo}` : ''}</small></div>
         <div className="tp-res-date">{dateLabel(result.examDate)}</div>
         <div className="tp-res-kpi">{result.flag ? <span className="tp-chip is-missing">Bekor qilindi</span> : <span className="tp-chip is-live">+{result.kpi} KPI</span>}</div>
-        <div className="tp-res-file">{result.file && <a className="tp-btn" href={result.file.dataUrl} download={result.file.name}><FileText size={15} /> Fayl</a>}</div>
+        <div className="tp-res-file">{result.file && <a className="tp-btn" href={result.file.url} target="_blank" rel="noreferrer"><FileText size={15} /> Fayl</a>}</div>
         {result.flag && <p className="tp-res-reason"><AlertTriangle size={14} /> Noto‘g‘ri deb topildi: {result.flag.reason}</p>}
       </div>)}
     </div>}
@@ -128,8 +133,8 @@ export default function TeacherResultsPage() {
           <label className="tp-field">Natija olingan sana
             <input type="date" max={today()} value={form.examDate} onChange={(event) => update('examDate', event.target.value)} required />
           </label>
-          <label className="tp-field">Fayl (rasm yoki PDF, 1,5 MB gacha)
-            <input key={fileKey} type="file" className="tp-file" accept="image/*,application/pdf" onChange={(event) => void pickFile(event.target.files?.[0])} />
+          <label className="tp-field">Fayl (rasm 5 MB gacha yoki PDF 20 MB gacha)
+            <input key={fileKey} type="file" className="tp-file" accept={RESULT_FILE_ACCEPT} onChange={(event) => pickFile(event.target.files?.[0])} />
           </label>
         </div>
         <label className="tp-field">Izoh
@@ -138,7 +143,7 @@ export default function TeacherResultsPage() {
         <p className="tp-hint">Kiritilgan ma’lumot tekshiriladi. Noto‘g‘ri bo‘lsa, KPI bekor qilinadi va sizga ogohlantirish yuboriladi.</p>
         <footer className="tp-modal-foot">
           <button type="button" className="tp-btn" onClick={() => setOpen(false)}>Bekor qilish</button>
-          <button type="submit" className="tp-btn is-primary"><Upload size={16} /> Saqlash (+{kpiPreview} KPI)</button>
+          <button type="submit" className="tp-btn is-primary" disabled={saving}><Upload size={16} /> {saving ? 'Saqlanmoqda…' : `Saqlash (+${kpiPreview} KPI)`}</button>
         </footer>
       </form>
     </TpModal>}

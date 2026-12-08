@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { FileCheck2, FileText } from 'lucide-react';
-import { getAdminUser } from '../services/auth';
 import { flagResult, typeById } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
 import '../teacher/teacher-results.css';
@@ -11,11 +10,10 @@ export default function ResultsReviewPage() {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const reviewer = getAdminUser()?.fullName ?? 'Administrator';
 
-  function flag(id: string) {
+  async function flag(id: string) {
     setError(''); setNotice('');
-    const outcome = flagResult(id, reasons[id] ?? '', reviewer);
+    const outcome = await flagResult(id, reasons[id] ?? '');
     if (!outcome.ok) { setError(outcome.error); return; }
     setNotice('Natija noto‘g‘ri deb belgilandi. KPI bekor qilindi va o‘qituvchiga ogohlantirish yuborildi.');
     setReasons((current) => ({ ...current, [id]: '' }));
@@ -33,11 +31,11 @@ export default function ResultsReviewPage() {
           <td>{result.teacherName}</td>
           <td><strong>{result.studentName}</strong><br /><small>{result.groupName}</small></td>
           <td>{typeById(result.typeId).label}<br /><small>{result.score} · {result.examDate}{result.organization ? ` · ${result.organization}` : ''}{result.certificateNo ? ` · №${result.certificateNo}` : ''}</small></td>
-          <td>{result.file ? <a href={result.file.dataUrl} target="_blank" rel="noreferrer"><FileText size={15} /> {result.file.name}</a> : '—'}</td>
+          <td>{result.file ? <a href={result.file.url} target="_blank" rel="noreferrer"><FileText size={15} /> {result.file.name}</a> : '—'}</td>
           <td>{result.flag ? <b className="results-side is-revoked">0 (bekor)</b> : `+${result.kpi}`}</td>
           <td>{result.flag
             ? <small>Noto‘g‘ri: {result.flag.reason}<br />({result.flag.by})</small>
-            : <div className="flag-box"><input placeholder="Nima noto‘g‘ri?" value={reasons[result.id] ?? ''} onChange={(e) => setReasons((current) => ({ ...current, [result.id]: e.target.value }))} /><button type="button" onClick={() => flag(result.id)}>Noto‘g‘ri deb belgilash</button></div>}</td>
+            : <div className="flag-box"><input placeholder="Nima noto‘g‘ri?" value={reasons[result.id] ?? ''} onChange={(e) => setReasons((current) => ({ ...current, [result.id]: e.target.value }))} /><button type="button" onClick={() => void flag(result.id)}>Noto‘g‘ri deb belgilash</button></div>}</td>
         </tr>)}</tbody>
       </table>}
     </section>

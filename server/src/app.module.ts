@@ -28,6 +28,7 @@ import { UploadsModule } from './uploads/uploads.module.js';
 import { SiteModule } from './site/site.module.js';
 import { LegalModule } from './legal/legal.module.js';
 import { EventsModule } from './events/events.module.js';
+import { TeacherResultsModule } from './teacher-results/teacher-results.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -85,6 +86,7 @@ import { HealthController } from './health.controller.js';
     SiteModule,
     LegalModule,
     EventsModule,
+    TeacherResultsModule,
     TasksModule,
     ExamTabletsModule,
     AttendanceModule,

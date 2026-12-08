@@ -60,6 +60,7 @@ async function cleanup() {
   await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM legal_cases WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM events WHERE title LIKE 'E2E %'`);
+  await db.query(`DELETE FROM teacher_results WHERE student_name LIKE 'E2E %'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
 }
 
@@ -876,6 +877,36 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('POST', `/events/${spare.data.id}/cancel`, 'superadmin')).data.status).toBe('cancelled');
     expect((await call('POST', `/events/${spare.data.id}/roles/${spare.data.roles[0].id}/take`, 'teacher2')).status).toBe(400);
     void t2;
+  });
+
+  it('stores teacher results, flags them and warns the teacher', async () => {
+    const body = { studentName: 'E2E Natija Talaba', groupName: 'E2E guruh', typeId: 'ielts', score: '6.5', organization: 'British Council', certificateNo: 'E2E-CERT-1', examDate: '2026-01-10', note: '', fileUrl: '/uploads/e2e-sertifikat.png', fileName: 'sertifikat.png' };
+    expect((await call('POST', '/teacher-results', 'manager', body)).status, 'only teachers add results').toBe(403);
+    expect((await call('POST', '/teacher-results', 'teacher1', { ...body, fileUrl: '' })).status, 'file is required').toBe(400);
+    expect((await call('POST', '/teacher-results', 'teacher1', { ...body, examDate: '2999-01-01' })).status, 'no future date').toBe(400);
+    const created = await call('POST', '/teacher-results', 'teacher1', body);
+    expect(created.status).toBe(201);
+    expect(created.data).toMatchObject({ studentName: 'E2E Natija Talaba', typeId: 'ielts', kpi: 15, flag: null, file: { url: '/uploads/e2e-sertifikat.png' } });
+    expect((await call('POST', '/teacher-results', 'teacher2', { ...body, studentName: 'E2E Boshqa', examDate: '2026-01-11' })).status, 'same certificate number').toBe(409);
+
+    const own = (await call('GET', '/teacher-results', 'teacher1')).data;
+    expect(own.results.some((r: { id: string }) => r.id === created.data.id)).toBe(true);
+    expect((await call('GET', '/teacher-results', 'teacher2')).data.results.some((r: { id: string }) => r.id === created.data.id), 'teachers see only their own').toBe(false);
+    expect((await call('GET', '/teacher-results', 'manager')).data.results.some((r: { id: string }) => r.id === created.data.id)).toBe(true);
+
+    expect((await call('POST', `/teacher-results/${created.data.id}/flag`, 'teacher1', { reason: 'Soxta sertifikat' })).status).toBe(403);
+    expect((await call('POST', `/teacher-results/${created.data.id}/flag`, 'manager', { reason: 'xx' })).status).toBe(400);
+    const flagged = await call('POST', `/teacher-results/${created.data.id}/flag`, 'manager', { reason: 'Sertifikat raqami mos kelmadi' });
+    expect(flagged.status).toBe(201);
+    expect(flagged.data.flag).toMatchObject({ reason: 'Sertifikat raqami mos kelmadi', by: 'E2E manager' });
+    expect((await call('POST', `/teacher-results/${created.data.id}/flag`, 'manager', { reason: 'Yana belgilash' })).status).toBe(409);
+
+    const after = (await call('GET', '/teacher-results', 'teacher1')).data;
+    const warning = after.warnings.find((w: { resultId: string }) => w.resultId === created.data.id);
+    expect(warning).toMatchObject({ read: false });
+    expect(warning.message).toContain('15 KPI bekor qilindi');
+    expect((await call('POST', '/teacher-results/warnings/read', 'teacher1')).status).toBe(201);
+    expect((await call('GET', '/teacher-results', 'teacher1')).data.warnings.every((w: { read: boolean }) => w.read)).toBe(true);
   });
 
   it('validates input', async () => {
