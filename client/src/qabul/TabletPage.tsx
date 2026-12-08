@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Hourglass, Tablet as TabletIcon } from 'lucide-react'
+import { CheckCircle2, GraduationCap, Hourglass, Tablet as TabletIcon } from 'lucide-react'
 
 import ExamTestRunner from './ExamTestRunner'
 import PsychTest from './PsychTest'
@@ -12,6 +12,16 @@ import './exam-test.css'
 
 const PING_MS = 5000
 const TABLET_NO_KEY = 'today_tablet_no'
+
+/** Barcha planshet ekranlarida bir xil shisha sarlavha (menejer panelidagi topbar kabi). */
+function TabletBar({ label }: { label?: string }) {
+	return (
+		<header className="exam-run-header">
+			<div className="exam-run-brand"><span><GraduationCap size={20} /></span><div><small>TODAY TA’LIM</small><strong>Planshet paneli</strong></div></div>
+			{label && <span className="exam-run-role"><i className="exam-run-live" aria-hidden="true" />{label}</span>}
+		</header>
+	)
+}
 
 /**
  * `/tablet` — bitta umumiy akkaunt bilan kirgandan keyin 5 ta planshetdan birini tanlash.
@@ -28,18 +38,19 @@ export function TabletPicker() {
 	return (
 		<main className="exam-run-shell">
 			<div className="exam-run-orbit" aria-hidden="true" />
+			<TabletBar />
 			<section className="exam-run-ready-card">
 				<span className="exam-run-setup-icon"><TabletIcon size={28} /></span>
 				<h1>Planshetni tanlang</h1>
 				<p>{search.get('busy') ? 'Bu planshetni boshqa qurilma ishlatmoqda. Boshqasini tanlang.' : 'Bo‘sh planshetlardan birini tanlang. Band planshetni boshqa qurilma ishlatmoqda.'}</p>
 				{loaded && tablets.length === 0 && <p>Planshetlar ro‘yxatini yuklab bo‘lmadi.</p>}
-				<div className="exam-run-ready-actions">
+				<div className="exam-run-ready-actions exam-run-picker">
 					{tablets.map(tablet => {
 						const busy = tablet.online && !tablet.mine
 						const label = tablet.assignment ? `${tablet.assignment.studentName} testda` : busy ? 'band' : 'bo‘sh'
 						return (
 							<Link key={tablet.id} to={busy ? '#' : `/tablet/${tablet.id}`} onClick={event => busy && event.preventDefault()} aria-disabled={busy}>
-								<button type="button" disabled={busy} title={label}>{tablet.id}<small style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{label}</small></button>
+								<button type="button" disabled={busy} title={label} className={tablet.assignment ? 'testing' : ''}>{tablet.id}<small>{label}</small></button>
 							</Link>
 						)
 					})}
@@ -113,9 +124,10 @@ export default function TabletPage() {
 		return (
 			<main className="exam-run-shell">
 				<div className="exam-run-orbit" aria-hidden="true" />
+			<TabletBar label={`Planshet ${tabletId}`} />
 				<section className="exam-run-ready-card">
 					<span className="exam-run-setup-icon"><Hourglass size={28} /></span>
-					<span className="exam-run-kicker">PLANSHET {tabletId}</span>
+					<span className="exam-run-kicker">KUTISH REJIMI</span>
 					<h1>Kutilmoqda</h1>
 					<p>Examiner testni boshlaganda bu yerda o‘zi ochiladi.</p>
 					<div className="exam-run-ready-actions"><Link to="/tablet?change=1"><button type="button">Planshetni almashtirish</button></Link></div>
@@ -128,6 +140,7 @@ export default function TabletPage() {
 		return (
 			<main className="exam-run-shell">
 				<div className="exam-run-orbit" aria-hidden="true" />
+			<TabletBar label={`Planshet ${tabletId}`} />
 				<section className="exam-run-result-card">
 					<span className="exam-run-result-icon"><CheckCircle2 size={30} /></span>
 					<span className="exam-run-kicker">RAHMAT</span>
@@ -141,7 +154,7 @@ export default function TabletPage() {
 	if (assignment.phase === 'psych') {
 		return (
 			<>
-		{saveError && <div role="alert" style={{ position: 'fixed', top: 12, left: 12, right: 12, zIndex: 300, background: '#fef2f2', color: '#991b1b', padding: '10px 14px', borderRadius: 12, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ flex: 1 }}>{saveError}</span><button type="button" onClick={() => retryRef.current?.()}>Qayta urinish</button></div>}
+		{saveError && <div role="alert" className="exam-run-banner"><span>{saveError}</span><button type="button" onClick={() => retryRef.current?.()}>Qayta urinish</button></div>}
 			<PsychTest
 				studentName={assignment.studentName}
 				onDone={answers => {
@@ -156,7 +169,7 @@ export default function TabletPage() {
 		const claimed = assignment.cefr
 		return (
 			<>
-		{saveError && <div role="alert" style={{ position: 'fixed', top: 12, left: 12, right: 12, zIndex: 300, background: '#fef2f2', color: '#991b1b', padding: '10px 14px', borderRadius: 12, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ flex: 1 }}>{saveError}</span><button type="button" onClick={() => retryRef.current?.()}>Qayta urinish</button></div>}
+		{saveError && <div role="alert" className="exam-run-banner"><span>{saveError}</span><button type="button" onClick={() => retryRef.current?.()}>Qayta urinish</button></div>}
 			<SkillTestRunner
 				key={assignment.studentId}
 				studentName={assignment.studentName}
@@ -173,6 +186,7 @@ export default function TabletPage() {
 		return (
 			<main className="exam-run-shell">
 				<div className="exam-run-orbit" aria-hidden="true" />
+			<TabletBar label={`Planshet ${tabletId}`} />
 				<section className="exam-run-ready-card">
 					<h1>Test to‘xtatildi</h1>
 					<div className="exam-run-ready-actions"><button type="button" onClick={() => setPaused(false)}>Davom ettirish</button></div>
