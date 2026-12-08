@@ -57,8 +57,8 @@ export const deleteSiteTeacher = (id: number) => adminApi<{ deleted: true }>(`/s
 export const updateSiteInfo = (input: Partial<Record<keyof SiteInfo, string>>) =>
   adminApi<SiteInfo>("/site/info", { method: "PATCH", body: JSON.stringify(input) });
 
-export type UploadKind = "image" | "document";
-export const UPLOAD_LIMIT_MB: Record<UploadKind, number> = { image: 5, document: 20 };
+export type UploadKind = "image" | "document" | "audio";
+export const UPLOAD_LIMIT_MB: Record<UploadKind, number> = { image: 5, document: 20, audio: 30 };
 
 /** Faylni serverga yuboradi va saqlangan joyning yo'lini (`/uploads/...`) qaytaradi. */
 export function uploadFile(kind: UploadKind, file: File) {

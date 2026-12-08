@@ -4,6 +4,7 @@ import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, 
 import { CEFR_SUBJECTS, type CefrLevel, type ExamMode } from '../qabul/flowTypes';
 import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
 import { ResultChips } from './studentUi';
+import { PageHeader } from './ui';
 import './examiner-panel.css';
 
 /** Hali test topshirilmagan fanlar. */
@@ -114,16 +115,12 @@ export default function ExaminerPanel() {
 
   return (
     <main className="examiner-panel">
-      <header className="examiner-header">
-        <div>
-          <span className="examiner-eyebrow">TODAY TA’LIM · IMTIHON MARKAZI</span>
-          <h2>Imtihon</h2>
-          <p>O‘quvchini tanlab «Testni boshlash» ni bosing. Test tasodifiy bo‘sh planshetda o‘zi ochiladi.</p>
-        </div>
-        <button className="examiner-refresh" type="button" onClick={() => void refresh(true)} disabled={refreshing}>
-          <RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} /> Yangilash
-        </button>
-      </header>
+      <PageHeader
+        icon={<FileCheck2 size={24} />}
+        title="Imtihon"
+        description="O‘quvchini tanlab «Testni boshlash» ni bosing. Test tasodifiy bo‘sh planshetda o‘zi ochiladi."
+        actions={<button className="examiner-refresh" type="button" onClick={() => void refresh(true)} disabled={refreshing}><RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} /> Yangilash</button>}
+      />
 
       <section className="examiner-stats" aria-label="Imtihon holati">
         <article><span className="examiner-stat-icon"><Users size={19} /></span><div><small>Bugun test navbatida</small><strong>{waiting.length}</strong></div></article>

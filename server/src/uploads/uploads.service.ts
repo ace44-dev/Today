@@ -6,29 +6,35 @@ import { basename, join, resolve } from 'node:path';
 export const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR ?? join(process.cwd(), 'uploads'));
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
+export const AUDIO_MAX_BYTES = 30 * 1024 * 1024;
 
 /** Kengaytma emas, fayl ichidagi imzo (magic bytes) bo'yicha turini aniqlaymiz. */
-function sniff(buffer: Buffer): { ext: string; kind: 'image' | 'document' } | null {
+function sniff(buffer: Buffer): { ext: string; kind: 'image' | 'document' | 'audio' } | null {
   if (buffer.length < 12) return null;
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return { ext: 'jpg', kind: 'image' };
   if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { ext: 'png', kind: 'image' };
   if (buffer.subarray(0, 4).toString('latin1') === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WEBP') return { ext: 'webp', kind: 'image' };
   if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') return { ext: 'pdf', kind: 'document' };
+  // Audio (Listening): MP3 (ID3 yoki kadr), OGG, WAV, M4A/MP4
+  if (buffer.subarray(0, 3).toString('latin1') === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)) return { ext: 'mp3', kind: 'audio' };
+  if (buffer.subarray(0, 4).toString('latin1') === 'OggS') return { ext: 'ogg', kind: 'audio' };
+  if (buffer.subarray(0, 4).toString('latin1') === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WAVE') return { ext: 'wav', kind: 'audio' };
+  if (buffer.subarray(4, 8).toString('latin1') === 'ftyp') return { ext: 'm4a', kind: 'audio' };
   return null;
 }
 
 @Injectable()
 export class UploadsService {
   /** Faylni tekshirib diskka saqlaydi va uning URL yo'lini (`/uploads/<nom>`) qaytaradi. */
-  async save(file: Express.Multer.File | undefined, kind: 'image' | 'document') {
+  async save(file: Express.Multer.File | undefined, kind: 'image' | 'document' | 'audio') {
     if (!file) throw new BadRequestException('Fayl tanlanmagan.');
     const found = sniff(file.buffer);
     if (!found || found.kind !== kind) {
       throw new BadRequestException(
-        kind === 'image' ? 'Faqat JPG, PNG yoki WEBP rasm yuklash mumkin.' : 'Faqat PDF fayl yuklash mumkin.',
+        kind === 'image' ? 'Faqat JPG, PNG yoki WEBP rasm yuklash mumkin.' : kind === 'audio' ? 'Faqat MP3, M4A, OGG yoki WAV audio yuklash mumkin.' : 'Faqat PDF fayl yuklash mumkin.',
       );
     }
-    const limit = kind === 'image' ? IMAGE_MAX_BYTES : DOCUMENT_MAX_BYTES;
+    const limit = kind === 'image' ? IMAGE_MAX_BYTES : kind === 'audio' ? AUDIO_MAX_BYTES : DOCUMENT_MAX_BYTES;
     if (file.size > limit) throw new BadRequestException(`Fayl hajmi ${limit / 1024 / 1024} MB dan oshmasligi kerak.`);
 
     await mkdir(UPLOAD_DIR, { recursive: true });

@@ -13,7 +13,7 @@ import {
 import { Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
-import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
+import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const LEVEL_NAMES = ["1-daraja (oson)", "2-daraja (o‘rta)", "3-daraja (murakkab)", "4-daraja (oliy)"];
 const REQUIRED_PER_LEVEL = 10; // server ham shuni talab qiladi
@@ -109,13 +109,11 @@ export default function QuestionsPage() {
 
   return (
     <div className="admin-page">
-      <div className="admin-page-title">
-        <span className="admin-page-icon"><CircleHelp size={24} /></span>
-        <div>
-          <h2>Test savollari</h2>
-          <p>Daraja aniqlash testi savollari. Har fan uchun har darajada aynan {REQUIRED_PER_LEVEL} ta faol savol bo‘lishi shart.</p>
-        </div>
-        <div className="ml-auto flex gap-2">
+      <PageHeader
+        icon={<CircleHelp size={24} />}
+        title="Qabul testi savollari"
+        description={`Daraja aniqlash testi. Har fan uchun har darajada aynan ${REQUIRED_PER_LEVEL} ta faol savol bo‘lishi shart.`}
+        actions={<>
           <input
             ref={fileInput}
             type="file"
@@ -128,8 +126,8 @@ export default function QuestionsPage() {
           </button>
           <button type="button" onClick={() => void refresh()} className={secondaryButton}><RefreshCw size={16} /> Yangilash</button>
           <button type="button" onClick={() => setEditing("new")} disabled={!subject} className={primaryButton}><Plus size={16} /> Yangi savol</button>
-        </div>
-      </div>
+                </>}
+      />
 
       <ErrorNote message={error} />
       {notice && <p className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{notice}</p>}

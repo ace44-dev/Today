@@ -16,6 +16,7 @@ type Props = {
 const ACCEPT: Record<UploadKind, string> = {
   image: "image/jpeg,image/png,image/webp",
   document: "application/pdf",
+  audio: "audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav",
 };
 
 /** Kompyuter yoki telefondan rasm/PDF tanlash. Telefonda galereya va kamera ochiladi. */

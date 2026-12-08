@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   createStaffUser,
   getStaffUsersPage,
@@ -11,6 +11,7 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
+import { Dialog } from "./ui";
 import { ErrorNote, formatDate } from "./studentUi";
 
 const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
@@ -173,20 +174,6 @@ export default function UsersPage() {
       {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
       {resetting && <PasswordDialog user={resetting} onClose={() => setResetting(null)} />}
       {editing && <EditUserDialog user={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
-    </div>
-  );
-}
-
-function Dialog({ title, onClose, onSubmit, children }: { title: string; onClose: () => void; onSubmit: (e: FormEvent) => void; children: React.ReactNode }) {
-  return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-gray-900">{title}</h3>
-          <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
-        </div>
-        {children}
-      </form>
     </div>
   );
 }

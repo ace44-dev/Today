@@ -1,0 +1,201 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, type EntityManager } from 'typeorm';
+
+export const PAPER_KINDS = ['mock', 'midterm', 'final', 'other'] as const;
+export const SKILLS = ['general', 'listening', 'reading', 'writing', 'speaking'] as const;
+const Q_KINDS = ['mcq', 'short', 'open'] as const;
+const STATUSES = ['draft', 'published', 'archived'] as const;
+
+export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number };
+export type PaperSectionInput = { skill?: string; title?: string; instructions?: string; passage?: string; audioUrl?: string | null; durationMin?: number | null; questions?: PaperQuestionInput[] };
+export type PaperInput = { kind?: string; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
+
+const oneOf = <T extends string>(list: readonly T[], value: unknown, label: string): T => {
+  if (typeof value === 'string' && (list as readonly string[]).includes(value)) return value as T;
+  throw new BadRequestException(`${label} noto‘g‘ri.`);
+};
+const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const minutes = (value: unknown) => {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 600) throw new BadRequestException('Davomiylik 1–600 daqiqa bo‘lishi kerak.');
+  return n;
+};
+
+type NormalQuestion = { kind: (typeof Q_KINDS)[number]; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number };
+
+function normalizeQuestion(raw: PaperQuestionInput, where: string): NormalQuestion {
+  const kind = oneOf(Q_KINDS, raw.kind ?? 'mcq', `${where}: savol turi`);
+  const prompt = text(raw.prompt, 2000);
+  if (prompt.length < 2) throw new BadRequestException(`${where}: savol matni kerak.`);
+  const points = raw.points === undefined ? 1 : Number(raw.points);
+  if (!Number.isInteger(points) || points < 1 || points > 100) throw new BadRequestException(`${where}: ball 1–100 bo‘lishi kerak.`);
+  if (kind === 'mcq') {
+    const options = (Array.isArray(raw.options) ? raw.options : []).map((o) => text(o, 400));
+    if (options.length < 2 || options.length > 6 || options.some((o) => !o)) throw new BadRequestException(`${where}: 2–6 ta bo‘sh bo‘lmagan javob varianti kerak.`);
+    const correct = Number(raw.correctIndex);
+    if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) throw new BadRequestException(`${where}: to‘g‘ri javobni belgilang.`);
+    return { kind, prompt, options, correctIndex: correct, answer: null, points };
+  }
+  if (kind === 'short') {
+    const answer = text(raw.answer, 400);
+    if (!answer) throw new BadRequestException(`${where}: to‘g‘ri javob matni kerak.`);
+    return { kind, prompt, options: null, correctIndex: null, answer, points };
+  }
+  return { kind, prompt, options: null, correctIndex: null, answer: null, points };
+}
+
+@Injectable()
+export class ExamPapersService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  async list(filter: { kind?: string; subject?: string; status?: string }) {
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (filter.kind && (PAPER_KINDS as readonly string[]).includes(filter.kind)) { params.push(filter.kind); where.push(`p.kind = $${params.length}`); }
+    if (filter.subject) { params.push(filter.subject); where.push(`p.subject = $${params.length}`); }
+    if (filter.status && (STATUSES as readonly string[]).includes(filter.status)) { params.push(filter.status); where.push(`p.status = $${params.length}`); }
+    return this.dataSource.query(
+      `SELECT p.id, p.kind, p.title, p.subject, p.description, p.duration_min AS "durationMin", p.status,
+              p.created_at AS "createdAt", p.updated_at AS "updatedAt", u.full_name AS "authorName",
+              COUNT(DISTINCT s.id)::int AS sections, COUNT(q.id)::int AS questions,
+              COALESCE(SUM(q.points), 0)::int AS points,
+              COALESCE(ARRAY_AGG(DISTINCT s.skill) FILTER (WHERE s.id IS NOT NULL), '{}') AS skills
+       FROM exam_papers p
+       LEFT JOIN users u ON u.id = p.created_by
+       LEFT JOIN exam_sections s ON s.paper_id = p.id
+       LEFT JOIN exam_section_questions q ON q.section_id = s.id
+       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       GROUP BY p.id, u.full_name
+       ORDER BY p.updated_at DESC`,
+      params,
+    );
+  }
+
+  async get(id: number) {
+    const [paper] = await this.dataSource.query(
+      `SELECT id, kind, title, subject, description, duration_min AS "durationMin", status,
+              created_at AS "createdAt", updated_at AS "updatedAt"
+       FROM exam_papers WHERE id = $1`, [id]);
+    if (!paper) throw new NotFoundException('Imtihon varag‘i topilmadi.');
+    const sections = await this.dataSource.query(
+      `SELECT id, position, skill, title, instructions, passage, audio_url AS "audioUrl", duration_min AS "durationMin"
+       FROM exam_sections WHERE paper_id = $1 ORDER BY position`, [id]);
+    const questions = sections.length
+      ? await this.dataSource.query(
+        `SELECT id, section_id AS "sectionId", position, kind, prompt, options, correct_index AS "correctIndex", answer, points
+         FROM exam_section_questions WHERE section_id = ANY($1) ORDER BY position`, [sections.map((s: { id: number }) => s.id)])
+      : [];
+    return { ...paper, sections: sections.map((s: { id: number }) => ({ ...s, questions: questions.filter((q: { sectionId: number }) => q.sectionId === s.id) })) };
+  }
+
+  async create(input: PaperInput, userId: number) {
+    const rows = await this.dataSource.transaction(async (m) => this.insertPaper(m, input, userId, 'draft'));
+    return this.get(rows);
+  }
+
+  async replace(id: number, input: PaperInput) {
+    await this.mustExist(id);
+    await this.dataSource.transaction(async (m) => {
+      const meta = this.meta(input);
+      await m.query(
+        `UPDATE exam_papers SET kind = $2, title = $3, subject = $4, description = $5, duration_min = $6, updated_at = now() WHERE id = $1`,
+        [id, meta.kind, meta.title, meta.subject, meta.description, meta.durationMin]);
+      await m.query(`DELETE FROM exam_sections WHERE paper_id = $1`, [id]);
+      await this.insertSections(m, id, input.sections ?? []);
+    });
+    return this.get(id);
+  }
+
+  async setStatus(id: number, status: unknown) {
+    const next = oneOf(STATUSES, status, 'Holat');
+    const paper = await this.get(id);
+    if (next === 'published') {
+      if (!paper.sections.length) throw new BadRequestException('Nashr qilish uchun kamida bitta bo‘lim kerak.');
+      const empty = paper.sections.find((s: { questions: unknown[] }) => s.questions.length === 0);
+      if (empty) throw new BadRequestException(`“${empty.title || empty.skill}” bo‘limida savol yo‘q.`);
+      const noAudio = paper.sections.find((s: { skill: string; audioUrl: string | null }) => s.skill === 'listening' && !s.audioUrl);
+      if (noAudio) throw new BadRequestException('Listening bo‘limiga audio fayl yuklang.');
+    }
+    await this.dataSource.query(`UPDATE exam_papers SET status = $2, updated_at = now() WHERE id = $1`, [id, next]);
+    return this.get(id);
+  }
+
+  async duplicate(id: number, userId: number) {
+    const source = await this.get(id);
+    const newId = await this.dataSource.transaction(async (m) =>
+      this.insertPaper(m, { ...source, title: `${source.title} (nusxa)` }, userId, 'draft'));
+    return this.get(newId);
+  }
+
+  async remove(id: number) {
+    const rows = await this.dataSource.query(`DELETE FROM exam_papers WHERE id = $1 RETURNING id`, [id]);
+    if (!rows.length) throw new NotFoundException('Imtihon varag‘i topilmadi.');
+    return { ok: true };
+  }
+
+  /** JSON: bitta varaq yoki `{ papers: [...] }` / massiv. Har biri alohida qoralama sifatida saqlanadi. */
+  async importJson(buffer: Buffer, userId: number) {
+    let data: unknown;
+    try { data = JSON.parse(buffer.toString('utf8').replace(/^﻿/, '')); } catch { throw new BadRequestException('JSON fayl noto‘g‘ri formatda.'); }
+    const list = Array.isArray(data) ? data : Array.isArray((data as { papers?: unknown[] })?.papers) ? (data as { papers: unknown[] }).papers : [data];
+    const created: number[] = [];
+    const errors: string[] = [];
+    for (const [index, item] of list.entries()) {
+      try {
+        const id = await this.dataSource.transaction(async (m) => this.insertPaper(m, item as PaperInput, userId, 'draft'));
+        created.push(id);
+      } catch (cause) {
+        errors.push(`${index + 1}-varaq: ${cause instanceof Error ? cause.message : 'xato'}`);
+      }
+    }
+    return { created: created.length, failed: errors.length, errors: errors.slice(0, 20), ids: created };
+  }
+
+  private async mustExist(id: number) {
+    const rows = await this.dataSource.query(`SELECT 1 FROM exam_papers WHERE id = $1`, [id]);
+    if (!rows.length) throw new NotFoundException('Imtihon varag‘i topilmadi.');
+  }
+
+  private meta(input: PaperInput) {
+    const title = text(input.title, 160);
+    const subject = text(input.subject, 100);
+    if (title.length < 2) throw new BadRequestException('Imtihon nomini kiriting.');
+    if (subject.length < 2) throw new BadRequestException('Fanni kiriting.');
+    return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), title, subject, description: text(input.description, 2000), durationMin: minutes(input.durationMin) };
+  }
+
+  private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string): Promise<number> {
+    const meta = this.meta(input);
+    const [row] = await m.query(
+      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId]);
+    await this.insertSections(m, row.id, input.sections ?? []);
+    return row.id;
+  }
+
+  private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[]) {
+    if (sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bo‘lim bo‘lmaydi.');
+    for (const [si, section] of sections.entries()) {
+      const where = `${si + 1}-bo‘lim`;
+      const skill = oneOf(SKILLS, section.skill ?? 'general', `${where}: skill`);
+      const questions = (section.questions ?? []).map((q, qi) => normalizeQuestion(q, `${where}, ${qi + 1}-savol`));
+      if (questions.length > 150) throw new BadRequestException(`${where}: 150 tadan ortiq savol bo‘lmaydi.`);
+      if ((skill === 'writing' || skill === 'speaking') && questions.some((q) => q.kind !== 'open')) {
+        throw new BadRequestException(`${where}: ${skill} bo‘limida faqat ochiq topshiriq bo‘ladi (examiner qo‘lda baholaydi).`);
+      }
+      const audio = typeof section.audioUrl === 'string' && section.audioUrl.startsWith('/uploads/') ? section.audioUrl : null;
+      const [row] = await m.query(
+        `INSERT INTO exam_sections (paper_id, position, skill, title, instructions, passage, audio_url, duration_min)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [paperId, si, skill, text(section.title, 160), text(section.instructions, 2000), text(section.passage, 20000), audio, minutes(section.durationMin)]);
+      for (const [qi, q] of questions.entries()) {
+        await m.query(
+          `INSERT INTO exam_section_questions (section_id, position, kind, prompt, options, correct_index, answer, points)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [row.id, qi, q.kind, q.prompt, q.options ? JSON.stringify(q.options) : null, q.correctIndex, q.answer, q.points]);
+      }
+    }
+  }
+}

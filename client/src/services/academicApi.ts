@@ -221,3 +221,157 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
     method: "POST",
     body: JSON.stringify({ currentPassword, newPassword }),
   });
+
+// ---- Rahbar (CEO) bosh sahifasi ----
+
+export interface CeoOverview {
+  /** income = kurs + kitob to'lovlari; balance = income − expenses. */
+  series: { month: string; course: number; book: number; income: number; expenses: number; balance: number; students: number }[];
+  students: { active: number; funnel: { status: string; count: number }[] };
+  groups: { groups: number; seats: number; filled: number };
+  attendance: { rate: number | null; prevRate: number | null; avgGrade: number | null; prevAvgGrade: number | null };
+  debt: { debtors: number; total: number };
+  /** O'tgan oyning xuddi shu kunigacha bo'lgan tushum va yangi o'quvchilar. */
+  prevSameDay: { income: number; students: number };
+}
+
+export const getCeoOverview = () => adminApi<CeoOverview>("/reports/ceo");
+
+// ---- Analitika ----
+
+export type AnalyticsPart = { label: string; count: number; amount?: number };
+export interface Analytics {
+  range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
+  money: {
+    course: number; book: number; expenses: number;
+    prev: { course: number; book: number; expenses: number };
+    payments: number; prevPayments: number;
+    series: { date: string; course: number; book: number; expenses: number }[];
+    byMethod: { method: string; count: number; amount: number }[];
+    bySubject: Required<AnalyticsPart>[];
+    byBranch: Required<AnalyticsPart>[];
+    byCategory: Required<AnalyticsPart>[];
+  };
+  students: { now: number; prev: number; series: { date: string; count: number }[]; bySource: AnalyticsPart[]; byStatus: AnalyticsPart[]; bySchool: AnalyticsPart[] };
+  attendance: {
+    total: number; present: number; late: number; absent: number; rate: number | null; prevRate: number | null;
+    grades: { lesson: number | null; homework: number | null; conduct: number | null; prevLesson: number | null };
+    series: { date: string; total: number; present: number }[];
+    byGroup: { label: string; total: number; present: number; grade: number | null }[];
+  };
+  applications: { now: number; prev: number; byCourse: { label: string; count: number; accepted: number }[] };
+  books: {
+    byStatus: { label: string; count: number; total: number; paid: number }[];
+    top: Required<AnalyticsPart>[];
+    debtByBranch: Required<AnalyticsPart>[];
+  };
+  debt: { debtors: number; total: number };
+  groups: { label: string; capacity: number; filled: number }[];
+  extra: {
+    money: {
+      avgPayment: number; maxPayment: number;
+      sizes: { label: string; lo: number; count: number; amount: number }[];
+      byWeekday: { dow: number; course: number; book: number; count: number }[];
+      history: { month: string; course: number; book: number; expenses: number }[];
+      topGroups: { label: string; count: number; amount: number }[];
+      collection: { expected: number; collected: number };
+      debtBuckets: { label: string; lo: number; count: number; amount: number }[];
+    };
+    students: {
+      byDistrict: AnalyticsPart[]; bySubject: AnalyticsPart[]; byMedium: AnalyticsPart[]; byTime: AnalyticsPart[]; byGoal: AnalyticsPart[];
+      exams: { label: string; count: number; percent: number }[];
+      cohort: { registered: number; tested: number; grouped: number };
+      sourceConv: { label: string; count: number; grouped: number }[];
+      history: { month: string; count: number }[];
+    };
+    learning: {
+      lessons: number;
+      gradeDist: { grade: number; count: number }[];
+      byWeekday: { dow: number; total: number; present: number }[];
+      byTeacher: { label: string; lessons: number; total: number; present: number; grade: number | null }[];
+      atRisk: { label: string; group: string; absent: number; total: number }[];
+    };
+    books: {
+      ordersSeries: { date: string; count: number }[];
+      byBranch: { label: string; count: number; total: number; paid: number }[];
+      deliveryDays: number | null; delivered: number;
+    };
+    applications: { byStatus: AnalyticsPart[]; series: { date: string; count: number }[] };
+    team: { usersByRole: AnalyticsPart[] };
+  };
+}
+
+export const getAnalytics = (from: string, to: string) =>
+  adminApi<Analytics>(`/reports/analytics${range(from, to)}`);
+
+/* ---------- Imtihon varaqlari (savol tuzuvchi paneli) ---------- */
+
+export type PaperKind = "mock" | "midterm" | "final" | "other";
+export type PaperSkill = "general" | "listening" | "reading" | "writing" | "speaking";
+export type PaperStatus = "draft" | "published" | "archived";
+export type PaperQuestionKind = "mcq" | "short" | "open";
+
+export interface PaperQuestion {
+  id?: number;
+  kind: PaperQuestionKind;
+  prompt: string;
+  options: string[] | null;
+  correctIndex: number | null;
+  answer: string | null;
+  points: number;
+}
+export interface PaperSection {
+  id?: number;
+  skill: PaperSkill;
+  title: string;
+  instructions: string;
+  passage: string;
+  audioUrl: string | null;
+  durationMin: number | null;
+  questions: PaperQuestion[];
+}
+export interface PaperInput {
+  kind: PaperKind;
+  title: string;
+  subject: string;
+  description: string;
+  durationMin: number | null;
+  sections: PaperSection[];
+}
+export interface Paper extends PaperInput {
+  id: number;
+  status: PaperStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface PaperSummary {
+  id: number;
+  kind: PaperKind;
+  title: string;
+  subject: string;
+  description: string;
+  durationMin: number | null;
+  status: PaperStatus;
+  updatedAt: string;
+  authorName: string | null;
+  sections: number;
+  questions: number;
+  points: number;
+  skills: PaperSkill[];
+}
+
+export const getPapers = (filter: { kind?: string; subject?: string; status?: string } = {}) => {
+  const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
+  return adminApi<PaperSummary[]>(`/exam-papers${query ? `?${query}` : ""}`);
+};
+export const getPaper = (id: number) => adminApi<Paper>(`/exam-papers/${id}`);
+export const createPaper = (input: Partial<PaperInput>) => adminApi<Paper>("/exam-papers", { method: "POST", body: JSON.stringify(input) });
+export const savePaper = (id: number, input: PaperInput) => adminApi<Paper>(`/exam-papers/${id}`, { method: "PUT", body: JSON.stringify(input) });
+export const setPaperStatus = (id: number, status: PaperStatus) => adminApi<Paper>(`/exam-papers/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
+export const duplicatePaper = (id: number) => adminApi<Paper>(`/exam-papers/${id}/duplicate`, { method: "POST" });
+export const deletePaper = (id: number) => adminApi<{ ok: true }>(`/exam-papers/${id}`, { method: "DELETE" });
+export async function importPapers(file: File): Promise<{ created: number; failed: number; errors: string[]; ids: number[] }> {
+  const body = new FormData();
+  body.append("file", file);
+  return adminApi("/exam-papers/import", { method: "POST", body });
+}

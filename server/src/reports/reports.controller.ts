@@ -12,6 +12,16 @@ import { ReportsService } from './reports.service.js';
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
+  @Get('ceo')
+  ceo() {
+    return this.reportsService.ceo();
+  }
+
+  @Get('analytics')
+  analytics(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.reportsService.analytics(from, to);
+  }
+
   @Get('overview')
   overview(@Query('from') from?: string, @Query('to') to?: string) {
     return this.reportsService.overview(from, to);

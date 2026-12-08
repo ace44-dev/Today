@@ -1,0 +1,118 @@
+/* Rahbar (CEO) bosh sahifasi — mg- glass mavzusi ustida. Ritm 4px, karta radius 12/16. */
+.cd-page { display: grid; gap: 20px; }
+.cd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.cd-eyebrow { color: #0a6b43; font-size: 12px; font-weight: 800; letter-spacing: .12em; line-height: 16px; }
+.cd-head h2 { margin: 4px 0 0; color: #0f1b33; font-size: 28px; font-weight: 800; line-height: 36px; letter-spacing: -.02em; }
+.cd-head p { margin: 4px 0 0; color: #526079; font-size: 14px; line-height: 20px; }
+.cd-error { margin: 0; padding: 12px 16px; border: 1px solid #f3c6bd; border-radius: 12px; background: #fdeceb; color: #b4412f; font-size: 14px; }
+
+/* KPI qatori */
+.cd-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cd-kpi { position: relative; display: grid; align-content: start; gap: 4px; min-width: 0; padding: 16px; border: 1px solid #d8dfeb; border-radius: 16px; background: rgb(255 255 255 / 78%); color: inherit; text-decoration: none; box-shadow: 0 1px 2px rgb(15 27 51 / 5%); transition: border-color .15s, box-shadow .15s, transform .15s; }
+.cd-kpi:hover { border-color: #b9c3d6; box-shadow: 0 6px 18px rgb(15 27 51 / 8%); transform: translateY(-1px); }
+.cd-kpi-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 8px; border-radius: 10px; background: #eaeff6; color: #0f1b33; }
+.cd-kpi.is-green .cd-kpi-icon { background: #e6f6ee; color: #0a6b43; }
+.cd-kpi.is-amber .cd-kpi-icon { background: #fdf3dc; color: #8a5a0c; }
+.cd-kpi.is-red .cd-kpi-icon { background: #fdeceb; color: #b4412f; }
+.cd-kpi-label { color: #526079; font-size: 13px; font-weight: 600; line-height: 16px; }
+.cd-kpi-value { color: #0f1b33; font-size: 24px; font-weight: 800; line-height: 32px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cd-kpi.is-red .cd-kpi-value { color: #b4412f; }
+.cd-kpi-note { color: #526079; font-size: 12px; line-height: 16px; }
+.cd-delta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 12px; font-weight: 700; line-height: 16px; }
+.cd-delta small { color: #76839d; font-size: 12px; font-weight: 500; }
+.cd-delta.is-good { color: #0a6b43; }
+.cd-delta.is-bad { color: #b4412f; }
+.cd-delta.is-flat { color: #76839d; font-weight: 500; }
+
+/* Kartalar */
+.cd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.cd-span-2 { grid-column: span 2; }
+.cd-card { min-width: 0; padding: 20px; border: 1px solid #d8dfeb; border-radius: 16px; background: rgb(255 255 255 / 78%); box-shadow: 0 1px 2px rgb(15 27 51 / 5%); }
+.cd-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.cd-card-head h3 { margin: 0; color: #0f1b33; font-size: 16px; font-weight: 800; line-height: 24px; }
+.cd-card-head p { margin: 0; color: #526079; font-size: 13px; line-height: 16px; }
+.cd-link { color: #0a6b43; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.cd-link:hover { text-decoration: underline; }
+.cd-empty { margin: 0; padding: 24px 0; color: #526079; font-size: 14px; text-align: center; }
+.cd-skeleton { height: 220px; border-radius: 12px; background: linear-gradient(90deg, #eaeff6, #f5f8fc, #eaeff6); background-size: 200% 100%; animation: cd-shimmer 1.2s linear infinite; }
+@keyframes cd-shimmer { to { background-position: -200% 0; } }
+
+/* Tushum grafigi */
+.cd-legend { display: flex; gap: 16px; color: #526079; font-size: 13px; }
+.cd-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cd-legend i, .cd-chart-bars i.is-income, .cd-chart-bars i.is-spend { display: block; }
+.cd-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.cd-legend i.is-income { background: #1f9d6a; }
+.cd-legend i.is-spend { background: #b9c3d6; }
+.cd-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; height: 232px; padding-top: 8px; }
+.cd-chart-col { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-width: 0; }
+.cd-chart-bars { display: flex; align-items: flex-end; justify-content: center; gap: 6px; min-height: 0; border-bottom: 1px solid #d8dfeb; }
+.cd-chart-bars i { position: relative; width: min(28px, 40%); border-radius: 6px 6px 0 0; }
+.cd-chart-bars i.is-income { background: #1f9d6a; opacity: .55; }
+.cd-chart-bars i.is-spend { background: #b9c3d6; }
+.cd-chart-col.is-current .cd-chart-bars i.is-income { opacity: 1; }
+.cd-chart-bars i b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 4px; color: #3d4a62; font-size: 11px; font-weight: 700; font-style: normal; white-space: nowrap; }
+
+.cd-chart-col > span small { display: block; white-space: nowrap; color: #76839d; font-size: 11px; font-weight: 600; text-transform: none; }
+.cd-chart-col > span { color: #526079; font-size: 12px; font-weight: 600; text-align: center; text-transform: capitalize; }
+.cd-chart-col.is-current > span { color: #0f1b33; font-weight: 800; }
+.cd-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid #d8dfeb; }
+.cd-facts dt { color: #526079; font-size: 12px; line-height: 16px; }
+.cd-facts dd { margin: 2px 0 0; color: #0f1b33; font-size: 15px; font-weight: 800; line-height: 24px; font-variant-numeric: tabular-nums; }
+.cd-facts dd.is-good { color: #0a6b43; }
+.cd-facts dd.is-bad { color: #b4412f; }
+
+/* E'tibor ro'yxati */
+.cd-attention { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cd-attention a { display: grid; grid-template-columns: 32px minmax(0, 1fr) 16px; align-items: center; gap: 12px; min-height: 48px; padding: 8px 8px; border-radius: 10px; color: #0f1b33; font-size: 14px; font-weight: 600; line-height: 20px; text-decoration: none; }
+.cd-attention a:hover { background: #eaeff6; }
+.cd-attention svg:last-child { color: #76839d; }
+.cd-attn-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #eaeff6; color: #0f1b33; }
+.cd-attn-icon.is-red { background: #fdeceb; color: #b4412f; }
+.cd-attn-icon.is-amber { background: #fdf3dc; color: #8a5a0c; }
+
+/* Voronka */
+.cd-funnel { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.cd-funnel li > div { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: #3d4a62; font-size: 13px; line-height: 16px; }
+.cd-funnel b { color: #0f1b33; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cd-funnel i { display: block; height: 8px; overflow: hidden; border-radius: 999px; background: #eaeff6; }
+.cd-funnel em { display: block; height: 100%; border-radius: inherit; background: #0f1b33; }
+.cd-funnel li:last-child em { background: #1f9d6a; }
+
+/* Mini ko'rsatkichlar */
+.cd-mini { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cd-mini div { padding: 12px; border-radius: 12px; background: #f1f5fa; }
+.cd-mini b { display: block; color: #0f1b33; font-size: 20px; font-weight: 800; line-height: 28px; font-variant-numeric: tabular-nums; }
+.cd-mini span { color: #526079; font-size: 12px; line-height: 16px; }
+.cd-mini .is-bad b { color: #b4412f; }
+
+@media (max-width: 1280px) {
+  .cd-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .cd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-span-2 { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .cd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-kpi { padding: 12px; }
+  .cd-kpi-value { font-size: 20px; line-height: 28px; }
+  .cd-grid { grid-template-columns: minmax(0, 1fr); }
+  .cd-head h2 { font-size: 22px; line-height: 28px; }
+  .cd-card { padding: 16px; }
+  .cd-chart { gap: 6px; height: 180px; }
+  .cd-chart-col > span small { display: none; }
+  .cd-facts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+
+/* Tushum tarkibi (kurs / kitob) */
+.cd-split { display: grid; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #d8dfeb; }
+.cd-split-bar { display: flex; height: 10px; overflow: hidden; border-radius: 999px; background: #eaeff6; }
+.cd-split-bar span { display: block; height: 100%; background: #0f1b33; }
+.cd-split-bar span.is-book { background: #1f9d6a; }
+.cd-split-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: #3d4a62; font-size: 13px; line-height: 16px; }
+.cd-split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cd-split-legend i { width: 10px; height: 10px; border-radius: 3px; background: #0f1b33; }
+.cd-split-legend i.is-book { background: #1f9d6a; }
+.cd-split-legend b { color: #0f1b33; font-weight: 800; }
+.cd-split-legend .cd-link { margin-left: auto; }

@@ -1,0 +1,68 @@
+/*
+ * O'qituvchi paneli — menejer qobig'i (mg-) ustidagi qatlam.
+ * tp- sahifalari o'z tokenlariga tayanadi; shu yerda ular glass mavzusi (to'q ko'k + zumrad) ga moslanadi.
+ * Faqat `.tp-skin` ichida ishlaydi.
+ */
+.mg-app.tp-skin {
+  --tp-bg: transparent;
+  --tp-card: rgb(255 255 255 / 72%);
+  --tp-line: #d8dfeb;
+  --tp-ink: #0f1b33;
+  --tp-muted: #526079;
+  --tp-green: #0f1b33;
+  --tp-on-green: #ffffff;
+  --tp-green-ink: #0a6b43;
+  --tp-green-soft: #e6f6ee;
+  --tp-amber: #8a5a0c;
+  --tp-amber-soft: #fdf3dc;
+  --tp-red: #b4412f;
+  --tp-red-soft: #fdeceb;
+  --tp-radius: 12px;
+}
+.tp-skin *, .tp-skin *::before, .tp-skin *::after { box-sizing: border-box; }
+.tp-skin button { font: inherit; }
+
+/* Yon panel: foydalanuvchi bloki (profilga havola) */
+.tp-skin .mg-user-link { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; color: inherit; text-decoration: none; }
+.tp-skin.is-collapsed .mg-user-link { flex: none; }
+@media (max-width: 1100px) { .tp-skin .mg-user-link { flex: none; } }
+
+/* Sahifa tarkibi: o'qish uchun qulay kenglik */
+.tp-skin .mg-content > .tp-page { max-width: 1120px; }
+
+/* Sahifa sarlavhasi — menejer PageHeader bilan bir xil o'lcham */
+.tp-skin .tp-head h1 { font-size: 24px; font-weight: 800; line-height: 32px; letter-spacing: -.02em; }
+.tp-skin .tp-head p { font-size: 14px; line-height: 20px; }
+/* Navy elementlar ichida zumrad urg'u */
+.tp-skin .tp-chip.is-live, .tp-skin .tp-status.is-in_progress { background: #0f1b33; color: #fff; }
+.tp-skin .tp-chip.is-live::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #4fd1a1; vertical-align: 1px; }
+.tp-skin .tp-day.is-today { border-color: #1f9d6a; }
+.tp-skin .tp-step.is-next .tp-step-mark { background: #1f9d6a; color: #fff; }
+.tp-skin .tp-btn:hover { background: #eaeff6; }
+.tp-skin .tp-btn.is-primary:hover { background: #22304f; border-color: #22304f; }
+
+/* Jurnal */
+.tp-skin .tp-jr-col.is-today b { background: #1f9d6a; color: #fff; }
+.tp-skin .tp-gswitch { font-size: 22px; font-weight: 800; letter-spacing: -.02em; min-width: 0; }
+
+/* Eski (teacher-*) sahifalar: shrift va palitra glass mavzusiga */
+.mg-app.tp-skin {
+  --teacher-ink: #0f1b33;
+  --teacher-muted: #526079;
+  --teacher-line: #d8dfeb;
+  --teacher-green: #0f1b33;
+  --teacher-soft: #eaeff6;
+}
+.tp-skin * { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important; }
+.tp-skin .teacher-student-heading h1, .tp-skin .teacher-group-heading h1 { font-size: 24px; font-weight: 800; line-height: 32px; letter-spacing: -.02em; margin: 2px 0; }
+.tp-skin .teacher-student-heading p { font-size: 14px; }
+.tp-skin .teacher-eyebrow, .tp-skin .teacher-page-eyebrow { color: #0a6b43; }
+.tp-skin .teacher-back-link { margin-bottom: 16px; }
+.tp-skin .teacher-student-avatar { background: #0f1b33; color: #4fd1a1; }
+.tp-skin .teacher-student-summary article, .tp-skin .teacher-history-card, .tp-skin .teacher-journal-card, .tp-skin .teacher-group-metrics article { background: rgb(255 255 255 / 72%); border-color: #d8dfeb; border-radius: 12px; }
+.tp-skin .teacher-student-summary article > span { background: #e6f6ee; color: #0a6b43; }
+.tp-skin .teacher-history-table th, .tp-skin .teacher-journal-table th { background: #f1f5fa; color: #526079; }
+.tp-skin .teacher-tabs button.active { color: #0f1b33; border-color: #1f9d6a; }
+.tp-skin .history-pill { background: #e6f6ee; color: #0a6b43; }
+.tp-skin .teacher-save-row button { background: #0f1b33; }
+.tp-skin .tp-gswitch { width: 400px; max-width: 100%; }

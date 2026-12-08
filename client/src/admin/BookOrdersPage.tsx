@@ -19,6 +19,7 @@ import { getAdminUser, getUserRole, type AppRole } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
+import { Dialog } from "./ui";
 import { ErrorNote, formatDate } from "./studentUi";
 
 const STATUS_META: Record<OrderStatus, { label: string; badge: string; action: string }> = {
@@ -246,12 +247,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Yangi buyurtma" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-gray-900">Yangi buyurtma</h3>
-          <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
-        </div>
+    <Dialog title="Yangi buyurtma" onClose={onClose} onSubmit={submit} wide>
         <ErrorNote message={error} />
 
         <fieldset>
@@ -295,8 +291,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
         <button type="submit" disabled={saving || items.length === 0} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">
           {saving ? "Yuborilmoqda…" : `Buyurtma berish${items.length ? ` (${items.length} xil)` : ""}`}
         </button>
-      </form>
-    </div>
+    </Dialog>
   );
 }
 
@@ -357,8 +352,8 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Buyurtma" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+    <div role="dialog" aria-modal="true" aria-label="Buyurtma" className="mg-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="mg-modal max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h3 className="text-lg font-bold text-gray-900">Buyurtma #{id}</h3>

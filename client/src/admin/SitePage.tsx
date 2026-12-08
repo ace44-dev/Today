@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Globe, LoaderCircle, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Globe, LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import FileUpload from "./FileUpload";
+import { Dialog } from "./ui";
 import { ErrorNote } from "./studentUi";
 import {
   assetUrl,
@@ -146,12 +147,7 @@ function TeacherDialog({ teacher, onClose, onSaved }: { teacher: SiteTeacher | n
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={teacher ? "O‘qituvchini tahrirlash" : "Yangi o‘qituvchi"} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-gray-900">{teacher ? "O‘qituvchini tahrirlash" : "Yangi o‘qituvchi"}</h3>
-          <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
-        </div>
+    <Dialog title={teacher ? "O‘qituvchini tahrirlash" : "Yangi o‘qituvchi"} onClose={onClose} onSubmit={submit}>
         <ErrorNote message={error} />
         <FileUpload kind="image" label="Rasm" value={imageUrl} onChange={setImageUrl} />
         <label className="block text-sm font-semibold text-gray-700">F.I.Sh.
@@ -171,8 +167,7 @@ function TeacherDialog({ teacher, onClose, onSaved }: { teacher: SiteTeacher | n
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
           {saving ? "Saqlanmoqda…" : "Saqlash"}
         </button>
-      </form>
-    </div>
+    </Dialog>
   );
 }
 

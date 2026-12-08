@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { BookMarked, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { BookMarked, Pencil, Plus, RefreshCw } from "lucide-react";
 import { createBook, getBooksPage, updateBook, type Book } from "../services/booksApi";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
+import { Dialog } from "./ui";
 import { ErrorNote } from "./studentUi";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
@@ -169,12 +170,7 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={book ? "Kitobni tahrirlash" : "Yangi kitob"} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-gray-900">{book ? "Kitobni tahrirlash" : "Yangi kitob"}</h3>
-          <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
-        </div>
+    <Dialog title={book ? "Kitobni tahrirlash" : "Yangi kitob"} onClose={onClose} onSubmit={submit}>
         <ErrorNote message={error} />
         <FileUpload kind="image" label="Muqova rasmi" value={coverImage} onChange={setCoverImage} aspect="aspect-[3/4]" />
         <label className="block text-sm font-semibold text-gray-700">Nomi
@@ -206,7 +202,6 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
           {saving ? "Saqlanmoqda…" : "Saqlash"}
         </button>
-      </form>
-    </div>
+    </Dialog>
   );
 }

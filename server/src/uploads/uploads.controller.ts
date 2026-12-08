@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { DOCUMENT_MAX_BYTES, IMAGE_MAX_BYTES, UploadsService } from './uploads.service.js';
+import { AUDIO_MAX_BYTES, DOCUMENT_MAX_BYTES, IMAGE_MAX_BYTES, UploadsService } from './uploads.service.js';
 
 @ApiTags('Uploads')
 @ApiBearerAuth()
@@ -26,5 +26,13 @@ export class UploadsController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1 } }))
   document(@UploadedFile() file?: Express.Multer.File) {
     return this.uploads.save(file, 'document');
+  }
+
+  @Post('audio')
+  @Roles('superadmin', 'author', 'examiner')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: AUDIO_MAX_BYTES, files: 1 } }))
+  audio(@UploadedFile() file?: Express.Multer.File) {
+    return this.uploads.save(file, 'audio');
   }
 }

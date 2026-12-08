@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   BookOpen,
@@ -16,19 +17,25 @@ import {
   DoorOpen,
   CircleHelp,
   Wallet,
-  BarChart3,
   Settings,
   ClipboardCheck,
   CalendarCheck,
   MessageSquare,
   Gavel,
   Globe,
+  LineChart,
+  CalendarRange,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   type LucideIcon,
 } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
+import './manager-shell.css';
+import './manager-glass.css';
 
 const ROLE_LABELS: Record<AppRole, string> = {
   superadmin: "Superadmin",
@@ -52,10 +59,11 @@ interface NavItem {
   end?: boolean;
 }
 
-const ALL: AppRole[] = ["superadmin", "manager", "examiner", "publisher", "author"];
+const ALL: AppRole[] = ["superadmin", "manager", "examiner", "publisher"];
 
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["superadmin"], end: true },
+  { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: ["superadmin"] },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ALL },
   { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["superadmin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["superadmin", "manager", "examiner"] },
@@ -69,18 +77,26 @@ const navigation: NavItem[] = [
   { section: "AKADEMIK", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: ["superadmin", "manager"] },
   { section: "AKADEMIK", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: ["superadmin", "manager"] },
   { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["superadmin"] },
-  { section: "AKADEMIK", label: "Test savollari", path: "/admin/questions", icon: CircleHelp, roles: ["superadmin", "author"] },
   { section: "ARIZALAR", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: ["superadmin"] },
   { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["superadmin"] },
   { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["superadmin", "manager"] },
-  { section: "MOLIYA VA HISOBOT", label: "Hisobotlar", path: "/admin/reports", icon: BarChart3, roles: ["superadmin"] },
   { section: "ARIZALAR", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare, roles: ["superadmin", "manager"] },
   { section: "TIZIM", label: "Foydalanuvchilar", path: "/admin/users", icon: ShieldCheck, roles: ["superadmin"] },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ALL },
 ];
 
+const COLLAPSE_KEY = "mg-collapsed";
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+function todayLabel() {
+  const now = new Date();
+  return `${now.getDate()} ${MONTHS[now.getMonth()]}, ${now.getFullYear()}`;
+}
+
+/** Superadmin, examiner, savol tuzuvchi va boshqa rollar uchun umumiy qobiq (menejer paneli bilan bir xil mg- tizimi). */
 export default function AdminLayout() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
   const user = getAdminUser();
   const role = user?.role ?? "superadmin";
   const isAdminSubdomain = isPanelHost();
@@ -89,86 +105,102 @@ export default function AdminLayout() {
     ? `${window.location.protocol}//${window.location.hostname.replace(/^(superadmin|manager|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
   const items = navigation.filter((item) => item.roles.includes(role));
+  const sections = Array.from(new Set(items.map((item) => item.section)));
+  const plain = pathname.replace(/\/$/, '');
+  const current = [...items].reverse().find((item) => {
+    const target = panelPath(item.path).replace(/\/$/, '');
+    return item.end ? plain === target : plain === target || plain.startsWith(`${target}/`);
+  });
 
   return (
-    <div className="admin-shell">
-      <aside className="admin-sidebar">
-        <a href={panelPath(items[0]?.path ?? '/admin')} className="admin-brand">
-          <span className="admin-brand-icon">
-            <GraduationCap size={25} />
-          </span>
+    <div className={`mg-app mg-t-glass${collapsed ? " is-collapsed" : ""}`}>
+      <aside className="mg-sidebar">
+        <a href={panelPath(items[0]?.path ?? '/admin')} className="mg-brand" title="Today Ta’lim">
+          <span className="mg-brand-mark"><GraduationCap size={22} /></span>
           <span>
-            <strong>Today Ta’lim</strong>
+            <b>Today Ta’lim</b>
             <small>{ROLE_LABELS[role].toUpperCase()}</small>
           </span>
         </a>
 
-        <nav className="admin-nav">
-          {items.map(({ label, path, icon: Icon, end, section }, index) => (
-            <div key={path} className="contents">
-              {(index === 0 || items[index - 1].section !== section) && (
-                <div className="admin-menu-title">{section}</div>
-              )}
-              <NavLink
-                to={panelPath(path)}
-                end={end}
-                className={({ isActive }) =>
-                  `admin-nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                <Icon size={19} />
-                <span>{label}</span>
-              </NavLink>
+        <nav className="mg-nav" aria-label="Asosiy menyu">
+          {sections.map((section) => (
+            <div key={section} className="mg-nav-group">
+              <div className="mg-nav-title">{section}</div>
+              {items.filter((item) => item.section === section).map(({ label, path, icon: Icon, end }) => (
+                <NavLink key={path} to={panelPath(path)} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? " is-active" : ""}`}>
+                  <Icon size={20} />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
             </div>
           ))}
         </nav>
 
-        <div className="admin-sidebar-bottom">
-          <div className="admin-profile">
-            <div className="admin-avatar">{(user?.fullName ?? "A").charAt(0).toUpperCase()}</div>
+        <div className="mg-side-foot">
+          <div className="mg-user">
+            <div className="mg-avatar">{(user?.fullName ?? "A").charAt(0).toUpperCase()}</div>
             <div>
-              <strong>{user?.fullName ?? ROLE_LABELS[role]}</strong>
+              <b>{user?.fullName ?? ROLE_LABELS[role]}</b>
               <small>{ROLE_LABELS[role]}</small>
             </div>
+            <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }}>
+              <LogOut size={18} />
+            </button>
           </div>
+          <div className="mg-side-row">
           {(role === 'superadmin' || role === 'manager') && (
-            <a className="admin-site-link" href={moduleUrl('yurist', '/')}>
-              <Gavel size={16} />
-              Yuridik bo‘lim
+            <a className="mg-side-btn" href={moduleUrl('yurist', '/')} title="Yuridik bo‘lim">
+              <Gavel size={18} />
+              <span>Yuridik bo‘lim</span>
+            </a>
+          )}
+          {role === 'superadmin' && (
+            <a className="mg-side-btn" href={moduleUrl('author', '/')} title="Savol tuzuvchi paneli">
+              <CircleHelp size={18} />
+              <span>Savol tuzuvchi paneli</span>
             </a>
           )}
           {(role === 'publisher' || role === 'superadmin') && (
-            <a className="admin-site-link" href={moduleUrl('publisher', '/')}>
-              <Printer size={16} />
-              Nashriyot portali
+            <a className="mg-side-btn" href={moduleUrl('publisher', '/')} title="Nashriyot portali">
+              <Printer size={18} />
+              <span>Nashriyot portali</span>
             </a>
           )}
-          <a className="admin-site-link" href={publicSiteUrl}>
-            <ExternalLink size={16} />
-            Asosiy saytga qaytish
+          <a className="mg-side-btn" href={publicSiteUrl} title="Asosiy saytga qaytish">
+            <ExternalLink size={18} />
+            <span>Asosiy saytga qaytish</span>
           </a>
-          <button type="button" onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }} className="admin-site-link">
-            Chiqish
-          </button>
+          </div>
         </div>
       </aside>
 
-      <main className="admin-main">
-        <header className="admin-topbar">
-          <div>
-            <span className="admin-topbar-label">TODAY TA’LIM MARKAZI</span>
-            <h1>Ma’muriy boshqaruv</h1>
+      <main className="mg-main">
+        <header className="mg-topbar">
+          <div className="mg-topbar-left">
+            <button
+              type="button"
+              className="mg-collapse"
+              aria-label={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              aria-expanded={!collapsed}
+              title={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? "0" : "1"); return !value; })}
+            >
+              {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            </button>
+            <div>
+              <span className="mg-topbar-label">Today Ta’lim markazi</span>
+              <h1>{current?.label ?? "Ma’muriy boshqaruv"}</h1>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="mg-topbar-right">
+            <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />
-            <span className="admin-status">
-              <span />
-              {ROLE_LABELS[role]}
-            </span>
+            <span className="mg-role"><i />{ROLE_LABELS[role]}</span>
           </div>
         </header>
 
-        <section className="admin-content">
+        <section className="mg-content">
           <Outlet />
         </section>
       </main>

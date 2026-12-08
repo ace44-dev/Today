@@ -191,3 +191,8 @@
   .mg-t-glass .mg-topbar { margin: 12px 12px 0; padding: 0 12px; height: 56px; }
   .mg-t-glass .mg-sidebar { margin: 12px 0 12px 8px; top: 12px; height: calc(100vh - 24px); }
 }
+
+/* Umumiy natija/KPI komponentlari (teacher-results.css) uchun palitra */
+.mg-app.mg-t-glass .kpi-card.main { background: #0f1b33; border-color: #0f1b33; color: #fff; }
+.mg-app.mg-t-glass .profile-avatar { background: #0f1b33; color: #4fd1a1; }
+.mg-app.mg-t-glass .event-role.is-mine { border-color: #1f9d6a; background: #e6f6ee; }

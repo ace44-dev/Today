@@ -23,11 +23,16 @@ import SitePage from './admin/SitePage';
 import BookOrdersPage from './admin/BookOrdersPage';
 import RoomsPage from './admin/RoomsPage';
 import FinancePage from './admin/FinancePage';
-import ReportsPage from './admin/ReportsPage';
+import AnalyticsPage from './admin/AnalyticsPage';
 import SettingsPage from './admin/SettingsPage';
 import TasksPage from './admin/TasksPage';
 import AttendancePage from './admin/AttendancePage';
-import QuestionsPage from './admin/QuestionsPage';
+import AuthorShell from './author/AuthorShell';
+import AuthorProtectedRoute from './author/AuthorProtectedRoute';
+import AuthorDashboard from './author/AuthorDashboard';
+import PlacementBankPage from './author/PlacementBankPage';
+import PapersPage from './author/PapersPage';
+import PaperEditorPage from './author/PaperEditorPage';
 import PanelHome from './admin/PanelHome';
 import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
 import TeacherLayout from './teacher/TeacherLayout';
@@ -91,7 +96,7 @@ function SharedLoginEntry() {
       ? `${from.pathname ?? '/'}${from.search ?? ''}${from.hash ?? ''}`
       : new URLSearchParams(location.search).get('returnTo');
     if (returnTo) target.searchParams.set('returnTo', returnTo);
-    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist)\./);
+    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|author)\./);
     if (moduleHost) target.searchParams.set('returnModule', moduleHost[1]);
     window.location.replace(target.toString());
   }, [location, sharedHost]);
@@ -148,10 +153,6 @@ function panelRoutes(base: string) {
             <Route path="book-orders" element={<BookOrdersPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['superadmin', 'author']} />}>
-            <Route path="questions" element={<QuestionsPage />} />
-          </Route>
-
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="courses" element={<CoursesPage />} />
@@ -159,7 +160,8 @@ function panelRoutes(base: string) {
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="teachers" element={<TeachersPage />} />
             <Route path="site" element={<SitePage />} />
-            <Route path="reports" element={<ReportsPage />} />
+            <Route path="reports" element={<Navigate to={`${base}/analytics`} replace />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
           </Route>
 
           <Route path="tasks" element={<TasksPage />} />
@@ -182,6 +184,20 @@ function yuristRoutes(prefix: string) {
         <Route index element={<LegalDashboardPage />} />
         <Route path="cases" element={<LegalCasesPage />} />
         <Route path="debtors" element={<LegalDebtorsPage />} />
+      </Route>
+    </Route>
+  );
+}
+
+/** Savol tuzuvchi moduli: `author.` subdomenida ildizdan, asosiy saytda `/author` ostida. */
+function authorRoutes(prefix: string) {
+  return (
+    <Route element={<AuthorProtectedRoute />}>
+      <Route path={prefix || '/'} element={<AuthorShell />}>
+        <Route index element={<AuthorDashboard />} />
+        <Route path="placement" element={<PlacementBankPage />} />
+        <Route path="papers" element={<PapersPage />} />
+        <Route path="papers/:id" element={<PaperEditorPage />} />
       </Route>
     </Route>
   );
@@ -245,6 +261,7 @@ export default function App() {
   const isWarehouseSubdomain = hostname.startsWith('warehouse.');
   const isBranchSubdomain = hostname.startsWith('branch.');
   const isYuristSubdomain = hostname.startsWith('yurist.');
+  const isAuthorSubdomain = hostname.startsWith('author.');
 
   return (
     <BrowserRouter>
@@ -271,6 +288,12 @@ export default function App() {
           <>
             <Route path="/login" element={<SharedLoginEntry />} />
             {yuristRoutes('')}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isAuthorSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            {authorRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         ) : isWarehouseSubdomain ? (
@@ -342,6 +365,7 @@ export default function App() {
             <Route path="/warehouse/login" element={<LoginAliasRedirect />} />
             <Route path="/branch/login" element={<LoginAliasRedirect />} />
             <Route path="/yurist/login" element={<LoginAliasRedirect />} />
+            <Route path="/author/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
             {tabletRoutes('')}
             <Route element={<TeacherProtectedRoute />}>
@@ -369,6 +393,7 @@ export default function App() {
             {bookflowRoutes('warehouse', '/warehouse')}
             {bookflowRoutes('branch', '/branch')}
             {yuristRoutes('/yurist')}
+            {authorRoutes('/author')}
             <Route element={<PublisherProtectedRoute />}>
               <Route path="/publisher" element={<PublisherShell />}>
                 <Route index element={<PublisherDashboard />} />
