@@ -60,6 +60,9 @@ export function TabletPicker() {
 	)
 }
 
+/** Server "bosqich orqaga qaytmaydi" desa — kerakli bosqichga allaqachon o'tilgan. */
+const isPhaseAlreadyReached = (cause: unknown) => cause instanceof Error && cause.message.includes('orqaga')
+
 /**
  * Planshetning alohida paneli. Kutish rejimida turadi; examiner o'z panelidan
  * "Testni boshlash" bosganda tasodifiy bo'sh planshetda test o'zi ochiladi.
@@ -81,8 +84,9 @@ export default function TabletPage() {
 		const run = () => {
 			setSaveError('')
 			save()
-				.then(() => setTabletPhase(tabletId, next))
-				.then(() => { retryRef.current = null; return refresh() })
+				// Bosqich allaqachon almashgan bo'lsa (qayta urinish) — xato emas; yangilashdagi xato natijani qayta saqlatmasin.
+				.then(() => setTabletPhase(tabletId, next).catch(cause => { if (!isPhaseAlreadyReached(cause)) throw cause }))
+				.then(() => { retryRef.current = null; return refresh().catch(() => undefined) })
 				.catch(cause => {
 					retryRef.current = run
 					setSaveError(cause instanceof Error ? cause.message : 'Natijani saqlab bo‘lmadi.')
@@ -199,7 +203,7 @@ export default function TabletPage() {
 		<ExamTestRunner
 			key={assignment.studentId}
 			studentId={assignment.studentId}
-			onClose={finished => (finished ? void setTabletPhase(tabletId, 'psych').then(refresh) : setPaused(true))}
+			onClose={finished => (finished ? void setTabletPhase(tabletId, 'psych').catch(() => undefined).then(refresh) : setPaused(true))}
 		/>
 	)
 }
