@@ -114,7 +114,7 @@ export default function TeacherEventsPage() {
                 const mineHere = taken?.id === role.id;
                 const full = role.assignments.length >= role.slots;
                 return <li key={role.id} className={`tp-role ${mineHere ? 'is-mine' : ''}`}>
-                  <span className="tp-role-info"><b>{role.name}</b><small><Users size={12} /> {role.assignments.length}/{role.slots} o‘rin · +{role.kpi} KPI</small></span>
+                  <span className="tp-role-info"><b>{role.name}</b><small><Users size={12} /> {role.assignments.length}/{role.slots} o‘rin · +{role.kpi} ming so‘m</small></span>
                   {mineHere
                     ? <button type="button" className="tp-btn" onClick={() => release(event.id)}>Bekor qilish</button>
                     : <button type="button" className="tp-btn is-primary" disabled={Boolean(taken) || full} title={taken ? 'Bu tadbirda siz allaqachon rol band qilgansiz' : full ? 'Barcha o‘rinlar band' : undefined} onClick={() => take(event.id, role.id, role.name)}>{full ? 'Band' : 'Band qilish'}</button>}
@@ -142,7 +142,7 @@ export default function TeacherEventsPage() {
               <strong>{event.title}</strong>
               <small>Rol: {role?.name} · {STATUS_LABEL[event.status]}{missed ? ' · qatnashmagan deb belgilangan' : ''}</small>
             </div>
-            <span className={`tp-chip ${earned ? 'is-live' : missed ? 'is-missing' : 'is-next'}`}>{earned ? `+${role?.kpi} KPI` : missed ? '0 KPI' : event.status === 'active' ? `${role?.kpi} KPI kutilmoqda` : '0 KPI'}</span>
+            <span className={`tp-chip ${earned ? 'is-live' : missed ? 'is-missing' : 'is-next'}`}>{earned ? `+${role?.kpi} ming so‘m` : missed ? '0 so‘m' : event.status === 'active' ? `${role?.kpi} ming so‘m kutilmoqda` : '0 so‘m'}</span>
             {event.status !== 'cancelled' && <button type="button" className="tp-btn" disabled={hasPending} onClick={() => openAppeal(event)}><Scale size={14} /> {hasPending ? 'Ko‘rib chiqilmoqda' : 'Apellyatsiya'}</button>}
             {eventAppeals.length > 0 && <div className="tp-appeals">{eventAppeals.map((item) => <div key={item.id} className={`tp-appeal is-${item.status}`}>
               <b>Apellyatsiya: {item.status === 'pending' ? 'ko‘rib chiqilmoqda' : item.status === 'accepted' ? 'qabul qilindi' : 'rad etildi'}</b>

@@ -84,7 +84,7 @@ export default function EventsManagePage() {
             <strong>{event.title} <small>({statusLabel[event.status]})</small></strong>
             <span>{event.date}{event.time ? ` · ${event.time}` : ''}{event.place ? ` · ${event.place}` : ''}</span>
             {event.roles.map((role) => <div key={role.id} className="event-admin-role">
-              <b>{role.name}</b> <small>{role.assignments.length}/{role.slots} o‘rin · +{role.kpi} KPI</small>
+              <b>{role.name}</b> <small>{role.assignments.length}/{role.slots} o‘rin · +{role.kpi} ming so‘m</small>
               {role.assignments.map((item) => <label key={item.teacherId} className="event-attendee">
                 {item.teacherName}
                 {event.status === 'active'
@@ -117,7 +117,7 @@ export default function EventsManagePage() {
         <h2 style={{ marginTop: 12 }}>Rollar</h2>
         {roles.map((role, index) => <div key={index} className="event-role-row">
           <input placeholder="Rol nomi (masalan: Boshlovchi)" value={role.name} onChange={(e) => updateRole(index, { name: e.target.value })} />
-          <label>KPI<input type="number" min={1} value={role.kpi} onChange={(e) => updateRole(index, { kpi: Number(e.target.value) })} /></label>
+          <label>KPI (ming so‘m)<input type="number" min={1} value={role.kpi} onChange={(e) => updateRole(index, { kpi: Number(e.target.value) })} /></label>
           <label>O‘rin<input type="number" min={1} value={role.slots} onChange={(e) => updateRole(index, { slots: Number(e.target.value) })} /></label>
           <button type="button" className="results-close" aria-label="Rolni o‘chirish" disabled={roles.length === 1} onClick={() => setRoles((current) => current.filter((_, i) => i !== index))}><Trash2 size={16} /></button>
         </div>)}

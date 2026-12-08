@@ -1,18 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpenCheck, CalendarCheck, CalendarDays, Check, ChevronRight, GraduationCap, LogOut, MessageSquare, RotateCw, Save, ShieldCheck, Smartphone, UserRound, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { CalendarDays, Check, MapPin, School, TrendingUp, ChevronLeft, ChevronRight, Eye, EyeOff, Clock, GraduationCap, Lock, LogOut, Mail, MessageSquare, RotateCw, ShieldCheck, UserRound, X } from 'lucide-react';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, loginAdmin, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import KpiPanel from '../results/KpiPanel';
 import { seedDemoData } from '../results/demoSeed';
+import { currentMonthKey, kpiLedger, monthKey } from '../results/resultsStore';
+import { useResults } from '../results/useResults';
+import { eventKpiEntries } from '../results/eventsStore';
+import { isTeacherDemo } from '../services/teacherDemo';
+import { unreadCount } from '../messages/messagesStore';
+import { useMessages } from '../messages/useMessages';
+import { getEventsState, refreshEvents, subscribeEvents } from '../results/eventsStore';
 import TeacherEventsPage from '../teacher/TeacherEventsPage';
 import TeacherMessagesPage from '../teacher/TeacherMessagesPage';
 import '../teacher/teacher-results.css';
 import '../messages/messages.css';
 import './telegram-teacher.css';
+import { Empty, Loading, Notice, ScreenHeader, Section, Segmented, Sheet, TabBar } from './mobile/ui';
+import { haptic, hasNativeBack, useNativeBack, useTelegramChrome } from './mobile/telegramChrome';
 
-type View = 'login' | 'today' | 'groups' | 'plans' | 'events' | 'messages' | 'journal' | 'profile';
-type TabView = 'today' | 'groups' | 'plans' | 'events' | 'messages' | 'profile';
-type JournalReturn = 'today' | 'groups' | 'plans';
+type View = 'login' | 'today' | 'events' | 'messages' | 'journal' | 'profile' | 'kpi';
+type TabView = 'today' | 'messages' | 'profile';
+type JournalReturn = 'today';
 
 const apiDate = () => {
   const date = new Date();
@@ -23,23 +32,32 @@ const parseLocalDate = (value: string) => {
   return new Date(year, month - 1, day);
 };
 const uzDate = new Intl.DateTimeFormat('uz-UZ', { weekday: 'long', day: 'numeric', month: 'long' });
-const formatLessonDate = (value: string) => uzDate.format(parseLocalDate(value));
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+const formatLessonDate = (value: string) => capitalize(uzDate.format(parseLocalDate(value)));
 const dayNumber = () => new Date().getDay() || 7;
 const dayNumberOf = (value: string) => parseLocalDate(value).getDay() || 7;
 const lessonTime = (lesson: TeacherDashboardLesson) => {
   const slot = lesson.schedule.find((item) => item.day_of_week === dayNumberOf(lesson.lessonDate));
   return slot ? `${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}` : '';
 };
-const gradeFields = [
-  ['lessonGrade', 'Dars'], ['homeworkGrade', 'Vazifa'], ['conductGrade', 'Xulq'],
-] as const;
-
-type TelegramWebApp = {
-  initData?: string;
-  ready?: () => void;
-  expand?: () => void;
+const dayHeading = (value: string) => {
+  const diff = Math.round((parseLocalDate(value).getTime() - parseLocalDate(apiDate()).getTime()) / 86400000);
+  return diff === 0 ? 'Bugun' : diff === 1 ? 'Ertaga' : formatLessonDate(value);
 };
-declare global { interface Window { Telegram?: { WebApp?: TelegramWebApp } } }
+const DAY_SHORT = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
+const scheduleText = (group: TeacherGroup) => {
+  const slots = [...group.schedule].sort((a, b) => a.day_of_week - b.day_of_week);
+  if (!slots.length) return 'Jadval belgilanmagan';
+  const times = new Set(slots.map((slot) => slot.start_time.slice(0, 5)));
+  return `${slots.map((slot) => DAY_SHORT[slot.day_of_week - 1] ?? '').join(' · ')}${times.size === 1 ? ` · ${slots[0].start_time.slice(0, 5)}` : ''}`;
+};
+const nowMinutes = () => { const date = new Date(); return date.getHours() * 60 + date.getMinutes(); };
+const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+type TodayStatus = 'live' | 'next' | 'done' | 'later';
+type TodayItem = { group: TeacherGroup; lesson?: TeacherDashboardLesson; start: string; end: string; status: TodayStatus };
+const ATTENDANCE_LABEL = { present: 'Keldi', absent: 'Kelmadi', late: 'Kechikdi' } as const;
+const initialsOf = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+const snapshot = (rows: JournalRosterEntry[], homework: string) => JSON.stringify([rows.map((row) => [row.studentId, row.attendance, row.lessonGrade, row.homeworkGrade, row.conductGrade]), homework]);
 
 export default function TelegramTeacherApp() {
   const [view, setView] = useState<View>('login');
@@ -53,11 +71,23 @@ export default function TelegramTeacherApp() {
   const [lessonExists, setLessonExists] = useState(false);
   const [homework, setHomework] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const tg = window.Telegram?.WebApp;
+  const [toast, setToast] = useState('');
+  const [clock, setClock] = useState(nowMinutes);
+  const [hwOpen, setHwOpen] = useState(false);
+  const [sel, setSel] = useState(0);
+  const [phase, setPhase] = useState<'attendance' | 'grades'>('attendance');
+  const selRef = useRef<HTMLLIElement>(null);
+  const [mode, setMode] = useState<'schedule' | 'groups'>('schedule');
+  const [saved, setSaved] = useState('');
+  const messages = useMessages();
+  const { events } = useSyncExternalStore(subscribeEvents, getEventsState);
+  const [eventsFrom, setEventsFrom] = useState<'today' | 'profile'>('today');
+  useTelegramChrome();
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -67,7 +97,23 @@ export default function TelegramTeacherApp() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { tg?.ready?.(); tg?.expand?.(); }, [tg]);
+  useEffect(() => { document.body.style.background = '#faf6ee'; }, []);
+  const signedIn = view !== 'login';
+  useEffect(() => { if (signedIn) void refreshEvents(); }, [signedIn]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(nowMinutes()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(''), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible' && isTeacherLoggedIn() && getAdminToken()) void getTeacherDashboard().then(setDashboard).catch(() => undefined); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
   useEffect(() => { if (isTeacherLoggedIn() && getAdminToken()) { setView('today'); void loadDashboard(); } }, [loadDashboard]);
 
   const orderedGroups = useMemo(() => {
@@ -89,11 +135,33 @@ export default function TelegramTeacherApp() {
   const todayGroups = useMemo(() => orderedGroups.filter((group) => todayLessons.has(group.id) || group.schedule.some((slot) => slot.day_of_week === dayNumber())), [orderedGroups, todayLessons]);
   const plannedLessons = useMemo(() => [...(dashboard?.upcomingLessons ?? [])].sort((a, b) => a.lessonDate.localeCompare(b.lessonDate) || a.groupName.localeCompare(b.groupName)), [dashboard]);
 
+  const todayItems = useMemo(() => {
+    const now = clock;
+    const items = todayGroups.map((group) => {
+      const lesson = todayLessons.get(group.id);
+      const slot = (lesson?.schedule ?? group.schedule).find((item) => item.day_of_week === dayNumber());
+      return { group, lesson, start: slot?.start_time.slice(0, 5) ?? '', end: slot?.end_time.slice(0, 5) ?? '' };
+    }).sort((a, b) => a.start.localeCompare(b.start));
+    const nextIndex = items.findIndex((item) => item.start && toMinutes(item.start) > now);
+    return items.map((item, index): TodayItem => ({
+      ...item,
+      status: !item.start || !item.end ? 'later' : now >= toMinutes(item.end) ? 'done' : now >= toMinutes(item.start) ? 'live' : index === nextIndex ? 'next' : 'later',
+    }));
+  }, [todayGroups, todayLessons, clock]);
+  const planDays = useMemo(() => {
+    const map = new Map<string, TeacherDashboardLesson[]>();
+    plannedLessons.forEach((lesson) => map.set(lesson.lessonDate, [...(map.get(lesson.lessonDate) ?? []), lesson]));
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, lessons]): [string, TeacherDashboardLesson[]] => [date, [...lessons].sort((x, y) => lessonTime(x).localeCompare(lessonTime(y)))]);
+  }, [plannedLessons]);
+  const journalTopic = dashboard?.upcomingLessons.find((lesson) => lesson.groupId === selectedGroup?.id && lesson.lessonDate === journalDate)?.topic ?? '';
+
   async function openJournal(group: TeacherGroup, date: string, from: JournalReturn) {
     setSelectedGroup(group);
     setJournalDate(date);
     setJournalReturn(from);
     setView('journal');
+    setSel(0);
+    setPhase('attendance');
     setError('');
     setNotice('');
     setLoading(true);
@@ -101,6 +169,7 @@ export default function TelegramTeacherApp() {
       const journal = await getTeacherJournal(group.id, date);
       setRows(journal.students);
       setHomework(journal.lesson?.homework ?? '');
+      setSaved(snapshot(journal.students, journal.lesson?.homework ?? ''));
       setLessonExists(Boolean(journal.lesson));
       if (!journal.lesson) setNotice(`${formatLessonDate(date)} uchun dars rejasi yo‘q. Jurnalni saqlashdan oldin menejer dars rejasini kiritishi kerak.`);
     } catch (cause) {
@@ -110,6 +179,25 @@ export default function TelegramTeacherApp() {
 
   function updateRow<K extends keyof JournalRosterEntry>(studentId: number, key: K, value: JournalRosterEntry[K]) {
     setRows((current) => current.map((row) => row.studentId === studentId ? { ...row, [key]: value } : row));
+  }
+
+  const gradeRows = rows.filter((row) => row.attendance !== 'absent');
+  const current = gradeRows[Math.min(sel, gradeRows.length - 1)];
+  const currentIndex = current ? gradeRows.indexOf(current) : 0;
+  useEffect(() => { if (phase === 'grades') selRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [sel, phase]);
+  function setAtt(studentId: number, value: JournalRosterEntry['attendance']) {
+    setRows((list) => list.map((row) => row.studentId === studentId ? { ...row, attendance: value, lessonGrade: value === 'absent' ? null : row.lessonGrade } : row));
+    haptic.tap();
+  }
+  function startGrades() { setSel(0); setPhase('grades'); haptic.light(); window.scrollTo({ top: 0 }); }
+  function setGrade(grade: number) {
+    if (!current) return;
+    const same = current.lessonGrade === grade;
+    updateRow(current.studentId, 'lessonGrade', same ? null : grade);
+    haptic.tap();
+    if (same) return;
+    if (currentIndex + 1 < gradeRows.length) setSel(currentIndex + 1);
+    else setToast('Hammasi baholandi · Saqlang');
   }
 
   async function saveJournal() {
@@ -127,8 +215,10 @@ export default function TelegramTeacherApp() {
           note: row.note,
         })),
       });
-      setNotice('Jurnal saqlandi. Ma’lumot website panelida ham ko‘rinadi.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bo‘lmadi.'); }
+      setSaved(snapshot(rows, homework));
+      setToast('Jurnal saqlandi');
+      haptic.success();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bo‘lmadi.'); haptic.error(); }
     finally { setSaving(false); }
   }
 
@@ -161,115 +251,181 @@ export default function TelegramTeacherApp() {
   }
 
   const user = getAdminUser();
-  const initials = user?.fullName?.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() ?? 'U';
-  const activeTab: TabView = view === 'journal' ? journalReturn : view === 'login' ? 'today' : view;
+  const initials = user?.fullName ? initialsOf(user.fullName) : 'U';
+  const activeTab: TabView = view === 'journal' ? journalReturn : view === 'login' ? 'today' : view === 'events' ? eventsFrom : view === 'kpi' ? 'profile' : view;
+  const unread = user ? messages.threads.filter((thread) => thread.teacherId === user.id).reduce((sum, thread) => sum + unreadCount(thread, 'teacher'), 0) : 0;
+  const { results: kpiResults } = useResults();
+  const monthPoints = useMemo(() => {
+    const month = currentMonthKey();
+    const entries = [...kpiLedger(kpiResults, user?.id ?? 0), ...eventKpiEntries(events, user?.id ?? 0)].filter((entry) => monthKey(entry.at) === month);
+    return {
+      total: entries.reduce((sum, entry) => sum + entry.points, 0),
+      earned: entries.filter((entry) => entry.kind === 'earn').reduce((sum, entry) => sum + entry.points, 0),
+      revoked: entries.filter((entry) => entry.kind === 'revoke').reduce((sum, entry) => sum + entry.points, 0),
+    };
+  }, [kpiResults, events, user?.id]);
+  const dirty = view === 'journal' && saved !== '' && saved !== snapshot(rows, homework);
+
+  const leaveJournal = useCallback(() => {
+    if (dirty && !window.confirm('Saqlanmagan o‘zgarishlar bor. Chiqsangiz, ular o‘chadi.')) return;
+    setView(journalReturn); setSelectedGroup(null); setError(''); setNotice('');
+  }, [dirty, journalReturn]);
+  const leaveEvents = useCallback(() => setView(eventsFrom), [eventsFrom]);
+  useNativeBack(view === 'journal', leaveJournal);
+  useNativeBack(view === 'events', leaveEvents);
+  useNativeBack(view === 'kpi', () => setView('profile'));
+  const openEvents = (from: 'today' | 'profile') => { setEventsFrom(from); setView('events'); setError(''); setNotice(''); };
+  const openEventList = events
+    .filter((event) => event.status === 'active' && event.date >= today && !event.roles.some((role) => role.assignments.some((item) => item.teacherId === user?.id)))
+    .map((event) => ({ event, free: event.roles.reduce((sum, role) => sum + Math.max(0, role.slots - role.assignments.length), 0) }))
+    .filter((entry) => entry.free > 0)
+    .sort((a, b) => a.event.date.localeCompare(b.event.date));
+  const activeEvents = events.filter((event) => event.status === 'active' && event.date >= today).length;
+
+  const graded = rows.filter((row) => row.attendance !== 'absent' && row.lessonGrade !== null).length;
+  const presentCount = rows.filter((row) => row.attendance !== 'absent').length;
+  const journalLesson = dashboard?.upcomingLessons.find((lesson) => lesson.groupId === selectedGroup?.id && lesson.lessonDate === journalDate);
+  const journalSlot = (journalLesson?.schedule ?? selectedGroup?.schedule ?? []).find((item) => item.day_of_week === dayNumberOf(journalDate));
+  const journalWhen = [formatLessonDate(journalDate), journalSlot ? `${journalSlot.start_time.slice(0, 5)}–${journalSlot.end_time.slice(0, 5)}` : '', journalTopic].filter(Boolean).join(' · ');
 
   if (view === 'login') return <main className="tg-app tg-login-page">
-    <div className="tg-login-orbit tg-orbit-one" /><div className="tg-login-orbit tg-orbit-two" />
-    <section className="tg-login-card">
-      <div className="tg-brand"><span className="tg-brand-icon"><BookOpenCheck size={24} /></span><span><b>TODAY TA’LIM</b><small>O‘QITUVCHI KABINETI</small></span></div>
-      <div className="tg-login-lock"><ShieldCheck size={27} /></div>
-      <p className="tg-kicker">TELEGRAM WEB APP</p>
-      <h1>O‘qituvchi<br /><em>kabineti.</em></h1>
-      <p className="tg-lead">Davomat va jurnalni telefoningizdan tez va qulay boshqaring.</p>
+    <form className="tg-login-card" onSubmit={(event) => { event.preventDefault(); void handleLogin(); }} noValidate>
+      <div className="tg-login-brand"><span className="tg-login-mark"><GraduationCap size={26} /></span><span><b>Today Ta’lim</b><small>O‘QITUVCHI KABINETI</small></span></div>
+      <h1>Kabinetga kirish</h1>
+      <p className="tg-login-lead">Davomat, baho va jurnalni telefoningizdan tez boshqaring.</p>
       {error && <p className="tg-alert" role="alert">{error}</p>}
-      <div className="tg-login-form">
-        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
-        <input type="password" placeholder="Parol" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
-        <button className="tg-primary tg-login-button" type="button" disabled={busy} onClick={() => void handleLogin()}>
-          {busy ? <><RotateCw size={18} className="tg-spin" /> Kirilmoqda…</> : <>Kirish <ChevronRight size={18} /></>}
-        </button>
+      <label className="tg-field"><span>Email</span>
+        <div><Mail size={18} /><input type="email" inputMode="email" autoComplete="username" autoCapitalize="none" placeholder="ism@today.uz" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} /></div>
+      </label>
+      <label className="tg-field"><span>Parol</span>
+        <div><Lock size={18} /><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Parolingiz" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
+          <button type="button" className="tg-eye" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+        </div>
+      </label>
+      <button className="tg-login-button" type="submit" disabled={busy}>
+        {busy ? <><RotateCw size={18} className="tg-spin" /> Kirilmoqda…</> : <>Kirish <ChevronRight size={18} /></>}
+      </button>
+      <p className="tg-login-foot"><ShieldCheck size={14} /> Faqat o‘qituvchi hisobi bilan kirish mumkin</p>
+    </form>
+  </main>;
+
+  const tabs = [
+    { id: 'today', label: 'Darslar', icon: <CalendarDays size={22} /> },
+    { id: 'messages', label: 'Xabarlar', icon: <MessageSquare size={22} />, badge: unread },
+    { id: 'profile', label: 'Profil', icon: <UserRound size={22} />, badge: openEventList.length },
+  ];
+  const backButton = (onClick: () => void) => !hasNativeBack() && <button className="m-back" type="button" onClick={onClick}><ChevronLeft size={22} /> Orqaga</button>;
+
+  return <main className={`m-app tg-v-${view === 'kpi' ? 'profile' : view} ${view === 'journal' && phase === 'grades' ? 'is-focused' : ''}`}>
+    {view === 'today' && <>
+      <ScreenHeader eyebrow={capitalize(uzDate.format(new Date()))} title="Darslar" />
+      {openEventList[0] && <button type="button" className="m-banner" onClick={() => openEvents('today')}>
+        <span className="m-banner-dot" aria-hidden />
+        <span className="m-card-body"><b>{openEventList[0].event.title}</b><small>{formatLessonDate(openEventList[0].event.date)} · {openEventList[0].free} ta bo‘sh rol{openEventList.length > 1 ? ` · yana ${openEventList.length - 1} ta tadbir` : ''}</small></span>
+        <ChevronRight size={18} className="m-chev" />
+      </button>}
+      <Segmented value={mode} onChange={setMode} options={[{ id: 'schedule', label: 'Jadval' }, { id: 'groups', label: 'Guruhlar' }]} />
+      {error && <Notice tone="error">{error}</Notice>}
+      {loading && !dashboard ? <Loading /> : mode === 'schedule' ? <>
+        <Section title={todayItems.length ? `Bugun · ${todayItems.length} ta dars` : 'Bugun'}>
+          {todayItems.length ? <ul className="m-cards">{todayItems.map((item) => <li key={item.group.id}><button type="button" onClick={() => void openJournal(item.group, item.lesson?.lessonDate ?? today, 'today')}>
+            <span className="m-card-time"><b>{item.start || '—'}</b><small>{item.end}</small></span>
+            <span className="m-card-body"><b>{item.group.name}</b><small>{[item.lesson?.topic, `${item.group.studentCount} o‘quvchi`].filter(Boolean).join(' · ')}</small></span>
+            <ChevronRight size={18} className="m-chev" />
+          </button></li>)}</ul> : <p className="m-daysum">Bugun dars yo‘q.</p>}
+        </Section>
+        {planDays.filter(([date]) => date !== today).map(([date, lessons]) => <Section key={date} title={dayHeading(date)}>
+          <ul className="m-cards">{lessons.map((lesson) => {
+            const group = dashboard?.groups.find((item) => item.id === lesson.groupId);
+            const time = lessonTime(lesson).split('–');
+            return <li key={lesson.id}><button type="button" disabled={!group} onClick={() => group && void openJournal(group, lesson.lessonDate, 'today')}>
+              <span className="m-card-time"><b>{time[0] || '—'}</b><small>{time[1] ?? ''}</small></span>
+              <span className="m-card-body"><b>{lesson.groupName}</b><small>{lesson.topic || 'Dars rejasi'}</small></span>
+              <ChevronRight size={18} className="m-chev" />
+            </button></li>;
+          })}</ul>
+        </Section>)}
+        {!todayItems.length && !planDays.some(([date]) => date !== today) && <Empty title="Yaqin darslar yo‘q" text="Menejer dars rejasini kiritgach, shu yerda ko‘rinadi." />}
+      </> : orderedGroups.length ? <Section title={`${orderedGroups.length} ta guruh · ${orderedGroups.reduce((sum, group) => sum + group.studentCount, 0)} o‘quvchi`}>
+        <ul className="m-cards">{orderedGroups.map((group) => <li key={group.id}><button type="button" onClick={() => void openJournal(group, group.nextLessonDate ?? today, 'today')}>
+          <span className="m-card-body"><b>{group.name}</b><small>{scheduleText(group)}</small></span>
+          <span className="m-card-side"><b>{group.studentCount}</b><small>o‘quvchi</small></span>
+          <ChevronRight size={18} className="m-chev" />
+        </button></li>)}</ul>
+      </Section> : <Empty title="Guruh yo‘q" text="Administrator guruhni biriktirgach, shu yerda ko‘rinadi." />}
+    </>}
+
+    {view === 'journal' && <>
+      {backButton(leaveJournal)}
+      <div className="m-jhead">
+        <div className="m-jtitle"><h1>{selectedGroup?.name ?? 'Guruh'}</h1><p>{journalWhen}</p></div>
+        {rows.length > 0 && <button type="button" className={`m-jsave ${dirty ? 'is-dirty' : ''}`} disabled={saving || !lessonExists || !dirty} onClick={() => void saveJournal()}>{saving ? 'Saqlanmoqda…' : dirty ? 'Saqlash' : 'Saqlandi'}</button>}
       </div>
-      <p className="tg-login-foot">Email va parolingizni kiriting. O‘qituvchi hisobi kerak.</p>
-    </section>
-    <span className="tg-login-brandline">TODAY TA’LIM <i /> ROZIY MAKTABI</span>
-  </main>;
-
-  return <main className="tg-app tg-workspace">
-    <header className="tg-topbar"><span className="tg-brand-icon"><BookOpenCheck size={21} /></span><span className="tg-topbar-brand"><b>TODAY TA’LIM</b><small>O‘QITUVCHI</small></span><button className="tg-avatar" type="button" onClick={() => goTab('profile')}>{initials}</button></header>
-    <div className="tg-content">
-      {view === 'today' && <>
-        <header className="tg-page-title"><div><p className="tg-kicker">{uzDate.format(new Date())}</p><h1>Bugungi darslar</h1><p className="tg-subtitle">Bugun bo‘ladigan darslaringiz.</p></div><button className="tg-icon-button" type="button" onClick={() => void loadDashboard()} aria-label="Yangilash"><RotateCw size={19} /></button></header>
-        {error && <p className="tg-alert" role="alert">{error}</p>}
-        {loading && !dashboard ? <div className="tg-loading"><span className="tg-spinner" />Yuklanmoqda</div> : <>
-          <section className="tg-today-block"><div className="tg-section-heading"><div><span className="tg-section-mark"><CalendarDays size={16} /></span><div><h2>Bugun</h2><p>{todayGroups.length ? `${todayGroups.length} ta guruh` : 'Bugun jadvalda dars yo‘q'}</p></div></div></div>
-            {todayGroups.length ? <div className="tg-group-list">{todayGroups.map((group) => {
-              const lesson = todayLessons.get(group.id);
-              return <GroupCard key={group.id} group={group} lesson={lesson} today onOpen={() => void openJournal(group, lesson?.lessonDate ?? today, 'today')} />;
-            })}</div> : <div className="tg-empty-mini"><span>☼</span><p>Bugun uchun dars belgilanmagan</p></div>}
-          </section>
+      {notice && <Notice>{notice}</Notice>}{error && <Notice tone="error">{error}</Notice>}
+      {loading ? <Loading text="Jurnal yuklanmoqda" /> : rows.length ? <>
+        <Segmented value={phase} onChange={(next) => { if (next === 'grades') startGrades(); else setPhase('attendance'); }} options={[{ id: 'attendance', label: '1 · Davomat' }, { id: 'grades', label: '2 · Baho' }]} />
+        {phase === 'attendance' ? <>
+          <div className="m-jstat"><span><b>{presentCount}</b> keldi · <b>{rows.length - presentCount}</b> kelmadi</span><button type="button" className="m-link" onClick={() => { setRows((list) => list.map((row) => ({ ...row, attendance: 'present' }))); haptic.light(); }}>Hammasi keldi</button></div>
+          <ul className="m-roster is-att">{rows.map((row) => <li key={row.studentId} className={row.attendance}>
+            <span className="m-rname">{row.fullName}<small>{ATTENDANCE_LABEL[row.attendance]}</small></span>
+            <span className="m-att3" role="group" aria-label={`${row.fullName}: davomat`}>
+              {([['present', Check, 'Keldi'], ['late', Clock, 'Kechikdi'], ['absent', X, 'Kelmadi']] as const).map(([value, Icon, label]) => <button key={value} type="button" className={`${value} ${row.attendance === value ? 'is-on' : ''}`} aria-label={label} aria-pressed={row.attendance === value} onClick={() => setAtt(row.studentId, value)}><Icon size={20} strokeWidth={2.6} /></button>)}
+            </span>
+          </li>)}</ul>
+          <div className="m-cta"><button type="button" className="m-btn is-block" onClick={startGrades} disabled={presentCount === 0}>{presentCount ? `Davomat tayyor · ${presentCount} ta o‘quvchini baholash` : 'Hech kim kelmagan'}</button></div>
+        </> : <>
+          <div className="m-jstat"><span><b>{graded}</b>/{presentCount} baholandi</span><button type="button" className="m-link" onClick={() => setHwOpen(true)}>Uyga vazifa</button></div>
+          <ul className="m-roster">{gradeRows.map((row, index) => <li key={row.studentId} ref={index === currentIndex ? selRef : undefined} className={`${index === currentIndex ? 'is-sel' : ''} ${row.attendance}`}>
+            <button type="button" onClick={() => { setSel(index); haptic.tap(); }} aria-current={index === currentIndex}>
+              <span className="m-rname">{row.fullName}{row.attendance === 'late' && <small>Kechikdi</small>}</span>
+              <span className={`m-rgrade ${row.lessonGrade ? `is-set g${row.lessonGrade}` : ''}`}>{row.lessonGrade ?? ''}</span>
+            </button>
+          </li>)}</ul>
+          {current && <div className="m-dock">
+            <div className="m-dock-who"><b>{current.fullName}</b><span>{currentIndex + 1}/{gradeRows.length}</span></div>
+            <div className="m-dock-grades" role="group" aria-label="Baho">{[1, 2, 3, 4, 5].map((grade) => <button key={grade} type="button" className={`g${grade} ${current.lessonGrade === grade ? 'is-on' : ''}`} aria-pressed={current.lessonGrade === grade} onClick={() => setGrade(grade)}>{grade}</button>)}</div>
+          </div>}
         </>}
-      </>}
+        {toast && <div className="m-toast" role="status">{toast}</div>}
+      </> : <Empty title="O‘quvchilar yo‘q" text="Guruhga o‘quvchilar biriktirilgach, jurnal shu yerda ochiladi." />}
+      {hwOpen && <Sheet title="Uyga vazifa" subtitle={journalWhen} onClose={() => setHwOpen(false)} footer={<button type="button" className="m-btn" onClick={() => setHwOpen(false)}>Tayyor</button>}>
+        <textarea className="m-field" value={homework} onChange={(event) => setHomework(event.target.value)} placeholder="Vazifani yozing…" rows={6} aria-label="Uyga vazifa" autoFocus />
+      </Sheet>}
+    </>}
 
-      {view === 'groups' && <>
-        <header className="tg-page-title"><div><p className="tg-kicker">SINFLARINGIZ</p><h1>Guruhlar</h1><p className="tg-subtitle">Barcha biriktirilgan guruhlar.</p></div><button className="tg-icon-button" type="button" onClick={() => void loadDashboard()} aria-label="Yangilash"><RotateCw size={19} /></button></header>
-        {error && <p className="tg-alert" role="alert">{error}</p>}
-        {loading && !dashboard ? <div className="tg-loading"><span className="tg-spinner" />Yuklanmoqda</div> : orderedGroups.length ? <div className="tg-group-list">{orderedGroups.map((group) => <GroupCard key={group.id} group={group} onOpen={() => void openJournal(group, group.nextLessonDate ?? today, 'groups')} />)}</div> : <div className="tg-empty-state"><span><Users size={22} /></span><strong>Guruhlar hali biriktirilmagan</strong><p>Administrator guruhni profilingizga biriktirgach, ro‘yxat shu yerda ko‘rinadi.</p></div>}
-      </>}
+    {view === 'events' && <>{backButton(leaveEvents)}<TeacherEventsPage /></>}
+    {view === 'messages' && <TeacherMessagesPage />}
 
-      {view === 'plans' && <>
-        <header className="tg-page-title"><div><p className="tg-kicker">KEYINGI 14 KUN</p><h1>Jurnal</h1><p className="tg-subtitle">Dars rejalarini tanlab jurnalni oching.</p></div><button className="tg-icon-button" type="button" onClick={() => void loadDashboard()} aria-label="Yangilash"><RotateCw size={19} /></button></header>
-        {error && <p className="tg-alert" role="alert">{error}</p>}
-        {loading && !dashboard ? <div className="tg-loading"><span className="tg-spinner" />Yuklanmoqda</div> : plannedLessons.length ? <div className="tg-lesson-list">{plannedLessons.map((lesson) => {
-          const group = dashboard?.groups.find((item) => item.id === lesson.groupId);
-          const time = lessonTime(lesson);
-          return <button key={lesson.id} type="button" className="tg-lesson-card" disabled={!group} onClick={() => group && void openJournal(group, lesson.lessonDate, 'plans')}>
-            <span className="tg-lesson-date"><strong>{parseLocalDate(lesson.lessonDate).getDate()}</strong><small>{new Intl.DateTimeFormat('uz-UZ', { month: 'short' }).format(parseLocalDate(lesson.lessonDate))}</small></span>
-            <span className="tg-lesson-main"><strong>{lesson.groupName}</strong><small>{lesson.topic || 'Dars rejasi'}{time ? ` · ${time}` : ''}</small></span>
-            <ChevronRight className="tg-group-arrow" size={18} />
-          </button>;
-        })}</div> : <div className="tg-empty-state"><span><BookOpenCheck size={22} /></span><strong>Dars rejasi topilmadi</strong><p>Menejer guruhlaringiz uchun dars rejasi kiritgach, ular shu yerda ko‘rinadi.</p></div>}
-      </>}
+    {view === 'kpi' && <>
+      {backButton(() => setView('profile'))}
+      <section className="tg-kpi-block"><KpiPanel embedded /></section>
+    </>}
 
-      {view === 'journal' && <>
-        <button className="tg-back-link" type="button" onClick={() => { setView(journalReturn); setSelectedGroup(null); setError(''); setNotice(''); }}><ArrowLeft size={17} /> Orqaga</button>
-        <header className="tg-page-title tg-journal-title"><div><p className="tg-kicker">{formatLessonDate(journalDate).toUpperCase()}</p><h1>{selectedGroup?.name ?? 'Guruh'}</h1><p className="tg-subtitle">Davomat va o‘quvchi baholarini belgilang.</p></div><span className="tg-roster-count"><Users size={15} /> {rows.length}</span></header>
-        {notice && <p className="tg-notice" role="status"><Check size={17} />{notice}</p>}{error && <p className="tg-alert" role="alert">{error}</p>}
-        {loading ? <div className="tg-loading"><span className="tg-spinner" />Jurnal yuklanmoqda</div> : rows.length ? <>
-          <section className="tg-lesson-summary"><span className="tg-lesson-icon"><BookOpenCheck size={20} /></span><div><small>{formatLessonDate(journalDate)}</small><strong>{dashboard?.upcomingLessons.find((lesson) => lesson.groupId === selectedGroup?.id && lesson.lessonDate === journalDate)?.topic ?? 'Dars jurnali'}</strong></div><span className="tg-summary-pill">{rows.length} o‘quvchi</span></section>
-          {selectedGroup && <div className="tg-roster">{rows.map((row, index) => <StudentCard key={row.studentId} row={row} number={index + 1} update={updateRow} />)}</div>}
-          <section className="tg-homework-field"><label htmlFor="tg-homework">Uyga vazifa</label><textarea id="tg-homework" value={homework} onChange={(event) => setHomework(event.target.value)} placeholder="Vazifani yozing…" rows={2} /></section>
-          <div className="tg-save-dock"><span>{rows.filter((row) => row.attendance !== 'absent').length}/{rows.length} o‘quvchi qatnashdi</span><button className="tg-primary" type="button" disabled={saving || !rows.length || !lessonExists} onClick={() => void saveJournal()}>{saving ? <span className="tg-spinner light" /> : <Save size={17} />}{saving ? 'Saqlanmoqda…' : 'Jurnalni saqlash'}</button></div>
-        </> : <div className="tg-empty-state"><span><CalendarDays size={22} /></span><strong>O‘quvchilar topilmadi</strong><p>Guruhga o‘quvchilar biriktirilgach, jurnal shu yerda ochiladi.</p></div>}
-      </>}
+    {view === 'profile' && <div className="m-profile">
+      <header className="m-me"><span className="m-me-avatar">{initials}</span><h1>{user?.fullName ?? 'O‘qituvchi'}</h1><p>O‘qituvchi</p></header>
+      <button type="button" className="m-kpi" onClick={() => setView('kpi')}>
+        <span className="m-kpi-top"><TrendingUp size={16} /> KPI · {capitalize(new Intl.DateTimeFormat('uz-UZ', { month: 'long' }).format(new Date()))}<ChevronRight size={18} className="m-chev" /></span>
+        <b>{monthPoints.total}<i>ming so‘m</i></b>
+        <small>+{monthPoints.earned} olingan · {monthPoints.revoked} bekor qilingan (ming so‘m)</small>
+      </button>
+      <ul className="m-menu">
+        <li><button type="button" onClick={() => openEvents('profile')}>
+          <span className="m-ico"><CalendarDays size={18} /></span>
+          <span className="m-menu-t">Tadbirlar</span>
+          <span className="m-menu-v">{activeEvents ? `${activeEvents} ta faol` : 'Yo‘q'}</span>
+          <ChevronRight size={18} className="m-chev" />
+        </button></li>
+      </ul>
+      <ul className="m-menu m-info2">
+        <li><span className="m-ico"><Mail size={18} /></span><span className="m-menu-t">Email</span><span className="m-menu-v">{user?.email ?? '—'}</span></li>
+        <li><span className="m-ico"><School size={18} /></span><span className="m-menu-t">Maktab</span><span className="m-menu-v">Roziy</span></li>
+        <li><span className="m-ico"><MapPin size={18} /></span><span className="m-menu-t">Filial</span><span className="m-menu-v">Asosiy filial</span></li>
+      </ul>
+      {notice && <Notice tone="success">{notice}</Notice>}
+      <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => { if (window.confirm('Hisobdan chiqasizmi?')) signOut(); }}><LogOut size={18} /> Hisobdan chiqish</button></li></ul>
+      {user && isTeacherDemo() && <button className="m-link tg-demo" type="button" onClick={() => { seedDemoData(user.id, user.fullName); setNotice('Namunaviy ma’lumot qo‘shildi (mock).'); }}>Namunaviy ma’lumot qo‘shish</button>}
+    </div>}
 
-      {view === 'events' && <TeacherEventsPage />}
-      {view === 'messages' && <TeacherMessagesPage />}
-
-      {view === 'profile' && <>
-        <header className="tg-page-title"><div><p className="tg-kicker">SHAXSIY MA’LUMOT</p><h1>Profil</h1><p className="tg-subtitle">Telegram kabinetingiz.</p></div></header>
-        <section className="tg-profile-card"><span className="tg-profile-avatar">{initials}</span><h2>{user?.fullName ?? 'O‘qituvchi'}</h2><p>O‘qituvchi</p><div className="tg-profile-divider" /><ProfileRow Icon={Smartphone} label="Email" value={user?.email ?? '—'} /><ProfileRow Icon={BookOpenCheck} label="Maktab" value="Roziy" /><ProfileRow Icon={Users} label="Filial" value="Asosiy filial" /></section>
-        <div className="tg-kpi-block"><KpiPanel embedded /></div>
-        {user && <button className="tg-demo" type="button" onClick={() => { seedDemoData(user.id, user.fullName); setNotice('Namunaviy ma’lumot qo‘shildi (mock).'); }}>Namunaviy ma’lumot qo‘shish (mock)</button>}
-        {notice && <p className="tg-notice" role="status"><Check size={17} />{notice}</p>}
-        <button className="tg-logout" type="button" onClick={signOut}><LogOut size={18} /> Hisobdan chiqish</button>
-      </>}
-    </div>
-    <nav className="tg-bottom-nav" aria-label="Asosiy bo‘limlar">
-      <button type="button" className={activeTab === 'today' ? 'active' : ''} onClick={() => goTab('today')}><CalendarDays size={19} /><span>Bugun</span></button>
-      <button type="button" className={activeTab === 'groups' ? 'active' : ''} onClick={() => goTab('groups')}><Users size={19} /><span>Guruhlar</span></button>
-      <button type="button" className={activeTab === 'plans' ? 'active' : ''} onClick={() => goTab('plans')}><BookOpenCheck size={19} /><span>Jurnal</span></button>
-      <button type="button" className={activeTab === 'events' ? 'active' : ''} onClick={() => goTab('events')}><CalendarCheck size={19} /><span>Tadbirlar</span></button>
-      <button type="button" className={activeTab === 'messages' ? 'active' : ''} onClick={() => goTab('messages')}><MessageSquare size={19} /><span>Xabarlar</span></button>
-    </nav>
+    {view !== 'journal' && <TabBar tabs={tabs} active={activeTab} onChange={(id) => goTab(id as TabView)} />}
   </main>;
-}
-
-function GroupCard({ group, lesson, today = false, onOpen }: { group: TeacherGroup; lesson?: TeacherDashboardLesson; today?: boolean; onOpen: () => void }) {
-  const slots = group.schedule.filter((slot) => !today || slot.day_of_week === dayNumber());
-  const time = lesson ? lessonTime(lesson) : slots[0] ? `${slots[0].start_time.slice(0, 5)}–${slots[0].end_time.slice(0, 5)}` : '';
-  return <button type="button" className={`tg-group-card ${today ? 'today' : ''}`} onClick={onOpen}>
-    <span className="tg-group-icon"><GraduationCap size={20} /></span><span className="tg-group-main"><span className="tg-group-meta">{today ? 'BUGUNGI DARS' : 'GURUH'}{time && <i>{time}</i>}</span><strong>{group.name}</strong><small>{lesson?.topic ? lesson.topic : <><Users size={14} /> {group.studentCount} o‘quvchi <span>·</span> {group.schedule.length} dars/hafta</>}</small></span><ChevronRight className="tg-group-arrow" size={19} />
-  </button>;
-}
-
-function StudentCard({ row, number, update }: { row: JournalRosterEntry; number: number; update: <K extends keyof JournalRosterEntry>(studentId: number, key: K, value: JournalRosterEntry[K]) => void }) {
-  return <article className={`tg-student-card ${row.attendance === 'absent' ? 'is-absent' : ''}`}>
-    <div className="tg-student-head"><span className="tg-student-number">{String(number).padStart(2, '0')}</span><div className="tg-student-name"><strong>{row.fullName}</strong><small>{row.grade}</small></div><button className={`tg-attendance ${row.attendance}`} type="button" onClick={() => update(row.studentId, 'attendance', row.attendance === 'absent' ? 'present' : 'absent')} aria-label={`${row.fullName}: ${row.attendance === 'absent' ? 'kelmadi, kelgan deb belgilash' : 'kelgan, kelmadi deb belgilash'}`}><span />{row.attendance === 'absent' ? 'Kelmadi' : row.attendance === 'late' ? 'Kechikdi' : 'Keldi'}</button></div>
-    {row.attendance !== 'absent' && <div className="tg-grade-grid">{gradeFields.map(([key, label]) => <div className="tg-grade-control" key={key}><span>{label}</span><div>{[1, 2, 3, 4, 5].map((grade) => <button key={grade} className={row[key] === grade ? 'selected' : ''} type="button" aria-pressed={row[key] === grade} onClick={() => update(row.studentId, key, row[key] === grade ? null : grade)}>{grade}</button>)}</div></div>)}</div>}
-  </article>;
-}
-
-function ProfileRow({ Icon, label, value }: { Icon: typeof UserRound; label: string; value: string }) {
-  return <div className="tg-profile-row"><span><Icon size={17} /></span><div><small>{label}</small><strong>{value}</strong></div></div>;
 }

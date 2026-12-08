@@ -87,13 +87,13 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
           const unread = unreadCount(thread, side);
           const last = thread.messages[thread.messages.length - 1];
           const name = peerName(thread);
-          return <li key={thread.id}><button type="button" className={`msg-item ${thread.id === activeId ? 'active' : ''}`} onClick={() => { setActiveId(thread.id); setError(''); }}>
-            <Avatar name={name} />
+          return <li key={thread.id}><button type="button" className={`msg-item ${thread.id === activeId ? 'active' : ''} ${unread > 0 ? 'has-unread' : ''}`} onClick={() => { setActiveId(thread.id); setError(''); }}>
+            <Avatar name={name} kind={thread.kind} />
             <span className="msg-item-body">
               <span className="msg-item-top"><b>{name}</b><time className={unread > 0 ? 'unread' : ''}>{listTime(last?.at)}</time></span>
               <span className="msg-item-subject">{thread.subject}</span>
               <span className="msg-item-top">
-                <small className="msg-preview">{last?.side === side ? 'Siz: ' : ''}{last?.text}</small>
+                <small className="msg-preview" data-subject={thread.subject}>{last?.side === side ? 'Siz: ' : ''}{last?.text}</small>
                 {unread > 0 && <i className="results-badge">{unread}</i>}
               </span>
               <small className="msg-kind">{kindLabel(thread.kind)}{thread.status === 'closed' ? ' · yopilgan' : ''}</small>
@@ -107,7 +107,7 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
       {!active ? <p className="results-empty">Suhbatni tanlang{creatableKinds.length > 0 ? ' yoki yangi murojaat oching' : ''}.</p> : <>
         <header className="msg-thread-head">
           <button type="button" className="msg-back" aria-label="Orqaga" onClick={() => setActiveId(null)}>←</button>
-          <Avatar name={peerName(active)} />
+          <Avatar name={peerName(active)} kind={active.kind} />
           <div className="msg-thread-title"><h2>{peerName(active)}</h2><small>{active.subject} · {kindLabel(active.kind)}{active.status === 'closed' ? ' · yopilgan' : ''}</small></div>
           {canClose && <button type="button" className="results-secondary" onClick={() => setThreadStatus(active.id, active.status === 'open' ? 'closed' : 'open')}>{active.status === 'open' ? 'Yopish' : 'Qayta ochish'}</button>}
         </header>
@@ -155,9 +155,9 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
 }
 
 const AVATAR_COLORS = ['#2f6b57', '#3b6ea8', '#a85a3b', '#7a4fa0', '#b08a1e', '#3b8c93'];
-function Avatar({ name }: { name: string }) {
+function Avatar({ name, kind }: { name: string; kind?: string }) {
   const color = AVATAR_COLORS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % AVATAR_COLORS.length];
-  return <span className="msg-avatar" style={{ background: color }} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>;
+  return <span className="msg-avatar" data-kind={kind} style={{ background: color }} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
