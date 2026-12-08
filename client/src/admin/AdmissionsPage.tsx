@@ -12,15 +12,13 @@ const SUBJECTS = [
 	'Tarix', 'Biologiya', 'Huquq', 'Geografiya', 'Matematika', 'Kimyo',
 	'Ingliz tili', 'Turk tili',
 ]
+import { KHOREZM_DISTRICTS, mahallasOf } from './khorezmAddress'
+import { streetsOf } from './khorezmStreets'
+const OTHER_MAHALLA = '__other__'
 const SOURCES = ['Telegram', 'Instagram', 'Televidenie', "Do'stimdan"]
 const GRADE_OPTIONS = [
 	...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
 	'Tayyorlov sinfi', 'Maktabni tamomlagan', 'Talaba',
-]
-const KHOREZM_DISTRICTS = [
-	'Urganch shahri', 'Xiva shahri', 'Bog‘ot tumani', 'Gurlan tumani', 'Qo‘shko‘pir tumani',
-	'Urganch tumani', 'Xazorasp tumani', 'Tuproqqal’a tumani', 'Xonqa tumani', 'Xiva tumani',
-	'Shovot tumani', 'Yangiariq tumani', 'Yangibozor tumani',
 ]
 type Stage = 'record' | 'review' | 'saved'
 
@@ -44,12 +42,19 @@ type SpeechWindow = Window & {
 
 export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {}) {
 	const [stage, setStage] = useState<Stage>('record')
+	const [mahallaOther, setMahallaOther] = useState(false)
+	const [streetOther, setStreetOther] = useState(false)
 	const [transcript, setTranscript] = useState('')
 	const [saving, setSaving] = useState(false)
 	const [listening, setListening] = useState(false)
 	const [speechMessage, setSpeechMessage] = useState('')
 	const [error, setError] = useState('')
 	const [form, setForm] = useState<StudentForm>(EMPTY_FORM)
+	const mahallaOptions = mahallasOf(form.district)
+	// Ro'yxatda yo'q mahalla (masalan, ovozdan aniqlangan) yoki "Boshqa" tanlangan bo'lsa — qo'lda yoziladi
+	const streetOptions = streetsOf(form.district, form.mahalla)
+	const streetIsOther = streetOther || (form.street !== '' && !streetOptions.includes(form.street))
+	const mahallaIsOther = mahallaOther || (form.mahalla !== '' && !mahallaOptions.includes(form.mahalla))
 	/** Ixtiyoriy: o'quvchi o'zini shu CEFR darajasida deb aytsa, imtihon skill testlari bilan o'tadi. */
 	const [cefr, setCefr] = useState<CefrLevel | ''>('')
 	/** O'quvchiga qulay dars vaqtlari. */
@@ -212,7 +217,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 							</FormSection>
 							<div className="form-extra-section">
 								<h3 className="form-extra-heading">Manzil ma’lumotlari</h3>
-								<div className="form-grid additional-details-body"><Field label="Tuman / shahar"><select className="form-input form-select" value={form.district} onChange={event => updateField('district', event.target.value)}><option value="">Tuman yoki shaharni tanlang</option>{KHOREZM_DISTRICTS.map(district => <option value={district} key={district}>{district}</option>)}</select></Field><Field label="Mahalla"><Input value={form.mahalla} onChange={value => updateField('mahalla', value)} placeholder="Mahalla nomi" /></Field><Field label="Ko‘cha"><Input value={form.street} onChange={value => updateField('street', value)} placeholder="Ko‘cha nomi" autoComplete="street-address" /></Field><Field label="Uy raqami"><Input value={form.house_no} onChange={value => updateField('house_no', value)} placeholder="Uy / xonadon" /></Field></div>
+								<div className="form-grid additional-details-body"><Field label="Tuman / shahar"><select className="form-input form-select" value={form.district} onChange={event => { updateField('district', event.target.value); updateField('mahalla', ''); setMahallaOther(false); setStreetOther(false); updateField('street', '') }}><option value="">Tuman yoki shaharni tanlang</option>{KHOREZM_DISTRICTS.map(district => <option value={district} key={district}>{district}</option>)}</select></Field><Field label="Mahalla / qishloq">{mahallaOptions.length > 0 && <select className="form-input form-select" value={mahallaIsOther ? OTHER_MAHALLA : form.mahalla} onChange={event => { if (event.target.value === OTHER_MAHALLA) { setMahallaOther(true); setStreetOther(false); updateField('street', ''); updateField('mahalla', '') } else { setMahallaOther(false); setStreetOther(false); updateField('street', ''); updateField('mahalla', event.target.value) } }}><option value="">Mahallani tanlang</option>{mahallaOptions.map(name => <option value={name} key={name}>{name}</option>)}<option value={OTHER_MAHALLA}>Boshqa (qo‘lda yozish)</option></select>}{(mahallaOptions.length === 0 || mahallaIsOther) && <Input value={form.mahalla} onChange={value => updateField('mahalla', value)} placeholder="Mahalla nomi" autoComplete="off" />}</Field><Field label="Ko‘cha">{streetOptions.length > 0 && <select className="form-input form-select" value={streetIsOther ? OTHER_MAHALLA : form.street} onChange={event => { if (event.target.value === OTHER_MAHALLA) { setStreetOther(true); updateField('street', '') } else { setStreetOther(false); updateField('street', event.target.value) } }}><option value="">Ko‘chani tanlang</option>{streetOptions.map(name => <option value={name} key={name}>{name}</option>)}<option value={OTHER_MAHALLA}>Boshqa (qo‘lda yozish)</option></select>}{(streetOptions.length === 0 || streetIsOther) && <Input value={form.street} onChange={value => updateField('street', value)} placeholder="Ko‘cha nomi" autoComplete="off" />}</Field><Field label="Uy raqami"><Input value={form.house_no} onChange={value => updateField('house_no', value)} placeholder="Uy / xonadon" /></Field></div>
 							</div>
 							<FormSection number="02" title="O‘qish va fanlar" note="Sinf, o‘qish joyi va kirish testini tanlang">
 								<div className="form-grid"><Field label="Maktab yoki o‘qish joyi"><Input value={form.school} onChange={value => updateField('school', value)} placeholder="Masalan, 12-maktab" autoComplete="organization" /></Field><Field label="Ta’lim tili"><div className="choice-row" role="group">{["O'zbek", 'Rus'].map(language => <button aria-pressed={form.medium === language} className={`choice-option ${form.medium === language ? 'selected' : ''}`} key={language} type="button" onClick={() => updateField('medium', language)}>{language}</button>)}</div></Field></div>
