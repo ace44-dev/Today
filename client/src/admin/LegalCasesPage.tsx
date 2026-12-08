@@ -9,7 +9,7 @@ import {
   removeAttachment, reopenCase, resolveCase, SOURCES, sourceLabel, STATUSES, statusLabel, takeCase,
   type CaseCategory, type CaseOutcome, type CaseSource, type CaseStatus, type LegalCase, type Priority,
 } from "../legal/legalStore";
-import { Badge, Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton } from "./ui";
+import { Badge, Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
 
 const STATUS_STYLE: Record<CaseStatus, string> = {
   new: "bg-red-50 text-red-700",
@@ -60,13 +60,12 @@ export default function LegalCasesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900"><Gavel size={22} /> Yuridik shikoyatlar</h2>
-          <p className="text-sm text-gray-500">Moliya va boshqa bo‘limlardan kelgan shikoyatlar. Hal qilinsa — bonus: undirilgan summaning {BONUS_PERCENT}% (kamida {money(BONUS_MIN)}).</p>
-        </div>
-        {!isYurist && <button type="button" className={primaryButton} onClick={() => setDialog("create")}><Plus size={16} /> Yangi shikoyat</button>}
-      </div>
+      <PageHeader
+        icon={<Gavel size={24} />}
+        title="Yuridik shikoyatlar"
+        description={`Moliya va boshqa bo‘limlardan kelgan shikoyatlar. Hal qilinsa — bonus: undirilgan summaning ${BONUS_PERCENT}% (kamida ${money(BONUS_MIN)}).`}
+        actions={!isYurist ? <button type="button" className={primaryButton} onClick={() => setDialog("create")}><Plus size={16} /> Yangi shikoyat</button> : undefined}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Ochiq shikoyatlar" value={String(stats.open)} />

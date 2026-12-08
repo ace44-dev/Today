@@ -66,7 +66,7 @@ export default function LegalDebtorsPage() {
 
   return (
     <div className="ly-page">
-      <LyPageHead title="Qarzdorlar" description="Ochiq shikoyatlar bo‘yicha undirish bosqichi, to‘lov va‘dalari va aloqa tarixi. Ishni yopish — “Shikoyatlar” bo‘limida." />
+      <LyPageHead icon={<Users size={24} />} title="Qarzdorlar" description="Ochiq shikoyatlar bo‘yicha undirish bosqichi, to‘lov va‘dalari va aloqa tarixi. Ishni yopish — “Shikoyatlar” bo‘limida." />
 
       <section className="ly-panel">
         <div className="ly-toolbar">

@@ -24,7 +24,7 @@ function NotificationRow({ item, href, onRead, children }: { item: UserNotificat
 }
 
 /** Bildirishnomalar qo'ng'irog'i: o'qilmaganlar soni va ro'yxat; bosilsa vazifalar sahifasiga olib boradi. */
-export default function NotificationBell({ tasksHref, spine = false }: { tasksHref: string; spine?: boolean }) {
+export default function NotificationBell({ tasksHref, spine = false }: { tasksHref?: string; spine?: boolean }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties>({});
   const [items, setItems] = useState<UserNotification[]>([]);
@@ -101,7 +101,7 @@ export default function NotificationBell({ tasksHref, spine = false }: { tasksHr
             {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">Bildirishnomalar yo‘q</li>}
             {items.map((item) => (
               <li key={item.id}>
-                <NotificationRow item={item} href={item.taskId ? tasksHref : null} onRead={() => { if (!item.readAt) void markNotificationRead(item.id).then(load); }}>
+                <NotificationRow item={item} href={item.taskId && tasksHref ? tasksHref : null} onRead={() => { if (!item.readAt) void markNotificationRead(item.id).then(load); }}>
                   <span className="flex items-start justify-between gap-2">
                     <span className="text-sm font-semibold text-gray-900">{item.title}</span>
                     {!item.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-500" />}
@@ -112,9 +112,11 @@ export default function NotificationBell({ tasksHref, spine = false }: { tasksHr
               </li>
             ))}
           </ul>
-          <a href={tasksHref} className="block border-t border-gray-100 px-4 py-2.5 text-center text-sm font-semibold text-green-700 hover:bg-gray-50">
-            Barcha vazifalar
-          </a>
+          {tasksHref && (
+            <a href={tasksHref} className="block border-t border-gray-100 px-4 py-2.5 text-center text-sm font-semibold text-green-700 hover:bg-gray-50">
+              Barcha vazifalar
+            </a>
+          )}
         </div>
       )}
     </div>

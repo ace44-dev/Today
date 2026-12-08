@@ -182,8 +182,6 @@ function yuristRoutes(prefix: string) {
         <Route index element={<LegalDashboardPage />} />
         <Route path="cases" element={<LegalCasesPage />} />
         <Route path="debtors" element={<LegalDebtorsPage />} />
-        <Route path="messages" element={<MessagesInboxPage />} />
-        <Route path="tasks" element={<TasksPage />} />
       </Route>
     </Route>
   );

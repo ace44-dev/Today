@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { PageHeader } from "../admin/ui";
 
 export type Tone = "neutral" | "accent" | "warn" | "bad" | "ok";
 
@@ -12,16 +13,8 @@ export function LyBadge({ tone = "neutral", dot, children }: { tone?: Tone; dot?
   );
 }
 
-export function LyPageHead({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
-  return (
-    <header className="ly-page-head">
-      <div>
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
-      </div>
-      {actions && <div className="ly-actions">{actions}</div>}
-    </header>
-  );
+export function LyPageHead({ icon, title, description, actions }: { icon: ReactNode; title: string; description?: string; actions?: ReactNode }) {
+  return <PageHeader icon={icon} title={title} description={description} actions={actions} />;
 }
 
 export function LyEmpty({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
