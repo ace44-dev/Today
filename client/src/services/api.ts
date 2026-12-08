@@ -361,3 +361,65 @@ export const createStaffUser = (input: { fullName: string; email: string; phone?
   adminApi<StaffUser>("/users", { method: "POST", body: JSON.stringify(input) });
 export const updateStaffUser = (id: number, input: Partial<{ fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
   adminApi<StaffUser>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+
+/** O'quvchi kartasi (GET /students/:id/profile). */
+export interface ProfileTestResult extends StudentTestResult {
+  confirmed?: boolean;
+  analysis?: {
+    levels: Array<{ level: number; correct: number; total: number }>;
+    topics: Array<{ topic: string; correct: number; total: number }>;
+    wrong: string[];
+  };
+}
+
+export interface ProfileLesson {
+  date: string;
+  topic: string;
+  homework: string;
+  groupName: string;
+  attendance: "present" | "absent" | "late";
+  lessonGrade: number | null;
+  homeworkGrade: number | null;
+  conductGrade: number | null;
+  note: string;
+}
+
+export interface StudentProfile {
+  student: Omit<Student, "testResults"> & {
+    testResults: ProfileTestResult[];
+    claimedCefr: string | null;
+    preferredTimes: string[];
+    psychSubmitted: boolean;
+    cefrOutcome: {
+      claimed: string;
+      confirmed: boolean;
+      finishedAt: string;
+      skills: Array<{ skill: "listening" | "reading"; correct: number; total: number }>;
+    } | null;
+  };
+  groups: Array<{
+    id: number;
+    name: string;
+    subject: string;
+    level: number;
+    monthlyFee: number;
+    schedule: GroupSlot[];
+    isActive: boolean;
+    joinedAt: string;
+    teacherName: string | null;
+    roomName: string | null;
+  }>;
+  attendance: {
+    lessons: number;
+    present: number;
+    late: number;
+    absent: number;
+    rate: number | null;
+    averages: { lesson: number | null; homework: number | null; conduct: number | null };
+  };
+  lessons: ProfileLesson[];
+  payments: Array<{ id: number; amount: number; method: "cash" | "card" | "transfer"; paidAt: string; note: string; groupName: string | null }>;
+  finance: { expected: number; monthly: number; paid: number; debt: number };
+}
+
+export const getStudentProfile = (id: string) => adminApi<StudentProfile>(`/students/${id}/profile`);

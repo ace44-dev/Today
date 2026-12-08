@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, UserPlus, UsersRound } from "lucide-react";
+import { IdCard, RefreshCw, UserPlus, UsersRound } from "lucide-react";
 import {
   addGroupMember,
   getGroupSuggestions,
@@ -144,7 +144,7 @@ export default function StudentsPage() {
                   return (
                     <tr key={student.id} className="align-top">
                       <td className="px-5 py-4">
-                        <strong className="block text-gray-900">{student.fullName}</strong>
+                        <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline">{student.fullName}</Link>
                         <a className="mt-1 inline-block text-green-700 hover:underline" href={`tel:${student.phone1}`}>{student.phone1}</a>
                         <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${student.school}` : ""}</p>
                       </td>
@@ -163,7 +163,13 @@ export default function StudentsPage() {
                         {student.registeredByName && <span className="block text-gray-400">{student.registeredByName}</span>}
                       </td>
                       {canManage && (
-                        <td className="px-5 py-4">
+                        <td className="flex gap-2 px-5 py-4">
+                          <Link
+                            to={panelPath(`/admin/students/${student.id}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50"
+                          >
+                            <IdCard size={14} /> Karta
+                          </Link>
                           <button
                             type="button"
                             disabled={student.testResults.length === 0}

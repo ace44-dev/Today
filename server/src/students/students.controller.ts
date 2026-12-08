@@ -88,6 +88,13 @@ export class StudentsController {
     return this.studentsService.findOne(id);
   }
 
+  @Get(':id/profile')
+  @Roles('superadmin', 'manager')
+  @ApiOperation({ summary: 'O‘quvchi kartasi: ma’lumot, natijalar, jurnal, to‘lovlar' })
+  profile(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.profile(id);
+  }
+
   @Get(':id/group-suggestions')
   @Roles('superadmin', 'manager')
   @ApiOperation({ summary: 'Daraja bo‘yicha mos guruhlar' })

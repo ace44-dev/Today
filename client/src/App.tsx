@@ -13,6 +13,7 @@ import ApplicationsPage from './admin/ApplicationsPage';
 import SchedulePage from './admin/SchedulePage';
 import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
+import StudentProfilePage from './admin/StudentProfilePage';
 import RegisterStudentPage from './admin/RegisterStudentPage';
 import ExaminerPanel from './admin/ExaminerPanel';
 import GroupsPage from './admin/GroupsPage';
@@ -125,6 +126,7 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
+            <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="finance" element={<FinancePage />} />

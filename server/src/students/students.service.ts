@@ -99,6 +99,76 @@ export class StudentsService {
     return rows[0];
   }
 
+  /**
+   * O'quvchi kartasi: qabul ma'lumoti, imtihon natijalari, guruhlar va dars jadvali,
+   * jurnal (baho + davomat) hamda to'lovlar — bitta so'rovda.
+   */
+  async profile(id: string) {
+    const student = await this.findOne(id);
+
+    const groups = await this.dataSource.query(
+      `SELECT g.id, g.name, g.subject, g.level, g.monthly_fee::float8 AS "monthlyFee",
+              g.schedule, g.is_active AS "isActive", m.joined_at AS "joinedAt",
+              t.full_name AS "teacherName", r.name AS "roomName"
+       FROM group_members m
+       JOIN groups g ON g.id = m.group_id
+       LEFT JOIN users t ON t.id = g.teacher_user_id
+       LEFT JOIN rooms r ON r.id = g.room_id
+       WHERE m.student_id = $1
+       ORDER BY g.is_active DESC, m.joined_at DESC`,
+      [id],
+    );
+
+    const lessons = await this.dataSource.query(
+      `SELECT l.lesson_date::text AS date, l.topic, l.homework, g.name AS "groupName",
+              e.attendance, e.lesson_grade AS "lessonGrade", e.homework_grade AS "homeworkGrade",
+              e.conduct_grade AS "conductGrade", e.note
+       FROM school_students ss
+       JOIN lesson_journal_entries e ON e.student_id = ss.id
+       JOIN lesson_plans l ON l.id = e.lesson_id
+       JOIN school_groups g ON g.id = l.group_id
+       WHERE ss.intake_id = $1
+       ORDER BY l.lesson_date DESC, e.id DESC
+       LIMIT 300`,
+      [id],
+    );
+    const count = (attendance: string) => lessons.filter((row: { attendance: string }) => row.attendance === attendance).length;
+    const average = (key: 'lessonGrade' | 'homeworkGrade' | 'conductGrade') => {
+      const values = lessons.map((row: Record<string, number | null>) => row[key]).filter((value: number | null): value is number => value !== null);
+      return values.length ? Math.round((values.reduce((sum: number, value: number) => sum + value, 0) / values.length) * 10) / 10 : null;
+    };
+    const attendance = {
+      lessons: lessons.length,
+      present: count('present'),
+      late: count('late'),
+      absent: count('absent'),
+      rate: lessons.length ? Math.round(((count('present') + count('late')) / lessons.length) * 100) : null,
+      averages: { lesson: average('lessonGrade'), homework: average('homeworkGrade'), conduct: average('conductGrade') },
+    };
+
+    const payments = await this.dataSource.query(
+      `SELECT p.id, p.amount::float8 AS amount, p.method, p.paid_at::text AS "paidAt", p.note,
+              g.name AS "groupName"
+       FROM payments p LEFT JOIN groups g ON g.id = p.group_id
+       WHERE p.student_id = $1
+       ORDER BY p.paid_at DESC, p.id DESC`,
+      [id],
+    );
+    const [owed] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(g.monthly_fee * GREATEST(
+                (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
+                - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0)), 0)::float8 AS expected,
+              COALESCE(SUM(g.monthly_fee), 0)::float8 AS monthly
+       FROM group_members m JOIN groups g ON g.id = m.group_id
+       WHERE m.student_id = $1 AND g.is_active AND g.monthly_fee > 0`,
+      [id],
+    );
+    const paid = payments.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0);
+    const finance = { expected: owed.expected, monthly: owed.monthly, paid, debt: Math.max(owed.expected - paid, 0) };
+
+    return { student, groups, attendance, lessons, payments, finance };
+  }
+
   async stats() {
     const [row] = await this.dataSource.query(
       `SELECT COUNT(*)::int AS total,
