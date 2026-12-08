@@ -58,6 +58,8 @@ async function cleanup() {
   await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM groups WHERE name LIKE 'E2E %'`);
   await db.query(`DELETE FROM school_groups WHERE name LIKE 'E2E %'`);
+  await db.query(`DELETE FROM legal_cases WHERE title LIKE 'E2E %'`);
+  await db.query(`DELETE FROM events WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
 }
 
@@ -733,6 +735,120 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('GET', '/site/gallery')).data.some((g: { id: number }) => g.id === item.data.id)).toBe(true);
     expect((await call('DELETE', `/site/gallery/${item.data.id}`, 'superadmin')).status).toBe(200);
     expect(await exists(photo), 'gallery photo removed').toBe(false);
+  });
+
+  it('runs the legal case flow (create, take, collection, resolve, bonus) and attachments', async () => {
+    const [{ id: studentId }] = (await db.query(`INSERT INTO student_intakes (full_name, phone1, subjects, consent) VALUES ('E2E Qarzdor', '900000099', ARRAY['E2E Fan'], true) RETURNING id`)).rows;
+    const body = { source: 'finance', category: 'debt', title: 'E2E qarz', description: 'x', studentId, studentName: 'E2E Qarzdor', groupName: 'E2E guruh', amount: 500000 };
+    expect((await call('POST', '/legal/cases', 'yurist', body)).status, 'yurist cannot file').toBe(403);
+    expect((await call('POST', '/legal/cases', 'branch', body)).status).toBe(403);
+    const created = await call('POST', '/legal/cases', 'manager', body);
+    expect(created.status).toBe(201);
+    const id = created.data.id as string;
+    expect(created.data).toMatchObject({ status: 'new', amount: 500000, collection: { stage: 'reminder', promises: [], contacts: [] } });
+    expect((await call('POST', '/legal/cases', 'manager', body)).status, 'duplicate open case').toBe(409);
+    expect((await call('GET', '/legal/cases', 'yurist')).data.some((c: { id: string }) => c.id === id)).toBe(true);
+    expect((await call('GET', '/legal/cases', 'examiner')).status).toBe(403);
+    expect((await call('POST', `/legal/cases/${id}/take`, 'manager')).status, 'manager cannot work cases').toBe(403);
+
+    const taken = await call('POST', `/legal/cases/${id}/take`, 'yurist');
+    expect(taken.data).toMatchObject({ status: 'in_progress', assigneeName: 'E2E yurist' });
+    expect((await call('POST', `/legal/cases/${id}/notes`, 'yurist', { text: 'Qo‘ng‘iroq qilindi' })).data.notes).toHaveLength(1);
+    expect((await call('PATCH', `/legal/cases/${id}/stage`, 'yurist', { stage: 'notice' })).data.collection.stage).toBe('notice');
+    expect((await call('PATCH', `/legal/cases/${id}/stage`, 'yurist', { stage: 'bogus' })).status).toBe(400);
+    expect((await call('POST', `/legal/cases/${id}/contacts`, 'yurist', { channel: 'call', result: 'Ota-onasi bilan gaplashildi' })).data.collection.contacts).toHaveLength(1);
+    const promised = await call('POST', `/legal/cases/${id}/promises`, 'yurist', { date: '2099-01-01', amount: 100000 });
+    const promise = promised.data.collection.promises[0];
+    expect(promise).toMatchObject({ amount: 100000, status: 'pending', date: '2099-01-01' });
+    expect((await call('PATCH', `/legal/cases/${id}/promises/${promise.id}`, 'yurist', { status: 'kept' })).data.collection.promises[0].status).toBe('kept');
+
+    expect((await call('POST', `/legal/cases/${id}/resolve`, 'yurist', { outcome: 'paid', recoveredAmount: 0 })).status).toBe(400);
+    const resolved = await call('POST', `/legal/cases/${id}/resolve`, 'yurist', { outcome: 'plan', recoveredAmount: 1_000_000, note: 'Kelishildi' });
+    expect(resolved.data).toMatchObject({ status: 'resolved', recoveredAmount: 1_000_000, bonus: 50_000, outcome: 'plan' });
+    expect(resolved.data.notes.some((n: { text: string }) => n.text.startsWith('Hal qilindi'))).toBe(true);
+    expect((await call('POST', `/legal/cases/${id}/bonus-paid`, 'yurist')).status, 'only superadmin pays bonus').toBe(403);
+    expect((await call('POST', `/legal/cases/${id}/bonus-paid`, 'superadmin')).data.bonusPaidAt).not.toBeNull();
+    expect((await call('POST', `/legal/cases/${id}/reopen`, 'yurist')).status, 'paid bonus cannot reopen').toBe(400);
+
+    // Hujjat biriktirish
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(Buffer.concat([Buffer.from('%PDF-1.4 '), Buffer.alloc(64)]))]), 'x.pdf');
+    const uploaded = await (await fetch(`${BASE}/uploads/document`, { method: 'POST', headers: { authorization: `Bearer ${tokens.yurist}` }, body: form })).json();
+    const attached = await call('POST', `/legal/cases/${id}/attachments`, 'yurist', { url: uploaded.url, name: 'Shartnoma.pdf' });
+    expect(attached.data.attachments).toHaveLength(1);
+    expect((await call('POST', `/legal/cases/${id}/attachments`, 'yurist', { url: 'http://x/y.pdf' })).status).toBe(400);
+    expect((await fetch(`${BASE}${uploaded.url}`)).status).toBe(200);
+    await call('DELETE', `/legal/cases/${id}/attachments/${attached.data.attachments[0].id}`, 'yurist');
+    expect((await fetch(`${BASE}${uploaded.url}`)).status, 'attachment file removed').toBe(404);
+
+    // Qaytadan ochiq shikoyat bo'lmagani uchun yangisini yuborish mumkin; muvaffaqiyatsiz holat
+    const second = await call('POST', '/legal/cases', 'superadmin', { ...body, title: 'E2E qarz 2' });
+    expect(second.status).toBe(201);
+    expect((await call('POST', `/legal/cases/${second.data.id}/fail`, 'yurist', { reason: 'x' })).status).toBe(400);
+    expect((await call('POST', `/legal/cases/${second.data.id}/fail`, 'yurist', { reason: 'Telefon o‘chiq' })).data).toMatchObject({ status: 'failed', bonus: 0 });
+    await db.query(`DELETE FROM student_intakes WHERE id = $1`, [studentId]);
+  });
+
+  it('runs the events flow (roles, slots, attendance, appeals, KPI source)', async () => {
+    const hash = await bcrypt.hash(PASSWORD, 10);
+    const insert = async (n: number) => (await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role) VALUES ($1, $2, $3, 'teacher') RETURNING id`,
+      [`E2E ustoz ${n}`, `e2e-teacher${n}@test.local`, hash],
+    )).rows[0].id as number;
+    const t1 = await insert(1);
+    const t2 = await insert(2);
+    for (const n of [1, 2]) {
+      const login = await call('POST', '/auth/login', undefined, { email: `e2e-teacher${n}@test.local`, password: PASSWORD });
+      expect(login.status).toBe(200);
+      tokens[`teacher${n}`] = login.data.accessToken;
+    }
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const roles = [{ name: 'Boshlovchi', kpi: 8, slots: 1 }, { name: 'Hakam', kpi: 6, slots: 2 }];
+    expect((await call('POST', '/events', 'teacher1', { title: 'E2E tadbir', date: day(3), roles })).status, 'teacher cannot create').toBe(403);
+    expect((await call('POST', '/events', 'manager', { title: 'E2E o‘tgan', date: '2020-01-01', roles })).status).toBe(400);
+    expect((await call('POST', '/events', 'manager', { title: 'E2E takror', date: day(3), roles: [roles[0], roles[0]] })).status).toBe(400);
+    const created = await call('POST', '/events', 'manager', { title: 'E2E tadbir', description: 'x', date: day(3), time: '10:00', place: 'Zal', roles });
+    expect(created.status).toBe(201);
+    const event = created.data;
+    const [host, judge] = event.roles;
+    expect(event).toMatchObject({ status: 'active', time: '10:00', createdBy: 'E2E manager' });
+
+    expect((await call('POST', `/events/${event.id}/roles/${host.id}/take`, 'manager')).status, 'only teachers take roles').toBe(403);
+    const taken = await call('POST', `/events/${event.id}/roles/${host.id}/take`, 'teacher1');
+    expect(taken.data.roles[0].assignments[0]).toMatchObject({ teacherId: t1, attended: true });
+    expect((await call('POST', `/events/${event.id}/roles/${judge.id}/take`, 'teacher1')).status, 'one role per event').toBe(400);
+    expect((await call('POST', `/events/${event.id}/roles/${host.id}/take`, 'teacher2')).status, 'slot is taken').toBe(400);
+    expect((await call('POST', `/events/${event.id}/roles/${judge.id}/take`, 'teacher2')).status).toBe(201);
+
+    // Davomat va apellyatsiya
+    expect((await call('PATCH', `/events/${event.id}/attendance`, 'manager', { roleId: Number(host.id), teacherId: t1, attended: false })).data.roles[0].assignments[0].attended).toBe(false);
+    expect((await call('POST', `/events/${event.id}/appeals`, 'teacher2', { kind: 'attendance', reason: 'Men kelganman, belgilanmagan' })).status, 'teacher2 was marked present').toBe(400);
+    expect((await call('POST', `/events/${event.id}/appeals`, 'teacher1', { kind: 'attendance', reason: 'qisqa' })).status).toBe(400);
+    const appeal = await call('POST', `/events/${event.id}/appeals`, 'teacher1', { kind: 'attendance', reason: 'Men qatnashganman, kelmadi deb belgilangan' });
+    expect(appeal.status).toBe(201);
+    expect((await call('POST', `/events/${event.id}/appeals`, 'teacher1', { kind: 'other', reason: 'Yana bir nomuvofiqlik haqida' })).status, 'one pending appeal').toBe(409);
+    expect((await call('GET', '/events', 'teacher2')).data.appeals, 'teachers see only their own appeals').toHaveLength(0);
+    expect((await call('GET', '/events', 'manager')).data.appeals.length).toBeGreaterThan(0);
+    expect((await call('POST', `/events/appeals/${appeal.data.id}/resolve`, 'manager', { decision: 'rejected' })).status, 'rejection needs a reason').toBe(400);
+    expect((await call('POST', `/events/appeals/${appeal.data.id}/resolve`, 'teacher1', { decision: 'accepted' })).status).toBe(403);
+    const accepted = await call('POST', `/events/appeals/${appeal.data.id}/resolve`, 'manager', { decision: 'accepted', response: 'Tiklandi' });
+    expect(accepted.data).toMatchObject({ status: 'accepted', resolvedBy: 'E2E manager' });
+    const after = (await call('GET', '/events', 'manager')).data.events.find((e: { id: string }) => e.id === event.id);
+    expect(after.roles[0].assignments[0]).toMatchObject({ attended: true });
+    expect(after.roles[0].assignments[0].restoredAt).not.toBeNull();
+    expect((await call('POST', `/events/appeals/${appeal.data.id}/resolve`, 'manager', { decision: 'accepted' })).status, 'already resolved').toBe(400);
+
+    // Yakunlash va bekor qilish
+    expect((await call('POST', `/events/${event.id}/release`, 'teacher2')).status).toBe(201);
+    const completed = await call('POST', `/events/${event.id}/complete`, 'manager');
+    expect(completed.data).toMatchObject({ status: 'completed' });
+    expect(completed.data.completedAt).not.toBeNull();
+    expect((await call('POST', `/events/${event.id}/complete`, 'manager')).status).toBe(400);
+    expect((await call('POST', `/events/${event.id}/release`, 'teacher1')).status, 'completed event is locked').toBe(400);
+    const spare = await call('POST', '/events', 'superadmin', { title: 'E2E bekor', date: day(1), roles });
+    expect((await call('POST', `/events/${spare.data.id}/cancel`, 'superadmin')).data.status).toBe('cancelled');
+    expect((await call('POST', `/events/${spare.data.id}/roles/${spare.data.roles[0].id}/take`, 'teacher2')).status).toBe(400);
+    void t2;
   });
 
   it('validates input', async () => {

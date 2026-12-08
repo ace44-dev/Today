@@ -1,11 +1,12 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Award, Gavel, Plus, RotateCcw } from "lucide-react";
+import { Award, Gavel, Paperclip, Plus, RotateCcw } from "lucide-react";
 import { getAdminUser } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
 import { useLegal } from "../legal/useLegal";
+import { assetUrl, uploadFile } from "../services/siteApi";
 import {
-  addNote, BONUS_MIN, BONUS_PERCENT, CATEGORIES, categoryLabel, createCase, failCase, markBonusPaid, OUTCOMES, outcomeLabel,
-  reopenCase, resolveCase, SOURCES, sourceLabel, STATUSES, statusLabel, takeCase,
+  addAttachment, addNote, BONUS_MIN, BONUS_PERCENT, CATEGORIES, categoryLabel, createCase, failCase, markBonusPaid, OUTCOMES, outcomeLabel,
+  removeAttachment, reopenCase, resolveCase, SOURCES, sourceLabel, STATUSES, statusLabel, takeCase,
   type CaseCategory, type CaseOutcome, type CaseSource, type CaseStatus, type LegalCase, type Priority,
 } from "../legal/legalStore";
 import { Badge, Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton } from "./ui";
@@ -24,7 +25,6 @@ export default function LegalCasesPage() {
   const role = user?.role;
   const isYurist = role === "yurist";
   const isAdmin = role === "superadmin";
-  const me = user?.fullName ?? "Yurist";
   const { cases } = useLegal();
   const [filter, setFilter] = useState<CaseStatus | "all">("all");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -47,14 +47,15 @@ export default function LegalCasesPage() {
     };
   }, [cases, month]);
 
-  const run = (result: { ok: true } | { ok: false; error: string }) => {
+  const run = async (pending: Promise<{ ok: true } | { ok: false; error: string }>) => {
+    const result = await pending;
     setError(result.ok ? "" : result.error);
     return result.ok;
   };
 
   function submitNote(event: FormEvent) {
     event.preventDefault();
-    if (active && run(addNote(active.id, me, note))) setNote("");
+    if (active) void run(addNote(active.id, note)).then((ok) => { if (ok) setNote(""); });
   }
 
   return (
@@ -137,7 +138,7 @@ export default function LegalCasesPage() {
               )}
 
               <div className="flex flex-wrap gap-2">
-                {active.status === "new" && <button type="button" className={primaryButton} onClick={() => run(takeCase(active.id, me))}>Ishga olish</button>}
+                {active.status === "new" && <button type="button" className={primaryButton} onClick={() => void run(takeCase(active.id))}>Ishga olish</button>}
                 {(active.status === "new" || active.status === "in_progress") && (
                   <>
                     <button type="button" className={primaryButton} onClick={() => setDialog("resolve")}>Hal qilindi</button>
@@ -145,11 +146,37 @@ export default function LegalCasesPage() {
                   </>
                 )}
                 {(active.status === "resolved" || active.status === "failed") && !active.bonusPaidAt && (
-                  <button type="button" className={secondaryButton} onClick={() => run(reopenCase(active.id))}><RotateCcw size={15} /> Qayta ochish</button>
+                  <button type="button" className={secondaryButton} onClick={() => void run(reopenCase(active.id))}><RotateCcw size={15} /> Qayta ochish</button>
                 )}
                 {isAdmin && active.status === "resolved" && active.bonus > 0 && !active.bonusPaidAt && (
-                  <button type="button" className={secondaryButton} onClick={() => run(markBonusPaid(active.id))}><Award size={15} /> Bonus to‘landi</button>
+                  <button type="button" className={secondaryButton} onClick={() => void run(markBonusPaid(active.id))}><Award size={15} /> Bonus to‘landi</button>
                 )}
+              </div>
+
+              <div>
+                <h4 className="mb-2 text-sm font-bold text-gray-900">Hujjatlar</h4>
+                {active.attachments.length === 0 ? <p className="text-sm text-gray-500">Hujjat biriktirilmagan.</p> : (
+                  <ul className="space-y-1.5">
+                    {active.attachments.map((file) => (
+                      <li key={file.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 px-3 py-2 text-sm">
+                        <a href={assetUrl(file.url)} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-2 font-semibold text-green-700 hover:underline"><Paperclip size={14} /> <span className="truncate">{file.name || "Hujjat"}</span></a>
+                        <span className="shrink-0 text-xs text-gray-500">{file.authorName}</span>
+                        {role !== "manager" && <button type="button" onClick={() => void run(removeAttachment(active.id, file.id))} aria-label="Hujjatni o‘chirish" className="text-xs font-semibold text-red-600 hover:underline">O‘chirish</button>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                  <Paperclip size={14} /> PDF yoki rasm biriktirish
+                  <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => {
+                    const file = event.target.files?.[0]; event.target.value = "";
+                    if (!file || !active) return;
+                    const kind = file.type === "application/pdf" ? "document" : "image";
+                    uploadFile(kind, file)
+                      .then((uploaded) => run(addAttachment(active.id, uploaded.url, file.name)))
+                      .catch((cause) => setError(cause instanceof Error ? cause.message : "Faylni yuklab bo‘lmadi."));
+                  }} />
+                </label>
               </div>
 
               <div>
@@ -174,9 +201,9 @@ export default function LegalCasesPage() {
         </div>
       </div>
 
-      {dialog === "create" && <CreateDialog authorName={me} onClose={() => setDialog(null)} />}
-      {dialog === "resolve" && active && <ResolveDialog item={active} onClose={() => setDialog(null)} onDone={(input) => { if (run(resolveCase(active.id, me, input))) setDialog(null); }} />}
-      {dialog === "fail" && active && <FailDialog onClose={() => setDialog(null)} onDone={(reason) => { if (run(failCase(active.id, me, reason))) setDialog(null); }} />}
+      {dialog === "create" && <CreateDialog onClose={() => setDialog(null)} />}
+      {dialog === "resolve" && active && <ResolveDialog item={active} onClose={() => setDialog(null)} onDone={(input) => { void run(resolveCase(active.id, input)).then((ok) => { if (ok) setDialog(null); }); }} />}
+      {dialog === "fail" && active && <FailDialog onClose={() => setDialog(null)} onDone={(reason) => { void run(failCase(active.id, reason)).then((ok) => { if (ok) setDialog(null); }); }} />}
     </div>
   );
 }
@@ -229,15 +256,16 @@ function FailDialog({ onClose, onDone }: { onClose: () => void; onDone: (reason:
   );
 }
 
-function CreateDialog({ authorName, onClose }: { authorName: string; onClose: () => void }) {
+function CreateDialog({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({ source: "finance" as CaseSource, category: "debt" as CaseCategory, priority: "normal" as Priority, title: "", description: "", studentName: "", groupName: "", amount: "" });
   const [error, setError] = useState("");
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((current) => ({ ...current, [key]: value }));
   return (
     <Dialog title="Yangi shikoyat" onClose={onClose} wide onSubmit={(event) => {
       event.preventDefault();
-      const result = createCase({ ...form, amount: Number(form.amount) || 0, createdByName: authorName });
-      if (result.ok) onClose(); else setError(result.error);
+      void createCase({ ...form, amount: Number(form.amount) || 0 }).then((result) => {
+        if (result.ok) onClose(); else setError(result.error);
+      });
     }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Qayerdan

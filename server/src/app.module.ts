@@ -25,6 +25,8 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { TelegramModule } from './telegram/telegram.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { SiteModule } from './site/site.module.js';
+import { LegalModule } from './legal/legal.module.js';
+import { EventsModule } from './events/events.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -79,6 +81,8 @@ import { HealthController } from './health.controller.js';
     TelegramModule,
     UploadsModule,
     SiteModule,
+    LegalModule,
+    EventsModule,
     TasksModule,
     ExamTabletsModule,
     AttendanceModule,

@@ -1,10 +1,11 @@
 /**
- * Yuridik bo'lim: boshqa bo'limlardan (asosan moliya) kelgan shikoyatlar — namuna (mock) saqlash (`localStorage`).
- * Yurist shikoyatni ishga oladi, izoh yozadi, hal qiladi va bonus oladi.
- * API ulanganda faqat shu fayl almashtiriladi.
+ * Yuridik bo'lim: boshqa bo'limlardan (asosan moliya) kelgan shikoyatlar — serverdagi `/legal/cases` API'si.
+ * Yurist shikoyatni ishga oladi, izoh yozadi, hal qiladi va bonus oladi. Bonus summasini server hisoblaydi.
+ * Do'kon xotirada nusxa saqlaydi; har amaldan keyin serverning yangi javobi bilan almashtiriladi.
  */
+import { adminApi } from '../services/adminApi';
 import type { ActionResult } from '../results/resultsStore';
-import { demoCases } from './legalSeed';
+import type { Collection } from './collectionStore';
 
 export type CaseSource = 'finance' | 'academic' | 'other';
 export const SOURCES: { id: CaseSource; label: string }[] = [
@@ -37,6 +38,7 @@ export const OUTCOMES: { id: CaseOutcome; label: string }[] = [
 ];
 
 export type Priority = 'normal' | 'high';
+export type CaseAttachment = { id: string; url: string; name: string; authorName: string; at: string };
 
 export type CaseNote = { id: string; authorName: string; text: string; at: string };
 export type LegalCase = {
@@ -63,6 +65,9 @@ export type LegalCase = {
   resolvedAt: string | null;
   bonus: number;
   bonusPaidAt: string | null;
+  attachments: CaseAttachment[];
+  /** Undirish bosqichi, to'lov va'dalari va aloqa tarixi. */
+  collection: Collection;
 };
 
 /** Bonus qoidasi: undirilgan summaning foizi, lekin kamida minimum. Hal bo'lmasa — bonus yo'q. */
@@ -75,32 +80,10 @@ export const sourceLabel = (id: CaseSource) => SOURCES.find((item) => item.id ==
 export const statusLabel = (id: CaseStatus) => STATUSES.find((item) => item.id === id)?.label ?? id;
 export const outcomeLabel = (id: CaseOutcome | null) => OUTCOMES.find((item) => item.id === id)?.label ?? '—';
 
-type State = { cases: LegalCase[] };
-const STORAGE_KEY = 'today_legal_cases_mock_v1';
-
-function load(): State {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as State;
-      if (Array.isArray(parsed.cases)) return parsed;
-    }
-  } catch { /* buzilgan yozuv — bo'sh holatdan boshlaymiz */ }
-  /* Faqat dev: saqlangan ma'lumot bo'lmasa, namuna (demo) shikoyatlar bilan boshlaymiz. */
-  return { cases: import.meta.env.DEV ? demoCases(calcBonus) : [] };
-}
-
-let state: State = load();
+type State = { cases: LegalCase[]; loaded: boolean };
+let state: State = { cases: [], loaded: false };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (event) => {
-    if (event.key !== STORAGE_KEY) return;
-    state = load();
-    emit();
-  });
-}
 
 export const getLegalState = () => state;
 export const subscribeLegal = (listener: () => void) => {
@@ -108,78 +91,54 @@ export const subscribeLegal = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
-function persist(cases: LegalCase[]): ActionResult {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cases }));
-  } catch {
-    return { ok: false, error: 'Brauzer xotirasi to‘ldi.' };
-  }
-  state = { cases };
+const setCases = (cases: LegalCase[]) => {
+  state = { cases, loaded: true };
   emit();
-  return { ok: true };
+};
+
+/** Ro'yxatni serverdan qayta oladi (sahifa ochilganda va oynaga qaytilganda chaqiriladi). */
+export async function refreshLegal(): Promise<void> {
+  try {
+    setCases(await adminApi<LegalCase[]>('/legal/cases'));
+  } catch {
+    /* tarmoq xatosi — oldingi ro'yxat qoladi */
+  }
 }
 
-const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-const patch = (id: string, change: (item: LegalCase, at: string) => LegalCase): ActionResult => {
-  if (!state.cases.some((item) => item.id === id)) return { ok: false, error: 'Shikoyat topilmadi.' };
-  const at = new Date().toISOString();
-  return persist(state.cases.map((item) => item.id === id ? { ...change(item, at), updatedAt: at } : item));
-};
+/** Serverga amal yuboradi; muvaffaqiyatda o'zgargan shikoyat do'konda yangilanadi, xatoda xabar qaytariladi. */
+export async function legalAction(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<ActionResult> {
+  try {
+    const updated = await adminApi<LegalCase>(`/legal/cases${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const exists = state.cases.some((item) => item.id === updated.id);
+    setCases(exists ? state.cases.map((item) => (item.id === updated.id ? updated : item)) : [updated, ...state.cases]);
+    return { ok: true };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.' };
+  }
+}
 
 export type NewCaseInput = {
   source: CaseSource; category: CaseCategory; priority: Priority; title: string; description: string;
-  studentId?: string | null; studentName: string; groupName: string; amount: number; createdByName: string;
+  studentId?: string | null; studentName: string; groupName: string; amount: number;
 };
 
-export function createCase(input: NewCaseInput): ActionResult {
+export function createCase(input: NewCaseInput): Promise<ActionResult> {
   const title = input.title.trim();
-  const studentName = input.studentName.trim();
-  if (title.length < 3) return { ok: false, error: 'Sarlavhani kiriting.' };
-  if (!studentName) return { ok: false, error: 'O‘quvchi ismini kiriting.' };
-  if (!Number.isFinite(input.amount) || input.amount < 0) return { ok: false, error: 'Summa noto‘g‘ri.' };
-  if (input.studentId && state.cases.some((item) => item.studentId === input.studentId && item.category === input.category && (item.status === 'new' || item.status === 'in_progress'))) {
-    return { ok: false, error: 'Bu o‘quvchi bo‘yicha ochiq shikoyat allaqachon yuborilgan.' };
-  }
-  const at = new Date().toISOString();
-  const created: LegalCase = {
-    id: newId('case'), source: input.source, category: input.category, priority: input.priority, title,
-    description: input.description.trim(), studentId: input.studentId ?? null, studentName, groupName: input.groupName.trim(),
-    amount: Math.round(input.amount), status: 'new', createdByName: input.createdByName, createdAt: at, updatedAt: at,
-    assigneeName: null, notes: [], outcome: null, recoveredAmount: 0, resolvedAt: null, bonus: 0, bonusPaidAt: null,
-  };
-  return persist([created, ...state.cases]);
+  if (title.length < 3) return Promise.resolve({ ok: false, error: 'Sarlavhani kiriting.' });
+  if (!input.studentName.trim()) return Promise.resolve({ ok: false, error: 'O‘quvchi ismini kiriting.' });
+  if (!Number.isFinite(input.amount) || input.amount < 0) return Promise.resolve({ ok: false, error: 'Summa noto‘g‘ri.' });
+  const { studentId, ...rest } = input;
+  return legalAction('', 'POST', { ...rest, title, amount: Math.round(input.amount), ...(studentId ? { studentId } : {}) });
 }
 
 export const hasOpenCase = (studentId: string) => state.cases.some((item) => item.studentId === studentId && (item.status === 'new' || item.status === 'in_progress'));
 
-export const takeCase = (id: string, yuristName: string) => patch(id, (item) => ({ ...item, status: 'in_progress', assigneeName: item.assigneeName ?? yuristName }));
-
-export function addNote(id: string, authorName: string, textRaw: string): ActionResult {
-  const text = textRaw.trim();
-  if (!text) return { ok: false, error: 'Izoh bo‘sh bo‘lmasligi kerak.' };
-  return patch(id, (item, at) => ({ ...item, notes: [...item.notes, { id: newId('note'), authorName, text, at }] }));
-}
-
-export function resolveCase(id: string, yuristName: string, input: { outcome: CaseOutcome; recoveredAmount: number; note: string }): ActionResult {
-  if (!Number.isFinite(input.recoveredAmount) || input.recoveredAmount < 0) return { ok: false, error: 'Undirilgan summa noto‘g‘ri.' };
-  if (input.outcome !== 'withdrawn' && input.recoveredAmount <= 0) return { ok: false, error: 'Undirilgan yoki kelishilgan summani kiriting.' };
-  const note = input.note.trim();
-  return patch(id, (item, at) => ({
-    ...item, status: 'resolved', assigneeName: item.assigneeName ?? yuristName, outcome: input.outcome,
-    recoveredAmount: Math.round(input.recoveredAmount), resolvedAt: at, bonus: calcBonus(input.recoveredAmount || item.amount),
-    notes: note ? [...item.notes, { id: newId('note'), authorName: yuristName, text: `Hal qilindi: ${note}`, at }] : item.notes,
-  }));
-}
-
-export function failCase(id: string, yuristName: string, reasonRaw: string): ActionResult {
-  const reason = reasonRaw.trim();
-  if (reason.length < 3) return { ok: false, error: 'Sababini yozing.' };
-  return patch(id, (item, at) => ({
-    ...item, status: 'failed', assigneeName: item.assigneeName ?? yuristName, resolvedAt: at, bonus: 0,
-    notes: [...item.notes, { id: newId('note'), authorName: yuristName, text: `Hal bo‘lmadi: ${reason}`, at }],
-  }));
-}
-
-export const reopenCase = (id: string) => patch(id, (item) => item.bonusPaidAt ? item : { ...item, status: 'in_progress', outcome: null, recoveredAmount: 0, resolvedAt: null, bonus: 0 });
-
-export const markBonusPaid = (id: string) => patch(id, (item, at) => item.status === 'resolved' && item.bonus > 0 ? { ...item, bonusPaidAt: at } : item);
+export const takeCase = (id: string) => legalAction(`/${id}/take`, 'POST');
+export const addNote = (id: string, text: string) => legalAction(`/${id}/notes`, 'POST', { text });
+export const resolveCase = (id: string, input: { outcome: CaseOutcome; recoveredAmount: number; note: string }) =>
+  legalAction(`/${id}/resolve`, 'POST', { outcome: input.outcome, recoveredAmount: Math.round(input.recoveredAmount), note: input.note });
+export const failCase = (id: string, reason: string) => legalAction(`/${id}/fail`, 'POST', { reason });
+export const reopenCase = (id: string) => legalAction(`/${id}/reopen`, 'POST');
+export const markBonusPaid = (id: string) => legalAction(`/${id}/bonus-paid`, 'POST');
+export const addAttachment = (id: string, url: string, name: string) => legalAction(`/${id}/attachments`, 'POST', { url, name });
+export const removeAttachment = (id: string, attachmentId: string) => legalAction(`/${id}/attachments/${attachmentId}`, 'DELETE');

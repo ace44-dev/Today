@@ -1,4 +1,13 @@
-import { useSyncExternalStore } from 'react';
-import { getEventsState, subscribeEvents } from './eventsStore';
+import { useEffect, useSyncExternalStore } from 'react';
+import { getEventsState, refreshEvents, subscribeEvents } from './eventsStore';
 
-export const useEvents = () => useSyncExternalStore(subscribeEvents, getEventsState);
+/** Tadbirlar: sahifa ochilganda va oynaga qaytilganda serverdan yangilanadi. */
+export function useEvents() {
+  useEffect(() => {
+    void refreshEvents();
+    const onFocus = () => void refreshEvents();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+  return useSyncExternalStore(subscribeEvents, getEventsState);
+}

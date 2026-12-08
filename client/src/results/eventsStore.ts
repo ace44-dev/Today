@@ -1,9 +1,10 @@
 /**
- * Tadbirlar va ulardagi rollar — namuna (mock) saqlash (`localStorage`).
+ * Tadbirlar va ulardagi rollar — serverdagi `/events` API'si.
  * Admin/menejer tadbir va rollarni yaratadi; o'qituvchi faol tadbirda bitta
  * rolni band qiladi. KPI tadbir YAKUNLANGANDA, qatnashgan o'qituvchilarga
- * beriladi. API ulanganda faqat shu fayl almashtiriladi.
+ * beriladi (hisob-kitob shu yerdagi `eventKpiEntries` da, serverdan kelgan ma'lumot asosida).
  */
+import { adminApi } from '../services/adminApi';
 import type { ActionResult, KpiEntry } from './resultsStore';
 import { createThread, getMessagesState, postMessage, setThreadStatus } from '../messages/messagesStore';
 
@@ -27,6 +28,7 @@ export type TeacherEvent = {
   place: string;
   status: EventStatus;
   roles: EventRole[];
+  imageUrl?: string | null;
   createdBy: string;
   createdAt: string;
   completedAt: string | null;
@@ -51,32 +53,11 @@ export const APPEAL_KINDS: { id: AppealKind; label: string }[] = [
   { id: 'attendance', label: 'Qatnashgan edim, lekin “kelmadi” deb belgilangan' },
   { id: 'other', label: 'Boshqa nomuvofiqlik (rol, KPI miqdori va h.k.)' },
 ];
-type State = { events: TeacherEvent[]; appeals: EventAppeal[] };
+type State = { events: TeacherEvent[]; appeals: EventAppeal[]; loaded: boolean };
 
-const STORAGE_KEY = 'today_events_mock_v1';
-
-function load(): State {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as State;
-      if (Array.isArray(parsed.events)) return { events: parsed.events, appeals: Array.isArray(parsed.appeals) ? parsed.appeals : [] };
-    }
-  } catch { /* buzilgan yozuv — bo'sh holatdan boshlaymiz */ }
-  return { events: [], appeals: [] };
-}
-
-let state: State = load();
+let state: State = { events: [], appeals: [], loaded: false };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (event) => {
-    if (event.key !== STORAGE_KEY) return;
-    state = load();
-    emit();
-  });
-}
 
 export const getEventsState = () => state;
 export const subscribeEvents = (listener: () => void) => {
@@ -84,19 +65,34 @@ export const subscribeEvents = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
-function persist(events: TeacherEvent[], appeals: EventAppeal[] = state.appeals): ActionResult {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ events, appeals }));
-  } catch {
-    return { ok: false, error: 'Brauzer xotirasi to‘ldi.' };
-  }
-  state = { events, appeals };
+const setState = (events: TeacherEvent[], appeals: EventAppeal[]) => {
+  state = { events, appeals, loaded: true };
   emit();
-  return { ok: true };
+};
+
+/** Tadbirlar va apellyatsiyalarni serverdan qayta oladi. */
+export async function refreshEvents(): Promise<void> {
+  try {
+    const data = await adminApi<{ events: TeacherEvent[]; appeals: EventAppeal[] }>('/events');
+    setState(data.events, data.appeals);
+  } catch {
+    /* tarmoq xatosi — oldingi ro'yxat qoladi */
+  }
 }
 
-const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const failure = (cause: unknown): ActionResult => ({ ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.' });
+
+/** Tadbir ustidagi amal: server yangilangan tadbirni qaytaradi va do'konda almashtiriladi. */
+async function eventAction(path: string, method: 'POST' | 'PATCH', body?: unknown): Promise<ActionResult> {
+  try {
+    const updated = await adminApi<TeacherEvent>(`/events${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const exists = state.events.some((event) => event.id === updated.id);
+    setState(exists ? state.events.map((event) => event.id === updated.id ? updated : event) : [updated, ...state.events], state.appeals);
+    return { ok: true };
+  } catch (cause) {
+    return failure(cause);
+  }
+}
 
 export type NewEventInput = {
   title: string;
@@ -104,149 +100,76 @@ export type NewEventInput = {
   date: string;
   time: string;
   place: string;
+  imageUrl?: string;
   roles: { name: string; kpi: number; slots: number }[];
-  createdBy: string;
 };
 
-export function createEvent(input: NewEventInput): ActionResult {
+export function createEvent(input: NewEventInput): Promise<ActionResult> {
   const title = input.title.trim();
-  if (title.length < 3) return { ok: false, error: 'Tadbir nomini kiriting.' };
-  if (!input.date) return { ok: false, error: 'Tadbir sanasini kiriting.' };
-  if (input.date < todayIso()) return { ok: false, error: 'Tadbir sanasi o‘tib ketgan bo‘lmasligi kerak.' };
+  if (title.length < 3) return Promise.resolve({ ok: false, error: 'Tadbir nomini kiriting.' });
+  if (!input.date) return Promise.resolve({ ok: false, error: 'Tadbir sanasini kiriting.' });
   const roles = input.roles.filter((role) => role.name.trim());
-  if (roles.length === 0) return { ok: false, error: 'Kamida bitta rol qo‘shing.' };
-  if (roles.some((role) => !(role.kpi > 0) || !(role.slots >= 1))) return { ok: false, error: 'Har bir rol uchun KPI va o‘rinlar soni 0 dan katta bo‘lishi kerak.' };
+  if (roles.length === 0) return Promise.resolve({ ok: false, error: 'Kamida bitta rol qo‘shing.' });
+  if (roles.some((role) => !(role.kpi > 0) || !(role.slots >= 1))) return Promise.resolve({ ok: false, error: 'Har bir rol uchun KPI va o‘rinlar soni 0 dan katta bo‘lishi kerak.' });
   const names = roles.map((role) => role.name.trim().toLowerCase());
-  if (new Set(names).size !== names.length) return { ok: false, error: 'Rol nomlari takrorlanmasligi kerak.' };
-
-  const event: TeacherEvent = {
-    id: newId('evt'),
-    title,
-    description: input.description.trim(),
-    date: input.date,
-    time: input.time,
-    place: input.place.trim(),
-    status: 'active',
-    roles: roles.map((role) => ({ id: newId('role'), name: role.name.trim(), kpi: Math.round(role.kpi), slots: Math.round(role.slots), assignments: [] })),
-    createdBy: input.createdBy,
-    createdAt: new Date().toISOString(),
-    completedAt: null,
-  };
-  return persist([event, ...state.events]);
+  if (new Set(names).size !== names.length) return Promise.resolve({ ok: false, error: 'Rol nomlari takrorlanmasligi kerak.' });
+  return eventAction('', 'POST', {
+    title, description: input.description.trim(), date: input.date, time: input.time, place: input.place.trim(),
+    ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+    roles: roles.map((role) => ({ name: role.name.trim(), kpi: Math.round(role.kpi), slots: Math.round(role.slots) })),
+  });
 }
-
-const update = (eventId: string, change: (event: TeacherEvent) => TeacherEvent | string) => {
-  const target = state.events.find((event) => event.id === eventId);
-  if (!target) return { ok: false, error: 'Tadbir topilmadi.' } as const;
-  const next = change(structuredClone(target));
-  if (typeof next === 'string') return { ok: false, error: next } as const;
-  return persist(state.events.map((event) => event.id === eventId ? next : event));
-};
 
 /** O'qituvchi tadbirda bitta rolni band qiladi (har tadbirda faqat bitta rol). */
-export function takeRole(eventId: string, roleId: string, teacherId: number, teacherName: string): ActionResult {
-  return update(eventId, (event) => {
-    if (event.status !== 'active') return 'Bu tadbir faol emas.';
-    if (event.date < todayIso()) return 'Tadbir sanasi o‘tib ketgan.';
-    if (event.roles.some((role) => role.assignments.some((item) => item.teacherId === teacherId))) return 'Siz bu tadbirda allaqachon rol band qilgansiz.';
-    const role = event.roles.find((item) => item.id === roleId);
-    if (!role) return 'Rol topilmadi.';
-    if (role.assignments.length >= role.slots) return 'Bu rolning o‘rinlari band.';
-    role.assignments.push({ teacherId, teacherName, takenAt: new Date().toISOString(), attended: true });
-    return event;
-  });
-}
+export const takeRole = (eventId: string, roleId: string) => eventAction(`/${eventId}/roles/${roleId}/take`, 'POST');
 
-export function releaseRole(eventId: string, teacherId: number): ActionResult {
-  return update(eventId, (event) => {
-    if (event.status !== 'active') return 'Faol bo‘lmagan tadbirda rolni bekor qilib bo‘lmaydi.';
-    for (const role of event.roles) role.assignments = role.assignments.filter((item) => item.teacherId !== teacherId);
-    return event;
-  });
-}
+export const releaseRole = (eventId: string) => eventAction(`/${eventId}/release`, 'POST');
 
 /** Admin: o'qituvchi tadbirga kelmagan bo'lsa, KPI berilmasligi uchun belgilaydi. */
-export function setAttendance(eventId: string, roleId: string, teacherId: number, attended: boolean): ActionResult {
-  return update(eventId, (event) => {
-    if (event.status !== 'active') return 'Yakunlangan tadbirni o‘zgartirib bo‘lmaydi.';
-    const item = event.roles.find((role) => role.id === roleId)?.assignments.find((entry) => entry.teacherId === teacherId);
-    if (!item) return 'Ishtirokchi topilmadi.';
-    item.attended = attended;
-    return event;
-  });
-}
+export const setAttendance = (eventId: string, roleId: string, teacherId: number, attended: boolean) =>
+  eventAction(`/${eventId}/attendance`, 'PATCH', { roleId: Number(roleId), teacherId, attended });
 
-export const completeEvent = (eventId: string): ActionResult => update(eventId, (event) => {
-  if (event.status !== 'active') return 'Tadbir allaqachon yakunlangan yoki bekor qilingan.';
-  event.status = 'completed';
-  event.completedAt = new Date().toISOString();
-  return event;
-});
+export const completeEvent = (eventId: string) => eventAction(`/${eventId}/complete`, 'POST');
 
-export const cancelEvent = (eventId: string): ActionResult => update(eventId, (event) => {
-  if (event.status !== 'active') return 'Faqat faol tadbirni bekor qilish mumkin.';
-  event.status = 'cancelled';
-  return event;
-});
+export const cancelEvent = (eventId: string) => eventAction(`/${eventId}/cancel`, 'POST');
 
 /** O'qituvchi o'zi rol band qilgan tadbir bo'yicha nomuvofiqlik haqida apellyatsiya yuboradi. */
-export function fileAppeal(eventId: string, teacherId: number, teacherName: string, kind: AppealKind, reason: string): ActionResult {
-  const event = state.events.find((item) => item.id === eventId);
-  if (!event) return { ok: false, error: 'Tadbir topilmadi.' };
-  if (event.status === 'cancelled') return { ok: false, error: 'Bekor qilingan tadbir bo‘yicha apellyatsiya berib bo‘lmaydi.' };
-  const role = event.roles.find((item) => item.assignments.some((entry) => entry.teacherId === teacherId));
-  const mine = role?.assignments.find((entry) => entry.teacherId === teacherId);
-  if (!role || !mine) return { ok: false, error: 'Siz bu tadbirda rol band qilmagansiz.' };
+export async function fileAppeal(eventId: string, teacherId: number, teacherName: string, kind: AppealKind, reason: string): Promise<ActionResult> {
   const text = reason.trim();
   if (text.length < 10) return { ok: false, error: 'Nomuvofiqlikni batafsilroq yozing (kamida 10 belgi).' };
-  if (kind === 'attendance' && mine.attended) return { ok: false, error: 'Siz “keldi” deb belgilangansiz — bu bo‘yicha apellyatsiya kerak emas.' };
-  if (state.appeals.some((item) => item.eventId === eventId && item.teacherId === teacherId && item.status === 'pending')) {
-    return { ok: false, error: 'Bu tadbir bo‘yicha apellyatsiyangiz ko‘rib chiqilmoqda.' };
-  }
-  const appeal: EventAppeal = {
-    id: newId('appeal'), eventId, roleId: role.id, teacherId, teacherName, kind, reason: text,
-    status: 'pending', response: '', createdAt: new Date().toISOString(), resolvedAt: null, resolvedBy: null,
-  };
-  const saved = persist(state.events, [appeal, ...state.appeals]);
-  if (saved.ok) {
-    // Apellyatsiya xabarlar bo'limida ham suhbat sifatida ochiladi.
+  try {
+    const appeal = await adminApi<EventAppeal>(`/events/${eventId}/appeals`, { method: 'POST', body: JSON.stringify({ kind, reason: text }) });
+    setState(state.events, [appeal, ...state.appeals]);
+    const event = state.events.find((item) => item.id === eventId);
+    // Apellyatsiya xabarlar bo'limida ham suhbat sifatida ochiladi (xabarlar hozircha namuna rejimida).
     createThread({
-      kind: 'appeal', subject: `Apellyatsiya: ${event.title}`, text: text, refId: appeal.id, teacherId, teacherName,
+      kind: 'appeal', subject: `Apellyatsiya: ${event?.title ?? 'tadbir'}`, text, refId: appeal.id, teacherId, teacherName,
       author: { side: 'teacher', name: teacherName, roleLabel: 'O‘qituvchi' },
     });
+    return { ok: true };
+  } catch (cause) {
+    return failure(cause);
   }
-  return saved;
 }
 
 /** Admin apellyatsiyani ko'rib chiqadi. Qabul qilinsa va sabab "kelmadi" bo'lsa, qatnashish tiklanadi (KPI beriladi). */
-export function resolveAppeal(appealId: string, decision: 'accepted' | 'rejected', response: string, by: string): ActionResult {
-  const appeal = state.appeals.find((item) => item.id === appealId);
-  if (!appeal) return { ok: false, error: 'Apellyatsiya topilmadi.' };
-  if (appeal.status !== 'pending') return { ok: false, error: 'Bu apellyatsiya allaqachon ko‘rib chiqilgan.' };
+export async function resolveAppeal(appealId: string, decision: 'accepted' | 'rejected', response: string): Promise<ActionResult> {
   const text = response.trim();
   if (decision === 'rejected' && text.length < 5) return { ok: false, error: 'Rad etish sababini yozing.' };
-  const at = new Date().toISOString();
-  let events = state.events;
-  if (decision === 'accepted' && appeal.kind === 'attendance') {
-    events = events.map((event) => event.id !== appeal.eventId ? event : {
-      ...event,
-      roles: event.roles.map((role) => ({
-        ...role,
-        assignments: role.assignments.map((item) => item.teacherId === appeal.teacherId ? { ...item, attended: true, restoredAt: at } : item),
-      })),
-    });
-  }
-  const appeals = state.appeals.map((item) => item.id === appealId ? { ...item, status: decision, response: text, resolvedAt: at, resolvedBy: by } : item);
-  const saved = persist(events, appeals);
-  if (saved.ok) {
+  try {
+    const appeal = await adminApi<EventAppeal>(`/events/appeals/${appealId}/resolve`, { method: 'POST', body: JSON.stringify({ decision, response: text }) });
+    setState(state.events, state.appeals.map((item) => item.id === appeal.id ? appeal : item));
+    await refreshEvents(); // qatnashish tiklangan bo'lishi mumkin
     const thread = getMessagesState().threads.find((item) => item.refId === appealId);
     if (thread) {
       const verdict = decision === 'accepted' ? 'Apellyatsiya qabul qilindi.' : 'Apellyatsiya rad etildi.';
-      postMessage(thread.id, { side: 'staff', name: by, roleLabel: 'Administratsiya' }, text ? `${verdict} ${text}` : verdict);
+      postMessage(thread.id, { side: 'staff', name: appeal.resolvedBy ?? 'Administratsiya', roleLabel: 'Administratsiya' }, text ? `${verdict} ${text}` : verdict);
       setThreadStatus(thread.id, 'closed');
     }
+    return { ok: true };
+  } catch (cause) {
+    return failure(cause);
   }
-  return saved;
 }
 
 /** Yakunlangan tadbirlarda qatnashgan o'qituvchining KPI yozuvlari. */

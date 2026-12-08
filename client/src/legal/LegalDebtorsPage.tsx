@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarClock, ChevronRight, Phone, Search, Users } from "lucide-react";
-import { getAdminUser } from "../services/auth";
 import { formatIsoDate } from "../services/dates";
 import { money, todayIso } from "../admin/ui";
 import { useLegal } from "./useLegal";
@@ -18,7 +17,6 @@ type Filter = Stage | "all" | "overdue";
 
 /** Qarzdorlar bilan ish: ochiq shikoyatlar bo'yicha undirish bosqichi, to'lov va'dalari, aloqa tarixi. */
 export default function LegalDebtorsPage() {
-  const me = getAdminUser()?.fullName ?? "Yurist";
   const { cases } = useLegal();
   const { byCase } = useCollection();
   const [params, setParams] = useSearchParams();
@@ -53,17 +51,17 @@ export default function LegalDebtorsPage() {
     { id: "overdue", label: "Va‘dasi o‘tgan", count: rows.filter((r) => r.overdue).length, bad: true },
   ];
 
-  const run = (res: { ok: true } | { ok: false; error: string }) => { setError(res.ok ? "" : res.error); return res.ok; };
+  const run = async (pending: Promise<{ ok: true } | { ok: false; error: string }>) => { const res = await pending; setError(res.ok ? "" : res.error); return res.ok; };
   const openCase = (id: string) => { setError(""); setParams({ case: id }, { replace: true }); };
   const closeCase = () => { setParams({}, { replace: true }); };
 
   function submitContact(event: FormEvent) {
     event.preventDefault();
-    if (active && run(addContact(active.id, me, channel, result))) setResult("");
+    if (active) void run(addContact(active.id, channel, result)).then((ok) => { if (ok) setResult(""); });
   }
   function submitPromise(event: FormEvent) {
     event.preventDefault();
-    if (active && run(addPromise(active.id, promiseDate, Number(promiseAmount)))) { setPromiseDate(""); setPromiseAmount(""); }
+    if (active) void run(addPromise(active.id, promiseDate, Number(promiseAmount))).then((ok) => { if (ok) { setPromiseDate(""); setPromiseAmount(""); } });
   }
 
   return (

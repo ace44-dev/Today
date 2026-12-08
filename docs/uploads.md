@@ -18,5 +18,5 @@ Yo'l (`url`) tegishli yozuvga saqlanadi; almashtirilsa yoki yozuv o'chsa, eski f
 | To'lov / xarajat cheki | `payments.receipt_url`, `expenses.receipt_url` | superadmin, menejer |
 | Dars materiali | `lesson_plans.material_url` | o'qituvchi (jurnalda) |
 | Uy vazifasi fayli | `homework_submissions.file_url` | o'quvchi |
-
-Hali qilinmagan (ma'lumot hozircha bazada emas): tadbirlar afishasi, yurist ish hujjatlari.
+| Tadbir afishasi | `events.image_url` | superadmin, menejer |
+| Yurist ish hujjatlari | `legal_attachments` | yurist, superadmin (menejer qo'sha oladi) |

@@ -1,4 +1,13 @@
-import { useSyncExternalStore } from 'react';
-import { getLegalState, subscribeLegal } from './legalStore';
+import { useEffect, useSyncExternalStore } from 'react';
+import { getLegalState, refreshLegal, subscribeLegal } from './legalStore';
 
-export const useLegal = () => useSyncExternalStore(subscribeLegal, getLegalState);
+/** Shikoyatlar ro'yxati: sahifa ochilganda va oynaga qaytilganda serverdan yangilanadi. */
+export function useLegal() {
+  useEffect(() => {
+    void refreshLegal();
+    const onFocus = () => void refreshLegal();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+  return useSyncExternalStore(subscribeLegal, getLegalState);
+}

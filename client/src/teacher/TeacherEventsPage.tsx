@@ -3,6 +3,7 @@ import { CalendarCheck, Check, Clock, MapPin, Scale, Users, X } from 'lucide-rea
 import { getAdminUser } from '../services/auth';
 import { APPEAL_KINDS, fileAppeal, releaseRole, takeRole, type AppealKind, type TeacherEvent } from '../results/eventsStore';
 import { useEvents } from '../results/useEvents';
+import { assetUrl } from '../services/siteApi';
 import TpModal from './TpModal';
 import './tp.css';
 
@@ -48,16 +49,18 @@ export default function TeacherEventsPage() {
   function take(eventId: string, roleId: string, roleName: string) {
     setError(''); setNotice('');
     if (!user) { setError('Qayta kiring.'); return; }
-    const result = takeRole(eventId, roleId, teacherId, user.fullName);
-    if (!result.ok) { setError(result.error); return; }
-    setNotice(`“${roleName}” roli band qilindi. KPI tadbir yakunlangach beriladi.`);
+    void takeRole(eventId, roleId).then((result) => {
+      if (!result.ok) { setError(result.error); return; }
+      setNotice(`“${roleName}” roli band qilindi. KPI tadbir yakunlangach beriladi.`);
+    });
   }
 
   function release(eventId: string) {
     setError(''); setNotice('');
-    const result = releaseRole(eventId, teacherId);
-    if (!result.ok) { setError(result.error); return; }
-    setNotice('Rol bekor qilindi.');
+    void releaseRole(eventId).then((result) => {
+      if (!result.ok) { setError(result.error); return; }
+      setNotice('Rol bekor qilindi.');
+    });
   }
 
   function openAppeal(event: TeacherEvent) {
@@ -70,10 +73,11 @@ export default function TeacherEventsPage() {
   function submitAppeal(submitEvent: FormEvent) {
     submitEvent.preventDefault();
     if (!appealFor || !user) return;
-    const result = fileAppeal(appealFor.id, teacherId, user.fullName, appealKind, appealReason);
-    if (!result.ok) { setAppealError(result.error); return; }
-    setAppealFor(null);
-    setNotice('Apellyatsiya yuborildi. Natijasi shu sahifada ko‘rinadi.');
+    void fileAppeal(appealFor.id, teacherId, user.fullName, appealKind, appealReason).then((result) => {
+      if (!result.ok) { setAppealError(result.error); return; }
+      setAppealFor(null);
+      setNotice('Apellyatsiya yuborildi. Natijasi shu sahifada ko‘rinadi.');
+    });
   }
 
   return <div className="tp-page tp-narrow">
@@ -91,6 +95,7 @@ export default function TeacherEventsPage() {
         {active.map((event) => {
           const taken = myRoleIn(event);
           return <article key={event.id} className={`tp-card tp-event ${taken ? 'is-mine' : ''}`}>
+            {event.imageUrl && <img src={assetUrl(event.imageUrl)} alt="" loading="lazy" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12, marginBottom: 12 }} />}
             <header className="tp-event-head">
               <DateBadge iso={event.date} />
               <div className="tp-event-title">

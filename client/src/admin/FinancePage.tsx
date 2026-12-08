@@ -20,7 +20,7 @@ import {
   type ReminderReport,
 } from "../services/academicApi";
 import { getGroups, getStudents, type Group, type Student } from "../services/api";
-import { getAdminUser, getUserRole } from "../services/auth";
+import { getUserRole } from "../services/auth";
 import { useLegal } from "../legal/useLegal";
 import { createCase, hasOpenCase } from "../legal/legalStore";
 import { formatIsoDate } from "../services/dates";
@@ -143,13 +143,12 @@ export default function FinancePage() {
     }
   }
 
-  function sendToLegal(item: DebtItem) {
-    const result = createCase({
+  async function sendToLegal(item: DebtItem) {
+    const result = await createCase({
       source: "finance", category: item.monthsBehind >= 2 ? "refusal" : "debt", priority: item.monthsBehind >= 3 ? "high" : "normal",
       title: `Kurs puli to‘lanmagan (${item.monthsBehind} oy)`,
       description: `Telefon: ${item.phone || "—"}${item.parentPhone ? `, ota-ona: ${item.parentPhone}` : ""}. Kutilgan ${money(item.expected)}, to‘langan ${money(item.paid)}.`,
       studentId: item.studentId, studentName: item.fullName, groupName: item.groups, amount: item.debt,
-      createdByName: getAdminUser()?.fullName ?? "Moliya",
     });
     setActionError(result.ok ? "" : result.error);
   }

@@ -1,19 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { getAdminUser } from '../services/auth';
 import { APPEAL_KINDS, cancelEvent, completeEvent, createEvent, resolveAppeal, setAttendance } from '../results/eventsStore';
 import { useEvents } from '../results/useEvents';
+import FileUpload from './FileUpload';
+import { assetUrl } from '../services/siteApi';
 import '../teacher/teacher-results.css';
 
 type RoleDraft = { name: string; kpi: number; slots: number };
 const emptyRole = (): RoleDraft => ({ name: '', kpi: 5, slots: 1 });
-const emptyForm = () => ({ title: '', description: '', date: '', time: '', place: '' });
+const emptyForm = () => ({ title: '', description: '', date: '', time: '', place: '', imageUrl: '' });
 const statusLabel = { active: 'Faol', completed: 'Yakunlangan', cancelled: 'Bekor qilingan' } as const;
 
 export default function EventsManagePage() {
   const { events, appeals } = useEvents();
   const [responses, setResponses] = useState<Record<string, string>>({});
-  const reviewer = getAdminUser()?.fullName ?? 'Administrator';
   const pending = appeals.filter((appeal) => appeal.status === 'pending');
   const resolved = appeals.filter((appeal) => appeal.status !== 'pending');
   const eventTitle = (id: string) => events.find((event) => event.id === id)?.title ?? 'Tadbir';
@@ -30,16 +30,19 @@ export default function EventsManagePage() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setFormError('');
-    const result = createEvent({ ...form, roles, createdBy: getAdminUser()?.fullName ?? 'Administrator' });
-    if (!result.ok) { setFormError(result.error); return; }
-    setNotice('Tadbir yaratildi. O‘qituvchilar uni “Tadbirlar” bo‘limida ko‘radi.');
-    setForm(emptyForm()); setRoles([emptyRole()]); setOpen(false);
+    void createEvent({ ...form, roles }).then((result) => {
+      if (!result.ok) { setFormError(result.error); return; }
+      setNotice('Tadbir yaratildi. O‘qituvchilar uni “Tadbirlar” bo‘limida ko‘radi.');
+      setForm(emptyForm()); setRoles([emptyRole()]); setOpen(false);
+    });
   }
 
-  function act(result: ReturnType<typeof completeEvent>, success: string) {
+  function act(pending: ReturnType<typeof completeEvent>, success: string) {
     setError(''); setNotice('');
-    if (!result.ok) { setError(result.error); return; }
-    setNotice(success);
+    void pending.then((result) => {
+      if (!result.ok) { setError(result.error); return; }
+      setNotice(success);
+    });
   }
 
   return <div className="results-page results-review">
@@ -63,8 +66,8 @@ export default function EventsManagePage() {
           </div>
           {appeal.status === 'pending' && <div className="flag-box">
             <input placeholder="Javob / sabab" value={responses[appeal.id] ?? ''} onChange={(e) => setResponses((current) => ({ ...current, [appeal.id]: e.target.value }))} />
-            <button type="button" className="results-primary" onClick={() => act(resolveAppeal(appeal.id, 'accepted', responses[appeal.id] ?? '', reviewer), appeal.kind === 'attendance' ? 'Apellyatsiya qabul qilindi, qatnashish tiklandi (KPI hisobga olinadi).' : 'Apellyatsiya qabul qilindi.')}>Qabul qilish</button>
-            <button type="button" onClick={() => act(resolveAppeal(appeal.id, 'rejected', responses[appeal.id] ?? '', reviewer), 'Apellyatsiya rad etildi.')}>Rad etish</button>
+            <button type="button" className="results-primary" onClick={() => act(resolveAppeal(appeal.id, 'accepted', responses[appeal.id] ?? ''), appeal.kind === 'attendance' ? 'Apellyatsiya qabul qilindi, qatnashish tiklandi (KPI hisobga olinadi).' : 'Apellyatsiya qabul qilindi.')}>Qabul qilish</button>
+            <button type="button" onClick={() => act(resolveAppeal(appeal.id, 'rejected', responses[appeal.id] ?? ''), 'Apellyatsiya rad etildi.')}>Rad etish</button>
           </div>}
         </li>)}
       </ul>}
@@ -74,6 +77,7 @@ export default function EventsManagePage() {
       {events.length === 0 ? <p className="results-empty">Hali tadbir yaratilmagan.</p> : <ul>
         {events.map((event) => <li key={event.id} className={event.status === 'cancelled' ? 'is-flagged' : ''}>
           <div className="event-admin-main">
+            {event.imageUrl && <img src={assetUrl(event.imageUrl)} alt="" loading="lazy" style={{ width: 64, height: 86, objectFit: 'cover', borderRadius: 8 }} />}
             <strong>{event.title} <small>({statusLabel[event.status]})</small></strong>
             <span>{event.date}{event.time ? ` · ${event.time}` : ''}{event.place ? ` · ${event.place}` : ''}</span>
             {event.roles.map((role) => <div key={role.id} className="event-admin-role">
@@ -103,6 +107,7 @@ export default function EventsManagePage() {
           <label>Sana<input type="date" min={new Date().toISOString().slice(0, 10)} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required /></label>
           <label>Vaqt<input type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /></label>
           <label>Joy<input value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} /></label>
+          <FileUpload kind="image" label="Afisha (ixtiyoriy)" value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} aspect="aspect-[3/4]" />
         </div>
         <label>Tavsif<textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
         <h2 style={{ marginTop: 12 }}>Rollar</h2>
