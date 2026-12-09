@@ -73,7 +73,7 @@ export default function TeacherEventsPage() {
   function submitAppeal(submitEvent: FormEvent) {
     submitEvent.preventDefault();
     if (!appealFor || !user) return;
-    void fileAppeal(appealFor.id, teacherId, user.fullName, appealKind, appealReason).then((result) => {
+    void fileAppeal(appealFor.id, appealKind, appealReason).then((result) => {
       if (!result.ok) { setAppealError(result.error); return; }
       setAppealFor(null);
       setNotice('Apellyatsiya yuborildi. Natijasi shu sahifada ko‘rinadi.');

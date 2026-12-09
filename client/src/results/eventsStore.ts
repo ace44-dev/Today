@@ -6,7 +6,7 @@
  */
 import { adminApi } from '../services/adminApi';
 import type { ActionResult, KpiEntry } from './resultsStore';
-import { createThread, getMessagesState, postMessage, setThreadStatus } from '../messages/messagesStore';
+import { refreshMessages } from '../messages/messagesStore';
 
 export type EventAssignment = {
   teacherId: number;
@@ -134,18 +134,13 @@ export const completeEvent = (eventId: string) => eventAction(`/${eventId}/compl
 export const cancelEvent = (eventId: string) => eventAction(`/${eventId}/cancel`, 'POST');
 
 /** O'qituvchi o'zi rol band qilgan tadbir bo'yicha nomuvofiqlik haqida apellyatsiya yuboradi. */
-export async function fileAppeal(eventId: string, teacherId: number, teacherName: string, kind: AppealKind, reason: string): Promise<ActionResult> {
+export async function fileAppeal(eventId: string, kind: AppealKind, reason: string): Promise<ActionResult> {
   const text = reason.trim();
   if (text.length < 10) return { ok: false, error: 'Nomuvofiqlikni batafsilroq yozing (kamida 10 belgi).' };
   try {
     const appeal = await adminApi<EventAppeal>(`/events/${eventId}/appeals`, { method: 'POST', body: JSON.stringify({ kind, reason: text }) });
     setState(state.events, [appeal, ...state.appeals]);
-    const event = state.events.find((item) => item.id === eventId);
-    // Apellyatsiya xabarlar bo'limida ham suhbat sifatida ochiladi (xabarlar hozircha namuna rejimida).
-    createThread({
-      kind: 'appeal', subject: `Apellyatsiya: ${event?.title ?? 'tadbir'}`, text, refId: appeal.id, teacherId, teacherName,
-      author: { side: 'teacher', name: teacherName, roleLabel: 'O‘qituvchi' },
-    });
+    void refreshMessages(); // server apellyatsiya suhbatini ochdi
     return { ok: true };
   } catch (cause) {
     return failure(cause);
@@ -160,12 +155,7 @@ export async function resolveAppeal(appealId: string, decision: 'accepted' | 're
     const appeal = await adminApi<EventAppeal>(`/events/appeals/${appealId}/resolve`, { method: 'POST', body: JSON.stringify({ decision, response: text }) });
     setState(state.events, state.appeals.map((item) => item.id === appeal.id ? appeal : item));
     await refreshEvents(); // qatnashish tiklangan bo'lishi mumkin
-    const thread = getMessagesState().threads.find((item) => item.refId === appealId);
-    if (thread) {
-      const verdict = decision === 'accepted' ? 'Apellyatsiya qabul qilindi.' : 'Apellyatsiya rad etildi.';
-      postMessage(thread.id, { side: 'staff', name: appeal.resolvedBy ?? 'Administratsiya', roleLabel: 'Administratsiya' }, text ? `${verdict} ${text}` : verdict);
-      setThreadStatus(thread.id, 'closed');
-    }
+    void refreshMessages(); // server suhbatga qarorni yozdi va yopdi
     return { ok: true };
   } catch (cause) {
     return failure(cause);

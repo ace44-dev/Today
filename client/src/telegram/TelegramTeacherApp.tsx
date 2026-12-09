@@ -5,11 +5,9 @@ import { markSignedOut } from './telegramApi';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import KpiPanel from '../results/KpiPanel';
-import { seedDemoData } from '../results/demoSeed';
 import { currentMonthKey, kpiLedger, monthKey } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
 import { eventKpiEntries } from '../results/eventsStore';
-import { isTeacherDemo } from '../services/teacherDemo';
 import { unreadCount } from '../messages/messagesStore';
 import { useMessages } from '../messages/useMessages';
 import { getEventsState, refreshEvents, subscribeEvents } from '../results/eventsStore';
@@ -383,7 +381,6 @@ export default function TelegramTeacherApp() {
       </ul>
       {notice && <Notice tone="success">{notice}</Notice>}
       <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => setConfirmOut(true)}><LogOut size={18} /> Hisobdan chiqish</button></li></ul>
-      {user && isTeacherDemo() && <button className="m-link tg-demo" type="button" onClick={() => { seedDemoData(user.id, user.fullName); setNotice('Namunaviy ma’lumot qo‘shildi (mock).'); }}>Namunaviy ma’lumot qo‘shish</button>}
     </div>}
 
     {view !== 'journal' && <TabBar tabs={tabs} active={activeTab} onChange={(id) => goTab(id as TabView)} />}

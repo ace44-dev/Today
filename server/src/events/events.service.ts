@@ -156,6 +156,15 @@ export class EventsService {
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [id, mine.role_id, teacher.sub, mine.teacher_name, dto.kind, reason],
     );
+    // Apellyatsiya xabarlar bo'limida ham suhbat sifatida ochiladi (admin/menejer javob yozadi).
+    const [thread] = await this.dataSource.query(
+      `INSERT INTO message_threads (kind, subject, teacher_id, teacher_name, ref_id) VALUES ('appeal', $1, $2, $3, $4) RETURNING id`,
+      [`Apellyatsiya: ${event.title}`.slice(0, 200), teacher.sub, mine.teacher_name, String(created.id)],
+    );
+    await this.dataSource.query(
+      `INSERT INTO message_posts (thread_id, side, author_name, author_role_label, text) VALUES ($1, 'teacher', $2, 'O‘qituvchi', $3)`,
+      [thread.id, mine.teacher_name, reason],
+    );
     const [appeal] = await this.dataSource.query(`${APPEAL_SELECT} WHERE id = $1`, [created.id]);
     return appeal;
   }
@@ -177,6 +186,16 @@ export class EventsService {
           `UPDATE event_assignments SET attended = true, restored_at = now() WHERE event_id = $1 AND teacher_id = $2`,
           [appeal.event_id, appeal.teacher_id],
         );
+      }
+      // Suhbatda qaror ko'rsatiladi va suhbat yopiladi.
+      const [thread] = await manager.query(`SELECT id FROM message_threads WHERE kind = 'appeal' AND ref_id = $1`, [String(appealId)]);
+      if (thread) {
+        const verdict = dto.decision === 'accepted' ? 'Apellyatsiya qabul qilindi.' : 'Apellyatsiya rad etildi.';
+        await manager.query(
+          `INSERT INTO message_posts (thread_id, side, author_name, author_role_label, text) VALUES ($1, 'staff', $2, 'Administratsiya', $3)`,
+          [thread.id, by, response ? `${verdict} ${response}` : verdict],
+        );
+        await manager.query(`UPDATE message_threads SET status = 'closed', updated_at = now(), staff_seen_at = now() WHERE id = $1`, [thread.id]);
       }
     });
     const [updated] = await this.dataSource.query(`${APPEAL_SELECT} WHERE id = $1`, [appealId]);

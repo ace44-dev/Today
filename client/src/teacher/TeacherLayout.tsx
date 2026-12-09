@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, LogOut, PanelLeftClose, PanelLeftOpen, Upload, Users } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
 import { teacherRoute } from './teacherRoutes';
-import { isTeacherDemo } from '../services/teacherDemo';
-import { seedDemoData } from '../results/demoSeed';
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 // Eski sahifalar hali shu uslublarga tayanadi; sahifalar yangilangach olib tashlanadi.
@@ -43,14 +41,6 @@ export default function TeacherLayout() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const initials = user?.fullName.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || 'U';
   const sectionPath = location.pathname.includes('/groups/') ? '/teacher/journal' : null;
-
-  useEffect(() => {
-    // Dev demo: tadbir, natija va murojaatlar (localStorage) bir marta namuna bilan to'ldiriladi.
-    if (user && isTeacherDemo() && !localStorage.getItem('teacher_demo_seeded')) {
-      localStorage.setItem('teacher_demo_seeded', '1');
-      seedDemoData(user.id, user.fullName);
-    }
-  }, [user]);
 
   function toggleCollapsed() {
     setCollapsed((value) => {

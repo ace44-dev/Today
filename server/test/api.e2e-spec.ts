@@ -1003,6 +1003,61 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     await db.query(`UPDATE users SET branch_name = NULL WHERE email = $1`, [emailOf('branch')]);
   });
 
+  it('keeps teacher ↔ staff conversations on the server (visibility per role, unread, appeals)', async () => {
+    const threadsOf = async (role: string) => (await call('GET', '/messages', role)).data.threads as { id: string; kind: string; status: string; refId: string | null; messages: { side: string; text: string }[]; teacherSeenAt: string; staffSeenAt: string }[];
+    expect((await call('GET', '/messages', 'examiner')).status).toBe(403);
+    expect((await call('POST', '/messages/threads', 'manager', { kind: 'general', subject: 'E2E mavzu', text: 'Salom, savol bor' })).status, 'only teachers open threads').toBe(403);
+    expect((await call('POST', '/messages/threads', 'teacher1', { kind: 'appeal', subject: 'E2E mavzu', text: 'Salom, savol bor' })).status, 'appeals are system-made').toBe(400);
+    expect((await call('POST', '/messages/threads', 'teacher1', { kind: 'general', subject: 'E2E', text: 'x' })).status).toBe(400);
+
+    const general = await call('POST', '/messages/threads', 'teacher1', { kind: 'general', subject: 'E2E umumiy savol', text: 'Jadvalni o‘zgartirsam bo‘ladimi?' });
+    const legal = await call('POST', '/messages/threads', 'teacher1', { kind: 'legal', subject: 'E2E yuridik savol', text: 'Shartnoma nusxasi kerak edi.' });
+    expect(general.status).toBe(201);
+    expect(general.data).toMatchObject({ kind: 'general', status: 'open', messages: [{ side: 'teacher' }] });
+
+    // Ko'rinish: o'qituvchi faqat o'zinikini, menejer umumiy+apellyatsiya, yurist yuridik, admin hammasini
+    const ids = async (role: string) => (await threadsOf(role)).map((t) => t.id);
+    expect(await ids('teacher1')).toEqual(expect.arrayContaining([general.data.id, legal.data.id]));
+    expect(await ids('teacher2')).not.toContain(general.data.id);
+    expect(await ids('manager')).toContain(general.data.id);
+    expect(await ids('manager')).not.toContain(legal.data.id);
+    expect(await ids('yurist')).toContain(legal.data.id);
+    expect(await ids('yurist')).not.toContain(general.data.id);
+    expect(await ids('superadmin')).toEqual(expect.arrayContaining([general.data.id, legal.data.id]));
+    expect((await call('POST', `/messages/threads/${legal.data.id}/posts`, 'manager', { text: 'Men yozmoqchiman' })).status, 'manager cannot see legal').toBe(404);
+    expect((await call('POST', `/messages/threads/${general.data.id}/posts`, 'teacher2', { text: 'Boshqaning suhbati' })).status).toBe(404);
+
+    // Javob, o'qilmaganlik va yopish
+    const unreadForTeacher = async () => { const t = (await threadsOf('teacher1')).find((x) => x.id === general.data.id)!; return t.messages.filter((m) => m.side === 'staff' && (m as unknown as { at: string }).at > t.teacherSeenAt).length; };
+    expect(await unreadForTeacher()).toBe(0);
+    expect((await call('POST', `/messages/threads/${general.data.id}/posts`, 'manager', { text: 'Ruxsat berildi.' })).data.messages).toHaveLength(2);
+    expect(await unreadForTeacher()).toBe(1);
+    expect((await call('POST', `/messages/threads/${general.data.id}/seen`, 'teacher1')).status).toBe(200);
+    expect(await unreadForTeacher()).toBe(0);
+    expect((await call('POST', `/messages/threads/${general.data.id}/status`, 'teacher1', { status: 'closed' })).status, 'teachers cannot close').toBe(403);
+    expect((await call('POST', `/messages/threads/${general.data.id}/status`, 'manager', { status: 'closed' })).data.status).toBe('closed');
+    expect((await call('POST', `/messages/threads/${general.data.id}/posts`, 'teacher1', { text: 'Rahmat!' })).data.status, 'reply reopens').toBe('open');
+    expect((await call('POST', `/messages/threads/${general.data.id}/posts`, 'teacher1', { text: '' })).status).toBe(400);
+
+    // Apellyatsiya: berilganda suhbat ochiladi, ko'rib chiqilganda yopiladi
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const event = await call('POST', '/events', 'manager', { title: 'E2E apellyatsiya tadbiri', date: day, roles: [{ name: 'Mezbon', kpi: 5, slots: 2 }] });
+    const role = event.data.roles[0];
+    await call('POST', `/events/${event.data.id}/roles/${role.id}/take`, 'teacher1');
+    const teacherId = (await call('GET', '/events', 'teacher1')).data.events.find((e: { id: string }) => e.id === event.data.id).roles[0].assignments[0].teacherId;
+    await call('PATCH', `/events/${event.data.id}/attendance`, 'manager', { roleId: Number(role.id), teacherId, attended: false });
+    const appeal = await call('POST', `/events/${event.data.id}/appeals`, 'teacher1', { kind: 'attendance', reason: 'Men qatnashganman, xato belgilangan' });
+    expect(appeal.status).toBe(201);
+    const appealThread = (await threadsOf('manager')).find((t) => t.refId === String(appeal.data.id) && t.kind === 'appeal');
+    expect(appealThread, 'appeal opens a thread').toBeTruthy();
+    expect(appealThread!.messages[0]).toMatchObject({ side: 'teacher', text: 'Men qatnashganman, xato belgilangan' });
+    expect((await threadsOf('yurist')).some((t) => t.id === appealThread!.id), 'yurist does not see appeals').toBe(false);
+    await call('POST', `/events/appeals/${appeal.data.id}/resolve`, 'manager', { decision: 'accepted', response: 'Tiklandi' });
+    const closed = (await threadsOf('teacher1')).find((t) => t.id === appealThread!.id)!;
+    expect(closed.status).toBe('closed');
+    expect(closed.messages[1]).toMatchObject({ side: 'staff', text: 'Apellyatsiya qabul qilindi. Tiklandi' });
+  });
+
   it('validates input', async () => {
     expect((await call('POST', '/book-orders', 'manager', { items: [] })).status).toBe(400);
     expect((await call('POST', '/books', 'manager', { title: 'E2E x', unknownField: 1 })).status).toBe(400);

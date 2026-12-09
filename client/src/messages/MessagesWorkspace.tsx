@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Check, CheckCheck, Plus, Search, Send, X } from 'lucide-react';
-import { createThread, DEMO_TEACHERS, kindLabel, markSeen, postMessage, seedDemoThreads, setThreadStatus, THREAD_KINDS, unreadCount, type Thread, type ThreadKind, type ThreadSide } from './messagesStore';
+import { createThread, kindLabel, markSeen, postMessage, setThreadStatus, THREAD_KINDS, unreadCount, type Thread, type ThreadKind, type ThreadSide } from './messagesStore';
 import { useMessages } from './useMessages';
 import './messages.css';
 import { ModalEffects } from '../admin/ui';
 
 type Props = {
   side: ThreadSide;
-  viewerName: string;
-  viewerRoleLabel: string;
+  /** Ko'rsatish uchun (yozuvchi nomini server o'zi belgilaydi). */
+  viewerName?: string;
+  viewerRoleLabel?: string;
   /** Ko'rinadigan suhbat turlari. */
   visibleKinds: ThreadKind[];
   /** O'qituvchi yangi murojaat ochishi mumkin bo'lgan turlar (xodim uchun bo'sh). */
@@ -19,7 +20,7 @@ type Props = {
   canClose?: boolean;
 };
 
-export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, visibleKinds, creatableKinds = [], teacherId, canClose = false }: Props) {
+export default function MessagesWorkspace({ side, visibleKinds, creatableKinds = [], teacherId, canClose = false }: Props) {
   const { threads } = useMessages();
   const [filter, setFilter] = useState<ThreadKind | 'all'>('all');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -31,9 +32,6 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
   const [search, setSearch] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
-  // Demo (mock) suhbatlar — chat haqiqiydek ko'rinishi uchun, bir marta yaratiladi.
-  useEffect(() => { seedDemoThreads(side === 'teacher' ? [{ id: teacherId ?? 0, name: viewerName }] : DEMO_TEACHERS); }, [side, teacherId, viewerName]);
-
   const mine = useMemo(
     () => threads.filter((thread) => visibleKinds.includes(thread.kind) && (teacherId === undefined || thread.teacherId === teacherId))
       .filter((thread) => filter === 'all' || thread.kind === filter)
@@ -43,27 +41,25 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
   );
   const active = mine.find((thread) => thread.id === activeId) ?? null;
 
-  useEffect(() => { if (active) markSeen(active.id, side); }, [active, active?.messages.length, side]);
+  useEffect(() => { if (active) void markSeen(active.id, side); }, [active, active?.messages.length, side]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [active?.id, active?.messages.length]);
-
-  const author = { side, name: viewerName, roleLabel: viewerRoleLabel };
 
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); }
   }
 
-  function send(event?: FormEvent) {
+  async function send(event?: FormEvent) {
     event?.preventDefault();
     if (!active) return;
-    const result = postMessage(active.id, author, text);
+    const result = await postMessage(active.id, text);
     if (!result.ok) { setError(result.error); return; }
     setText(''); setError('');
   }
 
-  function create(event: FormEvent) {
+  async function create(event: FormEvent) {
     event.preventDefault();
-    const result = createThread({ kind: draft.kind, subject: draft.subject, text: draft.text, teacherId: teacherId ?? 0, teacherName: viewerName, author });
+    const result = await createThread({ kind: draft.kind, subject: draft.subject, text: draft.text });
     if (!result.ok) { setCreateError(result.error); return; }
     setCreating(false); setDraft({ kind: creatableKinds[0] ?? 'general', subject: '', text: '' }); setCreateError('');
     if (result.threadId) setActiveId(result.threadId);
@@ -109,7 +105,7 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
           <button type="button" className="msg-back" aria-label="Orqaga" onClick={() => setActiveId(null)}>←</button>
           <Avatar name={peerName(active)} kind={active.kind} />
           <div className="msg-thread-title"><h2>{peerName(active)}</h2><small>{active.subject} · {kindLabel(active.kind)}{active.status === 'closed' ? ' · yopilgan' : ''}</small></div>
-          {canClose && <button type="button" className="results-secondary" onClick={() => setThreadStatus(active.id, active.status === 'open' ? 'closed' : 'open')}>{active.status === 'open' ? 'Yopish' : 'Qayta ochish'}</button>}
+          {canClose && <button type="button" className="results-secondary" onClick={() => void setThreadStatus(active.id, active.status === 'open' ? 'closed' : 'open')}>{active.status === 'open' ? 'Yopish' : 'Qayta ochish'}</button>}
         </header>
         <div className="msg-bubbles">
           {active.messages.map((message, index) => {
@@ -122,7 +118,7 @@ export default function MessagesWorkspace({ side, viewerName, viewerRoleLabel, v
               <div className={`msg-bubble ${own ? 'own' : ''}`}>
                 {!own && (!prev || prev.side !== message.side || newDay) && <small className="msg-author">{message.authorName} · {message.authorRoleLabel}</small>}
                 <p>{message.text}</p>
-                <span className="msg-meta">{clock(message.at)}{own && (peerSeen >= message.at ? <CheckCheck size={14} className="seen" aria-label="O‘qilgan" /> : <Check size={14} aria-label="Yuborilgan" />)}</span>
+                <span className="msg-meta">{clock(message.at)}{own && (new Date(peerSeen).getTime() >= new Date(message.at).getTime() ? <CheckCheck size={14} className="seen" aria-label="O‘qilgan" /> : <Check size={14} aria-label="Yuborilgan" />)}</span>
               </div>
             </div>;
           })}
