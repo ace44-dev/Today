@@ -98,7 +98,7 @@ export default function GroupsPage() {
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidirish" />
         <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECTS.map((value) => ({ value, label: value }))} />
-        <FilterSelect label="Daraja" value={level} onChange={setLevel} options={[1, 2, 3].map((value) => ({ value: String(value), label: `${value}-daraja` }))} />
+        <FilterSelect label="Daraja" value={level} onChange={setLevel} options={[1, 2, 3, 4].map((value) => ({ value: String(value), label: `${value}-daraja` }))} />
         <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Yopilgan" }]} />
       </div>
 

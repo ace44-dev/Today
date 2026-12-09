@@ -62,6 +62,7 @@ import PublisherProtectedRoute from './publisher/PublisherProtectedRoute';
 import PublisherShell from './publisher/components/PublisherShell';
 import PublisherDashboard from './publisher/DashboardPage';
 import PublisherOrders from './publisher/OrdersPage';
+import PublisherPrintOrders from './publisher/PrintOrdersPage';
 import PublisherBooks from './publisher/BooksPage';
 import PublisherAccounts from './publisher/AccountsPage';
 import PublisherReports from './publisher/ReportsPage';
@@ -276,6 +277,7 @@ export default function App() {
               <Route path="/" element={<PublisherShell />}>
                 <Route index element={<PublisherDashboard />} />
                 <Route path="orders" element={<PublisherOrders />} />
+                <Route path="print-orders" element={<PublisherPrintOrders />} />
                 <Route path="books" element={<PublisherBooks />} />
                 <Route path="accounts" element={<PublisherAccounts />} />
                 <Route path="reports" element={<PublisherReports />} />
@@ -398,6 +400,7 @@ export default function App() {
               <Route path="/publisher" element={<PublisherShell />}>
                 <Route index element={<PublisherDashboard />} />
                 <Route path="orders" element={<PublisherOrders />} />
+                <Route path="print-orders" element={<PublisherPrintOrders />} />
                 <Route path="books" element={<PublisherBooks />} />
                 <Route path="accounts" element={<PublisherAccounts />} />
                 <Route path="reports" element={<PublisherReports />} />

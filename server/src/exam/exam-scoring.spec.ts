@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeExamAnswers, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
+import { analyzeExamAnswers, cefrToGroupLevel, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
 
 // 40 savol: 4 daraja × 10 ta. To'g'ri javob har doim 0-variant.
 const questions: ExamQuestion[] = Array.from({ length: 40 }, (_, id) => ({
@@ -88,5 +88,19 @@ describe('analyzeExamAnswers', () => {
     const result = analyzeExamAnswers(questions, correctAnswers.map(wrong));
     expect(result.topics).toEqual([]);
     expect(result.wrong).toHaveLength(8);
+  });
+});
+
+describe('cefrToGroupLevel', () => {
+  it('maps CEFR levels onto the 1–4 group scale', () => {
+    expect(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((level) => cefrToGroupLevel(level, true))).toEqual([1, 1, 2, 3, 4, 4]);
+  });
+
+  it('drops one level when the claim is not confirmed, never below 1', () => {
+    expect(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((level) => cefrToGroupLevel(level, false))).toEqual([1, 1, 1, 2, 3, 3]);
+  });
+
+  it('treats an unknown level as the lowest', () => {
+    expect(cefrToGroupLevel('??', true)).toBe(1);
   });
 });

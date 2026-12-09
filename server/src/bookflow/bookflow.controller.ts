@@ -20,6 +20,12 @@ export class BookflowController {
     return this.bookflow.state(request.user!);
   }
 
+  @Get('print-orders')
+  @Roles('superadmin', 'warehouse', 'publisher')
+  printOrders() {
+    return this.bookflow.printOrdersForPublisher();
+  }
+
   @Post('requests')
   @Roles('superadmin', 'branch')
   createRequest(@Body() dto: CreateRequestDto, @Req() request: AuthenticatedRequest) {

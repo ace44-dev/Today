@@ -14,6 +14,18 @@ export type ExamScore = {
 };
 
 export const EXAM_LEVEL_COUNT = 4;
+
+export const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+
+/**
+ * CEFR daraja → guruh darajasi (1–4, daraja testi bilan bir xil shkala):
+ * A1–A2 → 1, B1 → 2, B2 → 3, C1–C2 → 4. Tasdiqlanmasa (ikkala skill 60% dan past) bir daraja past, kamida 1.
+ */
+export function cefrToGroupLevel(claimed: string, confirmed: boolean): number {
+  const index = Math.max(0, CEFR_ORDER.indexOf(claimed as (typeof CEFR_ORDER)[number]));
+  const claimedLevel = [1, 1, 2, 3, 4, 4][index];
+  return confirmed ? claimedLevel : Math.max(1, claimedLevel - 1);
+}
 export const EXAM_QUESTIONS_PER_LEVEL = 10;
 
 /**

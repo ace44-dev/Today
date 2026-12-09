@@ -9,7 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
-import { analyzeExamAnswers, scoreExamAnswers } from '../exam/exam-scoring.js';
+import { analyzeExamAnswers, cefrToGroupLevel, scoreExamAnswers } from '../exam/exam-scoring.js';
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
@@ -51,7 +51,6 @@ export const STUDENT_STATUSES: StudentStatus[] = [
   'grouped',
 ];
 
-const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const CEFR_SUBJECT_NAMES = ['Ingliz tili', 'IELTS'];
 
 @Injectable()
@@ -295,10 +294,8 @@ export class StudentsService {
     if (!subject) throw new BadRequestException('CEFR testi uchun fan aniqlanmadi.');
 
     // Natija oddiy test natijasi kabi hisobga olinadi: o'quvchi navbatdan chiqadi va guruhga biriktirilishi mumkin.
-    // Daraja: A1–A2 → 1, B1–B2 → 2, C1–C2 → 3; tasdiqlanmasa bir daraja past (kamida 1).
-    const claimedIndex = Math.max(0, CEFR_ORDER.indexOf(intake.claimedCefr));
-    const claimedLevel = Math.floor(claimedIndex / 2) + 1;
-    const reachedLevel = outcome.confirmed ? claimedLevel : Math.max(1, claimedLevel - 1);
+    // Daraja: cefrToGroupLevel (A1–A2 → 1, B1 → 2, B2 → 3, C1–C2 → 4; tasdiqlanmasa bir daraja past).
+    const reachedLevel = cefrToGroupLevel(intake.claimedCefr, outcome.confirmed);
     const testResults = [
       ...(intake.testResults ?? []).filter((item) => item.subject !== subject),
       {

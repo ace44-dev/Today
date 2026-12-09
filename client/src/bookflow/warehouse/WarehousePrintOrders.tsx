@@ -86,7 +86,7 @@ export default function WarehousePrintOrders() {
 						<td className="bf-nowrap">{fmtDate(order.createdAt)}</td>
 						<td className="bf-col-act"><div className="bf-row-actions">
 							{isReady(order) && <button type="button" className="bf-btn is-dark is-quiet" onClick={() => report(actions.receivePrintOrder(order.id), `${order.number} omborga qabul qilindi.`)}><PackageCheck size={12} /> Omborga qabul</button>}
-							{order.status !== 'delivered' && <RowMenu items={[{ label: 'Namuna: keyingi bosqich', icon: FastForward, onClick: () => report(actions.advancePrintOrder(order.id), 'Bosqich oldinga siljitildi (namuna).') }]} />}
+							{order.status !== 'delivered' && <RowMenu items={[{ label: 'Bosqichni siljitish', icon: FastForward, onClick: () => report(actions.advancePrintOrder(order.id), 'Bosqich oldinga siljitildi.') }]} />}
 						</div></td>
 					</tr>
 				})}</tbody>

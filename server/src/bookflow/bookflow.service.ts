@@ -140,6 +140,18 @@ export class BookflowService {
     };
   }
 
+  /** Nashriyot portali uchun: ombor mudirining tipografiya buyurtmalari (kitob nomlari bilan). */
+  async printOrdersForPublisher() {
+    return this.dataSource.query(
+      `SELECT o.id::text AS id, ${num('TP', 'o')} AS number, o.created_at AS "createdAt", o.status, o.note, o.received_at AS "receivedAt",
+              COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'title', b.title, 'quantity', l.quantity) ORDER BY b.title)
+                        FROM bf_print_order_lines l JOIN books b ON b.id = l.book_id WHERE l.print_order_id = o.id), '[]'::json) AS lines,
+              COALESCE((SELECT json_agg(r.branch_name ORDER BY r.branch_name) FROM bf_print_order_requests pr
+                        JOIN bf_requests r ON r.id = pr.request_id WHERE pr.print_order_id = o.id), '[]'::json) AS "forBranches"
+       FROM bf_print_orders o ORDER BY o.created_at DESC, o.id DESC`,
+    );
+  }
+
   // ---- Filial ----
 
   async createRequest(dto: CreateRequestDto, actor: Actor) {

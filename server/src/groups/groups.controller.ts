@@ -43,7 +43,7 @@ export class GroupsController {
     return this.groupsService.list({
       q,
       subject,
-      level: parsedLevel >= 1 && parsedLevel <= 3 ? parsedLevel : undefined,
+      level: parsedLevel >= 1 && parsedLevel <= 4 ? parsedLevel : undefined,
       active: active === 'true' ? true : active === 'false' ? false : undefined,
       paging: parsePage(page, pageSize),
     });

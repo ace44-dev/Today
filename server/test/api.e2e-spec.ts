@@ -986,6 +986,10 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const po = await call('POST', '/bookflow/print-orders', 'warehouse', { lines: [{ bookId: bid, quantity: 10 }], requestIds: [Number(requestId)], note: 'E2E bosma' });
     expect(po.status).toBe(201);
     expect((await call('POST', `/bookflow/print-orders/${po.data.id}/receive`, 'warehouse')).status, 'not delivered yet').toBe(409);
+    expect((await call('GET', '/bookflow/print-orders', 'branch')).status, 'branch cannot see print orders').toBe(403);
+    const forPublisher = await call('GET', '/bookflow/print-orders', 'publisher');
+    expect(forPublisher.status).toBe(200);
+    expect(forPublisher.data.find((o: { id: string }) => o.id === po.data.id)).toMatchObject({ status: 'new', lines: [{ title: 'E2E oqim kitobi', quantity: 10 }], forBranches: ['E2E Filial'] });
     for (let i = 0; i < 4; i++) expect((await call('POST', `/bookflow/print-orders/${po.data.id}/advance`, 'publisher')).status).toBe(200);
     expect((await call('POST', `/bookflow/print-orders/${po.data.id}/advance`, 'publisher')).status, 'already delivered').toBe(409);
     expect((await call('POST', `/bookflow/print-orders/${po.data.id}/receive`, 'warehouse')).status).toBe(200);

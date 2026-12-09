@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { BookOpen, ChartNoAxesCombined, ClipboardCheck, ClipboardList, FileBarChart, Printer, ReceiptText } from 'lucide-react'
+import { BookOpen, ChartNoAxesCombined, ClipboardCheck, ClipboardList, FileBarChart, PackageOpen, Printer, ReceiptText } from 'lucide-react'
 import { Outlet, useNavigate } from 'react-router-dom'
 
 import { useSpineCollapsed } from '../../bookflow/hooks'
@@ -13,6 +13,7 @@ import '../publisher.css'
 const NAV_ITEMS = [
 	{ label: 'Umumiy ko‘rinish', to: '/', icon: ChartNoAxesCombined, end: true },
 	{ label: 'Buyurtmalar', to: '/orders', icon: ClipboardList, end: false },
+	{ label: 'Ombor buyurtmalari', to: '/print-orders', icon: PackageOpen, end: false },
 	{ label: 'Kitoblar', to: '/books', icon: BookOpen, end: false },
 	{ label: 'Hisob-kitob', to: '/accounts', icon: ReceiptText, end: false },
 	{ label: 'Hisobotlar', to: '/reports', icon: FileBarChart, end: false },
