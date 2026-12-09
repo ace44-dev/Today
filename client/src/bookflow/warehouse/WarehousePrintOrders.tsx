@@ -39,9 +39,9 @@ export default function WarehousePrintOrders() {
 		date: order => new Date(order.createdAt).getTime(),
 	}, { key: 'date', dir: 'desc' })
 
-	function submit(event: FormEvent) {
+	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (report(actions.createPrintOrder(lines, [], note), 'Tipografiyaga buyurtma berildi.')) {
+		if (await report(actions.createPrintOrder(lines, [], note), 'Tipografiyaga buyurtma berildi.')) {
 			setCreating(false)
 			setValues({})
 			setNote('')

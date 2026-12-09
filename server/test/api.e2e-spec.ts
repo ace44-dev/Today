@@ -49,6 +49,10 @@ async function cleanup() {
     `DELETE FROM book_payments WHERE order_id IN (SELECT id FROM book_orders WHERE branch LIKE 'E2E %')`,
   );
   await db.query(`DELETE FROM book_orders WHERE branch LIKE 'E2E %'`);
+  await db.query(`DELETE FROM bf_print_orders WHERE note LIKE 'E2E %'`);
+  await db.query(`DELETE FROM bf_shipments WHERE request_id IN (SELECT id FROM bf_requests WHERE branch_name LIKE 'E2E %')`);
+  await db.query(`DELETE FROM bf_requests WHERE branch_name LIKE 'E2E %'`);
+  await db.query(`DELETE FROM bf_movements WHERE book_id IN (SELECT id FROM books WHERE title LIKE 'E2E %')`);
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
   await db.query(
@@ -920,6 +924,83 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(warning.message).toContain('15 KPI bekor qilindi');
     expect((await call('POST', '/teacher-results/warnings/read', 'teacher1')).status).toBe(201);
     expect((await call('GET', '/teacher-results', 'teacher1')).data.warnings.every((w: { read: boolean }) => w.read)).toBe(true);
+  });
+
+  it('runs the bookflow: branch request → warehouse ships → branch receives, stock from movements', async () => {
+    await db.query(`UPDATE users SET branch_name = 'E2E Filial' WHERE email = $1`, [emailOf('branch')]);
+    const book = await call('POST', '/books', 'manager', { title: 'E2E oqim kitobi', price: 25000 });
+    const bid: string = String(book.data.id);
+    const state = async (role: string) => (await call('GET', '/bookflow/state', role)).data;
+
+    expect((await call('GET', '/bookflow/state', 'examiner')).status).toBe(403);
+    expect((await state('branch')).branches.map((b: { id: string }) => b.id)).toContain('e2e-filial');
+    expect((await call('POST', '/bookflow/requests', 'warehouse', { branchId: 'e2e-filial', lines: [{ bookId: bid, quantity: 5 }] })).status, 'warehouse cannot request').toBe(403);
+    expect((await call('POST', '/bookflow/requests', 'branch', { branchId: 'boshqa-filial', lines: [{ bookId: bid, quantity: 5 }] })).status, 'only own branch').toBe(403);
+    expect((await call('POST', '/bookflow/requests', 'branch', { branchId: 'e2e-filial', lines: [] })).status).toBe(400);
+    const req = await call('POST', '/bookflow/requests', 'branch', { branchId: 'e2e-filial', lines: [{ bookId: bid, quantity: 5 }, { bookId: bid, quantity: 3 }], note: 'E2E so‘rov' });
+    expect(req.status).toBe(201);
+    const requestId: string = req.data.id;
+    const mine = (await state('branch')).requests.find((r: { id: string }) => r.id === requestId);
+    expect(mine).toMatchObject({ branchId: 'e2e-filial', cancelled: false, lines: [{ bookId: bid, quantity: 8 }] });
+    expect(mine.number).toMatch(/^SO-\d{4}-\d{4}$/);
+
+    // Omborda kitob yo'q → yuborib bo'lmaydi; inventarizatsiyadan keyin mumkin
+    const due = '2099-01-31';
+    expect((await call('POST', `/bookflow/requests/${requestId}/ship`, 'warehouse', { lines: [{ bookId: bid, quantity: 4 }], dueDate: due })).status, 'no stock').toBe(400);
+    expect((await call('POST', '/bookflow/stock/adjust', 'branch', { locationId: 'warehouse', bookId: bid, quantity: 6 })).status).toBe(403);
+    expect((await call('POST', '/bookflow/stock/adjust', 'warehouse', { locationId: 'warehouse', bookId: bid, quantity: 6, note: 'E2E boshlang‘ich' })).status).toBe(200);
+    expect((await call('POST', '/bookflow/stock/adjust', 'warehouse', { locationId: 'warehouse', bookId: bid, quantity: 6 })).status, 'unchanged').toBe(400);
+    expect((await call('POST', `/bookflow/requests/${requestId}/ship`, 'warehouse', { lines: [{ bookId: bid, quantity: 9 }], dueDate: due })).status, 'more than requested').toBe(400);
+    const shipped = await call('POST', `/bookflow/requests/${requestId}/ship`, 'warehouse', { lines: [{ bookId: bid, quantity: 4 }], dueDate: due });
+    expect(shipped.status).toBe(201);
+    expect((await call('POST', `/bookflow/requests/${requestId}/cancel`, 'branch')).status, 'shipped request cannot be cancelled').toBe(409);
+    let wh = await state('warehouse');
+    expect(wh.stock.warehouse[bid]).toBe(2);
+    expect(wh.shipments.find((x: { id: string }) => x.id === shipped.data.id)).toMatchObject({ dueDate: due, receivedAt: null, lines: [{ bookId: bid, quantity: 4, unitPrice: 25000 }] });
+    expect((await call('POST', `/bookflow/requests/${requestId}/ship`, 'warehouse', { lines: [{ bookId: bid, quantity: 5 }], dueDate: due })).status, 'only 4 left to ship').toBe(400);
+
+    // Filial qabul qiladi; qoldiq filialga o'tadi
+    expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/receive`, 'warehouse')).status).toBe(403);
+    expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/receive`, 'branch')).status).toBe(200);
+    expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/receive`, 'branch')).status, 'already received').toBe(409);
+    const branchState = await state('branch');
+    expect(branchState.stock['e2e-filial'][bid]).toBe(4);
+    expect(branchState.stock.warehouse, 'branch does not see warehouse stock').toBeUndefined();
+
+    // O'quvchiga berish
+    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 9 })).status, 'more than in stock').toBe(400);
+    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 1, note: 'E2E talaba' })).status).toBe(200);
+    expect((await state('branch')).stock['e2e-filial'][bid]).toBe(3);
+
+    // To'lov belgisi va muddat
+    expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/paid`, 'branch', { paid: true })).status).toBe(403);
+    expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/paid`, 'warehouse', { paid: true })).status).toBe(200);
+    wh = await state('warehouse');
+    expect(wh.shipments.find((x: { id: string }) => x.id === shipped.data.id).paidAt).not.toBeNull();
+    expect((await call('PUT', '/bookflow/payment-term', 'warehouse', { days: 500 })).status).toBe(400);
+    expect((await call('PUT', '/bookflow/payment-term', 'warehouse', { days: 21 })).status).toBe(200);
+    expect((await state('warehouse')).paymentTermDays).toBe(21);
+    await call('PUT', '/bookflow/payment-term', 'warehouse', { days: 14 });
+
+    // Tipografiya buyurtmasi: bosqichlar va omborga qabul
+    const po = await call('POST', '/bookflow/print-orders', 'warehouse', { lines: [{ bookId: bid, quantity: 10 }], requestIds: [Number(requestId)], note: 'E2E bosma' });
+    expect(po.status).toBe(201);
+    expect((await call('POST', `/bookflow/print-orders/${po.data.id}/receive`, 'warehouse')).status, 'not delivered yet').toBe(409);
+    for (let i = 0; i < 4; i++) expect((await call('POST', `/bookflow/print-orders/${po.data.id}/advance`, 'publisher')).status).toBe(200);
+    expect((await call('POST', `/bookflow/print-orders/${po.data.id}/advance`, 'publisher')).status, 'already delivered').toBe(409);
+    expect((await call('POST', `/bookflow/print-orders/${po.data.id}/receive`, 'warehouse')).status).toBe(200);
+    expect((await call('POST', `/bookflow/print-orders/${po.data.id}/receive`, 'warehouse')).status, 'received once').toBe(409);
+    wh = await state('warehouse');
+    expect(wh.stock.warehouse[bid]).toBe(12);
+    expect(wh.requests.find((r: { id: string }) => r.id === requestId).printOrderIds).toContain(po.data.id);
+    expect(wh.movements.filter((m: { bookId: string }) => m.bookId === bid).map((m: { kind: string }) => m.kind)).toEqual(expect.arrayContaining(['adjust', 'shipment_out', 'shipment_in', 'handed_out', 'print_in']));
+
+    // Bekor qilish: yuborilmagan so'rov
+    const second = await call('POST', '/bookflow/requests', 'branch', { branchId: 'e2e-filial', lines: [{ bookId: bid, quantity: 1 }] });
+    expect((await call('POST', `/bookflow/requests/${second.data.id}/cancel`, 'branch')).status).toBe(200);
+    expect((await call('POST', `/bookflow/requests/${second.data.id}/cancel`, 'branch')).status).toBe(409);
+    expect((await call('POST', `/bookflow/requests/${second.data.id}/ship`, 'warehouse', { lines: [{ bookId: bid, quantity: 1 }], dueDate: due })).status, 'cancelled request').toBe(404);
+    await db.query(`UPDATE users SET branch_name = NULL WHERE email = $1`, [emailOf('branch')]);
   });
 
   it('validates input', async () => {

@@ -179,8 +179,8 @@ export default function WarehouseRequests() {
 
 				<label className="bf-field" style={{ maxWidth: 260 }}><span className="bf-field-label">Filial to‘lov muddati</span><input type="date" value={due} min={isoDate(now)} onChange={event => setDue(event.target.value)} /></label>
 				<div className="bf-actions">
-					<button type="button" className="bf-btn" disabled={shipLines.length === 0 || !due} onClick={() => { if (report(actions.shipRequest(active.id, shipLines, due), 'Kitoblar filialga yuborildi.')) setOpenId(null) }}><Send size={14} /> Omborda borini yuborish ({countCopies(shipLines)})</button>
-					<button type="button" className="bf-btn is-ghost" disabled={printLines.length === 0} onClick={() => { if (report(actions.createPrintOrder(printLines, [active.id], `${branchName(state, active.branchId)} · ${active.number}`), 'Tipografiyaga buyurtma berildi.')) setOpenId(null) }}><Printer size={14} /> Tipografiyaga buyurtma ({countCopies(printLines)})</button>
+					<button type="button" className="bf-btn" disabled={shipLines.length === 0 || !due} onClick={async () => { if (await report(actions.shipRequest(active.id, shipLines, due), 'Kitoblar filialga yuborildi.')) setOpenId(null) }}><Send size={14} /> Omborda borini yuborish ({countCopies(shipLines)})</button>
+					<button type="button" className="bf-btn is-ghost" disabled={printLines.length === 0} onClick={async () => { if (await report(actions.createPrintOrder(printLines, [active.id], `${branchName(state, active.branchId)} · ${active.number}`), 'Tipografiyaga buyurtma berildi.')) setOpenId(null) }}><Printer size={14} /> Tipografiyaga buyurtma ({countCopies(printLines)})</button>
 				</div>
 				<p className="bf-note">“Yuborish” omborda bor kitobni darhol jo‘natadi va filial qarziga yozadi. Yetmaganini tipografiyaga buyurtma bering: keyin yana shu so‘rovdan yuborasiz.</p>
 			</div>

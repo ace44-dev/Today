@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 
 import { getAdminUser } from '../services/auth'
 import { BookflowContext, type Shared } from './context'
-import { getBookflowState, subscribeBookflow } from './store'
+import { getBookflowState, refreshBookflow, subscribeBookflow } from './store'
 
 const BRANCH_KEY = 'today_bookflow_demo_branch'
 
@@ -24,6 +24,17 @@ export function BookflowProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		const timer = window.setInterval(() => setNow(new Date()), 60_000)
 		return () => window.clearInterval(timer)
+	}, [])
+	// Ma'lumot serverdan: ochilganda, oynaga qaytilganda va har yarim daqiqada yangilanadi.
+	useEffect(() => {
+		void refreshBookflow()
+		const onFocus = () => void refreshBookflow()
+		window.addEventListener('focus', onFocus)
+		const timer = window.setInterval(onFocus, 30_000)
+		return () => {
+			window.removeEventListener('focus', onFocus)
+			window.clearInterval(timer)
+		}
 	}, [])
 	useEffect(() => {
 		if (!message) return

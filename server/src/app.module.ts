@@ -29,6 +29,7 @@ import { SiteModule } from './site/site.module.js';
 import { LegalModule } from './legal/legal.module.js';
 import { EventsModule } from './events/events.module.js';
 import { TeacherResultsModule } from './teacher-results/teacher-results.module.js';
+import { BookflowModule } from './bookflow/bookflow.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -87,6 +88,7 @@ import { HealthController } from './health.controller.js';
     LegalModule,
     EventsModule,
     TeacherResultsModule,
+    BookflowModule,
     TasksModule,
     ExamTabletsModule,
     AttendanceModule,

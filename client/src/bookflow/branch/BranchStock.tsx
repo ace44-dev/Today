@@ -39,9 +39,9 @@ export default function BranchStock() {
 	const history = state.movements.filter(item => item.locationId === branchId).slice(0, 10)
 	const worth = all.reduce((sum, { book, have }) => sum + book.price * have, 0)
 
-	function submit(event: FormEvent) {
+	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (giving && report(actions.handOut(branchId, giving, Number(quantity), note), 'Berilgan kitob yozib qo‘yildi.')) {
+		if (giving && await report(actions.handOut(branchId, giving, Number(quantity), note), 'Berilgan kitob yozib qo‘yildi.')) {
 			setGiving(null)
 			setQuantity('')
 			setNote('')

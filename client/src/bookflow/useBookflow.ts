@@ -11,7 +11,8 @@ export function useBookflow() {
 	const { toast } = shared
 
 	/** Amal natijasini xabar sifatida ko'rsatadi; muvaffaqiyatli bo'lsa `true`. */
-	const report = useCallback((result: ActionResult, success: string): boolean => {
+	const report = useCallback(async (pending: ActionResult | Promise<ActionResult>, success: string): Promise<boolean> => {
+		const result = await pending
 		toast(result.ok ? success : result.error, !result.ok)
 		return result.ok
 	}, [toast])

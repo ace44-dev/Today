@@ -63,9 +63,9 @@ export default function BranchRequests() {
 	const statusOptions = STATUSES.map(key => ({ value: key, label: REQUEST_STATE_LABEL[key], icon: REQUEST_ICON[key], tone: REQUEST_STATUS_TONE[key], count: mine.filter(item => stateOf(item) === key).length }))
 	const lateCount = mine.filter(isLate).length
 
-	function submit(event: FormEvent) {
+	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (report(actions.createRequest(branchId, lines, note), 'So‘rov ombor mudiriga yuborildi.')) {
+		if (await report(actions.createRequest(branchId, lines, note), 'So‘rov ombor mudiriga yuborildi.')) {
 			setCreating(false)
 			setValues({})
 			setNote('')

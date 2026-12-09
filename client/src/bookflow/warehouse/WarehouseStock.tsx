@@ -43,9 +43,9 @@ export default function WarehouseStock() {
 	const history = state.movements.filter(item => where === 'all' || item.locationId === where).slice(0, 60)
 	const worth = state.books.reduce((sum, book) => sum + book.price * stockOf(state, WAREHOUSE, book.id), 0)
 
-	function submit(event: FormEvent) {
+	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (adjusting && report(actions.adjustStock(WAREHOUSE, adjusting, Number(target), note), 'Qoldiq yangilandi.')) {
+		if (adjusting && await report(actions.adjustStock(WAREHOUSE, adjusting, Number(target), note), 'Qoldiq yangilandi.')) {
 			setAdjusting(null)
 			setNote('')
 		}
