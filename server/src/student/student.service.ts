@@ -84,9 +84,12 @@ export class StudentService {
     const rows = await this.dataSource.query(
       `SELECT s.id, s.full_name AS "fullName", s.grade, s.admission_level AS "admissionLevel",
               g.id AS "groupId", g.name AS "groupName", g.schedule,
-              sc.name AS "schoolName", f.name AS "filialName"
+              sc.name AS "schoolName", f.name AS "filialName",
+              tu.full_name AS "teacherName", tu.phone AS "teacherPhone"
        FROM school_students s
        JOIN school_groups g ON g.id = s.group_id
+       LEFT JOIN teachers t ON t.id = g.teacher_id
+       LEFT JOIN users tu ON tu.id = t.user_id
        JOIN filials f ON f.id = g.filial_id
        JOIN schools sc ON sc.id = f.school_id
        WHERE s.id = $1 AND s.is_active = true`,
@@ -98,7 +101,7 @@ export class StudentService {
 
   async me(studentId: number) {
     const profile = await this.profile(studentId);
-    const [coins, streak, avg, leaderboard] = await Promise.all([
+    const [coins, streak, avg, leaderboard, attendance, ranking] = await Promise.all([
       this.coinBalance(studentId),
       this.streak(studentId),
       this.dataSource.query(
@@ -108,8 +111,30 @@ export class StudentService {
         [studentId],
       ),
       this.leaderboard(profile.groupId),
+      this.dataSource.query(
+        `SELECT count(*)::int AS total,
+                count(*) FILTER (WHERE attendance = 'present')::int AS present,
+                count(*) FILTER (WHERE attendance = 'late')::int AS late,
+                count(*) FILTER (WHERE attendance = 'absent')::int AS absent
+         FROM lesson_journal_entries WHERE student_id = $1`,
+        [studentId],
+      ),
+      this.dataSource.query(
+        `SELECT s.id, row_number() OVER (ORDER BY avg(e.lesson_grade) FILTER (WHERE e.attendance <> 'absent') DESC NULLS LAST)::int AS place,
+                count(*) OVER ()::int AS size
+         FROM school_students s
+         JOIN lesson_journal_entries e ON e.student_id = s.id AND e.lesson_grade IS NOT NULL
+         WHERE s.group_id = $1 AND s.is_active = true
+         GROUP BY s.id`,
+        [profile.groupId],
+      ),
     ]);
-    return { ...profile, coins, streak, averageGrade: avg[0]?.avg ?? null, leaderboard };
+    const mine = ranking.find((row: { id: number }) => row.id === studentId);
+    return {
+      ...profile, coins, streak, averageGrade: avg[0]?.avg ?? null, leaderboard,
+      attendance: attendance[0] ?? { total: 0, present: 0, late: 0, absent: 0 },
+      rank: mine ? { place: mine.place, size: mine.size } : null,
+    };
   }
 
   private leaderboard(groupId: number) {
@@ -121,7 +146,7 @@ export class StudentService {
        JOIN lesson_journal_entries e ON e.student_id = s.id
        WHERE s.group_id = $1 AND s.is_active = true AND e.lesson_grade IS NOT NULL
        GROUP BY s.id, s.full_name
-       ORDER BY "averageGrade" DESC NULLS LAST LIMIT 5`,
+       ORDER BY "averageGrade" DESC NULLS LAST LIMIT 50`,
       [groupId],
     );
   }
@@ -162,8 +187,9 @@ export class StudentService {
       `SELECT l.id AS "lessonId", l.lesson_date::text AS "lessonDate", l.topic, l.homework,
               l.material_url AS "materialUrl", l.material_name AS "materialName",
               hs.status AS "submissionStatus", hs.answer AS "submissionAnswer", hs.file_url AS "submissionFileUrl",
-              hs.review_note AS "reviewNote"
+              hs.review_note AS "reviewNote", g.name AS "groupName"
        FROM lesson_plans l
+       JOIN school_groups g ON g.id = l.group_id
        LEFT JOIN homework_submissions hs ON hs.lesson_id = l.id AND hs.student_id = $1
        WHERE l.group_id = $2 AND (l.homework <> '' OR l.material_url IS NOT NULL) AND l.lesson_date <= CURRENT_DATE + INTERVAL '14 days'
        ORDER BY l.lesson_date DESC LIMIT 30`,
@@ -209,11 +235,12 @@ export class StudentService {
   async shop(studentId: number) {
     const [items, purchases, coins] = await Promise.all([
       this.dataSource.query(
-        `SELECT id, title, description, cost_coins AS "costCoins" FROM shop_items WHERE is_active = true ORDER BY sort_order, id`,
+        `SELECT id, title, description, cost_coins AS "costCoins", image_url AS "imageUrl", category, stock
+         FROM shop_items WHERE is_active = true ORDER BY sort_order, id`,
       ),
       this.dataSource.query(
         `SELECT p.id, p.cost_coins AS "costCoins", p.created_at AS "createdAt",
-                i.title, i.description
+                i.title, i.description, i.image_url AS "imageUrl"
          FROM purchases p JOIN shop_items i ON i.id = p.item_id
          WHERE p.student_id = $1 ORDER BY p.created_at DESC LIMIT 20`,
         [studentId],
@@ -224,13 +251,14 @@ export class StudentService {
   }
 
   async buy(studentId: number, itemId: number) {
-    const item = (await this.dataSource.query(
-      `SELECT id, title, cost_coins AS "costCoins" FROM shop_items WHERE id = $1 AND is_active = true`,
-      [itemId],
-    ))[0];
-    if (!item) throw new NotFoundException('Tovar topilmadi.');
-
     return this.dataSource.transaction(async (manager) => {
+      // Ombordagi sonni poyga holatidan saqlash uchun qatorni qulflaymiz.
+      const item = (await manager.query(
+        `SELECT id, title, cost_coins AS "costCoins", stock FROM shop_items WHERE id = $1 AND is_active = true FOR UPDATE`,
+        [itemId],
+      ))[0];
+      if (!item) throw new NotFoundException('Tovar topilmadi.');
+      if (item.stock !== null && item.stock <= 0) throw new BadRequestException('Bu sovg‘a tugagan.');
       const balance = (await manager.query(
         `SELECT coalesce(sum(amount), 0)::int AS balance FROM coin_transactions WHERE student_id = $1`,
         [studentId],
@@ -238,6 +266,7 @@ export class StudentService {
       if (balance < item.costCoins) {
         throw new BadRequestException('Coin yetarli emas.');
       }
+      if (item.stock !== null) await manager.query(`UPDATE shop_items SET stock = stock - 1 WHERE id = $1`, [item.id]);
       const [purchase] = await manager.query(
         `INSERT INTO purchases (student_id, item_id, cost_coins) VALUES ($1, $2, $3) RETURNING id`,
         [studentId, item.id, item.costCoins],

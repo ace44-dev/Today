@@ -66,7 +66,7 @@ import PublisherBooks from './publisher/BooksPage';
 import PublisherAccounts from './publisher/AccountsPage';
 import PublisherReports from './publisher/ReportsPage';
 import TelegramTeacherApp from './telegram/TelegramTeacherApp';
-import TelegramHub from './telegram/TelegramHub';
+import TelegramEntry from './telegram/TelegramEntry';
 import StudentApp from './student/StudentApp';
 import PortalShell from './bookflow/PortalShell';
 import BookflowProtectedRoute from './bookflow/BookflowProtectedRoute';
@@ -266,7 +266,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/telegram" element={<TelegramHub />} />
+        <Route path="/telegram" element={<TelegramEntry />} />
         <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />
         <Route path="/telegram/student" element={<StudentApp />} />
         {isPublisherSubdomain ? (

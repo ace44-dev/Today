@@ -1,4 +1,4 @@
-import { getAdminToken, logoutAdmin } from './auth';
+import { getAdminToken, logoutAdmin, redirectToLogin } from './auth';
 import { demoDashboard, demoGroup, demoJournal, demoJournalRange, demoStudent, isTeacherDemo } from './teacherDemo';
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
@@ -78,7 +78,7 @@ export type JournalSaveInput = {
 async function teacherRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getAdminToken();
   if (!token) {
-    window.location.assign('/login');
+    redirectToLogin();
     throw new Error('O‘qituvchi hisobi bilan kiring.');
   }
   const response = await fetch(`${API_URL}${path}`, {
@@ -87,7 +87,7 @@ async function teacherRequest<T>(path: string, init: RequestInit = {}): Promise<
   });
   if (response.status === 401 || response.status === 403) {
     logoutAdmin();
-    window.location.assign('/login');
+    redirectToLogin();
     throw new Error('O‘qituvchi sessiyasi tugagan. Qayta kiring.');
   }
   const payload = await response.json().catch(() => ({}));

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Navigate } from 'react-router-dom';
 import { CalendarDays, Check, MapPin, School, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
-import { getAdminToken, getAdminUser, isTeacherLoggedIn, loginAdmin, logoutAdmin } from '../services/auth';
+import { markSignedOut } from './telegramApi';
+import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import KpiPanel from '../results/KpiPanel';
 import { seedDemoData } from '../results/demoSeed';
@@ -16,8 +18,7 @@ import TeacherMessagesPage from '../teacher/TeacherMessagesPage';
 import '../teacher/teacher-results.css';
 import '../messages/messages.css';
 import './telegram-teacher.css';
-import MobileLogin from './mobile/MobileLogin';
-import { Empty, Loading, Notice, ScreenHeader, Section, Segmented, Sheet, TabBar } from './mobile/ui';
+import { ConfirmSheet, Empty, Loading, Notice, ScreenHeader, Section, Segmented, Sheet, TabBar } from './mobile/ui';
 import { haptic, hasNativeBack, useNativeBack, useTelegramChrome } from './mobile/telegramChrome';
 
 type View = 'login' | 'today' | 'events' | 'messages' | 'journal' | 'profile' | 'kpi';
@@ -61,9 +62,7 @@ const initialsOf = (name: string) => name.split(/\s+/).slice(0, 2).map((part) =>
 const snapshot = (rows: JournalRosterEntry[], homework: string) => JSON.stringify([rows.map((row) => [row.studentId, row.attendance, row.lessonGrade, row.homeworkGrade, row.conductGrade]), homework]);
 
 export default function TelegramTeacherApp() {
-  const [view, setView] = useState<View>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [view, setView] = useState<View>(() => (isTeacherLoggedIn() ? 'today' : 'login'));
   const [dashboard, setDashboard] = useState<TeacherDashboardData | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<TeacherGroup | null>(null);
   const [journalDate, setJournalDate] = useState(apiDate());
@@ -71,7 +70,6 @@ export default function TelegramTeacherApp() {
   const [rows, setRows] = useState<JournalRosterEntry[]>([]);
   const [lessonExists, setLessonExists] = useState(false);
   const [homework, setHomework] = useState('');
-  const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -79,6 +77,7 @@ export default function TelegramTeacherApp() {
   const [toast, setToast] = useState('');
   const [clock, setClock] = useState(nowMinutes);
   const [hwOpen, setHwOpen] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
   const [sel, setSel] = useState(0);
   const [phase, setPhase] = useState<'attendance' | 'grades'>('attendance');
   const selRef = useRef<HTMLLIElement>(null);
@@ -97,7 +96,7 @@ export default function TelegramTeacherApp() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { document.body.style.background = '#faf6ee'; }, []);
+  useEffect(() => { document.body.style.background = '#f4f5f8'; }, []);
   const signedIn = view !== 'login';
   useEffect(() => { if (signedIn) void refreshEvents(); }, [signedIn]);
   useEffect(() => {
@@ -222,28 +221,8 @@ export default function TelegramTeacherApp() {
     finally { setSaving(false); }
   }
 
-  async function handleLogin() {
-    if (!email || !password) {
-      setError('Email va parolni kiriting.');
-      return;
-    }
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const result = await loginAdmin(email, password);
-      if (result.user.role !== 'teacher') {
-        setError('Bu hisob o‘qituvchi emas. Iltimos, o‘qituvchi hisobi bilan kiring.');
-        logoutAdmin();
-        return;
-      }
-      setView('today');
-      void loadDashboard();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Kirishda xatolik.');
-    } finally { setBusy(false); }
-  }
-
   function signOut() {
-    logoutAdmin(); setView('login'); setDashboard(null); setSelectedGroup(null); setError('');
+    logoutAdmin(); markSignedOut(); setConfirmOut(false); setView('login'); setDashboard(null); setSelectedGroup(null); setError('');
   }
 
   function goTab(tab: TabView) {
@@ -288,11 +267,7 @@ export default function TelegramTeacherApp() {
   const journalSlot = (journalLesson?.schedule ?? selectedGroup?.schedule ?? []).find((item) => item.day_of_week === dayNumberOf(journalDate));
   const journalWhen = [formatLessonDate(journalDate), journalSlot ? `${journalSlot.start_time.slice(0, 5)}–${journalSlot.end_time.slice(0, 5)}` : '', journalTopic].filter(Boolean).join(' · ');
 
-  if (view === 'login') return <MobileLogin
-    role="O‘qituvchi" title="Xush kelibsiz" subtitle="Davomat, baho va jurnalni telefoningizdan tez boshqaring."
-    identifier={{ label: 'Email', placeholder: 'ism@today.uz', icon: <Mail size={20} />, value: email, onChange: setEmail, type: 'email', inputMode: 'email', autoComplete: 'username' }}
-    password={password} onPassword={setPassword} busy={busy} error={error} onSubmit={() => void handleLogin()}
-    hint="Faqat o‘qituvchi hisobi bilan kirish mumkin" restoreChrome="#faf6ee" />;
+  if (view === 'login') return <Navigate to="/telegram" replace />;
 
   const tabs = [
     { id: 'today', label: 'Darslar', icon: <CalendarDays size={22} /> },
@@ -407,10 +382,11 @@ export default function TelegramTeacherApp() {
         <li><span className="m-ico"><MapPin size={18} /></span><span className="m-menu-t">Filial</span><span className="m-menu-v">Asosiy filial</span></li>
       </ul>
       {notice && <Notice tone="success">{notice}</Notice>}
-      <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => { if (window.confirm('Hisobdan chiqasizmi?')) signOut(); }}><LogOut size={18} /> Hisobdan chiqish</button></li></ul>
+      <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => setConfirmOut(true)}><LogOut size={18} /> Hisobdan chiqish</button></li></ul>
       {user && isTeacherDemo() && <button className="m-link tg-demo" type="button" onClick={() => { seedDemoData(user.id, user.fullName); setNotice('Namunaviy ma’lumot qo‘shildi (mock).'); }}>Namunaviy ma’lumot qo‘shish</button>}
     </div>}
 
     {view !== 'journal' && <TabBar tabs={tabs} active={activeTab} onChange={(id) => goTab(id as TabView)} />}
+    {confirmOut && <ConfirmSheet title="Hisobdan chiqasizmi?" text="Qayta kirish uchun parol yoki kod kerak bo‘ladi." confirmLabel="Chiqish" danger onConfirm={signOut} onCancel={() => setConfirmOut(false)} />}
   </main>;
 }

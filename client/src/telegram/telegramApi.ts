@@ -33,3 +33,20 @@ export async function telegramTeacherLogin(initData: string): Promise<TelegramLo
   return payload;
 }
 
+
+const SIGNED_OUT_KEY = 'today_tg_signed_out';
+
+/**
+ * Foydalanuvchi o'zi chiqib ketgan (yoki o'quvchi sifatida kirgan) bo'lsa, bot orqali avtomatik kirish
+ * qayta yoqilmasin. Mini-app yopilib ochilganda ham saqlanishi uchun `localStorage` ishlatiladi
+ * (sessionStorage yopilganda tozalanib, o'qituvchi paneli qayta ochilib ketardi).
+ */
+export function markSignedOut(): void {
+  try { localStorage.setItem(SIGNED_OUT_KEY, '1'); } catch { /* xotira yopiq */ }
+}
+export function clearSignedOut(): void {
+  try { localStorage.removeItem(SIGNED_OUT_KEY); sessionStorage.removeItem(SIGNED_OUT_KEY); } catch { /* xotira yopiq */ }
+}
+export function wasSignedOut(): boolean {
+  try { return localStorage.getItem(SIGNED_OUT_KEY) === '1' || sessionStorage.getItem(SIGNED_OUT_KEY) === '1'; } catch { return false; }
+}

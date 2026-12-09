@@ -66,6 +66,16 @@ export function Sheet({ title, subtitle, onClose, children, footer }: { title: s
   </div>;
 }
 
+/** `window.confirm` o'rniga: Telegram ichki brauzerlarida ishonchli ishlaydigan tasdiqlash varag'i. */
+export function ConfirmSheet({ title, text, confirmLabel, danger = false, onConfirm, onCancel }: { title: string; text: string; confirmLabel: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  return <Sheet title={title} onClose={onCancel} footer={<>
+    <button type="button" className="m-btn is-soft" onClick={onCancel}>Bekor qilish</button>
+    <button type="button" className={`m-btn ${danger ? 'is-danger' : ''}`} onClick={onConfirm}>{confirmLabel}</button>
+  </>}>
+    <p className="m-confirm-text">{text}</p>
+  </Sheet>;
+}
+
 export function TabBar({ tabs, active, onChange }: { tabs: { id: string; label: string; icon: ReactNode; badge?: number }[]; active: string; onChange: (id: string) => void }) {
   return <nav className="m-tabbar" aria-label="Asosiy bo‘limlar">
     {tabs.map((tab) => <button key={tab.id} type="button" className={active === tab.id ? 'is-on' : ''} aria-current={active === tab.id ? 'page' : undefined} onClick={() => onChange(tab.id)}>

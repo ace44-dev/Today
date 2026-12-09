@@ -30,6 +30,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     this.running = true;
     void this.poll();
     void this.configureMenuButton();
+    void this.configureProfile();
   }
 
   onModuleDestroy() {
@@ -63,9 +64,21 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
   private async handleMessage(message?: TelegramMessage) {
     if (!message?.chat || !message.from) return;
-    const botUrl = this.webAppUrl();
+    const botUrl = this.hubUrl();
 
     if (message.text?.startsWith('/start')) {
+      const known = await this.dataSource.query(`
+        SELECT u.full_name AS "fullName"
+        FROM teachers t JOIN users u ON u.id = t.user_id
+        WHERE t.telegram_user_id = $1 AND u.role = 'teacher' AND u.is_active = true
+        LIMIT 1
+      `, [String(message.from.id)]);
+      if (known.length) {
+        await this.sendWebAppLink(message.chat.id, `Qaytganingiz bilan, <b>${this.escapeHtml(known[0].fullName as string)}</b>!
+
+Pastdagi tugma orqali kabinetni oching — parol so‘ralmaydi.`, botUrl);
+        return;
+      }
       await this.sendContactPrompt(message.chat.id, botUrl);
       return;
     }
@@ -119,21 +132,26 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
       throw error;
     }
 
-    await this.sendWebAppLink(message.chat.id, `Xush kelibsiz, ${teacher.fullName}. Raqamingiz tasdiqlandi.`, botUrl);
+    await this.sendWebAppLink(message.chat.id, `✅ Raqamingiz tasdiqlandi, <b>${this.escapeHtml(teacher.fullName)}</b>.
+
+Endi pastdagi tugma orqali kabinetni parolsiz oching.`, botUrl);
   }
 
   private async sendContactPrompt(chatId: number, webAppUrl?: string) {
-    const studentUrl = this.studentWebAppUrl();
-    const text = webAppUrl
-      ? 'O‘qituvchi kabinetiga kirish uchun avval Telegram raqamingizni tasdiqlang. WebApp’ni pastdagi tugma orqali ochib, “Raqamni ulashish”ni bosing. O‘quvchi bo‘lsangiz, alohida kabinetingiz ham bor.'
-      : 'O‘qituvchi kabinetiga kirish uchun Telegram raqamingizni ulashing. Administrator profilingizga shu raqamni kiritgan bo‘lishi kerak.';
+    const text = [
+      '<b>Today Ta’lim</b> ga xush kelibsiz!',
+      '',
+      '<b>O‘qituvchi</b> bo‘lsangiz: <b>«Raqamni ulashish»</b> tugmasini bosing. Raqamingiz administrator kiritgan raqam bilan solishtiriladi va kabinet parolsiz ochiladi.',
+      '',
+      '<b>O‘quvchi</b> bo‘lsangiz: <b>«Kabinetni ochish»</b> tugmasini bosing va o‘qituvchingizdan olgan kod bilan kiring.',
+    ].join('\n');
     const keyboard: Record<string, unknown>[][] = [[{ text: '📱 Raqamni ulashish', request_contact: true }]];
-    if (webAppUrl) keyboard.push([{ text: 'O‘qituvchi kabinetini ochish', web_app: { url: webAppUrl } }]);
-    if (studentUrl) keyboard.push([{ text: 'O‘quvchi kabinetini ochish', web_app: { url: studentUrl } }]);
+    if (webAppUrl) keyboard.push([{ text: 'Kabinetni ochish', web_app: { url: webAppUrl } }]);
     await this.call('sendMessage', {
       chat_id: chatId,
       text,
-      reply_markup: { keyboard, resize_keyboard: true, is_persistent: true },
+      parse_mode: 'HTML',
+      reply_markup: { keyboard, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Raqamni ulashing yoki kabinetni oching' },
     });
   }
 
@@ -145,13 +163,9 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     await this.call('sendMessage', {
       chat_id: chatId,
       text,
+      parse_mode: 'HTML',
       reply_markup: {
-        keyboard: [
-          [{ text: 'O‘qituvchi kabinetini ochish', web_app: { url: webAppUrl } }],
-          ...(this.studentWebAppUrl()
-            ? [[{ text: 'O‘quvchi kabinetini ochish', web_app: { url: this.studentWebAppUrl() } }]]
-            : []),
-        ],
+        keyboard: [[{ text: 'Kabinetni ochish', web_app: { url: webAppUrl } }]],
         resize_keyboard: true,
         is_persistent: true,
       },
@@ -160,6 +174,21 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
   private async sendText(chatId: number, text: string) {
     await this.call('sendMessage', { chat_id: chatId, text });
+  }
+
+  /** Bot sahifasi: tavsif (chat ochilmasdan oldingi matn), qisqa tavsif va buyruqlar. */
+  private async configureProfile() {
+    try {
+      await this.call('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash va kabinetni ochish' }] });
+      await this.call('setMyDescription', { description: 'Today Ta’lim: o‘qituvchilar uchun davomat, baho va jurnal, o‘quvchilar uchun baholar, uyga vazifa va coinlar. Boshlash uchun «Start» ni bosing.' });
+      await this.call('setMyShortDescription', { short_description: 'Today Ta’lim: davomat, baho, vazifa va coinlar bitta joyda.' });
+    } catch (error) {
+      this.logger.warn(`Bot profilini sozlab bo‘lmadi: ${this.errorMessage(error)}`);
+    }
+  }
+
+  private escapeHtml(value: string) {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   private async configureMenuButton() {
@@ -198,25 +227,13 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private readonly bootStamp = Date.now().toString(36);
+
   private hubUrl(): string | undefined {
     const teacher = this.webAppUrl();
     if (!teacher) return undefined;
-    return teacher.replace(/\/telegram\/teacher\/?$/, '/telegram');
-  }
-
-  private studentWebAppUrl(): string | undefined {
-    const configured = this.config.get<string>('TELEGRAM_STUDENT_WEBAPP_URL')?.trim();
-    if (configured) {
-      try {
-        const parsed = new URL(configured);
-        return parsed.protocol === 'https:' ? parsed.toString() : undefined;
-      } catch {
-        return undefined;
-      }
-    }
-    const teacher = this.webAppUrl();
-    if (!teacher) return undefined;
-    return teacher.replace('/telegram/teacher', '/telegram/student');
+    // ?v= — har ishga tushishda yangi manzil: Telegram eski nusxani keshdan ko‘rsatmasin.
+    return `${teacher.replace(/\/telegram\/teacher\/?$/, '/telegram')}?v=${this.bootStamp}`;
   }
 
   private errorMessage(error: unknown) {

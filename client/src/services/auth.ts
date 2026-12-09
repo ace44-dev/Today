@@ -36,8 +36,9 @@ interface LoginResponse {
 const TOKEN_KEY = 'today_admin_token';
 const USER_KEY = 'today_admin_user';
 
+/** `identifier` — email yoki (faqat o'qituvchi uchun) telefon raqam: `@` bor bo'lsa email deb olinadi. */
 export async function loginAdmin(
-  email: string,
+  identifier: string,
   password: string,
 ): Promise<LoginResponse> {
   let response: Response;
@@ -46,14 +47,14 @@ export async function loginAdmin(
     response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ ...(identifier.includes('@') ? { email: identifier.trim() } : { phone: identifier.trim() }), password }),
     });
   } catch {
     throw new Error('Serverga ulanib bo‘lmadi. Backend ishga tushganini tekshiring.');
   }
 
   const responseText = await response.text();
-  let data: { accessToken?: string; user?: AdminUser; message?: string } = {};
+  let data: { accessToken?: string; user?: AdminUser; message?: string | string[] } = {};
 
   if (responseText.trim()) {
     try {
@@ -64,8 +65,9 @@ export async function loginAdmin(
   }
 
   if (!response.ok) {
+    const serverMessage = Array.isArray(data.message) ? data.message[0] : data.message;
     const error = new Error(
-      data.message ||
+      serverMessage ||
         (response.status >= 500
           ? 'Serverda xatolik. Backend va ma’lumotlar bazasini tekshiring.'
           : 'Login yoki parol noto‘g‘ri.'),
@@ -141,6 +143,11 @@ export function getAdminUser(): AdminUser | null {
     logoutAdmin();
     return null;
   }
+}
+
+/** Telegram mini-ilovada sessiya tugasa yagona kirishga (`/telegram`), veb-saytda `/login` ga qaytariladi. */
+export function redirectToLogin(): void {
+  window.location.assign(window.location.pathname.startsWith('/telegram') ? '/telegram' : '/login');
 }
 
 export function logoutAdmin(): void {

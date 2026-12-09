@@ -5,6 +5,7 @@ type Notification = 'error' | 'success' | 'warning';
 
 export type TelegramWebApp = {
   initData?: string;
+  initDataUnsafe?: { user?: { first_name?: string } };
   ready?: () => void;
   expand?: () => void;
   disableVerticalSwipes?: () => void;
@@ -25,7 +26,7 @@ export const haptic = {
 };
 
 /** Ilova ochilganda: to'liq ekran, vertikal swipe bilan yopilib ketmasin, rang tizim bilan mos. */
-export function useTelegramChrome(background = '#faf6ee') {
+export function useTelegramChrome(background = '#f4f5f8') {
   useEffect(() => {
     const app = telegram();
     app?.ready?.();

@@ -1,5 +1,5 @@
 
-import { getAdminToken, logoutAdmin } from './auth';
+import { getAdminToken, logoutAdmin, redirectToLogin } from './auth';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
@@ -11,7 +11,7 @@ export async function adminApi<T>(
 
   if (!token) {
     logoutAdmin();
-    window.location.assign('/login');
+    redirectToLogin();
     throw new Error('Admin avtorizatsiyasi talab qilinadi.');
   }
 
@@ -27,7 +27,7 @@ export async function adminApi<T>(
 
   if (response.status === 401) {
     logoutAdmin();
-    window.location.assign('/login');
+    redirectToLogin();
     throw new Error('Sessiya tugagan. Qayta tizimga kiring.');
   }
 

@@ -42,21 +42,42 @@ export class AuthService {
     return { message: 'Parol almashtirildi.' };
   }
 
-  async login(dto: LoginDto) {
-    const email = dto.email.trim().toLowerCase();
+  /**
+   * Telefon raqam bo'yicha faqat o'qituvchi topiladi: raqamning oxirgi 9 raqami solishtiriladi
+   * (+998 prefiksi va bo'shliqlar farq qilmaydi). Bir nechta hisobda bir xil raqam bo'lsa —
+   * kim ekani noaniq, shuning uchun kirish rad etiladi.
+   */
+  private async findTeacherByPhone(phone: string): Promise<User | null> {
+    const lastNine = phone.replace(/\D/g, '').slice(-9);
+    if (lastNine.length < 9) return null;
+    const matches = await this.userRepository
+      .createQueryBuilder('u')
+      .where('u.role = :role', { role: 'teacher' })
+      .andWhere('u.is_active = true')
+      .andWhere("right(regexp_replace(u.phone, '[^0-9]', '', 'g'), 9) = :lastNine", { lastNine })
+      .limit(2)
+      .getMany();
+    return matches.length === 1 ? matches[0] : null;
+  }
 
-    const user = await this.userRepository.findOne({
-      where: { email },
-    });
+  async login(dto: LoginDto) {
+    const byPhone = Boolean(dto.phone?.trim());
+    const wrongCredentials = byPhone
+      ? 'Telefon raqam yoki parol noto‘g‘ri.'
+      : 'Email yoki parol noto‘g‘ri.';
+
+    const user = byPhone
+      ? await this.findTeacherByPhone(dto.phone as string)
+      : await this.userRepository.findOne({
+          where: { email: (dto.email ?? '').trim().toLowerCase() },
+        });
 
     if (
       !user ||
       !user.isActive ||
       !(LOGIN_ROLES as readonly string[]).includes(user.role)
     ) {
-      throw new UnauthorizedException(
-        'Email yoki parol noto‘g‘ri.',
-      );
+      throw new UnauthorizedException(wrongCredentials);
     }
 
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
@@ -77,9 +98,7 @@ export class AuthService {
         user.failedLogins = 0;
       }
       await this.userRepository.save(user);
-      throw new UnauthorizedException(
-        'Email yoki parol noto‘g‘ri.',
-      );
+      throw new UnauthorizedException(wrongCredentials);
     }
 
     user.failedLogins = 0;

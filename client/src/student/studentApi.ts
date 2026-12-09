@@ -24,6 +24,10 @@ export interface StudentProfile {
   streak: number;
   averageGrade: number | null;
   leaderboard: LeaderboardEntry[];
+  teacherName: string | null;
+  teacherPhone: string | null;
+  attendance: { total: number; present: number; late: number; absent: number };
+  rank: { place: number; size: number } | null;
 }
 
 export interface LeaderboardEntry {
@@ -60,12 +64,24 @@ export interface HomeworkItem {
   submissionStatus: 'pending' | 'approved' | 'rejected' | null;
   submissionAnswer: string | null;
   reviewNote: string | null;
+  groupName: string;
+}
+
+export interface ShopItem {
+  id: number;
+  title: string;
+  description: string;
+  costCoins: number;
+  imageUrl: string | null;
+  category: string;
+  /** null — cheklanmagan */
+  stock: number | null;
 }
 
 export interface ShopData {
   coins: number;
-  items: Array<{ id: number; title: string; description: string; costCoins: number }>;
-  purchases: Array<{ id: number; costCoins: number; createdAt: string; title: string; description: string }>;
+  items: ShopItem[];
+  purchases: Array<{ id: number; costCoins: number; createdAt: string; title: string; description: string; imageUrl: string | null }>;
 }
 
 export function getStudentToken(): string | null {

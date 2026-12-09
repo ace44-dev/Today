@@ -4,12 +4,12 @@ import { haptic, telegram } from './telegramChrome';
 import './mobile.css';
 
 type Props = {
-  role: string;
+  role?: string;
   title: string;
   subtitle: string;
   identifier: {
     label: string; placeholder: string; icon: ReactNode; value: string; onChange: (value: string) => void;
-    type?: 'text' | 'email'; inputMode?: 'text' | 'email'; autoCapitalize?: 'none' | 'characters'; autoComplete?: string;
+    type?: 'text' | 'email'; inputMode?: 'text' | 'email' | 'tel'; autoCapitalize?: 'none' | 'characters'; autoComplete?: string;
   };
   password: string;
   onPassword: (value: string) => void;
@@ -27,9 +27,9 @@ export default function MobileLogin({ role, title, subtitle, identifier, passwor
 
   useEffect(() => {
     const previous = document.body.style.background;
-    document.body.style.background = '#faf6ee';
+    document.body.style.background = '#f4f5f8';
     const app = telegram();
-    try { app?.setHeaderColor?.('#faf6ee'); app?.setBackgroundColor?.('#faf6ee'); } catch { /* eski Telegram */ }
+    try { app?.setHeaderColor?.('#f4f5f8'); app?.setBackgroundColor?.('#f4f5f8'); } catch { /* eski Telegram */ }
     return () => {
       document.body.style.background = previous;
       try { app?.setHeaderColor?.(restoreChrome); app?.setBackgroundColor?.(restoreChrome); } catch { /* eski Telegram */ }
@@ -48,7 +48,7 @@ export default function MobileLogin({ role, title, subtitle, identifier, passwor
     <header className="m-login-top">
       <span className="m-login-mark"><GraduationCap size={24} /></span>
       <b>Today Ta’lim</b>
-      <span className="m-login-role">{role}</span>
+      {role && <span className="m-login-role">{role}</span>}
     </header>
     <div className="m-login-head">
       <h1>{title}</h1>
