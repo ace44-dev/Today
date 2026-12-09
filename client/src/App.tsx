@@ -32,6 +32,7 @@ import AuthorShell from './author/AuthorShell';
 import AuthorProtectedRoute from './author/AuthorProtectedRoute';
 import AuthorDashboard from './author/AuthorDashboard';
 import PlacementBankPage from './author/PlacementBankPage';
+import PsychQuestionsPage from './author/PsychQuestionsPage'
 import PapersPage from './author/PapersPage';
 import PaperEditorPage from './author/PaperEditorPage';
 import PanelHome from './admin/PanelHome';
@@ -199,6 +200,7 @@ function authorRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<AuthorShell />}>
         <Route index element={<AuthorDashboard />} />
         <Route path="placement" element={<PlacementBankPage />} />
+        <Route path="psych" element={<PsychQuestionsPage />} />
         <Route path="papers" element={<PapersPage />} />
         <Route path="papers/:id" element={<PaperEditorPage />} />
       </Route>

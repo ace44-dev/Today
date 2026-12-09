@@ -642,9 +642,35 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(saved.data).toMatchObject({ claimed: 'B1', confirmed: false });
     expect((await call('POST', `/students/${id}/cefr-result`, 'tablet', { skills: [skills[0], { skill: 'reading', correct: 7, total: 10 }] })).data.confirmed, '60%+ in both').toBe(true);
     expect((await call('POST', `/students/${id}/survey`, 'tablet', { answers: {} })).status).toBe(400);
-    expect((await call('POST', `/students/${id}/survey`, 'tablet', { answers: { q1: 2, q2: 0 } })).status).toBe(200);
+    expect((await call('POST', `/students/${id}/survey`, 'tablet', { answers: { 'no-such-key': 1 } })).status, 'unknown keys only').toBe(400);
+    const bank = await call('GET', '/psych-questions', 'tablet');
+    expect(bank.status).toBe(200);
+    expect(bank.data.length).toBeGreaterThan(10);
+    expect(JSON.stringify(bank.data), 'flags are hidden from the student').not.toContain('flag');
+    const first = bank.data[0];
+    expect((await call('POST', `/students/${id}/survey`, 'tablet', { answers: { [first.id]: 0, 'old-key': 3, [bank.data[1].id]: 8 } })).status).toBe(200);
+    const report = (await call('GET', `/students/${id}/profile`, 'manager')).data.psychReport;
+    expect(report.answers).toHaveLength(1);
+    expect(report.answers[0]).toMatchObject({ key: first.id, prompt: first.prompt, answer: first.options[0] });
     expect(await row()).toMatchObject({ cefrOutcome: { claimed: 'B1', confirmed: true }, psychSubmitted: true });
     expect((await call('GET', `/students/${id}`, 'manager')).data).not.toHaveProperty('psych_answers');
+  });
+
+  it('lets author and superadmin manage psych questions, others cannot', async () => {
+    const dto = { category: 'family', prompt: 'E2E savol?', options: [{ text: 'Ha' }, { text: 'Yo‘q', flag: true }] };
+    expect((await call('GET', '/psych-questions/admin', 'manager')).status).toBe(403);
+    expect((await call('POST', '/psych-questions', 'manager', dto)).status).toBe(403);
+    expect((await call('POST', '/psych-questions', 'author', { ...dto, options: [{ text: 'Bitta' }] })).status).toBe(400);
+    const created = await call('POST', '/psych-questions', 'author', dto);
+    expect(created.status).toBe(201);
+    const id = created.data.id;
+    expect((await call('PATCH', `/psych-questions/${id}`, 'superadmin', { prompt: 'E2E yangilandi?' })).status).toBe(200);
+    expect((await call('POST', `/psych-questions/${id}/move`, 'author', { direction: 'up' })).status).toBe(200);
+    expect((await call('PATCH', `/psych-questions/${id}`, 'author', { isActive: false })).status).toBe(200);
+    const student = await call('GET', '/psych-questions', 'tablet');
+    expect(student.data.some((q: { prompt: string }) => q.prompt === 'E2E yangilandi?')).toBe(false);
+    expect((await call('GET', '/psych-questions/admin', 'author')).data.some((q: { id: number }) => q.id === id)).toBe(true);
+    expect((await call('DELETE', `/psych-questions/${id}`, 'author')).status).toBe(200);
   });
 
   it('stores role-specific profile fields, last login and locks after failed logins', async () => {

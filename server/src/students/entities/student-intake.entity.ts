@@ -144,6 +144,10 @@ export class StudentIntake {
   @Column({ name: 'psych_answers', type: 'jsonb', nullable: true })
   psychAnswers: Record<string, number> | null;
 
+  /** So'rovnoma natijasi savol matni bilan birga (savollar keyin o'zgarsa ham o'qiladi). */
+  @Column({ name: 'psych_snapshot', type: 'jsonb', nullable: true })
+  psychSnapshot: { key: string; category: string; prompt: string; answer: string; index: number; flag: boolean }[] | null;
+
   @Column({ name: 'psych_finished_at', type: 'timestamptz', nullable: true })
   psychFinishedAt: Date | null;
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarRange,
+  ClipboardList,
   CircleHelp,
   ExternalLink,
   FilePenLine,
@@ -41,6 +42,7 @@ export default function AuthorShell() {
   const items = [
     { label: 'Umumiy ko‘rinish', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Qabul testi savollari', path: `${base}/placement`, icon: CircleHelp, end: false },
+    { label: 'Psixologik so‘rovnoma', path: `${base}/psych`, icon: ClipboardList, end: false },
     { label: 'Imtihon varaqlari', path: `${base}/papers`, icon: FileStack, end: false },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));

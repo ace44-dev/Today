@@ -409,3 +409,34 @@ export const updateShopItem = (id: number, input: Partial<ShopItemInput>) =>
   adminApi<ShopItemAdmin>(`/shop-items/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 export const deleteShopItem = (id: number) =>
   adminApi<{ removed: boolean; archived: boolean }>(`/shop-items/${id}`, { method: "DELETE" });
+// ---- Psixologik so'rovnoma savollari ----
+
+export type PsychCategory = "family" | "study" | "character";
+export const PSYCH_CATEGORY_LABEL: Record<PsychCategory, string> = {
+  family: "Oila va uy sharoiti",
+  study: "O‘qish odatlari",
+  character: "Xarakter va muloqot",
+};
+export type PsychOption = { text: string; flag?: boolean };
+export type PsychQuestionAdmin = {
+  id: number;
+  key: string;
+  category: PsychCategory;
+  prompt: string;
+  options: PsychOption[];
+  position: number;
+  isActive: boolean;
+};
+export type PsychQuestionInput = { category: PsychCategory; prompt: string; options: PsychOption[]; isActive?: boolean };
+/** O'quvchiga ko'rsatiladigan savol (bayroqlarsiz). */
+export type PsychQuestionPublic = { id: string; category: PsychCategory; prompt: string; options: string[] };
+
+export const getPsychQuestions = () => adminApi<PsychQuestionPublic[]>("/psych-questions");
+export const getPsychQuestionsAdmin = () => adminApi<PsychQuestionAdmin[]>("/psych-questions/admin");
+export const createPsychQuestion = (input: PsychQuestionInput) =>
+  adminApi<PsychQuestionAdmin>("/psych-questions", { method: "POST", body: JSON.stringify(input) });
+export const updatePsychQuestion = (id: number, input: Partial<PsychQuestionInput>) =>
+  adminApi<PsychQuestionAdmin>(`/psych-questions/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export const movePsychQuestion = (id: number, direction: "up" | "down") =>
+  adminApi<unknown>(`/psych-questions/${id}/move`, { method: "POST", body: JSON.stringify({ direction }) });
+export const deletePsychQuestion = (id: number) => adminApi<unknown>(`/psych-questions/${id}`, { method: "DELETE" });

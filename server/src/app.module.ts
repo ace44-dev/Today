@@ -33,6 +33,7 @@ import { BookflowModule } from './bookflow/bookflow.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { PushModule } from './push/push.module.js';
 import { ShopModule } from './shop/shop.module.js';
+import { PsychModule } from './psych/psych.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -95,6 +96,7 @@ import { HealthController } from './health.controller.js';
     TeacherResultsModule,
     BookflowModule,
     MessagesModule,
+    PsychModule,
     TasksModule,
     ExamTabletsModule,
     AttendanceModule,

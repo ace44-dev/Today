@@ -165,7 +165,13 @@ export class StudentsService {
     const paid = payments.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0);
     const finance = { expected: owed.expected, monthly: owed.monthly, paid, debt: Math.max(owed.expected - paid, 0) };
 
-    return { student, groups, attendance, lessons, payments, finance };
+    const [psych] = await this.dataSource.query(
+      `SELECT psych_snapshot AS answers, psych_finished_at AS "finishedAt" FROM student_intakes WHERE id = $1`,
+      [id],
+    );
+    const psychReport = psych?.answers ? { finishedAt: psych.finishedAt, answers: psych.answers } : null;
+
+    return { student, groups, attendance, lessons, payments, finance, psychReport };
   }
 
   async stats() {
@@ -325,9 +331,22 @@ export class StudentsService {
     if (entries.length === 0 || entries.length > 50 || entries.some(([key, value]) => key.length > 40 || !Number.isInteger(value) || value < 0 || value > 9)) {
       throw new BadRequestException('So‘rovnoma javoblari noto‘g‘ri.');
     }
+    const questions: { key: string; category: string; prompt: string; options: { text: string; flag?: boolean }[] }[] = await this.dataSource.query(
+      `SELECT key, category, prompt, options FROM psych_questions WHERE is_active ORDER BY position, id`,
+    );
+    const kept: Record<string, number> = {};
+    const snapshot: { key: string; category: string; prompt: string; answer: string; index: number; flag: boolean }[] = [];
+    for (const question of questions) {
+      const index = dto.answers[question.key];
+      const option = Number.isInteger(index) ? question.options[index] : undefined;
+      if (!option) continue;
+      kept[question.key] = index;
+      snapshot.push({ key: question.key, category: question.category, prompt: question.prompt, answer: option.text, index, flag: option.flag === true });
+    }
+    if (snapshot.length === 0) throw new BadRequestException('So‘rovnoma javoblari noto‘g‘ri.');
     const rows = await this.dataSource.query(
-      `UPDATE student_intakes SET psych_answers = $2::jsonb, psych_finished_at = now() WHERE id = $1 RETURNING id`,
-      [id, JSON.stringify(dto.answers)],
+      `UPDATE student_intakes SET psych_answers = $2::jsonb, psych_snapshot = $3::jsonb, psych_finished_at = now() WHERE id = $1 RETURNING id`,
+      [id, JSON.stringify(kept), JSON.stringify(snapshot)],
     );
     if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('O‘quvchi topilmadi.');
     return { saved: true };

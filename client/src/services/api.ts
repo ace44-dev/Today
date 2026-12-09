@@ -384,7 +384,13 @@ export interface ProfileLesson {
   note: string;
 }
 
+export type PsychReport = {
+  finishedAt: string;
+  answers: { key: string; category: "family" | "study" | "character"; prompt: string; answer: string; index: number; flag: boolean }[];
+};
+
 export interface StudentProfile {
+  psychReport: PsychReport | null;
   student: Omit<Student, "testResults"> & {
     testResults: ProfileTestResult[];
     claimedCefr: string | null;

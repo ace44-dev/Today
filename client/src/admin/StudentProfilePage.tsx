@@ -152,7 +152,43 @@ function General({ data }: { data: StudentProfile }) {
           <Field label="Psixologik so‘rovnoma">{s.psychSubmitted ? "Topshirgan" : "Topshirmagan"}</Field>
         </dl>
       </Section>
+
+      {data.psychReport && <PsychSection report={data.psychReport} />}
     </div>
+  );
+}
+
+const PSYCH_TITLES = { family: "Oila va uy sharoiti", study: "O‘qish odatlari", character: "Xarakter va muloqot" } as const;
+
+function PsychSection({ report }: { report: NonNullable<StudentProfile["psychReport"]> }) {
+  const flagged = report.answers.filter((item) => item.flag).length;
+  return (
+    <Section title="Psixologik so‘rovnoma natijasi" icon={<ClipboardList size={16} />}>
+      <p className="mb-4 text-xs text-gray-500">
+        {formatDate(report.finishedAt)} · {report.answers.length} ta javob ·{" "}
+        {flagged > 0 ? <strong className="text-amber-700">{flagged} ta javob e’tibor talab qiladi</strong> : "e’tibor talab qiladigan javob yo‘q"}.
+        Bu tashxis emas — suhbat uchun ishora.
+      </p>
+      <div className="space-y-5">
+        {(Object.keys(PSYCH_TITLES) as (keyof typeof PSYCH_TITLES)[]).map((category) => {
+          const rows = report.answers.filter((item) => item.category === category);
+          if (rows.length === 0) return null;
+          return (
+            <div key={category}>
+              <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">{PSYCH_TITLES[category]}</h4>
+              <ul className="space-y-2">
+                {rows.map((item) => (
+                  <li key={item.key} className={`rounded-lg border px-3 py-2 text-sm ${item.flag ? "border-amber-300 bg-amber-50" : "border-gray-100 bg-gray-50"}`}>
+                    <p className="text-gray-600">{item.prompt}</p>
+                    <p className={`mt-0.5 font-semibold ${item.flag ? "text-amber-800" : "text-gray-900"}`}>{item.flag && "⚑ "}{item.answer}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </Section>
   );
 }
 
