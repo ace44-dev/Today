@@ -1,15 +1,12 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   Injectable,
   Logger,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
-
-type TelegramUser = { id?: number; first_name?: string; last_name?: string };
+import { verifyInitData } from './init-data.js';
 
 @Injectable()
 export class TelegramTeacherAuthService {
@@ -25,7 +22,7 @@ export class TelegramTeacherAuthService {
     const botToken = this.config.get<string>('TELEGRAM_BOT_TOKEN');
     if (!botToken) throw new ServiceUnavailableException('Telegram bot sozlanmagan.');
 
-    const telegramUserId = this.validateInitData(initData, botToken);
+    const telegramUserId = verifyInitData(initData, botToken);
     const rows = await this.dataSource.query(`
       SELECT u.id, u.full_name AS "fullName", u.email, u.phone,
              f.name AS "filialName", s.name AS "schoolName"
@@ -64,28 +61,5 @@ export class TelegramTeacherAuthService {
         filialName: user.filialName ?? 'Asosiy filial',
       },
     };
-  }
-
-  private validateInitData(initData: string, botToken: string): string {
-    if (!initData || initData.length > 4096) {
-      throw new UnauthorizedException('Telegram sessiyasi topilmadi. WebApp’ni bot ichidan oching.');
-    }
-
-    const params = new URLSearchParams(initData);
-    const userValue = params.get('user');
-    if (!userValue) {
-      throw new UnauthorizedException('Telegram sessiya ma’lumotlari noto‘g‘ri.');
-    }
-
-    let telegramUser: TelegramUser;
-    try {
-      telegramUser = JSON.parse(userValue) as TelegramUser;
-    } catch {
-      throw new UnauthorizedException('Telegram foydalanuvchisi aniqlanmadi.');
-    }
-    if (!Number.isSafeInteger(telegramUser.id) || Number(telegramUser.id) <= 0) {
-      throw new UnauthorizedException('Telegram foydalanuvchisi aniqlanmadi.');
-    }
-    return String(telegramUser.id);
   }
 }

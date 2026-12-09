@@ -4,15 +4,15 @@ import { markSignedOut } from '../telegram/telegramApi';
 import { assetUrl } from '../services/siteApi';
 import {
   BookOpen, BookOpenCheck, Check, ChevronRight, CircleUserRound, Clock, Coins, Flame, Gift, Home, LogOut,
-  ArrowUpDown, CalendarCheck, Heart, Phone, UserRound, History, Paperclip, Search, Send, ShoppingBag, Sparkles, Star, Ticket, Trophy,
+  ArrowUpDown, Bell, CalendarCheck, Heart, KeyRound, Phone, UserRound, History, Paperclip, Search, Send, ShoppingBag, Sparkles, Star, Ticket, Trophy,
 } from 'lucide-react';
 import { ConfirmSheet, Empty, Loading, Notice, ScreenHeader, Section, Sheet, TabBar } from '../telegram/mobile/ui';
 import { homeworkKind, subjectInfo } from './subjects';
 import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
 import '../telegram/telegram-teacher.css';
 import {
-  buyShopItem, getStudentDashboard, getStudentHomework, getStudentMe, getStudentShop, getStudentUser, isStudentLoggedIn,
-  logoutStudent, submitHomework, uploadStudentFile,
+  buyShopItem, changeStudentPassword, getStudentDashboard, getStudentHomework, getStudentMe, getStudentShop, getStudentUser, isStudentLoggedIn,
+  logoutStudent, setStudentNotifications, submitHomework, unlinkStudentTelegram, uploadStudentFile,
   type HomeworkItem, type ShopData, type ShopItem, type StudentDashboard, type StudentProfile, type StudentUser,
 } from './studentApi';
 
@@ -87,6 +87,12 @@ export default function StudentApp() {
   const [product, setProduct] = useState<ShopItem | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showRank, setShowRank] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
+  const [pwdOld, setPwdOld] = useState('');
+  const [pwdNew, setPwdNew] = useState('');
+  const [pwdBusy, setPwdBusy] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+  const [notifyBusy, setNotifyBusy] = useState(false);
   const [shopQuery, setShopQuery] = useState('');
   const [shopCategory, setShopCategory] = useState('');
   const [shopSort, setShopSort] = useState<'default' | 'cheap' | 'pricey'>('default');
@@ -149,8 +155,31 @@ export default function StudentApp() {
   }, [loadDashboard]);
 
   function signOut() {
+    void unlinkStudentTelegram(); // token hali o'chmagan: bot xabarlari shu qurilmaga kelmasin
     logoutStudent(); markSignedOut(); setConfirmOut(false); setView('login'); setUser(null); setDashboard(null); setHomework([]); setShop(null); setProfile(null);
     setError(''); setNotice(''); setAnswer('');
+  }
+
+  async function toggleNotifications() {
+    if (!profile || notifyBusy) return;
+    const next = !profile.notifyEnabled;
+    setNotifyBusy(true); setProfile({ ...profile, notifyEnabled: next });
+    try { await setStudentNotifications(next); haptic.tap(); }
+    catch (cause) { setProfile((current) => (current ? { ...current, notifyEnabled: !next } : current)); setError(cause instanceof Error ? cause.message : 'Saqlab bo‘lmadi.'); }
+    finally { setNotifyBusy(false); }
+  }
+
+  function closePassword() { setShowPwd(false); setPwdOld(''); setPwdNew(''); setPwdError(''); }
+
+  async function savePassword() {
+    if (pwdNew.length < 6) { setPwdError('Yangi parol kamida 6 belgidan iborat bo‘lsin.'); return; }
+    if (pwdNew === pwdOld) { setPwdError('Yangi parol eskisidan farq qilsin.'); return; }
+    setPwdBusy(true); setPwdError('');
+    try {
+      await changeStudentPassword(pwdOld, pwdNew);
+      closePassword(); setNotice('Parol o‘zgartirildi.'); haptic.success();
+    } catch (cause) { setPwdError(cause instanceof Error ? cause.message : 'Parolni o‘zgartirib bo‘lmadi.'); }
+    finally { setPwdBusy(false); }
   }
 
   function goTab(tab: TabView) {
@@ -466,6 +495,21 @@ export default function StudentApp() {
           </div>
         </Section>
 
+        <Section title="Sozlamalar">
+          <div className="st-settings">
+            {profile.telegramLinked && <button type="button" className="st-set-row" role="switch" aria-checked={profile.notifyEnabled} onClick={() => void toggleNotifications()}>
+              <span className="st-set-ico is-bell"><Bell size={18} /></span>
+              <span className="st-set-text"><b>Bildirishnomalar</b><small>Yangi vazifa, baho va dars eslatmasi</small></span>
+              <span className={`st-switch ${profile.notifyEnabled ? 'is-on' : ''}`} aria-hidden><i /></span>
+            </button>}
+            <button type="button" className="st-set-row" onClick={() => { setShowPwd(true); setPwdError(''); }}>
+              <span className="st-set-ico is-key"><KeyRound size={18} /></span>
+              <span className="st-set-text"><b>Parolni o‘zgartirish</b><small>Kirish parolini yangilang</small></span>
+              <ChevronRight size={18} className="st-set-go" />
+            </button>
+          </div>
+        </Section>
+
         <button type="button" className="st-signout" onClick={() => setConfirmOut(true)}><LogOut size={18} /> Hisobdan chiqish</button>
       </>}
     </div>}
@@ -483,6 +527,14 @@ export default function StudentApp() {
       <GiftThumb item={product} className="is-big" />
       <p className="m-hw-text">{product.description || 'Tavsif yo‘q.'}</p>
       <div className="st-prod-meta"><span><small>Narxi</small><b><Coins size={15} />{product.costCoins}</b></span><span><small>Balansingiz</small><b>{shop.coins}</b></span>{product.stock !== null && <span><small>Omborda</small><b>{product.stock} dona</b></span>}</div>
+    </Sheet>}
+    {showPwd && <Sheet title="Parolni o‘zgartirish" onClose={closePassword}
+      footer={<button type="button" className="m-btn is-block" disabled={pwdBusy || !pwdOld || !pwdNew} onClick={() => void savePassword()}>{pwdBusy ? 'Saqlanmoqda…' : 'Saqlash'}</button>}>
+      <div className="st-pwd">
+        <label className="m-input"><span>Joriy parol</span><div><input type="password" autoComplete="current-password" value={pwdOld} onChange={(event) => setPwdOld(event.target.value)} /></div></label>
+        <label className="m-input"><span>Yangi parol</span><div><input type="password" autoComplete="new-password" value={pwdNew} onChange={(event) => setPwdNew(event.target.value)} placeholder="Kamida 6 belgi" /></div></label>
+        {pwdError && <Notice tone="error">{pwdError}</Notice>}
+      </div>
     </Sheet>}
     {showRank && profile && <Sheet title="Guruh reytingi" subtitle="O‘rtacha baho bo‘yicha" onClose={() => setShowRank(false)}>
       <ul className="st-rank is-sheet">{rankList.map((member, index) => <li key={member.fullName} className={member.fullName === profile.fullName ? 'is-me' : ''}>

@@ -314,7 +314,7 @@
 
 /* ===== O'quvchi: iliq marjon mavzusi va bosh sahifa ===== */
 .st-mobile{background:var(--m-bg);padding-left:14px;padding-right:14px}
-.st-mobile .m-btn:not(.is-soft):not(.is-danger){background:var(--m-accent)}
+.st-mobile .m-btn:not(.is-soft):not(.is-danger){background:var(--m-accent);color:var(--m-on-accent)}
 .st-mobile .m-chips button.is-on{background:var(--m-accent);color:var(--m-on-accent)}
 .st-mobile .m-me-avatar{background:linear-gradient(160deg,var(--m-accent-hi),var(--m-accent-lo));box-shadow:0 8px 20px color-mix(in srgb,var(--m-accent) 25%,transparent)}
 .st-mobile .m-buy{background:var(--m-accent)}.st-mobile .m-buy.is-off{background:var(--m-fill)}
@@ -548,3 +548,21 @@ button.st-stat:active:not(:disabled){transform:scale(.97)}
 button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;outline:0}
 .st-act-head small{display:inline-flex;align-items:center;gap:2px}
 .st-week-note b{color:var(--m-ink);font-weight:600}
+
+.st-settings{display:grid;overflow:hidden;border-radius:22px;background:rgb(255 255 255 / 86%);box-shadow:0 10px 26px -20px rgb(30 27 46 / 22%)}
+.st-set-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;outline:0;-webkit-tap-highlight-color:transparent}
+.st-set-row+.st-set-row{box-shadow:inset 0 1px 0 var(--m-fill)}
+.st-set-row:active{background:var(--m-fill)}
+.st-set-ico{display:grid;flex:none;place-items:center;width:38px;height:38px;border-radius:12px}
+.st-set-ico.is-bell{background:color-mix(in srgb,#f5b53b 16%,#fff);color:#9a6a0a}
+.st-set-ico.is-key{background:color-mix(in srgb,#5b8def 14%,#fff);color:#2f5fc4}
+.st-set-text{display:grid;flex:1;min-width:0;gap:2px}
+.st-set-text b{font-size:15px;line-height:20px;font-weight:600}
+.st-set-text small{color:var(--m-mute);font-size:13px;line-height:18px}
+.st-set-go{flex:none;color:var(--m-mute)}
+.st-switch{position:relative;flex:none;width:46px;height:28px;border-radius:14px;background:#d5d9e2;transition:background .2s}
+.st-switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgb(0 0 0 / 22%);transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.st-switch.is-on{background:var(--m-accent-lo)}
+.st-switch.is-on i{transform:translateX(18px)}
+.st-pwd{display:grid;gap:14px}
+@media (prefers-reduced-motion:reduce){.st-switch,.st-switch i{transition:none}}

@@ -375,3 +375,37 @@ export async function importPapers(file: File): Promise<{ created: number; faile
   body.append("file", file);
   return adminApi("/exam-papers/import", { method: "POST", body });
 }
+
+// ---- O'quvchi do'koni (sovg'alar) ----
+
+export interface ShopItemAdmin {
+  id: number;
+  title: string;
+  description: string;
+  costCoins: number;
+  imageUrl: string | null;
+  category: string;
+  /** null — cheklanmagan */
+  stock: number | null;
+  isActive: boolean;
+  sortOrder: number;
+  purchaseCount: number;
+}
+
+export type ShopItemInput = {
+  title: string;
+  description: string;
+  costCoins: number;
+  category: string;
+  stock: number | null;
+  imageUrl: string;
+  isActive: boolean;
+};
+
+export const getShopItems = () => adminApi<ShopItemAdmin[]>("/shop-items");
+export const createShopItem = (input: ShopItemInput) =>
+  adminApi<ShopItemAdmin>("/shop-items", { method: "POST", body: JSON.stringify(input) });
+export const updateShopItem = (id: number, input: Partial<ShopItemInput>) =>
+  adminApi<ShopItemAdmin>(`/shop-items/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export const deleteShopItem = (id: number) =>
+  adminApi<{ removed: boolean; archived: boolean }>(`/shop-items/${id}`, { method: "DELETE" });

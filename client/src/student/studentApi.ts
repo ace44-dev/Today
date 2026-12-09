@@ -1,3 +1,5 @@
+import { telegram } from '../telegram/mobile/telegramChrome';
+
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 const TOKEN_KEY = 'today_student_token';
@@ -26,6 +28,8 @@ export interface StudentProfile {
   leaderboard: LeaderboardEntry[];
   teacherName: string | null;
   teacherPhone: string | null;
+  notifyEnabled: boolean;
+  telegramLinked: boolean;
   attendance: { total: number; present: number; late: number; absent: number };
   rank: { place: number; size: number } | null;
 }
@@ -85,11 +89,11 @@ export interface ShopData {
 }
 
 export function getStudentToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY);
+  return localStorage.getItem(TOKEN_KEY);
 }
 
 export function getStudentUser(): StudentUser | null {
-  const raw = sessionStorage.getItem(USER_KEY);
+  const raw = localStorage.getItem(USER_KEY);
   if (!raw) return null;
   try { return JSON.parse(raw) as StudentUser; } catch { return null; }
 }
@@ -99,6 +103,8 @@ export function isStudentLoggedIn(): boolean {
 }
 
 export function logoutStudent(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
 }
@@ -128,13 +134,19 @@ export async function loginStudent(accessCode: string, password: string) {
     user: StudentUser;
   }>('/student/login', {
     method: 'POST',
-    body: JSON.stringify({ accessCode, password }),
+    body: JSON.stringify({ accessCode, password, ...(telegram()?.initData ? { initData: telegram()?.initData } : {}) }),
   }, false);
-  sessionStorage.setItem(TOKEN_KEY, result.accessToken);
-  sessionStorage.setItem(USER_KEY, JSON.stringify(result.user));
+  localStorage.setItem(TOKEN_KEY, result.accessToken);
+  localStorage.setItem(USER_KEY, JSON.stringify(result.user));
   return result;
 }
 
+export const changeStudentPassword = (currentPassword: string, newPassword: string) =>
+  request<{ changed: boolean }>('/student/password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+export const setStudentNotifications = (enabled: boolean) =>
+  request<{ notifyEnabled: boolean }>('/student/notifications', { method: 'POST', body: JSON.stringify({ enabled }) });
+/** Chiqishda Telegram bog'lanishini uzadi; xato bo'lsa chiqishga xalaqit bermaydi. */
+export const unlinkStudentTelegram = () => request<unknown>('/student/telegram/unlink', { method: 'POST' }).catch(() => undefined);
 export const getStudentMe = () => request<StudentProfile>('/student/me');
 export const getStudentDashboard = () => request<StudentDashboard>('/student/dashboard');
 export const getStudentHomework = () => request<{ homework: HomeworkItem[] }>('/student/homework');

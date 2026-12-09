@@ -31,6 +31,8 @@ import { EventsModule } from './events/events.module.js';
 import { TeacherResultsModule } from './teacher-results/teacher-results.module.js';
 import { BookflowModule } from './bookflow/bookflow.module.js';
 import { MessagesModule } from './messages/messages.module.js';
+import { PushModule } from './push/push.module.js';
+import { ShopModule } from './shop/shop.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -84,6 +86,8 @@ import { HealthController } from './health.controller.js';
     StudentModule,
     NotificationsModule,
     TelegramModule,
+    PushModule,
+    ShopModule,
     UploadsModule,
     SiteModule,
     LegalModule,

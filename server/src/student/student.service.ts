@@ -7,7 +7,10 @@ import {
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { ConfigService } from '@nestjs/config';
 import { UploadsService } from '../uploads/uploads.service.js';
+import { PushService } from '../push/push.service.js';
+import { verifyInitData } from '../telegram/init-data.js';
 
 const COIN_HOMEWORK_SUBMIT = 5;
 const COIN_ATTENDANCE = 1;
@@ -20,9 +23,11 @@ export class StudentService {
     private readonly dataSource: DataSource,
     private readonly jwt: JwtService,
     private readonly uploads: UploadsService,
+    private readonly config: ConfigService,
+    private readonly push: PushService,
   ) {}
 
-  async login(accessCode: string, password: string) {
+  async login(accessCode: string, password: string, initData?: string) {
     const code = accessCode.trim().toUpperCase();
     const rows = await this.dataSource.query(
       `SELECT s.id, s.full_name AS "fullName", s.grade, s.access_code AS "accessCode", s.password_hash AS "passwordHash"
@@ -36,6 +41,8 @@ export class StudentService {
     const ok = await bcrypt.compare(password, student.passwordHash);
     if (!ok) throw new UnauthorizedException('Kod yoki parol noto‘g‘ri.');
 
+    await this.linkTelegram(student.id, initData);
+
     const token = await this.jwt.signAsync({
       sub: student.id,
       email: student.accessCode,
@@ -46,6 +53,42 @@ export class StudentService {
       tokenType: 'Bearer',
       user: { id: student.id, fullName: student.fullName, grade: student.grade, role: 'student' },
     };
+  }
+
+  /**
+   * Mini-app ichidan kirilsa, imzosi tekshirilgan Telegram ID o'quvchiga bog'lanadi (bildirishnomalar uchun).
+   * Bitta Telegram hisob bitta o'quvchiga bog'lanadi: telefon boshqa o'quvchiga o'tsa, eskisining xabarlari to'xtaydi.
+   * Xato bo'lsa kirishni to'xtatmaydi.
+   */
+  private async linkTelegram(studentId: number, initData?: string) {
+    const botToken = this.config.get<string>('TELEGRAM_BOT_TOKEN');
+    if (!initData || !botToken) return;
+    try {
+      const telegramId = verifyInitData(initData, botToken);
+      await this.dataSource.query(`UPDATE school_students SET telegram_user_id = NULL WHERE telegram_user_id = $1 AND id <> $2`, [telegramId, studentId]);
+      await this.dataSource.query(`UPDATE school_students SET telegram_user_id = $1 WHERE id = $2`, [telegramId, studentId]);
+    } catch { /* imzo noto'g'ri yoki bot sozlanmagan — faqat bildirishnoma bo'lmaydi */ }
+  }
+
+  /** Hisobdan chiqqanda: bu qurilmaga boshqa xabar kelmasin. */
+  async unlinkTelegram(studentId: number) {
+    await this.dataSource.query(`UPDATE school_students SET telegram_user_id = NULL WHERE id = $1`, [studentId]);
+    return { unlinked: true };
+  }
+
+  async setNotifications(studentId: number, enabled: boolean) {
+    await this.dataSource.query(`UPDATE school_students SET notify_enabled = $2 WHERE id = $1`, [studentId, enabled]);
+    return { notifyEnabled: enabled };
+  }
+
+  async changePassword(studentId: number, current: string, next: string) {
+    const [row] = await this.dataSource.query(`SELECT password_hash AS "passwordHash" FROM school_students WHERE id = $1 AND is_active = true`, [studentId]);
+    if (!row?.passwordHash || !(await bcrypt.compare(current, row.passwordHash))) {
+      throw new UnauthorizedException('Joriy parol noto‘g‘ri.');
+    }
+    if (next === current) throw new BadRequestException('Yangi parol joriy paroldan farq qilishi kerak.');
+    await this.dataSource.query(`UPDATE school_students SET password_hash = $2 WHERE id = $1`, [studentId, await bcrypt.hash(next, 12)]);
+    return { changed: true };
   }
 
   /** coin_transactions asosida balans */
@@ -85,7 +128,8 @@ export class StudentService {
       `SELECT s.id, s.full_name AS "fullName", s.grade, s.admission_level AS "admissionLevel",
               g.id AS "groupId", g.name AS "groupName", g.schedule,
               sc.name AS "schoolName", f.name AS "filialName",
-              tu.full_name AS "teacherName", tu.phone AS "teacherPhone"
+              tu.full_name AS "teacherName", tu.phone AS "teacherPhone",
+              s.notify_enabled AS "notifyEnabled", (s.telegram_user_id IS NOT NULL) AS "telegramLinked"
        FROM school_students s
        JOIN school_groups g ON g.id = s.group_id
        LEFT JOIN teachers t ON t.id = g.teacher_id
@@ -229,6 +273,7 @@ export class StudentService {
        VALUES ($1, $2, 'vazifa', $3) ON CONFLICT DO NOTHING`,
       [studentId, COIN_HOMEWORK_SUBMIT, `hwsubmit:${studentId}:${lessonId}`],
     );
+    void this.push.homeworkSubmitted(studentId, lessonId);
     return { saved: true, status: submission.status, coinsAwarded: COIN_HOMEWORK_SUBMIT };
   }
 

@@ -22,6 +22,7 @@ import BooksPage from './admin/BooksPage';
 import SitePage from './admin/SitePage';
 import BookOrdersPage from './admin/BookOrdersPage';
 import RoomsPage from './admin/RoomsPage';
+import ShopPage from './admin/ShopPage';
 import FinancePage from './admin/FinancePage';
 import AnalyticsPage from './admin/AnalyticsPage';
 import SettingsPage from './admin/SettingsPage';
@@ -135,6 +136,7 @@ function panelRoutes(base: string) {
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />
+            <Route path="shop" element={<ShopPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="results" element={<ResultsReviewPage />} />

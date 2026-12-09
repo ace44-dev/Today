@@ -9,6 +9,7 @@ import * as bcrypt from 'bcryptjs';
 import { generateLessonPlans, LESSON_WINDOW_DAYS } from './lesson-plan-generator.js';
 import { StudentService } from '../student/student.service.js';
 import { UploadsService } from '../uploads/uploads.service.js';
+import { PushService } from '../push/push.service.js';
 import {
   CreateLessonPlanDto,
   CreateSchoolGroupDto,
@@ -29,6 +30,7 @@ export class SchoolService {
     private readonly dataSource: DataSource,
     private readonly studentService: StudentService,
     private readonly uploads: UploadsService,
+    private readonly push: PushService,
   ) {}
 
   async adminBootstrap() {
@@ -318,6 +320,7 @@ export class SchoolService {
       throw new BadRequestException('Tanlangan o‘quvchi bu guruhga biriktirilmagan.');
     }
 
+    const before = await this.push.snapshotLesson(lesson.id);
     await this.dataSource.transaction(async (manager) => {
       await manager.query(
         `UPDATE lesson_plans SET homework = $2, updated_at = now() WHERE id = $1`,
@@ -355,6 +358,8 @@ export class SchoolService {
     if (dto.materialUrl !== undefined && (dto.materialUrl || null) !== lesson.material_url) {
       await this.uploads.remove(lesson.material_url);
     }
+    // Bildirishnoma javobni kechiktirmaydi va xatosi saqlashni buzmaydi.
+    void this.push.journalSaved(lesson.id, groupId, before, dto.homework, dto.entries);
     return { saved: true };
   }
 
