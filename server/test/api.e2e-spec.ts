@@ -54,6 +54,7 @@ async function cleanup() {
   await db.query(`DELETE FROM bf_requests WHERE branch_name LIKE 'E2E %'`);
   await db.query(`DELETE FROM bf_movements WHERE book_id IN (SELECT id FROM books WHERE title LIKE 'E2E %')`);
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
+  await db.query(`DELETE FROM payments WHERE student_id IN (SELECT id FROM student_intakes WHERE full_name LIKE 'E2E %')`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
   await db.query(
     `UPDATE exam_tablets SET device_id = NULL, last_seen = NULL, student_id = NULL, student_name = NULL, subject = NULL, mode = NULL, cefr = NULL, phase = NULL, started_at = NULL`,
@@ -653,7 +654,49 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(report.answers).toHaveLength(1);
     expect(report.answers[0]).toMatchObject({ key: first.id, prompt: first.prompt, answer: first.options[0] });
     expect(await row()).toMatchObject({ cefrOutcome: { claimed: 'B1', confirmed: true }, psychSubmitted: true });
+    const inList = async (psych: string) => {
+      const res = await call('GET', `/students?psych=${psych}&q=E2E%20CEFR&page=1&pageSize=50`, 'manager');
+      expect(res.status).toBe(200);
+      return res.data.items.some((student: { id: string }) => student.id === id);
+    };
+    expect(await inList('done'), 'submitted survey is listed').toBe(true);
+    expect(await inList('missing')).toBe(false);
+    expect((await call('GET', `/students?q=E2E%20CEFR&page=1&pageSize=50`, 'manager')).data.items[0].psychFlags).toEqual(expect.any(Number));
     expect((await call('GET', `/students/${id}`, 'manager')).data).not.toHaveProperty('psych_answers');
+  });
+
+  it('student app account: payments, debt and exam results only for the linked student', async () => {
+    const intake = await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, father_phone, subjects, consent, test_results)
+       VALUES ('E2E Hisob', '901119999', '+998 90 111 22 33', ARRAY['E2E Fan'], true,
+               '[{"subject":"E2E Fan","score":7,"total":10,"reached_level":2,"completed_at":"2026-01-02T10:00:00Z"}]'::jsonb) RETURNING id`,
+    );
+    const iid = intake.rows[0].id;
+    const teacher = await db.query(`SELECT id FROM teachers LIMIT 1`);
+    const group = await db.query(
+      `INSERT INTO school_groups (name, teacher_id, filial_id) VALUES ('E2E hisob guruh', $1, (SELECT id FROM filials ORDER BY id LIMIT 1)) RETURNING id`,
+      [teacher.rows[0].id],
+    );
+    const hash = await bcrypt.hash('HisobPass123', 10);
+    await db.query(
+      `INSERT INTO school_students (group_id, full_name, intake_id, access_code, password_hash) VALUES ($1, 'E2E Hisob', $2, 'E2EHISOB1', $3)`,
+      [group.rows[0].id, iid, hash],
+    );
+    await db.query(`INSERT INTO payments (student_id, amount, method) VALUES ($1, 150000, 'cash')`, [iid]);
+
+    const login = await fetch(`${BASE}/student/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accessCode: 'e2ehisob1', password: 'HisobPass123' }) });
+    expect(login.status).toBe(201);
+    const { accessToken } = await login.json();
+    const account = await fetch(`${BASE}/student/account`, { headers: { authorization: `Bearer ${accessToken}` } });
+    expect(account.status).toBe(200);
+    expect(await account.json()).toMatchObject({
+      linked: true,
+      payments: [{ amount: 150000, method: 'cash' }],
+      finance: { paid: 150000 },
+      exams: [{ subject: 'E2E Fan', score: 7, total: 10, level: 2 }],
+    });
+    expect((await fetch(`${BASE}/student/account`)).status, 'needs a student token').toBe(401);
+    expect((await call('GET', '/student/account', 'manager')).status, 'staff token is not a student').toBe(401);
   });
 
   it('lets author and superadmin manage psych questions, others cannot', async () => {

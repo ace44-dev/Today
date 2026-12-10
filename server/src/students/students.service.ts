@@ -39,6 +39,7 @@ const SELECT = `
          s.test_results AS "testResults", s.created_at AS "createdAt",
          s.claimed_cefr AS "claimedCefr", s.preferred_times AS "preferredTimes",
          s.cefr_outcome AS "cefrOutcome", (s.psych_finished_at IS NOT NULL) AS "psychSubmitted",
+         COALESCE((SELECT count(*) FROM jsonb_array_elements(s.psych_snapshot) a WHERE a->>'flag' = 'true'), 0)::int AS "psychFlags",
          u.full_name AS "registeredByName",
          ${GROUPS_SUBQUERY} AS groups
   FROM student_intakes s
@@ -69,6 +70,7 @@ export class StudentsService {
     q?: string;
     grade?: string;
     subject?: string;
+    psych?: string;
     paging?: PageParams | null;
   }) {
     const term = likeTerm(filters.q);
@@ -82,6 +84,9 @@ export class StudentsService {
             OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p})`,
         term,
       );
+    if (filters.psych === 'flagged') where.raw(`EXISTS (SELECT 1 FROM jsonb_array_elements(s.psych_snapshot) a WHERE a->>'flag' = 'true')`);
+    else if (filters.psych === 'done') where.raw('s.psych_finished_at IS NOT NULL');
+    else if (filters.psych === 'missing') where.raw('s.psych_finished_at IS NULL');
     return queryPaged(this.dataSource, {
       select: SELECT,
       countFrom: 'SELECT COUNT(*)::int AS n FROM student_intakes s',

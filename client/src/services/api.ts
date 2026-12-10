@@ -240,6 +240,8 @@ export interface StudentGroupRef {
 
 export interface Student {
   id: string;
+  /** So'rovnomada xodim e'tibori talab qiladigan javoblar soni. */
+  psychFlags?: number;
   fullName: string;
   phone1: string;
   phone2: string;

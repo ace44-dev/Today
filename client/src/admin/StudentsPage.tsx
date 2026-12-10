@@ -38,13 +38,14 @@ export default function StudentsPage() {
   const [query, setQuery] = useState("");
   const [grade, setGrade] = useState("");
   const [subject, setSubject] = useState("");
+  const [psych, setPsych] = useState("");
   const [assigning, setAssigning] = useState<Student | null>(null);
   const search = useDebounced(query.trim());
 
   const list = usePagedList<Student>(
     (page, pageSize) =>
-      getStudentsPage({ page, pageSize, q: search, status: filter === "all" ? "" : filter, grade, subject }),
-    [search, filter, grade, subject],
+      getStudentsPage({ page, pageSize, q: search, status: filter === "all" ? "" : filter, grade, subject, psych }),
+    [search, filter, grade, subject, psych],
   );
   const { items: students, loading, error, total } = list;
 
@@ -65,7 +66,7 @@ export default function StudentsPage() {
     void loadStats();
   };
   const counts: Record<string, number> = { all: stats?.total ?? 0, ...(stats ?? {}) };
-  const hasFilters = Boolean(search || filter !== "all" || grade || subject);
+  const hasFilters = Boolean(search || filter !== "all" || grade || subject || psych);
 
   const chips = [
     { value: "all" as const, label: "Hammasi" },
@@ -113,6 +114,7 @@ export default function StudentsPage() {
           <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon bo‘yicha qidirish" className="min-w-60 flex-1 md:max-w-md" />
           <FilterSelect label="Sinf" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
           <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECT_OPTIONS} />
+          <FilterSelect label="So‘rovnoma" value={psych} onChange={setPsych} allLabel="So‘rovnoma: hammasi" options={[{ value: "flagged", label: "E’tibor talab qiladi" }, { value: "done", label: "Topshirgan" }, { value: "missing", label: "Topshirmagan" }]} />
         </div>
       </div>
 
@@ -147,6 +149,7 @@ export default function StudentsPage() {
                         <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline">{student.fullName}</Link>
                         <a className="mt-1 inline-block text-green-700 hover:underline" href={`tel:${student.phone1}`}>{student.phone1}</a>
                         <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${student.school}` : ""}</p>
+                        {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik so‘rovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
                       <td className="px-5 py-4">
                         <ResultChips results={student.testResults} />
@@ -237,6 +240,11 @@ function AssignGroupDialog({ student, onClose, onChanged }: { student: Student; 
 
   return (
     <Dialog title={student.fullName} description="Daraja natijasiga mos guruhlar" onClose={onClose} wide>
+      {(student.psychFlags ?? 0) > 0 && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          ⚑ So‘rovnomada {student.psychFlags} ta javob e’tibor talab qiladi — guruhga qo‘shishdan oldin o‘quvchi kartasini ko‘rib chiqing.
+        </p>
+      )}
       <ErrorNote message={error} />
 
       {!suggestions ? (

@@ -43,13 +43,14 @@ export class StudentsController {
     @Query('q') q?: string,
     @Query('grade') grade?: string,
     @Query('subject') subject?: string,
+    @Query('psych') psych?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
     if (status && !(STUDENT_STATUSES as string[]).includes(status)) {
       throw new BadRequestException('Noto‘g‘ri holat.');
     }
-    return this.studentsService.list({ status, q, grade, subject, paging: parsePage(page, pageSize) });
+    return this.studentsService.list({ status, q, grade, subject, psych, paging: parsePage(page, pageSize) });
   }
 
   @Get('stats')
