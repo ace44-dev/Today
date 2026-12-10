@@ -265,6 +265,44 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(student.data.examStatus).toBe('completed');
     expect((await call('GET', `/students/${id}/group-suggestions`, 'manager')).status).toBe(200);
 
+    // vaqt chegarasi va daraja sharti: 1-darajada kamida 4 ta to'g'ri bo'lmasa test to'xtaydi
+    const limited = (await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, subjects, consent)
+       VALUES ('E2E Vaqtli', '901112244', ARRAY['E2E Fan'], true) RETURNING id`,
+    )).rows[0].id as string;
+    expect((await call('POST', `/students/${limited}/start`, 'examiner', { subject: 'E2E Fan', timeLimitMin: 2 })).status, 'time limit below 5 min').toBe(400);
+    expect((await call('POST', `/students/${limited}/start`, 'examiner', { subject: 'E2E Fan', timeLimitMin: 30, minCorrect: 4 })).status).toBe(200);
+    const limitedTest = await call('GET', `/students/${limited}/test`, 'tablet');
+    expect(limitedTest.data).toMatchObject({ timeLimitMin: 30, minCorrect: 4, remainingSec: null });
+    const begun = await call('POST', `/students/${limited}/test-begin`, 'tablet');
+    expect(begun.status).toBe(200);
+    expect(begun.data.remainingSec).toBeGreaterThan(1700);
+    const limitedKey: number[] = (await db.query('SELECT test_questions FROM student_intakes WHERE id = $1', [limited])).rows[0]
+      .test_questions.map((q: { answerIndex: number }) => q.answerIndex);
+    const firstLevel = limitedKey.slice(0, 10).map((answer, index) => (index < 3 ? answer : (answer + 1) % 4));
+    expect((await call('POST', `/students/${limited}/tests`, 'tablet', { subject: 'E2E Fan', answers: firstLevel.slice(0, 5) })).status, 'incomplete answers before the stop rule').toBe(400);
+    const goodLevel = limitedKey.slice(0, 10);
+    const passed = await call('POST', `/students/${limited}/test-level`, 'tablet', { subject: 'E2E Fan', answers: goodLevel });
+    expect(passed.data).toEqual({ stopped: false });
+    const stopped = await call('POST', `/students/${limited}/test-level`, 'tablet', { subject: 'E2E Fan', answers: firstLevel });
+    expect(stopped.status).toBe(200);
+    expect(stopped.data.stopped).toBe(true);
+    expect(stopped.data.result).toMatchObject({ score: 3, total: 40, reached_level: 1, ended: 'stopped' });
+    expect((await call('GET', `/students/${limited}`, 'manager')).data.testResults[0]).toMatchObject({ ended: 'stopped' });
+
+    // vaqt tugasa, to'liq bo'lmagan javoblar ham qabul qilinadi
+    const timed = (await db.query(
+      `INSERT INTO student_intakes (full_name, phone1, subjects, consent)
+       VALUES ('E2E Vaqt tugadi', '901112255', ARRAY['E2E Fan'], true) RETURNING id`,
+    )).rows[0].id as string;
+    expect((await call('POST', `/students/${timed}/start`, 'examiner', { subject: 'E2E Fan', timeLimitMin: 5, minCorrect: 3 })).status).toBe(200);
+    await call('POST', `/students/${timed}/test-begin`, 'tablet');
+    expect((await call('POST', `/students/${timed}/tests`, 'tablet', { subject: 'E2E Fan', answers: [0, 0] })).status, 'time not over yet').toBe(400);
+    await db.query(`UPDATE student_intakes SET test_started_at = now() - interval '6 minutes' WHERE id = $1`, [timed]);
+    const late = await call('POST', `/students/${timed}/tests`, 'tablet', { subject: 'E2E Fan', answers: [0, 0] });
+    expect(late.status).toBe(201);
+    expect(late.data).toMatchObject({ total: 40, ended: 'time' });
+
     // guruhga qo'shilganda o'qituvchiga natija va zaif mavzular bildirishnomasi boradi
     const teacher = (await db.query(
       `INSERT INTO users (full_name, email, password_hash, role) VALUES ('E2E ustoz2', 'e2e-ustoz2@test.local', 'x', 'teacher') RETURNING id`,

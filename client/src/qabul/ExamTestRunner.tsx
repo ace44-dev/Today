@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, CircleAlert, FileCheck2, LoaderCircle, X } from 'lucide-react';
-import { getStudentTest, submitStudentTestResult, type ExamTest } from '../services/api';
+import { Check, CheckCircle2, CircleAlert, Clock3, FileCheck2, LoaderCircle, X } from 'lucide-react';
+import { beginStudentTest, checkStudentLevel, getStudentTest, submitStudentTestResult, type ExamTest } from '../services/api';
 import './exam-test.css';
 
 type Session = {
@@ -11,7 +11,11 @@ type Session = {
   started: boolean;
 };
 
-type Finished = { score: number; total: number; level: number };
+type Finished = { score: number; total: number; level: number; ended: 'completed' | 'stopped' | 'time' };
+
+const QUESTIONS_PER_LEVEL = 10;
+
+const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
 const SESSION_KEY = (studentId: string) => `today_exam_session_v3_${studentId}`;
 
@@ -41,14 +45,27 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const submittingRef = useRef(false);
+  /** Taymer tugaydigan payt (ms); null — vaqt cheklanmagan yoki hali boshlanmagan. */
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+  const testRef = useRef<ExamTest | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void getStudentTest(studentId)
       .then((loaded) => {
         if (cancelled) return;
+        const restored = readSession(loaded);
         setTest(loaded);
-        setSession(readSession(loaded));
+        setSession(restored);
+        if (loaded.remainingSec !== null) setDeadline(Date.now() + loaded.remainingSec * 1000);
+        else if (restored.started && loaded.timeLimitMin) {
+          // Sahifa qayta yuklangan, taymer serverda hali boshlanmagan.
+          void beginStudentTest(loaded.studentId).then((began) => {
+            if (!cancelled && began.remainingSec !== null) setDeadline(Date.now() + began.remainingSec * 1000);
+          }).catch(() => undefined);
+        }
       })
       .catch((cause: unknown) => {
         if (!cancelled) setError(cause instanceof Error ? cause.message : 'Test savollarini yuklab bo‘lmadi.');
@@ -57,6 +74,11 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       cancelled = true;
     };
   }, [studentId]);
+
+  useEffect(() => {
+    sessionRef.current = session;
+    testRef.current = test;
+  }, [session, test]);
 
   useEffect(() => {
     if (!session) return;
@@ -90,7 +112,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       } catch {
         /* e'tiborsiz */
       }
-      setResult({ score: response.score, total: response.total, level: response.reached_level });
+      setResult({ score: response.score, total: response.total, level: response.reached_level, ended: response.ended });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Test natijasini saqlab bo‘lmadi.');
     } finally {
@@ -99,13 +121,94 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
     }
   }
 
+  /** Vaqt tugadi: belgilangan javoblar yuboriladi, qolganlari xato hisoblanadi. */
+  async function finishByTime() {
+    const currentTest = testRef.current;
+    const currentSession = sessionRef.current;
+    if (!currentTest || !currentSession || submittingRef.current) return;
+    submittingRef.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const answers = currentTest.questions.map((_, index) => currentSession.answers[index] ?? -1);
+      const response = await submitStudentTestResult(currentTest.studentId, { subject: currentTest.subject, answers });
+      try {
+        window.localStorage.removeItem(SESSION_KEY(currentTest.studentId));
+      } catch {
+        /* e'tiborsiz */
+      }
+      setResult({ score: response.score, total: response.total, level: response.reached_level, ended: response.ended });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Test natijasini saqlab bo‘lmadi.');
+      submittingRef.current = false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function startTest() {
+    if (!test || !session) return;
+    setError('');
+    try {
+      const began = await beginStudentTest(test.studentId);
+      if (began.remainingSec !== null) setDeadline(Date.now() + began.remainingSec * 1000);
+      setSession({ ...session, started: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Testni boshlab bo‘lmadi.');
+    }
+  }
+
+  /** Daraja tugadi: yetarli to'g'ri javob bo'lmasa server testni to'xtatadi. */
+  async function checkLevelEnd(upToIndex: number, nextSession: Session) {
+    if (!test) return;
+    submittingRef.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const answers = test.questions.map((_, index) => (index <= upToIndex ? nextSession.answers[index] ?? -1 : -1)).slice(0, upToIndex + 1);
+      const response = await checkStudentLevel(test.studentId, { subject: test.subject, answers });
+      if (response.stopped) {
+        try {
+          window.localStorage.removeItem(SESSION_KEY(test.studentId));
+        } catch {
+          /* e'tiborsiz */
+        }
+        setResult({ score: response.result.score, total: response.result.total, level: response.result.reached_level, ended: response.result.ended });
+      } else {
+        setSession(nextSession);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Darajani tekshirib bo‘lmadi.');
+    } finally {
+      submittingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  useEffect(() => {
+    if (deadline === null || result) return undefined;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left <= 0) void finishByTime();
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [deadline, result]);
+
   function next() {
     if (!test || !session || session.answers[session.questionIndex] === undefined) return;
     if (session.questionIndex === test.questions.length - 1) {
       void finishTest();
       return;
     }
-    setSession({ ...session, questionIndex: session.questionIndex + 1 });
+    const nextSession = { ...session, questionIndex: session.questionIndex + 1 };
+    if (nextSession.questionIndex % QUESTIONS_PER_LEVEL === 0 && !submittingRef.current) {
+      void checkLevelEnd(session.questionIndex, nextSession);
+      return;
+    }
+    setSession(nextSession);
   }
 
   const question = test && session ? test.questions[session.questionIndex] : undefined;
@@ -122,9 +225,11 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       {result && test ? (
         <section className="exam-run-result-card">
           <span className="exam-run-result-icon"><CheckCircle2 size={30} /></span>
-          <span className="exam-run-kicker">TEST YAKUNLANDI</span>
+          <span className="exam-run-kicker">{result.ended === 'completed' ? 'TEST YAKUNLANDI' : result.ended === 'time' ? 'VAQT TUGADI' : 'TEST TO‘XTATILDI'}</span>
           <h1>{test.fullName}</h1>
           <p>{test.subject} · {result.level}-darajagacha yetdi</p>
+          {result.ended === 'stopped' && <p className="exam-run-ready-instruction">Daraja uchun yetarli to‘g‘ri javob berilmadi, shu sababli test to‘xtatildi.</p>}
+          {result.ended === 'time' && <p className="exam-run-ready-instruction">Vaqt tugadi. Belgilangan javoblar hisoblandi.</p>}
           <strong className="exam-run-final-score">{result.score}<i> / {result.total}</i></strong>
           <button type="button" onClick={() => onClose(true)}>Natijani saqlab yopish</button>
         </section>
@@ -146,16 +251,18 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
           <span className="exam-run-setup-icon"><FileCheck2 size={28} /></span>
           <span className="exam-run-kicker">TEST TAYYOR</span>
           <h1>{test.fullName}</h1>
-          <p>{test.subject}{test.grade ? ` · ${test.grade}` : ''} · {test.questions.length} ta savol</p>
+          <p>{test.subject}{test.grade ? ` · ${test.grade}` : ''} · {test.questions.length} ta savol{test.timeLimitMin ? ` · ${test.timeLimitMin} daqiqa` : ''}</p>
+          {test.minCorrect ? <p className="exam-run-ready-instruction">Har 10 ta savolda kamida {test.minCorrect} tasiga to‘g‘ri javob bering, aks holda test shu yerda to‘xtaydi.</p> : null}
           <p className="exam-run-ready-instruction">Qurilmani o‘quvchiga bering. Tayyor bo‘lsa, tugmani bosib testni boshlang.</p>
           <div className="exam-run-ready-actions">
-            <button type="button" onClick={() => setSession({ ...session, started: true })}>Testni boshlash <span>→</span></button>
+            <button type="button" onClick={() => void startTest()}>Testni boshlash <span>→</span></button>
           </div>
         </section>
       ) : question ? (
         <section className="exam-run-quiz-card">
           <div className="exam-run-quiz-top">
             <div><span className="exam-run-kicker">{test.subject}</span><strong>{test.fullName}</strong><small>{test.grade}</small></div>
+            {secondsLeft !== null && <span className={`exam-run-quiz-count ${secondsLeft <= 60 ? 'is-urgent' : ''}`} title="Qolgan vaqt"><Clock3 size={16} /> {clock(secondsLeft)}</span>}
             <span className="exam-run-quiz-count">{session.questionIndex + 1}<i> / {test.questions.length}</i></span>
           </div>
           <div className="exam-run-quiz-progress"><span style={{ width: `${((session.questionIndex + 1) / test.questions.length) * 100}%` }} /></div>

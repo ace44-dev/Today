@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeExamAnswers, cefrToGroupLevel, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
+import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
 
 // 40 savol: 4 daraja × 10 ta. To'g'ri javob har doim 0-variant.
 const questions: ExamQuestion[] = Array.from({ length: 40 }, (_, id) => ({
@@ -102,5 +102,24 @@ describe('cefrToGroupLevel', () => {
 
   it('treats an unknown level as the lowest', () => {
     expect(cefrToGroupLevel('??', true)).toBe(1);
+  });
+});
+
+describe('findStopLevel', () => {
+  const level = (n: number, correct: number) =>
+    Array.from({ length: 10 }, (_, i) => (i < correct ? 0 : wrong(0)) + 0 * n);
+
+  it('does not stop while the level is unfinished', () => {
+    expect(findStopLevel(questions, [wrong(0), wrong(0)], 4)).toBeNull();
+  });
+
+  it('stops when a finished level has fewer correct answers than the minimum', () => {
+    expect(findStopLevel(questions, level(1, 3), 4)).toBe(1);
+    expect(findStopLevel(questions, level(1, 3), 3)).toBeNull();
+  });
+
+  it('checks levels in order and finds the failing one', () => {
+    expect(findStopLevel(questions, [...level(1, 9), ...level(2, 2)], 3)).toBe(2);
+    expect(findStopLevel(questions, [...level(1, 9), ...level(2, 6)], 4)).toBeNull();
   });
 });

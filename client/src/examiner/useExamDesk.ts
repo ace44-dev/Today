@@ -7,6 +7,13 @@ import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
 export const untestedSubjects = (student: ExaminerQueueStudent) =>
   student.subjects.filter((name) => !student.testResults.some((result) => result.subject === name));
 
+/** Imtihonchi tanlaydigan vaqt chegaralari (daqiqa); 0 — cheksiz. */
+export const TIME_LIMIT_CHOICES = [0, 20, 30, 40, 60, 90] as const;
+/** Daraja shartlari: har 10 ta savolda shuncha to'g'ri javob bo'lmasa test to'xtaydi. */
+export const MIN_CORRECT_CHOICES = [3, 4] as const;
+export type ExamOptions = { time: number; min: number };
+export const DEFAULT_EXAM_OPTIONS: ExamOptions = { time: 40, min: 4 };
+
 /** Imtihonchi stoli: navbat, planshetlar va testni boshlash/bekor qilish (admin `ExaminerPanel` bilan bir xil qoidalar). */
 export function useExamDesk() {
   const [queue, setQueue] = useState<ExamQueueData | null>(null);
@@ -14,6 +21,7 @@ export function useExamDesk() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<Record<string, string>>({});
+  const [examOptions, setExamOptions] = useState<Record<string, ExamOptions>>({});
   const { tablets, refresh: refreshTablets } = useTablets();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -60,7 +68,8 @@ export function useExamDesk() {
         setError('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
         return;
       }
-      if (mode === 'placement') await startStudentTest(studentId, subject);
+      const chosen = examOptions[studentId] ?? DEFAULT_EXAM_OPTIONS;
+      if (mode === 'placement') await startStudentTest(studentId, subject, { timeLimitMin: chosen.time || undefined, minCorrect: chosen.min });
       let assigned: { tabletId: number };
       try {
         assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? (student.claimedCefr as CefrLevel | null) : null });
@@ -119,6 +128,8 @@ export function useExamDesk() {
     loading, refreshing, busyId, error, notice, setError, setNotice, tablets, students, waiting, stuck, completed, freeTablets,
     inProgress: onTablet.size + stuck.length,
     subjectFor: (student: ExaminerQueueStudent) => subjects[student.id] ?? (untestedSubjects(student).length ? untestedSubjects(student) : student.subjects)[0] ?? '',
+    optionsFor: (student: ExaminerQueueStudent) => examOptions[student.id] ?? DEFAULT_EXAM_OPTIONS,
+    setOptions: (studentId: string, patch: Partial<ExamOptions>) => setExamOptions((current) => ({ ...current, [studentId]: { ...(current[studentId] ?? DEFAULT_EXAM_OPTIONS), ...patch } })),
     setSubject: (studentId: string, subject: string) => setSubjects((current) => ({ ...current, [studentId]: subject })),
     refresh, begin, cancel,
   };

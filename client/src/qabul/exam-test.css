@@ -34,6 +34,9 @@
 .exam-run-quiz-top>div>small { color: var(--muted); font-size: 13px; }
 .exam-run-quiz-count { border-radius: 999px; background: var(--ink); padding: 8px 18px; color: var(--mint); font-size: 22px; font-variant-numeric: tabular-nums; font-weight: 800; }
 .exam-run-quiz-count i { color: #9fb0cf; font-size: 16px; font-style: normal; font-weight: 500; }
+.exam-run-quiz-count svg { margin: -3px 6px 0 0; vertical-align: middle; }
+.exam-run-quiz-count.is-urgent { background: #b42318; color: #fff; animation: exam-run-pulse 1s ease-in-out infinite; }
+@keyframes exam-run-pulse { 50% { opacity: .65; } }
 .exam-run-quiz-progress { height: 10px; overflow: hidden; margin-top: 14px; border-radius: 999px; background: #dfe6f1; }
 .exam-run-quiz-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .25s ease; }
 .exam-run-levels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

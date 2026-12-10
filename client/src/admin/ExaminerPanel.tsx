@@ -3,6 +3,8 @@ import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Clock3, FileCheck2, 
 import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, type ExaminerQueueStudent } from '../services/api';
 import { CEFR_SUBJECTS, type CefrLevel, type ExamMode } from '../qabul/flowTypes';
 import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
+import { DEFAULT_EXAM_OPTIONS, type ExamOptions } from '../examiner/useExamDesk';
+import ExamOptionSelects from '../examiner/ExamOptionSelects';
 import { ResultChips } from './studentUi';
 import { PageHeader } from './ui';
 import './examiner-panel.css';
@@ -18,6 +20,7 @@ export default function ExaminerPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<Record<string, string>>({});
+  const [examOptions, setExamOptions] = useState<Record<string, ExamOptions>>({});
   const { tablets, refresh: refreshTablets } = useTablets();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -58,7 +61,8 @@ export default function ExaminerPanel() {
         setError('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
         return;
       }
-      if (mode === 'placement') await startStudentTest(studentId, subject);
+      const chosen = examOptions[studentId] ?? DEFAULT_EXAM_OPTIONS;
+      if (mode === 'placement') await startStudentTest(studentId, subject, { timeLimitMin: chosen.time || undefined, minCorrect: chosen.min });
       let assigned: { tabletId: number };
       try {
         assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? (student.claimedCefr as CefrLevel | null) : null });
@@ -159,7 +163,7 @@ export default function ExaminerPanel() {
         {loading ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Navbat yuklanmoqda…</span></div> : waiting.length === 0 ? (
           <div className="examiner-empty"><Clock3 size={23} /><strong>Navbat bo‘sh</strong><span>Bugun yangi ro‘yxatdan o‘tgan o‘quvchilar shu yerda ko‘rinadi.</span></div>
         ) : (
-          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Test fani</th><th>Ro‘yxatdan o‘tdi</th><th /></tr></thead><tbody>
+          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Test fani</th><th>Vaqt va shart</th><th>Ro‘yxatdan o‘tdi</th><th /></tr></thead><tbody>
             {waiting.map((student) => {
               const options = untestedSubjects(student).length ? untestedSubjects(student) : student.subjects;
               const subject = subjects[student.id] ?? options[0] ?? '';
@@ -167,6 +171,7 @@ export default function ExaminerPanel() {
                 <td><strong>{student.fullName}</strong><small>{student.phone}</small></td>
                 <td>{student.grade}</td>
                 <td><select value={subject} onChange={(event) => setSubjects((current) => ({ ...current, [student.id]: event.target.value }))} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{modeFor(student, subject) === 'cefr' && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
+                <td>{modeFor(student, subject) === 'cefr' ? <small>—</small> : <ExamOptionSelects value={examOptions[student.id] ?? DEFAULT_EXAM_OPTIONS} name={student.fullName} onChange={(patch) => setExamOptions((current) => ({ ...current, [student.id]: { ...(current[student.id] ?? DEFAULT_EXAM_OPTIONS), ...patch } }))} />}</td>
                 <td>{new Date(student.createdAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}</td>
                 <td><button type="button" className="exam-start-button" onClick={() => void beginExam(student.id)} disabled={busyId === student.id || !subject}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boshlash <ArrowUpRight size={15} /></button></td>
               </tr>;
