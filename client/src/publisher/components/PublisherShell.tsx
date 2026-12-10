@@ -30,7 +30,7 @@ function PublisherFrame({ preview }: { preview: boolean }) {
 	const newCount = useMemo(() => orders.filter(order => order.status === 'new').length, [orders])
 
 	function handleSignOut() {
-		logoutAdmin()
+		logoutAdmin(true)
 		navigate('/login', { replace: true })
 	}
 

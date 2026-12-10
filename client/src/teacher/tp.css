@@ -43,7 +43,7 @@
 .tp-side-foot { margin-top: auto; display: flex; align-items: center; gap: 4px; padding-top: 12px; border-top: 1px solid var(--tp-line); }
 .tp-user { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; color: inherit; text-decoration: none; }
 .tp-user:hover { background: #eff2f0; }
-.tp-user-avatar { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--tp-green); color: var(--tp-on-green); font-size: 12px; font-weight: 650; }
+.tp-user-avatar { overflow: hidden; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--tp-green); color: var(--tp-on-green); font-size: 12px; font-weight: 650; }
 .tp-user-copy { min-width: 0; }
 .tp-user-copy b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-user-copy small { color: var(--tp-muted); font-size: 11px; }

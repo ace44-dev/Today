@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import AvatarFace from '../components/AvatarFace'
 import { ChevronLeft, ChevronRight, LogOut, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
@@ -39,7 +40,7 @@ export default function Spine({ collapsed, onToggle, brandIcon: BrandIcon, brand
 		<div className="bf-spine-foot">
 			{bell}
 			<div className="bf-spine-profile">
-				<span className="bf-avatar">{initials}</span>
+				<span className="bf-avatar"><AvatarFace fallback={initials} /></span>
 				<span className="bf-spine-profile-copy"><strong>{userName}</strong><small>{role}</small></span>
 				<button type="button" className="bf-spine-logout" aria-label="Tizimdan chiqish" onClick={onSignOut}><LogOut size={17} /></button>
 			</div>

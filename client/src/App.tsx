@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import HomePage from './HomePage';
 
 import AdminLogin from './admin/admin/AdminLogin';
+import { peekSignedOutFlag } from './services/auth';
 import ProtectedRoute from './admin/ProtectedRoute';
 
 import PanelShell from './admin/PanelShell';
@@ -94,13 +95,15 @@ function SharedLoginEntry() {
 
     const target = new URL('/login', window.location.href);
     target.hostname = sharedHost;
-    const from = location.state?.from;
+    const afterSignOut = peekSignedOutFlag();
+    const from = afterSignOut ? undefined : location.state?.from;
     const returnTo = from
       ? `${from.pathname ?? '/'}${from.search ?? ''}${from.hash ?? ''}`
-      : new URLSearchParams(location.search).get('returnTo');
+      : afterSignOut ? null : new URLSearchParams(location.search).get('returnTo');
     if (returnTo) target.searchParams.set('returnTo', returnTo);
+    if (afterSignOut) target.searchParams.set('signedOut', '1');
     const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|author)\./);
-    if (moduleHost) target.searchParams.set('returnModule', moduleHost[1]);
+    if (moduleHost && !afterSignOut) target.searchParams.set('returnModule', moduleHost[1]);
     window.location.replace(target.toString());
   }, [location, sharedHost]);
 

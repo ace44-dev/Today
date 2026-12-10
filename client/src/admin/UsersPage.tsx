@@ -131,12 +131,16 @@ export default function UsersPage() {
                   return (
                     <tr key={user.id} className={user.isActive ? "" : "opacity-60"}>
                       <td className="px-5 py-4">
-                        {user.avatarUrl && <img src={assetUrl(user.avatarUrl)} alt="" loading="lazy" className="mb-2 h-10 w-10 rounded-full border border-gray-200 object-cover" />}
+                        <div className="flex items-center gap-4">
+                        {user.avatarUrl && <img src={assetUrl(user.avatarUrl)} alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-md border border-gray-200 object-cover" />}
+                        <div className="min-w-0">
                         <strong className="block text-gray-900">{user.fullName}{isMe && <span className="ml-2 text-xs font-normal text-gray-400">(siz)</span>}</strong>
                         <span className="text-xs text-gray-500">{user.email}</span>
                         <span className="mt-1 block text-xs text-gray-600">{user.phone || "Telefon kiritilmagan"}</span>
                         {profileLine(user) && <span className="mt-1 block text-xs text-gray-600">{profileLine(user)}</span>}
                         <button type="button" onClick={() => setEditing(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Tahrirlash</button>
+                        </div>
+                        </div>
                       </td>
                       <td className="px-5 py-4">
                         <select aria-label={`${user.fullName} roli`} disabled={isMe} value={user.role} onChange={(e) => void changeRole(user, e.target.value as StaffUser["role"])} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none focus:border-green-500 disabled:opacity-60">

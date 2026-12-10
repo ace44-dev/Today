@@ -9,7 +9,7 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react';
-import { homePathFor, loginAdmin } from '../../services/auth';
+import { consumeSignedOutFlag, homePathFor, loginAdmin } from '../../services/auth';
 import { canEnterModule, isModuleName, isModuleSubdomain, moduleForRole, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
 
 export default function AdminLogin() {
@@ -28,13 +28,14 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const originRoute = location.state?.from;
-      const from = originRoute
+      const afterSignOut = consumeSignedOutFlag() || new URLSearchParams(location.search).get('signedOut') === '1';
+      const originRoute = afterSignOut ? undefined : location.state?.from;
+      const from = afterSignOut ? null : originRoute
         ? `${originRoute.pathname ?? '/'}${originRoute.search ?? ''}${originRoute.hash ?? ''}`
         : new URLSearchParams(location.search).get('returnTo');
       const account = await loginAdmin(email.trim(), password);
       const params = new URLSearchParams(location.search);
-      const requested = params.get('returnModule') ?? (from ? from.split(/[/?#]/)[1] : '');
+      const requested = (afterSignOut ? null : params.get('returnModule')) ?? (from ? from.split(/[/?#]/)[1] : '');
       // So'ralgan modul faqat rol unga kira olsa hisobga olinadi; aks holda rolning o'z moduli (aylanib qolmaslik uchun).
       const target: ModuleSubdomain = isModuleName(requested) && requested !== 'superadmin' && requested !== 'manager' && canEnterModule(account.user.role, requested)
         ? requested

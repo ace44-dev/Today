@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, LogOut, PanelLeftClose, PanelLeftOpen, Upload, Users } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
@@ -48,7 +49,7 @@ export default function TeacherLayout() {
       return !value;
     });
   }
-  function signOut() { logoutAdmin(); navigate('/login', { replace: true }); }
+  function signOut() { logoutAdmin(true); navigate('/login', { replace: true }); }
 
   const flat = navigation.flatMap((section) => section.items);
   const extra = [{ label: 'Profil', path: '/teacher/profile' }, { label: 'O‘quvchi', path: '/teacher/students' }, { label: 'KPI', path: '/teacher/kpi' }];
@@ -72,7 +73,7 @@ export default function TeacherLayout() {
       <div className="mg-side-foot">
         <div className="mg-user">
           <NavLink to={teacherRoute('/teacher/profile')} className="mg-user-link" title="Profil">
-            <div className="mg-avatar">{initials}</div>
+            <div className="mg-avatar"><AvatarFace fallback={initials} /></div>
             <div><b>{user?.fullName ?? 'O‘qituvchi'}</b><small>Profil</small></div>
           </NavLink>
           <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={signOut}><LogOut size={18} /></button>

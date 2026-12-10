@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   CalendarCheck,
@@ -103,7 +104,7 @@ export default function ManagerLayout() {
 
         <div className="mg-side-foot">
           <div className="mg-user">
-            <div className="mg-avatar">{(user?.fullName ?? "M").charAt(0).toUpperCase()}</div>
+            <div className="mg-avatar"><AvatarFace fallback={(user?.fullName ?? "M").charAt(0).toUpperCase()} /></div>
             <div>
               <b>{user?.fullName ?? "Menejer"}</b>
               <small>{branch ? `Menejer · ${branch}` : "Menejer"}</small>
@@ -112,7 +113,7 @@ export default function ManagerLayout() {
               type="button"
               title="Chiqish"
               aria-label="Chiqish"
-              onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }}
+              onClick={() => { logoutAdmin(true); navigate('/login', { replace: true }); }}
               className="mg-user-exit"
             >
               <LogOut size={18} />

@@ -59,7 +59,7 @@ function Frame({ variant }: { variant: PortalVariant }) {
 	}, [state, variant, branchId, now])
 
 	function signOut() {
-		logoutAdmin()
+		logoutAdmin(true)
 		navigate('/login', { replace: true })
 	}
 

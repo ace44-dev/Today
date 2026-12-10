@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -141,12 +142,12 @@ export default function AdminLayout() {
 
         <div className="mg-side-foot">
           <div className="mg-user">
-            <div className="mg-avatar">{(user?.fullName ?? "A").charAt(0).toUpperCase()}</div>
+            <div className="mg-avatar"><AvatarFace fallback={(user?.fullName ?? "A").charAt(0).toUpperCase()} /></div>
             <div>
               <b>{user?.fullName ?? ROLE_LABELS[role]}</b>
               <small>{ROLE_LABELS[role]}</small>
             </div>
-            <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={() => { logoutAdmin(); navigate('/login', { replace: true }); }}>
+            <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={() => { logoutAdmin(true); navigate('/login', { replace: true }); }}>
               <LogOut size={18} />
             </button>
           </div>

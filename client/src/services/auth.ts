@@ -107,6 +107,7 @@ function adoptSharedSession(): void {
   const token = readSharedCookie(TOKEN_KEY);
   const user = readSharedCookie(USER_KEY);
   if (!token || !user) return;
+  sessionStorage.removeItem(SIGNED_OUT_KEY);
   sessionStorage.setItem(TOKEN_KEY, token);
   sessionStorage.setItem(USER_KEY, user);
 }
@@ -150,11 +151,30 @@ export function redirectToLogin(): void {
   window.location.assign(window.location.pathname.startsWith('/telegram') ? '/telegram' : '/login');
 }
 
-export function logoutAdmin(): void {
+const SIGNED_OUT_KEY = 'today_admin_signed_out';
+
+/**
+ * `intentional` — foydalanuvchi o'zi «Chiqish»ni bosdi. Shunda keyingi kirishda eski sahifaga
+ * (masalan chiqilgan moduldagi `/publisher`) qaytarilmaydi; sessiya muddati tugasa esa qaytariladi.
+ */
+export function logoutAdmin(intentional = false): void {
+  if (intentional) sessionStorage.setItem(SIGNED_OUT_KEY, '1');
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   removeSharedCookie(TOKEN_KEY);
   removeSharedCookie(USER_KEY);
+}
+
+/** Belgini o'chirmasdan o'qiydi (React dev rejimida effekt ikki marta ishlaydi). */
+export function peekSignedOutFlag(): boolean {
+  return sessionStorage.getItem(SIGNED_OUT_KEY) === '1';
+}
+
+/** Qo'lda chiqilganmi (belgi o'qilgach o'chadi): bo'lsa, kirishdan keyin eski manzilga qaytarilmaydi. */
+export function consumeSignedOutFlag(): boolean {
+  const flagged = sessionStorage.getItem(SIGNED_OUT_KEY) === '1';
+  if (flagged) sessionStorage.removeItem(SIGNED_OUT_KEY);
+  return flagged;
 }
 
 /** Faqat administrator (nashriyot kabi admin-only modullar uchun). */

@@ -77,7 +77,7 @@
 
 .mg-side-foot { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px; border-top: 1px solid var(--mg-forest-line); }
 .mg-user { display: flex; align-items: center; gap: 8px; padding: 8px 4px 8px 8px; margin-bottom: 4px; border-radius: 12px; background: rgb(255 255 255 / 8%); }
-.mg-avatar { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--mg-lime); color: var(--mg-forest); font-size: 16px; font-weight: 800; }
+.mg-avatar { overflow: hidden; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--mg-lime); color: var(--mg-forest); font-size: 16px; font-weight: 800; }
 .mg-user div:not(.mg-avatar) { min-width: 0; flex: 1; }
 .mg-user b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 14px; font-weight: 700; line-height: 20px; }
 .mg-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a9d3b8; font-size: 12px; line-height: 16px; }
