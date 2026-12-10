@@ -111,7 +111,26 @@ export class StudentsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: StartStudentTestDto,
   ) {
-    return this.studentsService.startExam(id, dto.subject);
+    return this.studentsService.startExam(id, dto.subject, dto.timeLimitMin, dto.minCorrect);
+  }
+
+  @Post(':id/test-begin')
+  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'O‘quvchi testni boshladi: taymer ishga tushadi' })
+  beginTest(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.beginTest(id);
+  }
+
+  @Post(':id/test-level')
+  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Daraja tugadi: yetarli to‘g‘ri javob bo‘lmasa test to‘xtatiladi' })
+  checkLevel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateStudentTestResultDto,
+  ) {
+    return this.studentsService.checkLevel(id, dto);
   }
 
   @Get(':id/test')

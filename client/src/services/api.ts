@@ -87,6 +87,7 @@ export type StudentTestResultInput = {
   score: number;
   total: number;
   reached_level: number;
+  ended?: "completed" | "stopped" | "time";
 };
 
 // ---- Imtihon navbati va test (server javoblarni tekshiradi) ----
@@ -131,6 +132,12 @@ export type ExamTest = {
   fullName: string;
   grade: string;
   subject: string;
+  /** Imtihonchi belgilagan vaqt (daqiqa); null — cheksiz. */
+  timeLimitMin: number | null;
+  /** Har darajada minimal to'g'ri javoblar; kamroq bo'lsa test to'xtaydi. */
+  minCorrect: number | null;
+  /** Taymer ketayotgan bo'lsa qolgan soniyalar. */
+  remainingSec: number | null;
   questions: Array<{ id: number; prompt: string; choices: string[] }>;
 };
 
@@ -144,6 +151,7 @@ export type StudentTestResultResponse = {
   score: number;
   total: number;
   reached_level: number;
+  ended: "completed" | "stopped" | "time";
   status: StudentStatus;
 };
 
@@ -151,10 +159,21 @@ export function getExamQueue() {
   return adminApi<ExamQueueData>("/students/exam/queue");
 }
 
-export function startStudentTest(id: string, subject: string) {
+export function startStudentTest(id: string, subject: string, options: { timeLimitMin?: number; minCorrect?: number } = {}) {
   return adminApi<{ id: string; subject: string; examStatus: "in_progress" }>(
     `/students/${id}/start`,
-    { method: "POST", body: JSON.stringify({ subject }) },
+    { method: "POST", body: JSON.stringify({ subject, ...options }) },
+  );
+}
+
+export function beginStudentTest(id: string) {
+  return adminApi<{ remainingSec: number | null }>(`/students/${id}/test-begin`, { method: "POST" });
+}
+
+export function checkStudentLevel(id: string, input: StudentTestSubmission) {
+  return adminApi<{ stopped: false } | { stopped: true; result: StudentTestResultResponse }>(
+    `/students/${id}/test-level`,
+    { method: "POST", body: JSON.stringify(input) },
   );
 }
 

@@ -51,6 +51,25 @@ export function scoreExamAnswers(questions: ExamQuestion[], answers: number[]): 
   return { score, total: questions.length, reachedLevel: Math.min(reachedLevel, EXAM_LEVEL_COUNT) };
 }
 
+/**
+ * Daraja shartiga ko'ra test to'xtatilishi kerakmi? To'liq javob berilgan
+ * birinchi darajada to'g'ri javoblar `minCorrect` dan kam bo'lsa, shu daraja
+ * raqamini (1–4) qaytaradi; aks holda null. `answers` da -1 yoki yo'q javob
+ * — javob berilmagan.
+ */
+export function findStopLevel(questions: ExamQuestion[], answers: number[], minCorrect: number): number | null {
+  for (let level = 0; level < EXAM_LEVEL_COUNT; level += 1) {
+    const from = level * EXAM_QUESTIONS_PER_LEVEL;
+    const slice = questions.slice(from, from + EXAM_QUESTIONS_PER_LEVEL);
+    if (slice.length < EXAM_QUESTIONS_PER_LEVEL) return null;
+    const answered = slice.every((_, index) => (answers[from + index] ?? -1) >= 0);
+    if (!answered) return null;
+    const correct = slice.filter((question, index) => answers[from + index] === question.answerIndex).length;
+    if (correct < minCorrect) return level + 1;
+  }
+  return null;
+}
+
 export type ExamAnalysis = {
   /** Har darajada nechta savolga to'g'ri javob berilgan. */
   levels: Array<{ level: number; correct: number; total: number }>;

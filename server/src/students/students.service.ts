@@ -9,7 +9,25 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
-import { analyzeExamAnswers, cefrToGroupLevel, scoreExamAnswers } from '../exam/exam-scoring.js';
+import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, scoreExamAnswers } from '../exam/exam-scoring.js';
+
+/** Imtihonchi tanlamasa, har darajada shuncha to'g'ri javob kerak. */
+export const DEFAULT_MIN_CORRECT = 4;
+
+type TimedIntake = { testTimeLimitMin: number | null; testStartedAt: Date | null };
+
+function remainingSeconds(intake: TimedIntake): number | null {
+  if (!intake.testTimeLimitMin || !intake.testStartedAt) return null;
+  const end = new Date(intake.testStartedAt).getTime() + intake.testTimeLimitMin * 60_000;
+  return Math.max(0, Math.round((end - Date.now()) / 1000));
+}
+
+function timeExpired(intake: TimedIntake): boolean {
+  if (!intake.testTimeLimitMin || !intake.testStartedAt) return false;
+  const end = new Date(intake.testStartedAt).getTime() + intake.testTimeLimitMin * 60_000;
+  // Brauzer taymeri bir-ikki soniya oldin tugashi mumkin — shuncha farq kechiriladi.
+  return Date.now() >= end - 2_000;
+}
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
@@ -364,7 +382,7 @@ export class StudentsService {
    * yakunlangan o'quvchi ham qabul qilinadi; davom etayotgan testni shu fan
    * bilan qayta ochish mumkin.
    */
-  async startExam(id: string, subject: string) {
+  async startExam(id: string, subject: string, timeLimitMin?: number, minCorrect?: number) {
     const intake = await this.studentIntakes.findOneBy({ id });
     if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
     if (!intake.subjects.includes(subject)) {
@@ -392,6 +410,9 @@ export class StudentsService {
         examStatus: 'in_progress',
         testSubject: subject,
         testQuestions: questions,
+        testTimeLimitMin: timeLimitMin ?? null,
+        testMinCorrect: minCorrect ?? DEFAULT_MIN_CORRECT,
+        testStartedAt: null,
         status: () => "CASE WHEN status = 'grouped' THEN 'grouped' ELSE 'testing' END",
       })
       .where("id = :id AND exam_status IN ('waiting', 'completed')", { id })
@@ -414,12 +435,50 @@ export class StudentsService {
       fullName: intake.fullName,
       grade: intake.grade,
       subject: intake.testSubject,
+      timeLimitMin: intake.testTimeLimitMin,
+      minCorrect: intake.testMinCorrect,
+      /** Taymer boshlangan bo'lsa qolgan soniyalar (server vaqti bo'yicha), aks holda null. */
+      remainingSec: remainingSeconds(intake),
       questions: intake.testQuestions.map(({ id: questionId, prompt, choices }) => ({
         id: questionId,
         prompt,
         choices,
       })),
     };
+  }
+
+  /** O'quvchi planshetda "Testni boshlash"ni bosdi: taymer shu paytdan ketadi (bir marta). */
+  async beginTest(id: string) {
+    const result = await this.dataSource.query(
+      `UPDATE student_intakes SET test_started_at = COALESCE(test_started_at, now())
+       WHERE id = $1 AND exam_status = 'in_progress' RETURNING id`,
+      [id],
+    );
+    if (!(Array.isArray(result[0]) ? result[0].length : result.length)) {
+      throw new ConflictException('Bu o‘quvchi uchun ochilgan test yo‘q.');
+    }
+    const intake = await this.studentIntakes.findOneByOrFail({ id });
+    return { remainingSec: remainingSeconds(intake) };
+  }
+
+  /**
+   * Daraja tugaganda planshet shu yerga shu paytgacha berilgan javoblarni
+   * yuboradi. Oxirgi daraja to'g'ri javoblari belgilangan minimumdan kam bo'lsa,
+   * test to'xtatiladi va natija saqlanadi (keyingi darajaga o'tilmaydi).
+   */
+  async checkLevel(id: string, dto: CreateStudentTestResultDto) {
+    const intake = await this.studentIntakes.findOneBy({ id });
+    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (intake.examStatus !== 'in_progress' || intake.testSubject !== dto.subject.trim()) {
+      throw new ConflictException('Bu test hozir faol emas.');
+    }
+    const questions = intake.testQuestions ?? [];
+    const minCorrect = intake.testMinCorrect;
+    if (!minCorrect || findStopLevel(questions, dto.answers, minCorrect) === null) {
+      return { stopped: false as const };
+    }
+    const result = await this.saveTestResult(id, dto);
+    return { stopped: true as const, result };
   }
 
   /** Davom etayotgan testni bekor qiladi (natija saqlanmaydi); o'quvchi navbatga qaytadi. */
@@ -433,6 +492,9 @@ export class StudentsService {
     intake.examStatus = hasResults ? 'completed' : 'waiting';
     intake.testSubject = null;
     intake.testQuestions = null;
+    intake.testTimeLimitMin = null;
+    intake.testMinCorrect = null;
+    intake.testStartedAt = null;
     if (intake.status !== 'grouped') {
       const tested = new Set((intake.testResults ?? []).map((item) => item.subject));
       intake.status = intake.subjects.length > 0 && intake.subjects.every((name) => tested.has(name))
@@ -462,12 +524,26 @@ export class StudentsService {
 
       const questions = intake.testQuestions ?? [];
       if (!questions.length) throw new BadRequestException('Bu test uchun savollar topilmadi.');
-      if (dto.answers.length !== questions.length || dto.answers.some((answer) => answer < 0)) {
-        throw new BadRequestException('Barcha savollarga javob bering.');
+      if (dto.answers.length > questions.length) {
+        throw new BadRequestException('Javoblar soni savollar sonidan ko‘p.');
+      }
+      let answers = questions.map((_, index) => dto.answers[index] ?? -1);
+      let ended: 'completed' | 'stopped' | 'time' = 'completed';
+      if (answers.some((answer) => answer < 0)) {
+        // To'liq bo'lmagan javoblar faqat daraja sharti yoki vaqt tugaganda qabul qilinadi.
+        const stopLevel = intake.testMinCorrect ? findStopLevel(questions, answers, intake.testMinCorrect) : null;
+        if (stopLevel !== null) {
+          ended = 'stopped';
+          answers = answers.map((answer, index) => (index >= stopLevel * 10 ? -1 : answer));
+        } else if (timeExpired(intake)) {
+          ended = 'time';
+        } else {
+          throw new BadRequestException('Barcha savollarga javob bering.');
+        }
       }
 
-      const result = scoreExamAnswers(questions, dto.answers);
-      const analysis = analyzeExamAnswers(questions, dto.answers);
+      const result = scoreExamAnswers(questions, answers);
+      const analysis = analyzeExamAnswers(questions, answers);
 
       intake.testResults = [
         ...(intake.testResults ?? []).filter((item) => item.subject !== subject),
@@ -477,10 +553,12 @@ export class StudentsService {
           total: result.total,
           reached_level: result.reachedLevel,
           completed_at: new Date().toISOString(),
+          ended,
           analysis,
         },
       ];
       intake.examStatus = 'completed';
+      intake.testStartedAt = null;
 
       if (intake.status !== 'grouped') {
         const tested = new Set(intake.testResults.map((item) => item.subject));
@@ -493,6 +571,7 @@ export class StudentsService {
         score: result.score,
         total: result.total,
         reached_level: result.reachedLevel,
+        ended,
         status: intake.status,
       };
     });

@@ -23,6 +23,8 @@ export type StudentTestResult = {
   completed_at: string;
   confirmed?: boolean;
   reviewed_at?: string;
+  /** Test qanday tugadi: oxirigacha, daraja sharti bilan to'xtatildi yoki vaqt tugadi. */
+  ended?: 'completed' | 'stopped' | 'time';
   /** Daraja/mavzu bo'yicha tafsilot (yangi testlarda). */
   analysis?: {
     levels: Array<{ level: number; correct: number; total: number }>;
@@ -127,6 +129,18 @@ export class StudentIntake {
   /** Test ochilganda tuzilgan 40 savol (javoblar bilan) — tekshirish shundan. */
   @Column({ name: 'test_questions', type: 'jsonb', nullable: true })
   testQuestions: StudentExamQuestion[] | null;
+
+  /** Imtihonchi belgilagan vaqt chegarasi (daqiqa); null — cheksiz. */
+  @Column({ name: 'test_time_limit_min', type: 'smallint', nullable: true })
+  testTimeLimitMin: number | null;
+
+  /** Darajadan o'tish uchun minimal to'g'ri javoblar soni; kamroq bo'lsa test to'xtaydi. */
+  @Column({ name: 'test_min_correct', type: 'smallint', nullable: true })
+  testMinCorrect: number | null;
+
+  /** O'quvchi testni boshlagan payt (taymer shundan boshlanadi). */
+  @Column({ name: 'test_started_at', type: 'timestamptz', nullable: true })
+  testStartedAt: Date | null;
 
   /** O'quvchi o'zini shu CEFR darajasida deydi (menejer yozadi). */
   @Column({ name: 'claimed_cefr', type: 'varchar', length: 2, nullable: true })
