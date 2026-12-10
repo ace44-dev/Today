@@ -195,6 +195,44 @@ export class StudentService {
     );
   }
 
+  /** O'quvchining to'lovlari va imtihon natijalari (qabul yozuvi orqali bog'langan). */
+  async account(studentId: number) {
+    const [link] = await this.dataSource.query(
+      `SELECT i.id, i.test_results AS "testResults", i.cefr_outcome AS "cefrOutcome"
+       FROM school_students s JOIN student_intakes i ON i.id = s.intake_id
+       WHERE s.id = $1 AND s.is_active = true`,
+      [studentId],
+    );
+    if (!link) return { linked: false, payments: [], finance: null, exams: [], cefr: null };
+    const payments = await this.dataSource.query(
+      `SELECT p.id, p.amount::float8 AS amount, p.method, p.paid_at::text AS "paidAt", g.name AS "groupName"
+       FROM payments p LEFT JOIN groups g ON g.id = p.group_id
+       WHERE p.student_id = $1 ORDER BY p.paid_at DESC, p.id DESC LIMIT 100`,
+      [link.id],
+    );
+    const [owed] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(g.monthly_fee * GREATEST(
+                (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
+                - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0)), 0)::float8 AS expected,
+              COALESCE(SUM(g.monthly_fee), 0)::float8 AS monthly
+       FROM group_members m JOIN groups g ON g.id = m.group_id
+       WHERE m.student_id = $1 AND g.is_active AND g.monthly_fee > 0`,
+      [link.id],
+    );
+    const paid = payments.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0);
+    const exams = (link.testResults ?? []).map((r: { subject: string; score: number; total: number; reached_level: number; completed_at: string }) => ({
+      subject: r.subject, score: r.score, total: r.total, level: r.reached_level, completedAt: r.completed_at,
+    }));
+    const cefr = link.cefrOutcome ? { claimed: link.cefrOutcome.claimed, confirmed: link.cefrOutcome.confirmed } : null;
+    return {
+      linked: true,
+      payments,
+      finance: { monthly: owed.monthly, paid, debt: Math.max(owed.expected - paid, 0) },
+      exams,
+      cefr,
+    };
+  }
+
   async dashboard(studentId: number) {
     const profile = await this.profile(studentId);
     const [coins, streak, recent, leaderboard, upcoming] = await Promise.all([

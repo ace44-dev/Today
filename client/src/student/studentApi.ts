@@ -173,3 +173,12 @@ export const buyShopItem = (itemId: number) =>
   request<{ bought: boolean; title: string; coinsLeft: number }>('/student/shop/buy', {
     method: 'POST', body: JSON.stringify({ itemId }),
   });
+
+export interface StudentAccount {
+  linked: boolean;
+  payments: Array<{ id: number; amount: number; method: string; paidAt: string; groupName: string | null }>;
+  finance: { monthly: number; paid: number; debt: number } | null;
+  exams: Array<{ subject: string; score: number; total: number; level: number; completedAt: string }>;
+  cefr: { claimed: string; confirmed: boolean } | null;
+}
+export const getStudentAccount = () => request<StudentAccount>('/student/account');

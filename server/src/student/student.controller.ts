@@ -82,6 +82,12 @@ export class StudentController {
     return this.studentService.dashboard(request.user!.sub);
   }
 
+  @Get('account')
+  @UseGuards(StudentAuthGuard)
+  account(@Req() request: StudentRequest) {
+    return this.studentService.account(request.user!.sub);
+  }
+
   @Get('homework')
   @UseGuards(StudentAuthGuard)
   homework(@Req() request: StudentRequest) {

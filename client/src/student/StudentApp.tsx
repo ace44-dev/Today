@@ -11,9 +11,9 @@ import { homeworkKind, subjectInfo } from './subjects';
 import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
 import '../telegram/telegram-teacher.css';
 import {
-  buyShopItem, changeStudentPassword, getStudentDashboard, getStudentHomework, getStudentMe, getStudentShop, getStudentUser, isStudentLoggedIn,
+  buyShopItem, changeStudentPassword, getStudentDashboard, getStudentHomework, getStudentMe, getStudentAccount, getStudentShop, getStudentUser, isStudentLoggedIn,
   logoutStudent, setStudentNotifications, submitHomework, unlinkStudentTelegram, uploadStudentFile,
-  type HomeworkItem, type ShopData, type ShopItem, type StudentDashboard, type StudentProfile, type StudentUser,
+  type HomeworkItem, type StudentAccount, type ShopData, type ShopItem, type StudentDashboard, type StudentProfile, type StudentUser,
 } from './studentApi';
 
 type View = 'login' | 'home' | 'homework' | 'shop' | 'profile';
@@ -27,6 +27,7 @@ const parseLocal = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split('-').map(Number);
   return new Date(year, (month ?? 1) - 1, day ?? 1);
 };
+const som = (value: number) => `${new Intl.NumberFormat('uz-UZ').format(value)} so‘m`;
 const fmtDate = (value: string) => `${parseLocal(value).getDate()} ${monthNames[parseLocal(value).getMonth()]}`;
 const todayLabel = () => {
   const now = new Date();
@@ -103,6 +104,7 @@ export default function StudentApp() {
   const [homework, setHomework] = useState<HomeworkItem[]>([]);
   const [shop, setShop] = useState<ShopData | null>(null);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [account, setAccount] = useState<StudentAccount | null>(null);
   const [openHomework, setOpenHomework] = useState<number | null>(null);
   const [answer, setAnswer] = useState('');
   const [hwFile, setHwFile] = useState('');
@@ -141,8 +143,9 @@ export default function StudentApp() {
     setLoading(true); setError('');
     try {
       setProfile(await getStudentMe());
-      const hw = await getStudentHomework().catch(() => null);
+      const [hw, acc] = await Promise.all([getStudentHomework().catch(() => null), getStudentAccount().catch(() => null)]);
       if (hw) setHomework(hw.homework);
+      if (acc) setAccount(acc);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Profil yuklanmadi.'); }
     finally { setLoading(false); }
   }, []);
@@ -156,7 +159,7 @@ export default function StudentApp() {
 
   function signOut() {
     void unlinkStudentTelegram(); // token hali o'chmagan: bot xabarlari shu qurilmaga kelmasin
-    logoutStudent(); markSignedOut(); setConfirmOut(false); setView('login'); setUser(null); setDashboard(null); setHomework([]); setShop(null); setProfile(null);
+    logoutStudent(); markSignedOut(); setConfirmOut(false); setView('login'); setUser(null); setDashboard(null); setHomework([]); setShop(null); setProfile(null); setAccount(null);
     setError(''); setNotice(''); setAnswer('');
   }
 
@@ -494,6 +497,26 @@ export default function StudentApp() {
             </div>
           </div>
         </Section>
+
+        {account?.linked && account.exams.length > 0 && <Section title="Imtihon natijalari">
+          <ul className="st-hist is-sheet">{account.exams.map((exam) => <li key={`${exam.subject}-${exam.completedAt}`}>
+            <span className="m-card-body"><b>{exam.subject}</b><small>{fmtDate(exam.completedAt.slice(0, 10))} · {exam.level}-daraja</small></span>
+            <span className="st-hist-cost">{exam.score}/{exam.total}</span>
+          </li>)}</ul>
+          {account.cefr && <p className="st-week-note">CEFR {account.cefr.claimed}: <b>{account.cefr.confirmed ? 'tasdiqlangan' : 'tasdiqlanmagan'}</b></p>}
+        </Section>}
+
+        {account?.linked && account.finance && (account.payments.length > 0 || account.finance.monthly > 0) && <Section title="To‘lovlar">
+          <div className="st-stats">
+            <div className="st-stat is-sky"><b>{som(account.finance.monthly)}</b><small>Oylik to‘lov</small></div>
+            <div className="st-stat is-mint"><b>{som(account.finance.paid)}</b><small>To‘langan</small></div>
+            <div className={`st-stat ${account.finance.debt > 0 ? 'is-peach' : 'is-mint'}`}><b>{som(account.finance.debt)}</b><small>Qarz</small></div>
+          </div>
+          {account.payments.length > 0 && <ul className="st-hist is-sheet">{account.payments.slice(0, 6).map((payment) => <li key={payment.id}>
+            <span className="m-card-body"><b>{payment.groupName ?? 'To‘lov'}</b><small>{fmtDate(payment.paidAt.slice(0, 10))}</small></span>
+            <span className="st-hist-cost">{som(payment.amount)}</span>
+          </li>)}</ul>}
+        </Section>}
 
         <Section title="Sozlamalar">
           <div className="st-settings">
