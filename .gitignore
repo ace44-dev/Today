@@ -16,3 +16,13 @@ config.bat
 
 # Yuklangan fayllar
 server/uploads/
+
+# Maxfiy sozlamalar (faqat *.example repoda)
+.env
+.env.local
+.env.production
+server/.env
+server/.env.*
+!.env.example
+!.env.*.example
+!server/.env.example
