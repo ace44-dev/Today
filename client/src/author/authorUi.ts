@@ -4,7 +4,7 @@ export const KIND_LABEL: Record<PaperKind, string> = { mock: "Mock imtihon", mid
 export const STATUS_LABEL: Record<PaperStatus, string> = { draft: "Qoralama", published: "Nashr qilingan", archived: "Arxiv" };
 export const SKILL_LABEL: Record<PaperSkill, string> = { general: "Umumiy", listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
 export const SKILL_HINT: Record<PaperSkill, string> = {
-  general: "Oddiy test savollari (variantli yoki qisqa javobli)",
+  general: "Variantli, qisqa javobli va ochiq savollarni aralash qo‘shish mumkin",
   listening: "Audio fayl yuklanadi, savollar avtomatik tekshiriladi",
   reading: "Matn (passage) va unga savollar, avtomatik tekshiriladi",
   writing: "Ochiq topshiriq — examiner qo‘lda baholaydi",
@@ -14,6 +14,18 @@ export const SKILL_HINT: Record<PaperSkill, string> = {
 export const newQuestion = (kind: PaperQuestion["kind"] = "mcq"): PaperQuestion => ({
   kind, prompt: "", options: kind === "mcq" ? ["", "", "", ""] : null, correctIndex: kind === "mcq" ? 0 : null, answer: kind === "short" ? "" : null, points: kind === "open" ? 9 : 1,
 });
+
+/** Ingliz tili imtihonlari (IELTS skill bo'limlari kerak): fan nomidan aniqlanadi. */
+export const isEnglishSubject = (subject: string) => /ingliz|english|ielts|toefl|cefr/i.test(subject);
+
+/** Boshqa fanlar (Matematika, Fizika…) uchun standart tuzilma: A variantli, B qisqa javobli, C ochiq. */
+export const standardSections = (): PaperSection[] => (
+  [
+    ["A bo‘lim. Variantli savollar", "mcq"],
+    ["B bo‘lim. Qisqa javobli savollar", "short"],
+    ["C bo‘lim. Ochiq topshiriqlar", "open"],
+  ] as const
+).map(([title, kind]) => ({ skill: "general" as const, title, instructions: "", passage: "", audioUrl: null, durationMin: null, questions: [newQuestion(kind)] }));
 
 export const newSection = (skill: PaperSkill): PaperSection => ({
   skill, title: SKILL_LABEL[skill] === "Umumiy" ? "Test savollari" : SKILL_LABEL[skill], instructions: "", passage: "", audioUrl: null,

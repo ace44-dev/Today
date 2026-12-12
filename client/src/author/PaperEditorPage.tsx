@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronUp, ClipboardPaste, FileAudio, LoaderCircle, Plus, Save, Send, Trash2, Wand2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, CircleCheck, ClipboardPaste, FileAudio, LoaderCircle, Plus, Save, Send, TriangleAlert, Trash2, Wand2 } from "lucide-react";
 import { getPaper, savePaper, setPaperStatus, type Paper, type PaperKind, type PaperQuestion, type PaperQuestionKind, type PaperSection, type PaperSkill } from "../services/academicApi";
 import { assetUrl, uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
 import { isModuleSubdomain } from "../services/subdomains";
 import { Dialog, inputClass, primaryButton, secondaryButton } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
-import { KIND_LABEL, SKILL_HINT, SKILL_LABEL, STATUS_LABEL, newQuestion, newSection, parseQuestions } from "./authorUi";
+import { KIND_LABEL, SKILL_HINT, SKILL_LABEL, STATUS_LABEL, isEnglishSubject, newQuestion, newSection, parseQuestions, standardSections } from "./authorUi";
 
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
 const IELTS_SKILLS: PaperSkill[] = ["listening", "reading", "writing", "speaking"];
@@ -46,11 +46,18 @@ function QuestionEditor({ index, question, skill, onChange, onRemove, onMove }: 
   const group = useId();
   const set = (patch: Partial<PaperQuestion>) => onChange({ ...question, ...patch });
   function setKind(kind: PaperQuestionKind) {
-    onChange({ ...newQuestion(kind), prompt: question.prompt, points: kind === "open" ? 9 : question.points });
+    onChange({ ...newQuestion(kind), prompt: question.prompt, points: kind === "open" ? 9 : question.points, needsReview: question.needsReview, sourcePage: question.sourcePage, confidence: question.confidence });
   }
   const options = question.options ?? [];
   return (
-    <div className="au-q">
+    <div className={`au-q${question.needsReview ? " is-review" : ""}`}>
+      {question.needsReview && (
+        <div className="au-review">
+          <TriangleAlert size={16} />
+          <span>AI tekshirishni so‘raydi{question.sourcePage ? ` · PDF ${question.sourcePage}-sahifa` : ""}{typeof question.confidence === "number" ? ` · ishonch ${Math.round(question.confidence * 100)}%` : ""}. Savol va to‘g‘ri javobni PDF bilan solishtiring.</span>
+          <button type="button" className="au-review-ok" onClick={() => set({ needsReview: false })}><CircleCheck size={15} /> Tasdiqlash</button>
+        </div>
+      )}
       <div className="au-q-head">
         <span className="au-q-num">{index + 1}</span>
         {kinds.length > 1 ? (
@@ -170,10 +177,21 @@ export default function PaperEditorPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const draft = useRef<Paper | null>(null);
+  const importing = paper?.importStatus === "processing";
+  const [moreSkills, setMoreSkills] = useState(false);
 
   useEffect(() => {
     getPaper(Number(id)).then((p) => { setPaper(p); draft.current = p; }).catch((cause) => setError(cause instanceof Error ? cause.message : "Varaqni yuklab bo‘lmadi."));
   }, [id]);
+
+  // PDF AI tomonidan qayta ishlanayotgan bo'lsa, tugaguncha holatni so'rab turamiz.
+  useEffect(() => {
+    if (!importing) return;
+    const timer = window.setInterval(() => {
+      getPaper(Number(id)).then((p) => { if (p.importStatus !== "processing") { setPaper(p); draft.current = p; } else setPaper((cur) => (cur ? { ...cur, importProgress: p.importProgress } : cur)); }).catch(() => undefined);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [importing, id]);
 
   const update = (patch: Partial<Paper>) => setPaper((current) => { if (!current) return current; const next = { ...current, ...patch }; draft.current = next; return next; });
   const touch = (patch: Partial<Paper>) => { update(patch); setDirty(true); setNotice(""); };
@@ -218,6 +236,8 @@ export default function PaperEditorPage() {
   const moveSection = (i: number, dir: -1 | 1) => { const j = i + dir; if (j < 0 || j >= paper.sections.length) return; const next = [...paper.sections]; [next[i], next[j]] = [next[j], next[i]]; setSections(next); };
   const totalQuestions = paper.sections.reduce((n, s) => n + s.questions.length, 0);
   const totalPoints = paper.sections.reduce((n, s) => n + s.questions.reduce((m, q) => m + q.points, 0), 0);
+  const english = isEnglishSubject(paper.subject) || paper.sections.some((s) => s.skill !== "general");
+  const reviewCount = paper.sections.reduce((n, s) => n + s.questions.filter((q) => q.needsReview).length, 0);
 
   return (
     <div className="au-page">
@@ -226,11 +246,15 @@ export default function PaperEditorPage() {
         <span className={`au-status is-${paper.status}`}>{STATUS_LABEL[paper.status]}</span>
         <span className="au-dirty" aria-live="polite">{saving ? "Saqlanmoqda…" : dirty ? "Saqlanmagan o‘zgarishlar" : notice}</span>
         <div className="au-bar-actions">
-          <button type="button" className={secondaryButton} onClick={() => void save()} disabled={saving || !dirty}><Save size={16} /> Saqlash</button>
-          <button type="button" className={primaryButton} onClick={() => void publish()} disabled={saving}><Send size={16} /> {paper.status === "published" ? "Qoralamaga qaytarish" : "Nashr qilish"}</button>
+          <button type="button" className={secondaryButton} onClick={() => void save()} disabled={saving || !dirty || importing}><Save size={16} /> Saqlash</button>
+          <button type="button" className={primaryButton} onClick={() => void publish()} disabled={saving || importing}><Send size={16} /> {paper.status === "published" ? "Qoralamaga qaytarish" : "Nashr qilish"}</button>
         </div>
       </div>
       <ErrorNote message={error} />
+      {importing && <p className="au-import-banner is-processing" role="status"><LoaderCircle size={16} className="au-spin" /> PDF ni AI o‘qimoqda… {paper.importProgress} Tugagach savollar shu yerda paydo bo‘ladi (tahrirlash vaqtincha yopiq).</p>}
+      {paper.importStatus === "failed" && <p className="au-import-banner is-failed" role="alert"><TriangleAlert size={16} /> {paper.importError ?? "PDF o‘qilmadi."}</p>}
+      {paper.importStatus === "done" && paper.importError && <p className="au-import-banner is-failed" role="status"><TriangleAlert size={16} /> {paper.importError}</p>}
+      {!importing && reviewCount > 0 && <p className="au-import-banner is-review" role="status"><TriangleAlert size={16} /> {reviewCount} ta savol AI tomonidan yuklangan va tekshirilmagan (sariq). Hammasini tasdiqlamaguncha nashr qilib bo‘lmaydi.</p>}
 
       <section className="au-card">
         <div className="au-grid-meta">
@@ -251,11 +275,24 @@ export default function PaperEditorPage() {
       ))}
 
       <section className="au-card au-add-sections">
-        <div><h3>Bo‘lim qo‘shish</h3><p>Ingliz tili imtihoni: Listening, Reading, Writing, Speaking. Boshqa fanlar uchun «Umumiy».</p></div>
-        <div className="au-skill-buttons">
-          {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {SKILL_LABEL[skill]}</button>)}
-          {paper.sections.length === 0 && <button type="button" className={primaryButton} onClick={() => setSections(IELTS_SKILLS.map(newSection))}><Wand2 size={16} /> IELTS shabloni (4 skill)</button>}
-        </div>
+        {english || moreSkills ? (
+          <>
+            <div><h3>Bo‘lim qo‘shish</h3><p>Ingliz tili imtihoni: Listening, Reading, Writing, Speaking. Boshqa fanlar uchun «Umumiy».</p></div>
+            <div className="au-skill-buttons">
+              {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {SKILL_LABEL[skill]}</button>)}
+              {paper.sections.length === 0 && <button type="button" className={primaryButton} onClick={() => setSections(IELTS_SKILLS.map(newSection))}><Wand2 size={16} /> IELTS shabloni (4 skill)</button>}
+            </div>
+          </>
+        ) : (
+          <>
+            <div><h3>Bo‘lim qo‘shish</h3><p>Har bir bo‘limga variantli, qisqa javobli yoki ochiq savollarni o‘zingiz qo‘shasiz. Odatda: A — variantli, B — qisqa javobli, C — ochiq topshiriqlar.</p></div>
+            <div className="au-skill-buttons">
+              {paper.sections.length === 0 && <button type="button" className={primaryButton} onClick={() => setSections(standardSections())}><Wand2 size={16} /> Standart shablon (A, B, C bo‘limlar)</button>}
+              <button type="button" className={secondaryButton} onClick={() => addSection("general")}><Plus size={16} /> Bo‘lim qo‘shish</button>
+              <button type="button" className="au-link" onClick={() => setMoreSkills(true)}>Ingliz tili bo‘limlari (Listening, Reading…)</button>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
