@@ -8,8 +8,11 @@ import {
   Post,
   Query,
   Req,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   JwtAuthGuard,
@@ -17,7 +20,9 @@ import {
 } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { parsePage } from '../common/pagination.js';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
+import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
 
 @ApiTags('Finance')
@@ -25,7 +30,10 @@ import { FinanceService } from './finance.service.js';
 @UseGuards(JwtAuthGuard)
 @Controller('finance')
 export class FinanceController {
-  constructor(private readonly financeService: FinanceService) {}
+  constructor(
+    private readonly financeService: FinanceService,
+    private readonly report: FinanceReportService,
+  ) {}
 
   @Get('payments')
   @Roles('superadmin', 'manager', 'accountant')
@@ -97,6 +105,25 @@ export class FinanceController {
       q,
       paging: parsePage(page, pageSize),
     });
+  }
+
+  @Get('report')
+  @Roles('superadmin', 'accountant')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  async exportReport(
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const { buffer, filename } = await this.report.build(from, to, request.user!.sub);
+    response.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+    });
+    return new StreamableFile(buffer);
   }
 
   @Get('summary')

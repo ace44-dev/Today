@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Plus, RefreshCw, Users, Wallet } from "lucide-react";
+import { ArrowRight, Download, Plus, RefreshCw, Users, Wallet } from "lucide-react";
 import {
   getDebtsPage,
   getFinanceSummary,
@@ -12,6 +12,7 @@ import {
   type PaymentMethod,
 } from "../services/academicApi";
 import { isModuleSubdomain } from "../services/subdomains";
+import { downloadFinanceReport } from "../services/financeReport";
 import { ErrorNote } from "../admin/studentUi";
 import { EmptyState, money, secondaryButton, primaryButton } from "../admin/ui";
 
@@ -55,6 +56,7 @@ export default function AccountantDashboard() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,6 +85,19 @@ export default function AccountantDashboard() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function exportMonth() {
+    setExporting(true);
+    setError("");
+    try {
+      const today = localIso();
+      await downloadFinanceReport(`${today.slice(0, 7)}-01`, today);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Hisobotni tayyorlab bo‘lmadi.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const currentKey = localIso().slice(0, 7);
   const sorted = data ? [...data.months].sort((a, b) => b.month.localeCompare(a.month)) : [];
   const current = sorted.find((item) => item.month === currentKey);
@@ -102,6 +117,7 @@ export default function AccountantDashboard() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={secondaryButton} onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Yangilash</button>
+          <button type="button" className={secondaryButton} onClick={() => void exportMonth()} disabled={exporting} title="Shu oyning boshidan bugungacha"><Download size={16} />{exporting ? "Tayyorlanmoqda…" : "Excel (shu oy)"}</button>
           <Link to={`${base}/finance?add=payment`} className={`${primaryButton} whitespace-nowrap`}><Plus size={16} />To‘lov qabul qilish</Link>
         </div>
       </div>
