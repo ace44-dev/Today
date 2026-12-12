@@ -39,7 +39,11 @@ export default function FinancePage() {
   const role = getUserRole();
   const isAdmin = role === "superadmin"; // yozuvlarni o‘chirish faqat superadminda
   const canSeeAll = isAdmin || role === "accountant"; // xarajatlar va xulosa
-  const [tab, setTab] = useState<Tab>("payments");
+  const [tab, setTab] = useState<Tab>(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted === "debts" || wanted === "payments") return wanted;
+    return (wanted === "expenses" || wanted === "summary") && canSeeAll ? wanted : "payments";
+  });
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
@@ -54,7 +58,7 @@ export default function FinancePage() {
   const [reminderReport, setReminderReport] = useState<ReminderReport | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [adding, setAdding] = useState<"payment" | "expense" | null>(null);
+  const [adding, setAdding] = useState<"payment" | "expense" | null>(() => (new URLSearchParams(window.location.search).get("add") === "payment" ? "payment" : null));
   useLegal(); // yuridik bo'limga yuborilgan holat o'zgarganda qayta chizish
 
   const paymentSearch = useDebounced(paymentQuery.trim());

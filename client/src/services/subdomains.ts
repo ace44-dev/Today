@@ -95,7 +95,7 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
   if (module === 'accountant') {
     const pathname = path === '/accountant' || path.startsWith('/accountant/')
       ? path.slice('/accountant'.length) || '/'
-      : '/';
+      : path === '/finance' ? path : '/';
     return appendQueryAndHash(pathname, route);
   }
 

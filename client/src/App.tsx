@@ -27,6 +27,7 @@ import ShopPage from './admin/ShopPage';
 import FinancePage from './admin/FinancePage';
 import AccountantProtectedRoute from './accountant/AccountantProtectedRoute';
 import AccountantShell from './accountant/AccountantShell';
+import AccountantDashboard from './accountant/AccountantDashboard';
 import AnalyticsPage from './admin/AnalyticsPage';
 import SettingsPage from './admin/SettingsPage';
 import TasksPage from './admin/TasksPage';
@@ -199,7 +200,8 @@ function accountantRoutes(prefix: string) {
   return (
     <Route element={<AccountantProtectedRoute />}>
       <Route path={prefix || '/'} element={<AccountantShell />}>
-        <Route index element={<FinancePage />} />
+        <Route index element={<AccountantDashboard />} />
+        <Route path="finance" element={<FinancePage />} />
       </Route>
     </Route>
   );

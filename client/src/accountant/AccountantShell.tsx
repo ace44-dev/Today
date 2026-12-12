@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import AvatarFace from '../components/AvatarFace';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { CalendarRange, ExternalLink, LogOut, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { CalendarRange, ExternalLink, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -22,9 +22,15 @@ const todayLabel = () => {
  */
 export default function AccountantShell() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const user = getAdminUser();
   const base = isModuleSubdomain('accountant') ? '' : '/accountant';
+  const items = [
+    { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
+    { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
+  ];
+  const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 
   return (
@@ -41,10 +47,12 @@ export default function AccountantShell() {
         <nav className="mg-nav" aria-label="Buxgalter menyusi">
           <div className="mg-nav-group">
             <div className="mg-nav-title">ISH STOLI</div>
-            <NavLink to={base || '/'} end title="Moliya" className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
-              <Wallet size={20} />
-              <span>Moliya</span>
-            </NavLink>
+            {items.map(({ label, path, icon: Icon, end }) => (
+              <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
+                <Icon size={20} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
           </div>
         </nav>
 
@@ -83,7 +91,7 @@ export default function AccountantShell() {
             </button>
             <div>
               <span className="mg-topbar-label">Moliya</span>
-              <h1>Moliya</h1>
+              <h1>{current?.label ?? 'Moliya'}</h1>
             </div>
           </div>
           <div className="mg-topbar-right">
