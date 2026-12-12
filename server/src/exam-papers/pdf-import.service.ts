@@ -1,9 +1,9 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, OnModuleInit, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { extractText, getDocumentProxy } from 'unpdf';
+import { PDF_MAX_BYTES, readPdfPages } from '../common/pdf-text.js';
 import { ExamPapersService, PAPER_KINDS, SKILLS, type PaperInput, type PaperQuestionInput, type PaperSectionInput } from './exam-papers.service.js';
 
-export const PDF_MAX_BYTES = 20 * 1024 * 1024;
+export { PDF_MAX_BYTES };
 const MAX_PAGES = 30;
 const CHUNK_CHARS = 7000;
 const MAX_PARALLEL_IMPORTS = 2;
@@ -69,22 +69,11 @@ export class PdfImportService implements OnModuleInit {
     return { id: paperId, pages: pages.length };
   }
 
-  private async readPages(buffer: Buffer): Promise<string[]> {
-    let pages: string[];
-    try {
-      const pdf = await getDocumentProxy(new Uint8Array(buffer));
-      if (pdf.numPages > MAX_PAGES) throw new BadRequestException(`PDF ${MAX_PAGES} sahifadan oshmasligi kerak (hozir ${pdf.numPages}).`);
-      const result = await extractText(pdf, { mergePages: false });
-      pages = (Array.isArray(result.text) ? result.text : [result.text]).map((page) => page.replace(/[ \t]+/g, ' ').trim());
-    } catch (cause) {
-      if (cause instanceof HttpException) throw cause;
-      throw new BadRequestException('PDF ni o‘qib bo‘lmadi (fayl buzilgan yoki parol bilan himoyalangan).');
-    }
-    const chars = pages.reduce((sum, page) => sum + page.length, 0);
-    if (chars < 40 * pages.length) {
-      throw new UnprocessableEntityException('Bu PDF da o‘qiladigan matn topilmadi: u rasm yoki egri chiziqqa aylantirilgan (skaner). Rasm o‘qiydigan AI hali ulanmagan. Savollarni «Matndan qo‘shish» yoki JSON orqali kiriting.');
-    }
-    return pages;
+  private readPages(buffer: Buffer): Promise<string[]> {
+    return readPdfPages(buffer, {
+      maxPages: MAX_PAGES,
+      noTextMessage: 'Bu PDF da o‘qiladigan matn topilmadi: u rasm yoki egri chiziqqa aylantirilgan (skaner). Rasm o‘qiydigan AI hali ulanmagan. Savollarni «Matndan qo‘shish» yoki JSON orqali kiriting.',
+    });
   }
 
   /** Sahifalarni ~7000 belgili qismlarga bo'ladi; keyingi qism oldingi qismning oxirgi sahifasidan boshlanadi (kesilgan savollar uchun). */

@@ -83,7 +83,7 @@ async function teacherRequest<T>(path: string, init: RequestInit = {}): Promise<
   }
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init.headers, Authorization: `Bearer ${token}` },
+    headers: { ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...init.headers, Authorization: `Bearer ${token}` },
   });
   if (response.status === 401 || response.status === 403) {
     logoutAdmin();
@@ -126,3 +126,12 @@ export const getTeacherStudent = (id: number): Promise<ReturnType<typeof demoStu
     note: string;
   }>;
 }>(`/school/teacher/students/${id}`);
+
+/** Uyga vazifa PDF idan AI vazifa matnini tayyorlaydi (hech narsa saqlanmaydi). */
+export function analyzeHomeworkPdf(file: File, topic?: string): Promise<{ homework: string; pages: number; truncated: boolean }> {
+  if (isTeacherDemo()) return Promise.reject(new Error('Demo rejimda PDF tahlili ishlamaydi.'));
+  const body = new FormData();
+  body.append('file', file);
+  if (topic) body.append('topic', topic);
+  return teacherRequest('/school/teacher/homework/analyze', { method: 'POST', body });
+}

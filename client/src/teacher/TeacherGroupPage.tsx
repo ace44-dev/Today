@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, LoaderCircle, Paperclip, Save } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, LoaderCircle, Paperclip, Save, Sparkles } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import FileUpload from '../admin/FileUpload';
 import { assetUrl } from '../services/siteApi';
+import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getTeacherDashboard, getTeacherGroup, getTeacherJournal, getTeacherJournalRange, saveTeacherJournal, type JournalLessonSummary, type TeacherGroup } from '../services/teacherApi';
 import { teacherRoute } from './teacherRoutes';
 import { LAST_GROUP_KEY } from './lastGroup';
@@ -57,6 +58,9 @@ export default function TeacherGroupPage() {
   const [notice, setNotice] = useState('');
   const [detail, setDetail] = useState<LessonDetail | null>(null);
   const [materialEdits, setMaterialEdits] = useState<Record<number, string>>({});
+  const [materialNames, setMaterialNames] = useState<Record<number, string>>({});
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const pdfInput = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
 
   const range = useMemo(() => periodRange(anchor, period), [anchor, period]);
@@ -73,7 +77,7 @@ export default function TeacherGroupPage() {
         const byStudent = new Map(lesson.entries.map((entry) => [entry.studentId, entry]));
         return { ...lesson, entries: group.students.map((student) => byStudent.get(student.id) ?? blankEntry(student.id, student.fullName)) };
       }));
-      setDirty([]); setActive(null); setMaterialEdits({}); setDetail(null);
+      setDirty([]); setActive(null); setMaterialEdits({}); setMaterialNames({}); setDetail(null);
       setSelectedId((current) => (sorted.some((lesson) => lesson.id === current) ? current
         : (sorted.find((lesson) => lesson.lessonDate === today) ?? [...sorted].reverse().find((lesson) => lesson.lessonDate <= today) ?? sorted[0])?.id ?? null));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni yuklab bo‘lmadi.'); }
@@ -128,9 +132,28 @@ export default function TeacherGroupPage() {
     setLessons((current) => current.map((lesson) => (lesson.id === lessonId ? { ...lesson, homework } : lesson)));
     markDirty(lessonId);
   }
-  function setMaterial(lessonId: number, url: string) {
+  function setMaterial(lessonId: number, url: string, name?: string) {
     setMaterialEdits((current) => ({ ...current, [lessonId]: url }));
+    setMaterialNames((current) => ({ ...current, [lessonId]: url ? (name ?? '') : '' }));
     markDirty(lessonId);
+  }
+
+  /** Vazifa PDF i: dars materiali sifatida biriktiriladi va AI undan vazifa matnini tayyorlaydi. */
+  async function onHomeworkPdf(file: File | undefined, lesson: { id: number; topic: string; homework: string }) {
+    if (!file) return;
+    setPdfBusy(true); setError(''); setNotice('');
+    try {
+      const result = await attachHomeworkPdf(file, lesson.topic);
+      setMaterial(lesson.id, result.url, result.name);
+      if (result.homework) {
+        if (!lesson.homework.trim() || window.confirm('Mavjud vazifa matni AI tayyorlagan matn bilan almashtirilsinmi?')) setHomework(lesson.id, result.homework);
+        setNotice('PDF biriktirildi va vazifa matni tayyorlandi. Matnni tekshirib, «Saqlash» ni bosing.');
+      } else {
+        setNotice('PDF biriktirildi.');
+        setError(result.aiError || 'AI vazifa matnini tayyorlay olmadi.');
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'PDF ni yuklab bo‘lmadi.'); }
+    finally { setPdfBusy(false); }
   }
   function allPresent(lessonId: number) {
     setLessons((current) => current.map((lesson) => (lesson.id === lessonId ? { ...lesson, entries: lesson.entries.map((entry) => ({ ...entry, attendance: 'present' as Attendance })) } : lesson)));
@@ -148,7 +171,7 @@ export default function TeacherGroupPage() {
           homework: lesson.homework,
           ...(lessonId in materialEdits ? {
             materialUrl: materialEdits[lessonId],
-            materialName: materialEdits[lessonId] ? (detail?.lessonId === lessonId && materialEdits[lessonId] === detail.material ? detail.materialName : 'Dars materiali') : '',
+            materialName: materialEdits[lessonId] ? (materialNames[lessonId] || (detail?.lessonId === lessonId && materialEdits[lessonId] === detail.material ? detail.materialName : 'Dars materiali')) : '',
           } : {}),
           entries: lesson.entries.map((entry) => ({
             student_id: entry.studentId, lesson_grade: entry.lessonGrade, homework_grade: entry.homeworkGrade,
@@ -156,7 +179,7 @@ export default function TeacherGroupPage() {
           })),
         });
       }
-      setDirty([]); setMaterialEdits({}); setNotice('Saqlandi');
+      setDirty([]); setMaterialEdits({}); setMaterialNames({}); setNotice('Saqlandi');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bo‘lmadi.'); }
     finally { setSaving(false); }
   }
@@ -221,9 +244,11 @@ export default function TeacherGroupPage() {
         {selected && <div className="tp-jr-lesson">
           <div className="tp-jr-lesson-date"><b>{dateOf(selected.lessonDate).getDate()} {MONTHS_GEN[dateOf(selected.lessonDate).getMonth()]}</b><span>{WEEKDAYS[dateOf(selected.lessonDate).getDay()]}</span></div>
           <div className="tp-topic"><small>Mavzu</small><b>{selected.topic}</b></div>
-          <label className="tp-hw"><small>Uyga vazifa</small><input value={selected.homework} maxLength={2000} placeholder="Vazifani yozing…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today} /></label>
+          <label className="tp-hw"><small>Uyga vazifa</small><textarea value={selected.homework} maxLength={2000} rows={3} placeholder="Vazifani yozing yoki PDF dan AI bilan to‘ldiring…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today} /></label>
           <button type="button" className="tp-btn" disabled={selected.lessonDate > today} onClick={() => allPresent(selected.id)}><Check size={15} /> Hammasi keldi</button>
-          {selected.lessonDate <= today && <div className="tp-jr-material"><FileUpload kind="document" label="Dars materiali (PDF, o‘quvchilar ilovasida ko‘rinadi)" value={materialValue} onChange={(url) => setMaterial(selected.id, url)} /></div>}
+          {selected.lessonDate <= today && <div className="tp-jr-material">
+            <input ref={pdfInput} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onHomeworkPdf(file, selected); }} />
+            <button type="button" className="tp-btn" disabled={pdfBusy} onClick={() => pdfInput.current?.click()} title="PDF material sifatida biriktiriladi, AI undan vazifa matnini yozadi">{pdfBusy ? <LoaderCircle size={15} className="tp-spin" /> : <Sparkles size={15} />} {pdfBusy ? 'AI o‘qimoqda…' : 'Vazifa PDF dan AI bilan to‘ldirish'}</button><FileUpload kind="document" label="Dars materiali (PDF, o‘quvchilar ilovasida ko‘rinadi)" value={materialValue} onChange={(url) => setMaterial(selected.id, url)} /></div>}
           {Object.keys(subs).length > 0 && <p className="tp-jr-subs"><Paperclip size={13} /> {Object.keys(subs).length} ta o‘quvchi javob topshirgan</p>}
         </div>}
 
