@@ -126,17 +126,13 @@ function panelRoutes(base: string) {
 
   return (
     <>
-      {/* To'liq ekranli ish oynasi (menyusiz) */}
-      <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
-        <Route path={`${base}/students/new`} element={<RegisterStudentPage />} />
-      </Route>
-
       <Route element={<ProtectedRoute />}>
         <Route path={root} element={<PanelShell />}>
           <Route index element={<PanelHome dashboard={<AdminDashboard />} base={base} />} />
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
+            <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />

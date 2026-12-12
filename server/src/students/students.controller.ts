@@ -21,6 +21,8 @@ import {
 import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
+import { ExtractIntakeDto } from './dto/extract-intake.dto.js';
+import { IntakeExtractService } from './intake-extract.service.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
@@ -31,7 +33,10 @@ import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 @UseGuards(JwtAuthGuard)
 @Controller('students')
 export class StudentsController {
-  constructor(private readonly studentsService: StudentsService) {}
+  constructor(
+    private readonly studentsService: StudentsService,
+    private readonly intakeExtract: IntakeExtractService,
+  ) {}
 
   // ---- Qabul (menejer) ----
 
@@ -57,6 +62,23 @@ export class StudentsController {
   @Roles('superadmin', 'manager', 'examiner')
   stats() {
     return this.studentsService.stats();
+  }
+
+  @Post('intake/extract')
+  @Roles('superadmin', 'manager')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(20, 60)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Suhbat matnidan anketa maydonlarini ajratib beradi (AI)' })
+  extractIntake(@Body() dto: ExtractIntakeDto) {
+    return this.intakeExtract.extract(dto.transcript);
+  }
+
+  @Get('intake/duplicates')
+  @Roles('superadmin', 'manager')
+  @ApiOperation({ summary: 'Shu telefon bilan oldin yozilgan o‘quvchilar' })
+  duplicates(@Query('phone') phone?: string) {
+    return this.studentsService.findByPhone(phone ?? '');
   }
 
   @Post()

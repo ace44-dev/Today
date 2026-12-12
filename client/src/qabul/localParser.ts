@@ -1,4 +1,5 @@
 import type { StudentForm } from './student'
+import { KHOREZM_DISTRICTS } from '../admin/khorezmAddress'
 
 const FIELD_LABELS: Partial<Record<keyof StudentForm, string[]>> = {
 	full_name: [
@@ -8,6 +9,7 @@ const FIELD_LABELS: Partial<Record<keyof StudentForm, string[]>> = {
 		'familiya ism',
 		"to'liq ism",
 		'ismi',
+		'ism',
 	],
 	phone1: ['telefon 1', 'telefon', 'tel', 'raqam'],
 	phone2: ['telefon 2', "qo'shimcha telefon"],
@@ -43,6 +45,10 @@ const SUBJECTS = [
 	'Turk tili',
 ]
 
+function normalizeApostrophes(value: string) {
+	return value.replace(/[‘’`´ʻʼ]/g, "'")
+}
+
 function findLabelValue(text: string, labels: string[]) {
 	for (const label of labels) {
 		const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -71,25 +77,54 @@ export function parseStudentTranscript(
 	if (!result.full_name) {
 		const spokenName = text.match(/(?:mening\s+ismim|ismim|o'quvchi\s+ismi|o‘quvchi\s+ismi)\s*(?:—|[-:,]?\s+)([^\n.;]+)/i)?.[1]
 		const cleanedName = spokenName?.replace(/\s+(?:telefon|raqam|tug'|tug‘|manzil|maktab|sinf|tuman|mahalla|ko'cha|ko‘cha|fan|maqsad)\b.*$/i, '').trim()
-		if (cleanedName) result.full_name = cleanedName.split(/\s+/).slice(0, 4).join(' ')
+		if (cleanedName) result.full_name = cleanedName.split(/\s+/).slice(0, 4).join(' ').replace(/[,;:.\s]+$/, '')
 	}
 
 	if (!result.grade) {
-		const grade = text.match(/\b(\d{1,2})\s*[- ]?sinf\b/i)?.[0]
-		if (grade) result.grade = grade
+		const grade = text.match(/\b(\d{1,2})\s*[- ]?sinf(?:da|dan|ni|ning|i)?\b/i)?.[1]
+		if (grade) result.grade = `${Number(grade)}-sinf`
 	}
 
 	if (!result.school) {
-		const school = text.match(/\b(\d{1,3})\s*[- ]?maktab\b/i)?.[0]
-		if (school) result.school = school
+		const school = text.match(/\b(\d{1,3})\s*[- ]?maktab(?:da|dan|ni|ning|i)?\b/i)?.[1]
+		if (school) result.school = `${Number(school)}-maktab`
 	}
 
-	const phones = text.match(/(?:\+?998[\s()-]*)?(?:\d[\s()-]*){9}/g) ?? []
+	// Ota/ona yoniga yozilgan telefon: «otamning telefoni +998 90 …», «onasi 91 123 45 67».
+	let phoneText = text
+	for (const [key, word] of [['father_phone', 'ot(?:a|am|asi|aning|amning)'], ['mother_phone', 'on(?:a|am|asi|aning|amning)']] as const) {
+		const near = phoneText.match(new RegExp(`\\b${word}\\b[^\\n.;]{0,40}?((?:\\+?998[\\s()-]*)?(?:\\d[\\s()-]*){9})`, 'i'))
+		if (near?.[1]) {
+			if (!result[key]) result[key] = near[1].replace(/[\s()-]/g, '')
+			phoneText = phoneText.replace(near[1], ' ')
+		}
+	}
+
+	const phones = phoneText.match(/(?:\+?998[\s()-]*)?(?:\d[\s()-]*){9}/g) ?? []
 	const normalizedPhones = phones
 		.map(phone => phone.replace(/[\s()-]/g, ''))
 		.filter(Boolean)
 	if (!result.phone1 && normalizedPhones[0]) result.phone1 = normalizedPhones[0]
 	if (!result.phone2 && normalizedPhones[1]) result.phone2 = normalizedPhones[1]
+
+	if (!result.birth_date) {
+		const birth = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/)
+		if (birth) result.birth_date = `${birth[1].padStart(2, '0')}.${birth[2].padStart(2, '0')}.${birth[3]}`
+	}
+
+	if (!result.district) {
+		const lowered = normalizeApostrophes(text.toLocaleLowerCase('uz'))
+		const named = KHOREZM_DISTRICTS.filter(district => lowered.includes(normalizeApostrophes(district.split(' ')[0].toLocaleLowerCase('uz'))))
+		const candidates = named.length > 1
+			? named.filter(district => (district.endsWith('shahri') ? /\bshahar/.test(lowered) : /\btuman/.test(lowered)))
+			: named
+		if (candidates.length === 1) result.district = candidates[0]
+	}
+
+	if (!result.goal) {
+		const goal = text.match(/maqsadim\s*[:,-]?\s*([^\n.;]+)/i)?.[1]?.trim()
+		if (goal) result.goal = goal
+	}
 
 	const matchedSubjects = SUBJECTS.filter(subject =>
 		text.toLocaleLowerCase('uz').includes(subject.toLocaleLowerCase('uz')),

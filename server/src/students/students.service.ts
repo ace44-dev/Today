@@ -197,6 +197,21 @@ export class StudentsService {
     return { student, groups, attendance, lessons, payments, finance, psychReport };
   }
 
+  /** Shu telefon (oxirgi 9 raqam) bilan oldin ro'yxatga olingan o'quvchilar. */
+  async findByPhone(phone: string) {
+    const digits = phone.replace(/\D/g, '').slice(-9);
+    if (digits.length !== 9) return { matches: [] };
+    const matches = await this.dataSource.query(
+      `SELECT id, full_name AS "fullName", created_at AS "createdAt"
+       FROM student_intakes
+       WHERE right(regexp_replace(phone1, '\\D', '', 'g'), 9) = $1
+          OR right(regexp_replace(phone2, '\\D', '', 'g'), 9) = $1
+       ORDER BY created_at DESC LIMIT 3`,
+      [digits],
+    );
+    return { matches };
+  }
+
   async stats() {
     const [row] = await this.dataSource.query(
       `SELECT COUNT(*)::int AS total,
