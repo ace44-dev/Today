@@ -36,7 +36,9 @@ type Tab = "payments" | "debts" | "expenses" | "summary";
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
 
 export default function FinancePage() {
-  const isAdmin = getUserRole() === "superadmin";
+  const role = getUserRole();
+  const isAdmin = role === "superadmin"; // yozuvlarni o‘chirish faqat superadminda
+  const canSeeAll = isAdmin || role === "accountant"; // xarajatlar va xulosa
   const [tab, setTab] = useState<Tab>("payments");
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
@@ -125,7 +127,7 @@ export default function FinancePage() {
   const tabs: { value: Tab; label: string }[] = [
     { value: "payments", label: "Tushumlar" },
     { value: "debts", label: "Qarzdorlar" },
-    ...(isAdmin ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
+    ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
   ];
   const visibleDebts = debtsList.items;
 
@@ -315,7 +317,7 @@ export default function FinancePage() {
                       <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
                       <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Chek</a>}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
-                      <td className="px-5 py-4 text-right"><button type="button" aria-label="Xarajatni o‘chirish" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>
+                      <td className="px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni o‘chirish" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>
                     </tr>
                   ))}
                 </tbody>

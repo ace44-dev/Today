@@ -1,6 +1,6 @@
-export type ModuleSubdomain = 'superadmin' | 'manager' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist' | 'author';
+export type ModuleSubdomain = 'superadmin' | 'manager' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist' | 'accountant' | 'author';
 
-const MODULE_PREFIX = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|author)\./i;
+const MODULE_PREFIX = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|accountant|author)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
   /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance|messages|results|events)(?:\/|$)/;
@@ -92,6 +92,13 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
     return appendQueryAndHash(pathname, route);
   }
 
+  if (module === 'accountant') {
+    const pathname = path === '/accountant' || path.startsWith('/accountant/')
+      ? path.slice('/accountant'.length) || '/'
+      : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
   if (module === 'author') {
     const pathname = path === '/author' || path.startsWith('/author/')
       ? path.slice('/author'.length) || '/'
@@ -138,9 +145,11 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
               ? (import.meta.env as Record<string, string | undefined>).VITE_BRANCH_URL
               : module === 'yurist'
                 ? (import.meta.env as Record<string, string | undefined>).VITE_YURIST_URL
-                : module === 'author'
-                  ? (import.meta.env as Record<string, string | undefined>).VITE_AUTHOR_URL
-                  : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
+                : module === 'accountant'
+                  ? (import.meta.env as Record<string, string | undefined>).VITE_ACCOUNTANT_URL
+                  : module === 'author'
+                    ? (import.meta.env as Record<string, string | undefined>).VITE_AUTHOR_URL
+                    : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
 
   if (configuredUrl) {
     return applyRoute(new URL(configuredUrl), path).toString();
@@ -171,6 +180,7 @@ export function panelPath(path: string): string {
 export function moduleForRole(role: string | null | undefined): ModuleSubdomain {
   switch (role) {
     case 'yurist': return 'yurist';
+    case 'accountant': return 'accountant';
     case 'author': return 'author';
     case 'teacher': return 'teacher';
     case 'warehouse': return 'warehouse';
@@ -191,7 +201,7 @@ export function canEnterModule(role: string | null | undefined, module: ModuleSu
   return moduleForRole(role) === module;
 }
 
-const MODULES: readonly string[] = ['superadmin', 'manager', 'qabul', 'teacher', 'publisher', 'examiner', 'warehouse', 'branch', 'yurist', 'author'];
+const MODULES: readonly string[] = ['superadmin', 'manager', 'qabul', 'teacher', 'publisher', 'examiner', 'warehouse', 'branch', 'yurist', 'accountant', 'author'];
 export function isModuleName(value: string | null | undefined): value is ModuleSubdomain {
   return Boolean(value && MODULES.includes(value));
 }

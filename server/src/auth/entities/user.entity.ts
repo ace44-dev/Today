@@ -17,7 +17,8 @@ export type UserRole =
   | 'warehouse'
   | 'branch'
   | 'tablet'
-  | 'yurist';
+  | 'yurist'
+  | 'accountant';
 
 @Entity('users')
 export class User {

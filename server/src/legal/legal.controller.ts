@@ -17,14 +17,14 @@ export class LegalController {
   constructor(private readonly legal: LegalService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'yurist')
+  @Roles('superadmin', 'manager', 'yurist', 'accountant')
   list() {
     return this.legal.list();
   }
 
-  // Shikoyatni moliya (superadmin/menejer) yuboradi.
+  // Shikoyatni moliya (superadmin/menejer/buxgalter) yuboradi.
   @Post()
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'accountant')
   create(@Body() dto: CreateCaseDto, @Req() request: AuthenticatedRequest) {
     return this.legal.create(dto, request.user!.sub);
   }

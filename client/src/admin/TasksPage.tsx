@@ -28,6 +28,7 @@ const ROLE_LABELS: Record<string, string> = {
   warehouse: "Ombor mudiri",
   branch: "Filial",
   yurist: "Yurist",
+  accountant: "Buxgalter",
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {

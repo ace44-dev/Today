@@ -41,7 +41,7 @@ export class StudentsController {
   // ---- Qabul (menejer) ----
 
   @Get()
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner', 'accountant')
   @ApiOperation({ summary: 'O‘quvchilar ro‘yxati (holat va qidiruv bilan)' })
   list(
     @Query('status') status?: string,

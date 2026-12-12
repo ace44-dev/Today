@@ -28,7 +28,7 @@ export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}
 
   @Get('payments')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'accountant')
   listPayments(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -48,7 +48,7 @@ export class FinanceController {
   }
 
   @Post('payments')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'accountant')
   createPayment(@Body() dto: CreatePaymentDto, @Req() request: AuthenticatedRequest) {
     return this.financeService.createPayment(dto, request.user!.sub);
   }
@@ -60,7 +60,7 @@ export class FinanceController {
   }
 
   @Get('expenses')
-  @Roles('superadmin')
+  @Roles('superadmin', 'accountant')
   listExpenses(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -73,7 +73,7 @@ export class FinanceController {
   }
 
   @Post('expenses')
-  @Roles('superadmin')
+  @Roles('superadmin', 'accountant')
   createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest) {
     return this.financeService.createExpense(dto, request.user!.sub);
   }
@@ -85,7 +85,7 @@ export class FinanceController {
   }
 
   @Get('debts')
-  @Roles('superadmin', 'manager', 'yurist')
+  @Roles('superadmin', 'manager', 'yurist', 'accountant')
   debts(
     @Query('groupId') groupId?: string,
     @Query('q') q?: string,
@@ -100,7 +100,7 @@ export class FinanceController {
   }
 
   @Get('summary')
-  @Roles('superadmin')
+  @Roles('superadmin', 'accountant')
   summary(@Query('months') months?: string) {
     const parsed = Math.floor(Number(months));
     return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12);

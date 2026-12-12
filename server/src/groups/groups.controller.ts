@@ -30,7 +30,7 @@ export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'examiner', 'accountant')
   list(
     @Query('q') q?: string,
     @Query('subject') subject?: string,
