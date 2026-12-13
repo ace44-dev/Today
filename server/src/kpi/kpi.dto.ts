@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
 /** KPI beriladigan rollar: tipografiya (publisher), planshet, talaba va superadmin hisobga olinmaydi. */
-export const KPI_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant'] as const;
+export const KPI_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher'] as const;
 export const KPI_RATINGS = ['good', 'average', 'bad'] as const;
 export type KpiRating = (typeof KPI_RATINGS)[number];
 

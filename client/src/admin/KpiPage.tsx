@@ -14,6 +14,7 @@ const ROLE_LABELS: Record<string, string> = {
   branch: "Filial",
   yurist: "Yurist",
   accountant: "Buxgalter",
+  support_teacher: "Support teacher",
 };
 
 const RATINGS: { value: KpiRating; label: string; badge: string; active: string }[] = [
@@ -34,7 +35,7 @@ const currentPeriod = () => {
 const amountOf = (setting: KpiSetting | undefined, rating: KpiRating) =>
   !setting ? 0 : rating === "good" ? setting.goodAmount : rating === "average" ? setting.averageAmount : setting.badAmount;
 
-const autoOf = (item: KpiEmployee) => item.resultsAmount + item.eventsAmount;
+const autoOf = (item: KpiEmployee) => item.resultsAmount + item.eventsAmount + item.attendanceAmount;
 const totalOf = (item: KpiEmployee) => item.baseSalary + (item.amount ?? 0) + autoOf(item);
 
 export default function KpiPage() {
@@ -115,7 +116,7 @@ export default function KpiPage() {
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
             <table className="w-full min-w-[1000px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-4 py-3">Xodim</th><th className="px-4 py-3">Rol</th><th className="px-4 py-3">Baho</th><th className="px-4 py-3">Oylik</th><th className="px-4 py-3">KPI</th><th className="px-4 py-3">Natija / tadbir</th><th className="px-4 py-3">Jami</th><th className="px-4 py-3">Izoh</th><th className="px-4 py-3" /></tr>
+                <tr><th className="px-4 py-3">Xodim</th><th className="px-4 py-3">Rol</th><th className="px-4 py-3">Baho</th><th className="px-4 py-3">Oylik</th><th className="px-4 py-3">KPI</th><th className="px-4 py-3">Natija / tadbir / davomat</th><th className="px-4 py-3">Jami</th><th className="px-4 py-3">Izoh</th><th className="px-4 py-3" /></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {employees.map((employee) => {
@@ -127,7 +128,7 @@ export default function KpiPage() {
                       <td className="px-4 py-3">{meta ? <Badge className={meta.badge}>{meta.label}</Badge> : <span className="text-gray-400">Baholanmagan</span>}</td>
                       <td className="px-4 py-3 text-gray-700">{money(employee.baseSalary)}</td>
                       <td className="px-4 py-3 font-semibold text-green-700">{employee.amount === null ? "—" : `+${money(employee.amount)}`}</td>
-                      <td className="px-4 py-3 text-green-700" title={`Natijalar: ${money(employee.resultsAmount)} · Tadbirlar: ${money(employee.eventsAmount)}`}>{autoOf(employee) === 0 ? "—" : `${autoOf(employee) > 0 ? "+" : ""}${money(autoOf(employee))}`}</td>
+                      <td className="px-4 py-3 text-green-700" title={`Natijalar: ${money(employee.resultsAmount)} · Tadbirlar: ${money(employee.eventsAmount)} · Davomat: ${money(employee.attendanceAmount)}`}>{autoOf(employee) === 0 ? "—" : `${autoOf(employee) > 0 ? "+" : ""}${money(autoOf(employee))}`}</td>
                       <td className="px-4 py-3 font-bold text-gray-900">{money(totalOf(employee))}</td>
                       <td className="max-w-[260px] truncate px-4 py-3 text-gray-500" title={employee.note}>{employee.note || "—"}</td>
                       <td className="px-4 py-3 text-right"><button type="button" className={secondaryButton} onClick={() => setRateTarget(employee)}>{employee.rating ? "O‘zgartirish" : "Baholash"}</button></td>

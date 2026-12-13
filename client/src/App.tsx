@@ -29,6 +29,10 @@ import FinancePage from './admin/FinancePage';
 import AccountantProtectedRoute from './accountant/AccountantProtectedRoute';
 import AccountantShell from './accountant/AccountantShell';
 import AccountantDashboard from './accountant/AccountantDashboard';
+import SupportProtectedRoute from './support/SupportProtectedRoute';
+import SupportShell from './support/SupportShell';
+import MakeupsPage from './makeups/MakeupsPage';
+import AttendanceDeskPage from './admin/AttendanceDeskPage';
 import AnalyticsPage from './admin/AnalyticsPage';
 import SettingsPage from './admin/SettingsPage';
 import TasksPage from './admin/TasksPage';
@@ -106,7 +110,7 @@ function SharedLoginEntry() {
       : afterSignOut ? null : new URLSearchParams(location.search).get('returnTo');
     if (returnTo) target.searchParams.set('returnTo', returnTo);
     if (afterSignOut) target.searchParams.set('signedOut', '1');
-    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|accountant|author)\./);
+    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|accountant|support|author)\./);
     if (moduleHost && !afterSignOut) target.searchParams.set('returnModule', moduleHost[1]);
     window.location.replace(target.toString());
   }, [location, sharedHost]);
@@ -145,6 +149,8 @@ function panelRoutes(base: string) {
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="results" element={<ResultsReviewPage />} />
             <Route path="events" element={<EventsManagePage />} />
+            <Route path="makeups" element={<MakeupsPage mode="manage" />} />
+            <Route path="attendance-desk" element={<AttendanceDeskPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin', 'examiner']} />}>
@@ -204,6 +210,17 @@ function accountantRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<AccountantShell />}>
         <Route index element={<AccountantDashboard />} />
         <Route path="finance" element={<FinancePage />} />
+      </Route>
+    </Route>
+  );
+}
+
+/** Support teacher moduli: `support.` subdomenida ildizdan, asosiy saytda `/support` ostida. */
+function supportRoutes(prefix: string) {
+  return (
+    <Route element={<SupportProtectedRoute />}>
+      <Route path={prefix || '/'} element={<SupportShell />}>
+        <Route index element={<MakeupsPage mode="support" />} />
       </Route>
     </Route>
   );
@@ -283,6 +300,7 @@ export default function App() {
   const isBranchSubdomain = hostname.startsWith('branch.');
   const isYuristSubdomain = hostname.startsWith('yurist.');
   const isAccountantSubdomain = hostname.startsWith('accountant.');
+  const isSupportSubdomain = hostname.startsWith('support.');
   const isAuthorSubdomain = hostname.startsWith('author.');
 
   return (
@@ -317,6 +335,12 @@ export default function App() {
           <>
             <Route path="/login" element={<SharedLoginEntry />} />
             {accountantRoutes('')}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isSupportSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            {supportRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         ) : isAuthorSubdomain ? (
@@ -395,6 +419,7 @@ export default function App() {
             <Route path="/branch/login" element={<LoginAliasRedirect />} />
             <Route path="/yurist/login" element={<LoginAliasRedirect />} />
             <Route path="/accountant/login" element={<LoginAliasRedirect />} />
+            <Route path="/support/login" element={<LoginAliasRedirect />} />
             <Route path="/author/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
             {tabletRoutes('')}
@@ -424,6 +449,7 @@ export default function App() {
             {bookflowRoutes('branch', '/branch')}
             {yuristRoutes('/yurist')}
             {accountantRoutes('/accountant')}
+            {supportRoutes('/support')}
             {authorRoutes('/author')}
             <Route element={<PublisherProtectedRoute />}>
               <Route path="/publisher" element={<PublisherShell />}>

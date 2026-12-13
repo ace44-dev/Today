@@ -3,6 +3,7 @@ import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
+  RotateCcw,
   Gauge,
   BookOpen,
   ClipboardList,
@@ -49,6 +50,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   author: "Savol tuzuvchi",
   yurist: "Yurist",
   accountant: "Buxgalter",
+  support_teacher: "Support teacher",
   warehouse: "Ombor mudiri",
   branch: "Filial",
   tablet: "Imtihon plansheti",
@@ -74,6 +76,8 @@ const navigation: NavItem[] = [
   { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["superadmin", "manager", "examiner"] },
   { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["superadmin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: ["superadmin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Davomat olish", path: "/admin/attendance-desk", icon: ClipboardCheck, roles: ["superadmin", "manager"] },
+  { section: "QABUL VA O‘QUV", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RotateCcw, roles: ["superadmin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["superadmin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift, roles: ["superadmin", "manager"] },
   { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["superadmin", "manager"] },

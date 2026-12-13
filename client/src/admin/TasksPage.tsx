@@ -30,6 +30,7 @@ const ROLE_LABELS: Record<string, string> = {
   branch: "Filial",
   yurist: "Yurist",
   accountant: "Buxgalter",
+  support_teacher: "Support teacher",
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {

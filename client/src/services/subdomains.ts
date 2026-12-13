@@ -1,9 +1,9 @@
-export type ModuleSubdomain = 'superadmin' | 'manager' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist' | 'accountant' | 'author';
+export type ModuleSubdomain = 'superadmin' | 'manager' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist' | 'accountant' | 'support' | 'author';
 
-const MODULE_PREFIX = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|accountant|author)\./i;
+const MODULE_PREFIX = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|accountant|support|author)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
-  /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance|messages|results|events)(?:\/|$)/;
+  /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance|messages|results|events|makeups|attendance-desk)(?:\/|$)/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
 function isIpv4(hostname: string): boolean {
@@ -99,6 +99,13 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
     return appendQueryAndHash(pathname, route);
   }
 
+  if (module === 'support') {
+    const pathname = path === '/support' || path.startsWith('/support/')
+      ? path.slice('/support'.length) || '/'
+      : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
   if (module === 'author') {
     const pathname = path === '/author' || path.startsWith('/author/')
       ? path.slice('/author'.length) || '/'
@@ -147,9 +154,11 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
                 ? (import.meta.env as Record<string, string | undefined>).VITE_YURIST_URL
                 : module === 'accountant'
                   ? (import.meta.env as Record<string, string | undefined>).VITE_ACCOUNTANT_URL
-                  : module === 'author'
-                    ? (import.meta.env as Record<string, string | undefined>).VITE_AUTHOR_URL
-                    : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
+                  : module === 'support'
+                    ? (import.meta.env as Record<string, string | undefined>).VITE_SUPPORT_URL
+                    : module === 'author'
+                      ? (import.meta.env as Record<string, string | undefined>).VITE_AUTHOR_URL
+                      : (import.meta.env as Record<string, string | undefined>).VITE_EXAMINER_URL;
 
   if (configuredUrl) {
     return applyRoute(new URL(configuredUrl), path).toString();
@@ -181,6 +190,7 @@ export function moduleForRole(role: string | null | undefined): ModuleSubdomain 
   switch (role) {
     case 'yurist': return 'yurist';
     case 'accountant': return 'accountant';
+    case 'support_teacher': return 'support';
     case 'author': return 'author';
     case 'teacher': return 'teacher';
     case 'warehouse': return 'warehouse';
@@ -201,7 +211,7 @@ export function canEnterModule(role: string | null | undefined, module: ModuleSu
   return moduleForRole(role) === module;
 }
 
-const MODULES: readonly string[] = ['superadmin', 'manager', 'qabul', 'teacher', 'publisher', 'examiner', 'warehouse', 'branch', 'yurist', 'accountant', 'author'];
+const MODULES: readonly string[] = ['superadmin', 'manager', 'qabul', 'teacher', 'publisher', 'examiner', 'warehouse', 'branch', 'yurist', 'accountant', 'support', 'author'];
 export function isModuleName(value: string | null | undefined): value is ModuleSubdomain {
   return Boolean(value && MODULES.includes(value));
 }

@@ -6,6 +6,7 @@ import { SetMetadata } from '@nestjs/common';
  * `branch` — filialdagi kitob buyurtmachisi (ombor mudiridan kitob so'raydi).
  * `tablet` — imtihon plansheti akkaunti (faqat o'z planshet paneliga kiradi; test savollarini oladi va javob yuboradi).
  * `yurist` — yuridik bo'lim xodimi (moliyadan kelgan shikoyatlarni hal qiladi).
+ * `support_teacher` — yordamchi o'qituvchi: o'quvchi kelmagan darslarni o'tib beradi va shu dars puli unga hisoblanadi.
  * `accountant` — buxgalter (to'lovlar, qarzdorlar, xarajatlar va moliyaviy xulosa).
  */
 export const STAFF_ROLES = [
@@ -20,6 +21,7 @@ export const STAFF_ROLES = [
   'tablet',
   'yurist',
   'accountant',
+  'support_teacher',
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 

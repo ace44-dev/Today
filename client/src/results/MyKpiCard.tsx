@@ -37,6 +37,7 @@ export default function MyKpiCard() {
                 Oylik {sum(item.baseSalary)} + KPI <b className="text-green-700">{sum(item.amount)}</b>
                 {item.resultsAmount !== 0 && <> + natijalar <b className="text-green-700">{sum(item.resultsAmount)}</b></>}
                 {item.eventsAmount !== 0 && <> + tadbirlar <b className="text-green-700">{sum(item.eventsAmount)}</b></>}
+                {item.attendanceAmount !== 0 && <> + davomat olgani uchun <b className="text-green-700">{sum(item.attendanceAmount)}</b></>}
               </div>
               {item.note && <div className="mt-1 text-gray-500">{item.note}</div>}
             </li>

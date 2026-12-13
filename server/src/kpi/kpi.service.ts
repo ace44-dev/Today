@@ -5,6 +5,7 @@ import { KPI_ROLES, PERIOD_PATTERN, type SetKpiRatingDto, type SetSalaryDto, typ
 const SETTING_SELECT = `good_amount AS "goodAmount", average_amount AS "averageAmount", bad_amount AS "badAmount", duties`;
 
 /**
+ * Avtomatik KPI (davomat olgan o'qituvchi/menejer ham shu yerda)
  * O'qituvchining avtomatik KPI'si (so'm; natija/tadbirda "ming so'm" bo'lgani uchun ×1000):
  * natijalar (yuklangan oyda +, noto'g'ri deb topilgan oyda −) va yakunlangan tadbirlardagi rollar (qatnashgan bo'lsa).
  * Mijoz (resultsStore/eventsStore) bilan bir xil qoida.
@@ -17,6 +18,9 @@ const AUTO_KPI_SQL = `
     SELECT teacher_id, to_char(flag_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), 'results', -kpi * 1000
       FROM teacher_results WHERE flag_at IS NOT NULL
     UNION ALL
+    SELECT attendance_by, to_char(attendance_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), 'attendance', attendance_kpi
+      FROM lesson_plans WHERE attendance_by IS NOT NULL AND attendance_at IS NOT NULL AND attendance_kpi > 0
+    UNION ALL
     SELECT a.teacher_id, to_char(GREATEST(e.completed_at, COALESCE(a.restored_at, e.completed_at)) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), 'events', r.kpi * 1000
       FROM event_assignments a
       JOIN events e ON e.id = a.event_id
@@ -25,7 +29,8 @@ const AUTO_KPI_SQL = `
   )
   SELECT user_id AS "userId", period,
          COALESCE(sum(amount) FILTER (WHERE source = 'results'), 0)::int AS "resultsAmount",
-         COALESCE(sum(amount) FILTER (WHERE source = 'events'), 0)::int AS "eventsAmount"
+         COALESCE(sum(amount) FILTER (WHERE source = 'events'), 0)::int AS "eventsAmount",
+         COALESCE(sum(amount) FILTER (WHERE source = 'attendance'), 0)::int AS "attendanceAmount"
   FROM entries
   WHERE ($1::int IS NULL OR user_id = $1) AND ($2::text IS NULL OR period = $2)
   GROUP BY user_id, period`;
@@ -62,7 +67,7 @@ export class KpiService {
        ORDER BY array_position($1::text[], u.role), u.full_name`,
       [KPI_ROLES, period],
     );
-    const auto: { userId: number; resultsAmount: number; eventsAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [null, period]);
+    const auto: { userId: number; resultsAmount: number; eventsAmount: number; attendanceAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [null, period]);
     const autoByUser = new Map(auto.map((row) => [row.userId, row]));
     return {
       period,
@@ -71,6 +76,7 @@ export class KpiService {
         ...employee,
         resultsAmount: autoByUser.get(employee.id)?.resultsAmount ?? 0,
         eventsAmount: autoByUser.get(employee.id)?.eventsAmount ?? 0,
+        attendanceAmount: autoByUser.get(employee.id)?.attendanceAmount ?? 0,
       })),
     };
   }
@@ -84,7 +90,7 @@ export class KpiService {
       `SELECT period, rating, amount, base_salary AS "baseSalary", note FROM kpi_ratings WHERE user_id = $1`,
       [userId],
     );
-    const auto: { period: string; resultsAmount: number; eventsAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [userId, null]);
+    const auto: { period: string; resultsAmount: number; eventsAmount: number; attendanceAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [userId, null]);
     const currentSalary: number = salary?.baseSalary ?? 0;
     const periods = new Set([...rated.map((row) => row.period), ...auto.map((row) => row.period)]);
     const months = [...periods].sort().reverse().slice(0, 12).map((period) => {
@@ -94,7 +100,8 @@ export class KpiService {
       const amount = rating?.amount ?? 0;
       const resultsAmount = extra?.resultsAmount ?? 0;
       const eventsAmount = extra?.eventsAmount ?? 0;
-      return { period, rating: rating?.rating ?? null, note: rating?.note ?? '', baseSalary, amount, resultsAmount, eventsAmount, total: baseSalary + amount + resultsAmount + eventsAmount };
+      const attendanceAmount = extra?.attendanceAmount ?? 0;
+      return { period, rating: rating?.rating ?? null, note: rating?.note ?? '', baseSalary, amount, resultsAmount, eventsAmount, attendanceAmount, total: baseSalary + amount + resultsAmount + eventsAmount + attendanceAmount };
     });
     return { setting: setting ?? null, baseSalary: currentSalary, ratings: months };
   }

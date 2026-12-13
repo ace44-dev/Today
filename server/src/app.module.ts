@@ -35,6 +35,7 @@ import { PushModule } from './push/push.module.js';
 import { ShopModule } from './shop/shop.module.js';
 import { PsychModule } from './psych/psych.module.js';
 import { KpiModule } from './kpi/kpi.module.js';
+import { MakeupsModule } from './makeups/makeups.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -99,6 +100,7 @@ import { HealthController } from './health.controller.js';
     MessagesModule,
     PsychModule,
     KpiModule,
+    MakeupsModule,
     TasksModule,
     ExamTabletsModule,
     AttendanceModule,

@@ -24,6 +24,8 @@ export interface KpiEmployee {
   /** Faqat o'qituvchi: natijalar va tadbirlar uchun avtomatik KPI (so'm). */
   resultsAmount: number;
   eventsAmount: number;
+  /** Davomat olgani uchun KPI (o'qituvchi yoki menejer). */
+  attendanceAmount: number;
 }
 
 export interface KpiOverview {
@@ -49,7 +51,7 @@ export const clearKpiRating = (userId: number, period: string) =>
 export interface MyKpi {
   setting: Omit<KpiSetting, "role"> | null;
   baseSalary: number;
-  ratings: { period: string; rating: KpiRating | null; amount: number; baseSalary: number; resultsAmount: number; eventsAmount: number; total: number; note: string }[];
+  ratings: { period: string; rating: KpiRating | null; amount: number; baseSalary: number; resultsAmount: number; eventsAmount: number; attendanceAmount: number; total: number; note: string }[];
 }
 
 export const getMyKpi = () => adminApi<MyKpi>("/kpi/me");

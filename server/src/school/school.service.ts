@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { syncMakeups } from '../makeups/makeups-sync.js';
+import { markAttendanceTaken } from '../attendance/attendance-mark.js';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { generateLessonPlans, LESSON_WINDOW_DAYS } from './lesson-plan-generator.js';
@@ -354,6 +356,9 @@ export class SchoolService {
         ]);
       }
       await this.studentService.awardJournalCoins(manager, lesson.id, dto.entries);
+      // Kelmagan o'quvchining darsi darhol support teacherning "Qoldirilgan darslar" bo'limiga tushadi.
+      await syncMakeups(manager, lesson.id);
+      await markAttendanceTaken(manager, lesson.id, teacherId, 'teacher');
     });
     if (dto.materialUrl !== undefined && (dto.materialUrl || null) !== lesson.material_url) {
       await this.uploads.remove(lesson.material_url);

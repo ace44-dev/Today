@@ -21,6 +21,7 @@ import {
   UsersRound,
   Wallet,
   type LucideIcon,
+  RotateCcw,
 } from "lucide-react";
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
@@ -42,6 +43,8 @@ const navigation: NavItem[] = [
   { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus },
   { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
   { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
+  { section: "QABUL VA O‘QUV", label: "Davomat olish", path: "/admin/attendance-desk", icon: ClipboardCheck },
+  { section: "QABUL VA O‘QUV", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RotateCcw },
   { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
   { section: "QABUL VA O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift },
   { section: "NATIJA VA TADBIR", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },

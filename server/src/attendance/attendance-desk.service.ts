@@ -1,0 +1,180 @@
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { generateLessonPlans } from '../school/lesson-plan-generator.js';
+import { syncMakeups } from '../makeups/makeups-sync.js';
+import { markAttendanceTaken } from './attendance-mark.js';
+import type { SaveSheetDto, UpdateAttendanceSettingsDto } from './attendance-desk.dto.js';
+
+const CHECK_EVERY_MS = 60_000;
+/** Server qayta ishga tushganda juda eski darslar uchun ogohlantirish yog'ilib ketmasligi uchun: dars boshlanganidan keyin shu daqiqagacha. */
+const ALERT_WINDOW_MIN = 90;
+const MAX_BACK_DAYS = 7;
+
+type Actor = { sub: number; role: string };
+
+/**
+ * Davomat stoli: menejer/superadmin kechikkan darslar davomatini oladi.
+ * Dars boshlanib `grace_minutes` o'tsa va davomat olinmagan bo'lsa, menejerlarga bildirishnoma yuboriladi.
+ * KPI: davomatni birinchi olgan odamga (o'qituvchi yoki menejer) yoziladi.
+ */
+@Injectable()
+export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(AttendanceDeskService.name);
+  private timer?: NodeJS.Timeout;
+
+  constructor(private readonly dataSource: DataSource) {}
+
+  onModuleInit() {
+    this.timer = setInterval(() => void this.alertMissing().catch((error) => this.logger.warn(`Davomat nazorati: ${error instanceof Error ? error.message : error}`)), CHECK_EVERY_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async getSettings() {
+    const [row] = await this.dataSource.query(
+      `SELECT grace_minutes AS "graceMinutes", teacher_kpi AS "teacherKpi", manager_kpi AS "managerKpi" FROM attendance_settings WHERE id = 1`,
+    );
+    return row as { graceMinutes: number; teacherKpi: number; managerKpi: number };
+  }
+
+  async updateSettings(dto: UpdateAttendanceSettingsDto) {
+    await this.dataSource.query(
+      `UPDATE attendance_settings SET grace_minutes = $1, teacher_kpi = $2, manager_kpi = $3, updated_at = now() WHERE id = 1`,
+      [dto.graceMinutes, dto.teacherKpi, dto.managerKpi],
+    );
+    return this.getSettings();
+  }
+
+  /** Bugungi jadval bo'yicha darsi bor va davomati olinmagan guruhlar uchun menejerlarga xabar (bir marta). */
+  async alertMissing(): Promise<void> {
+    const { graceMinutes } = await this.getSettings();
+    const rows: { groupId: number; groupName: string; teacherName: string; start: string; date: string }[] = await this.dataSource.query(
+      `WITH t AS (SELECT now() AT TIME ZONE 'Asia/Tashkent' AS ts)
+       SELECT g.id AS "groupId", g.name AS "groupName", u.full_name AS "teacherName", t.ts::date::text AS date,
+              to_char((slot->>'start_time')::time, 'HH24:MI') AS start
+       FROM school_groups g
+       CROSS JOIN t
+       CROSS JOIN LATERAL jsonb_array_elements(g.schedule) AS slot
+       JOIN teachers tc ON tc.id = g.teacher_id
+       JOIN users u ON u.id = tc.user_id
+       WHERE g.admin_group_id IS NOT NULL
+         AND (slot->>'day_of_week')::int = extract(isodow FROM t.ts)::int
+         AND t.ts::time >= (slot->>'start_time')::time + make_interval(mins => $1)
+         AND t.ts::time <= (slot->>'start_time')::time + make_interval(mins => $1 + $2)
+         AND EXISTS (SELECT 1 FROM school_students s WHERE s.group_id = g.id AND s.is_active = true)
+         AND NOT EXISTS (SELECT 1 FROM lesson_plans l WHERE l.group_id = g.id AND l.lesson_date = t.ts::date AND l.attendance_at IS NOT NULL)`,
+      [graceMinutes, ALERT_WINDOW_MIN],
+    );
+    for (const row of rows) {
+      const claimed = await this.dataSource.query(
+        `INSERT INTO push_log ("key") VALUES ($1) ON CONFLICT DO NOTHING RETURNING "key"`,
+        [`attn-missing:${row.groupId}:${row.date}:${row.start}`],
+      );
+      if (!claimed.length) continue;
+      await this.dataSource.query(
+        `INSERT INTO user_notifications (user_id, kind, title, body)
+         SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true`,
+        [
+          `Davomat olinmadi: ${row.groupName}`,
+          `${row.teacherName} ning soat ${row.start} dagi darsi boshlanganiga ${graceMinutes} daqiqadan oshdi, davomat hali olinmagan. “Davomat olish” bo‘limidan davomatni oling.`,
+        ],
+      );
+    }
+  }
+
+  private async today(): Promise<string> {
+    const [{ today }] = await this.dataSource.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS today`);
+    return today;
+  }
+
+  private async checkDate(date: string) {
+    const today = await this.today();
+    const [{ ok }] = await this.dataSource.query(`SELECT ($1::date <= $2::date AND $1::date >= $2::date - $3::int) AS ok`, [date, today, MAX_BACK_DAYS]);
+    if (!ok) throw new BadRequestException(`Davomat faqat bugun yoki oxirgi ${MAX_BACK_DAYS} kun uchun olinadi.`);
+  }
+
+  /** Berilgan kundagi jadvalli darslar: kim va qachon davomat olgani yoki kechikayotgani. */
+  async pending(date?: string) {
+    const day = date ?? (await this.today());
+    await this.checkDate(day);
+    const { graceMinutes } = await this.getSettings();
+    return this.dataSource.query(
+      `WITH t AS (SELECT now() AT TIME ZONE 'Asia/Tashkent' AS ts)
+       SELECT g.id AS "groupId", g.name AS "groupName", u.full_name AS "teacherName",
+              to_char((slot->>'start_time')::time, 'HH24:MI') AS start,
+              to_char((slot->>'end_time')::time, 'HH24:MI') AS "end",
+              l.attendance_at AS "takenAt", tb.full_name AS "takenByName", l.attendance_role AS "takenByRole",
+              (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active = true) AS "studentCount",
+              CASE WHEN l.attendance_at IS NOT NULL THEN 'taken'
+                   WHEN $1::date < t.ts::date THEN 'overdue'
+                   WHEN t.ts::time >= (slot->>'start_time')::time + make_interval(mins => $2) THEN 'overdue'
+                   WHEN t.ts::time >= (slot->>'start_time')::time THEN 'started'
+                   ELSE 'upcoming' END AS state
+       FROM school_groups g
+       CROSS JOIN t
+       CROSS JOIN LATERAL jsonb_array_elements(g.schedule) AS slot
+       JOIN teachers tc ON tc.id = g.teacher_id
+       JOIN users u ON u.id = tc.user_id
+       LEFT JOIN lesson_plans l ON l.group_id = g.id AND l.lesson_date = $1::date
+       LEFT JOIN users tb ON tb.id = l.attendance_by
+       WHERE g.admin_group_id IS NOT NULL AND (slot->>'day_of_week')::int = extract(isodow FROM $1::date)::int
+         AND EXISTS (SELECT 1 FROM school_students s WHERE s.group_id = g.id AND s.is_active = true)
+       ORDER BY (l.attendance_at IS NOT NULL), (slot->>'start_time')::time, g.name`,
+      [day, graceMinutes],
+    );
+  }
+
+  /** Davomat varag'i: guruh o'quvchilari va joriy belgilar (birinchi marta hamma "keldi"). */
+  async sheet(groupId: number, date: string) {
+    await this.checkDate(date);
+    await generateLessonPlans(this.dataSource, groupId, date, 0);
+    const [lesson] = await this.dataSource.query(`SELECT id, topic FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2::date`, [groupId, date]);
+    if (!lesson) throw new NotFoundException('Bu sana uchun dars topilmadi.');
+    const students = await this.dataSource.query(
+      `SELECT s.id, s.full_name AS "fullName", COALESCE(e.attendance, 'present') AS attendance, (e.id IS NOT NULL) AS "marked"
+       FROM school_students s LEFT JOIN lesson_journal_entries e ON e.lesson_id = $1 AND e.student_id = s.id
+       WHERE s.group_id = $2 AND s.is_active = true ORDER BY s.full_name`,
+      [lesson.id, groupId],
+    );
+    return { lessonId: lesson.id as number, topic: lesson.topic as string, students };
+  }
+
+  /** Menejer/superadmin davomatni oladi: faqat davomat belgilari yoziladi (baholarga tegmaydi). */
+  async save(dto: SaveSheetDto, actor: Actor) {
+    await this.checkDate(dto.date);
+    await generateLessonPlans(this.dataSource, dto.groupId, dto.date, 0);
+    const [lesson] = await this.dataSource.query(`SELECT id FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2::date`, [dto.groupId, dto.date]);
+    if (!lesson) throw new NotFoundException('Bu sana uchun dars topilmadi.');
+    const ids = new Set(dto.entries.map((entry) => entry.studentId));
+    if (ids.size !== dto.entries.length) throw new BadRequestException('O‘quvchi takrorlangan.');
+    const roster: { id: number }[] = await this.dataSource.query(`SELECT id FROM school_students WHERE group_id = $1 AND is_active = true`, [dto.groupId]);
+    const rosterIds = new Set(roster.map((row) => Number(row.id)));
+    if (dto.entries.some((entry) => !rosterIds.has(entry.studentId))) throw new BadRequestException('O‘quvchi bu guruhga biriktirilmagan.');
+    if (rosterIds.size !== ids.size) throw new BadRequestException('Guruhning barcha o‘quvchisi uchun davomat belgilang.');
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const entry of dto.entries) {
+        await manager.query(
+          `INSERT INTO lesson_journal_entries (lesson_id, student_id, attendance) VALUES ($1, $2, $3)
+           ON CONFLICT (lesson_id, student_id) DO UPDATE SET
+             attendance = EXCLUDED.attendance,
+             lesson_grade = CASE WHEN EXCLUDED.attendance = 'absent' THEN NULL ELSE lesson_journal_entries.lesson_grade END,
+             conduct_grade = CASE WHEN EXCLUDED.attendance = 'absent' THEN NULL ELSE lesson_journal_entries.conduct_grade END,
+             updated_at = now()`,
+          [lesson.id, entry.studentId, entry.attendance],
+        );
+      }
+      await markAttendanceTaken(manager, lesson.id, actor.sub, actor.role);
+      await syncMakeups(manager, lesson.id);
+      await manager.query(
+        `INSERT INTO user_notifications (user_id, kind, title, body)
+         SELECT tc.user_id, 'attendance_taken', $2, $3 FROM lesson_plans l JOIN school_groups g ON g.id = l.group_id JOIN teachers tc ON tc.id = g.teacher_id WHERE l.id = $1`,
+        [lesson.id, 'Davomat sizning o‘rningizga olindi', `${dto.date} dagi darsingiz davomati olindi. Jurnalda baholarni to‘ldirishingiz mumkin.`],
+      );
+    });
+    return { saved: true };
+  }
+}
