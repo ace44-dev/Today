@@ -168,7 +168,8 @@ export default function TabletPage() {
 			<PsychTest
 				studentName={assignment.studentName}
 				onDone={answers => {
-					finish(() => saveSurvey(assignment.studentId, answers), 'done')
+					// Barcha savollar o'chirilgan bo'lsa javob yo'q: serverga yubormay, testni yakunlaymiz.
+					finish(() => (Object.keys(answers).length ? saveSurvey(assignment.studentId, answers) : Promise.resolve()), 'done')
 				}}
 			/>
 			</>
