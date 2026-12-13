@@ -15,8 +15,8 @@ import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
-const LEVEL_NAMES = ["1-daraja (oson)", "2-daraja (o‘rta)", "3-daraja (murakkab)", "4-daraja (oliy)"];
-const REQUIRED_PER_LEVEL = 10; // server ham shuni talab qiladi
+const LEVEL_NAMES = ["1-bosqich (oson)", "2-bosqich (o‘rta)", "3-bosqich (murakkab)"];
+const REQUIRED_PER_LEVEL = 15; // server ham shuni talab qiladi (3 bosqich × 15 savol)
 
 export default function QuestionsPage() {
   const [subjects, setSubjects] = useState<ExamSubject[]>([]);
@@ -112,7 +112,7 @@ export default function QuestionsPage() {
       <PageHeader
         icon={<CircleHelp size={24} />}
         title="Qabul testi savollari"
-        description={`Daraja aniqlash testi. Har fan uchun har darajada aynan ${REQUIRED_PER_LEVEL} ta faol savol bo‘lishi shart.`}
+        description={`Daraja aniqlash testi: 3 bosqich. Har fan uchun har bosqichda kamida ${REQUIRED_PER_LEVEL} ta faol savol bo‘lishi shart.`}
         actions={<>
           <input
             ref={fileInput}
@@ -295,7 +295,7 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
           <input required list="exam-subjects" minLength={2} maxLength={100} value={subjectValue} onChange={(e) => setSubjectValue(e.target.value)} className={`mt-1.5 ${inputClass}`} />
           <datalist id="exam-subjects">{subjectNames.map((name) => <option key={name} value={name} />)}</datalist>
         </label>
-        <label className="block text-sm font-semibold text-gray-700">Daraja
+        <label className="block text-sm font-semibold text-gray-700">Bosqich
           <select value={levelValue} onChange={(e) => setLevelValue(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
             {LEVEL_NAMES.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
           </select>

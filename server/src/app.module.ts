@@ -11,6 +11,7 @@ import { GroupsModule } from './groups/groups.module.js';
 import { UsersModule } from './users/users.module.js';
 import { BooksModule } from './books/books.module.js';
 import { ExamModule } from './exam/exam.module.js';
+import { ExamEventsModule } from './exam-events/exam-events.module.js';
 import { ExamPapersModule } from './exam-papers/exam-papers.module.js';
 import { RoomsModule } from './rooms/rooms.module.js';
 import { FinanceModule } from './finance/finance.module.js';
@@ -80,6 +81,7 @@ import { HealthController } from './health.controller.js';
     BooksModule,
     ExamModule,
     ExamPapersModule,
+    ExamEventsModule,
     RoomsModule,
     FinanceModule,
     ReportsModule,

@@ -1,190 +1,160 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Clock3, FileCheck2, Play, RefreshCw, Tablet as TabletIcon, Users, X } from 'lucide-react';
-import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, type ExaminerQueueStudent } from '../services/api';
-import { CEFR_SUBJECTS, type CefrLevel, type ExamMode } from '../qabul/flowTypes';
-import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
-import { DEFAULT_EXAM_OPTIONS, type ExamOptions } from '../examiner/useExamDesk';
+import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Clock3, FileCheck2, Play, RefreshCw, Tablet as TabletIcon, Users, X, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { CEFR_SUBJECTS } from '../qabul/flowTypes';
+import { dateLabel, listExamEvents, todayIso, type ExamEventSummary } from '../services/examEventsApi';
+import { panelPath } from '../services/subdomains';
+import { EventProgress } from './ExamEventParts';
+import { untestedSubjects, useExamDesk } from '../examiner/useExamDesk';
 import ExamOptionSelects from '../examiner/ExamOptionSelects';
 import { ResultChips } from './studentUi';
 import { PageHeader } from './ui';
 import './examiner-panel.css';
 
-/** Hali test topshirilmagan fanlar. */
-const untestedSubjects = (student: ExaminerQueueStudent) =>
-  student.subjects.filter((name) => !student.testResults.some((result) => result.subject === name));
+type Desk = ReturnType<typeof useExamDesk>;
 
-/** Imtihon sahifasi: examiner va menejer uchun. Test tasodifiy bo'sh planshetda ochiladi. */
-export default function ExaminerPanel() {
-  const [queue, setQueue] = useState<ExamQueueData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [subjects, setSubjects] = useState<Record<string, string>>({});
-  const [examOptions, setExamOptions] = useState<Record<string, ExamOptions>>({});
-  const { tablets, refresh: refreshTablets } = useTablets();
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const refresh = useCallback(async (manual = false) => {
-    if (manual) setRefreshing(true);
-    try {
-      setQueue(await getExamQueue());
-      setError('');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Navbatni yuklab bo‘lmadi.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
+/** Guruh imtihonlari ro'yxati (bugungi yoki barchasi), 10 soniyada yangilanadi. */
+function useExamEvents(date?: string) {
+  const [events, setEvents] = useState<ExamEventSummary[] | null>(null);
   useEffect(() => {
-    void refresh();
-    const interval = window.setInterval(() => void refresh(), 5000);
-    return () => window.clearInterval(interval);
-  }, [refresh]);
+    let active = true;
+    const load = () => listExamEvents(date).then((list) => { if (active) setEvents(list); }).catch(() => undefined);
+    void load();
+    const timer = window.setInterval(load, 10_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [date]);
+  return events;
+}
 
-  /** O'quvchi o'zini CEFR darajasida desa va fan ingliz tili bo'lsa — skill testi, aks holda oddiy daraja testi. */
-  const modeFor = (student: ExaminerQueueStudent, subject: string): ExamMode =>
-    student.claimedCefr && CEFR_SUBJECTS.includes(subject) ? 'cefr' : 'placement';
+const jobLabel = (job: { mode: string; cefr: string | null }) => (job.mode === 'paper' ? 'guruh imtihoni' : job.mode === 'cefr' ? `CEFR ${job.cefr}` : 'daraja testi');
 
-  async function beginExam(studentId: string) {
-    const student = queue?.students.find((entry) => entry.id === studentId);
-    const subject = subjects[studentId] ?? (student ? untestedSubjects(student)[0] ?? student.subjects[0] : undefined);
-    if (!student || !subject) return;
-    const mode = modeFor(student, subject);
-    setBusyId(studentId);
-    setError('');
-    setNotice('');
-    try {
-      if (!tablets.some((tablet) => !tablet.assignment && tablet.online)) {
-        setError('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
-        return;
-      }
-      const chosen = examOptions[studentId] ?? DEFAULT_EXAM_OPTIONS;
-      if (mode === 'placement') await startStudentTest(studentId, subject, { timeLimitMin: chosen.time || undefined, minCorrect: chosen.min });
-      let assigned: { tabletId: number };
-      try {
-        assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? (student.claimedCefr as CefrLevel | null) : null });
-      } catch (cause) {
-        if (mode === 'placement') await cancelStudentTest(studentId);
-        setError(cause instanceof Error ? cause.message : 'Planshetni biriktirib bo‘lmadi.');
-        return;
-      } finally {
-        await refreshTablets();
-      }
-      setNotice(`${student.fullName} uchun test ${assigned.tabletId}-planshetda boshlandi.`);
-      await refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Testni boshlash imkoni bo‘lmadi.');
-      await refresh();
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function cancelExam(student: ExaminerQueueStudent) {
-    const job = tablets.find((tablet) => tablet.assignment?.studentId === student.id)?.assignment;
-    if (job?.phase !== 'done' && !window.confirm(`${student.fullName} uchun davom etayotgan testni bekor qilasizmi? Belgilangan javoblar saqlanmaydi.`)) return;
-    setBusyId(student.id);
-    setError('');
-    try {
-      const onTablet = tablets.find((tablet) => tablet.assignment?.studentId === student.id);
-      if (!onTablet || (onTablet.assignment?.mode === 'placement' && onTablet.assignment.phase === 'test')) await cancelStudentTest(student.id);
-      if (onTablet) await releaseTablet(onTablet.id);
-      await refreshTablets();
-      try {
-        window.localStorage.removeItem(`today_exam_session_v3_${student.id}`);
-      } catch {
-        /* e'tiborsiz */
-      }
-      setNotice('Test bekor qilindi, planshet bo‘shatildi, o‘quvchi navbatga qaytdi.');
-      await refresh(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Testni bekor qilib bo‘lmadi.');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const students = queue?.students ?? [];
-  // Navbatda: yangi o'quvchilar va hali boshqa fanlari qolgan, test topshirib bo'lganlar
-  const onTablet = new Set(tablets.flatMap((tablet) => (tablet.assignment ? [tablet.assignment.studentId] : [])));
-  const waiting = students.filter((student) => student.status !== 'grouped' && !onTablet.has(student.id) && (
-    student.examStatus === 'waiting' || (student.examStatus === 'completed' && untestedSubjects(student).length > 0)
-  ));
-  // Serverda jarayonda, lekin planshetga biriktirilmagan (eski) testlar
-  const active = students.filter((student) => student.examStatus === 'in_progress' && !onTablet.has(student.id));
-  const dayStart = new Date().setHours(0, 0, 0, 0);
-  const completed = students.filter((student) => student.examStatus === 'completed' && (
-    new Date(student.createdAt).getTime() >= dayStart || student.testResults.some((result) => result.completed_at && new Date(result.completed_at).getTime() >= dayStart)
-  ));
-
+/** Sahifa sarlavhasi, yangilash tugmasi va xabarlar: imtihon bo'limlarining hammasida bir xil. */
+function DeskPage({ desk, icon: Icon, title, description, children }: { desk: Desk; icon: LucideIcon; title: string; description: string; children: ReactNode }) {
   return (
     <main className="examiner-panel">
       <PageHeader
-        icon={<FileCheck2 size={24} />}
-        title="Imtihon"
-        description="O‘quvchini tanlab «Testni boshlash» ni bosing. Test tasodifiy bo‘sh planshetda o‘zi ochiladi."
-        actions={<button className="examiner-refresh" type="button" onClick={() => void refresh(true)} disabled={refreshing}><RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} /> Yangilash</button>}
+        icon={<Icon size={24} />}
+        title={title}
+        description={description}
+        actions={<button className="examiner-refresh" type="button" onClick={() => void desk.refresh(true)} disabled={desk.refreshing}><RefreshCw size={16} className={desk.refreshing ? 'is-spinning' : ''} /> Yangilash</button>}
       />
+      {(desk.error || desk.notice) && <div className={`examiner-message ${desk.error ? 'error' : 'success'}`} role={desk.error ? 'alert' : 'status'}>{desk.error ? <CircleAlert size={17} /> : <CheckCircle2 size={17} />}{desk.error || desk.notice}</div>}
+      {children}
+    </main>
+  );
+}
 
+/** Bugungi imtihonlar: navbat va serverda qolib ketgan testlar. */
+export default function ExaminerPanel() {
+  const desk = useExamDesk();
+  const { waiting, stuck, completed, freeTablets, busyId } = desk;
+  const today = useExamEvents(todayIso());
+
+  return (
+    <DeskPage desk={desk} icon={FileCheck2} title="Bugungi imtihonlar" description="O‘quvchini tanlab «Testni boshlash» ni bosing. Test bo‘sh planshetda o‘zi ochiladi.">
       <section className="examiner-stats" aria-label="Imtihon holati">
-        <article><span className="examiner-stat-icon"><Users size={19} /></span><div><small>Bugun test navbatida</small><strong>{waiting.length}</strong></div></article>
-        <article><span className="examiner-stat-icon active"><Activity size={19} /></span><div><small>Jarayonda</small><strong>{active.length + onTablet.size}</strong></div></article>
+        <article><span className="examiner-stat-icon"><Users size={19} /></span><div><small>Navbatda</small><strong>{waiting.length}</strong></div></article>
+        <article><span className="examiner-stat-icon active"><Activity size={19} /></span><div><small>Jarayonda</small><strong>{desk.inProgress}</strong></div></article>
         <article><span className="examiner-stat-icon done"><CheckCircle2 size={19} /></span><div><small>Bugun yakunlangan</small><strong>{completed.length}</strong></div></article>
       </section>
 
-      {(error || notice) && <div className={`examiner-message ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{error ? <CircleAlert size={17} /> : <CheckCircle2 size={17} />}{error || notice}</div>}
+      {today && today.length > 0 && <section className="examiner-queue">
+        <div className="examiner-section-heading"><div><h3>Bugungi guruh imtihonlari</h3><p>Oraliq va yakuniy imtihonlar. O‘quvchilarni planshetga imtihon sahifasidan qo‘yasiz.</p></div><Link className="exam-link" to={panelPath('/admin/exam/events')}>Hammasi</Link></div>
+        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Imtihon</th><th>Guruh</th><th>Jarayon</th><th /></tr></thead><tbody>
+          {today.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.subject}{item.status === 'closed' ? ' · yopilgan' : ''}</small></td><td>{item.groupName}</td><td><EventProgress event={item} /></td><td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Ochish</Link></td></tr>)}
+        </tbody></table></div>
+      </section>}
 
-      <section className="examiner-active-list">
-        <div className="examiner-section-heading"><div><h3>Planshetlar</h3><p>Bo‘sh planshetlardan biri tasodifiy tanlanadi. Planshet sahifasi: <code>/tablet/1</code> … <code>/tablet/5</code>.</p></div></div>
-        <div className="active-exam-list">
-          {tablets.map((tablet) => {
-            const online = tablet.online;
-            const job = tablet.assignment;
-            const student = job ? students.find((entry) => entry.id === job.studentId) : undefined;
-            return <article key={tablet.id}>
-              <span className="active-exam-icon"><TabletIcon size={18} /></span>
-              <div>
-                <strong>Planshet {tablet.id} · {job ? job.studentName : online ? 'kutmoqda' : 'o‘chiq'}</strong>
-                <small>{job ? `${job.subject} · ${job.mode === 'cefr' ? `CEFR ${job.cefr}` : 'daraja testi'} · ${job.phase === 'test' ? 'test' : job.phase === 'psych' ? 'so‘rovnoma' : 'tugadi'}` : online ? 'Bo‘sh' : 'Planshet sahifasi ochilmagan'}</small>
-              </div>
-              {job && <div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void cancelExam(student ?? { id: job.studentId, fullName: job.studentName } as ExaminerQueueStudent)} disabled={busyId === job.studentId}><X size={14} /> {job.phase === 'done' ? 'Bo‘shatish' : 'Bekor qilish'}</button></div>}
-            </article>;
-          })}
-        </div>
-      </section>
-
-      {active.length > 0 && <section className="examiner-active-list"><div className="examiner-section-heading"><div><h3>Planshetsiz davom etayotgan testlar</h3><p>Serverda «jarayonda» turib qolgan testlarni bekor qilib, o‘quvchini navbatga qaytaring.</p></div></div><div className="active-exam-list">{active.map((student) => <article key={student.id}><span className="active-exam-icon"><FileCheck2 size={18} /></span><div><strong>{student.fullName}</strong><small>{student.testSubject}</small></div><div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void cancelExam(student)} disabled={busyId === student.id}><X size={14} /> Bekor qilish</button></div></article>)}</div></section>}
+      {stuck.length > 0 && <section className="examiner-active-list">
+        <div className="examiner-section-heading"><div><h3>Planshetsiz davom etayotgan testlar</h3><p>Serverda «jarayonda» turib qolgan testlarni bekor qilib, o‘quvchini navbatga qaytaring.</p></div></div>
+        <div className="active-exam-list">{stuck.map((student) => <article key={student.id}><span className="active-exam-icon"><FileCheck2 size={18} /></span><div><strong>{student.fullName}</strong><small>{student.testSubject}</small></div><div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student)} disabled={busyId === student.id}><X size={14} /> Bekor qilish</button></div></article>)}</div>
+      </section>}
 
       <section className="examiner-queue">
-        <div className="examiner-section-heading"><div><h3>Bugungi test navbati</h3><p>Ro‘yxatdan o‘tgan o‘quvchilar shu yerda paydo bo‘ladi.</p></div><span className="queue-count">{waiting.length} o‘quvchi</span></div>
-        {loading ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Navbat yuklanmoqda…</span></div> : waiting.length === 0 ? (
+        <div className="examiner-section-heading"><div><h3>Test navbati</h3><p>{freeTablets ? `${freeTablets} ta planshet bo‘sh.` : 'Bo‘sh planshet yo‘q.'} Ro‘yxatdan o‘tgan o‘quvchilar shu yerda paydo bo‘ladi.</p></div><span className="queue-count">{waiting.length} o‘quvchi</span></div>
+        {desk.loading ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Navbat yuklanmoqda…</span></div> : waiting.length === 0 ? (
           <div className="examiner-empty"><Clock3 size={23} /><strong>Navbat bo‘sh</strong><span>Bugun yangi ro‘yxatdan o‘tgan o‘quvchilar shu yerda ko‘rinadi.</span></div>
         ) : (
           <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Test fani</th><th>Vaqt va shart</th><th>Ro‘yxatdan o‘tdi</th><th /></tr></thead><tbody>
             {waiting.map((student) => {
               const options = untestedSubjects(student).length ? untestedSubjects(student) : student.subjects;
-              const subject = subjects[student.id] ?? options[0] ?? '';
+              const subject = desk.subjectFor(student);
+              const skills = Boolean(student.claimedCefr && CEFR_SUBJECTS.includes(subject));
               return <tr key={student.id}>
-                <td><strong>{student.fullName}</strong><small>{student.phone}</small></td>
+                <td><strong>{student.fullName}</strong><small>{student.phone}</small>{student.examKind === 'skills' && <small title="CEFR/IELTS kursi: listening, reading, writing skill testi nazarda tutilgan. U tayyor bo‘lgunicha oddiy test ochiladi.">CEFR/IELTS · skill testi (tayyorlanmoqda)</small>}</td>
                 <td>{student.grade}</td>
-                <td><select value={subject} onChange={(event) => setSubjects((current) => ({ ...current, [student.id]: event.target.value }))} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{modeFor(student, subject) === 'cefr' && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
-                <td>{modeFor(student, subject) === 'cefr' ? <small>—</small> : <ExamOptionSelects value={examOptions[student.id] ?? DEFAULT_EXAM_OPTIONS} name={student.fullName} onChange={(patch) => setExamOptions((current) => ({ ...current, [student.id]: { ...(current[student.id] ?? DEFAULT_EXAM_OPTIONS), ...patch } }))} />}</td>
+                <td><select value={subject} onChange={(event) => desk.setSubject(student.id, event.target.value)} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{skills && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
+                <td>{skills ? <small>—</small> : <ExamOptionSelects value={desk.optionsFor(student)} name={student.fullName} onChange={(patch) => desk.setOptions(student.id, patch)} />}</td>
                 <td>{new Date(student.createdAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}</td>
-                <td><button type="button" className="exam-start-button" onClick={() => void beginExam(student.id)} disabled={busyId === student.id || !subject}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boshlash <ArrowUpRight size={15} /></button></td>
+                <td><button type="button" className="exam-start-button" onClick={() => void desk.begin(student.id)} disabled={busyId === student.id || !subject || freeTablets === 0} title={freeTablets === 0 ? 'Bo‘sh planshet yo‘q' : undefined}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boshlash <ArrowUpRight size={15} /></button></td>
               </tr>;
             })}
           </tbody></table></div>
         )}
       </section>
+    </DeskPage>
+  );
+}
 
-      {completed.length > 0 && <section className="examiner-queue"><div className="examiner-section-heading"><div><h3>Bugungi natijalar</h3><p>Test topshirgan o‘quvchilar va erishgan darajalari. Guruhga biriktirishni menejer «O‘quvchilar» bo‘limida bajaradi.</p></div><span className="queue-count">{completed.length} o‘quvchi</span></div>
-        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Natijalar</th></tr></thead><tbody>
-          {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{student.phone}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{student.psychSubmitted && <small>So‘rovnoma topshirgan</small>}{student.cefrOutcome && <small>CEFR {student.cefrOutcome.claimed}: {student.cefrOutcome.confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({student.cefrOutcome.skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
-        </tbody></table></div>
-      </section>}
-    </main>
+/** Planshetlar: qaysi biri bo'sh, kimda qanday imtihon ketyapti. */
+export function ExamTabletsPage() {
+  const desk = useExamDesk();
+  const { tablets, students, busyId, freeTablets } = desk;
+
+  return (
+    <DeskPage desk={desk} icon={TabletIcon} title="Planshetlar" description="Har planshetda bir vaqtda bitta imtihon ketadi. Tugagach uni bo‘shating.">
+      <section className="examiner-active-list">
+        <div className="examiner-section-heading"><div><h3>{freeTablets ? `${freeTablets} ta bo‘sh` : 'Bo‘sh planshet yo‘q'}</h3><p>Planshet sahifasi: <code>/tablet/1</code> … <code>/tablet/5</code></p></div><span className="queue-count">{desk.inProgress} jarayonda</span></div>
+        <div className="active-exam-list">
+          {tablets.map((tablet) => {
+            const job = tablet.assignment;
+            const student = job ? students.find((entry) => entry.id === job.studentId) : undefined;
+            return <article key={tablet.id}>
+              <span className="active-exam-icon"><TabletIcon size={18} /></span>
+              <div>
+                <strong>Planshet {tablet.id} · {job ? job.studentName : tablet.online ? 'kutmoqda' : 'o‘chiq'}</strong>
+                <small>{job ? `${job.subject} · ${jobLabel(job)} · ${job.phase === 'test' ? 'test' : job.phase === 'psych' ? 'so‘rovnoma' : 'tugadi'}` : tablet.online ? 'Bo‘sh' : 'Planshet sahifasi ochilmagan'}</small>
+              </div>
+              {job && <div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student ?? { id: job.studentId, fullName: job.studentName })} disabled={busyId === job.studentId}><X size={14} /> {job.phase === 'done' ? 'Bo‘shatish' : 'Bekor qilish'}</button></div>}
+            </article>;
+          })}
+          {tablets.length === 0 && <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Planshetlar yuklanmoqda…</span></div>}
+        </div>
+      </section>
+    </DeskPage>
+  );
+}
+
+/** Natijalar: bugun test topshirganlar va ularning darajalari. */
+export function ExamResultsPage() {
+  const desk = useExamDesk();
+  const { completed } = desk;
+  const events = useExamEvents();
+
+  return (
+    <DeskPage desk={desk} icon={CheckCircle2} title="Natijalar" description="Qabul testi va guruh imtihonlari natijalari. Guruhga biriktirishni menejer «Qabul» bo‘limida bajaradi.">
+      <section className="examiner-queue">
+        <div className="examiner-section-heading"><div><h3>Guruh imtihonlari</h3><p>Topshirganlar soni va o‘rtacha natija.</p></div><span className="queue-count">{events?.length ?? 0} ta</span></div>
+        {events === null ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Yuklanmoqda…</span></div> : events.length === 0 ? (
+          <div className="examiner-empty"><Clock3 size={23} /><strong>Guruh imtihoni yo‘q</strong><span>«Imtihon tayinlash» bo‘limida birinchisini tayinlang.</span></div>
+        ) : (
+          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Imtihon</th><th>Guruh</th><th>Sana</th><th>Topshirdi</th><th>O‘rtacha</th><th /></tr></thead><tbody>
+            {events.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.subject}{item.status === 'closed' ? ' · yopilgan' : ''}</small></td><td>{item.groupName}</td><td>{dateLabel(item.examDate)}</td><td>{item.submitted} / {item.total}</td><td>{item.avgPercent === null ? '—' : `${item.avgPercent}%`}</td><td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Natijalar</Link></td></tr>)}
+          </tbody></table></div>
+        )}
+      </section>
+
+      <section className="examiner-queue">
+        <div className="examiner-section-heading"><div><h3>Bugungi natijalar</h3><p>Erishilgan daraja va to‘g‘ri javoblar soni.</p></div><span className="queue-count">{completed.length} o‘quvchi</span></div>
+        {desk.loading ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Natijalar yuklanmoqda…</span></div> : completed.length === 0 ? (
+          <div className="examiner-empty"><Clock3 size={23} /><strong>Hali natija yo‘q</strong><span>Bugun test topshirgan o‘quvchilar shu yerda ko‘rinadi.</span></div>
+        ) : (
+          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Natijalar</th></tr></thead><tbody>
+            {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{student.phone}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{student.psychSubmitted && <small>So‘rovnoma topshirgan</small>}{student.cefrOutcome && <small>CEFR {student.cefrOutcome.claimed}: {student.cefrOutcome.confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({student.cefrOutcome.skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
+          </tbody></table></div>
+        )}
+      </section>
+    </DeskPage>
   );
 }

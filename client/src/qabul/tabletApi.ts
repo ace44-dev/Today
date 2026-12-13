@@ -18,6 +18,8 @@ export type ServerTablet = {
 		cefr: CefrLevel | null
 		phase: TabletPhase
 		startedAt: string
+		/** `paper` rejimida: guruh imtihonidagi topshirish yozuvi. */
+		sittingId?: number | null
 	} | null
 }
 

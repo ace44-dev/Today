@@ -11,7 +11,7 @@ export const TIME_SLOTS = ['07:00–09:00', '09:00–11:00', '11:00–13:00', '1
 export const TABLET_COUNT = 5
 
 /** `placement` — darajani aniqlaydigan oddiy test (server), `cefr` — skill testlari (listening, reading). */
-export type ExamMode = 'placement' | 'cefr'
+export type ExamMode = 'placement' | 'cefr' | 'paper'
 export type TabletPhase = 'test' | 'psych' | 'done'
 
 export type SkillName = 'listening' | 'reading'

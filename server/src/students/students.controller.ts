@@ -126,7 +126,7 @@ export class StudentsController {
   }
 
   @Post(':id/start')
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'examiner')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'O‘quvchi uchun testni ochish (savollar tuziladi)' })
   startExam(
@@ -163,7 +163,7 @@ export class StudentsController {
   }
 
   @Post(':id/cancel-test')
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'examiner')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Davom etayotgan testni bekor qilish' })
   cancelTest(@Param('id', ParseUUIDPipe) id: string) {

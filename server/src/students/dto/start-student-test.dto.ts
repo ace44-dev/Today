@@ -12,10 +12,10 @@ export class StartStudentTestDto {
   @Max(240)
   timeLimitMin?: number;
 
-  /** Har darajada minimal to'g'ri javoblar soni (3 yoki 4). Kamroq bo'lsa test to'xtaydi. */
+  /** Har bosqichdagi 15 savoldan minimal to'g'ri javoblar soni (5 yoki 6). Kamroq bo'lsa test to'xtaydi. */
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(8)
+  @Max(15)
   minCorrect?: number;
 }

@@ -2,17 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, type ExaminerQueueStudent } from '../services/api';
 import { CEFR_SUBJECTS, type CefrLevel, type ExamMode } from '../qabul/flowTypes';
 import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
+import { cancelSitting } from '../services/examEventsApi';
 
 /** Hali test topshirilmagan fanlar. */
 export const untestedSubjects = (student: ExaminerQueueStudent) =>
   student.subjects.filter((name) => !student.testResults.some((result) => result.subject === name));
 
 /** Imtihonchi tanlaydigan vaqt chegaralari (daqiqa); 0 — cheksiz. */
-export const TIME_LIMIT_CHOICES = [0, 20, 30, 40, 60, 90] as const;
+export const TIME_LIMIT_CHOICES = [0, 20, 30, 40, 45, 60, 90] as const;
 /** Daraja shartlari: har 10 ta savolda shuncha to'g'ri javob bo'lmasa test to'xtaydi. */
-export const MIN_CORRECT_CHOICES = [3, 4] as const;
+/** Bosqichdagi 15 savoldan shuncha to'g'ri bo'lmasa test to'xtaydi. */
+export const MIN_CORRECT_CHOICES = [5, 6] as const;
 export type ExamOptions = { time: number; min: number };
-export const DEFAULT_EXAM_OPTIONS: ExamOptions = { time: 40, min: 4 };
+export const DEFAULT_EXAM_OPTIONS: ExamOptions = { time: 45, min: 6 };
 
 /** Imtihonchi stoli: navbat, planshetlar va testni boshlash/bekor qilish (admin `ExaminerPanel` bilan bir xil qoidalar). */
 export function useExamDesk() {
@@ -96,8 +98,14 @@ export function useExamDesk() {
     setBusyId(student.id);
     setError('');
     try {
-      if (!onTablet || (onTablet.assignment?.mode === 'placement' && onTablet.assignment.phase === 'test')) await cancelStudentTest(student.id);
-      if (onTablet) await releaseTablet(onTablet.id);
+      const job = onTablet?.assignment;
+      if (job?.mode === 'paper' && job.sittingId && job.phase !== 'done') {
+        // Guruh imtihoni: yozuv navbatga qaytadi, planshetni server o'zi bo'shatadi.
+        await cancelSitting(job.sittingId);
+      } else {
+        if (!onTablet || (job?.mode === 'placement' && job.phase === 'test')) await cancelStudentTest(student.id);
+        if (onTablet) await releaseTablet(onTablet.id);
+      }
       await refreshTablets();
       try { window.localStorage.removeItem(`today_exam_session_v3_${student.id}`); } catch { /* e'tiborsiz */ }
       setNotice('Test bekor qilindi, planshet bo‘shatildi, o‘quvchi navbatga qaytdi.');

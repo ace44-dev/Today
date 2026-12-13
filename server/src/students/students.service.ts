@@ -12,7 +12,8 @@ import { ExamService } from '../exam/exam.service.js';
 import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, scoreExamAnswers } from '../exam/exam-scoring.js';
 
 /** Imtihonchi tanlamasa, har darajada shuncha to'g'ri javob kerak. */
-export const DEFAULT_MIN_CORRECT = 4;
+/** Bosqichda 15 savoldan kamida shuncha to'g'ri bo'lmasa test to'xtatiladi (avval 10 dan 4 edi — bir xil ulush). */
+export const DEFAULT_MIN_CORRECT = 6;
 
 type TimedIntake = { testTimeLimitMin: number | null; testStartedAt: Date | null };
 
@@ -30,7 +31,7 @@ function timeExpired(intake: TimedIntake): boolean {
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { intakeCompleteness } from './completeness.js';
-import { examSubjectsOf } from './courses.js';
+import { examKindOf, examSubjectsOf } from './courses.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import {
@@ -329,6 +330,8 @@ export class StudentsService {
         testSubject: student.testSubject,
         testResults: student.testResults,
         claimedCefr: student.claimedCefr,
+        courses: student.courses,
+        examKind: examKindOf(student.courses),
         preferredTimes: student.preferredTimes,
         cefrOutcome: student.cefrOutcome,
         psychSubmitted: student.psychFinishedAt !== null,

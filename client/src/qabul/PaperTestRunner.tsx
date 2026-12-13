@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CircleAlert, Clock3, FileCheck2, LoaderCircle } from 'lucide-react'
+
+import { getSittingPaper, submitSitting, type PaperQuestion, type SittingPaper } from '../services/examEventsApi'
+
+type Answers = Record<string, number | string>
+
+const storeKey = (sittingId: number) => `today_paper_answers_v1_${sittingId}`
+const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+const isAnswered = (value: number | string | undefined) => (typeof value === 'string' ? value.trim() !== '' : value !== undefined)
+
+function loadAnswers(sittingId: number): Answers {
+	try {
+		const raw = window.localStorage.getItem(storeKey(sittingId))
+		return raw ? (JSON.parse(raw) as Answers) : {}
+	} catch {
+		return {}
+	}
+}
+
+/**
+ * Guruh imtihoni (oraliq, yakuniy, mock): butun varaq bir sahifada. Vaqt serverdagi muddatga qarab sanaladi,
+ * javoblar qurilmada saqlanadi (sahifa yangilansa yo'qolmaydi), muddat tugasa o'zi topshiriladi.
+ */
+export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId: number; onSubmitted: () => void }) {
+	const [paper, setPaper] = useState<SittingPaper | null>(null)
+	const [loadError, setLoadError] = useState('')
+	const [answers, setAnswers] = useState<Answers>(() => loadAnswers(sittingId))
+	const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
+	const [confirming, setConfirming] = useState(false)
+	const [sending, setSending] = useState(false)
+	const [sent, setSent] = useState(false)
+	const [error, setError] = useState('')
+	const deadlineRef = useRef<number | null>(null)
+	const autoRef = useRef(false)
+
+	const load = useCallback(() => {
+		setLoadError('')
+		getSittingPaper(sittingId).then(
+			loaded => {
+				deadlineRef.current = loaded.remainingSec === null ? null : Date.now() + loaded.remainingSec * 1000
+				setSecondsLeft(loaded.remainingSec)
+				setPaper(loaded)
+			},
+			cause => setLoadError(cause instanceof Error ? cause.message : 'Varaqni yuklab bo‘lmadi.'),
+		)
+	}, [sittingId])
+	useEffect(load, [load])
+
+	useEffect(() => {
+		try {
+			window.localStorage.setItem(storeKey(sittingId), JSON.stringify(answers))
+		} catch {
+			/* xotira to'lgan bo'lsa ham test davom etadi */
+		}
+	}, [answers, sittingId])
+
+	const submit = useCallback(async () => {
+		setSending(true)
+		setError('')
+		try {
+			await submitSitting(sittingId, answers)
+			try { window.localStorage.removeItem(storeKey(sittingId)) } catch { /* e'tiborsiz */ }
+			setSent(true)
+			onSubmitted()
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : 'Javoblarni yuborib bo‘lmadi.')
+			setConfirming(false)
+		} finally {
+			setSending(false)
+		}
+	}, [sittingId, answers, onSubmitted])
+
+	useEffect(() => {
+		if (!paper || sent) return undefined
+		const timer = window.setInterval(() => {
+			if (deadlineRef.current === null) return
+			const left = Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000))
+			setSecondsLeft(left)
+			if (left === 0 && !autoRef.current) {
+				autoRef.current = true
+				void submit()
+			}
+		}, 1000)
+		return () => window.clearInterval(timer)
+	}, [paper, sent, submit])
+
+	const questions = useMemo(() => paper?.sections.flatMap(section => section.questions) ?? [], [paper])
+	const numbers = useMemo(() => new Map(questions.map((question, index) => [question.id, index + 1])), [questions])
+	const unanswered = questions.filter(question => !isAnswered(answers[String(question.id)])).length
+	const setAnswer = (question: PaperQuestion, value: number | string) => setAnswers(current => ({ ...current, [String(question.id)]: value }))
+
+	const header = (
+		<header className="exam-run-header">
+			<div className="exam-run-brand"><span><FileCheck2 size={19} /></span><div><small>TODAY TA’LIM · IMTIHON</small><strong>{paper?.title ?? 'Imtihon'}</strong></div></div>
+		</header>
+	)
+
+	if (loadError) {
+		return (
+			<main className="exam-run-shell">
+				<div className="exam-run-orbit" aria-hidden="true" />
+				{header}
+				<section className="exam-run-ready-card">
+					<span className="exam-run-setup-icon"><CircleAlert size={28} /></span>
+					<h1>Varaq ochilmadi</h1>
+					<p>{loadError}</p>
+					<div className="exam-run-ready-actions"><button type="button" onClick={load}>Qayta urinish</button></div>
+				</section>
+			</main>
+		)
+	}
+
+	if (!paper || sent) {
+		return (
+			<main className="exam-run-shell">
+				<div className="exam-run-orbit" aria-hidden="true" />
+				{header}
+				<section className="exam-run-ready-card">
+					<span className="exam-run-setup-icon"><LoaderCircle size={28} className="is-spinning" /></span>
+					<h1>{sent ? 'Javoblar yuborildi' : 'Varaq yuklanmoqda…'}</h1>
+				</section>
+			</main>
+		)
+	}
+
+	if (confirming) {
+		return (
+			<main className="exam-run-shell">
+				<div className="exam-run-orbit" aria-hidden="true" />
+				{header}
+				<section className="exam-run-ready-card">
+					<span className="exam-run-setup-icon"><FileCheck2 size={28} /></span>
+					<span className="exam-run-kicker">TOPSHIRISH</span>
+					<h1>{unanswered ? `${unanswered} ta savolga javob berilmagan` : 'Hamma savolga javob berildi'}</h1>
+					<p>Topshirgandan keyin javoblarni o‘zgartirib bo‘lmaydi.</p>
+					<div className="exam-run-ready-actions">
+						<button type="button" onClick={() => setConfirming(false)} disabled={sending}>Qaytish</button>
+						<button type="button" onClick={() => void submit()} disabled={sending}>{sending ? <LoaderCircle size={17} className="is-spinning" /> : null} Topshirish</button>
+					</div>
+				</section>
+			</main>
+		)
+	}
+
+	return (
+		<main className="exam-run-shell" aria-label={paper.title}>
+			<div className="exam-run-orbit" aria-hidden="true" />
+			{header}
+			<section className="exam-run-quiz-card">
+				<div className="exam-run-quiz-top">
+					<div><span className="exam-run-kicker">{paper.subject}</span><strong>{paper.studentName}</strong><small>{paper.title}</small></div>
+					{secondsLeft !== null && <span className={`exam-run-quiz-count ${secondsLeft <= 60 ? 'is-urgent' : ''}`} title="Qolgan vaqt"><Clock3 size={16} /> {clock(secondsLeft)}</span>}
+				</div>
+				{paper.sections.map(section => (
+					<section key={section.id} className="paper-section">
+						{section.title && <h2>{section.title}</h2>}
+						{section.instructions && <p className="paper-instructions">{section.instructions}</p>}
+						{section.passage && <p className="paper-passage">{section.passage}</p>}
+						{section.questions.map(question => {
+							const number = numbers.get(question.id) ?? 0
+							const given = answers[String(question.id)]
+							return (
+								<div key={question.id} className="paper-question">
+									<h3><span>{number}</span>{question.prompt}</h3>
+									{question.kind === 'mcq' ? (
+										<div className="exam-run-answer-list">
+											{(question.options ?? []).map((option, index) => (
+												<button type="button" key={`${question.id}-${index}`} className={given === index ? 'selected' : ''} aria-pressed={given === index} onClick={() => setAnswer(question, index)}>
+													<i>{LETTERS[index] ?? index + 1}</i><span>{option}</span>
+												</button>
+											))}
+										</div>
+									) : (
+										<input className="paper-short" type="text" maxLength={400} value={typeof given === 'string' ? given : ''} placeholder="Javobingizni yozing" aria-label={`${number}-savol javobi`} onChange={event => setAnswer(question, event.target.value)} />
+									)}
+								</div>
+							)
+						})}
+					</section>
+				))}
+				{error && <p className="exam-run-error" role="alert"><CircleAlert size={16} />{error}</p>}
+				<footer className="exam-run-quiz-footer">
+					<span>{questions.length - unanswered} / {questions.length} javob berildi</span>
+					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)}>Topshirish</button>
+				</footer>
+			</section>
+		</main>
+	)
+}

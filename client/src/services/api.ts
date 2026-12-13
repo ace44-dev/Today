@@ -109,6 +109,9 @@ export type ExaminerQueueStudent = {
   testResults: (StudentTestResultInput & { completed_at?: string })[];
   /** O'quvchi o'zini shu CEFR darajasida deydi (menejer kiritgan). */
   claimedCefr: string | null;
+  /** Anketada tanlangan kurslar va ulardan aniqlangan imtihon turi (CEFR/IELTS — skill testi, qolgani — oddiy test). */
+  courses: string[];
+  examKind: "skills" | "standard";
   preferredTimes: string[];
   cefrOutcome: CefrOutcomeData | null;
   psychSubmitted: boolean;

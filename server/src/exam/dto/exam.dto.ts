@@ -23,7 +23,7 @@ export class CreateExamQuestionDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(4)
+  @Max(3)
   level: number;
 
   @IsString()

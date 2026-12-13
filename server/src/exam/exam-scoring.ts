@@ -13,7 +13,12 @@ export type ExamScore = {
   reachedLevel: number;
 };
 
-export const EXAM_LEVEL_COUNT = 4;
+/** Oddiy test 3 bosqichdan iborat, har bosqichda 15 savol (jami 45). */
+export const EXAM_LEVEL_COUNT = 3;
+/** Bosqichdan o'tish: ko'pi bilan shuncha xato (15 dan kamida 12 tasi, ya'ni 80%). */
+export const MAX_WRONG_TO_PASS = 3;
+/** Erishilgan daraja shkalasi 1–4 (guruh darajalari bilan bir xil): 1 — 1-bosqichdan o'tmadi, 4 — hamma bosqichdan o'tdi. */
+export const MAX_REACHED_LEVEL = EXAM_LEVEL_COUNT + 1;
 
 export const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 
@@ -26,7 +31,7 @@ export function cefrToGroupLevel(claimed: string, confirmed: boolean): number {
   const claimedLevel = [1, 1, 2, 3, 4, 4][index];
   return confirmed ? claimedLevel : Math.max(1, claimedLevel - 1);
 }
-export const EXAM_QUESTIONS_PER_LEVEL = 10;
+export const EXAM_QUESTIONS_PER_LEVEL = 15;
 
 /**
  * Javoblarni tekshiradi. Test 4 darajadan (10 tadan savol) iborat:
@@ -35,7 +40,7 @@ export const EXAM_QUESTIONS_PER_LEVEL = 10;
  */
 export function scoreExamAnswers(questions: ExamQuestion[], answers: number[]): ExamScore {
   let score = 0;
-  const wrongByLevel = [0, 0, 0, 0];
+  const wrongByLevel = Array.from({ length: EXAM_LEVEL_COUNT }, () => 0);
   questions.forEach((question, index) => {
     if (answers[index] === question.answerIndex) {
       score += 1;
@@ -45,16 +50,16 @@ export function scoreExamAnswers(questions: ExamQuestion[], answers: number[]): 
   });
   let reachedLevel = 1;
   for (let level = 0; level < EXAM_LEVEL_COUNT; level += 1) {
-    if (wrongByLevel[level] <= 2) reachedLevel = level + 2;
+    if (wrongByLevel[level] <= MAX_WRONG_TO_PASS) reachedLevel = level + 2;
     else break;
   }
-  return { score, total: questions.length, reachedLevel: Math.min(reachedLevel, EXAM_LEVEL_COUNT) };
+  return { score, total: questions.length, reachedLevel: Math.min(reachedLevel, MAX_REACHED_LEVEL) };
 }
 
 /**
  * Daraja shartiga ko'ra test to'xtatilishi kerakmi? To'liq javob berilgan
  * birinchi darajada to'g'ri javoblar `minCorrect` dan kam bo'lsa, shu daraja
- * raqamini (1–4) qaytaradi; aks holda null. `answers` da -1 yoki yo'q javob
+ * raqamini (1–3) qaytaradi; aks holda null. `answers` da -1 yoki yo'q javob
  * — javob berilmagan.
  */
 export function findStopLevel(questions: ExamQuestion[], answers: number[], minCorrect: number): number | null {

@@ -114,9 +114,10 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
   }
 
   if (module === 'examiner') {
-    const pathname = path === '/examiner' || path.startsWith('/examiner/')
-      ? path.slice('/examiner'.length) || '/'
-      : path === '/' ? '/' : '/';
+    const stripped = path === '/admin' || path.startsWith('/admin/') ? path.slice('/admin'.length) || '/' : path;
+    const pathname = stripped === '/examiner' || stripped.startsWith('/examiner/')
+      ? stripped.slice('/examiner'.length) || '/'
+      : /^\/(?:exam|tasks|settings)(?:\/|$)/.test(stripped) ? stripped : '/';
     return appendQueryAndHash(pathname, route);
   }
 
@@ -181,7 +182,7 @@ export function panelModuleFor(role: string | null | undefined): 'superadmin' | 
 
 /** Panel yo'li: panel subdomenida '/admin' prefiksi olib tashlanadi. */
 export function panelPath(path: string): string {
-  const onAdminHost = isPanelHost();
+  const onAdminHost = isPanelHost() || /^examiner\./i.test(window.location.hostname);
   return onAdminHost ? path.replace(/^\/admin\/?/, '/') : path;
 }
 

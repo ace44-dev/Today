@@ -67,3 +67,15 @@ export function examSubjectsOf(courses: string[]): string[] {
   }
   return subjects;
 }
+
+/**
+ * Imtihon turi tanlangan kurslardan avtomatik aniqlanadi (imtihonchi tanlamaydi):
+ * CEFR yoki IELTS kursi — skill testi (listening, reading, writing), boshqa kurslar — oddiy test
+ * (3 bosqich × 15 savol, savol banki fan bo'yicha).
+ */
+export type ExamKind = 'skills' | 'standard';
+export const SKILL_EXAM_COURSES = ['CEFR', 'IELTS'] as const;
+
+export function examKindOf(courses: string[]): ExamKind {
+  return courses.some((name) => (SKILL_EXAM_COURSES as readonly string[]).includes(name)) ? 'skills' : 'standard';
+}

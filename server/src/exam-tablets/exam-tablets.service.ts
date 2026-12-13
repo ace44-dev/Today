@@ -44,7 +44,7 @@ const SELECT = `
          device_id AS "deviceId",
          CASE WHEN student_id IS NULL THEN NULL ELSE json_build_object(
            'studentId', student_id, 'studentName', student_name, 'subject', subject,
-           'mode', mode, 'cefr', cefr, 'phase', phase, 'startedAt', started_at) END AS assignment
+           'mode', mode, 'cefr', cefr, 'phase', phase, 'startedAt', started_at, 'sittingId', sitting_id) END AS assignment
   FROM exam_tablets`;
 
 @Injectable()
@@ -137,7 +137,7 @@ export class ExamTabletsService {
   async release(id: number) {
     const rows = returnedRows(await this.dataSource.query(
       `UPDATE exam_tablets
-       SET student_id = NULL, student_name = NULL, subject = NULL, mode = NULL, cefr = NULL, phase = NULL, started_at = NULL
+       SET student_id = NULL, student_name = NULL, subject = NULL, mode = NULL, cefr = NULL, phase = NULL, started_at = NULL, sitting_id = NULL
        WHERE id = $1 RETURNING id`,
       [id],
     ));

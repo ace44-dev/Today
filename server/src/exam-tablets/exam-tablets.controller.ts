@@ -19,7 +19,7 @@ export class ExamTabletsController {
 
   @Post('assign')
   @HttpCode(HttpStatus.OK)
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'examiner')
   assign(@Body() dto: AssignTabletDto) {
     return this.service.assign(dto);
   }

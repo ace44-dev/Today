@@ -7,13 +7,14 @@ import { DataSource } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import type { ExamQuestion } from './exam-scoring.js';
+import { EXAM_LEVEL_COUNT, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
 import type {
   CreateExamQuestionDto,
   UpdateExamQuestionDto,
 } from './dto/exam.dto.js';
 
 /** Test har darajada aynan shuncha savoldan iborat (frontend ham shunga tayanadi). */
-export const QUESTIONS_PER_LEVEL = 10;
+export const QUESTIONS_PER_LEVEL = EXAM_QUESTIONS_PER_LEVEL;
 
 const QUESTION_SELECT = `
   SELECT id, subject, level, topic, prompt, answer, options, correct_index AS "correctIndex",
@@ -45,8 +46,8 @@ export class ExamService {
 
     const bySubject = new Map<string, number[]>();
     for (const row of rows) {
-      const counts = bySubject.get(row.subject) ?? [0, 0, 0, 0];
-      if (row.level >= 1 && row.level <= 4) counts[row.level - 1] = row.count;
+      const counts = bySubject.get(row.subject) ?? Array.from({ length: EXAM_LEVEL_COUNT }, () => 0);
+      if (row.level >= 1 && row.level <= EXAM_LEVEL_COUNT) counts[row.level - 1] = row.count;
       bySubject.set(row.subject, counts);
     }
 
@@ -196,7 +197,7 @@ export class ExamService {
     const answerPool = [...new Set(rows.map((row) => row.answer))];
     const questions = [];
 
-    for (const level of [1, 2, 3, 4]) {
+    for (const level of Array.from({ length: EXAM_LEVEL_COUNT }, (_, index) => index + 1)) {
       const atLevel = rows.filter((row) => row.level === level);
       if (atLevel.length < QUESTIONS_PER_LEVEL) {
         throw new BadRequestException(

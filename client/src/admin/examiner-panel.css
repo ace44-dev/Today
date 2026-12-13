@@ -56,3 +56,28 @@
   .examiner-table th, .examiner-table td { padding: 12px 8px; }
   .examiner-refresh { width: 40px; justify-content: center; padding: 0; font-size: 0; }
 }
+
+/* Guruh imtihoni */
+.exam-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: end; gap: 12px; }
+.exam-form label { display: grid; gap: 6px; color: #526079; font-size: 12px; font-weight: 700; }
+.exam-form select, .exam-form input { height: 40px; border: 1px solid #d8dfeb; border-radius: 10px; background: #fff; padding: 0 12px; color: #0f1b33; font-size: 14px; font-weight: 600; min-width: 0; }
+.exam-hint { margin: 12px 0 0; color: #526079; font-size: 13px; }
+.exam-back { display: inline-flex; align-items: center; gap: 6px; width: fit-content; color: #3d4a62; font-size: 13px; font-weight: 700; text-decoration: none; }
+.exam-back:hover { color: #0f1b33; }
+.exam-link { color: #0f1b33; font-size: 13px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.exam-chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 800; background: #eaeff6; color: #3d4a62; }
+.exam-chip.is-in_progress { background: #e8eefb; color: #3d62a8; }
+.exam-chip.is-submitted { background: #e6f6ee; color: #0a6b43; }
+.exam-chip.is-absent { background: #fdeceb; color: #b4412f; }
+.exam-progress { display: grid; gap: 6px; min-width: 180px; }
+.exam-progress-bar { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: #eaeff6; }
+.exam-progress-bar i { display: block; height: 100%; }
+.exam-progress-bar i.is-submitted { background: #1f9d6a; }
+.exam-progress-bar i.is-in_progress { background: #5b82d6; }
+.exam-progress-bar i.is-absent { background: #d97b6c; }
+.exam-progress small { color: #76839d; font-size: 12px; }
+.exam-start-button.is-small { height: 34px; padding: 0 12px; font-size: 13px; }
+.examiner-table td .exam-row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+@media (max-width: 1100px) { .exam-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exam-form button { grid-column: 1 / -1; justify-self: start; } }
+@media (max-width: 640px) { .exam-form { grid-template-columns: minmax(0, 1fr); } }
+.exam-score { display: grid; gap: 2px; }

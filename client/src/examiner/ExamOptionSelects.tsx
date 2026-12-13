@@ -11,7 +11,7 @@ export default function ExamOptionSelects({ value, name, onChange, className }: 
     <select className={className} value={value.time} onChange={(event) => onChange({ time: Number(event.target.value) })} aria-label={`${name} uchun test vaqti`} title="Test uchun vaqt">
       {TIME_LIMIT_CHOICES.map((minutes) => <option key={minutes} value={minutes}>{minutes ? `${minutes} daqiqa` : 'Vaqtsiz'}</option>)}
     </select>
-    <select className={className} value={value.min} onChange={(event) => onChange({ min: Number(event.target.value) })} aria-label={`${name} uchun daraja sharti`} title="Har 10 ta savolda shuncha to‘g‘ri javob bo‘lmasa test to‘xtaydi">
+    <select className={className} value={value.min} onChange={(event) => onChange({ min: Number(event.target.value) })} aria-label={`${name} uchun daraja sharti`} title="Har 15 ta savolda shuncha to‘g‘ri javob bo‘lmasa test to‘xtaydi">
       {MIN_CORRECT_CHOICES.map((count) => <option key={count} value={count}>Kamida {count} ta to‘g‘ri</option>)}
     </select>
   </span>;

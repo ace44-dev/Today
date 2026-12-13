@@ -8,5 +8,6 @@ import { PdfImportService } from './pdf-import.service.js';
   imports: [AuthModule],
   controllers: [ExamPapersController],
   providers: [ExamPapersService, PdfImportService],
+  exports: [ExamPapersService],
 })
 export class ExamPapersModule {}

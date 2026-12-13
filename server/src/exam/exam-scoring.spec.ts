@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
 
-// 40 savol: 4 daraja × 10 ta. To'g'ri javob har doim 0-variant.
-const questions: ExamQuestion[] = Array.from({ length: 40 }, (_, id) => ({
+// 45 savol: 3 bosqich × 15 ta. To'g'ri javob har doim 0-variant.
+const questions: ExamQuestion[] = Array.from({ length: 45 }, (_, id) => ({
   id,
   prompt: `Savol ${id + 1}`,
   choices: ['to‘g‘ri', 'a', 'b', 'c'],
@@ -14,52 +14,52 @@ const wrong = (answer: number) => (answer + 1) % 4;
 describe('scoreExamAnswers', () => {
   it('scores a fully correct test at level 4', () => {
     expect(scoreExamAnswers(questions, correctAnswers)).toEqual({
-      score: 40,
-      total: 40,
+      score: 45,
+      total: 45,
       reachedLevel: 4,
     });
   });
 
-  it('stops at level 1 after three easy mistakes', () => {
-    const answers = correctAnswers.map((answer, index) => (index < 3 ? wrong(answer) : answer));
+  it('stops at level 1 after four first-stage mistakes', () => {
+    const answers = correctAnswers.map((answer, index) => (index < 4 ? wrong(answer) : answer));
     expect(scoreExamAnswers(questions, answers)).toEqual({
-      score: 37,
-      total: 40,
+      score: 41,
+      total: 45,
       reachedLevel: 1,
     });
   });
 
-  it('stops at level 2 after three medium mistakes', () => {
-    const answers = correctAnswers.map((answer, index) => (index >= 10 && index < 13 ? wrong(answer) : answer));
+  it('stops at level 2 after four second-stage mistakes', () => {
+    const answers = correctAnswers.map((answer, index) => (index >= 15 && index < 19 ? wrong(answer) : answer));
     expect(scoreExamAnswers(questions, answers)).toEqual({
-      score: 37,
-      total: 40,
+      score: 41,
+      total: 45,
       reachedLevel: 2,
     });
   });
 
-  it('stops at level 3 after three hard mistakes', () => {
-    const answers = correctAnswers.map((answer, index) => (index >= 20 && index < 23 ? wrong(answer) : answer));
+  it('stops at level 3 after four third-stage mistakes', () => {
+    const answers = correctAnswers.map((answer, index) => (index >= 30 && index < 34 ? wrong(answer) : answer));
     expect(scoreExamAnswers(questions, answers)).toEqual({
-      score: 37,
-      total: 40,
+      score: 41,
+      total: 45,
       reachedLevel: 3,
     });
   });
 
-  it('reaches level 4 with up to two mistakes per level', () => {
+  it('reaches level 4 with up to three mistakes per stage (12 of 15)', () => {
     const answers = correctAnswers.map((answer, index) =>
-      index % 10 < 2 ? wrong(answer) : answer,
+      index % 15 < 3 ? wrong(answer) : answer,
     );
     expect(scoreExamAnswers(questions, answers)).toEqual({
-      score: 32,
-      total: 40,
+      score: 36,
+      total: 45,
       reachedLevel: 4,
     });
   });
 
   it('counts unanswered questions as mistakes', () => {
-    const answers = correctAnswers.map((answer, index) => (index < 3 ? -1 : answer));
+    const answers = correctAnswers.map((answer, index) => (index < 4 ? -1 : answer));
     expect(scoreExamAnswers(questions, answers).reachedLevel).toBe(1);
   });
 });
@@ -71,15 +71,14 @@ describe('analyzeExamAnswers', () => {
     const answers = correctAnswers.map((answer, index) => (index === 1 || index === 2 || index === 7 ? wrong(answer) : answer));
     const result = analyzeExamAnswers(topical, answers);
     expect(result.levels).toEqual([
-      { level: 1, correct: 7, total: 10 },
-      { level: 2, correct: 10, total: 10 },
-      { level: 3, correct: 10, total: 10 },
-      { level: 4, correct: 10, total: 10 },
+      { level: 1, correct: 12, total: 15 },
+      { level: 2, correct: 15, total: 15 },
+      { level: 3, correct: 15, total: 15 },
     ]);
     expect(result.topics).toEqual([
       { topic: 'Kasrlar', correct: 3, total: 5 },
       { topic: 'Tenglamalar', correct: 4, total: 5 },
-      { topic: 'Geometriya', correct: 20, total: 20 },
+      { topic: 'Geometriya', correct: 25, total: 25 },
     ]);
     expect(result.wrong).toEqual(['Savol 2', 'Savol 3', 'Savol 8']);
   });
@@ -107,19 +106,19 @@ describe('cefrToGroupLevel', () => {
 
 describe('findStopLevel', () => {
   const level = (n: number, correct: number) =>
-    Array.from({ length: 10 }, (_, i) => (i < correct ? 0 : wrong(0)) + 0 * n);
+    Array.from({ length: 15 }, (_, i) => (i < correct ? 0 : wrong(0)) + 0 * n);
 
   it('does not stop while the level is unfinished', () => {
     expect(findStopLevel(questions, [wrong(0), wrong(0)], 4)).toBeNull();
   });
 
   it('stops when a finished level has fewer correct answers than the minimum', () => {
-    expect(findStopLevel(questions, level(1, 3), 4)).toBe(1);
-    expect(findStopLevel(questions, level(1, 3), 3)).toBeNull();
+    expect(findStopLevel(questions, level(1, 5), 6)).toBe(1);
+    expect(findStopLevel(questions, level(1, 5), 5)).toBeNull();
   });
 
   it('checks levels in order and finds the failing one', () => {
-    expect(findStopLevel(questions, [...level(1, 9), ...level(2, 2)], 3)).toBe(2);
-    expect(findStopLevel(questions, [...level(1, 9), ...level(2, 6)], 4)).toBeNull();
+    expect(findStopLevel(questions, [...level(1, 14), ...level(2, 4)], 6)).toBe(2);
+    expect(findStopLevel(questions, [...level(1, 14), ...level(2, 9)], 6)).toBeNull();
   });
 });

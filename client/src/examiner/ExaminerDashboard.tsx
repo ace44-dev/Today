@@ -45,7 +45,7 @@ export default function ExaminerDashboard() {
           return <li key={tablet.id} className={`tp-glass tp-xtile is-${state}`}>
             <div className="tp-xtile-top"><span className="tp-xtile-icon"><TabletIcon size={18} /></span><b>Planshet {tablet.id}</b><span className={`tp-dot is-${state}`} aria-hidden="true" /></div>
             {job ? <>
-              <div className="tp-xtile-body"><strong>{job.studentName}</strong><small>{job.subject} · {job.mode === 'cefr' ? `CEFR ${job.cefr}` : 'daraja testi'}</small></div>
+              <div className="tp-xtile-body"><strong>{job.studentName}</strong><small>{job.subject} · {job.mode === 'paper' ? 'guruh imtihoni' : job.mode === 'cefr' ? `CEFR ${job.cefr}` : 'daraja testi'}</small></div>
               <div className="tp-xtile-foot"><span className="tp-chip is-live">{PHASE[job.phase]} · {minutesSince(job.startedAt, now)} daq</span>
                 <button type="button" className="tp-icon-btn is-bordered" title="Testni bekor qilish" aria-label={`${job.studentName} testini bekor qilish`} disabled={busyId === job.studentId} onClick={() => void desk.cancel({ id: job.studentId, fullName: job.studentName })}><X size={15} /></button></div>
             </> : <div className="tp-xtile-body"><strong>{tablet.online ? 'Tayyor' : 'O‘chiq'}</strong><small>{tablet.online ? 'O‘quvchi kutmoqda' : <>Planshetda <code>/tablet/{tablet.id}</code> ni oching</>}</small></div>}

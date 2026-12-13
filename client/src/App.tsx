@@ -17,7 +17,9 @@ import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
 import StudentProfilePage from './admin/StudentProfilePage';
 import RegisterStudentPage from './admin/RegisterStudentPage';
-import ExaminerPanel from './admin/ExaminerPanel';
+import ExaminerPanel, { ExamResultsPage, ExamTabletsPage } from './admin/ExaminerPanel';
+import ExamEventPage from './admin/ExamEventPage';
+import ExamEventsPage from './admin/ExamEventsPage';
 import GroupsPage from './admin/GroupsPage';
 import UsersPage from './admin/UsersPage';
 import BooksPage from './admin/BooksPage';
@@ -155,6 +157,10 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin', 'examiner']} />}>
             <Route path="exam" element={<ExaminerPanel />} />
+            <Route path="exam/events" element={<ExamEventsPage />} />
+            <Route path="exam/events/:id" element={<ExamEventPage />} />
+            <Route path="exam/tablets" element={<ExamTabletsPage />} />
+            <Route path="exam/results" element={<ExamResultsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
@@ -364,9 +370,8 @@ export default function App() {
         ) : isExaminerSubdomain ? (
           <>
             <Route path="/login" element={<SharedLoginEntry />} />
-            <Route element={<ExaminerProtectedRoute />}>
-              <Route path="/" element={<ExaminerLayout />} />
-            </Route>
+            {/* Imtihonchi paneli: admin paneli qobig'ida (Bugungi imtihonlar, Imtihon tayinlash, Planshetlar, Natijalar) */}
+            {panelRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         ) : isQabulSubdomain ? (

@@ -4,6 +4,7 @@ import { CheckCircle2, GraduationCap, Hourglass, Tablet as TabletIcon } from 'lu
 
 import ExamTestRunner from './ExamTestRunner'
 import PsychTest from './PsychTest'
+import PaperTestRunner from './PaperTestRunner'
 import SkillTestRunner from './SkillTestRunner'
 import { TABLET_COUNT, type SkillResult } from './flowTypes'
 import { saveCefrResult, saveSurvey } from '../services/api'
@@ -153,6 +154,11 @@ export default function TabletPage() {
 				</section>
 			</main>
 		)
+	}
+
+	// Guruh imtihoni: varaqni server beradi, topshirgach bosqich o'zi `done` bo'ladi (so'rovnoma yo'q).
+	if (assignment.mode === 'paper' && assignment.sittingId) {
+		return <PaperTestRunner key={assignment.sittingId} sittingId={assignment.sittingId} onSubmitted={() => void refresh().catch(() => undefined)} />
 	}
 
 	if (assignment.phase === 'psych') {

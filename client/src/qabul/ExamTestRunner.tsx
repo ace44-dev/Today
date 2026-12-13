@@ -13,7 +13,9 @@ type Session = {
 
 type Finished = { score: number; total: number; level: number; ended: 'completed' | 'stopped' | 'time' };
 
-const QUESTIONS_PER_LEVEL = 10;
+/** Oddiy test: 3 bosqich × 15 savol (server `exam-scoring.ts` bilan bir xil). */
+const QUESTIONS_PER_LEVEL = 15;
+const LEVEL_LABELS = ['Oson', 'O‘rta', 'Murakkab'];
 
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -252,7 +254,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
           <span className="exam-run-kicker">TEST TAYYOR</span>
           <h1>{test.fullName}</h1>
           <p>{test.subject}{test.grade ? ` · ${test.grade}` : ''} · {test.questions.length} ta savol{test.timeLimitMin ? ` · ${test.timeLimitMin} daqiqa` : ''}</p>
-          {test.minCorrect ? <p className="exam-run-ready-instruction">Har 10 ta savolda kamida {test.minCorrect} tasiga to‘g‘ri javob bering, aks holda test shu yerda to‘xtaydi.</p> : null}
+          {test.minCorrect ? <p className="exam-run-ready-instruction">Har {QUESTIONS_PER_LEVEL} ta savolda kamida {test.minCorrect} tasiga to‘g‘ri javob bering, aks holda test shu yerda to‘xtaydi.</p> : null}
           <p className="exam-run-ready-instruction">Qurilmani o‘quvchiga bering. Tayyor bo‘lsa, tugmani bosib testni boshlang.</p>
           <div className="exam-run-ready-actions">
             <button type="button" onClick={() => void startTest()}>Testni boshlash <span>→</span></button>
@@ -267,8 +269,8 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
           </div>
           <div className="exam-run-quiz-progress"><span style={{ width: `${((session.questionIndex + 1) / test.questions.length) * 100}%` }} /></div>
           <div className="exam-run-levels">
-            {['Oson', 'O‘rta', 'Murakkab', 'Oliy'].map((level, index) => (
-              <span key={level} className={Math.floor(session.questionIndex / 10) === index ? 'current' : Math.floor(session.questionIndex / 10) > index ? 'done' : ''}>{level}</span>
+            {LEVEL_LABELS.map((level, index) => (
+              <span key={level} className={Math.floor(session.questionIndex / QUESTIONS_PER_LEVEL) === index ? 'current' : Math.floor(session.questionIndex / QUESTIONS_PER_LEVEL) > index ? 'done' : ''}>{level}</span>
             ))}
           </div>
           <h1>{question.prompt}</h1>
