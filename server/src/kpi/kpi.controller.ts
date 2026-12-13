@@ -1,0 +1,46 @@
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
+import { Roles } from '../auth/roles.js';
+import { KPI_ROLES, SetKpiRatingDto, SetSalaryDto, UpdateKpiSettingsDto } from './kpi.dto.js';
+import { KpiService } from './kpi.service.js';
+
+@ApiTags('KPI')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Roles('superadmin')
+@Controller('kpi')
+export class KpiController {
+  constructor(private readonly kpi: KpiService) {}
+
+  @Get('me')
+  @Roles(...KPI_ROLES)
+  mine(@Req() request: AuthenticatedRequest) {
+    return this.kpi.mine(request.user!.sub, request.user!.role);
+  }
+
+  @Get()
+  overview(@Query('period') period?: string) {
+    return this.kpi.overview(period);
+  }
+
+  @Put('settings/:role')
+  updateSettings(@Param('role') role: string, @Body() dto: UpdateKpiSettingsDto) {
+    return this.kpi.updateSettings(role, dto);
+  }
+
+  @Put('salary')
+  setSalary(@Body() dto: SetSalaryDto) {
+    return this.kpi.setSalary(dto);
+  }
+
+  @Put('ratings')
+  setRating(@Body() dto: SetKpiRatingDto, @Req() request: AuthenticatedRequest) {
+    return this.kpi.setRating(dto, request.user!.sub);
+  }
+
+  @Delete('ratings/:userId')
+  clearRating(@Param('userId', ParseIntPipe) userId: number, @Query('period') period: string) {
+    return this.kpi.clearRating(userId, period);
+  }
+}

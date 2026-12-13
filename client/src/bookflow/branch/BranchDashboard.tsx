@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useBookflow } from '../useBookflow'
 import { branchDebt, dueLabel, formatSum, overdueShipments, paymentState, requestState, shipmentTotal, totalStock } from '../selectors'
 import { Kpi, PageHead } from '../ui'
+import MyKpiCard from '../../results/MyKpiCard';
 import { RequestTrack, StatusPill } from '../track'
 import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize } from '../format'
@@ -23,6 +24,7 @@ export default function BranchDashboard() {
 	const nothing = overdue.length + toReceive.length + dueSoon.length === 0
 
 	return <div className="bf-view">
+		<MyKpiCard />
 		<PageHead title={`${branch?.name ?? 'Filial'} filiali`}>
 			<Link className="bf-btn" to={base('/requests')}><Plus size={14} /> Kitob so‘rash</Link>
 		</PageHead>

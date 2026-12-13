@@ -14,6 +14,7 @@ import {
 import { isModuleSubdomain } from "../services/subdomains";
 import { downloadFinanceReport } from "../services/financeReport";
 import { ErrorNote } from "../admin/studentUi";
+import MyKpiCard from '../results/MyKpiCard';
 import { EmptyState, money, secondaryButton, primaryButton } from "../admin/ui";
 
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
@@ -110,6 +111,7 @@ export default function AccountantDashboard() {
 
   return (
     <div className="space-y-6">
+      <MyKpiCard />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Bugungi holat</h2>

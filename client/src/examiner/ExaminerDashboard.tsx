@@ -5,6 +5,7 @@ import { untestedSubjects, useExamDesk, type ExamOptions } from './useExamDesk';
 import ExamOptionSelects from './ExamOptionSelects';
 import { CEFR_SUBJECTS } from '../qabul/flowTypes';
 import './tp-examiner.css';
+import MyKpiCard from '../results/MyKpiCard';
 
 const PHASE = { test: 'Test', psych: 'So‘rovnoma', done: 'Tugadi' } as const;
 const initials = (name: string) => name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
@@ -20,6 +21,7 @@ export default function ExaminerDashboard() {
   const { waiting, tablets, completed, stuck, freeTablets, busyId } = desk;
 
   return <div className="tp-page tp-desk">
+    <MyKpiCard />
     <header className="tp-head tp-head-row">
       <div><span className="tp-eyebrow">Today Ta’lim · Imtihon markazi</span><h1>Imtihon</h1><p>O‘quvchini tanlab «Testni boshlash» ni bosing. Test bo‘sh planshetda o‘zi ochiladi.</p></div>
       <button type="button" className="tp-btn tp-glass-btn" onClick={() => void desk.refresh(true)} disabled={desk.refreshing}><RefreshCw size={15} className={desk.refreshing ? 'tp-spin' : ''} /> Yangilash</button>

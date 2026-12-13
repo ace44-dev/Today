@@ -5,6 +5,7 @@ import { useBookflow } from '../useBookflow'
 import { branchDebt, branchName, dueLabel, formatSum, openPrintOrders, outstandingLines, overdueShipments, requestState, shipmentTotal, stockOf, totalStock } from '../selectors'
 import { WAREHOUSE } from '../types'
 import { Kpi, PageHead } from '../ui'
+import MyKpiCard from '../../results/MyKpiCard';
 import { RequestTrack, StatusPill } from '../track'
 import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize } from '../format'
@@ -27,6 +28,7 @@ export default function WarehouseDashboard() {
 	}))
 
 	return <div className="bf-view">
+		<MyKpiCard />
 		<PageHead title="Markaziy ombor">
 			<Link className="bf-btn" to={base('/requests')}><Plus size={14} /> So‘rovlarni ko‘rish</Link>
 		</PageHead>

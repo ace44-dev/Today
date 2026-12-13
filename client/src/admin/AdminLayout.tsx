@@ -3,6 +3,7 @@ import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
+  Gauge,
   BookOpen,
   ClipboardList,
   CalendarDays,
@@ -67,6 +68,7 @@ const ALL: AppRole[] = ["superadmin", "manager", "examiner", "publisher"];
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["superadmin"], end: true },
   { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: ["superadmin"] },
+  { section: "ASOSIY", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: ["superadmin"] },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ALL },
   { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["superadmin", "manager"] },
   { section: "QABUL VA O‘QUV", label: "Imtihon", path: "/admin/exam", icon: FileCheck2, roles: ["superadmin", "manager", "examiner"] },

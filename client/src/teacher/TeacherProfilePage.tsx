@@ -2,7 +2,7 @@ import { Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
 import { MyAvatar } from '../admin/FileUpload';
 import { assetUrl } from '../services/siteApi';
-import KpiPanel from '../results/KpiPanel';
+import MyKpiCard from '../results/MyKpiCard';
 import { PageHeader } from '../admin/ui';
 import './teacher-results.css';
 
@@ -20,6 +20,6 @@ export default function TeacherProfilePage() {
       </div>
       <MyAvatar />
     </section>
-    <KpiPanel />
+    <MyKpiCard />
   </div>;
 }

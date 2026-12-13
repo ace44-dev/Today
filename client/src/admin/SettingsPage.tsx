@@ -4,6 +4,7 @@ import { changePassword, getSettings, saveSettings } from "../services/academicA
 import { getAdminUser, getUserRole } from "../services/auth";
 import { ErrorNote } from "./studentUi";
 import { MyAvatar } from "./FileUpload";
+import MyKpiCard from '../results/MyKpiCard';
 import { inputClass, primaryButton } from "./ui";
 
 export default function SettingsPage() {
@@ -24,6 +25,7 @@ export default function SettingsPage() {
         <section className="rounded-2xl border border-gray-200 bg-white p-6"><MyAvatar /></section>
         <PasswordCard />
         {isAdmin && <CenterCard />}
+        {!isAdmin && <div className="lg:col-span-2"><MyKpiCard /></div>}
       </div>
     </div>
   );

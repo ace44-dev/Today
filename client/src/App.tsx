@@ -6,6 +6,7 @@ import HomePage from './HomePage';
 import AdminLogin from './admin/admin/AdminLogin';
 import { peekSignedOutFlag } from './services/auth';
 import ProtectedRoute from './admin/ProtectedRoute';
+import KpiPage from './admin/KpiPage';
 
 import PanelShell from './admin/PanelShell';
 import AdminDashboard from './admin/AdminDashboard';
@@ -168,6 +169,7 @@ function panelRoutes(base: string) {
             <Route path="site" element={<SitePage />} />
             <Route path="reports" element={<Navigate to={`${base}/analytics`} replace />} />
             <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="kpi" element={<KpiPage />} />
           </Route>
 
           <Route path="tasks" element={<TasksPage />} />
