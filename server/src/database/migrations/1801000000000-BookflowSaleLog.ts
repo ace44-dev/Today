@@ -7,8 +7,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *  - `bf_payments.voided_by` — to'lovni kim bekor qilgani.
  * Eski `bf_sales.paid` yig'indi sifatida qoladi; mavjud yozuvlar uchun bitta to'lov qatori yaratiladi.
  */
-export class BookflowSaleLog1800500000000 implements MigrationInterface {
-  name = 'BookflowSaleLog1800500000000';
+export class BookflowSaleLog1801000000000 implements MigrationInterface {
+  name = 'BookflowSaleLog1801000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

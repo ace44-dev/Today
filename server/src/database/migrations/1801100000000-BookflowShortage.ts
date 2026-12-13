@@ -5,8 +5,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * `received_quantity` NULL bo'lsa, hali qabul qilinmagan yoki to'liq qabul qilingan (eski yozuvlar) deb hisoblanadi.
  * Kamomadda sabab (`receive_note`) yoziladi.
  */
-export class BookflowShortage1800600000000 implements MigrationInterface {
-  name = 'BookflowShortage1800600000000';
+export class BookflowShortage1801100000000 implements MigrationInterface {
+  name = 'BookflowShortage1801100000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

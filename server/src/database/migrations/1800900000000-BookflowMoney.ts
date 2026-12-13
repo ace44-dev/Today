@@ -7,8 +7,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Yuborma qarzi endi yuborma narxi − topshirilgan pul (eng eski yubormadan boshlab yopiladi).
  * Eski "to'landi" belgisi (`bf_shipments.paid_at`) to'lov yozuviga ko'chiriladi.
  */
-export class BookflowMoney1800400000000 implements MigrationInterface {
-  name = 'BookflowMoney1800400000000';
+export class BookflowMoney1800900000000 implements MigrationInterface {
+  name = 'BookflowMoney1800900000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

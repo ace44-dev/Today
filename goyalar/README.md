@@ -25,7 +25,7 @@ Loyiha g'oyalari, qarorlari va rejalari shu papkada. Har g'oya **alohida faylda*
 
 - Filial "So'rovlar" va "Mavjud kitoblar" sahifalaridagi takrorlarni (Jarayon + Holat, holat filtri) tozalash. Ombor va nashriyotda tozalangan.
 - Katalog: "Maktab yilnomasi (maxsus nashr)" narxi 0, test kitob "ddd".
-- Productionda migratsiyalar: `npm run migration:run:prod` (`1800400000000`, `1800500000000`).
+- Productionda migratsiyalar: `npm run migration:run:prod` (kitob oqimi: `1800900000000`–`1801200000000`, anketa: `1800800000000`).
 - Barcha o'zgarishlar commit qilinmagan; foydalanuvchi so'raganda commit qilinadi.
 
 ## Fayl shabloni

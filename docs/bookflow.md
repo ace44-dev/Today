@@ -123,4 +123,4 @@ Filial yuborilgan kitobni, ombor esa tipografiya yetkazganini **sanab** qabul qi
 - **Qarz kelgan son bo'yicha hisoblanadi**: filial kelmagan kitob uchun qarz bo'lmaydi.
 - `state` da yuborma qatorining `quantity` — haqiqatda kelgan son, `sentQuantity` — ombor yuborgan son; tipografiya qatorida `quantity` buyurtma, `receivedQuantity` kelgan son.
 - Kam kelgan qism so'rovning "yuborilmagan qismi"ga qaytadi: ombor uni qayta yubora oladi. Ombor panelida "Diqqat talab qiladi"da kamomad ko'rinadi, so'rov to'liq yetkazilguncha turadi.
-- Migratsiya: `1800600000000-BookflowShortage`.
+- Migratsiya: `1801100000000-BookflowShortage`.

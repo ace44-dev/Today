@@ -5,8 +5,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *  - `bf_print_order_lines.unit_price` — buyurtma berilgan paytdagi katalog narxi (nusxa; keyin narx o'zgarsa qarz o'zgarmaydi);
  *  - `bf_supplier_payments` — ombor nashriyotga to'lagan pul (tizimda faqat raqamli kuzatuv: to'lov tugma orqali yoziladi).
  */
-export class BookflowSupplier1800700000000 implements MigrationInterface {
-  name = 'BookflowSupplier1800700000000';
+export class BookflowSupplier1801200000000 implements MigrationInterface {
+  name = 'BookflowSupplier1801200000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
