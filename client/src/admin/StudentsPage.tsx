@@ -17,6 +17,7 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Dialog, primaryButton } from "./ui";
 import { ErrorNote, formatDate, ResultChips, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
+import CompletenessBadge from "./CompletenessBadge";
 
 const GRADE_OPTIONS = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
@@ -133,6 +134,7 @@ export default function StudentsPage() {
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-5 py-4">O‘quvchi</th>
+                  <th className="px-5 py-4">Anketa</th>
                   <th className="px-5 py-4">Fanlar va natijalar</th>
                   <th className="px-5 py-4">Holati</th>
                   <th className="px-5 py-4">Guruh</th>
@@ -151,6 +153,7 @@ export default function StudentsPage() {
                         <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${student.school}` : ""}</p>
                         {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik so‘rovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
+                      <td className="px-5 py-4"><CompletenessBadge value={student.completeness} /></td>
                       <td className="px-5 py-4">
                         <ResultChips results={student.testResults} />
                         {untested.length > 0 && (

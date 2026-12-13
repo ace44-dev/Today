@@ -29,6 +29,8 @@ function timeExpired(intake: TimedIntake): boolean {
   return Date.now() >= end - 2_000;
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
+import { intakeCompleteness } from './completeness.js';
+import { examSubjectsOf } from './courses.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import {
@@ -49,8 +51,9 @@ const SELECT = `
   SELECT s.id, s.full_name AS "fullName", s.phone1, s.phone2,
          s.birth_date AS "birthDate", s.district, s.mahalla, s.street,
          s.house_no AS "houseNo", s.school, s.grade,
-         s.father_name AS "fatherName", s.father_phone AS "fatherPhone",
-         s.mother_name AS "motherName", s.mother_phone AS "motherPhone",
+         s.faculty, s.courses, s.extra_phones AS "extraPhones",
+         s.father_name AS "fatherName", s.father_job AS "fatherJob", s.father_phone AS "fatherPhone",
+         s.mother_name AS "motherName", s.mother_job AS "motherJob", s.mother_phone AS "motherPhone",
          s.subjects, s.medium, s.goal, s.source, s.status,
          s.exam_status AS "examStatus",
          s.test_subject AS "testSubject",
@@ -81,6 +84,11 @@ export class StudentsService {
     private readonly examService: ExamService,
   ) {}
 
+  /** Har bir o'quvchi qatoriga anketa to'liqligi (rang uchun) qo'shiladi. */
+  private withCompleteness<T extends Parameters<typeof intakeCompleteness>[0]>(row: T) {
+    return { ...row, completeness: intakeCompleteness(row) };
+  }
+
   // ---- Ro'yxat, qidiruv, statistika ----
 
   async list(filters: {
@@ -99,13 +107,14 @@ export class StudentsService {
       .add(
         (p) =>
           `(lower(s.full_name) LIKE ${p} OR s.phone1 LIKE ${p} OR s.phone2 LIKE ${p}
-            OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p})`,
+            OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p}
+            OR s.extra_phones::text LIKE ${p})`,
         term,
       );
     if (filters.psych === 'flagged') where.raw(`EXISTS (SELECT 1 FROM jsonb_array_elements(s.psych_snapshot) a WHERE a->>'flag' = 'true')`);
     else if (filters.psych === 'done') where.raw('s.psych_finished_at IS NOT NULL');
     else if (filters.psych === 'missing') where.raw('s.psych_finished_at IS NULL');
-    return queryPaged(this.dataSource, {
+    const result = await queryPaged<Parameters<typeof intakeCompleteness>[0]>(this.dataSource, {
       select: SELECT,
       countFrom: 'SELECT COUNT(*)::int AS n FROM student_intakes s',
       where,
@@ -113,12 +122,15 @@ export class StudentsService {
       paging: filters.paging ?? null,
       legacyLimit: 500,
     });
+    return Array.isArray(result)
+      ? result.map((row) => this.withCompleteness(row))
+      : { ...result, items: result.items.map((row) => this.withCompleteness(row)) };
   }
 
   async findOne(id: string) {
     const rows = await this.dataSource.query(`${SELECT} WHERE s.id = $1`, [id]);
     if (!rows[0]) throw new NotFoundException('O‘quvchi topilmadi.');
-    return rows[0];
+    return this.withCompleteness(rows[0]);
   }
 
   /**
@@ -206,6 +218,8 @@ export class StudentsService {
        FROM student_intakes
        WHERE right(regexp_replace(phone1, '\\D', '', 'g'), 9) = $1
           OR right(regexp_replace(phone2, '\\D', '', 'g'), 9) = $1
+          OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(extra_phones->'student', '[]'::jsonb)) p
+                     WHERE right(regexp_replace(p, '\\D', '', 'g'), 9) = $1)
        ORDER BY created_at DESC LIMIT 3`,
       [digits],
     );
@@ -227,30 +241,43 @@ export class StudentsService {
   // ---- Ro'yxatdan o'tkazish (menejer) ----
 
   async create(dto: CreateStudentIntakeDto, registeredBy: number) {
+    const text = (value?: string) => value?.trim() ?? '';
+    const phones = (list?: string[]) => [...new Set((list ?? []).map((phone) => phone.trim()).filter(Boolean))];
+    const extra = {
+      student: phones(dto.extra_phones),
+      father: phones(dto.father_extra_phones),
+      mother: phones(dto.mother_extra_phones),
+    };
+    const courses = [...new Set(dto.courses ?? [])];
+    // Imtihon fanlari kurslardan hisoblanadi (savol banki fan nomi bo'yicha ishlaydi).
+    const subjects = examSubjectsOf(courses);
     const intake = this.studentIntakes.create({
       fullName: dto.full_name.trim(),
-      phone1: dto.phone1.trim(),
-      phone2: dto.phone2?.trim() ?? '',
-      birthDate: dto.birth_date?.trim() ?? '',
-      district: dto.district?.trim() ?? '',
-      mahalla: dto.mahalla?.trim() ?? '',
-      street: dto.street?.trim() ?? '',
-      houseNo: dto.house_no?.trim() ?? '',
-      school: dto.school?.trim() ?? '',
-      grade: dto.grade?.trim() ?? '',
-      fatherName: dto.father_name?.trim() ?? '',
-      fatherJob: dto.father_job?.trim() ?? '',
-      fatherPhone: dto.father_phone?.trim() ?? '',
-      motherName: dto.mother_name?.trim() ?? '',
-      motherJob: dto.mother_job?.trim() ?? '',
-      motherPhone: dto.mother_phone?.trim() ?? '',
-      subjects: dto.subjects.map((subject) => subject.trim()).filter(Boolean),
-      medium: dto.medium?.trim() ?? '',
-      goal: dto.goal?.trim() ?? '',
-      source: dto.source?.trim() ?? '',
-      consent: dto.consent,
+      phone1: text(dto.phone1),
+      phone2: extra.student[0] ?? '',
+      extraPhones: extra,
+      birthDate: text(dto.birth_date),
+      district: text(dto.district),
+      mahalla: text(dto.mahalla),
+      street: text(dto.street),
+      houseNo: text(dto.house_no),
+      school: text(dto.school),
+      faculty: text(dto.faculty),
+      grade: text(dto.grade),
+      fatherName: text(dto.father_name),
+      fatherJob: text(dto.father_job),
+      fatherPhone: text(dto.father_phone),
+      motherName: text(dto.mother_name),
+      motherJob: text(dto.mother_job),
+      motherPhone: text(dto.mother_phone),
+      courses,
+      subjects,
+      medium: text(dto.medium),
+      goal: '',
+      source: text(dto.source),
+      consent: false,
       claimedCefr:
-        dto.claimed_cefr && dto.subjects.some((subject) => CEFR_SUBJECTS.includes(subject.trim()))
+        dto.claimed_cefr && subjects.some((subject) => CEFR_SUBJECTS.includes(subject))
           ? dto.claimed_cefr
           : null,
       preferredTimes: dto.preferred_times ?? [],
@@ -267,6 +294,7 @@ export class StudentsService {
       saved: true,
       status: intake.status,
       examStatus: intake.examStatus,
+      completeness: intakeCompleteness(intake),
     };
   }
 

@@ -6,7 +6,7 @@ export const CEFR_SUBJECTS = ['Ingliz tili', 'IELTS']
 export const hasCefrSubject = (subjects: string[]) => subjects.some(subject => CEFR_SUBJECTS.includes(subject))
 
 /** O'quvchi uchun qulay dars vaqtlari (menejer formasida belgilanadi). */
-export const TIME_SLOTS = ['Ertalab (08:00–12:00)', 'Tushdan keyin (12:00–17:00)', 'Kechqurun (17:00–21:00)', 'Dam olish kunlari'] as const
+export const TIME_SLOTS = ['07:00–09:00', '09:00–11:00', '11:00–13:00', '13:00–16:00', '16:00–18:00', '18:00–20:00'] as const
 
 export const TABLET_COUNT = 5
 

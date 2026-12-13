@@ -15,6 +15,7 @@ import {
 import { getStudentProfile, type GroupSlot, type ProfileLesson, type StudentProfile } from "../services/api";
 import { panelPath } from "../services/subdomains";
 import { ErrorNote, formatDate, StatusBadge } from "./studentUi";
+import CompletenessBadge from "./CompletenessBadge";
 import { Badge, EmptyState, money } from "./ui";
 
 type Tab = "general" | "exams" | "journal" | "groups" | "payments";
@@ -100,6 +101,13 @@ function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; h
 
 /* ---------- Tablar ---------- */
 
+/** Asosiy va qo'shimcha raqamlar (eski yozuvlarda faqat `phone2`). */
+function PhoneLinks({ main, extra }: { main: string; extra?: string[] }) {
+  const numbers = [main, ...(extra ?? [])].filter(Boolean);
+  if (numbers.length === 0) return null;
+  return <span className="flex flex-col gap-0.5">{numbers.map((phone) => <a key={phone} className="text-green-700 hover:underline" href={`tel:${phone}`}>{phone}</a>)}</span>;
+}
+
 function General({ data }: { data: StudentProfile }) {
   const s = data.student;
   const address = [s.district, s.mahalla, s.street, s.houseNo && `${s.houseNo}-uy`].filter(Boolean).join(", ");
@@ -109,7 +117,8 @@ function General({ data }: { data: StudentProfile }) {
         <dl className="grid gap-4 sm:grid-cols-2">
           <Field label="Tug‘ilgan sana">{s.birthDate && day(s.birthDate)}</Field>
           <Field label="Sinf">{s.grade}</Field>
-          <Field label="Maktab">{s.school}</Field>
+          <Field label={s.grade === "Talaba" ? "Universitet" : "Maktab"}>{s.school}</Field>
+          {s.grade === "Talaba" && <Field label="Fakultet">{s.faculty}</Field>}
           <Field label="Ta’lim tili">{s.medium}</Field>
           <div className="sm:col-span-2"><Field label="Manzil">{address}</Field></div>
         </dl>
@@ -118,18 +127,28 @@ function General({ data }: { data: StudentProfile }) {
       <Section title="Ota-ona" icon={<Phone size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Field label="Otasi">{s.fatherName}</Field>
-          <Field label="Otasining telefoni">{s.fatherPhone && <a className="text-green-700 hover:underline" href={`tel:${s.fatherPhone}`}>{s.fatherPhone}</a>}</Field>
+          <Field label="Otasining ish joyi">{s.fatherJob}</Field>
+          <Field label="Otasining telefoni"><PhoneLinks main={s.fatherPhone} extra={s.extraPhones?.father} /></Field>
           <Field label="Onasi">{s.motherName}</Field>
-          <Field label="Onasining telefoni">{s.motherPhone && <a className="text-green-700 hover:underline" href={`tel:${s.motherPhone}`}>{s.motherPhone}</a>}</Field>
-          <Field label="O‘quvchi telefoni">{s.phone1 && <a className="text-green-700 hover:underline" href={`tel:${s.phone1}`}>{s.phone1}</a>}</Field>
-          <Field label="Qo‘shimcha telefon">{s.phone2 && <a className="text-green-700 hover:underline" href={`tel:${s.phone2}`}>{s.phone2}</a>}</Field>
+          <Field label="Onasining ish joyi">{s.motherJob}</Field>
+          <Field label="Onasining telefoni"><PhoneLinks main={s.motherPhone} extra={s.extraPhones?.mother} /></Field>
+          <Field label="O‘quvchi telefoni"><PhoneLinks main={s.phone1} extra={s.extraPhones?.student?.length ? s.extraPhones.student : s.phone2 ? [s.phone2] : []} /></Field>
         </dl>
       </Section>
 
       <Section title="O‘qish maqsadi" icon={<Target size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
+          {s.courses?.length > 0 && (
+            <div className="sm:col-span-2">
+              <Field label="Kurslar">
+                <span className="flex flex-wrap gap-1.5">
+                  {s.courses.map((course) => <span key={course} className="rounded-lg bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-800">{course}</span>)}
+                </span>
+              </Field>
+            </div>
+          )}
           <div className="sm:col-span-2">
-            <Field label="Fanlar">
+            <Field label="Imtihon fanlari">
               {s.subjects.length > 0 && (
                 <span className="flex flex-wrap gap-1.5">
                   {s.subjects.map((subject) => <span key={subject} className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">{subject}</span>)}
@@ -137,7 +156,7 @@ function General({ data }: { data: StudentProfile }) {
               )}
             </Field>
           </div>
-          <Field label="Maqsad">{s.goal}</Field>
+          {s.goal && <Field label="Maqsad">{s.goal}</Field>}
           <Field label="Bizni qayerdan bildi">{s.source}</Field>
           <Field label="Aytgan CEFR darajasi">{s.claimedCefr}</Field>
           <Field label="Qulay dars vaqtlari">{s.preferredTimes.length > 0 && s.preferredTimes.join(", ")}</Field>
@@ -146,6 +165,7 @@ function General({ data }: { data: StudentProfile }) {
 
       <Section title="Ro‘yxat" icon={<ClipboardList size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
+          <Field label="Anketa to‘liqligi"><CompletenessBadge value={s.completeness} /></Field>
           <Field label="Ro‘yxatdan o‘tgan">{formatDate(s.createdAt)}</Field>
           <Field label="Kim ro‘yxatga oldi">{s.registeredByName}</Field>
           <Field label="Imtihon holati">{{ waiting: "Kutmoqda", in_progress: "Jarayonda", completed: "Tugatgan" }[s.examStatus]}</Field>

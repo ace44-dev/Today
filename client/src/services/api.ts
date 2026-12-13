@@ -2,6 +2,7 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
 import { adminApi, buildQuery, type Paged, type QueryValue } from "./adminApi";
 import type { StudentForm } from "../qabul/student";
+import type { Completeness } from "../qabul/completeness";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -79,14 +80,7 @@ export function submitApplication(input: {
 }
 
 export function submitStudentIntake(input: StudentForm & { claimed_cefr?: string; preferred_times?: string[] }) {
-	return adminApi<{ id: string; saved: boolean }>("/students", { method: "POST", body: JSON.stringify(input) });
-}
-
-/** AI suhbat matnidan ajratgan anketa maydonlari; `uncertain` — menejer tekshirishi kerak bo'lganlar. */
-export type IntakeExtraction = { fields: Partial<Record<keyof StudentForm, string | string[]>>; uncertain: string[] };
-
-export function extractStudentIntake(transcript: string) {
-	return adminApi<IntakeExtraction>("/students/intake/extract", { method: "POST", body: JSON.stringify({ transcript }) });
+	return adminApi<{ id: string; saved: boolean; completeness: Completeness }>("/students", { method: "POST", body: JSON.stringify(input) });
 }
 
 export function findIntakeDuplicates(phone: string) {
@@ -282,13 +276,21 @@ export interface Student {
   houseNo: string;
   school: string;
   grade: string;
+  faculty: string;
+  courses: string[];
+  /** Qo'shimcha telefonlar (o'quvchi, ota, ona). */
+  extraPhones: { student?: string[]; father?: string[]; mother?: string[] };
   fatherName: string;
+  fatherJob: string;
   fatherPhone: string;
   motherName: string;
+  motherJob: string;
   motherPhone: string;
   subjects: string[];
   medium: string;
   goal: string;
+  /** Anketa qanchalik to'ldirilgani (rang uchun). */
+  completeness: Completeness;
   source: string;
   status: StudentStatus;
   examStatus: "waiting" | "in_progress" | "completed";

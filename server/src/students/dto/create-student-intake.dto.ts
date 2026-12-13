@@ -1,29 +1,28 @@
 import {
   ArrayMaxSize,
-  ArrayMinSize,
-  Equals,
   IsArray,
-  IsBoolean,
   IsIn,
   IsNotEmpty,
-  IsOptional,
   IsString,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
+import { COURSE_NAMES } from '../courses.js';
 
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 /** CEFR (skill) testi faqat shu fanlar uchun beriladi. */
 export const CEFR_SUBJECTS = ['Ingliz tili', 'IELTS'];
 const TIME_SLOTS = [
-  'Ertalab (08:00–12:00)',
-  'Tushdan keyin (12:00–17:00)',
-  'Kechqurun (17:00–21:00)',
-  'Dam olish kunlari',
+  '07:00–09:00',
+  '09:00–11:00',
+  '11:00–13:00',
+  '13:00–16:00',
+  '16:00–18:00',
+  '18:00–20:00',
 ];
 const VALID_GRADES = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
-  'Tayyorlov sinfi',
   'Maktabni tamomlagan',
   'Talaba',
 ];
@@ -33,128 +32,133 @@ const KHOREZM_DISTRICTS = [
   'Tuproqqal’a tumani', 'Xonqa tumani', 'Xiva tumani', 'Shovot tumani',
   'Yangiariq tumani', 'Yangibozor tumani',
 ];
+const PHONE = /^\+998 \d{2} \d{3} \d{2} \d{2}$/;
+const MAX_EXTRA_PHONES = 10;
+
+/** Anketa chala saqlanishi mumkin: maydon bo'sh bo'lsa tekshirilmaydi, to'lgan bo'lsa to'g'ri bo'lishi shart. */
+const Filled = () => ValidateIf((_object, value) => value !== undefined && value !== null && value !== '');
 
 export class CreateStudentIntakeDto {
+  /** Yagona majburiy maydon: o'quvchini aniqlash uchun. */
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
   full_name: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @Matches(/^\+998 \d{2} \d{3} \d{2} \d{2}$/)
-  @MaxLength(40)
-  phone1: string;
+  @Filled()
+  @Matches(PHONE)
+  phone1?: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @Matches(/^\+998 \d{2} \d{3} \d{2} \d{2}$/)
-  @MaxLength(40)
-  phone2: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(40)
-  birth_date: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @IsIn(KHOREZM_DISTRICTS)
-  @MaxLength(150)
-  district: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(150)
-  mahalla: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  street: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(80)
-  house_no: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  school: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @IsIn(VALID_GRADES)
-  @MaxLength(80)
-  grade: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  father_name: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  father_job: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @Matches(/^\+998 \d{2} \d{3} \d{2} \d{2}$/)
-  @MaxLength(40)
-  father_phone: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  mother_name: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  mother_job: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @Matches(/^\+998 \d{2} \d{3} \d{2} \d{2}$/)
-  @MaxLength(40)
-  mother_phone: string;
-
+  @Filled()
   @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(20)
-  @IsString({ each: true })
-  @MaxLength(100, { each: true })
-  subjects: string[];
+  @ArrayMaxSize(MAX_EXTRA_PHONES)
+  @Matches(PHONE, { each: true })
+  extra_phones?: string[];
 
+  @Filled()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(40)
-  medium: string;
+  birth_date?: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(2000)
-  goal: string;
+  @Filled()
+  @IsIn(KHOREZM_DISTRICTS)
+  district?: string;
 
+  @Filled()
   @IsString()
-  @IsNotEmpty()
+  @MaxLength(150)
+  mahalla?: string;
+
+  @Filled()
+  @IsString()
+  @MaxLength(200)
+  street?: string;
+
+  @Filled()
+  @IsString()
+  @MaxLength(80)
+  house_no?: string;
+
+  /** Maktab yoki (talaba bo'lsa) universitet. */
+  @Filled()
+  @IsString()
+  @MaxLength(200)
+  school?: string;
+
+  @Filled()
+  @IsString()
+  @MaxLength(200)
+  faculty?: string;
+
+  @Filled()
+  @IsIn(VALID_GRADES)
+  grade?: string;
+
+  @Filled()
+  @IsString()
+  @MaxLength(200)
+  father_name?: string;
+
+  @Filled()
+  @IsString()
+  @MaxLength(200)
+  father_job?: string;
+
+  @Filled()
+  @Matches(PHONE)
+  father_phone?: string;
+
+  @Filled()
+  @IsArray()
+  @ArrayMaxSize(MAX_EXTRA_PHONES)
+  @Matches(PHONE, { each: true })
+  father_extra_phones?: string[];
+
+  @Filled()
+  @IsString()
+  @MaxLength(200)
+  mother_name?: string;
+
+  @Filled()
+  @IsString()
+  @MaxLength(200)
+  mother_job?: string;
+
+  @Filled()
+  @Matches(PHONE)
+  mother_phone?: string;
+
+  @Filled()
+  @IsArray()
+  @ArrayMaxSize(MAX_EXTRA_PHONES)
+  @Matches(PHONE, { each: true })
+  mother_extra_phones?: string[];
+
+  /** Tanlangan kurslar (`students/courses.ts` ro'yxatidan). */
+  @Filled()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsIn(COURSE_NAMES, { each: true })
+  courses?: string[];
+
+  @Filled()
+  @IsString()
+  @MaxLength(40)
+  medium?: string;
+
+  @Filled()
+  @IsString()
   @MaxLength(100)
-  source: string;
-
-  @IsBoolean()
-  @Equals(true)
-  consent: boolean;
+  source?: string;
 
   /** O'quvchi o'zini shu CEFR darajasida deydi (faqat ingliz tili / IELTS uchun). */
-  @IsOptional()
+  @Filled()
   @IsIn(CEFR_LEVELS)
   claimed_cefr?: string;
 
-  @IsOptional()
+  @Filled()
   @IsArray()
-  @ArrayMaxSize(4)
+  @ArrayMaxSize(TIME_SLOTS.length)
   @IsIn(TIME_SLOTS, { each: true })
   preferred_times?: string[];
 }

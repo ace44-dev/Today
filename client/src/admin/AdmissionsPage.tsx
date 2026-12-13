@@ -1,100 +1,60 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowRight, Check, CircleAlert, CircleCheck, ClipboardList, Loader2, Mic, Sparkles, Square, UserPlus, TriangleAlert,
+  ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, CircleCheck, Info, Loader2, Plus, UserPlus, X,
 } from "lucide-react";
-import { parseStudentTranscript } from "../qabul/localParser";
-import { EMPTY_FORM, type StudentForm } from "../qabul/student";
-import { extractStudentIntake, findIntakeDuplicates, submitStudentIntake } from "../services/api";
-import { CEFR_LEVELS, TIME_SLOTS, hasCefrSubject, type CefrLevel } from "../qabul/flowTypes";
+import { EMPTY_FORM, STUDENT_GRADE, type StudentForm } from "../qabul/student";
+import { LEVEL_LABEL, LEVEL_STYLE, formCompleteness, type Completeness } from "../qabul/completeness";
+import { COURSE_GROUPS, SCHOOL_COURSE_TYPES, SCHOOL_SUBJECTS, schoolCourseName } from "../qabul/courses";
+import { FACULTIES, UNIVERSITIES } from "../qabul/universities";
+import { findIntakeDuplicates, submitStudentIntake } from "../services/api";
+import { TIME_SLOTS } from "../qabul/flowTypes";
 import { KHOREZM_DISTRICTS, mahallasOf } from "./khorezmAddress";
 import { loadStreets, streetsIn, type StreetMap } from "./khorezmStreets";
 import ComboField from "./ComboField";
+import CompletenessBadge from "./CompletenessBadge";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
 
-const SUBJECTS = [
-  "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS",
-  "Tarix", "Biologiya", "Huquq", "Geografiya", "Matematika", "Kimyo",
-  "Ingliz tili", "Turk tili",
-];
 const SOURCES = ["Telegram", "Instagram", "Televidenie", "Do'stimdan"];
 const GRADE_OPTIONS = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
-  "Tayyorlov sinfi", "Maktabni tamomlagan", "Talaba",
+  "Maktabni tamomlagan", STUDENT_GRADE,
 ];
-type Stage = "record" | "review" | "saved";
+type Stage = "review" | "saved";
 
-/** Suhbatda beriladigan savollar; qaysi maydon(lar) javobdan aniqlansa, savol belgilanadi. */
-const GUIDE: Array<{ question: string; keys: Array<keyof StudentForm> }> = [
-  { question: "Ism va familiyangiz?", keys: ["full_name"] },
-  { question: "Telefon raqamingiz?", keys: ["phone1"] },
-  { question: "Nechanchi sinfda o‘qiysiz, qaysi maktabda?", keys: ["grade", "school"] },
-  { question: "Qaysi fanlarni o‘rganmoqchisiz?", keys: ["subjects"] },
-  { question: "Qayerda yashaysiz (tuman, mahalla)?", keys: ["district", "mahalla"] },
-  { question: "Ota-onangiz kim, telefon raqamlari?", keys: ["father_name", "father_phone", "mother_name", "mother_phone"] },
-  { question: "Biz haqimizda qayerdan eshitdingiz?", keys: ["source"] },
-  { question: "O‘qishdan maqsadingiz nima?", keys: ["goal"] },
-];
-
-type SpeechAlternativeLike = { transcript: string };
-type SpeechResultLike = { isFinal: boolean; 0: SpeechAlternativeLike };
-type SpeechResultEventLike = { resultIndex: number; results: ArrayLike<SpeechResultLike> };
-type SpeechRecognitionLike = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((event: SpeechResultEventLike) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-type SpeechWindow = Window & {
-  SpeechRecognition?: new () => SpeechRecognitionLike;
-  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-};
-
+const NEW_FORM: StudentForm = { ...EMPTY_FORM, medium: "O'zbek" };
 const hasValue = (value: unknown) => (Array.isArray(value) ? value.length > 0 : Boolean(String(value ?? "").trim()));
+/** Ixcham tugma: kurslar va dars vaqtlari uchun. */
+const cchip = (active: boolean) =>
+  `inline-flex min-h-8 items-center gap-1 rounded-[9px] border px-2.5 text-[13px] font-semibold transition ${
+    active ? "border-green-600 bg-green-50 text-green-800" : "border-gray-200 bg-white text-gray-700 hover:border-green-500"
+  }`;
 const chip = (active: boolean) =>
   `inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border px-3 text-sm font-semibold transition ${
     active ? "border-green-600 bg-green-50 text-green-800" : "border-gray-200 bg-white text-gray-700 hover:border-green-500"
   }`;
 
 export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {}) {
-  const [stage, setStage] = useState<Stage>("record");
+  const [stage, setStage] = useState<Stage>("review");
   /** Ko'chalar ro'yxati (katta fayl) birinchi ochilganda alohida yuklanadi. */
   const [streets, setStreets] = useState<StreetMap | null>(null);
-  const [transcript, setTranscript] = useState("");
   const [saving, setSaving] = useState(false);
-  const [extracting, setExtracting] = useState(false);
-  /** AI ishlamasa, oddiy tahlil ishlatilgani haqida xabar. */
-  const [aiNote, setAiNote] = useState("");
-  /** AI ishonmagan maydonlar: menejer tekshirishi kerak. */
-  const [uncertain, setUncertain] = useState<Array<keyof StudentForm>>([]);
   const [duplicates, setDuplicates] = useState<Array<{ id: string; fullName: string; createdAt: string }>>([]);
-  const [listening, setListening] = useState(false);
-  const [speechMessage, setSpeechMessage] = useState("");
   const [error, setError] = useState("");
-  const [form, setForm] = useState<StudentForm>(EMPTY_FORM);
-  /** Suhbat matnidan avtomatik to'ldirilgan maydonlar (anketada belgilanadi). */
-  const [fromInterview, setFromInterview] = useState<Array<keyof StudentForm>>([]);
-  /** Ixtiyoriy: o'quvchi o'zini shu CEFR darajasida deb aytsa, imtihon skill testlari bilan o'tadi. */
-  const [cefr, setCefr] = useState<CefrLevel | "">("");
+  const [form, setForm] = useState<StudentForm>(NEW_FORM);
   /** O'quvchiga qulay dars vaqtlari. */
   const [slots, setSlots] = useState<string[]>([]);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  /** Saqlangan anketaning to'liqligi (server hisoblagan). */
+  const [saved, setSaved] = useState<Completeness | null>(null);
 
+  const isStudent = form.grade === STUDENT_GRADE;
   const mahallaOptions = mahallasOf(form.district);
   const streetOptions = streetsIn(streets, form.district, form.mahalla);
   /** Ro'yxatda bo'lmagan, qo'lda yozilgan qiymat haqida kichik eslatma. */
   const manualHint = (value: string, options: string[]) => (value.trim() && options.length > 0 && !options.includes(value) ? "Ro‘yxatda yo‘q, qo‘lda yozildi." : undefined);
 
-  const missingFields = getMissingFields(form);
-  const totalRequired = REQUIRED_TEXT_FIELDS.length + 2;
-  const filledCount = Math.max(0, totalRequired - missingFields.length);
-  const detected = useMemo(() => parseStudentTranscript(transcript), [transcript]);
-  const answered = GUIDE.map(item => item.keys.some(key => hasValue(detected[key])));
-
-  useEffect(() => () => recognitionRef.current?.stop(), []);
+  const completeness = formCompleteness(form);
+  const formatErrors = getFormatErrors(form);
+  const canSave = hasValue(form.full_name) && formatErrors.length === 0;
 
   useEffect(() => {
     let alive = true;
@@ -112,105 +72,26 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
     return () => { alive = false; window.clearTimeout(timer); };
   }, [stage, form.phone1]);
 
-  function toggleListening() {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
-    }
-    const speechWindow = window as SpeechWindow;
-    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
-    if (!Recognition) {
-      setSpeechMessage("Bu brauzer nutqni matnga aylantirishni qo‘llamaydi. Matnni qo‘lda kiriting.");
-      return;
-    }
-    const recognition = new Recognition();
-    recognition.lang = "uz-UZ";
-    recognition.continuous = true;
-    recognition.interimResults = false;
-    recognition.onresult = event => {
-      const spoken = Array.from({ length: event.results.length - event.resultIndex }, (_, index) =>
-        event.results[event.resultIndex + index][0].transcript,
-      ).join("");
-      if (spoken.trim()) setTranscript(current => `${current}${current && !/\s$/.test(current) ? " " : ""}${spoken}`);
-    };
-    recognition.onerror = event => {
-      setListening(false);
-      setSpeechMessage(event.error === "not-allowed"
-        ? "Mikrofonga ruxsat berilmadi. Brauzer sozlamalaridan ruxsat bering yoki matnni qo‘lda yozing."
-        : "Ovoz aniqlanmadi. Qayta urinib ko‘ring yoki matnni qo‘lda kiriting.");
-    };
-    recognition.onend = () => setListening(false);
-    recognitionRef.current = recognition;
-    setSpeechMessage("Ovoz matnga aylanmoqda. Suhbat tugagach, tugmani yana bosing.");
-    try {
-      recognition.start();
-      setListening(true);
-    } catch {
-      setSpeechMessage("Mikrofon ishga tushmadi. Sahifani HTTPS yoki localhost orqali ochib, qayta urinib ko‘ring.");
-    }
-  }
-
-  /** Oddiy (lokal) tahlil natijasini anketa qiymatlariga keltiradi. */
-  function localExtract(): Partial<StudentForm> {
-    const extracted = parseStudentTranscript(transcript);
-    if (extracted.birth_date) extracted.birth_date = normalizeBirthDate(extracted.birth_date);
-    if (extracted.grade) {
-      const gradeNumber = extracted.grade.match(/^(\d{1,2})\s*[- ]?sinf$/i)?.[1];
-      extracted.grade = gradeNumber ? `${Number(gradeNumber)}-sinf` : (GRADE_OPTIONS.includes(extracted.grade) ? extracted.grade : "");
-    }
-    if (extracted.district && !KHOREZM_DISTRICTS.includes(extracted.district)) extracted.district = "";
-    for (const key of ["phone1", "phone2", "father_phone", "mother_phone"] as const) {
-      if (extracted[key]) extracted[key] = formatUzPhone(extracted[key]);
-    }
-    return extracted;
-  }
-
-  async function extractFields() {
-    setError("");
-    setAiNote("");
-    setExtracting(true);
-    let merged: Partial<StudentForm> = localExtract();
-    let flagged: Array<keyof StudentForm> = [];
-    try {
-      const ai = await extractStudentIntake(transcript);
-      merged = { ...merged, ...(ai.fields as Partial<StudentForm>) };
-      flagged = ai.uncertain as Array<keyof StudentForm>;
-    } catch (cause) {
-      setAiNote(cause instanceof Error && cause.message ? `${cause.message}` : "AI yordamchi ishlamadi, oddiy tahlil ishlatildi. Anketani tekshiring.");
-    } finally {
-      setExtracting(false);
-    }
-    setFromInterview((Object.keys(merged) as Array<keyof StudentForm>).filter(key => hasValue(merged[key])));
-    setUncertain(flagged);
-    setForm(current => ({ ...current, ...merged, medium: merged.medium || current.medium || "O'zbek" }));
-    setStage("review");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function goManual() {
-    setError("");
-    setAiNote("");
-    setFromInterview([]);
-    setUncertain([]);
-    setForm(current => ({ ...current, medium: current.medium || "O'zbek" }));
-    setStage("review");
-  }
-
   function updateField<K extends keyof StudentForm>(key: K, value: StudentForm[K]) {
     setForm(current => ({ ...current, [key]: value }));
   }
 
-  function updatePhone(key: "phone1" | "phone2" | "father_phone" | "mother_phone", value: string) {
+  function updatePhone(key: "phone1" | "father_phone" | "mother_phone", value: string) {
     updateField(key, formatUzPhone(value));
   }
 
-  function toggleSubject(subject: string) {
+  /** Sinf o'zgarganda talaba/maktab o'rtasida o'qish joyi va fakultet aralashib qolmasin. */
+  function changeGrade(grade: string) {
+    setForm(current => {
+      const switched = (current.grade === STUDENT_GRADE) !== (grade === STUDENT_GRADE);
+      return { ...current, grade, school: switched ? "" : current.school, faculty: grade === STUDENT_GRADE && !switched ? current.faculty : "" };
+    });
+  }
+
+  function toggleCourse(course: string) {
     setForm(current => ({
       ...current,
-      subjects: current.subjects.includes(subject)
-        ? current.subjects.filter(item => item !== subject)
-        : [...current.subjects, subject],
+      courses: current.courses.includes(course) ? current.courses.filter(item => item !== course) : [...current.courses, course],
     }));
   }
 
@@ -218,11 +99,16 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
     setSaving(true);
     setError("");
     try {
-      await submitStudentIntake({
+      const keep = (list: string[]) => list.filter(phone => phone.trim());
+      const result = await submitStudentIntake({
         ...form,
-        claimed_cefr: cefr && hasCefrSubject(form.subjects) ? cefr : undefined,
+        extra_phones: keep(form.extra_phones),
+        father_extra_phones: keep(form.father_extra_phones),
+        mother_extra_phones: keep(form.mother_extra_phones),
+        faculty: isStudent ? form.faculty : "",
         preferred_times: slots,
       });
+      setSaved(result.completeness ?? completeness);
       setStage("saved");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (cause) {
@@ -235,34 +121,24 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
   }
 
   function startOver() {
-    setForm(EMPTY_FORM);
-    setFromInterview([]);
-    setUncertain([]);
-    setAiNote("");
+    setForm(NEW_FORM);
     setDuplicates([]);
-    setCefr("");
     setSlots([]);
-    setTranscript("");
     setError("");
-    setStage("record");
+    setSaved(null);
+    setStage("review");
   }
 
-  /** Suhbatdan to'ldirilgan maydon belgisi. */
-  const tag = (key: keyof StudentForm): FieldTag | undefined => {
-    if (!hasValue(form[key])) return undefined;
-    if (uncertain.includes(key)) return { text: "Tekshiring", warn: true };
-    return fromInterview.includes(key) ? { text: "Suhbatdan" } : undefined;
-  };
-  /** To'ldirilmagan majburiy maydon: sariq ramka. */
+  /** To'ldirilmagan maydon: sariq ramka. */
   const todo = (key: keyof StudentForm, extra = "") =>
-    `${inputClass} ${extra} ${!hasValue(form[key]) || uncertain.includes(key) ? "!border-amber-300 !bg-amber-50/40" : ""}`;
+    `${inputClass} ${extra} ${!hasValue(form[key]) ? "!border-amber-300 !bg-amber-50/40" : ""}`;
 
   const steps: Array<{ id: Stage; label: string }> = [
-    { id: "record", label: "Suhbat" },
     { id: "review", label: "Anketa" },
     { id: "saved", label: "Imtihon navbati" },
   ];
   const stepIndex = steps.findIndex(step => step.id === stage);
+  const levelStyle = LEVEL_STYLE[completeness.level];
 
   return (
     <div className="admin-page">
@@ -270,7 +146,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
         <span className="admin-page-icon"><UserPlus size={24} /></span>
         <div>
           <h2>Yangi o‘quvchi qabuli</h2>
-          <p>Suhbat o‘tkazing, anketani tekshiring va o‘quvchini imtihon navbatiga qo‘shing.</p>
+          <p>Anketani to‘ldiring va o‘quvchini imtihon navbatiga qo‘shing.</p>
         </div>
         <ol className="ml-auto hidden items-center gap-2 md:flex" aria-label="Qabul bosqichlari">
           {steps.map((step, index) => (
@@ -284,92 +160,34 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
         </ol>
       </div>
 
-      {stage === "record" && (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-          <div className="space-y-5">
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 text-center">
-              <button
-                type="button"
-                onClick={toggleListening}
-                aria-pressed={listening}
-                aria-label={listening ? "Suhbat yozuvini to‘xtatish" : "Suhbat yozuvini boshlash"}
-                className={`relative mx-auto grid h-20 w-20 place-items-center rounded-full text-white shadow-lg transition ${listening ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}`}
-              >
-                {listening && <span className="absolute inset-0 animate-ping rounded-full bg-red-500/40" aria-hidden />}
-                <span className="relative">{listening ? <Square size={26} /> : <Mic size={28} />}</span>
-              </button>
-              <p className="mt-3 text-sm font-semibold text-gray-900">{listening ? "Yozuv ketyapti, to‘xtatish uchun bosing" : "Ovozli yozuvni boshlash"}</p>
-              <p className="mt-1 text-xs text-gray-500">{speechMessage || "Mikrofonni bosing va savollarni bering. Ovoz matnga aylanadi."}</p>
-            </section>
-
-            <section className="rounded-2xl border border-gray-200 bg-white p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900"><ClipboardList size={16} className="text-green-700" /> Suhbat savollari</h3>
-                <span className="text-xs font-semibold text-gray-500">{answered.filter(Boolean).length} / {GUIDE.length}</span>
-              </div>
-              <ol className="space-y-2">
-                {GUIDE.map((item, index) => (
-                  <li key={item.question} className="flex items-start gap-2.5 text-sm">
-                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${answered[index] ? "bg-green-600 text-white" : "bg-gray-100 text-gray-500"}`}>
-                      {answered[index] ? <Check size={12} /> : index + 1}
-                    </span>
-                    <span className={answered[index] ? "text-gray-500 line-through decoration-gray-300" : "text-gray-800"}>{item.question}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-3 text-xs leading-5 text-gray-500">Javob matndan aniqlansa, savol belgilanadi. Aniqlanmagan ma’lumotni keyingi bosqichda qo‘lda to‘ldirasiz.</p>
-            </section>
-          </div>
-
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-gray-900">Suhbat matni</h3>
-                <p className="text-xs text-gray-500">{listening ? "Nutq tinglanmoqda…" : "Matnni shu yerga yozing yoki ovozdan tushgan matnni tuzating."}</p>
-              </div>
-              <span className="text-xs font-semibold text-gray-400">{transcript.length} belgi</span>
-            </div>
-            <textarea
-              aria-label="Suhbat matni"
-              value={transcript}
-              onChange={event => setTranscript(event.target.value)}
-              rows={13}
-              placeholder="Masalan: Mening ismim Ali Valiyev, telefon +998 90 123 45 67. 9-sinfda 12-maktabda o‘qiyman, ingliz tilini o‘rganmoqchiman… yoki qisqacha: Ali 9-sinf 901234567 ingliz Shovot"
-              className="block w-full resize-y rounded-xl border border-gray-200 bg-white px-3.5 py-3 text-[15px] leading-6 text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-500 focus:ring-4 focus:ring-green-500/20"
-            />
-            <p className="mt-2 text-xs text-gray-500">AI yordamchi matndan anketani o‘zi to‘ldiradi. Qisqa yozuv ham yetadi: «Ali 9-sinf 901234567 ingliz Shovot». Ism yoki raqam noto‘g‘ri tushsa, shu yerda tuzating.</p>
-            {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={goManual} disabled={listening || extracting} className={secondaryButton}>Suhbatsiz, qo‘lda to‘ldirish</button>
-              <button type="button" onClick={() => void extractFields()} disabled={listening || extracting || !transcript.trim()} className={primaryButton}>
-                {extracting ? <><Loader2 size={16} className="animate-spin" /> Tahlil qilinmoqda…</> : <><Sparkles size={16} /> Anketani to‘ldirish <ArrowRight size={16} /></>}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
-
       {stage === "review" && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="space-y-5">
-            {aiNote && <p role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"><TriangleAlert size={16} className="mt-0.5 shrink-0" />{aiNote}</p>}
-            {uncertain.length > 0 && <p role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"><TriangleAlert size={16} className="mt-0.5 shrink-0" />AI quyidagi maydonlarga ishonmadi, «Tekshiring» belgisini ko‘ring.</p>}
-            <SectionCard number="1" title="Asosiy ma’lumotlar" note="Imtihonga qo‘yishdan oldin kerak bo‘ladigan ma’lumotlar">
+            <SectionCard number="1" title="Asosiy ma’lumotlar" note="O‘quvchining shaxsiy ma’lumotlari">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Familiya, ism, sharifi" className="sm:col-span-2" tag={tag("full_name")}>
+                <Field label="Familiya, ism, sharifi" className="sm:col-span-2">
                   <input value={form.full_name} onChange={event => updateField("full_name", event.target.value)} placeholder="Masalan, Aliyev Ali Anvar o‘g‘li" autoComplete="name" className={todo("full_name")} />
                 </Field>
-                <Field label="Asosiy telefon" tag={tag("phone1")} error={getPhoneError(form.phone1)} warning={duplicates.length ? `Bu raqam bilan ${duplicates.map(item => `${item.fullName} (${new Date(item.createdAt).toLocaleDateString("uz-UZ")})`).join(", ")} oldin ro‘yxatga olingan. Takroriy emasligini tekshiring.` : undefined}>
-                  <input type="tel" inputMode="tel" autoComplete="tel" value={form.phone1} onChange={event => updatePhone("phone1", event.target.value)} placeholder="+998 00 000 00 00" className={todo("phone1")} />
+                <Field
+                  label="Telefon raqamlar"
+                  className="sm:col-span-2"
+                  warning={duplicates.length ? `Bu raqam bilan ${duplicates.map(item => `${item.fullName} (${new Date(item.createdAt).toLocaleDateString("uz-UZ")})`).join(", ")} oldin ro‘yxatga olingan. Takroriy emasligini tekshiring.` : undefined}
+                  group
+                >
+                  <PhoneList
+                    mainLabel="Asosiy telefon"
+                    main={form.phone1}
+                    extras={form.extra_phones}
+                    mainClass={todo("phone1")}
+                    onMain={value => updatePhone("phone1", value)}
+                    onExtras={list => updateField("extra_phones", list)}
+                  />
                 </Field>
-                <Field label="Telefon 2" tag={tag("phone2")} error={getPhoneError(form.phone2)}>
-                  <input type="tel" inputMode="tel" autoComplete="tel" value={form.phone2} onChange={event => updatePhone("phone2", event.target.value)} placeholder="+998 00 000 00 00" className={todo("phone2")} />
-                </Field>
-                <Field label="Tug‘ilgan sana" tag={tag("birth_date")}>
+                <Field label="Tug‘ilgan sana">
                   <input type="date" autoComplete="bday" value={form.birth_date} onChange={event => updateField("birth_date", event.target.value)} className={todo("birth_date")} />
                 </Field>
-                <Field label="Sinf" tag={tag("grade")}>
-                  <select value={form.grade} onChange={event => updateField("grade", event.target.value)} className={todo("grade")}>
+                <Field label="Sinf">
+                  <select value={form.grade} onChange={event => changeGrade(event.target.value)} className={todo("grade")}>
                     <option value="">Sinfni tanlang</option>
                     {GRADE_OPTIONS.map(grade => <option value={grade} key={grade}>{grade}</option>)}
                   </select>
@@ -379,7 +197,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
 
             <SectionCard number="2" title="Manzil" note="Tumanni tanlang, mahalla va ko‘chani yozib qidiring">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Tuman / shahar" tag={tag("district")}>
+                <Field label="Tuman / shahar">
                   <select
                     value={form.district}
                     onChange={event => { updateField("district", event.target.value); updateField("mahalla", ""); updateField("street", ""); }}
@@ -389,7 +207,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
                     {KHOREZM_DISTRICTS.map(district => <option value={district} key={district}>{district}</option>)}
                   </select>
                 </Field>
-                <Field label="Mahalla / qishloq" tag={tag("mahalla")}>
+                <Field label="Mahalla / qishloq">
                   <ComboField
                     value={form.mahalla}
                     options={mahallaOptions}
@@ -400,7 +218,7 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
                     onChange={(value, fromList) => { updateField("mahalla", value); if (fromList) updateField("street", ""); }}
                   />
                 </Field>
-                <Field label="Ko‘cha" tag={tag("street")}>
+                <Field label="Ko‘cha">
                   <ComboField
                     value={form.street}
                     options={streetOptions}
@@ -411,53 +229,66 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
                     onChange={value => updateField("street", value)}
                   />
                 </Field>
-                <Field label="Uy raqami" tag={tag("house_no")}>
+                <Field label="Uy raqami">
                   <input value={form.house_no} onChange={event => updateField("house_no", event.target.value)} placeholder="Uy / xonadon" className={todo("house_no")} />
                 </Field>
               </div>
             </SectionCard>
 
-            <SectionCard number="3" title="O‘qish va fanlar" note="O‘qish joyi, ta’lim tili va kirish testi uchun fanlar">
+            <SectionCard number="3" title="O‘qish va kurslar" note="O‘qish joyi, ta’lim tili va tanlangan kurslar">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Maktab yoki o‘qish joyi" tag={tag("school")}>
-                  <input value={form.school} onChange={event => updateField("school", event.target.value)} placeholder="Masalan, 12-maktab" autoComplete="organization" className={todo("school")} />
-                </Field>
-                <Field label="Ta’lim tili" group tag={tag("medium")}>
+                {isStudent ? (
+                  <>
+                    <Field label="Universitet">
+                      <ComboField
+                        value={form.school}
+                        options={UNIVERSITIES}
+                        placeholder="Universitetni tanlang yoki yozing"
+                        className={todo("school")}
+                        hint={manualHint(form.school, UNIVERSITIES)}
+                        onChange={value => updateField("school", value)}
+                      />
+                    </Field>
+                    <Field label="Fakultet">
+                      <ComboField
+                        value={form.faculty}
+                        options={FACULTIES}
+                        disabled={!form.school.trim()}
+                        placeholder={form.school.trim() ? "Fakultetni tanlang yoki yozing" : "Avval universitetni tanlang"}
+                        className={todo("faculty")}
+                        hint={manualHint(form.faculty, FACULTIES)}
+                        onChange={value => updateField("faculty", value)}
+                      />
+                    </Field>
+                  </>
+                ) : (
+                  <Field label="Maktab yoki o‘qish joyi">
+                    <input value={form.school} onChange={event => updateField("school", event.target.value)} placeholder="Masalan, 12-maktab" autoComplete="organization" className={todo("school")} />
+                  </Field>
+                )}
+                <Field label="Ta’lim tili" group>
                   <div className="flex flex-wrap gap-2">
                     {["O'zbek", "Rus"].map(language => (
                       <button type="button" key={language} aria-pressed={form.medium === language} onClick={() => updateField("medium", language)} className={chip(form.medium === language)}>{language}</button>
                     ))}
                   </div>
                 </Field>
-                <Field label="Qiziqtirgan fanlar" group className="sm:col-span-2" tag={tag("subjects")}>
-                  <div className="flex flex-wrap gap-2">
-                    {SUBJECTS.map(subject => {
-                      const active = form.subjects.includes(subject);
-                      return (
-                        <button type="button" key={subject} aria-pressed={active} onClick={() => toggleSubject(subject)} className={chip(active)}>
-                          {active && <Check size={14} />}{subject}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Field>
-                {hasCefrSubject(form.subjects) && (
-                  <Field label="CEFR darajasi (ixtiyoriy)" group className="sm:col-span-2">
-                    <div className="flex flex-wrap gap-2">
-                      {CEFR_LEVELS.map(level => (
-                        <button type="button" key={level} aria-pressed={cefr === level} onClick={() => setCefr(current => (current === level ? "" : level))} className={chip(cefr === level)}>{level}</button>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-xs text-gray-500">O‘quvchi o‘zini shu darajada desa belgilang: imtihon listening va reading testlari bilan o‘tadi. Belgilanmasa oddiy daraja testi beriladi.</p>
-                  </Field>
-                )}
+
+                <div className="sm:col-span-2">
+                  <p className="mb-2 flex flex-wrap items-center gap-x-2 text-[13px] font-semibold text-gray-700">
+                    Kurslar
+                    <span role="status" className="inline-flex items-center gap-1 text-xs font-medium text-blue-700"><Info size={13} /> Bir nechta kurs tanlash mumkin</span>
+                  </p>
+                  <CoursePicker courses={form.courses} onToggle={toggleCourse} />
+                </div>
+
                 <Field label="Qulay dars vaqti (ixtiyoriy)" group className="sm:col-span-2">
                   <div className="flex flex-wrap gap-2">
                     {TIME_SLOTS.map(slot => {
                       const active = slots.includes(slot);
                       return (
-                        <button type="button" key={slot} aria-pressed={active} onClick={() => setSlots(current => (active ? current.filter(item => item !== slot) : [...current, slot]))} className={chip(active)}>
-                          {active && <Check size={14} />}{slot}
+                        <button type="button" key={slot} aria-pressed={active} onClick={() => setSlots(current => (active ? current.filter(item => item !== slot) : [...current, slot]))} className={cchip(active)}>
+                          {active && <Check size={13} />}{slot}
                         </button>
                       );
                     })}
@@ -466,35 +297,46 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
               </div>
             </SectionCard>
 
-            <SectionCard number="4" title="Ota-ona va qo‘shimcha" note="Bog‘lanish uchun ota-ona ma’lumotlari">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Otaning ismi" tag={tag("father_name")}>
+            <SectionCard number="4" title="Ota-ona va qo‘shimcha ma’lumotlar" note="Bog‘lanish uchun ota-ona ma’lumotlari va manba">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Otaning ismi">
                   <input value={form.father_name} onChange={event => updateField("father_name", event.target.value)} placeholder="Ism, familiya" autoComplete="off" className={todo("father_name")} />
                 </Field>
-                <Field label="Otaning kasbi" tag={tag("father_job")}>
-                  <input value={form.father_job} onChange={event => updateField("father_job", event.target.value)} placeholder="Kasbi" className={todo("father_job")} />
+                <Field label="Otaning ish joyi">
+                  <input value={form.father_job} onChange={event => updateField("father_job", event.target.value)} placeholder="Ish joyi" className={todo("father_job")} />
                 </Field>
-                <Field label="Ota telefoni" tag={tag("father_phone")} error={getPhoneError(form.father_phone)}>
-                  <input type="tel" inputMode="tel" value={form.father_phone} onChange={event => updatePhone("father_phone", event.target.value)} placeholder="+998 00 000 00 00" className={todo("father_phone")} />
+                <Field label="Ota telefonlari" group className="sm:col-span-2">
+                  <PhoneList
+                    mainLabel="Ota telefoni"
+                    main={form.father_phone}
+                    extras={form.father_extra_phones}
+                    mainClass={todo("father_phone")}
+                    onMain={value => updatePhone("father_phone", value)}
+                    onExtras={list => updateField("father_extra_phones", list)}
+                  />
                 </Field>
-                <Field label="Onaning ismi" tag={tag("mother_name")}>
+                <Field label="Onaning ismi">
                   <input value={form.mother_name} onChange={event => updateField("mother_name", event.target.value)} placeholder="Ism, familiya" autoComplete="off" className={todo("mother_name")} />
                 </Field>
-                <Field label="Onaning kasbi" tag={tag("mother_job")}>
-                  <input value={form.mother_job} onChange={event => updateField("mother_job", event.target.value)} placeholder="Kasbi" className={todo("mother_job")} />
+                <Field label="Onaning ish joyi">
+                  <input value={form.mother_job} onChange={event => updateField("mother_job", event.target.value)} placeholder="Ish joyi" className={todo("mother_job")} />
                 </Field>
-                <Field label="Ona telefoni" tag={tag("mother_phone")} error={getPhoneError(form.mother_phone)}>
-                  <input type="tel" inputMode="tel" value={form.mother_phone} onChange={event => updatePhone("mother_phone", event.target.value)} placeholder="+998 00 000 00 00" className={todo("mother_phone")} />
+                <Field label="Ona telefonlari" group className="sm:col-span-2">
+                  <PhoneList
+                    mainLabel="Ona telefoni"
+                    main={form.mother_phone}
+                    extras={form.mother_extra_phones}
+                    mainClass={todo("mother_phone")}
+                    onMain={value => updatePhone("mother_phone", value)}
+                    onExtras={list => updateField("mother_extra_phones", list)}
+                  />
                 </Field>
-                <Field label="Biz haqimizda qayerdan eshitdi" group className="sm:col-span-3" tag={tag("source")}>
+                <Field label="Biz haqimizda qayerdan eshitdi" group className="sm:col-span-2">
                   <div className="flex flex-wrap gap-2">
                     {SOURCES.map(source => (
                       <button type="button" key={source} aria-pressed={form.source === source} onClick={() => updateField("source", source)} className={chip(form.source === source)}>{source}</button>
                     ))}
                   </div>
-                </Field>
-                <Field label="O‘qishdan maqsad" className="sm:col-span-3" tag={tag("goal")}>
-                  <textarea rows={3} value={form.goal} onChange={event => updateField("goal", event.target.value)} placeholder="O‘quvchi qanday natijaga erishmoqchi?" className={`${todo("goal")} h-auto min-h-[84px] py-2.5`} />
                 </Field>
               </div>
             </SectionCard>
@@ -503,31 +345,31 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
           <aside className="space-y-4 lg:sticky lg:top-4">
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-gray-900">Tekshiruv</h3>
-                <span className="text-xs font-semibold text-gray-500">{filledCount} / {totalRequired}</span>
+                <h3 className="text-sm font-bold text-gray-900">Anketa to‘liqligi</h3>
+                <span className={`text-xs font-bold ${levelStyle.text}`}>{LEVEL_LABEL[completeness.level]} · {completeness.filled} / {completeness.total}</span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin={0} aria-valuemax={totalRequired} aria-valuenow={filledCount} aria-label="To‘ldirilgan maydonlar">
-                <div className="h-full rounded-full bg-green-600 transition-all" style={{ width: `${Math.round((filledCount / totalRequired) * 100)}%` }} />
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin={0} aria-valuemax={completeness.total} aria-valuenow={completeness.filled} aria-label="To‘ldirilgan maydonlar">
+                <div className={`h-full rounded-full transition-all ${levelStyle.bar}`} style={{ width: `${Math.round((completeness.filled / completeness.total) * 100)}%` }} />
               </div>
-              {missingFields.length > 0 ? (
+              {completeness.missing.length > 0 ? (
                 <div className="mt-4" aria-live="polite">
-                  <p className="flex items-center gap-1.5 text-xs font-bold text-amber-700"><CircleAlert size={14} /> To‘ldirish kerak</p>
+                  <p className={`flex items-center gap-1.5 text-xs font-bold ${levelStyle.text}`}><CircleAlert size={14} /> Yetishmaydi</p>
                   <ul className="mt-2 flex flex-wrap gap-1.5">
-                    {missingFields.map(label => <li key={label} className="rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{label}</li>)}
+                    {completeness.missing.map(label => <li key={label} className={`rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${levelStyle.chip}`}>{label}</li>)}
                   </ul>
+                  <p className="mt-3 text-xs leading-5 text-gray-500">Chala anketa ham saqlanadi. Faqat to‘liq anketa KPI uchun hisoblanadi.</p>
                 </div>
               ) : (
-                <p className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-green-700"><CircleCheck size={16} /> Hamma maydon to‘ldirilgan</p>
+                <p className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-green-700"><CircleCheck size={16} /> Anketa to‘liq to‘ldirilgan</p>
               )}
-              <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl bg-gray-50 p-3">
-                <input type="checkbox" checked={form.consent} onChange={event => updateField("consent", event.target.checked)} className="mt-0.5 h-4 w-4 accent-green-600" />
-                <span className="text-sm leading-5"><b className="font-semibold text-gray-900">Saqlashga rozilik olindi</b><small className="block text-xs text-gray-500">O‘quvchi yoki ota-onasi anketa ma’lumotlarini saqlashga rozilik berdi.</small></span>
-              </label>
+              {formatErrors.length > 0 && (
+                <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Tuzating: {formatErrors.join(", ")}.</p>
+              )}
               {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
-              <button type="button" onClick={() => void saveStudent()} disabled={saving || missingFields.length > 0} className={`${primaryButton} mt-4 w-full`}>
-                {saving ? <><Loader2 size={16} className="animate-spin" /> Saqlanmoqda…</> : <>Tasdiqlash va saqlash <ArrowRight size={16} /></>}
+              <button type="button" onClick={() => void saveStudent()} disabled={saving || !canSave} className={`${primaryButton} mt-4 w-full`}>
+                {saving ? <><Loader2 size={16} className="animate-spin" /> Saqlanmoqda…</> : <>Saqlash <ArrowRight size={16} /></>}
               </button>
-              <button type="button" onClick={() => setStage("record")} disabled={saving} className={`${secondaryButton} mt-2 w-full`}><ArrowLeft size={16} /> Suhbatga qaytish</button>
+              {!hasValue(form.full_name) && <p className="mt-2 text-center text-xs text-gray-500">Saqlash uchun kamida ism-familiya kerak.</p>}
             </section>
           </aside>
         </div>
@@ -538,7 +380,9 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-green-50 text-green-600"><Check size={32} /></span>
           <p className="mt-5 text-xs font-bold uppercase tracking-wide text-green-700">Imtihon navbatiga qo‘shildi</p>
           <h3 className="mt-1 text-2xl font-extrabold text-gray-900">{form.full_name} ro‘yxatga olindi</h3>
-          <p className="mt-2 text-sm leading-6 text-gray-600">O‘quvchi imtihon navbatida. Examiner «Imtihon» sahifasida testni ochib beradi, o‘quvchi planshetda javob beradi.</p>
+          <div className="mt-3 flex justify-center"><CompletenessBadge value={saved ?? undefined} /></div>
+          {saved && saved.missing.length > 0 && <p className="mt-2 text-xs text-gray-500">Yetishmaydi: {saved.missing.join(", ")}.</p>}
+          <p className="mt-3 text-sm leading-6 text-gray-600">O‘quvchi imtihon navbatida. Examiner «Imtihon» sahifasida testni ochib beradi, o‘quvchi planshetda javob beradi.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {onExit && <button type="button" onClick={onExit} className={secondaryButton}><ArrowLeft size={16} /> O‘quvchilar ro‘yxati</button>}
             <button type="button" onClick={startOver} className={primaryButton}>Yangi o‘quvchini ro‘yxatga olish <ArrowRight size={16} /></button>
@@ -549,26 +393,131 @@ export default function AdmissionsPage({ onExit }: { onExit?: () => void } = {})
   );
 }
 
-const REQUIRED_TEXT_FIELDS: [keyof StudentForm, string][] = [
-  ["full_name", "ism-familiya"], ["phone1", "asosiy telefon"], ["phone2", "ikkinchi telefon"], ["birth_date", "tug‘ilgan sana"],
-  ["district", "tuman"], ["mahalla", "mahalla"], ["street", "ko‘cha"], ["house_no", "uy raqami"],
-  ["school", "o‘qish joyi"], ["grade", "sinf"], ["father_name", "otaning ismi"], ["father_job", "otaning kasbi"],
-  ["father_phone", "ota telefoni"], ["mother_name", "onaning ismi"], ["mother_job", "onaning kasbi"], ["mother_phone", "ona telefoni"],
-  ["medium", "ta’lim tili"], ["goal", "o‘qish maqsadi"], ["source", "manba"],
-];
+/** Asosiy raqam va "+" bilan istalgancha qo'shimcha raqam. */
+function PhoneList({ mainLabel, main, extras, mainClass, onMain, onExtras }: {
+  mainLabel: string; main: string; extras: string[]; mainClass: string;
+  onMain: (value: string) => void; onExtras: (list: string[]) => void;
+}) {
+  const input = (value: string, label: string, className: string, onChange: (value: string) => void) => (
+    <input type="tel" inputMode="tel" autoComplete="tel" aria-label={label} value={value} onChange={event => onChange(formatUzPhone(event.target.value))} placeholder="+998 00 000 00 00" className={className} />
+  );
+  return (
+    <div className="space-y-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {input(main, mainLabel, mainClass, onMain)}
+          {getPhoneError(main) && <small role="alert" className="mt-1 block text-xs font-medium text-red-600">{getPhoneError(main)}</small>}
+        </div>
+        <button type="button" onClick={() => onExtras([...extras, ""])} aria-label={`${mainLabel}: yana raqam qo‘shish`} title="Yana raqam qo‘shish" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-gray-200 bg-white text-gray-700 transition hover:border-green-500 hover:text-green-700">
+          <Plus size={18} />
+        </button>
+      </div>
+      {extras.map((phone, index) => (
+        <div className="flex items-start gap-2" key={index}>
+          <div className="min-w-0 flex-1">
+            {input(phone, `${mainLabel}: qo‘shimcha raqam ${index + 1}`, inputClass, value => onExtras(extras.map((item, at) => (at === index ? value : item))))}
+            {getPhoneError(phone) && <small role="alert" className="mt-1 block text-xs font-medium text-red-600">{getPhoneError(phone)}</small>}
+          </div>
+          <button type="button" onClick={() => onExtras(extras.filter((_, at) => at !== index))} aria-label={`Qo‘shimcha raqam ${index + 1} ni o‘chirish`} title="O‘chirish" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-gray-200 bg-white text-gray-500 transition hover:border-red-300 hover:text-red-600">
+            <X size={16} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
 
-function getMissingFields(form: StudentForm) {
-  const missing = REQUIRED_TEXT_FIELDS.filter(([key]) => !String(form[key] ?? "").trim()).map(([, label]) => label);
-  if (!form.subjects.length) missing.push("kamida bitta fan");
-  if (form.grade.trim() && !GRADE_OPTIONS.includes(form.grade)) missing.push("sinfni ro‘yxatdan tanlang");
-  if (form.district.trim() && !KHOREZM_DISTRICTS.includes(form.district)) missing.push("tuman yoki shaharni ro‘yxatdan tanlang");
-  for (const [key, label] of [
-    ["phone1", "asosiy telefon"], ["phone2", "ikkinchi telefon"], ["father_phone", "ota telefoni"], ["mother_phone", "ona telefoni"],
-  ] as const) {
-    if (form[key].trim() && !isValidUzPhone(form[key])) missing.push(`${label} formati`);
+/** Plakatdagi kurslar: yo'nalish tanlansa, uning kurslari pastda ochiladi. */
+function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (course: string) => void }) {
+  const [open, setOpen] = useState<string[]>([]);
+  const group = (id: string) => COURSE_GROUPS.find(item => item.id === id)!;
+  const president = group("president").items[0];
+  const school = SCHOOL_SUBJECTS.flatMap(subject => SCHOOL_COURSE_TYPES.map(type => schoolCourseName(subject.label, type.label)));
+  const directions: Array<{ id: string; label: string; names: string[] }> = [
+    { id: "english", label: "Ingliz tili", names: group("english").items.map(item => item.name) },
+    { id: "sat", label: "SAT", names: group("sat").items.map(item => item.name) },
+    { id: "languages", label: "Boshqa tillar", names: group("languages").items.map(item => item.name) },
+    { id: "school", label: "Maktab fanlari", names: school },
+    { id: "kids", label: "Kids guruhlari", names: group("kids").items.map(item => item.name) },
+  ];
+  const toggleOpen = (id: string) => setOpen(current => (current.includes(id) ? current.filter(item => item !== id) : [...current, id]));
+  /** Yopiq yo'nalishlardagi tanlangan kurslar alohida ko'rsatiladi. */
+  const hidden = courses.filter(name => directions.some(direction => !open.includes(direction.id) && direction.names.includes(name)));
+
+  const courseChip = (name: string, label: string, duration: string) => {
+    const active = courses.includes(name);
+    return (
+      <button type="button" key={name} aria-pressed={active} onClick={() => onToggle(name)} className={cchip(active)}>
+        {active && <Check size={13} />}{label}{duration && <small className="text-[11px] font-medium opacity-60">{duration}</small>}
+      </button>
+    );
+  };
+  const panel = (id: string, children: ReactNode) => open.includes(id) && (
+    <div key={id} className="rounded-xl border border-gray-200 bg-gray-50/60 p-2.5">{children}</div>
+  );
+  const items = (id: string, strip?: RegExp) => group(id).items.map(item => courseChip(item.name, strip ? item.name.replace(strip, "") : item.name, item.duration));
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kurs yo‘nalishlari">
+        {directions.map(direction => {
+          const picked = direction.names.filter(name => courses.includes(name)).length;
+          const isOpen = open.includes(direction.id);
+          return (
+            <button type="button" key={direction.id} aria-expanded={isOpen} onClick={() => toggleOpen(direction.id)} className={`inline-flex min-h-8 items-center gap-1.5 rounded-[9px] border px-2.5 text-[13px] font-bold transition ${isOpen ? "border-gray-900 bg-gray-100 text-gray-900" : "border-gray-300 bg-white text-gray-800 hover:border-gray-900"}`}>
+              {direction.label}
+              {picked > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-green-600 px-1 text-[11px] font-bold text-white">{picked}</span>}
+              <ChevronDown size={13} className={`transition ${isOpen ? "rotate-180" : ""}`} />
+            </button>
+          );
+        })}
+        {courseChip(president.name, "Prezident maktabi (PM)", president.duration)}
+      </div>
+
+      {panel("english", <div className="flex flex-wrap gap-1.5">{items("english")}</div>)}
+      {panel("sat", <div className="flex flex-wrap gap-1.5">{items("sat")}</div>)}
+      {panel("languages", <div className="flex flex-wrap gap-1.5">{items("languages")}</div>)}
+      {panel("school", (
+        <div className="space-y-1.5">
+          {SCHOOL_COURSE_TYPES.map(type => (
+            <div key={type.label} className="flex flex-wrap items-center gap-1.5">
+              <span className="w-44 shrink-0 text-[13px] font-semibold text-gray-800">{type.label} <span className="font-medium text-gray-500">· {type.duration}</span></span>
+              {SCHOOL_SUBJECTS.map(subject => courseChip(schoolCourseName(subject.label, type.label), subject.label, ""))}
+            </div>
+          ))}
+        </div>
+      ))}
+      {panel("kids", <div className="flex flex-wrap gap-1.5">{items("kids", /^Kids: /)}</div>)}
+
+      {hidden.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1" aria-label="Tanlangan kurslar">
+          <span className="mr-1 text-xs font-semibold text-gray-500">Tanlangan:</span>
+          {hidden.map(name => (
+            <span key={name} className="inline-flex items-center gap-0.5 rounded-md bg-green-50 py-0.5 pl-2 pr-0.5 text-xs font-semibold text-green-800">
+              {name}
+              <button type="button" onClick={() => onToggle(name)} aria-label={`${name} ni olib tashlash`} className="grid h-4 w-4 place-items-center rounded text-green-700 hover:bg-green-100"><X size={11} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Format xatolari: to'ldirilgan, lekin noto'g'ri qiymatlar (bo'sh maydon xato emas). */
+function getFormatErrors(form: StudentForm) {
+  const errors: string[] = [];
+  if (form.grade.trim() && !GRADE_OPTIONS.includes(form.grade)) errors.push("sinfni ro‘yxatdan tanlang");
+  if (form.district.trim() && !KHOREZM_DISTRICTS.includes(form.district)) errors.push("tuman yoki shaharni ro‘yxatdan tanlang");
+  const phones: Array<[string, string[]]> = [
+    ["o‘quvchi telefoni", [form.phone1, ...form.extra_phones]],
+    ["ota telefoni", [form.father_phone, ...form.father_extra_phones]],
+    ["ona telefoni", [form.mother_phone, ...form.mother_extra_phones]],
+  ];
+  for (const [label, list] of phones) {
+    if (list.some(phone => phone.trim() && !isValidUzPhone(phone))) errors.push(`${label} formati`);
   }
-  if (!form.consent) missing.push("saqlashga rozilik");
-  return missing;
+  return errors;
 }
 
 function getUzbekNationalDigits(value: string) {
@@ -594,12 +543,6 @@ function getPhoneError(value: string) {
   return value.trim() && !isValidUzPhone(value) ? "Raqam +998 dan keyin 9 ta raqamdan iborat bo‘lishi kerak." : "";
 }
 
-function normalizeBirthDate(value: string) {
-  const dateParts = value.match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/);
-  if (dateParts) return `${dateParts[3]}-${dateParts[2]}-${dateParts[1]}`;
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
-}
-
 function SectionCard({ number, title, note, children }: { number: string; title: string; note: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-5">
@@ -615,14 +558,9 @@ function SectionCard({ number, title, note, children }: { number: string; title:
   );
 }
 
-type FieldTag = { text: string; warn?: boolean };
-
-function Field({ label, children, className = "", error, warning, tag, group }: { label: string; children: ReactNode; className?: string; error?: string; warning?: string; tag?: FieldTag; group?: boolean }) {
+function Field({ label, children, className = "", error, warning, group }: { label: string; children: ReactNode; className?: string; error?: string; warning?: string; group?: boolean }) {
   const head = (
-    <span className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-gray-700">
-      {label}
-      {tag && <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${tag.warn ? "bg-amber-100 text-amber-800" : "bg-green-50 text-green-700"}`}>{tag.text}</span>}
-    </span>
+    <span className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-gray-700">{label}</span>
   );
   const note = (
     <>

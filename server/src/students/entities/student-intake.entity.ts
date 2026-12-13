@@ -99,6 +99,18 @@ export class StudentIntake {
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   subjects: string[];
 
+  /** Tanlangan kurslar (plakatdagi ro'yxatdan); `subjects` shulardan hisoblanadi. */
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  courses: string[];
+
+  /** Talaba bo'lsa: fakultet (o'qish joyi — `school` da universitet). */
+  @Column({ type: 'text', default: '' })
+  faculty: string;
+
+  /** Qo'shimcha telefonlar: o'quvchi, ota, ona. Asosiy raqamlar `phone1`, `father_phone`, `mother_phone`. */
+  @Column({ name: 'extra_phones', type: 'jsonb', default: () => "'{}'::jsonb" })
+  extraPhones: { student?: string[]; father?: string[]; mother?: string[] };
+
   @Column({ type: 'text', default: '' })
   medium: string;
 
