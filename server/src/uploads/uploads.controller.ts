@@ -13,7 +13,7 @@ export class UploadsController {
   constructor(private readonly uploads: UploadsService) {}
 
   @Post('image')
-  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch')
+  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch', 'accountant')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: IMAGE_MAX_BYTES, files: 1 } }))
   image(@UploadedFile() file?: Express.Multer.File) {
@@ -21,7 +21,7 @@ export class UploadsController {
   }
 
   @Post('document')
-  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch')
+  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch', 'accountant')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1 } }))
   document(@UploadedFile() file?: Express.Multer.File) {

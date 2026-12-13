@@ -319,6 +319,10 @@ export interface PaperQuestion {
   correctIndex: number | null;
   answer: string | null;
   points: number;
+  /** PDF dan AI yuklagan savol: tuzuvchi tasdiqlamaguncha nashr qilib bo'lmaydi. */
+  needsReview?: boolean;
+  confidence?: number | null;
+  sourcePage?: number | null;
 }
 export interface PaperSection {
   id?: number;
@@ -338,9 +342,14 @@ export interface PaperInput {
   durationMin: number | null;
   sections: PaperSection[];
 }
+export type PaperImportStatus = "processing" | "done" | "failed";
 export interface Paper extends PaperInput {
   id: number;
   status: PaperStatus;
+  importStatus?: PaperImportStatus | null;
+  importProgress?: string | null;
+  importError?: string | null;
+  sourceName?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -352,6 +361,10 @@ export interface PaperSummary {
   description: string;
   durationMin: number | null;
   status: PaperStatus;
+  importStatus?: PaperImportStatus | null;
+  importProgress?: string | null;
+  importError?: string | null;
+  reviewCount?: number;
   updatedAt: string;
   authorName: string | null;
   sections: number;
@@ -374,6 +387,15 @@ export async function importPapers(file: File): Promise<{ created: number; faile
   const body = new FormData();
   body.append("file", file);
   return adminApi("/exam-papers/import", { method: "POST", body });
+}
+
+export async function importPaperPdf(file: File, meta: { title: string; subject: string; kind: PaperKind }): Promise<{ id: number; pages: number }> {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("title", meta.title);
+  body.append("subject", meta.subject);
+  body.append("kind", meta.kind);
+  return adminApi("/exam-papers/import-pdf", { method: "POST", body });
 }
 
 // ---- O'quvchi do'koni (sovg'alar) ----

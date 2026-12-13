@@ -196,3 +196,7 @@
 .mg-app.mg-t-glass .kpi-card.main { background: #0f1b33; border-color: #0f1b33; color: #fff; }
 .mg-app.mg-t-glass .profile-avatar { background: #0f1b33; color: #4fd1a1; }
 .mg-app.mg-t-glass .event-role.is-mine { border-color: #1f9d6a; background: #e6f6ee; }
+
+/* O'ngdan chiqadigan panel (Drawer) */
+@keyframes mg-slide-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { .mg-drawer { animation: mg-slide-in .22s ease-out; } }

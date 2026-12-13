@@ -122,6 +122,57 @@ export function Dialog({
   );
 }
 
+/**
+ * O'ngdan chiqadigan tafsilot paneli (ro'yxat kontekstini yo'qotmaydi). Esc, tashqariga bosish va ✕ bilan yopiladi,
+ * fokus panel ichida boshlanadi va yopilgach qaytadi. Telefonda to'liq kenglikda ochiladi.
+ */
+export function Drawer({ title, subtitle, actions, footer, onClose, children }: {
+  title: string;
+  subtitle?: ReactNode;
+  actions?: ReactNode;
+  footer?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onCloseRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
+  }, []);
+
+  return (
+    <div className="mg-overlay fixed inset-0 z-[60] flex justify-end bg-black/40" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <aside role="dialog" aria-modal="true" aria-labelledby={titleId} className="mg-modal mg-drawer flex h-full w-full max-w-[520px] flex-col bg-white shadow-2xl sm:rounded-l-3xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-6 py-4">
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Yopish" className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"><X size={18} /></button>
+          <div className="flex items-center gap-1">{actions}</div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="px-6 pb-2 pt-5">
+            <h2 id={titleId} className="text-2xl font-bold leading-8 text-gray-900">{title}</h2>
+            {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+          </div>
+          {children}
+        </div>
+        {footer && <div className="shrink-0 border-t border-gray-100 px-6 py-4">{footer}</div>}
+      </aside>
+    </div>
+  );
+}
+
 export function EmptyState({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
     <div className="p-10 text-center">

@@ -1,28 +1,39 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Post,
   Put,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CreateLessonPlanDto, CreateSchoolGroupDto, CreateSchoolStudentDto, CreateTeacherDto } from './dto/school.dto.js';
 import { TeacherAuthGuard } from './teacher-auth.guard.js';
 import { SchoolService } from './school.service.js';
+import { HomeworkAiService } from './homework-ai.service.js';
+import { PDF_MAX_BYTES } from '../common/pdf-text.js';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 
 type AuthRequest = Request & { user: { sub: number; role: string } };
 
 @ApiTags('Roziy school')
 @Controller('school')
 export class SchoolController {
-  constructor(private readonly schoolService: SchoolService) {}
+  constructor(
+    private readonly schoolService: SchoolService,
+    private readonly homeworkAi: HomeworkAiService,
+  ) {}
 
   @Get('admin/bootstrap')
   @UseGuards(JwtAuthGuard)
@@ -89,6 +100,17 @@ export class SchoolController {
     @Query('to') toDate: string,
   ) {
     return this.schoolService.lessonJournalRange(request.user.sub, groupId, fromDate, toDate);
+  }
+
+  /** Uyga vazifa PDF idan vazifa matnini tayyorlaydi (AI). Hech narsa saqlamaydi: o'qituvchi tahrirlab jurnalni saqlaydi. */
+  @Post('teacher/homework/analyze')
+  @UseGuards(TeacherAuthGuard, RateLimitGuard)
+  @RateLimit(10, 600)
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PDF_MAX_BYTES, files: 1 } }))
+  analyzeHomework(@UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: { topic?: string }) {
+    if (!file?.buffer?.length) throw new BadRequestException('PDF fayl yuborilmadi.');
+    return this.homeworkAi.analyze(file.buffer, { topic: body?.topic });
   }
 
   @Put('teacher/groups/:groupId/journal')

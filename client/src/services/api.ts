@@ -82,6 +82,17 @@ export function submitStudentIntake(input: StudentForm & { claimed_cefr?: string
 	return adminApi<{ id: string; saved: boolean }>("/students", { method: "POST", body: JSON.stringify(input) });
 }
 
+/** AI suhbat matnidan ajratgan anketa maydonlari; `uncertain` — menejer tekshirishi kerak bo'lganlar. */
+export type IntakeExtraction = { fields: Partial<Record<keyof StudentForm, string | string[]>>; uncertain: string[] };
+
+export function extractStudentIntake(transcript: string) {
+	return adminApi<IntakeExtraction>("/students/intake/extract", { method: "POST", body: JSON.stringify({ transcript }) });
+}
+
+export function findIntakeDuplicates(phone: string) {
+	return adminApi<{ matches: Array<{ id: string; fullName: string; createdAt: string }> }>(`/students/intake/duplicates?phone=${encodeURIComponent(phone)}`);
+}
+
 export type StudentTestResultInput = {
   subject: string;
   score: number;
@@ -339,7 +350,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist";
+  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant";
   isActive: boolean;
   position: string | null;
   branchName: string | null;

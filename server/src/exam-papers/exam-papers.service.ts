@@ -6,7 +6,7 @@ export const SKILLS = ['general', 'listening', 'reading', 'writing', 'speaking']
 const Q_KINDS = ['mcq', 'short', 'open'] as const;
 const STATUSES = ['draft', 'published', 'archived'] as const;
 
-export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number };
+export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number; needsReview?: boolean; confidence?: number | null; sourcePage?: number | null };
 export type PaperSectionInput = { skill?: string; title?: string; instructions?: string; passage?: string; audioUrl?: string | null; durationMin?: number | null; questions?: PaperQuestionInput[] };
 export type PaperInput = { kind?: string; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
 
@@ -22,9 +22,16 @@ const minutes = (value: unknown) => {
   return n;
 };
 
-type NormalQuestion = { kind: (typeof Q_KINDS)[number]; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number };
+type NormalQuestion = { kind: (typeof Q_KINDS)[number]; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; needsReview: boolean; confidence: number | null; sourcePage: number | null };
 
 function normalizeQuestion(raw: PaperQuestionInput, where: string): NormalQuestion {
+  const base = normalizeCore(raw, where);
+  const confidence = typeof raw.confidence === 'number' && raw.confidence >= 0 && raw.confidence <= 1 ? raw.confidence : null;
+  const page = Number(raw.sourcePage);
+  return { ...base, needsReview: raw.needsReview === true, confidence, sourcePage: Number.isInteger(page) && page >= 1 && page <= 9999 ? page : null };
+}
+
+function normalizeCore(raw: PaperQuestionInput, where: string): Omit<NormalQuestion, 'needsReview' | 'confidence' | 'sourcePage'> {
   const kind = oneOf(Q_KINDS, raw.kind ?? 'mcq', `${where}: savol turi`);
   const prompt = text(raw.prompt, 2000);
   if (prompt.length < 2) throw new BadRequestException(`${where}: savol matni kerak.`);
@@ -57,6 +64,8 @@ export class ExamPapersService {
     if (filter.status && (STATUSES as readonly string[]).includes(filter.status)) { params.push(filter.status); where.push(`p.status = $${params.length}`); }
     return this.dataSource.query(
       `SELECT p.id, p.kind, p.title, p.subject, p.description, p.duration_min AS "durationMin", p.status,
+              p.import_status AS "importStatus", p.import_progress AS "importProgress", p.import_error AS "importError",
+              COUNT(q.id) FILTER (WHERE q.needs_review)::int AS "reviewCount",
               p.created_at AS "createdAt", p.updated_at AS "updatedAt", u.full_name AS "authorName",
               COUNT(DISTINCT s.id)::int AS sections, COUNT(q.id)::int AS questions,
               COALESCE(SUM(q.points), 0)::int AS points,
@@ -75,6 +84,7 @@ export class ExamPapersService {
   async get(id: number) {
     const [paper] = await this.dataSource.query(
       `SELECT id, kind, title, subject, description, duration_min AS "durationMin", status,
+              import_status AS "importStatus", import_progress AS "importProgress", import_error AS "importError", source_name AS "sourceName",
               created_at AS "createdAt", updated_at AS "updatedAt"
        FROM exam_papers WHERE id = $1`, [id]);
     if (!paper) throw new NotFoundException('Imtihon varag‘i topilmadi.');
@@ -83,7 +93,8 @@ export class ExamPapersService {
        FROM exam_sections WHERE paper_id = $1 ORDER BY position`, [id]);
     const questions = sections.length
       ? await this.dataSource.query(
-        `SELECT id, section_id AS "sectionId", position, kind, prompt, options, correct_index AS "correctIndex", answer, points
+        `SELECT id, section_id AS "sectionId", position, kind, prompt, options, correct_index AS "correctIndex", answer, points,
+                needs_review AS "needsReview", confidence, source_page AS "sourcePage"
          FROM exam_section_questions WHERE section_id = ANY($1) ORDER BY position`, [sections.map((s: { id: number }) => s.id)])
       : [];
     return { ...paper, sections: sections.map((s: { id: number }) => ({ ...s, questions: questions.filter((q: { sectionId: number }) => q.sectionId === s.id) })) };
@@ -96,6 +107,8 @@ export class ExamPapersService {
 
   async replace(id: number, input: PaperInput) {
     await this.mustExist(id);
+    const [state] = await this.dataSource.query(`SELECT import_status AS s FROM exam_papers WHERE id = $1`, [id]);
+    if (state?.s === 'processing') throw new BadRequestException('PDF hali qayta ishlanmoqda. Tugashini kuting.');
     await this.dataSource.transaction(async (m) => {
       const meta = this.meta(input);
       await m.query(
@@ -114,6 +127,9 @@ export class ExamPapersService {
       if (!paper.sections.length) throw new BadRequestException('Nashr qilish uchun kamida bitta bo‘lim kerak.');
       const empty = paper.sections.find((s: { questions: unknown[] }) => s.questions.length === 0);
       if (empty) throw new BadRequestException(`“${empty.title || empty.skill}” bo‘limida savol yo‘q.`);
+      if (paper.importStatus === 'processing') throw new BadRequestException('PDF hali qayta ishlanmoqda. Tugashini kuting.');
+      const unchecked = paper.sections.reduce((n: number, s: { questions: { needsReview?: boolean }[] }) => n + s.questions.filter((q) => q.needsReview).length, 0);
+      if (unchecked > 0) throw new BadRequestException(`${unchecked} ta savol tekshirilmagan (sariq belgili). Har birini ko‘rib chiqib «Tasdiqlash» ni bosing.`);
       const noAudio = paper.sections.find((s: { skill: string; audioUrl: string | null }) => s.skill === 'listening' && !s.audioUrl);
       if (noAudio) throw new BadRequestException('Listening bo‘limiga audio fayl yuklang.');
     }
@@ -152,6 +168,28 @@ export class ExamPapersService {
     return { created: created.length, failed: errors.length, errors: errors.slice(0, 20), ids: created };
   }
 
+  /** PDF import uchun bo'sh qoralama varaq (holat: processing). */
+  async createImportShell(input: PaperInput, userId: number, sourceName: string): Promise<number> {
+    const meta = this.meta(input);
+    const [row] = await this.dataSource.query(
+      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name)
+       VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7) RETURNING id`,
+      [meta.kind, meta.title, meta.subject, `PDF dan AI yordamida yuklandi: ${sourceName}`, meta.durationMin, userId, sourceName.slice(0, 255)]);
+    return row.id;
+  }
+
+  async setImportState(id: number, state: { status?: 'processing' | 'done' | 'failed'; progress?: string | null; error?: string | null }) {
+    await this.dataSource.query(
+      `UPDATE exam_papers SET import_status = COALESCE($2, import_status), import_progress = $3, import_error = $4, updated_at = now() WHERE id = $1`,
+      [id, state.status ?? null, state.progress ?? null, state.error ?? null]);
+  }
+
+  /** Server qayta ishga tushganda yarim qolgan importlarni "xato" deb belgilaydi. */
+  async failStaleImports() {
+    await this.dataSource.query(
+      `UPDATE exam_papers SET import_status = 'failed', import_progress = NULL, import_error = 'Server qayta ishga tushdi. PDF ni qayta yuklang.' WHERE import_status = 'processing'`);
+  }
+
   private async mustExist(id: number) {
     const rows = await this.dataSource.query(`SELECT 1 FROM exam_papers WHERE id = $1`, [id]);
     if (!rows.length) throw new NotFoundException('Imtihon varag‘i topilmadi.');
@@ -175,8 +213,16 @@ export class ExamPapersService {
     return row.id;
   }
 
-  private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[]) {
-    if (sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bo‘lim bo‘lmaydi.');
+  /** Mavjud bo'limlarning oxiriga yangilarini qo'shadi (PDF import uchun). */
+  async appendSections(paperId: number, sections: PaperSectionInput[]) {
+    await this.dataSource.transaction(async (m) => {
+      const [{ n }] = await m.query(`SELECT COUNT(*)::int AS n FROM exam_sections WHERE paper_id = $1`, [paperId]);
+      await this.insertSections(m, paperId, sections, n);
+    });
+  }
+
+  private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[], offset = 0) {
+    if (offset + sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bo‘lim bo‘lmaydi.');
     for (const [si, section] of sections.entries()) {
       const where = `${si + 1}-bo‘lim`;
       const skill = oneOf(SKILLS, section.skill ?? 'general', `${where}: skill`);
@@ -189,12 +235,12 @@ export class ExamPapersService {
       const [row] = await m.query(
         `INSERT INTO exam_sections (paper_id, position, skill, title, instructions, passage, audio_url, duration_min)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [paperId, si, skill, text(section.title, 160), text(section.instructions, 2000), text(section.passage, 20000), audio, minutes(section.durationMin)]);
+        [paperId, offset + si, skill, text(section.title, 160), text(section.instructions, 2000), text(section.passage, 20000), audio, minutes(section.durationMin)]);
       for (const [qi, q] of questions.entries()) {
         await m.query(
-          `INSERT INTO exam_section_questions (section_id, position, kind, prompt, options, correct_index, answer, points)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [row.id, qi, q.kind, q.prompt, q.options ? JSON.stringify(q.options) : null, q.correctIndex, q.answer, q.points]);
+          `INSERT INTO exam_section_questions (section_id, position, kind, prompt, options, correct_index, answer, points, needs_review, confidence, source_page)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          [row.id, qi, q.kind, q.prompt, q.options ? JSON.stringify(q.options) : null, q.correctIndex, q.answer, q.points, q.needsReview, q.confidence, q.sourcePage]);
       }
     }
   }

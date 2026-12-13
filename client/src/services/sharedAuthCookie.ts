@@ -5,7 +5,7 @@ function sharedDomain(): string | null {
   const configuredDomain = import.meta.env.VITE_AUTH_COOKIE_DOMAIN?.trim().replace(/^\./, '');
 
   if (configuredDomain) return configuredDomain;
-  const baseHostname = hostname.replace(/^(superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|author)\./, '');
+  const baseHostname = hostname.replace(/^(superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|accountant|author)\./, '');
   if (baseHostname === 'localhost' || baseHostname.endsWith('.localhost') || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(baseHostname)) return null;
   if (baseHostname.includes('.')) return baseHostname;
 

@@ -143,3 +143,22 @@
   .au-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .au-tabs button { flex: none; }
 }
+
+/* PDF dan AI orqali yuklangan savollar */
+.au-import { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 600; }
+.au-import.is-processing { color: #3d4a62; }
+.au-import.is-failed { color: #a8322d; }
+.au-import.is-review { color: #8a5a0c; }
+.au-import-banner { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.au-import-banner svg { flex: none; margin-top: 2px; }
+.au-import-banner.is-processing { background: #eaeff6; color: #3d4a62; }
+.au-import-banner.is-failed { background: #fbeceb; color: #a8322d; }
+.au-import-banner.is-review { background: #fbf1da; color: #7a4d08; }
+.au-q.is-review { border-color: #e9c77a; background: #fffaf0; }
+.au-review { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fbf1da; color: #7a4d08; font-size: 13px; line-height: 1.4; }
+.au-review svg { flex: none; margin-top: 1px; }
+.au-review span { flex: 1; }
+.au-review-ok { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #7a4d08; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.au-review-ok:hover { background: #623d05; }
+button.au-link { padding: 0 6px; border: 0; background: none; font-family: inherit; cursor: pointer; }
+button.au-link:hover { text-decoration: underline; }

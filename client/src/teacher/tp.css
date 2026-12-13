@@ -553,3 +553,4 @@ a.tp-btn { text-decoration: none; }
 .tp-jr-sub b { display: flex; align-items: center; gap: 5px; font-size: 12px; }
 .tp-jr-sub p { margin: 0; max-height: 96px; overflow: auto; white-space: pre-line; }
 .tp-jr-sub a { color: var(--tp-green-ink); font-weight: 600; }
+.tp-jr-material .tp-btn { margin-bottom: 8px; }

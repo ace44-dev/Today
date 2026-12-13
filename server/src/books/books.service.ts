@@ -46,6 +46,7 @@ export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   branch: ['cancelled', 'delivered'],
   tablet: [],
   yurist: [],
+  accountant: [],
 };
 
 const DEFAULT_BRANCH = 'Markaz';

@@ -40,7 +40,7 @@ const grade = (value: number | null) => (value === null ? "—" : String(value).
 const METHOD: Record<string, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
 const STATUS: Record<string, string> = { grouped: "Guruhga biriktirilgan", tested: "Test topshirgan", testing: "Imtihonda", waiting: "Imtihon kutmoqda", registered: "Ro‘yxatda" };
 const BOOK_STATUS: Record<string, string> = { new: "Yangi", accepted: "Qabul qilingan", printing: "Chop etilmoqda", ready: "Tayyor", delivering: "Yetkazilmoqda", delivered: "Yetkazildi", cancelled: "Bekor qilingan" };
-const ROLE: Record<string, string> = { superadmin: "Superadmin", manager: "Menejer", teacher: "O‘qituvchi", examiner: "Examiner", author: "Savol tuzuvchi", publisher: "Nashriyot", yurist: "Yurist", warehouse: "Ombor", branch: "Filial", tablet: "Planshet", student: "O‘quvchi" };
+const ROLE: Record<string, string> = { superadmin: "Superadmin", manager: "Menejer", teacher: "O‘qituvchi", examiner: "Examiner", author: "Savol tuzuvchi", publisher: "Nashriyot", yurist: "Yurist", accountant: "Buxgalter", warehouse: "Ombor", branch: "Filial", tablet: "Planshet", student: "O‘quvchi" };
 const C = { navy: "#0f1b33", green: "#1f9d6a", gray: "#b9c3d6", amber: "#d9a441", red: "#c8553d", blue: "#4a78c2", teal: "#2a9d8f" };
 const PALETTE = [C.navy, C.green, C.blue, C.amber, C.teal, C.red, C.gray];
 

@@ -21,6 +21,7 @@ import {
 } from "../services/academicApi";
 import { getGroups, getStudents, type Group, type Student } from "../services/api";
 import { getUserRole } from "../services/auth";
+import { downloadFinanceReport } from "../services/financeReport";
 import { useLegal } from "../legal/useLegal";
 import { createCase, hasOpenCase } from "../legal/legalStore";
 import { formatIsoDate } from "../services/dates";
@@ -36,8 +37,14 @@ type Tab = "payments" | "debts" | "expenses" | "summary";
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
 
 export default function FinancePage() {
-  const isAdmin = getUserRole() === "superadmin";
-  const [tab, setTab] = useState<Tab>("payments");
+  const role = getUserRole();
+  const isAdmin = role === "superadmin"; // yozuvlarni o‘chirish faqat superadminda
+  const canSeeAll = isAdmin || role === "accountant"; // xarajatlar va xulosa
+  const [tab, setTab] = useState<Tab>(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted === "debts" || wanted === "payments") return wanted;
+    return (wanted === "expenses" || wanted === "summary") && canSeeAll ? wanted : "payments";
+  });
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
@@ -52,7 +59,8 @@ export default function FinancePage() {
   const [reminderReport, setReminderReport] = useState<ReminderReport | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [adding, setAdding] = useState<"payment" | "expense" | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [adding, setAdding] = useState<"payment" | "expense" | null>(() => (new URLSearchParams(window.location.search).get("add") === "payment" ? "payment" : null));
   useLegal(); // yuridik bo'limga yuborilgan holat o'zgarganda qayta chizish
 
   const paymentSearch = useDebounced(paymentQuery.trim());
@@ -120,12 +128,24 @@ export default function FinancePage() {
     }
   }
 
+  async function exportExcel() {
+    setActionError("");
+    setExporting(true);
+    try {
+      await downloadFinanceReport(from, to);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Hisobotni tayyorlab bo‘lmadi.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const busy = activeList ? activeList.loading && activeList.items.length === 0 : summaryLoading;
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "payments", label: "Tushumlar" },
     { value: "debts", label: "Qarzdorlar" },
-    ...(isAdmin ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
+    ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
   ];
   const visibleDebts = debtsList.items;
 
@@ -191,6 +211,7 @@ export default function FinancePage() {
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className={secondaryButton}><RefreshCw size={16} /> Yangilash</button>
+          {canSeeAll && <button type="button" onClick={() => void exportExcel()} disabled={exporting} title={`Davr: ${from} — ${to}`} className={secondaryButton}><Download size={16} /> {exporting ? "Tayyorlanmoqda…" : "Excel hisobot"}</button>}
           {tab === "debts" && <button type="button" onClick={() => void exportDebts()} disabled={debtsList.total === 0} className={secondaryButton}><Download size={16} /> CSV</button>}
           {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> To‘lov qabul qilish</button>}
           {tab === "expenses" && <button type="button" onClick={() => setAdding("expense")} className={primaryButton}><Plus size={16} /> Xarajat</button>}
@@ -315,7 +336,7 @@ export default function FinancePage() {
                       <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
                       <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Chek</a>}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
-                      <td className="px-5 py-4 text-right"><button type="button" aria-label="Xarajatni o‘chirish" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>
+                      <td className="px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni o‘chirish" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>
                     </tr>
                   ))}
                 </tbody>

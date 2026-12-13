@@ -26,6 +26,10 @@ const EXPENSE_SELECT = `
          u.full_name AS "createdByName"
   FROM expenses e LEFT JOIN users u ON u.id = e.created_by`;
 
+export type ReportPayment = { studentName: string; groupName: string | null; amount: number; method: string; paidAt: string; note: string; createdByName: string | null };
+export type ReportExpense = { category: string; amount: number; spentAt: string; note: string; createdByName: string | null };
+export type ReportDebt = { fullName: string; phone: string; parentPhone: string; groups: string; expected: number; paid: number; debt: number; monthsBehind: number; lastPaymentAt: string | null };
+
 @Injectable()
 export class FinanceService {
   constructor(
@@ -253,6 +257,34 @@ export class FinanceService {
     if (!filters.paging) return { items, totals };
     const page: Paged<(typeof items)[number]> = paginateArray(items, filters.paging);
     return { ...page, totals };
+  }
+
+  // ---- Excel hisobot uchun ma'lumot ----
+
+  /** Davr bo'yicha barcha to'lov va xarajatlar (sahifalashsiz, har biri 20 000 tagacha), joriy qarzlar va 12 oylik xulosa. */
+  async reportData(from?: string, to?: string) {
+    const range = this.range(from, to);
+    if (range.from > range.to) throw new BadRequestException('Boshlanish sanasi tugash sanasidan keyin bo‘lishi mumkin emas.');
+    const MAX_ROWS = 20_000;
+    const payments: ReportPayment[] = await this.dataSource.query(
+      `${PAYMENT_SELECT} WHERE p.paid_at >= $1::date AND p.paid_at <= $2::date ORDER BY p.paid_at, p.id LIMIT ${MAX_ROWS + 1}`,
+      [range.from, range.to],
+    );
+    const expenses: ReportExpense[] = await this.dataSource.query(
+      `${EXPENSE_SELECT} WHERE e.spent_at >= $1::date AND e.spent_at <= $2::date ORDER BY e.spent_at, e.id LIMIT ${MAX_ROWS + 1}`,
+      [range.from, range.to],
+    );
+    const debts = (await this.debts(undefined, {})) as { items: ReportDebt[]; totals: { students: number; debt: number } };
+    const summary = await this.summary(12);
+    const truncated = payments.length > MAX_ROWS || expenses.length > MAX_ROWS;
+    return {
+      range,
+      payments: payments.slice(0, MAX_ROWS),
+      expenses: expenses.slice(0, MAX_ROWS),
+      debts,
+      summary,
+      truncated,
+    };
   }
 
   // ---- Xulosa ----

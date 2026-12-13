@@ -3,7 +3,7 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 /** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
-export type StaffRole = 'superadmin' | 'manager' | 'examiner' | 'publisher' | 'yurist';
+export type StaffRole = 'superadmin' | 'manager' | 'examiner' | 'publisher' | 'yurist' | 'accountant';
 /**
  * `warehouse` — ombor mudiri, `branch` — filialdagi kitob buyurtmachisi.
  * Ular admin paneliga kirmaydi: har biri o'z modulida ishlaydi.
@@ -12,7 +12,7 @@ export type AppRole = StaffRole | 'author' | 'teacher' | 'warehouse' | 'branch' 
 
 /** Admin paneliga kira oladigan rollar (yurist o'z `yurist.` modulida ishlaydi). */
 const STAFF_ROLES: StaffRole[] = ['superadmin', 'manager', 'examiner', 'publisher'];
-const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'author', 'yurist', 'teacher', 'warehouse', 'branch', 'tablet'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'author', 'yurist', 'accountant', 'teacher', 'warehouse', 'branch', 'tablet'];
 
 export interface AdminUser {
   id: number;
@@ -223,6 +223,7 @@ export function homePathFor(role: AppRole): string {
   if (role === 'publisher') return '/admin/book-orders';
   if (role === 'author') return '/';
   if (role === 'yurist') return '/';
+  if (role === 'accountant') return '/';
   if (role === 'teacher') return '/';
   if (role === 'warehouse') return '/warehouse';
   if (role === 'branch') return '/branch';

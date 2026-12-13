@@ -8,8 +8,11 @@ import {
   Post,
   Query,
   Req,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   JwtAuthGuard,
@@ -17,7 +20,9 @@ import {
 } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { parsePage } from '../common/pagination.js';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
+import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
 
 @ApiTags('Finance')
@@ -25,10 +30,13 @@ import { FinanceService } from './finance.service.js';
 @UseGuards(JwtAuthGuard)
 @Controller('finance')
 export class FinanceController {
-  constructor(private readonly financeService: FinanceService) {}
+  constructor(
+    private readonly financeService: FinanceService,
+    private readonly report: FinanceReportService,
+  ) {}
 
   @Get('payments')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'accountant')
   listPayments(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -48,7 +56,7 @@ export class FinanceController {
   }
 
   @Post('payments')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'accountant')
   createPayment(@Body() dto: CreatePaymentDto, @Req() request: AuthenticatedRequest) {
     return this.financeService.createPayment(dto, request.user!.sub);
   }
@@ -60,7 +68,7 @@ export class FinanceController {
   }
 
   @Get('expenses')
-  @Roles('superadmin')
+  @Roles('superadmin', 'accountant')
   listExpenses(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -73,7 +81,7 @@ export class FinanceController {
   }
 
   @Post('expenses')
-  @Roles('superadmin')
+  @Roles('superadmin', 'accountant')
   createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest) {
     return this.financeService.createExpense(dto, request.user!.sub);
   }
@@ -85,7 +93,7 @@ export class FinanceController {
   }
 
   @Get('debts')
-  @Roles('superadmin', 'manager', 'yurist')
+  @Roles('superadmin', 'manager', 'yurist', 'accountant')
   debts(
     @Query('groupId') groupId?: string,
     @Query('q') q?: string,
@@ -99,8 +107,27 @@ export class FinanceController {
     });
   }
 
+  @Get('report')
+  @Roles('superadmin', 'accountant')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  async exportReport(
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const { buffer, filename } = await this.report.build(from, to, request.user!.sub);
+    response.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+    });
+    return new StreamableFile(buffer);
+  }
+
   @Get('summary')
-  @Roles('superadmin')
+  @Roles('superadmin', 'accountant')
   summary(@Query('months') months?: string) {
     const parsed = Math.floor(Number(months));
     return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12);

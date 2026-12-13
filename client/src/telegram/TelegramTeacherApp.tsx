@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Navigate } from 'react-router-dom';
-import { CalendarDays, Check, MapPin, School, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
+import { CalendarDays, Check, MapPin, School, Sparkles, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
 import { markSignedOut } from './telegramApi';
+import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import KpiPanel from '../results/KpiPanel';
@@ -68,6 +69,10 @@ export default function TelegramTeacherApp() {
   const [rows, setRows] = useState<JournalRosterEntry[]>([]);
   const [lessonExists, setLessonExists] = useState(false);
   const [homework, setHomework] = useState('');
+  const [hwMaterial, setHwMaterial] = useState<{ url: string; name: string } | null>(null);
+  const [hwBusy, setHwBusy] = useState(false);
+  const [hwNote, setHwNote] = useState('');
+  const hwFile = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -166,6 +171,7 @@ export default function TelegramTeacherApp() {
       const journal = await getTeacherJournal(group.id, date);
       setRows(journal.students);
       setHomework(journal.lesson?.homework ?? '');
+      setHwMaterial(null); setHwNote('');
       setSaved(snapshot(journal.students, journal.lesson?.homework ?? ''));
       setLessonExists(Boolean(journal.lesson));
       if (!journal.lesson) setNotice(`${formatLessonDate(date)} uchun dars rejasi yo‘q. Jurnalni saqlashdan oldin menejer dars rejasini kiritishi kerak.`);
@@ -197,12 +203,31 @@ export default function TelegramTeacherApp() {
     else setToast('Hammasi baholandi · Saqlang');
   }
 
+  /** Vazifa PDF i: dars materiali sifatida biriktiriladi, AI undan vazifa matnini tayyorlaydi (mavjud matn o'chmaydi, oxiriga qo'shiladi). */
+  async function onHomeworkPdf(file: File | undefined) {
+    if (!file) return;
+    setHwBusy(true); setHwNote('');
+    try {
+      const result = await attachHomeworkPdf(file);
+      setHwMaterial({ url: result.url, name: result.name });
+      if (result.homework) {
+        setHomework((current) => (current.trim() ? `${current.trim()}\n\n${result.homework}` : result.homework));
+        setHwNote('PDF biriktirildi, vazifa matni tayyorlandi. Tekshirib, jurnalni saqlang.');
+      } else {
+        setHwNote(`PDF biriktirildi. ${result.aiError || 'AI matn tayyorlay olmadi.'}`);
+      }
+      haptic.success();
+    } catch (cause) { setHwNote(cause instanceof Error ? cause.message : 'PDF ni yuklab bo‘lmadi.'); haptic.error(); }
+    finally { setHwBusy(false); }
+  }
+
   async function saveJournal() {
     if (!selectedGroup || rows.length === 0) return;
     setSaving(true); setError(''); setNotice('');
     try {
       await saveTeacherJournal(selectedGroup.id, {
         lesson_date: journalDate, homework,
+        ...(hwMaterial ? { materialUrl: hwMaterial.url, materialName: hwMaterial.name } : {}),
         entries: rows.map((row) => ({
           student_id: row.studentId,
           lesson_grade: row.lessonGrade,
@@ -213,6 +238,7 @@ export default function TelegramTeacherApp() {
         })),
       });
       setSaved(snapshot(rows, homework));
+      setHwMaterial(null);
       setToast('Jurnal saqlandi');
       haptic.success();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bo‘lmadi.'); haptic.error(); }
@@ -241,7 +267,7 @@ export default function TelegramTeacherApp() {
       revoked: entries.filter((entry) => entry.kind === 'revoke').reduce((sum, entry) => sum + entry.points, 0),
     };
   }, [kpiResults, events, user?.id]);
-  const dirty = view === 'journal' && saved !== '' && saved !== snapshot(rows, homework);
+  const dirty = view === 'journal' && saved !== '' && (saved !== snapshot(rows, homework) || hwMaterial !== null);
 
   const leaveJournal = useCallback(() => {
     if (dirty && !window.confirm('Saqlanmagan o‘zgarishlar bor. Chiqsangiz, ular o‘chadi.')) return;
@@ -347,7 +373,11 @@ export default function TelegramTeacherApp() {
         {toast && <div className="m-toast" role="status">{toast}</div>}
       </> : <Empty title="O‘quvchilar yo‘q" text="Guruhga o‘quvchilar biriktirilgach, jurnal shu yerda ochiladi." />}
       {hwOpen && <Sheet title="Uyga vazifa" subtitle={journalWhen} onClose={() => setHwOpen(false)} footer={<button type="button" className="m-btn" onClick={() => setHwOpen(false)}>Tayyor</button>}>
-        <textarea className="m-field" value={homework} onChange={(event) => setHomework(event.target.value)} placeholder="Vazifani yozing…" rows={6} aria-label="Uyga vazifa" autoFocus />
+        <textarea className="m-field" value={homework} onChange={(event) => setHomework(event.target.value)} placeholder="Vazifani yozing yoki PDF dan AI bilan to‘ldiring…" rows={6} aria-label="Uyga vazifa" autoFocus />
+        <input ref={hwFile} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onHomeworkPdf(file); }} />
+        <button type="button" className="m-btn is-soft is-block" style={{ marginTop: 10 }} disabled={hwBusy} onClick={() => hwFile.current?.click()}><Sparkles size={18} /> {hwBusy ? 'AI o‘qimoqda…' : 'Vazifa PDF dan AI bilan to‘ldirish'}</button>
+        {hwMaterial && <p style={{ marginTop: 8, fontSize: 13, color: 'var(--m-sub)' }}>Biriktirilgan PDF: {hwMaterial.name}</p>}
+        {hwNote && <p role="status" style={{ marginTop: 8, fontSize: 13, color: 'var(--m-sub)' }}>{hwNote}</p>}
       </Sheet>}
     </>}
 

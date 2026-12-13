@@ -47,6 +47,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   publisher: "Nashriyot (tipografiya)",
   author: "Savol tuzuvchi",
   yurist: "Yurist",
+  accountant: "Buxgalter",
   warehouse: "Ombor mudiri",
   branch: "Filial",
   tablet: "Imtihon plansheti",

@@ -3,12 +3,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
 import { ExamModule } from '../exam/exam.module.js';
 import { StudentIntake } from './entities/student-intake.entity.js';
+import { IntakeExtractService } from './intake-extract.service.js';
 import { StudentsController } from './students.controller.js';
 import { StudentsService } from './students.service.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([StudentIntake]), AuthModule, ExamModule],
   controllers: [StudentsController],
-  providers: [StudentsService],
+  providers: [StudentsService, IntakeExtractService],
 })
 export class StudentsModule {}
