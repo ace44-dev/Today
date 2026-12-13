@@ -4,7 +4,7 @@ import { CalendarDays, Check, MapPin, School, Sparkles, TrendingUp, ChevronLeft,
 import { markSignedOut } from './telegramApi';
 import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
-import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
+import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type AttendanceWindow, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import MyKpiCard from '../results/MyKpiCard';
 import { currentMonthKey, kpiLedger, monthKey } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
@@ -14,6 +14,8 @@ import { useMessages } from '../messages/useMessages';
 import { getEventsState, refreshEvents, subscribeEvents } from '../results/eventsStore';
 import TeacherEventsPage from '../teacher/TeacherEventsPage';
 import TeacherMessagesPage from '../teacher/TeacherMessagesPage';
+import AttendanceNote from '../teacher/AttendanceNote';
+import { lockOf, useNow } from '../teacher/attendanceWindow';
 import '../teacher/teacher-results.css';
 import '../messages/messages.css';
 import './telegram-teacher.css';
@@ -68,6 +70,10 @@ export default function TelegramTeacherApp() {
   const [journalReturn, setJournalReturn] = useState<JournalReturn>('today');
   const [rows, setRows] = useState<JournalRosterEntry[]>([]);
   const [lessonExists, setLessonExists] = useState(false);
+  const [attWin, setAttWin] = useState<AttendanceWindow | null>(null);
+  const nowMs = useNow();
+  /** Davomat muddati o'tgan dars yopiq (menejer oladi); menejer olgan darsda davomat belgilari o'zgarmaydi. */
+  const lock = lockOf(attWin, nowMs);
   const [homework, setHomework] = useState('');
   const [hwMaterial, setHwMaterial] = useState<{ url: string; name: string } | null>(null);
   const [hwBusy, setHwBusy] = useState(false);
@@ -174,6 +180,7 @@ export default function TelegramTeacherApp() {
       setHwMaterial(null); setHwNote('');
       setSaved(snapshot(journal.students, journal.lesson?.homework ?? ''));
       setLessonExists(Boolean(journal.lesson));
+      setAttWin(journal.lesson?.attendance ?? null);
       if (!journal.lesson) setNotice(`${formatLessonDate(date)} uchun dars rejasi yo‘q. Jurnalni saqlashdan oldin menejer dars rejasini kiritishi kerak.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Guruh ma’lumotlarini ochib bo‘lmadi.');
@@ -189,12 +196,13 @@ export default function TelegramTeacherApp() {
   const currentIndex = current ? gradeRows.indexOf(current) : 0;
   useEffect(() => { if (phase === 'grades') selRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [sel, phase]);
   function setAtt(studentId: number, value: JournalRosterEntry['attendance']) {
+    if (lock !== null) return;
     setRows((list) => list.map((row) => row.studentId === studentId ? { ...row, attendance: value, lessonGrade: value === 'absent' ? null : row.lessonGrade } : row));
     haptic.tap();
   }
   function startGrades() { setSel(0); setPhase('grades'); haptic.light(); window.scrollTo({ top: 0 }); }
   function setGrade(grade: number) {
-    if (!current) return;
+    if (!current || lock === 'all') return;
     const same = current.lessonGrade === grade;
     updateRow(current.studentId, 'lessonGrade', same ? null : grade);
     haptic.tap();
@@ -343,20 +351,21 @@ export default function TelegramTeacherApp() {
       {backButton(leaveJournal)}
       <div className="m-jhead">
         <div className="m-jtitle"><h1>{selectedGroup?.name ?? 'Guruh'}</h1><p>{journalWhen}</p></div>
-        {rows.length > 0 && <button type="button" className={`m-jsave ${dirty ? 'is-dirty' : ''}`} disabled={saving || !lessonExists || !dirty} onClick={() => void saveJournal()}>{saving ? 'Saqlanmoqda…' : dirty ? 'Saqlash' : 'Saqlandi'}</button>}
+        {rows.length > 0 && <button type="button" className={`m-jsave ${dirty ? 'is-dirty' : ''}`} disabled={saving || !lessonExists || !dirty || lock === 'all'} onClick={() => void saveJournal()}>{saving ? 'Saqlanmoqda…' : dirty ? 'Saqlash' : 'Saqlandi'}</button>}
       </div>
       {notice && <Notice>{notice}</Notice>}{error && <Notice tone="error">{error}</Notice>}
+      {!loading && journalDate <= today && <AttendanceNote window={attWin} />}
       {loading ? <Loading text="Jurnal yuklanmoqda" /> : rows.length ? <>
         <Segmented value={phase} onChange={(next) => { if (next === 'grades') startGrades(); else setPhase('attendance'); }} options={[{ id: 'attendance', label: '1 · Davomat' }, { id: 'grades', label: '2 · Baho' }]} />
         {phase === 'attendance' ? <>
-          <div className="m-jstat"><span><b>{presentCount}</b> keldi · <b>{rows.length - presentCount}</b> kelmadi</span><button type="button" className="m-link" onClick={() => { setRows((list) => list.map((row) => ({ ...row, attendance: 'present' }))); haptic.light(); }}>Hammasi keldi</button></div>
+          <div className="m-jstat"><span><b>{presentCount}</b> keldi · <b>{rows.length - presentCount}</b> kelmadi</span><button type="button" className="m-link" disabled={lock !== null} onClick={() => { setRows((list) => list.map((row) => ({ ...row, attendance: 'present' }))); haptic.light(); }}>Hammasi keldi</button></div>
           <ul className="m-roster is-att">{rows.map((row) => <li key={row.studentId} className={row.attendance}>
             <span className="m-rname">{row.fullName}<small>{ATTENDANCE_LABEL[row.attendance]}</small></span>
             <span className="m-att3" role="group" aria-label={`${row.fullName}: davomat`}>
-              {([['present', Check, 'Keldi'], ['late', Clock, 'Kechikdi'], ['absent', X, 'Kelmadi']] as const).map(([value, Icon, label]) => <button key={value} type="button" className={`${value} ${row.attendance === value ? 'is-on' : ''}`} aria-label={label} aria-pressed={row.attendance === value} onClick={() => setAtt(row.studentId, value)}><Icon size={20} strokeWidth={2.6} /></button>)}
+              {([['present', Check, 'Keldi'], ['late', Clock, 'Kechikdi'], ['absent', X, 'Kelmadi']] as const).map(([value, Icon, label]) => <button key={value} type="button" className={`${value} ${row.attendance === value ? 'is-on' : ''}`} aria-label={label} aria-pressed={row.attendance === value} disabled={lock !== null} onClick={() => setAtt(row.studentId, value)}><Icon size={20} strokeWidth={2.6} /></button>)}
             </span>
           </li>)}</ul>
-          <div className="m-cta"><button type="button" className="m-btn is-block" onClick={startGrades} disabled={presentCount === 0}>{presentCount ? `Davomat tayyor · ${presentCount} ta o‘quvchini baholash` : 'Hech kim kelmagan'}</button></div>
+          <div className="m-cta"><button type="button" className="m-btn is-block" onClick={startGrades} disabled={presentCount === 0 || lock === 'all'}>{presentCount ? `Davomat tayyor · ${presentCount} ta o‘quvchini baholash` : 'Hech kim kelmagan'}</button></div>
         </> : <>
           <div className="m-jstat"><span><b>{graded}</b>/{presentCount} baholandi</span><button type="button" className="m-link" onClick={() => setHwOpen(true)}>Uyga vazifa</button></div>
           <ul className="m-roster">{gradeRows.map((row, index) => <li key={row.studentId} ref={index === currentIndex ? selRef : undefined} className={`${index === currentIndex ? 'is-sel' : ''} ${row.attendance}`}>
@@ -367,7 +376,7 @@ export default function TelegramTeacherApp() {
           </li>)}</ul>
           {current && <div className="m-dock">
             <div className="m-dock-who"><b>{current.fullName}</b><span>{currentIndex + 1}/{gradeRows.length}</span></div>
-            <div className="m-dock-grades" role="group" aria-label="Baho">{[1, 2, 3, 4, 5].map((grade) => <button key={grade} type="button" className={`g${grade} ${current.lessonGrade === grade ? 'is-on' : ''}`} aria-pressed={current.lessonGrade === grade} onClick={() => setGrade(grade)}>{grade}</button>)}</div>
+            <div className="m-dock-grades" role="group" aria-label="Baho">{[1, 2, 3, 4, 5].map((grade) => <button key={grade} type="button" className={`g${grade} ${current.lessonGrade === grade ? 'is-on' : ''}`} aria-pressed={current.lessonGrade === grade} disabled={lock === 'all'} onClick={() => setGrade(grade)}>{grade}</button>)}</div>
           </div>}
         </>}
         {toast && <div className="m-toast" role="status">{toast}</div>}

@@ -1,7 +1,7 @@
 /** Faqat ishlab chiqishda: `?demo=1` bilan ochilganda o'qituvchi paneli namunaviy ma'lumot bilan to'ladi. */
 import { isLocalDevHost } from './subdomains';
 import type { Task } from './tasksApi';
-import type { JournalLessonSummary, JournalRosterEntry, TeacherDashboardData, TeacherGroup, TeacherScheduleSlot } from './teacherApi';
+import type { AttendanceWindow, JournalLessonSummary, JournalRosterEntry, TeacherDashboardData, TeacherGroup, TeacherScheduleSlot } from './teacherApi';
 
 const KEY = 'teacher_demo';
 
@@ -71,6 +71,17 @@ export function demoGroup(id: number) {
   };
 }
 
+/** Demo davomat holatlari: bugun — ochiq (10 daqiqa qoldi), kecha — yopiq, undan oldingi kun — menejer olgan, qolganlari — o'qituvchi olgan. */
+function demoAttendance(date: string): AttendanceWindow {
+  const base = new Date(`${todayDay().iso}T12:00:00`).getTime();
+  const days = Math.round((new Date(`${date}T12:00:00`).getTime() - base) / 86_400_000);
+  const grace = 15;
+  if (days === 0) return { state: 'open', startsAt: new Date(Date.now() - 5 * 60_000).toISOString(), deadlineAt: new Date(Date.now() + (grace - 5) * 60_000).toISOString(), graceMinutes: grace };
+  if (days === -1) return { state: 'locked', startsAt: null, deadlineAt: null, graceMinutes: grace };
+  if (days === -2) return { state: 'taken_by_staff', startsAt: null, deadlineAt: null, graceMinutes: grace };
+  return { state: 'taken', startsAt: null, deadlineAt: null, graceMinutes: grace };
+}
+
 export function demoJournal(groupId: number, date: string) {
   const count = Math.min(groups().find((item) => item.id === groupId)?.studentCount ?? 10, NAMES.length);
   const students: JournalRosterEntry[] = NAMES.slice(0, count).map((fullName, index) => ({
@@ -81,7 +92,7 @@ export function demoJournal(groupId: number, date: string) {
     conductGrade: index === 2 ? null : [5, 5, null, 4, 5, 4, 3, 5, 5, null, 4, 5][index],
     note: index === 6 ? 'Darsda chalg‘idi' : '',
   }));
-  return { lesson: { id: 1, topic: TOPICS[(Number(date.slice(-2)) + groupId) % TOPICS.length], homework: '12-mashq, 45-bet', materialUrl: null, materialName: '' }, students };
+  return { lesson: { id: 1, topic: TOPICS[(Number(date.slice(-2)) + groupId) % TOPICS.length], homework: '12-mashq, 45-bet', materialUrl: null, materialName: '', attendance: demoAttendance(date) }, students };
 }
 
 export function demoJournalRange(groupId: number, from: string, to: string): { lessons: JournalLessonSummary[] } {
@@ -93,7 +104,7 @@ export function demoJournalRange(groupId: number, from: string, to: string): { l
     const date = `${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`;
     if (date <= iso && (cursor.getDay() !== 0 || date === iso)) {
       const journal = demoJournal(groupId, date);
-      lessons.push({ id: lessons.length + 1, lessonDate: date, topic: journal.lesson.topic, homework: journal.lesson.homework, entries: journal.students.map((student) => ({ studentId: student.studentId, fullName: student.fullName, lessonGrade: student.lessonGrade, homeworkGrade: student.homeworkGrade, conductGrade: student.conductGrade, attendance: student.attendance, note: student.note })) });
+      lessons.push({ id: lessons.length + 1, lessonDate: date, topic: journal.lesson.topic, homework: journal.lesson.homework, attendance: journal.lesson.attendance, entries: journal.students.map((student) => ({ studentId: student.studentId, fullName: student.fullName, lessonGrade: student.lessonGrade, homeworkGrade: student.homeworkGrade, conductGrade: student.conductGrade, attendance: student.attendance, note: student.note })) });
     }
     cursor.setDate(cursor.getDate() + 1);
   }

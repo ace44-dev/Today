@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { syncMakeups } from '../makeups/makeups-sync.js';
 import { markAttendanceTaken } from '../attendance/attendance-mark.js';
+import { attendanceColumnsSql, attendanceWindowOf, getGraceMinutes } from '../attendance/attendance-window.js';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { generateLessonPlans, LESSON_WINDOW_DAYS } from './lesson-plan-generator.js';
@@ -251,9 +252,14 @@ export class SchoolService {
     await this.getTeacherGroup(teacherId, groupId);
     if (isIsoDate(lessonDate)) await generateLessonPlans(this.dataSource, groupId, lessonDate, 0);
     const plans = await this.dataSource.query(`
-      SELECT id, topic, homework, material_url AS "materialUrl", material_name AS "materialName"
-      FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2
+      SELECT l.id, l.topic, l.homework, l.material_url AS "materialUrl", l.material_name AS "materialName",
+        ${attendanceColumnsSql()}
+      FROM lesson_plans l JOIN school_groups g ON g.id = l.group_id WHERE l.group_id = $1 AND l.lesson_date = $2
     `, [groupId, lessonDate]);
+    const grace = await getGraceMinutes(this.dataSource);
+    const lessonRow = plans[0]
+      ? (({ attendanceAt, attendanceRole, startsAt, deadlineAt, expired, ...rest }) => ({ ...rest, attendance: attendanceWindowOf({ attendanceAt, attendanceRole, startsAt, deadlineAt, expired }, grace) }))(plans[0])
+      : null;
     const students = await this.dataSource.query(`
       SELECT s.id AS "studentId", s.full_name AS "fullName", s.grade,
              e.lesson_grade AS "lessonGrade", e.homework_grade AS "homeworkGrade",
@@ -265,7 +271,7 @@ export class SchoolService {
       LEFT JOIN homework_submissions hs ON hs.student_id = s.id AND hs.lesson_id = $2
       WHERE s.group_id = $1 AND s.is_active = true ORDER BY s.full_name
     `, [groupId, plans[0]?.id ?? -1]);
-    return { lesson: plans[0] ?? null, students };
+    return { lesson: lessonRow, students };
   }
 
   async lessonJournalRange(teacherId: number, groupId: number, fromDate: string, toDate: string) {
@@ -280,6 +286,7 @@ export class SchoolService {
     }
     const lessons = await this.dataSource.query(`
       SELECT l.id, l.lesson_date::text AS "lessonDate", l.topic, l.homework,
+        ${attendanceColumnsSql()},
         coalesce(
           json_agg(json_build_object(
             'studentId', s.id,
@@ -293,24 +300,45 @@ export class SchoolService {
           '[]'::json
         ) AS entries
       FROM lesson_plans l
+      JOIN school_groups g ON g.id = l.group_id
       LEFT JOIN lesson_journal_entries e ON e.lesson_id = l.id
       LEFT JOIN school_students s ON s.id = e.student_id AND s.is_active = true
       WHERE l.group_id = $1 AND l.lesson_date BETWEEN $2 AND $3
-      GROUP BY l.id
+      GROUP BY l.id, g.schedule
       ORDER BY l.lesson_date
     `, [groupId, fromDate, toDate]);
-    return { lessons };
+    const grace = await getGraceMinutes(this.dataSource);
+    return {
+      lessons: lessons.map((row: Record<string, unknown> & { attendanceAt: never; attendanceRole: never; startsAt: never; deadlineAt: never; expired: never }) => {
+        const { attendanceAt, attendanceRole, startsAt, deadlineAt, expired, ...lesson } = row;
+        return { ...lesson, attendance: attendanceWindowOf({ attendanceAt, attendanceRole, startsAt, deadlineAt, expired }, grace) };
+      }),
+    };
   }
 
   async saveLessonJournal(teacherId: number, groupId: number, dto: SaveLessonJournalDto) {
     await this.getTeacherGroup(teacherId, groupId);
     if (isIsoDate(dto.lesson_date)) await generateLessonPlans(this.dataSource, groupId, dto.lesson_date, 0);
     const plans = await this.dataSource.query(
-      `SELECT id, material_url FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2`,
+      `SELECT l.id, l.material_url, ${attendanceColumnsSql()}
+       FROM lesson_plans l JOIN school_groups g ON g.id = l.group_id WHERE l.group_id = $1 AND l.lesson_date = $2`,
       [groupId, dto.lesson_date],
     );
     const lesson = plans[0];
     if (!lesson) throw new BadRequestException('Bu sana uchun dars rejasini menejer hali kiritmagan.');
+    // Davomatni o'qituvchi dars boshlanganidan keyin belgilangan daqiqa ichida olishi kerak, keyin uni menejer oladi.
+    const window = attendanceWindowOf(lesson, await getGraceMinutes(this.dataSource));
+    if (window.state === 'locked') {
+      throw new ConflictException(`Davomat vaqti o‘tgan: dars boshlanganidan ${window.graceMinutes} daqiqa ichida olinishi kerak edi. Davomatni menejer oladi, shundan keyin baholarni to‘ldirishingiz mumkin.`);
+    }
+    // Davomatni menejer olgan bo'lsa, o'qituvchi uni o'zgartira olmaydi (baho va vazifa o'zgaradi).
+    if (window.state === 'taken_by_staff') {
+      const existing: { student_id: number; attendance: string }[] = await this.dataSource.query(
+        `SELECT student_id, attendance FROM lesson_journal_entries WHERE lesson_id = $1`, [lesson.id],
+      );
+      const fixed = new Map(existing.map((row) => [Number(row.student_id), row.attendance as 'present' | 'absent' | 'late']));
+      dto = { ...dto, entries: dto.entries.map((entry) => ({ ...entry, attendance: fixed.get(entry.student_id) ?? entry.attendance })) };
+    }
     const uniqueStudentIds = new Set(dto.entries.map((entry) => entry.student_id));
     if (uniqueStudentIds.size !== dto.entries.length) throw new BadRequestException('Jurnalda o‘quvchi takrorlangan.');
     const roster = await this.dataSource.query(

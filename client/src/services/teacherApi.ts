@@ -40,8 +40,15 @@ export type JournalRosterEntry = {
   submissionAnswer?: string | null;
   submissionFileUrl?: string | null;
 };
+/** Davomatni o'qituvchi dars boshlanganidan keyin `graceMinutes` ichida olishi kerak, keyin uni menejer oladi. */
+export type AttendanceWindow = {
+  state: 'open' | 'locked' | 'taken' | 'taken_by_staff';
+  startsAt: string | null;
+  deadlineAt: string | null;
+  graceMinutes: number;
+};
 export type LessonJournalData = {
-  lesson: { id: number; topic: string; homework: string; materialUrl: string | null; materialName: string } | null;
+  lesson: { id: number; topic: string; homework: string; materialUrl: string | null; materialName: string; attendance: AttendanceWindow } | null;
   students: JournalRosterEntry[];
 };
 export type JournalLessonSummary = {
@@ -49,6 +56,7 @@ export type JournalLessonSummary = {
   lessonDate: string;
   topic: string;
   homework: string;
+  attendance: AttendanceWindow;
   entries: Array<{
     studentId: number;
     fullName: string;

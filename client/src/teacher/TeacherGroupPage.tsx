@@ -7,6 +7,8 @@ import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getTeacherDashboard, getTeacherGroup, getTeacherJournal, getTeacherJournalRange, saveTeacherJournal, type JournalLessonSummary, type TeacherGroup } from '../services/teacherApi';
 import { teacherRoute } from './teacherRoutes';
 import { LAST_GROUP_KEY } from './lastGroup';
+import AttendanceNote from './AttendanceNote';
+import { lockOf, useNow } from './attendanceWindow';
 import './tp.css';
 
 type GroupData = Awaited<ReturnType<typeof getTeacherGroup>>;
@@ -62,6 +64,7 @@ export default function TeacherGroupPage() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const pdfInput = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
+  const now = useNow();
 
   const range = useMemo(() => periodRange(anchor, period), [anchor, period]);
   const students = useMemo(() => data?.students ?? [], [data]);
@@ -115,10 +118,18 @@ export default function TeacherGroupPage() {
 
   function markDirty(lessonId: number) { setNotice(''); setDirty((current) => (current.includes(lessonId) ? current : [...current, lessonId])); }
 
+  /** Davomat muddati o'tgan dars butunlay yopiq (menejer oladi), menejer olgan darsda faqat davomat belgilari o'zgarmaydi. */
+  const lockFor = (lessonId: number) => lockOf(lessons.find((lesson) => lesson.id === lessonId)?.attendance, now);
+
   function patchEntry(cell: Cell, change: Partial<Entry>) {
+    const lock = lockFor(cell.lessonId);
+    if (lock === 'all') return;
+    const patch = { ...change };
+    if (lock === 'attendance') delete patch.attendance;
+    if (!Object.keys(patch).length) return;
     setLessons((current) => current.map((lesson) => (lesson.id !== cell.lessonId ? lesson : {
       ...lesson,
-      entries: lesson.entries.map((entry) => (entry.studentId === cell.studentId ? { ...entry, ...change } : entry)),
+      entries: lesson.entries.map((entry) => (entry.studentId === cell.studentId ? { ...entry, ...patch } : entry)),
     })));
     markDirty(cell.lessonId);
   }
@@ -129,10 +140,12 @@ export default function TeacherGroupPage() {
   }
   function setAttendance(cell: Cell, attendance: Attendance) { patchEntry(cell, { attendance }); }
   function setHomework(lessonId: number, homework: string) {
+    if (lockFor(lessonId) === 'all') return;
     setLessons((current) => current.map((lesson) => (lesson.id === lessonId ? { ...lesson, homework } : lesson)));
     markDirty(lessonId);
   }
   function setMaterial(lessonId: number, url: string, name?: string) {
+    if (lockFor(lessonId) === 'all') return;
     setMaterialEdits((current) => ({ ...current, [lessonId]: url }));
     setMaterialNames((current) => ({ ...current, [lessonId]: url ? (name ?? '') : '' }));
     markDirty(lessonId);
@@ -156,6 +169,7 @@ export default function TeacherGroupPage() {
     finally { setPdfBusy(false); }
   }
   function allPresent(lessonId: number) {
+    if (lockFor(lessonId) !== null) return;
     setLessons((current) => current.map((lesson) => (lesson.id === lessonId ? { ...lesson, entries: lesson.entries.map((entry) => ({ ...entry, attendance: 'present' as Attendance })) } : lesson)));
     markDirty(lessonId);
   }
@@ -241,12 +255,13 @@ export default function TeacherGroupPage() {
     {loading ? <div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /><i /></div>
       : !lessons.length ? <div className="tp-card"><div className="tp-empty"><b>Bu davrda dars yo‘q</b><span>Boshqa oyni tanlang yoki menejer dars rejasini kiritishini kuting.</span></div></div>
       : <>
+        {selected && selected.lessonDate <= today && <AttendanceNote window={selected.attendance} />}
         {selected && <div className="tp-jr-lesson">
           <div className="tp-jr-lesson-date"><b>{dateOf(selected.lessonDate).getDate()} {MONTHS_GEN[dateOf(selected.lessonDate).getMonth()]}</b><span>{WEEKDAYS[dateOf(selected.lessonDate).getDay()]}</span></div>
           <div className="tp-topic"><small>Mavzu</small><b>{selected.topic}</b></div>
-          <label className="tp-hw"><small>Uyga vazifa</small><textarea value={selected.homework} maxLength={2000} rows={3} placeholder="Vazifani yozing yoki PDF dan AI bilan to‘ldiring…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today} /></label>
-          <button type="button" className="tp-btn" disabled={selected.lessonDate > today} onClick={() => allPresent(selected.id)}><Check size={15} /> Hammasi keldi</button>
-          {selected.lessonDate <= today && <div className="tp-jr-material">
+          <label className="tp-hw"><small>Uyga vazifa</small><textarea value={selected.homework} maxLength={2000} rows={3} placeholder="Vazifani yozing yoki PDF dan AI bilan to‘ldiring…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today || lockFor(selected.id) === 'all'} /></label>
+          <button type="button" className="tp-btn" disabled={selected.lessonDate > today || lockFor(selected.id) !== null} onClick={() => allPresent(selected.id)}><Check size={15} /> Hammasi keldi</button>
+          {selected.lessonDate <= today && lockFor(selected.id) !== 'all' && <div className="tp-jr-material">
             <input ref={pdfInput} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onHomeworkPdf(file, selected); }} />
             <button type="button" className="tp-btn" disabled={pdfBusy} onClick={() => pdfInput.current?.click()} title="PDF material sifatida biriktiriladi, AI undan vazifa matnini yozadi">{pdfBusy ? <LoaderCircle size={15} className="tp-spin" /> : <Sparkles size={15} />} {pdfBusy ? 'AI o‘qimoqda…' : 'Vazifa PDF dan AI bilan to‘ldirish'}</button><FileUpload kind="document" label="Dars materiali (PDF, o‘quvchilar ilovasida ko‘rinadi)" value={materialValue} onChange={(url) => setMaterial(selected.id, url)} /></div>}
           {Object.keys(subs).length > 0 && <p className="tp-jr-subs"><Paperclip size={13} /> {Object.keys(subs).length} ta o‘quvchi javob topshirgan</p>}
@@ -288,7 +303,7 @@ export default function TeacherGroupPage() {
                       <button type="button" disabled={future} data-cell={`${lessonIndex}-${studentIndex}`}
                         className={`tp-jr-cell is-${entry.attendance} ${entry.homeworkGrade != null ? 'has-grade' : ''} ${lesson.id === selectedId && subs[student.id] ? 'has-sub' : ''}`}
                         aria-label={`${student.fullName}, ${lesson.lessonDate}: ${entry.attendance === 'absent' ? 'kelmadi' : entry.attendance === 'late' ? 'kechikdi' : 'keldi'}${entry.homeworkGrade != null ? `, baho ${entry.homeworkGrade}` : ''}`}
-                        onClick={() => { setSelectedId(lesson.id); setActive(open ? null : cell); }}
+                        onClick={() => { setSelectedId(lesson.id); setActive(open || lockFor(lesson.id) === 'all' ? null : cell); }}
                         onFocus={() => setSelectedId(lesson.id)}
                         onKeyDown={(event) => onCellKey(event, cell, lessonIndex, studentIndex)}>
                         {label || <i aria-hidden="true" />}
@@ -296,7 +311,7 @@ export default function TeacherGroupPage() {
                       </button>
                       {open && <div className={`tp-jr-pop ${lessonIndex > lessons.length - 3 && lessons.length > 3 ? 'is-right' : ''}`} role="dialog" aria-label="Davomat va baho">
                         <div className="tp-seg">
-                          {([['present', 'Keldi'], ['late', 'Kechikdi'], ['absent', 'Kelmadi']] as const).map(([value, text]) => <button type="button" key={value} className={`is-${value} ${entry.attendance === value ? 'is-on' : ''}`} onClick={() => setAttendance(cell, value)}>{text}</button>)}
+                          {([['present', 'Keldi'], ['late', 'Kechikdi'], ['absent', 'Kelmadi']] as const).map(([value, text]) => <button type="button" key={value} className={`is-${value} ${entry.attendance === value ? 'is-on' : ''}`} disabled={lockFor(lesson.id) === 'attendance'} onClick={() => setAttendance(cell, value)}>{text}</button>)}
                         </div>
                         <div className="tp-grades">
                           {[1, 2, 3, 4, 5].map((grade) => <button type="button" key={grade} className={entry.homeworkGrade === grade ? 'is-on' : ''} onClick={() => setGrade(cell, entry.homeworkGrade === grade ? null : grade)}>{grade}</button>)}

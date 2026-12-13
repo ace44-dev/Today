@@ -13,6 +13,9 @@ type Entry = {
 export type LessonSnapshot = { homework: string; grades: Map<number, Grades> };
 
 const REMIND_EVERY_MS = 5 * 60 * 1000;
+const ATTENDANCE_CHECK_MS = 60 * 1000;
+/** Davomat muddati o'tgandan keyin yana shuncha daqiqa «menejer oladi» xabari yuborilishi mumkin (server qayta ishga tushganda eskilariga yog'ilmasin). */
+const ATTENDANCE_LOCK_NOTICE_MIN = 30;
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clip = (value: string, length: number) => (value.length > length ? `${value.slice(0, length - 1)}…` : value);
 
@@ -30,6 +33,7 @@ export function subjectOfGroup(name: string): string {
 export class PushService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PushService.name);
   private timer?: NodeJS.Timeout;
+  private attendanceTimer?: NodeJS.Timeout;
 
   constructor(
     private readonly config: ConfigService,
@@ -40,10 +44,13 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     if (!this.token()) return;
     this.timer = setInterval(() => void this.remindLessons().catch((error) => this.warn('Dars eslatmasi', error)), REMIND_EVERY_MS);
     this.timer.unref();
+    this.attendanceTimer = setInterval(() => void this.remindAttendance().catch((error) => this.warn('Davomat eslatmasi', error)), ATTENDANCE_CHECK_MS);
+    this.attendanceTimer.unref();
   }
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    if (this.attendanceTimer) clearInterval(this.attendanceTimer);
   }
 
   /** Jurnal saqlanishidan oldingi holat (vazifa matni va baholar). */
@@ -147,6 +154,44 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       if (row.teacherChat) await this.send(row.teacherChat, `⏰ <b>${subject}</b> darsi soat <b>${row.start}</b> da boshlanadi${topic}`, 'teacher');
     }
     await this.dataSource.query(`DELETE FROM push_log WHERE created_at < now() - interval '3 days'`);
+  }
+
+  /**
+   * Davomat: dars boshlanganda o'qituvchiga «N daqiqa ichida davomat oling», muddat o'tsa «davomatni menejer oladi».
+   * Har dars uchun har xabar faqat bir marta. Davomat allaqachon olingan bo'lsa xabar yuborilmaydi.
+   */
+  async remindAttendance(): Promise<void> {
+    const rows: Array<{ groupId: number; groupName: string; day: string; start: string; chat: string; grace: number; expired: boolean }> =
+      await this.dataSource.query(
+        `WITH t AS (SELECT now() AT TIME ZONE 'Asia/Tashkent' AS ts), cfg AS (SELECT grace_minutes AS grace FROM attendance_settings WHERE id = 1)
+         SELECT g.id AS "groupId", g.name AS "groupName", t.ts::date::text AS day, to_char((slot->>'start_time')::time, 'HH24:MI') AS start,
+                tc.telegram_user_id::text AS chat, cfg.grace AS grace,
+                (t.ts::time >= (slot->>'start_time')::time + make_interval(mins => cfg.grace)) AS expired
+         FROM school_groups g
+         CROSS JOIN t CROSS JOIN cfg
+         CROSS JOIN LATERAL jsonb_array_elements(g.schedule) AS slot
+         JOIN teachers tc ON tc.id = g.teacher_id
+         WHERE tc.telegram_user_id IS NOT NULL AND g.admin_group_id IS NOT NULL
+           AND (slot->>'day_of_week')::int = extract(isodow FROM t.ts)::int
+           AND t.ts::time >= (slot->>'start_time')::time
+           AND t.ts::time <= (slot->>'start_time')::time + make_interval(mins => cfg.grace + $1)
+           AND EXISTS (SELECT 1 FROM school_students s WHERE s.group_id = g.id AND s.is_active = true)
+           AND NOT EXISTS (SELECT 1 FROM lesson_plans l WHERE l.group_id = g.id AND l.lesson_date = t.ts::date AND l.attendance_at IS NOT NULL)`,
+        [ATTENDANCE_LOCK_NOTICE_MIN],
+      );
+    for (const row of rows) {
+      const key = `${row.expired ? 'attn-lock-t' : 'attn-start-t'}:${row.groupId}:${row.day}:${row.start}`;
+      const claimed = await this.dataSource.query(`INSERT INTO push_log ("key") VALUES ($1) ON CONFLICT DO NOTHING RETURNING "key"`, [key]);
+      if (!claimed.length) continue;
+      const subject = escapeHtml(subjectOfGroup(row.groupName));
+      await this.send(
+        row.chat,
+        row.expired
+          ? `⛔ <b>${subject}</b> darsi (${row.start}) davomati vaqti o‘tdi. Davomatni endi menejer oladi, shundan keyin baholarni to‘ldirishingiz mumkin.`
+          : `📋 <b>${subject}</b> darsi boshlandi (${row.start}). Davomatni <b>${row.grace} daqiqa ichida</b> oling, aks holda uni menejer oladi.`,
+        'teacher',
+      );
+    }
   }
 
   /** Telegram bilan bog'langan va bildirishnomani o'chirmagan o'quvchilarga yuboradi. */

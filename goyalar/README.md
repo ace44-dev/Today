@@ -18,6 +18,8 @@ Loyiha g'oyalari, qarorlari va rejalari shu papkada. Har g'oya **alohida faylda*
 | 06 | [Nashriyot to'lovni tasdiqlashi](06-nashriyot-tasdigi.md) | G'oya | 2026-12-13 |
 | 07 | [Ombor ↔ nashriyot hisobi tipografiya buyurtmasiga ko'chdi](07-buyurtma-jadvallari.md) | Bajarildi | 2026-12-13 |
 | 10 | [Qabul anketasi: kurslar, ko'p telefon, chala saqlash](10-qabul-anketasi.md) | Bajarildi | 2026-12-13 |
+| 11 | [Davomat: 15 daqiqa ichida, keyin menejer oladi](11-davomat-15-daqiqa.md) | Bajarildi | 2026-12-13 |
+| 12 | [Tizimni bloklarga bo'lish (kitoblar, qabul, o'qitish)](12-bloklar-arxitekturasi.md) | Qaror | 2026-12-13 |
 | 08 | [Nashriyot hisobi buxgalter Excelga](08-buxgalter-excel.md) | G'oya | 2026-12-13 |
 | 09 | [Kim nimani bosadi (rol qoidalari)](09-rol-qoidalari.md) | Bajarildi | 2026-12-13 |
 
