@@ -42,6 +42,19 @@ services:
       ESKIZ_PASSWORD: ${ESKIZ_PASSWORD:-}
       ESKIZ_FROM: ${ESKIZ_FROM:-4546}
       PUBLISHER_PASSWORD: ${PUBLISHER_PASSWORD:?PUBLISHER_PASSWORD kerak}
+      # Imtihonchi hisobi (migratsiya yaratadi). Productionda parol majburiy.
+      EXAMINER_EMAIL: ${EXAMINER_EMAIL:-}
+      EXAMINER_PASSWORD: ${EXAMINER_PASSWORD:?EXAMINER_PASSWORD kerak}
+      # Telegram bot va mini-ilovalar (bo'sh bo'lsa bot o'chiq turadi)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBAPP_URL: ${TELEGRAM_WEBAPP_URL:-}
+      # AI: anketa to'ldirish, PDF dan savollar, uyga vazifa (bo'sh bo'lsa AI funksiyalari o'chiq)
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      # Yuklangan fayllar (cheklar, rasmlar, PDF) doimiy hajmda saqlanadi
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - today_talim_uploads:/data/uploads
 
   web:
     build:
@@ -61,3 +74,4 @@ services:
 
 volumes:
   today_talim_data:
+  today_talim_uploads:

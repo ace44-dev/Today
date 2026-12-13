@@ -15,6 +15,9 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY scripts ./scripts
+# Yuklangan fayllar uchun papka (docker-compose'da doimiy hajm ulanadi); node foydalanuvchisi yoza olishi kerak.
+RUN mkdir -p /data/uploads && chown -R node:node /data/uploads
+ENV UPLOAD_DIR=/data/uploads
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \

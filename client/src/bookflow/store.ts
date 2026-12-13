@@ -1,6 +1,6 @@
 import { adminApi } from '../services/adminApi'
 import { requestState, shipmentTotal } from './selectors'
-import type { ActionResult, BookflowState, Line, LocationId, PrintOrder } from './types'
+import type { ActionResult, BookflowState, Line, LocationId, PrintOrder, StudentHit } from './types'
 
 /**
  * Kitob oqimi — serverdagi `/bookflow` API'si. Qoldiq, so'rov, yuborma va tipografiya
@@ -8,8 +8,12 @@ import type { ActionResult, BookflowState, Line, LocationId, PrintOrder } from '
  * Har bir amaldan keyin holat serverdan qayta o'qiladi, shuning uchun filial va ombor bir-birini ko'radi.
  */
 const EMPTY: BookflowState = {
-	version: 1, branches: [], books: [], stock: {}, requests: [], shipments: [], printOrders: [], movements: [], paymentTermDays: 14, seq: 0,
+	version: 1, branches: [], books: [], stock: {}, requests: [], shipments: [], payments: [], sales: [], printOrders: [], movements: [], paymentTermDays: 14, seq: 0,
 }
+
+// Dev rejimida store fayli yangilansa, eski yopilmalar eski nusxaga yozib, yangisi bo'sh qolardi
+// ("Ma'lumot yuklanmoqda" tugamasligi): shuning uchun sahifa to'liq qayta yuklanadi. Productionda bu kod yo'q.
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload())
 
 let state: BookflowState = EMPTY
 const listeners = new Set<() => void>()
@@ -23,15 +27,35 @@ export const subscribeBookflow = (listener: () => void) => {
 	}
 }
 
-/** Holatni serverdan qayta oladi (tarmoq xatosida eski holat qoladi). */
+let loadError: string | null = null
+export const getBookflowError = () => loadError
+
+/** Ma'lumot serverdan kamida bir marta kelganmi (kelguncha sahifa bo'sh ko'rinmasligi uchun). */
+let loaded = false
+export const isBookflowLoaded = () => loaded
+
+const NO_RIGHTS = 'Bu amal uchun huquqingiz yetarli emas.'
+function describeLoadError(cause: unknown): string {
+	if (!(cause instanceof Error) || cause instanceof TypeError) return 'Server bilan aloqa yo‘q.'
+	// 403 — odatda filial xodimiga filial biriktirilmagan.
+	if (cause.message === NO_RIGHTS) return 'Hisobingizga filial biriktirilgan bo‘lmasligi yoki ruxsat yo‘q. Administratorga murojaat qiling.'
+	return cause.message
+}
+
+/** Holatni serverdan qayta oladi. Xato bo'lsa oldingi holat qoladi va xato matni `getBookflowError` orqali ko'rinadi. */
 export async function refreshBookflow(): Promise<void> {
 	try {
 		state = await adminApi<BookflowState>('/bookflow/state')
-		emit()
-	} catch {
-		// tarmoq xatosi — oldingi holat qoladi
+		loaded = true
+		loadError = null
+	} catch (cause) {
+		loadError = describeLoadError(cause)
 	}
+	emit()
 }
+
+/** Qabulda sanalgan son: berilmasa hammasi to'liq keldi. Kamomadda `note` (sabab) shart. */
+export interface Counted { lines: { bookId: string; quantity: number }[]; note: string }
 
 const OK: ActionResult = { ok: true }
 const fail = (error: string): ActionResult => ({ ok: false, error })
@@ -84,25 +108,60 @@ export const bookflow = {
 	},
 
 	/** Tipografiya yetkazgan kitoblarni omborga qabul qilish. */
-	receivePrintOrder(orderId: string): Promise<ActionResult> {
-		return act(`/print-orders/${orderId}/receive`, 'POST')
+	receivePrintOrder(orderId: string, counted?: Counted): Promise<ActionResult> {
+		return act(`/print-orders/${orderId}/receive`, 'POST', counted)
 	},
 
 	/** Filial: yuborilgan kitoblarni sanab qabul qiladi. */
-	receiveShipment(shipmentId: string): Promise<ActionResult> {
-		return act(`/shipments/${shipmentId}/receive`, 'POST')
+	receiveShipment(shipmentId: string, counted?: Counted): Promise<ActionResult> {
+		return act(`/shipments/${shipmentId}/receive`, 'POST', counted)
 	},
 
-	/** Ombor mudiri: filial pulni moliyachiga topshirgach "to'landi" belgilaydi. */
-	setShipmentPaid(shipmentId: string, paid: boolean): Promise<ActionResult> {
-		return act(`/shipments/${shipmentId}/paid`, 'POST', { paid })
+	/** Ombor mudiri: filial shuncha pul topshirdi (qarz kamayadi). */
+	recordPayment(branchId: string, amount: number, paidOn: string, note: string): Promise<ActionResult> {
+		const value = Number(amount)
+		if (!Number.isFinite(value) || value <= 0) return Promise.resolve(fail('Summani kiriting.'))
+		return act('/payments', 'POST', { branchId, amount: value, ...(paidOn ? { paidOn } : {}), note: note.trim() })
 	},
 
-	/** Filial: kitobni o'quvchiga berdi (qoldiq kamayadi, yozuv qoladi). */
-	handOut(branchId: string, bookId: string, quantity: number, note: string): Promise<ActionResult> {
-		const amount = Math.floor(Number(quantity))
+	/** Noto'g'ri yozilgan to'lovni bekor qiladi (qarz qaytadi). */
+	voidPayment(paymentId: string): Promise<ActionResult> {
+		return act(`/payments/${paymentId}/void`, 'POST')
+	},
+
+	/** Filial: kitobni o'quvchiga berdi (qoldiq kamayadi; kim va qancha pul bergani yoziladi). */
+	handOut(input: { branchId: string; bookId: string; quantity: number; studentId: number | null; studentName: string; paid: number; note: string }): Promise<ActionResult> {
+		const amount = Math.floor(Number(input.quantity))
 		if (!Number.isFinite(amount) || amount <= 0) return Promise.resolve(fail('Sonini kiriting.'))
-		return act('/hand-out', 'POST', { branchId, bookId, quantity: amount, note: note.trim() })
+		if (input.studentName.trim().length < 2) return Promise.resolve(fail('O‘quvchi ismini kiriting.'))
+		const paid = Number(input.paid)
+		if (!Number.isFinite(paid) || paid < 0) return Promise.resolve(fail('Olingan pul noto‘g‘ri.'))
+		return act('/hand-out', 'POST', {
+			branchId: input.branchId, bookId: input.bookId, quantity: amount, studentName: input.studentName.trim(),
+			...(input.studentId === null ? {} : { studentId: input.studentId }), paid, note: input.note.trim(),
+		})
+	},
+
+	/** Filial: o'quvchi qisman to'lagan kitob uchun yana pul berdi. */
+	collectSale(saleId: string, amount: number): Promise<ActionResult> {
+		const value = Number(amount)
+		if (!Number.isFinite(value) || value <= 0) return Promise.resolve(fail('Summani kiriting.'))
+		return act(`/sales/${saleId}/collect`, 'POST', { amount: value })
+	},
+
+	/** Filial: xato yozilgan berishni bekor qiladi (kitob filialga qaytadi). */
+	voidSale(saleId: string): Promise<ActionResult> {
+		return act(`/sales/${saleId}/void`, 'POST')
+	},
+
+	/** Kitob berishda o'quvchini ism bo'yicha qidirish. */
+	async searchStudents(query: string): Promise<StudentHit[]> {
+		if (query.trim().length < 2) return []
+		try {
+			return await adminApi<StudentHit[]>(`/bookflow/students?q=${encodeURIComponent(query.trim())}`)
+		} catch {
+			return []
+		}
 	},
 
 	/** Ombor mudiri: inventarizatsiya bo'yicha qoldiqni to'g'rilash. */

@@ -1,20 +1,19 @@
 import { useState } from 'react'
-import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCheck, Columns3, Layers, Printer, Search, Send, Store, Truck } from 'lucide-react'
+import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Columns3, Layers, Printer, Search, Send, Store, Truck } from 'lucide-react'
 
 import { useBookflow } from '../useBookflow'
-import { addDays, branchName, countCopies, isoDate, outstandingLines, REQUEST_STATE_LABEL, requestState, shippedQuantity, stockOf } from '../selectors'
+import { addDays, branchName, countCopies, isoDate, outstandingLines, requestState, shippedQuantity, stockOf } from '../selectors'
 import { WAREHOUSE, type BookRequest, type RequestState } from '../types'
 import { BookCell, Modal, PageHead } from '../ui'
 import { LineTabs, MultiSelect, SelectCtl, SortTh } from '../controls'
 import { useSort, useStoredSet } from '../hooks'
 import { RequestTrack, StatusPill } from '../track'
-import { REQUEST_ICON, REQUEST_STATUS_TONE, trackSteps } from '../trackSteps'
+import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize, valuesToLines } from '../format'
 
 type Tab = 'action' | 'ordered' | 'shipped' | 'closed' | 'all'
 type Period = 'all' | '7' | '30' | '90'
 
-const STATUSES: RequestState[] = ['new', 'ordered', 'partial', 'shipped', 'closed', 'cancelled']
 const TABS: { key: Tab; label: string; icon: typeof Layers; match: (status: RequestState) => boolean }[] = [
 	{ key: 'action', label: 'Ko‘rib chiqish kerak', icon: ClipboardCheck, match: status => status === 'new' || status === 'partial' },
 	{ key: 'ordered', label: 'Tipografiyada', icon: Printer, match: status => status === 'ordered' },
@@ -23,7 +22,6 @@ const TABS: { key: Tab; label: string; icon: typeof Layers; match: (status: Requ
 	{ key: 'all', label: 'Hammasi', icon: Layers, match: () => true },
 ]
 const COLUMNS = [
-	{ value: 'track', label: 'Jarayon' },
 	{ value: 'status', label: 'Holat' },
 	{ value: 'books', label: 'Kitoblar' },
 	{ value: 'progress', label: 'Yuborilgan' },
@@ -38,7 +36,6 @@ export default function WarehouseRequests() {
 	const [query, setQuery] = useState('')
 	const [branch, setBranch] = useState('all')
 	const [period, setPeriod] = useState<Period>('all')
-	const [statuses, setStatuses] = useState<string[]>(STATUSES)
 	const [columns, setColumns] = useStoredSet('bf.columns.wh-requests', COLUMNS.map(item => item.value))
 	const [openId, setOpenId] = useState<string | null>(null)
 	const [ship, setShip] = useState<Record<string, string>>({})
@@ -58,19 +55,17 @@ export default function WarehouseRequests() {
 	const matchTab = TABS.find(entry => entry.key === tab)!.match
 	const filtered = state.requests.filter(item => matchTab(statusOf(item))
 		&& (branch === 'all' || item.branchId === branch)
-		&& statuses.includes(statusOf(item))
 		&& new Date(item.createdAt).getTime() >= since
 		&& (!needle || item.number.toLowerCase().includes(needle) || branchName(state, item.branchId).toLowerCase().includes(needle) || summarize(state, item.lines, 99).toLowerCase().includes(needle)))
 	const { sorted: shown, sort, toggle } = useSort(filtered, {
 		number: item => item.number,
 		branch: item => branchName(state, item.branchId),
-		status: item => STATUSES.indexOf(statusOf(item)),
+		status: item => statusOf(item),
 		progress: item => sentOf(item) / Math.max(countCopies(item.lines), 1),
 		date: item => new Date(item.createdAt).getTime(),
 	}, { key: 'date', dir: 'asc' })
 	const show = (key: string) => columns.includes(key)
-	const statusOptions = STATUSES.map(key => ({ value: key, label: REQUEST_STATE_LABEL[key], icon: REQUEST_ICON[key], tone: REQUEST_STATUS_TONE[key], count: state.requests.filter(item => statusOf(item) === key).length }))
-	const filtering = query !== '' || branch !== 'all' || period !== 'all' || statuses.length !== STATUSES.length
+	const filtering = query !== '' || branch !== 'all' || period !== 'all'
 	const waiting = state.requests.filter(item => matchTabAction(statusOf(item))).length
 
 	/** Ochilganda: omborda borini yuborishga, yetmaganini tipografiyaga to'ldirib qo'yamiz. */
@@ -98,7 +93,6 @@ export default function WarehouseRequests() {
 		setQuery('')
 		setBranch('all')
 		setPeriod('all')
-		setStatuses(STATUSES)
 	}
 
 	const left = active ? outstandingLines(active, state.shipments) : []
@@ -107,7 +101,7 @@ export default function WarehouseRequests() {
 	const printLines = valuesToLines(print)
 
 	return <div className="bf-view">
-		<PageHead title="Filial so‘rovlari" sub={waiting > 0 ? `${waiting} ta so‘rov ko‘rib chiqishni kutmoqda` : 'Hamma so‘rov ko‘rib chiqilgan'} />
+		<PageHead icon={ClipboardList} title="Filial so‘rovlari" sub={waiting > 0 ? `${waiting} ta so‘rov ko‘rib chiqishni kutmoqda` : 'Hamma so‘rov ko‘rib chiqilgan'} />
 
 		<LineTabs value={tab} onChange={setTab} tabs={TABS.map(entry => ({ key: entry.key, label: entry.label, icon: entry.icon, count: state.requests.filter(item => entry.match(statusOf(item))).length }))} />
 
@@ -115,7 +109,6 @@ export default function WarehouseRequests() {
 			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Raqam, filial yoki kitob" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidirish" /></label>
 			<SelectCtl dark icon={CalendarDays} label="Davr" value={period} onChange={value => setPeriod(value as Period)} options={[{ value: 'all', label: 'Barcha vaqt' }, { value: '7', label: 'So‘nggi 7 kun' }, { value: '30', label: 'So‘nggi 30 kun' }, { value: '90', label: 'So‘nggi 90 kun' }]} />
 			<SelectCtl icon={Store} label="Filial" value={branch} onChange={setBranch} options={[{ value: 'all', label: 'Barcha filiallar' }, ...state.branches.map(item => ({ value: item.id, label: item.name }))]} />
-			<MultiSelect label={statuses.length === STATUSES.length ? 'Barcha holatlar' : `${statuses.length} ta holat`} options={statusOptions} selected={statuses} onChange={setStatuses} />
 			{filtering && <button type="button" className="bf-link" onClick={resetFilters}>Tozalash</button>}
 			<span className="bf-grow" />
 			<MultiSelect icon={Columns3} label="Ustunlar" options={COLUMNS} selected={columns} onChange={setColumns} />
@@ -126,7 +119,6 @@ export default function WarehouseRequests() {
 				<thead><tr>
 					<SortTh id="branch" label="Filial" sort={sort} onSort={toggle} />
 					<SortTh id="number" label="So‘rov" sort={sort} onSort={toggle} />
-					{show('track') && <th>Jarayon</th>}
 					{show('status') && <SortTh id="status" label="Holat" sort={sort} onSort={toggle} />}
 					{show('books') && <th>Kitoblar</th>}
 					{show('progress') && <SortTh id="progress" label="Yuborilgan" sort={sort} onSort={toggle} />}
@@ -141,7 +133,6 @@ export default function WarehouseRequests() {
 					return <tr key={item.id} className={status === 'cancelled' ? 'is-muted' : undefined}>
 						<td><span className="bf-strong">{branchName(state, item.branchId)}</span></td>
 						<td><span className="bf-id">{item.number}</span></td>
-						{show('track') && <td><RequestTrack steps={trackSteps(item, state, status)} /></td>}
 						{show('status') && <td><StatusPill status={status} /></td>}
 						{show('books') && <td className="bf-cell-books" title={summarize(state, item.lines, 10)}>{summarize(state, item.lines, 1)}{missing.length > 0 && <span className="bf-tag is-danger" title={missing.map(line => `${state.books.find(book => book.id === line.bookId)?.title}: omborda ${stockOf(state, WAREHOUSE, line.bookId)}, kerak ${line.quantity}`).join('\n')}><AlertTriangle size={10} />Yetmaydi</span>}</td>}
 						{show('progress') && <td><div className="bf-progress" title={`${sent} / ${requested} dona yuborilgan`}><span><i style={{ width: `${Math.min(100, (sent / Math.max(requested, 1)) * 100)}%` }} /></span><small>{sent}/{requested}</small></div></td>}

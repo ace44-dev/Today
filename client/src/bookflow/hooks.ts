@@ -4,9 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 export function usePopover() {
 	const [open, setOpen] = useState(false)
 	const ref = useRef<HTMLDivElement>(null)
+	// Menyu portal orqali boshqa joyga chiqarilgani uchun u ham "ichida" hisoblanadi.
+	const menuRef = useRef<HTMLDivElement>(null)
 	useEffect(() => {
 		if (!open) return
-		const onDown = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false) }
+		const onDown = (event: MouseEvent) => {
+			const target = event.target as Node
+			if (!ref.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
+		}
 		const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
 		document.addEventListener('mousedown', onDown)
 		document.addEventListener('keydown', onKey)
@@ -15,13 +20,14 @@ export function usePopover() {
 			document.removeEventListener('keydown', onKey)
 		}
 	}, [open])
-	return { open, setOpen, ref }
+	return { open, setOpen, ref, menuRef }
 }
 
 /** Ochiladigan menyu `fixed` joylashadi: jadval yoki ekran chetida kesilmaydi va scroll qo'shmaydi. */
 export function useFloatingMenu(height: number, width: number) {
-	const { open, setOpen, ref } = usePopover()
+	const { open, setOpen, ref, menuRef } = usePopover()
 	const [place, setPlace] = useState<CSSProperties>({})
+	const [host, setHost] = useState<HTMLElement | null>(null)
 
 	useEffect(() => {
 		if (!open) return
@@ -37,15 +43,19 @@ export function useFloatingMenu(height: number, width: number) {
 	const toggle = useCallback((event: ReactMouseEvent<HTMLElement>) => {
 		if (!open) {
 			const rect = event.currentTarget.getBoundingClientRect()
+			setHost(event.currentTarget.closest<HTMLElement>('.bf-theme') ?? document.body)
 			const margin = 8
-			const left = Math.min(Math.max(margin, rect.left), Math.max(margin, window.innerWidth - width - margin))
+			// Menyu ichki scroll konteyneri (`.mg-main`) tashqarisiga chiqsa kesiladi: o'ng chegarani shunga ko'ra olamiz.
+			const clip = event.currentTarget.closest<HTMLElement>('.mg-main')
+			const right = clip ? clip.getBoundingClientRect().left + clip.clientWidth : document.documentElement.clientWidth
+			const left = Math.min(Math.max(margin, rect.left), Math.max(margin, right - width - margin))
 			const below = window.innerHeight - rect.bottom
 			setPlace({ left, ...(below >= height + margin ? { top: rect.bottom + 4 } : { bottom: window.innerHeight - rect.top + 4 }) })
 		}
 		setOpen(value => !value)
 	}, [open, setOpen, height, width])
 
-	return { open, setOpen, ref, place, toggle }
+	return { open, setOpen, ref, menuRef, place, toggle, host }
 }
 
 export type SortDir = 'asc' | 'desc'
@@ -86,14 +96,4 @@ export function useStoredSet(key: string, all: string[], initial: string[] = all
 		try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* xotira to'la bo'lsa e'tiborsiz */ }
 	}, [key])
 	return [value, update] as const
-}
-
-/** Panel yig'ilgan/ochiqligi brauzerda eslab qolinadi. */
-export function useSpineCollapsed(storageKey = 'bf_spine_collapsed') {
-	const [collapsed, setCollapsed] = useState(() => localStorage.getItem(storageKey) === '1')
-	const toggle = () => setCollapsed(value => {
-		localStorage.setItem(storageKey, value ? '0' : '1')
-		return !value
-	})
-	return [collapsed, toggle] as const
 }

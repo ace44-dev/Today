@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Check, Eye, Layers, Plus, Search, Undo2 } from 'lucide-react'
+import { ArrowRight, Check, ClipboardList, Clock, Eye, Layers, Plus, Search, Undo2 } from 'lucide-react'
 
 import { LineTabs, RowMenu } from '../bookflow/controls'
 import { Status } from '../bookflow/track'
@@ -11,6 +11,7 @@ import { PayBar } from './components/PayStatus'
 import { orderDue } from './accounting'
 import { useTerm } from './useTerm'
 import { usePublisherData } from './PublisherDataContext'
+import { isPublisherRole } from './permissions'
 import { NEXT_ACTION_LABEL, NEXT_SHORT_LABEL, NEXT_STATUS, ORDER_STAGES, STATUS_LABEL, formatSum, isTerminal, orderCopies, orderTotal } from './orderStatus'
 import { STATUS_ICON, STATUS_TONE } from './stages'
 import type { Order, OrderStatus, OrderStatusFilter } from './types'
@@ -23,6 +24,7 @@ function matches(order: Order, needle: string) {
 
 export default function OrdersPage() {
 	const { orders, now, changeOrderStatus } = usePublisherData()
+	const byPublisher = isPublisherRole()
 	const [tab, setTab] = useState<OrderStatusFilter>('all')
 	const [query, setQuery] = useState('')
 	const [selected, setSelected] = useState<string | null>(null)
@@ -62,7 +64,7 @@ export default function OrdersPage() {
 	const totalValue = sorted.reduce((sum, order) => sum + orderTotal(order), 0)
 
 	return <div className="bf-view">
-		<PageHead title="Buyurtmalar" sub={counts.new > 0 ? `${counts.new} ta yangi buyurtma tayyorlashni kutmoqda` : 'Filiallardan tushgan buyurtmalar va ularning bosqichlari'} />
+		<PageHead icon={ClipboardList} title="Buyurtmalar" sub={counts.new > 0 ? `${counts.new} ta yangi buyurtma tayyorlashni kutmoqda` : undefined} />
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
 			{ key: 'all' as OrderStatusFilter, label: 'Barchasi', icon: Layers, count: counts.all },
@@ -88,10 +90,10 @@ export default function OrdersPage() {
 						<td className="bf-cell-books" title={order.lines.map(line => `${line.title} × ${line.quantity}`).join(', ')}>{first?.title}{rest.length > 0 && <span className="bf-tag">+{rest.length}</span>}</td>
 						<td><PayBar order={order} now={now} term={term} /></td>
 						<td className="bf-col-act" onClick={event => event.stopPropagation()}><div className="bf-row-actions">
-							{isTerminal(order.status) ? <span className="pp-done"><Check size={13} /> Yetkazildi</span> : <button type="button" className="bf-btn is-dark is-quiet" onClick={() => void advance(order.number)}><span title={NEXT_ACTION_LABEL[order.status]}>{NEXT_SHORT_LABEL[order.status]}</span> <ArrowRight size={12} /></button>}
+							{isTerminal(order.status) ? <span className="pp-done"><Check size={13} /> Yetkazildi</span> : order.status === 'delivering' && byPublisher ? <span className="pp-wait" title="Yetkazilganini markaz qabul qilganda o‘zi tasdiqlaydi"><Clock size={13} /> Markaz qabulini kutmoqda</span> : <button type="button" className="bf-btn is-dark is-quiet" onClick={() => void advance(order.number)}><span title={NEXT_ACTION_LABEL[order.status]}>{NEXT_SHORT_LABEL[order.status]}</span> <ArrowRight size={12} /></button>}
 							<RowMenu items={[
 								{ label: 'Batafsil', icon: Eye, onClick: () => setSelected(order.number) },
-								...(orderDue(order) > 0 ? [{ label: 'To‘lov kiritish', icon: Plus, onClick: () => setPayTarget({ branch: order.branch, orderId: idOf(order) }) }] : []),
+								...(orderDue(order) > 0 && !byPublisher ? [{ label: 'To‘lov kiritish', icon: Plus, onClick: () => setPayTarget({ branch: order.branch, orderId: idOf(order) }) }] : []),
 								...(done ? [] : [{ label: 'Bosqichni qaytarish', icon: Undo2, disabled: order.status === 'new', onClick: () => { const index = ORDER_STAGES.indexOf(order.status); void changeOrderStatus(order.number, ORDER_STAGES[Math.max(0, index - 1)]) } }]),
 							]} />
 						</div></td>
@@ -102,7 +104,7 @@ export default function OrdersPage() {
 		</div>
 		<footer className="bf-tablefoot"><span>{sorted.length} ta buyurtma</span><span>{totalCopies} nusxa · {formatSum(totalValue)} so‘m</span></footer>
 
-		{selectedOrder && <OrderDetail order={selectedOrder} now={now} term={term} onClose={() => setSelected(null)} onAdvance={number => void advance(number)} onPay={() => setPayTarget({ branch: selectedOrder.branch, orderId: idOf(selectedOrder) })} />}
+		{selectedOrder && <OrderDetail order={selectedOrder} now={now} term={term} onClose={() => setSelected(null)} canPay={!byPublisher} canConfirm={!byPublisher} onAdvance={number => void advance(number)} onPay={() => setPayTarget({ branch: selectedOrder.branch, orderId: idOf(selectedOrder) })} />}
 		{payTarget && <PaymentModal target={payTarget} branches={[...new Set(orders.map(order => order.branch))].sort()} onClose={() => setPayTarget(null)} />}
 		{toast && <OrderToast message={toast.message} onUndo={toast.undo} onDismiss={() => { stopTimer(); setToast(null) }} />}
 	</div>

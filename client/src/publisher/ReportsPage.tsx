@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowDownToLine, Banknote, BookCopy, CalendarRange, ReceiptText } from 'lucide-react'
+import { ArrowDownToLine, Banknote, BookCopy, CalendarRange, FileBarChart, ReceiptText } from 'lucide-react'
 
 import { SelectCtl } from '../bookflow/controls'
 import { Kpi, PageHead } from '../bookflow/ui'
@@ -46,7 +46,7 @@ export default function ReportsPage() {
 	}
 
 	return <div className="bf-view">
-		<PageHead title="Hisobotlar" sub={`${monthLabel(month)} · ${filtered.length} ta buyurtma${demo ? ' · namuna ma’lumotlar' : ''}`}>
+		<PageHead icon={FileBarChart} title="Hisobotlar" sub={`${monthLabel(month)} · ${filtered.length} ta buyurtma${demo ? ' · namuna ma’lumotlar' : ''}`}>
 			<SelectCtl icon={CalendarRange} label="Davr" value={month} onChange={setMonth} options={(months.length ? months : [month]).map(value => ({ value, label: monthLabel(value) }))} />
 			<button type="button" className="bf-btn" onClick={downloadCsv}><ArrowDownToLine size={14} /> Excel</button>
 		</PageHead>

@@ -1,6 +1,8 @@
 # Today Ta'lim Markazi
 
-React + Tailwind (client) va NestJS + PostgreSQL (server) asosidagi o'quv markazi sayti va admin paneli.
+React + Tailwind (client) va NestJS + PostgreSQL (server) asosidagi o'quv markazi tizimi: sayt, boshqaruv paneli (qabul, guruhlar, moliya, kitob aylanishi), o'qituvchi va o'quvchi uchun Telegram mini-ilovalar va Telegram bot.
+
+> **Holat:** dastur «qanday bo'lsa shunday» topshiriladi (o'rnatish va qo'llab-quvvatlash kirmaydi). Ma'lum cheklovlar: [docs/CHEKLOVLAR.md](docs/CHEKLOVLAR.md).
 
 ## Ishga tushirish
 
@@ -41,13 +43,18 @@ Panelga `/login` orqali kiriladi, menyu rolga qarab o'zgaradi. Xodimlarni admin 
 
 | Rol | Imkoniyat |
 |---|---|
-| `admin` | Hammasi: dashboard, hisobotlar, moliya, foydalanuvchilar, akademik (kurslar, jadval, o'qituvchilar, test savollari), arizalar, qabul, imtihon, guruhlar, sinflar |
+| `superadmin` | Hammasi (direktor): dashboard, hisobotlar, moliya, foydalanuvchilar, akademik (kurslar, jadval, o'qituvchilar, test savollari), arizalar, qabul, imtihon, guruhlar, sinflar |
 | `manager` | Qabul (o'quvchini ro'yxatdan o'tkazish, natijalarni ko'rish), guruhlar va sinflar, o'quvchi to'lovlarini qabul qilish, kitob buyurtmalari |
 | `examiner` | Imtihon: navbat, testni ochish, natijalar |
 | `publisher` | Nashriyot/tipografiya: kitob buyurtmalarini qabul qilish, narx kiritish, bosish/tayyor/yetkazish holatlari (admin paneldagi "Buyurtmalar"); kirgach shu bo'limga tushadi, nashriyot portali (`publisher.`) havola orqali ochiladi |
 | `warehouse` | Ombor mudiri (`warehouse.`): filiallar so'rovini qabul qiladi, omborda borini yuboradi, yetmaganini tipografiyaga buyurtma qiladi, filiallardan to'lovni "to'landi" qiladi. Batafsil: [docs/bookflow.md](docs/bookflow.md) |
 | `branch` | Filial kitob buyurtmachisi (`branch.`): ombor mudiridan kitob so'raydi, qabul qiladi, filialdagi qoldiq va to'lov muddatlarini ko'radi. Batafsil: [docs/bookflow.md](docs/bookflow.md) |
-| `teacher` | O'qituvchi paneli (`teacher.`): guruhlar, jurnal, dars rejasi. Admin "O'qituvchilar" bo'limidan yaratiladi |
+| `teacher` | O'qituvchi paneli (`teacher.`) va Telegram ilovasi: guruhlar, jurnal, dars rejasi, uyga vazifa (PDF dan AI bilan), natijalar (KPI), tadbirlar, xabarlar. Admin "O'qituvchilar" bo'limidan yaratiladi |
+| `accountant` | Buxgalter (`/accountant`): bugungi holat, to'lovlar, qarzdorlar, xarajatlar, oylik xulosa va Excel hisobot |
+| `yurist` | Yuridik bo'lim (`yurist.`): qarzdorlik bo'yicha shikoyatlar va undirish |
+| `author` | Savol tuzuvchi (`author.`): imtihon varaqlari, qabul va psixologik savollar; PDF dan AI bilan qoralama yuklash |
+| `tablet` | Imtihon planshetining akkaunti (faqat planshet paneli) |
+| `student` | O'quvchi Telegram ilovasi: vazifalar, baholar, do'kon (coin), profil. Kodi va paroli bilan kiradi (`node scripts/set-student-codes.mjs --random`: har biriga alohida parol) |
 
 Oqim: menejer o'quvchini yozadi (`waiting`) → ma'lumotlari menejerda ham, «Imtihon» bo'limida ham ko'rinadi va **«Testni boshlash»** tugmasi chiqadi → examiner yoki menejer o'z kabinetida testni ochib beradi (`testing`), o'quvchi shu qurilmada javob beradi, javoblarni **server tekshiradi** va natija bilan darajani o'quvchi ma'lumotlariga qo'shadi (`tested`) → menejer darajaga mos guruhga biriktiradi (`grouped`). Bir nechta fani bor o'quvchi har fan uchun qayta navbatga qo'yiladi; barcha fanlar topshirilgach `tested` bo'ladi.
 Vazifalar va bildirishnomalar: admin (direktor) xodimga (menejer, examiner, nashriyot) bosqichlarga bo'lingan vazifa beradi (`POST /tasks`, `steps: [{title}]`, ixtiyoriy `dueDate`). Bosqichlar ketma-ket bajariladi (`PATCH /tasks/:id/steps/:stepId/complete`, faqat vazifa egasi). Vazifa berilganda xodimga, bosqich bajarilganda direktorga bildirishnoma yoziladi (`GET /my-notifications`, `PATCH /my-notifications/:id/read`, `POST /my-notifications/read-all`). Panelda: «Vazifalar» sahifasi va yuqoridagi qo'ng'iroq (30 soniyada yangilanadi); examiner va nashriyot kabinetlarida ham qo'ng'iroq bor. Jadvallar: `tasks`, `task_steps`, `user_notifications`.
@@ -65,6 +72,14 @@ Moliya → "Qarzdorlar": har bir faol guruhga oylik narx belgilanadi (Guruhlar s
 SMS eslatmalar: Qarzdorlar yorlig'ida tanlangan (yoki hammasiga) ota-onaga to'lov eslatmasi yuboriladi; bir o'quvchiga 3 kun ichida qayta yuborilmaydi, barcha urinishlar `notifications` jadvaliga yoziladi. Standart provayder `log` (haqiqatan jo'natmaydi). Eskiz uchun `SMS_PROVIDER=eskiz`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` (Eskiz integratsiyasi haqiqiy hisob bilan hali sinalmagan).
 
 
+
+## Telegram bot va mini-ilovalar
+
+Bot tokenini [@BotFather](https://t.me/BotFather) dan oling va serverga bering: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBAPP_URL` (HTTPS majburiy, masalan `https://<domen>/telegram/teacher`). Bot long polling bilan ishlaydi, shuning uchun serverdan Telegramga chiquvchi internet kerak va bot **bitta server nusxasida** ishlashi kerak. Mini-ilovalar: `/telegram` (kirish), `/telegram/teacher`, `/telegram/student`. Bu sozlamalar bo'sh bo'lsa bot o'chiq turadi, qolgan tizim ishlayveradi.
+
+## AI imkoniyatlari (ixtiyoriy)
+
+`DEEPSEEK_API_KEY` bo'lsa: qabulda suhbat matnidan anketa to'ldirish, savol tuzuvchida PDF dan savollar (qoralama, tasdiqlash bilan), o'qituvchida uyga vazifa PDF idan matn. Kalit bo'lmasa bu funksiyalar o'chiq. Ma'lumotlar tashqi xizmatga yuborilishi haqida: [docs/CHEKLOVLAR.md](docs/CHEKLOVLAR.md).
 
 ## Testlar
 

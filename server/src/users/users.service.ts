@@ -149,6 +149,12 @@ export class UsersService {
 
     const previousRole = user.role;
     const previousAvatar = user.avatarUrl;
+    // Filial xodimida filial nomi bo'lishi shart: rol almashtirish yon ta'sirlaridan oldin tekshiriladi.
+    const nextRole = dto.role ?? user.role;
+    const nextBranch = dto.branchName !== undefined ? dto.branchName.trim() : nextRole === previousRole ? (user.branchName ?? '') : '';
+    if (nextRole === 'branch' && !nextBranch) {
+      throw new BadRequestException('Filial xodimi uchun filial nomi kiritilishi shart.');
+    }
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
     if (dto.role !== undefined && dto.role !== user.role) {

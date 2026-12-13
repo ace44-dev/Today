@@ -4,6 +4,7 @@
 .pp-alert p { margin: 0; }
 .pp-row { cursor: pointer; }
 .pp-sub { display: block; max-width: 180px; overflow: hidden; color: var(--bf-faint); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.pp-wait { display: inline-flex; align-items: center; gap: 5px; color: var(--bf-warn, #b45309); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .pp-done { display: inline-flex; align-items: center; gap: 5px; color: var(--bf-ok); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .pp-undo { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: rgb(255 255 255 / 14%); opacity: 1 !important; font-size: 12.5px; font-weight: 600; }
 .pp-undo:hover { background: rgb(255 255 255 / 24%); }
@@ -87,8 +88,8 @@
 }
 
 @media print {
-	.bf-spine, .bf-head-actions, .bf-toolbar { display: none !important; }
-	.bf-app { display: block; }
+	.mg-sidebar, .mg-topbar, .bf-head-actions, .bf-toolbar { display: none !important; }
+	.mg-app { display: block; }
 }
 
 /* To'lov oynasi va hisob-kitob */

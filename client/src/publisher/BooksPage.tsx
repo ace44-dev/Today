@@ -41,7 +41,7 @@ export default function BooksPage() {
 	}
 
 	return <div className="bf-view">
-		<PageHead title="Kitoblar" sub={`${books.length} ta kitob, ${activeCount} tasi buyurtma uchun ochiq`}>
+		<PageHead icon={BookOpen} title="Kitoblar" sub={`${books.length} ta kitob, ${activeCount} tasi buyurtma uchun ochiq`}>
 			<button type="button" className="bf-btn" onClick={() => openBook()}><Plus size={14} /> Kitob qo‘shish</button>
 		</PageHead>
 
@@ -74,7 +74,6 @@ export default function BooksPage() {
 			</table>
 			{sorted.length === 0 && <div className="bf-empty">Kitob topilmadi.</div>}
 		</div>
-		<footer className="bf-tablefoot"><span>{sorted.length} ta kitob</span></footer>
 
 		{editing && <Modal kicker="NASHR MA’LUMOTI" title={editing.id ? 'Kitobni tahrirlash' : 'Yangi kitob'} onClose={() => setEditing(null)}>
 			<form onSubmit={save}>

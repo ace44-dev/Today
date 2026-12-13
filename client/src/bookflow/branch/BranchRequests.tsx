@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { AlertTriangle, CalendarDays, ChevronDown, CheckCircle2, Columns3, Eye, Layers, PackageCheck, Plus, Search, Send, XCircle } from 'lucide-react'
+import { AlertTriangle, CalendarDays, ChevronDown, ClipboardList, CheckCircle2, Columns3, Eye, Layers, PackageCheck, Plus, Search, Send, XCircle } from 'lucide-react'
 
 import { useBookflow } from '../useBookflow'
-import { countCopies, outstandingLines, REQUEST_STATE_LABEL, requestState, shippedQuantity, stockOf } from '../selectors'
-import type { BookRequest, RequestState } from '../types'
+import { countCopies, outstandingLines, REQUEST_STATE_LABEL, requestState, shippedQuantity, shortageOf, stockOf } from '../selectors'
+import ReceiveModal from '../ReceiveModal'
+import type { BookRequest, RequestState, Shipment } from '../types'
 import { BookCell, LinesEditor, Modal, PageHead } from '../ui'
 import { LineTabs, MultiSelect, RowMenu, SortTh } from '../controls'
 import { useSort, useStoredSet } from '../hooks'
@@ -37,6 +38,7 @@ export default function BranchRequests() {
 	const [values, setValues] = useState<Record<string, string>>({})
 	const [note, setNote] = useState('')
 	const [detail, setDetail] = useState<BookRequest | null>(null)
+	const [receiving, setReceiving] = useState<Shipment | null>(null)
 
 	const mine = state.requests.filter(item => item.branchId === branchId)
 	const stateOf = (item: BookRequest) => requestState(item, state)
@@ -81,7 +83,7 @@ export default function BranchRequests() {
 	const filtering = query !== '' || period !== 'all' || statuses.length !== STATUSES.length
 
 	return <div className="bf-view">
-		<PageHead title="Kitob so‘rovlari" sub={lateCount > 0 ? `${lateCount} ta so‘rov ${LATE_DAYS} kundan beri javob kutmoqda` : undefined}>
+		<PageHead icon={ClipboardList} title="Kitob so‘rovlari" sub={lateCount > 0 ? `${lateCount} ta so‘rov ${LATE_DAYS} kundan beri javob kutmoqda` : undefined}>
 			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Yangi so‘rov</button>
 		</PageHead>
 
@@ -120,7 +122,7 @@ export default function BranchRequests() {
 					const requested = countCopies(item.lines)
 					const sent = sentOf(item)
 					const incoming = state.shipments.filter(ship => ship.requestId === item.id && !ship.receivedAt)
-					const receive = (id: string, number: string) => report(actions.receiveShipment(id), `${number} qabul qilindi.`)
+					const receive = (id: string) => setReceiving(state.shipments.find(ship => ship.id === id) ?? null)
 					return <tr key={item.id} className={status === 'cancelled' ? 'is-muted' : undefined}>
 						<td><button type="button" className="bf-id" onClick={() => setDetail(item)}>{item.number}</button></td>
 						{show('track') && <td><RequestTrack steps={trackSteps(item, state, status)} /></td>}
@@ -129,11 +131,11 @@ export default function BranchRequests() {
 						{show('progress') && <td><div className="bf-progress" title={`${sent} / ${requested} dona yuborilgan`}><span><i style={{ width: `${Math.min(100, (sent / Math.max(requested, 1)) * 100)}%` }} /></span><small>{sent}/{requested}</small></div></td>}
 						{show('date') && <td className="bf-nowrap">{fmtDate(item.createdAt)}{isLate(item) && <span className="bf-tag is-warn"><AlertTriangle size={10} />Kechikdi</span>}</td>}
 						<td className="bf-col-act"><div className="bf-row-actions">
-							{incoming.length > 0 && <button type="button" className="bf-btn is-dark is-quiet" onClick={() => receive(incoming[0].id, incoming[0].number)}><PackageCheck size={12} /> Qabul qildim</button>}
+							{incoming.length > 0 && <button type="button" className="bf-btn is-dark is-quiet" onClick={() => receive(incoming[0].id)}><PackageCheck size={12} /> Qabul qildim</button>}
 							<RowMenu items={[
 								{ label: 'Batafsil', icon: Eye, onClick: () => setDetail(item) },
-								...incoming.slice(1).map(ship => ({ label: `${ship.number} qabul`, icon: PackageCheck, onClick: () => receive(ship.id, ship.number) })),
-								{ label: 'Bekor qilish', icon: XCircle, danger: true, disabled: status !== 'new', onClick: () => report(actions.cancelRequest(item.id), 'So‘rov bekor qilindi.') },
+								...incoming.slice(1).map(ship => ({ label: `${ship.number} qabul`, icon: PackageCheck, onClick: () => receive(ship.id) })),
+								...(status === 'new' ? [{ label: 'Bekor qilish', icon: XCircle, danger: true, onClick: () => report(actions.cancelRequest(item.id), 'So‘rov bekor qilindi.') }] : []),
 							]} />
 						</div></td>
 					</tr>
@@ -148,7 +150,7 @@ export default function BranchRequests() {
 				<LinesEditor state={state} values={values} onChange={setValues} hint={bookId => ({ text: `Filialda: ${stockOf(state, branchId, bookId)} ta` })} />
 				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><textarea value={note} onChange={event => setNote(event.target.value)} maxLength={160} placeholder="Masalan, yangi guruhlar uchun" /></label>
 				<footer className="bf-modal-foot">
-					<span className="bf-note">{lines.length} xil kitob · {countCopies(lines)} dona</span>
+					<span className="bf-note">{lines.length === 0 ? 'Kamida bitta kitob tanlab, sonini kiriting' : `${lines.length} xil kitob · ${countCopies(lines)} dona`}</span>
 					<button type="button" className="bf-btn is-ghost" onClick={() => setCreating(false)}>Bekor qilish</button>
 					<button type="submit" className="bf-btn" disabled={lines.length === 0}><Send size={14} /> So‘rovni yuborish</button>
 				</footer>
@@ -167,10 +169,11 @@ export default function BranchRequests() {
 				<ul className="bf-timeline">
 					<li><strong>So‘rov yuborildi</strong><small>{fmtDateTime(detail.createdAt)}</small></li>
 					{state.printOrders.filter(order => detail.printOrderIds.includes(order.id)).map(order => <li key={order.id}><strong>Tipografiyaga buyurtma: {order.number}</strong><small>{summarize(state, order.lines)}{order.receivedAt ? ' · omborga keldi' : ''}</small></li>)}
-					{state.shipments.filter(ship => ship.requestId === detail.id).map(ship => <li key={ship.id}><strong>{ship.number} yuborildi</strong><small>{summarize(state, ship.lines)} · {fmtDateTime(ship.shippedAt)}{ship.receivedAt ? ` · qabul qilindi ${fmtDateTime(ship.receivedAt)}` : ' · qabul kutilmoqda'}</small></li>)}
+					{state.shipments.filter(ship => ship.requestId === detail.id).map(ship => <li key={ship.id}><strong>{ship.number} yuborildi</strong><small>{summarize(state, ship.lines)} · {fmtDateTime(ship.shippedAt)}{ship.receivedAt ? ` · qabul qilindi ${fmtDateTime(ship.receivedAt)}` : ' · qabul kutilmoqda'}{shortageOf(ship) > 0 ? ` · kamomad ${shortageOf(ship)} dona${ship.receiveNote ? ` (${ship.receiveNote})` : ''}` : ''}</small></li>)}
 				</ul>
 				{outstandingLines(detail, state.shipments).length > 0 && !detail.cancelled && <p className="bf-note">Yuborilmagan qism ombor mudirida: kitob kelishi bilan yuboriladi.</p>}
 			</div>
 		</Modal>}
+		{receiving && <ReceiveModal kind="shipment" source={receiving} onClose={() => setReceiving(null)} />}
 	</div>
 }

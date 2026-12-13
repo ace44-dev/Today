@@ -1,8 +1,11 @@
-import { AlertTriangle, ArrowRight, BookOpen, CheckCircle2, CircleDollarSign, ClipboardList, PackageCheck, Plus, Timer } from 'lucide-react'
+import { useState } from 'react'
+import { AlertTriangle, ArrowRight, BookOpen, Store, CheckCircle2, CircleDollarSign, ClipboardList, PackageCheck, Plus, Timer } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { useBookflow } from '../useBookflow'
-import { branchDebt, dueLabel, formatSum, overdueShipments, paymentState, requestState, shipmentTotal, totalStock } from '../selectors'
+import { branchDebt, dueLabel, formatSum, overdueShipments, paymentState, requestState, shipmentDue, totalStock } from '../selectors'
+import ReceiveModal from '../ReceiveModal'
+import type { Shipment } from '../types'
 import { Kpi, PageHead } from '../ui'
 import MyKpiCard from '../../results/MyKpiCard';
 import { RequestTrack, StatusPill } from '../track'
@@ -10,13 +13,14 @@ import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize } from '../format'
 
 export default function BranchDashboard() {
-	const { state, branchId, now, actions, report } = useBookflow()
+	const { state, branchId, now } = useBookflow()
+	const [receiving, setReceiving] = useState<Shipment | null>(null)
 	const branch = state.branches.find(item => item.id === branchId)
 	const shipments = state.shipments.filter(item => item.branchId === branchId)
 	const requests = state.requests.filter(item => item.branchId === branchId)
 	const debt = branchDebt(shipments, branchId)
 	const overdue = overdueShipments(shipments, now)
-	const overdueSum = overdue.reduce((sum, item) => sum + shipmentTotal(item), 0)
+	const overdueSum = overdue.reduce((sum, item) => sum + shipmentDue(item), 0)
 	const toReceive = shipments.filter(item => !item.receivedAt)
 	const dueSoon = shipments.filter(item => paymentState(item, now) === 'due_soon')
 	const active = requests.filter(item => !['closed', 'cancelled'].includes(requestState(item, state)))
@@ -25,7 +29,7 @@ export default function BranchDashboard() {
 
 	return <div className="bf-view">
 		<MyKpiCard />
-		<PageHead title={`${branch?.name ?? 'Filial'} filiali`}>
+		<PageHead icon={Store} title={/filial/i.test(branch?.name ?? '') ? branch!.name : `${branch?.name ?? 'Filial'} filiali`}>
 			<Link className="bf-btn" to={base('/requests')}><Plus size={14} /> Kitob so‘rash</Link>
 		</PageHead>
 
@@ -62,22 +66,23 @@ export default function BranchDashboard() {
 				<div className="bf-todo">
 					{overdue.map(item => <div key={item.id} className="bf-todo-item is-danger">
 						<i><AlertTriangle size={13} /></i>
-						<p><strong>{item.number}</strong> to‘lov muddati o‘tgan<small>{formatSum(shipmentTotal(item))} so‘m · {dueLabel(item, now)}</small></p>
+						<p><strong>{item.number}</strong> to‘lov muddati o‘tgan<small>{formatSum(shipmentDue(item))} so‘m · {dueLabel(item, now)}</small></p>
 						<Link className="bf-btn is-ghost is-quiet" to={base('/payments')}>To‘lovlar</Link>
 					</div>)}
 					{toReceive.map(item => <div key={item.id} className="bf-todo-item is-warn">
 						<i><PackageCheck size={13} /></i>
 						<p><strong>{item.number}</strong> yuborildi: sanab qabul qiling<small>{summarize(state, item.lines, 2)}</small></p>
-						<button type="button" className="bf-btn is-dark is-quiet" onClick={() => report(actions.receiveShipment(item.id), `${item.number} qabul qilindi.`)}>Qabul qildim</button>
+						<button type="button" className="bf-btn is-dark is-quiet" onClick={() => setReceiving(item)}>Qabul qildim</button>
 					</div>)}
 					{dueSoon.map(item => <div key={item.id} className="bf-todo-item is-warn">
 						<i><Timer size={13} /></i>
-						<p><strong>{item.number}</strong> to‘lov muddati yaqin<small>{formatSum(shipmentTotal(item))} so‘m · {dueLabel(item, now)}</small></p>
+						<p><strong>{item.number}</strong> to‘lov muddati yaqin<small>{formatSum(shipmentDue(item))} so‘m · {dueLabel(item, now)}</small></p>
 						<Link className="bf-btn is-ghost is-quiet" to={base('/payments')}>To‘lovlar</Link>
 					</div>)}
 					{nothing && <div className="bf-empty is-ok"><CheckCircle2 size={18} />Hammasi joyida: kutilayotgan ish yo‘q.</div>}
 				</div>
 			</section>
 		</div>
+		{receiving && <ReceiveModal kind="shipment" source={receiving} onClose={() => setReceiving(null)} />}
 	</div>
 }

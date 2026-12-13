@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { X, type LucideIcon } from 'lucide-react'
 
 import type { Tone } from './format'
 import { bookById, formatSum } from './selectors'
@@ -48,6 +48,7 @@ export function LinesEditor({ state, values, onChange, hint, maxFor }: {
 	hint?: (bookId: string) => { text: string; low?: boolean } | null
 	maxFor?: (bookId: string) => number | undefined
 }) {
+	if (state.books.length === 0) return <div className="bf-empty">Kitoblar ro‘yxati yuklanmadi. Sahifani yangilang (Ctrl+F5) yoki katalogda kitob borligini tekshiring.</div>
 	return <div className="bf-lines bf-lines-scroll">
 		{state.books.map(book => {
 			const note = hint?.(book.id)
@@ -65,16 +66,18 @@ export function EmptyState({ children }: { children: ReactNode }) {
 	return <div className="bf-empty">{children}</div>
 }
 
-export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+export function PageHead({ title, sub, icon: Icon, children }: { title: string; sub?: string; icon?: LucideIcon; children?: ReactNode }) {
 	return <header className="bf-head">
-		<div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+		<div>{Icon && <span className="bf-head-icon" aria-hidden="true"><Icon size={24} /></span>}<div><h1>{title}</h1>{sub && <p>{sub}</p>}</div></div>
 		{children && <div className="bf-head-actions">{children}</div>}
 	</header>
 }
 
 export function Kpi({ label, value, unit, icon, foot, hero, danger }: { label: string; value: ReactNode; unit?: string; icon: ReactNode; foot?: ReactNode; hero?: boolean; danger?: boolean }) {
-	return <article className={`bf-kpi bf-kpi${hero ? ' is-hero' : ''}${danger ? ' is-danger' : ''}`}>
-		<div className="bf-kpi-top"><span>{label}</span><span className="bf-kpi-icon">{icon}</span></div>
+	// Ekran o'quvchi raqam va birlikni bitta ma'no sifatida o'qisin: "Jami qarz: 0 so'm".
+	const spoken = typeof value === 'string' || typeof value === 'number' ? `${label}: ${value}${unit ? ` ${unit}` : ''}` : undefined
+	return <article className={`bf-kpi bf-kpi${hero ? ' is-hero' : ''}${danger ? ' is-danger' : ''}`} aria-label={spoken}>
+		<div className="bf-kpi-top"><span>{label}</span><span className="bf-kpi-icon" aria-hidden="true">{icon}</span></div>
 		<strong className="bf-kpi-value">{value}{unit && <small>{unit}</small>}</strong>
 		{foot && <footer className="bf-kpi-foot">{foot}</footer>}
 	</article>

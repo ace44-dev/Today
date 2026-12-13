@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -119,7 +120,7 @@ export class PublisherService {
    * Portal bosqichini bir pog'ona oldinga yoki orqaga (undo) o'zgartiradi.
    * Har bir ichki holat o'zgarishi buyurtma tarixiga yoziladi.
    */
-  async setStatus(id: number, target: PortalStage, userId: number) {
+  async setStatus(id: number, target: PortalStage, userId: number, role?: string) {
     await this.dataSource.transaction(async (manager) => {
       const [order] = await manager.query(
         `SELECT status FROM book_orders WHERE id = $1 FOR UPDATE`,
@@ -133,6 +134,11 @@ export class PublisherService {
         throw new BadRequestException('Bekor qilingan buyurtma bosqichini o‘zgartirib bo‘lmaydi.');
       }
       if (currentStage === target) return;
+
+      // "Yetkazib berildi"ni nashriyot o'zi belgilamaydi: uni markaz (qabul qilgan tomon) tasdiqlaydi.
+      if (role === 'publisher' && (target === 'delivered' || currentStage === 'delivered')) {
+        throw new ForbiddenException('Yetkazilganini markaz qabul qilganda tasdiqlaydi.');
+      }
 
       const diff = PORTAL_STAGES.indexOf(target) - PORTAL_STAGES.indexOf(currentStage);
       if (Math.abs(diff) !== 1) {

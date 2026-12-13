@@ -28,6 +28,15 @@ export interface Line {
 export interface ShipmentLine extends Line {
 	/** Yuborilgan paytdagi narx (snapshot). */
 	unitPrice: number
+	/** Ombor yuborgan son. `quantity` — qabul qilingandan keyin filialga haqiqatda kelgan son (kamomad bo'lsa kam). */
+	sentQuantity?: number
+}
+
+/** Tipografiya buyurtmasi qatori: `receivedQuantity` — ombor sanab qabul qilgan son. */
+export interface PrintLine extends Line {
+	receivedQuantity?: number | null
+	/** Buyurtma berilgan paytdagi katalog narxi (nusxa). */
+	unitPrice?: number
 }
 
 /** Filialning ombor mudiridan so'rovi. */
@@ -55,8 +64,55 @@ export interface Shipment {
 	lines: ShipmentLine[]
 	/** Filial kitoblarni qabul qilgan vaqt. */
 	receivedAt: string | null
-	/** Ombor mudiri "to'landi" belgilagan vaqt. */
+	/** Kamomad bo'lsa, filial yozgan sabab. */
+	receiveNote?: string
+	/** To'liq yopilgan sana (filial topshirgan pul yuborma narxini qoplagan paytdan): YYYY-MM-DD. Qisman bo'lsa null. */
 	paidAt: string | null
+	/** Shu yubormaga hisoblangan topshirilgan pul (eng eski yubormadan boshlab yopiladi). */
+	paidAmount: number
+}
+
+/** Filial ombor mudiriga topshirgan pul; faqat ombor mudiri yozadi. */
+export interface Payment {
+	id: string
+	branchId: string
+	amount: number
+	/** Pul topshirilgan sana: YYYY-MM-DD. */
+	paidOn: string
+	note: string
+	createdAt: string
+	/** Yozgan xodim ismi. */
+	by: string | null
+}
+
+/** Filial kitobni o'quvchiga berdi: kim, narx (nusxa), olingan pul. */
+/** O'quvchi bergan pulning bitta qismi (qachon va qancha). */
+export interface SalePayment {
+	id: string
+	amount: number
+	at: string
+}
+
+export interface Sale {
+	id: string
+	branchId: string
+	studentId: number | null
+	studentName: string
+	bookId: string
+	quantity: number
+	unitPrice: number
+	/** O'quvchidan olingan pul (qisman bo'lishi mumkin). */
+	paid: number
+	/** O'quvchi pulni necha marta va qachon bergani. */
+	payments: SalePayment[]
+	note: string
+	createdAt: string
+}
+
+export interface StudentHit {
+	id: number
+	fullName: string
+	groupName: string
 }
 
 /** Ombor mudirining tipografiyaga buyurtmasi (bosqichlar nashriyot portali bilan bir xil). */
@@ -65,11 +121,13 @@ export interface PrintOrder {
 	number: string
 	createdAt: string
 	status: OrderStatus
-	lines: Line[]
+	lines: PrintLine[]
 	requestIds: string[]
 	note: string
 	/** Ombor mudiri tayyor kitoblarni omborga qabul qilgan vaqt. */
 	receivedAt: string | null
+	/** Kamomad bo'lsa, ombor yozgan sabab. */
+	receiveNote?: string
 }
 
 export type MovementKind = 'shipment_out' | 'shipment_in' | 'print_in' | 'handed_out' | 'adjust'
@@ -94,6 +152,8 @@ export interface BookflowState {
 	stock: Record<LocationId, Record<string, number>>
 	requests: BookRequest[]
 	shipments: Shipment[]
+	payments: Payment[]
+	sales: Sale[]
 	printOrders: PrintOrder[]
 	movements: Movement[]
 	/** Filialga to'lov muddati (kun) — yuborishda standart qiymat. */
@@ -105,3 +165,26 @@ export type RequestState = 'new' | 'ordered' | 'partial' | 'shipped' | 'closed' 
 export type PaymentState = 'paid' | 'overdue' | 'due_soon' | 'open'
 
 export type ActionResult = { ok: true } | { ok: false; error: string }
+
+/** Ombor ↔ nashriyot hisobi: omborga kelgan tipografiya buyurtmalari va ombor yozgan to'lovlar. */
+export interface SupplierOrder {
+	id: string
+	number: string
+	createdAt: string
+	receivedAt: string | null
+	status: OrderStatus
+	/** Qabul qilingan buyurtma uchun kelgan son × narx; kelmaganlar uchun buyurtma qiymati. */
+	total: number
+	paid: number
+	paidAt: string | null
+}
+export interface SupplierPayment { id: string; amount: number; paidOn: string; note: string; createdAt: string; by: string | null }
+export interface SupplierLedgerData {
+	orders: SupplierOrder[]
+	payments: SupplierPayment[]
+	owed: number
+	paid: number
+	debt: number
+	/** Hali omborga kelmagan buyurtmalar qiymati (qarzga hali kirmagan). */
+	pending: number
+}

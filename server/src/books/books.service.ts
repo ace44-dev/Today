@@ -35,7 +35,8 @@ export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   superadmin: [...ORDER_STATUSES],
   manager: ['cancelled', 'delivered'],
-  publisher: ['accepted', 'printing', 'ready', 'delivering', 'delivered'],
+  // "Yetkazildi"ni nashriyot emas, qabul qilgan markaz (manager/ombor/filial) tasdiqlaydi.
+  publisher: ['accepted', 'printing', 'ready', 'delivering'],
   examiner: [],
   teacher: [],
   student: [],

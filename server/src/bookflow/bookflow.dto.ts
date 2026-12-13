@@ -1,11 +1,23 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
 
 export class LineDto {
   @Matches(/^\d+$/, { message: 'Kitob noto‘g‘ri.' }) bookId: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(100000) quantity: number;
+}
+
+/** Qabulda sanalgan son (0 ham bo'lishi mumkin: hech narsa kelmagan). */
+export class ReceivedLineDto {
+  @Matches(/^\d+$/, { message: 'Kitob noto‘g‘ri.' }) bookId: string;
+  @Type(() => Number) @IsInt({ message: 'Son butun bo‘lsin.' }) @Min(0, { message: 'Son manfiy bo‘lmasin.' }) @Max(100000) quantity: number;
+}
+
+/** Qabul: `lines` berilmasa hammasi to'liq keldi. Kamomadda `note` (sabab) shart. */
+export class ReceiveDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ReceivedLineDto) lines?: ReceivedLineDto[];
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
 const lines = () => [IsArray(), ArrayMinSize(1), ArrayMaxSize(100), ValidateNested({ each: true }), Type(() => LineDto)];
@@ -22,8 +34,26 @@ export class ShipRequestDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'To‘lov muddatini kiriting.' }) dueDate: string;
 }
 
-export class PaidDto {
-  @IsBoolean() paid: boolean;
+const money = () => [Type(() => Number), IsNumber({ maxDecimalPlaces: 2 }, { message: 'Summa noto‘g‘ri.' }), Max(1_000_000_000_000)];
+
+/** Ombor mudiri: filial shuncha pul topshirdi. */
+export class RecordPaymentDto {
+  @IsString() @MaxLength(120) branchId: string;
+  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bo‘lsin.' }) amount: number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana noto‘g‘ri.' }) paidOn?: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+/** Filial: o'quvchi ilgari qisman to'lagan kitob uchun yana pul berdi. */
+/** Ombor mudiri: nashriyotga shuncha to'ladi. */
+export class SupplierPaymentDto {
+  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bo‘lsin.' }) amount: number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana noto‘g‘ri.' }) paidOn?: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class CollectDto {
+  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bo‘lsin.' }) amount: number;
 }
 
 export class CreatePrintOrderDto {
@@ -36,6 +66,11 @@ export class HandOutDto {
   @IsString() @MaxLength(120) branchId: string;
   @Matches(/^\d+$/) bookId: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(100000) quantity: number;
+  /** Mavjud o'quvchi (ixtiyoriy). Bo'lmasa `studentName` erkin yoziladi. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) studentId?: number;
+  @IsString() @MinLength(2, { message: 'O‘quvchi ismini kiriting.' }) @MaxLength(180) studentName: string;
+  /** O'quvchidan olingan pul. Ko'rsatilmasa — to'liq narx. */
+  @IsOptional() @apply(money()) @Min(0) paid?: number;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 

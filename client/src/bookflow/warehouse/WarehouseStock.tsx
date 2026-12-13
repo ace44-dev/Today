@@ -52,7 +52,7 @@ export default function WarehouseStock() {
 	}
 
 	return <div className="bf-view">
-		<PageHead title="Ombor va filiallar" sub={`Omborda ${totalStock(state, WAREHOUSE)} dona · ${formatSum(worth)} so‘m`} />
+		<PageHead icon={Boxes} title="Ombor va filiallar" sub={`Omborda ${totalStock(state, WAREHOUSE)} dona · ${formatSum(worth)} so‘m`} />
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
 			{ key: 'warehouse', label: 'Markaziy ombor', icon: WarehouseIcon, count: state.books.length },
@@ -103,7 +103,6 @@ export default function WarehouseStock() {
 		{tab === 'history' && <>
 			<div className="bf-toolbar">
 				<SelectCtl icon={Boxes} label="Joy bo‘yicha filtr" value={where} onChange={setWhere} options={[{ value: 'all', label: 'Hamma joy' }, ...places.map(place => ({ value: place.id, label: place.name }))]} />
-				<span className="bf-faint">Hech narsa izsiz yo‘qolmaydi: har bir o‘zgarish shu yerda qoladi.</span>
 			</div>
 			<div className="bf-table-wrap">
 				<table className="bf-data-table">

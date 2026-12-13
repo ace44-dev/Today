@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { AdjustStockDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, PaidDto, PaymentTermDto, ShipRequestDto } from './bookflow.dto.js';
+import { AdjustStockDto, CollectDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, PaymentTermDto, ReceiveDto, RecordPaymentDto, ShipRequestDto, SupplierPaymentDto } from './bookflow.dto.js';
 import { BookflowService } from './bookflow.service.js';
 
 const ID = new ParseIntPipe();
@@ -48,15 +48,61 @@ export class BookflowController {
   @Post('shipments/:id/receive')
   @HttpCode(HttpStatus.OK)
   @Roles('superadmin', 'branch')
-  receive(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
-    return this.bookflow.receiveShipment(id, request.user!);
+  receive(@Param('id', ID) id: number, @Body() dto: ReceiveDto, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.receiveShipment(id, request.user!, dto);
   }
 
-  @Post('shipments/:id/paid')
+  @Post('payments')
+  @Roles('superadmin', 'warehouse')
+  recordPayment(@Body() dto: RecordPaymentDto, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.recordPayment(dto, request.user!);
+  }
+
+  @Post('payments/:id/void')
   @HttpCode(HttpStatus.OK)
   @Roles('superadmin', 'warehouse')
-  paid(@Param('id', ID) id: number, @Body() dto: PaidDto) {
-    return this.bookflow.setShipmentPaid(id, dto.paid);
+  voidPayment(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.voidPayment(id, request.user!);
+  }
+
+  /** Ombor ↔ nashriyot hisobi: nashriyotga qarz, to'lovlar (nashriyot faqat ko'radi). */
+  @Get('supplier')
+  @Roles('superadmin', 'warehouse', 'publisher')
+  supplier() {
+    return this.bookflow.supplierLedger();
+  }
+
+  @Post('supplier/payments')
+  @Roles('superadmin', 'warehouse')
+  recordSupplierPayment(@Body() dto: SupplierPaymentDto, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.recordSupplierPayment(dto, request.user!);
+  }
+
+  @Post('supplier/payments/:id/void')
+  @HttpCode(HttpStatus.OK)
+  @Roles('superadmin', 'warehouse')
+  voidSupplierPayment(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.voidSupplierPayment(id, request.user!);
+  }
+
+  @Get('students')
+  @Roles('superadmin', 'warehouse', 'branch')
+  students(@Query('q') q = '') {
+    return this.bookflow.searchStudents(String(q).slice(0, 80));
+  }
+
+  @Post('sales/:id/void')
+  @HttpCode(HttpStatus.OK)
+  @Roles('superadmin', 'branch')
+  voidSale(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.voidSale(id, request.user!);
+  }
+
+  @Post('sales/:id/collect')
+  @HttpCode(HttpStatus.OK)
+  @Roles('superadmin', 'branch')
+  collect(@Param('id', ID) id: number, @Body() dto: CollectDto, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.collectSale(id, dto, request.user!);
   }
 
   @Post('print-orders')
@@ -67,7 +113,7 @@ export class BookflowController {
 
   @Post('print-orders/:id/advance')
   @HttpCode(HttpStatus.OK)
-  @Roles('superadmin', 'warehouse', 'publisher')
+  @Roles('superadmin', 'publisher')
   advance(@Param('id', ID) id: number) {
     return this.bookflow.advancePrintOrder(id);
   }
@@ -75,8 +121,8 @@ export class BookflowController {
   @Post('print-orders/:id/receive')
   @HttpCode(HttpStatus.OK)
   @Roles('superadmin', 'warehouse')
-  receivePrint(@Param('id', ID) id: number) {
-    return this.bookflow.receivePrintOrder(id);
+  receivePrint(@Param('id', ID) id: number, @Body() dto: ReceiveDto) {
+    return this.bookflow.receivePrintOrder(id, dto);
   }
 
   @Post('hand-out')

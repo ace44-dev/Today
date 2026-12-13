@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Phone, Plus } from 'lucide-react'
+import { ArrowRight, Check, Clock, Phone, Plus } from 'lucide-react'
 
 import { Modal } from '../../bookflow/ui'
 import { Status, Track } from '../../bookflow/track'
@@ -8,7 +8,7 @@ import { NEXT_ACTION_LABEL, STATUS_LABEL, formatOrderDate, formatSum, isTerminal
 import { STAGE_DEFS, STATUS_ICON, STATUS_TONE, stageSteps } from '../stages'
 import type { Order } from '../types'
 
-export default function OrderDetail({ order, now, term, onClose, onAdvance, onPay }: { order: Order; now: Date; term: number; onClose: () => void; onAdvance: (number: string) => void; onPay: () => void }) {
+export default function OrderDetail({ order, now, term, onClose, onAdvance, onPay, canPay = true, canConfirm = true }: { order: Order; now: Date; term: number; onClose: () => void; onAdvance: (number: string) => void; onPay: () => void; canPay?: boolean; canConfirm?: boolean }) {
 	return <Modal wide kicker={order.number} title={order.studentName} onClose={onClose}>
 		<div className="bf-detail">
 			<div className="pp-detail-meta">
@@ -39,13 +39,13 @@ export default function OrderDetail({ order, now, term, onClose, onAdvance, onPa
 				<div><small>To‘lov</small><PayBar order={order} now={now} term={term} /></div>
 				<div><small>Qoldiq</small><b className={orderDue(order) > 0 ? 'pp-due' : 'pp-plus'}>{orderDue(order) > 0 ? `${formatSum(orderDue(order))} so‘m` : 'Qarz yo‘q'}</b></div>
 				<PayStatus order={order} now={now} term={term} />
-				{orderDue(order) > 0 && <button type="button" className="bf-btn is-dark is-quiet" onClick={onPay}><Plus size={12} /> To‘lov kiritish</button>}
+				{canPay && orderDue(order) > 0 && <button type="button" className="bf-btn is-dark is-quiet" onClick={onPay}><Plus size={12} /> To‘lov kiritish</button>}
 			</div>
 
 			{order.note && <p className="pp-note"><small>Izoh</small>{order.note}</p>}
 
 			<footer className="bf-modal-foot">
-				{isTerminal(order.status) ? <span className="bf-note pp-done"><Check size={14} /> Buyurtma yetkazib berilgan</span> : <button type="button" className="bf-btn" onClick={() => onAdvance(order.number)}>{NEXT_ACTION_LABEL[order.status]} <ArrowRight size={14} /></button>}
+				{isTerminal(order.status) ? <span className="bf-note pp-done"><Check size={14} /> Buyurtma yetkazib berilgan</span> : order.status === 'delivering' && !canConfirm ? <span className="bf-note pp-wait"><Clock size={14} /> Markaz qabul qilganda yetkazilgan deb belgilanadi</span> : <button type="button" className="bf-btn" onClick={() => onAdvance(order.number)}>{NEXT_ACTION_LABEL[order.status]} <ArrowRight size={14} /></button>}
 				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Yopish</button>
 			</footer>
 		</div>

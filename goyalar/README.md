@@ -1,0 +1,40 @@
+# G'oyalar
+
+Loyiha g'oyalari, qarorlari va rejalari shu papkada. Har g'oya **alohida faylda**, shunda hujjatlar (`docs/`) bilan aralashmaydi.
+
+**Yangi suhbat boshida shu faylni o'qing.** Yangi g'oya bo'lsa: yangi fayl oching (`NN-qisqa-nom.md`), pastdagi jadvalga qator qo'shing.
+
+**Holatlar:** `G'oya` (muhokamada) · `Qaror` (kelishilgan, hali qilinmagan) · `Jarayonda` · `Bajarildi` · `Rad etildi`
+
+## Ro'yxat
+
+| № | G'oya | Holat | Sana |
+|---|---|---|---|
+| 01 | [Har panel o'z aksenti va zichligi bilan](01-panel-aksent-va-zichlik.md) | Qaror | 2026-12-13 |
+| 02 | [Har rolning "kunlik ishi" bo'yicha birinchi ekran](02-rol-kunlik-ish.md) | Qaror | 2026-12-13 |
+| 03 | [Kengaytma bilan test](03-kengaytma-test.md) | 1-davra bajarildi, qayta tekshirish kutilmoqda | 2026-12-13 |
+| 04 | [Qabulda kamomad](04-qabulda-kamomad.md) | Bajarildi | 2026-12-13 |
+| 05 | [O'quvchi kesimida jami qarz](05-oquvchi-jami-qarz.md) | G'oya | 2026-12-13 |
+| 06 | [Nashriyot to'lovni tasdiqlashi](06-nashriyot-tasdigi.md) | G'oya | 2026-12-13 |
+| 07 | [Ombor ↔ nashriyot hisobi tipografiya buyurtmasiga ko'chdi](07-buyurtma-jadvallari.md) | Bajarildi | 2026-12-13 |
+| 10 | [Qabul anketasi: kurslar, ko'p telefon, chala saqlash](10-qabul-anketasi.md) | Bajarildi | 2026-12-13 |
+| 08 | [Nashriyot hisobi buxgalter Excelga](08-buxgalter-excel.md) | G'oya | 2026-12-13 |
+| 09 | [Kim nimani bosadi (rol qoidalari)](09-rol-qoidalari.md) | Bajarildi | 2026-12-13 |
+
+## Mayda ishlar (alohida fayl kerak emas)
+
+- Filial "So'rovlar" va "Mavjud kitoblar" sahifalaridagi takrorlarni (Jarayon + Holat, holat filtri) tozalash. Ombor va nashriyotda tozalangan.
+- Katalog: "Maktab yilnomasi (maxsus nashr)" narxi 0, test kitob "ddd".
+- Productionda migratsiyalar: `npm run migration:run:prod` (`1800400000000`, `1800500000000`).
+- Barcha o'zgarishlar commit qilinmagan; foydalanuvchi so'raganda commit qilinadi.
+
+## Fayl shabloni
+
+```
+# Nomi
+**Holat:** G'oya · **Sana:** YYYY-MM-DD
+
+Nima va nima uchun. Kim aytdi yoki qaror qildi.
+
+## Keyingi qadam
+```

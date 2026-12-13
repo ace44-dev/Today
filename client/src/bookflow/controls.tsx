@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, MoreHorizontal, type LucideIcon } from 'lucide-react'
 
 import { useFloatingMenu, type SortState } from './hooks'
@@ -14,13 +15,13 @@ export function MultiSelect({ icon: Icon, label, options, selected, onChange, da
 	onChange: (next: string[]) => void
 	dark?: boolean
 }) {
-	const { open, ref, place, toggle } = useFloatingMenu(options.length * 36 + 60, 240)
+	const { open, ref, menuRef, place, toggle, host } = useFloatingMenu(options.length * 36 + 60, 240)
 	const all = selected.length === options.length
 	return <div className="bf-pop" ref={ref}>
 		<button type="button" className={`bf-ctl${dark ? ' is-dark' : ''}`} aria-haspopup="true" aria-expanded={open} onClick={toggle}>
 			{Icon && <Icon size={13} />}{label}<ChevronDown size={13} />
 		</button>
-		{open && <div className="bf-menu is-fixed" role="group" aria-label={label} style={place}>
+		{open && host && createPortal(<div className="bf-menu is-fixed" role="group" aria-label={label} style={place} ref={menuRef}>
 			{options.map(option => {
 				const OptionIcon = option.icon
 				return <label key={option.value} className="bf-menu-item">
@@ -34,7 +35,7 @@ export function MultiSelect({ icon: Icon, label, options, selected, onChange, da
 				<button type="button" onClick={() => onChange(options.map(option => option.value))} disabled={all}>Hammasi</button>
 				<button type="button" onClick={() => onChange([])} disabled={selected.length === 0}>Tozalash</button>
 			</div>
-		</div>}
+		</div>, host)}
 	</div>
 }
 
@@ -42,15 +43,15 @@ export interface RowMenuItem { label: string; icon?: LucideIcon; onClick: () => 
 
 /** Qator oxiridagi "⋯" menyusi. Jadval ichida kesilmasligi uchun `fixed` joylashadi. */
 export function RowMenu({ items, label = 'Amallar' }: { items: RowMenuItem[]; label?: string }) {
-	const { open, setOpen, ref, place, toggle } = useFloatingMenu(items.length * 36 + 8, 180)
+	const { open, setOpen, ref, menuRef, place, toggle, host } = useFloatingMenu(items.length * 36 + 8, 180)
 	return <div className="bf-pop" ref={ref}>
 		<button type="button" className="bf-icon-btn" aria-label={label} aria-haspopup="true" aria-expanded={open} onClick={toggle}><MoreHorizontal size={16} /></button>
-		{open && <div className="bf-menu is-narrow is-fixed" role="menu" style={place}>
+		{open && host && createPortal(<div className="bf-menu is-narrow is-fixed" role="menu" style={place} ref={menuRef}>
 			{items.map(item => {
 				const Icon = item.icon
 				return <button key={item.label} type="button" role="menuitem" disabled={item.disabled} className={`bf-menu-action${item.danger ? ' is-danger' : ''}`} onClick={() => { setOpen(false); item.onClick() }}>{Icon && <Icon size={13} />}{item.label}</button>
 			})}
-		</div>}
+		</div>, host)}
 	</div>
 }
 

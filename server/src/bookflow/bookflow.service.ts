@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { allocatePayments, branchDebtCents, cents } from './allocation.js';
+import { countReceived, ReceivingError, type SentLine } from './receiving.js';
 import type {
-  AdjustStockDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, LineDto, ShipRequestDto,
+  AdjustStockDto, CollectDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, LineDto, ReceiveDto, RecordPaymentDto, ShipRequestDto, SupplierPaymentDto,
 } from './bookflow.dto.js';
 
 export const WAREHOUSE = 'warehouse';
@@ -10,6 +12,12 @@ const TERM_KEY = 'bookflow.paymentTermDays';
 const COLORS = ['#315b52', '#bd623f', '#536b8c', '#b58a40', '#59734e', '#657997', '#8c5e61', '#63848a'];
 
 type Actor = { sub: number; role: string };
+
+/** `YYYY-MM-DD` haqiqiy kalendar sanasimi (2026-02-31 kabilarni rad etadi). */
+export const isRealDate = (value: string) => {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 /** Filial nomidan barqaror identifikator (klientdagi `branchId`). */
 export const branchSlug = (name: string) =>
@@ -109,13 +117,39 @@ export class BookflowService {
     const shipments = await this.dataSource.query(
       `SELECT s.id::text AS id, 'YU-' || extract(year FROM s.shipped_at AT TIME ZONE 'Asia/Tashkent')::int || '-' || lpad(s.id::text, 4, '0') AS number,
               s.request_id::text AS "requestId", s.branch_id AS "branchId", s.shipped_at AS "shippedAt", s.due_date::text AS "dueDate",
-              s.received_at AS "receivedAt", s.paid_at AS "paidAt",
-              COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'quantity', l.quantity, 'unitPrice', l.unit_price::float8) ORDER BY l.book_id) FROM bf_shipment_lines l WHERE l.shipment_id = s.id), '[]'::json) AS lines
+              s.received_at AS "receivedAt", s.receive_note AS "receiveNote",
+              COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'quantity', COALESCE(l.received_quantity, l.quantity), 'sentQuantity', l.quantity, 'unitPrice', l.unit_price::float8) ORDER BY l.book_id) FROM bf_shipment_lines l WHERE l.shipment_id = s.id), '[]'::json) AS lines
        FROM bf_shipments s ${branchFilter('s.branch_id')} ORDER BY s.shipped_at DESC, s.id DESC`, p);
+
+    const payments: { id: string; branchId: string; amount: number; paidOn: string; note: string; createdAt: string; by: string | null }[] = await this.dataSource.query(
+      `SELECT p.id::text AS id, p.branch_id AS "branchId", p.amount::float8 AS amount, p.paid_on::text AS "paidOn", p.note, p.created_at AS "createdAt", u.full_name AS by
+       FROM bf_payments p LEFT JOIN users u ON u.id = p.created_by
+       WHERE p.voided_at IS NULL ${scope ? 'AND p.branch_id = $1' : ''} ORDER BY p.paid_on DESC, p.id DESC`, p);
+
+    const sales = await this.dataSource.query(
+      `SELECT s.id::text AS id, s.branch_id AS "branchId", s.student_id AS "studentId", s.student_name AS "studentName", s.book_id::text AS "bookId",
+              s.quantity, s.unit_price::float8 AS "unitPrice", s.paid::float8 AS paid, s.note, s.created_at AS "createdAt",
+              COALESCE((SELECT json_agg(json_build_object('id', sp.id::text, 'amount', sp.amount::float8, 'at', sp.created_at) ORDER BY sp.created_at, sp.id)
+                        FROM bf_sale_payments sp WHERE sp.sale_id = s.id), '[]'::json) AS payments
+       FROM bf_sales s WHERE s.voided_at IS NULL ${scope ? 'AND s.branch_id = $1' : ''} ORDER BY s.created_at DESC, s.id DESC`, p);
+
+    // Qarz: yuborma narxi − topshirilgan pul; pul eng eski yubormadan boshlab yopiladi.
+    const allocation = allocatePayments(
+      shipments.map((item: { id: string; branchId: string; shippedAt: string; lines: { quantity: number; unitPrice: number }[] }) => ({
+        id: Number(item.id), branchId: item.branchId, shippedAt: new Date(item.shippedAt).toISOString(),
+        total: item.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0),
+      })),
+      payments.map((item) => ({ branchId: item.branchId, paidOn: item.paidOn, amount: item.amount })),
+    );
+    for (const item of shipments) {
+      const own = allocation.get(Number(item.id));
+      item.paidAmount = own?.paid ?? 0;
+      item.paidAt = own?.paidAt ?? null;
+    }
 
     const printOrders = await this.dataSource.query(
       `SELECT o.id::text AS id, ${num('TP', 'o')} AS number, o.created_at AS "createdAt", o.status, o.note, o.received_at AS "receivedAt",
-              COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'quantity', l.quantity) ORDER BY l.book_id) FROM bf_print_order_lines l WHERE l.print_order_id = o.id), '[]'::json) AS lines,
+              COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'quantity', l.quantity, 'receivedQuantity', l.received_quantity, 'unitPrice', l.unit_price::float8) ORDER BY l.book_id) FROM bf_print_order_lines l WHERE l.print_order_id = o.id), '[]'::json) AS lines,
               COALESCE((SELECT json_agg(pr.request_id::text ORDER BY pr.request_id) FROM bf_print_order_requests pr WHERE pr.request_id IS NOT NULL AND pr.print_order_id = o.id), '[]'::json) AS "requestIds"
        FROM bf_print_orders o
        ${scope ? `WHERE EXISTS (SELECT 1 FROM bf_print_order_requests pr JOIN bf_requests r ON r.id = pr.request_id WHERE pr.print_order_id = o.id AND r.branch_id = $1)` : ''}
@@ -136,7 +170,7 @@ export class BookflowService {
         cover: book.title.toUpperCase().slice(0, 28),
         coverColor: COLORS[Number(book.id) % COLORS.length],
       })),
-      stock, requests, shipments, printOrders, movements, paymentTermDays, seq: 0,
+      stock, requests, shipments, payments, sales, printOrders, movements, paymentTermDays, seq: 0,
     };
   }
 
@@ -144,12 +178,87 @@ export class BookflowService {
   async printOrdersForPublisher() {
     return this.dataSource.query(
       `SELECT o.id::text AS id, ${num('TP', 'o')} AS number, o.created_at AS "createdAt", o.status, o.note, o.received_at AS "receivedAt",
-              COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'title', b.title, 'quantity', l.quantity) ORDER BY b.title)
+              COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'title', b.title, 'quantity', l.quantity, 'receivedQuantity', l.received_quantity, 'unitPrice', l.unit_price::float8) ORDER BY b.title)
                         FROM bf_print_order_lines l JOIN books b ON b.id = l.book_id WHERE l.print_order_id = o.id), '[]'::json) AS lines,
               COALESCE((SELECT json_agg(r.branch_name ORDER BY r.branch_name) FROM bf_print_order_requests pr
                         JOIN bf_requests r ON r.id = pr.request_id WHERE pr.print_order_id = o.id), '[]'::json) AS "forBranches"
        FROM bf_print_orders o ORDER BY o.created_at DESC, o.id DESC`,
     );
+  }
+
+  // ---- Nashriyot hisobi (ombor ↔ nashriyot) ----
+
+  /**
+   * Nashriyotga qarz: omborga **kelgan** tipografiya buyurtmalari (kelgan son × narx) minus ombor yozgan to'lovlar.
+   * To'lov eng eski qabul qilingan buyurtmadan boshlab yopadi (filial hisobi bilan bir xil qoida).
+   */
+  async supplierLedger() {
+    const orders: { id: number; number: string; createdAt: string; receivedAt: string | null; status: string; total: number; ordered: number }[] = await this.dataSource.query(
+      `SELECT o.id, ${num('TP', 'o')} AS number, o.created_at AS "createdAt", o.received_at AS "receivedAt", o.status,
+              COALESCE(SUM(COALESCE(l.received_quantity, l.quantity) * l.unit_price), 0)::float8 AS total,
+              COALESCE(SUM(l.quantity * l.unit_price), 0)::float8 AS ordered
+       FROM bf_print_orders o LEFT JOIN bf_print_order_lines l ON l.print_order_id = o.id
+       GROUP BY o.id ORDER BY o.created_at DESC, o.id DESC`);
+    const payments: { id: string; amount: number; paidOn: string; note: string; createdAt: string; by: string | null }[] = await this.dataSource.query(
+      `SELECT p.id::text AS id, p.amount::float8 AS amount, p.paid_on::text AS "paidOn", p.note, p.created_at AS "createdAt", u.full_name AS by
+       FROM bf_supplier_payments p LEFT JOIN users u ON u.id = p.created_by
+       WHERE p.voided_at IS NULL ORDER BY p.paid_on DESC, p.id DESC`);
+    const received = orders.filter((order) => order.receivedAt);
+    const allocation = allocatePayments(
+      received.map((order) => ({ id: order.id, branchId: 'supplier', shippedAt: new Date(order.receivedAt as string).toISOString(), total: order.total })),
+      payments.map((item) => ({ branchId: 'supplier', paidOn: item.paidOn, amount: item.amount })),
+    );
+    const owed = received.reduce((sum, order) => sum + cents(order.total), 0);
+    const paid = payments.reduce((sum, item) => sum + cents(item.amount), 0);
+    return {
+      orders: orders.map((order) => ({
+        id: String(order.id), number: order.number, createdAt: order.createdAt, receivedAt: order.receivedAt, status: order.status,
+        total: order.receivedAt ? order.total : order.ordered,
+        paid: allocation.get(order.id)?.paid ?? 0,
+        paidAt: allocation.get(order.id)?.paidAt ?? null,
+      })),
+      payments,
+      owed: owed / 100,
+      paid: paid / 100,
+      debt: Math.max(owed - paid, 0) / 100,
+      /** Hali omborga kelmagan (tayyorlanmoqda/yo'lda) buyurtmalar qiymati: qarzga hali kirmagan. */
+      pending: orders.filter((order) => !order.receivedAt).reduce((sum, order) => sum + cents(order.ordered), 0) / 100,
+    };
+  }
+
+  private async supplierDebtCents(manager: EntityManager): Promise<number> {
+    const [owed] = await manager.query(
+      `SELECT COALESCE(SUM(COALESCE(l.received_quantity, l.quantity) * l.unit_price), 0)::float8 AS total
+       FROM bf_print_orders o JOIN bf_print_order_lines l ON l.print_order_id = o.id WHERE o.received_at IS NOT NULL`);
+    const [paid] = await manager.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM bf_supplier_payments WHERE voided_at IS NULL`);
+    return Math.max(cents(owed.total) - cents(paid.total), 0);
+  }
+
+  async recordSupplierPayment(dto: SupplierPaymentDto, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      const [today] = await manager.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS d`);
+      if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana noto‘g‘ri.');
+      if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bo‘lmaydi.');
+      const debt = await this.supplierDebtCents(manager);
+      const amount = cents(dto.amount);
+      if (debt === 0) throw new BadRequestException('Nashriyot oldida qarz yo‘q.');
+      if (amount > debt) throw new BadRequestException(`Summa qarzdan oshib ketdi (qarz ${debt / 100} so‘m).`);
+      const [row] = await manager.query(
+        `INSERT INTO bf_supplier_payments (amount, paid_on, note, created_by) VALUES ($1, COALESCE($2::date, $3::date), $4, $5) RETURNING id`,
+        [amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],
+      );
+      return { id: String(row.id) };
+    });
+  }
+
+  async voidSupplierPayment(id: number, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      const rows: { id: number }[] = await manager.query(`UPDATE bf_supplier_payments SET voided_at = now(), voided_by = $2 WHERE id = $1 AND voided_at IS NULL RETURNING id`, [id, actor.sub]);
+      if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('To‘lov topilmadi yoki allaqachon bekor qilingan.');
+      return { ok: true };
+    });
   }
 
   // ---- Filial ----
@@ -186,7 +295,7 @@ export class BookflowService {
     });
   }
 
-  async receiveShipment(id: number, actor: Actor) {
+  async receiveShipment(id: number, actor: Actor, dto: ReceiveDto = {}) {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const [shipment] = await manager.query(
@@ -194,24 +303,100 @@ export class BookflowService {
       if (!shipment) throw new NotFoundException('Yuborma topilmadi.');
       await this.assertBranch(actor, shipment.branch_id);
       if (shipment.received_at) throw new ConflictException('Bu yuborma allaqachon qabul qilingan.');
-      await manager.query(`UPDATE bf_shipments SET received_at = now() WHERE id = $1`, [id]);
-      const lines: { book_id: number; quantity: number }[] = await manager.query(`SELECT book_id, quantity FROM bf_shipment_lines WHERE shipment_id = $1`, [id]);
-      for (const line of lines) await this.move(manager, shipment.branch_id, line.book_id, line.quantity, 'shipment_in', `${shipment.number} · omborxonadan qabul qilindi`);
-      return { ok: true };
+      const sent: SentLine[] = await manager.query(`SELECT book_id, quantity FROM bf_shipment_lines WHERE shipment_id = $1 ORDER BY book_id`, [id]);
+      const counted = this.count(sent, dto);
+      await manager.query(`UPDATE bf_shipments SET received_at = now(), receive_note = $2 WHERE id = $1`, [id, (dto.note ?? '').trim()]);
+      for (const line of counted.lines) {
+        await manager.query(`UPDATE bf_shipment_lines SET received_quantity = $3 WHERE shipment_id = $1 AND book_id = $2`, [id, line.bookId, line.got]);
+        await this.move(manager, shipment.branch_id, line.bookId, line.got, 'shipment_in', `${shipment.number} · omborxonadan qabul qilindi${line.got < line.sent ? ` (kamomad ${line.sent - line.got})` : ''}`);
+      }
+      return { ok: true, shortage: counted.shortage };
     });
   }
 
-  /** Filial kitobni o'quvchiga berdi (qoldiq kamayadi, yozuv qoladi). */
+  private count(sent: SentLine[], dto: ReceiveDto) {
+    try {
+      return countReceived(sent, dto.lines, dto.note);
+    } catch (error) {
+      if (error instanceof ReceivingError) throw new BadRequestException(error.message);
+      throw error;
+    }
+  }
+
+  /** Filial kitobni o'quvchiga berdi: qoldiq kamayadi, kim va qancha pul bergani yoziladi. */
   async handOut(dto: HandOutDto, actor: Actor) {
     await this.assertBranch(actor, dto.branchId);
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const bookId = Number(dto.bookId);
+      const [book] = await manager.query(`SELECT title, price::float8 AS price FROM books WHERE id = $1`, [bookId]);
+      if (!book) throw new BadRequestException('Kitob katalogda topilmadi.');
       const have = await this.stockOf(manager, dto.branchId, bookId);
       if (dto.quantity > have) throw new BadRequestException(`Filialda faqat ${have} ta bor.`);
-      await this.move(manager, dto.branchId, bookId, -dto.quantity, 'handed_out', (dto.note ?? '').trim() || 'O‘quvchiga berildi');
+
+      let studentName = dto.studentName.trim();
+      if (dto.studentId !== undefined) {
+        const [student] = await manager.query(`SELECT full_name FROM school_students WHERE id = $1`, [dto.studentId]);
+        if (!student) throw new BadRequestException('O‘quvchi topilmadi.');
+        studentName = student.full_name;
+      }
+      const total = cents(book.price * dto.quantity);
+      const paid = dto.paid === undefined ? total : cents(dto.paid);
+      if (paid > total) throw new BadRequestException(`Olingan pul kitob narxidan (${total / 100} so‘m) ko‘p bo‘lishi mumkin emas.`);
+
+      const [sale] = await manager.query(
+        `INSERT INTO bf_sales (branch_id, student_id, student_name, book_id, quantity, unit_price, paid, note, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [dto.branchId, dto.studentId ?? null, studentName, bookId, dto.quantity, book.price, paid / 100, (dto.note ?? '').trim(), actor.sub],
+      );
+      if (paid > 0) await manager.query(`INSERT INTO bf_sale_payments (sale_id, amount, created_by) VALUES ($1, $2, $3)`, [sale.id, paid / 100, actor.sub]);
+      await this.move(manager, dto.branchId, bookId, -dto.quantity, 'handed_out', `${studentName} · ${book.title}`);
       return { ok: true };
     });
+  }
+
+  /** O'quvchi qisman to'lagan kitob uchun yana pul berdi. */
+  async collectSale(id: number, dto: CollectDto, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      const [sale] = await manager.query(`SELECT branch_id, quantity, unit_price::float8 AS price, paid::float8 AS paid FROM bf_sales WHERE id = $1 AND voided_at IS NULL FOR UPDATE`, [id]);
+      if (!sale) throw new NotFoundException('Yozuv topilmadi yoki bekor qilingan.');
+      await this.assertBranch(actor, sale.branch_id);
+      const left = cents(sale.price * sale.quantity) - cents(sale.paid);
+      const amount = cents(dto.amount);
+      if (left <= 0) throw new ConflictException('Bu kitob uchun pul to‘liq olingan.');
+      if (amount > left) throw new BadRequestException(`Qolgan qarz ${left / 100} so‘m, undan ko‘p kiritib bo‘lmaydi.`);
+      await manager.query(`UPDATE bf_sales SET paid = $2 WHERE id = $1`, [id, (cents(sale.paid) + amount) / 100]);
+      await manager.query(`INSERT INTO bf_sale_payments (sale_id, amount, created_by) VALUES ($1, $2, $3)`, [id, amount / 100, actor.sub]);
+      return { ok: true };
+    });
+  }
+
+  /** Xato yozilgan berishni bekor qiladi: kitob filialga qaytadi, yozuv bazada qoladi (kim va qachon bekor qilgani bilan). */
+  async voidSale(id: number, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      const [sale] = await manager.query(
+        `SELECT s.branch_id, s.book_id, s.quantity, s.student_name, b.title FROM bf_sales s JOIN books b ON b.id = s.book_id
+         WHERE s.id = $1 AND s.voided_at IS NULL FOR UPDATE OF s`, [id]);
+      if (!sale) throw new NotFoundException('Yozuv topilmadi yoki allaqachon bekor qilingan.');
+      await this.assertBranch(actor, sale.branch_id);
+      await manager.query(`UPDATE bf_sales SET voided_at = now(), voided_by = $2 WHERE id = $1`, [id, actor.sub]);
+      await this.move(manager, sale.branch_id, sale.book_id, sale.quantity, 'adjust', `Berish bekor qilindi: ${sale.student_name} · ${sale.title}`);
+      return { ok: true };
+    });
+  }
+
+  /** Kitob berish uchun o'quvchini qidirish (faqat ism va guruh). */
+  async searchStudents(query: string) {
+    const term = query.trim();
+    if (term.length < 2) return [];
+    return this.dataSource.query(
+      `SELECT s.id, s.full_name AS "fullName", g.name AS "groupName"
+       FROM school_students s JOIN school_groups g ON g.id = s.group_id
+       WHERE s.is_active AND s.full_name ILIKE $1 ESCAPE '\\' ORDER BY s.full_name LIMIT 15`,
+      [`%${term.replace(/[\\%_]/g, '\\$&')}%`],
+    );
   }
 
   // ---- Ombor mudiri ----
@@ -220,11 +405,14 @@ export class BookflowService {
   async shipRequest(id: number, dto: ShipRequestDto) {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
+      if (!isRealDate(dto.dueDate)) throw new BadRequestException('To‘lov muddati noto‘g‘ri sana.');
+      const [now] = await manager.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS d`);
+      if (dto.dueDate < now.d) throw new BadRequestException('To‘lov muddati o‘tgan sana bo‘lishi mumkin emas.');
       const [request] = await manager.query(`SELECT id, branch_id, cancelled, ${num('SO', 'bf_requests')} AS number FROM bf_requests WHERE id = $1 FOR UPDATE`, [id]);
       if (!request || request.cancelled) throw new NotFoundException('So‘rov topilmadi.');
       const lines = await this.cleanLines(manager, dto.lines);
       const outstanding: { book_id: number; qty: number }[] = await manager.query(
-        `SELECT l.book_id, l.quantity - COALESCE((SELECT SUM(sl.quantity) FROM bf_shipment_lines sl JOIN bf_shipments s ON s.id = sl.shipment_id
+        `SELECT l.book_id, l.quantity - COALESCE((SELECT SUM(COALESCE(sl.received_quantity, sl.quantity)) FROM bf_shipment_lines sl JOIN bf_shipments s ON s.id = sl.shipment_id
                                                  WHERE s.request_id = l.request_id AND sl.book_id = l.book_id), 0) AS qty
          FROM bf_request_lines l WHERE l.request_id = $1`, [id]);
       for (const line of lines) {
@@ -248,10 +436,41 @@ export class BookflowService {
     });
   }
 
-  async setShipmentPaid(id: number, paid: boolean) {
-    const rows = await this.dataSource.query(`UPDATE bf_shipments SET paid_at = ${paid ? 'now()' : 'NULL'} WHERE id = $1 RETURNING id`, [id]);
-    if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('Yuborma topilmadi.');
-    return { ok: true };
+  /** Ombor mudiri: filial shuncha pul topshirdi (qarz kamayadi). Qarzdan ko'p yozib bo'lmaydi. */
+  async recordPayment(dto: RecordPaymentDto, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      if (!(await this.branchNames(manager)).some((branch) => branch.id === dto.branchId)) throw new BadRequestException('Filial topilmadi.');
+      const [today] = await manager.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS d`);
+      if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana noto‘g‘ri.');
+      if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bo‘lmaydi.');
+      const debt = await this.debtCents(manager, dto.branchId);
+      const amount = cents(dto.amount);
+      if (debt === 0) throw new BadRequestException('Bu filialning qarzi yo‘q.');
+      if (amount > debt) throw new BadRequestException(`Summa qarzdan oshib ketdi (qarz ${debt / 100} so‘m).`);
+      const [row] = await manager.query(
+        `INSERT INTO bf_payments (branch_id, amount, paid_on, note, created_by) VALUES ($1, $2, COALESCE($3::date, $4::date), $5, $6) RETURNING id`,
+        [dto.branchId, amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],
+      );
+      return { id: String(row.id) };
+    });
+  }
+
+  /** Noto'g'ri yozilgan to'lovni bekor qiladi (yozuv bazada qoladi, qarz qaytadi). */
+  async voidPayment(id: number, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      const rows: { id: number }[] = await manager.query(`UPDATE bf_payments SET voided_at = now(), voided_by = $2 WHERE id = $1 AND voided_at IS NULL RETURNING id`, [id, actor.sub]);
+      if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('To‘lov topilmadi yoki allaqachon bekor qilingan.');
+      return { ok: true };
+    });
+  }
+
+  private async debtCents(manager: EntityManager, branchId: string): Promise<number> {
+    const totals: { total: number }[] = await manager.query(
+      `SELECT COALESCE(SUM(COALESCE(l.received_quantity, l.quantity) * l.unit_price), 0)::float8 AS total FROM bf_shipments s JOIN bf_shipment_lines l ON l.shipment_id = s.id WHERE s.branch_id = $1 GROUP BY s.id`, [branchId]);
+    const paid: { amount: number }[] = await manager.query(`SELECT amount::float8 AS amount FROM bf_payments WHERE branch_id = $1 AND voided_at IS NULL`, [branchId]);
+    return branchDebtCents(totals.map((row) => row.total), paid.map((row) => row.amount));
   }
 
   /** Yetmagan kitoblarni tipografiyaga buyurtma qiladi (so'rovga bog'lanishi mumkin). */
@@ -264,7 +483,7 @@ export class BookflowService {
         if (found.length !== requestIds.length) throw new BadRequestException('So‘rov topilmadi.');
       }
       const [order] = await manager.query(`INSERT INTO bf_print_orders (note, created_by) VALUES ($1, $2) RETURNING id`, [(dto.note ?? '').trim(), actor.sub]);
-      for (const line of lines) await manager.query(`INSERT INTO bf_print_order_lines (print_order_id, book_id, quantity) VALUES ($1, $2, $3)`, [order.id, line.bookId, line.quantity]);
+      for (const line of lines) await manager.query(`INSERT INTO bf_print_order_lines (print_order_id, book_id, quantity, unit_price) SELECT $1, $2, $3, COALESCE(price, 0) FROM books WHERE id = $2`, [order.id, line.bookId, line.quantity]);
       for (const requestId of requestIds) await manager.query(`INSERT INTO bf_print_order_requests (print_order_id, request_id) VALUES ($1, $2)`, [order.id, requestId]);
       return { id: String(order.id) };
     });
@@ -283,17 +502,21 @@ export class BookflowService {
   }
 
   /** Tipografiya yetkazgan kitoblarni omborga qabul qilish. */
-  async receivePrintOrder(id: number) {
+  async receivePrintOrder(id: number, dto: ReceiveDto = {}) {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const [order] = await manager.query(`SELECT status, received_at, ${num('TP', 'bf_print_orders')} AS number FROM bf_print_orders WHERE id = $1 FOR UPDATE`, [id]);
       if (!order) throw new NotFoundException('Buyurtma topilmadi.');
       if (order.status !== 'delivered') throw new ConflictException('Tipografiya hali yetkazganini tasdiqlamagan.');
       if (order.received_at) throw new ConflictException('Bu buyurtma allaqachon qabul qilingan.');
-      await manager.query(`UPDATE bf_print_orders SET received_at = now() WHERE id = $1`, [id]);
-      const lines: { book_id: number; quantity: number }[] = await manager.query(`SELECT book_id, quantity FROM bf_print_order_lines WHERE print_order_id = $1`, [id]);
-      for (const line of lines) await this.move(manager, WAREHOUSE, line.book_id, line.quantity, 'print_in', `${order.number} · tipografiyadan keldi`);
-      return { ok: true };
+      const sent: SentLine[] = await manager.query(`SELECT book_id, quantity FROM bf_print_order_lines WHERE print_order_id = $1 ORDER BY book_id`, [id]);
+      const counted = this.count(sent, dto);
+      await manager.query(`UPDATE bf_print_orders SET received_at = now(), receive_note = $2 WHERE id = $1`, [id, (dto.note ?? '').trim()]);
+      for (const line of counted.lines) {
+        await manager.query(`UPDATE bf_print_order_lines SET received_quantity = $3 WHERE print_order_id = $1 AND book_id = $2`, [id, line.bookId, line.got]);
+        await this.move(manager, WAREHOUSE, line.bookId, line.got, 'print_in', `${order.number} · tipografiyadan keldi${line.got < line.sent ? ` (kamomad ${line.sent - line.got})` : ''}`);
+      }
+      return { ok: true, shortage: counted.shortage };
     });
   }
 

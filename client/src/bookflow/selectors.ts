@@ -3,9 +3,11 @@ import type {
 	BookRequest,
 	Line,
 	LocationId,
+	Payment,
 	PaymentState,
 	PrintOrder,
 	RequestState,
+	Sale,
 	Shipment,
 } from './types'
 
@@ -46,6 +48,24 @@ export function daysUntil(dueDate: string, now: Date): number {
 
 export const shipmentTotal = (shipment: Shipment): number =>
 	shipment.lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
+
+/** Yubormaning hali to'lanmagan qismi. */
+export const shipmentDue = (shipment: Shipment): number => Math.max(shipmentTotal(shipment) - (shipment.paidAmount ?? 0), 0)
+
+export const saleTotal = (sale: Sale): number => sale.unitPrice * sale.quantity
+/** O'quvchi hali bermagan pul. */
+export const saleOwed = (sale: Sale): number => Math.max(saleTotal(sale) - sale.paid, 0)
+
+const inBranch = (id: string, branchId: string | null) => branchId === null || id === branchId
+export const collectedFromStudents = (sales: Sale[], branchId: string | null): number =>
+	sales.filter(sale => inBranch(sale.branchId, branchId)).reduce((sum, sale) => sum + sale.paid, 0)
+export const studentsOwe = (sales: Sale[], branchId: string | null): number =>
+	sales.filter(sale => inBranch(sale.branchId, branchId)).reduce((sum, sale) => sum + saleOwed(sale), 0)
+export const handedOverTotal = (payments: Payment[], branchId: string | null): number =>
+	payments.filter(payment => inBranch(payment.branchId, branchId)).reduce((sum, payment) => sum + payment.amount, 0)
+/** Filialning qo'lida qolgan pul: o'quvchilardan yig'ilgan − ombor mudiriga topshirilgan. */
+export const cashInHand = (sales: Sale[], payments: Payment[], branchId: string | null): number =>
+	Math.max(collectedFromStudents(sales, branchId) - handedOverTotal(payments, branchId), 0)
 
 export const countCopies = (lines: Line[]): number => lines.reduce((sum, line) => sum + line.quantity, 0)
 
@@ -102,15 +122,25 @@ export const branchName = (state: BookflowState, branchId: string) =>
 /** Tipografiya hali yetkazmagan, ombor ham qabul qilmagan buyurtmalar. */
 export const openPrintOrders = (orders: PrintOrder[]): PrintOrder[] => orders.filter(order => !order.receivedAt)
 
-/** Shu filial bo'yicha qarz (to'lanmagan yuborma summalari). */
+/** Shu filial bo'yicha qarz: yuborma narxi − topshirilgan pul. */
 export function branchDebt(shipments: Shipment[], branchId: string | null): number {
-	return shipments
-		.filter(shipment => !shipment.paidAt && (branchId === null || shipment.branchId === branchId))
-		.reduce((sum, shipment) => sum + shipmentTotal(shipment), 0)
+	return shipments.filter(shipment => inBranch(shipment.branchId, branchId)).reduce((sum, shipment) => sum + shipmentDue(shipment), 0)
 }
 
 export function overdueShipments(shipments: Shipment[], now: Date, branchId: string | null = null): Shipment[] {
 	return shipments.filter(
 		shipment => (branchId === null || shipment.branchId === branchId) && paymentState(shipment, now) === 'overdue',
 	)
+}
+
+/** Filial kam qabul qilgan kitoblar soni (qabul qilingan yuborma uchun). */
+export function shortageOf(shipment: Shipment): number {
+	if (!shipment.receivedAt) return 0
+	return shipment.lines.reduce((sum, line) => sum + Math.max((line.sentQuantity ?? line.quantity) - line.quantity, 0), 0)
+}
+
+/** Tipografiyadan kam kelgan kitoblar soni (qabul qilingan buyurtma uchun). */
+export function printShortageOf(order: PrintOrder): number {
+	if (!order.receivedAt) return 0
+	return order.lines.reduce((sum, line) => sum + Math.max(line.quantity - (line.receivedQuantity ?? line.quantity), 0), 0)
 }
