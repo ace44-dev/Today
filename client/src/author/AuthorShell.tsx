@@ -5,6 +5,7 @@ import {
   CalendarRange,
   ClipboardList,
   CircleHelp,
+  ChevronDown,
   ExternalLink,
   FilePenLine,
   FileStack,
@@ -19,9 +20,11 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 import './author.css';
+import { PAPER_PAGES } from './paperPages';
 
 const ROLE_LABEL = { author: 'Savol tuzuvchi', superadmin: 'Superadmin' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
+const EXAMS_OPEN_KEY = 'author-exams-open';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
   const now = new Date();
@@ -40,12 +43,19 @@ export default function AuthorShell() {
   const onSubdomain = isModuleSubdomain('author');
   const base = onSubdomain ? '' : '/author';
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
-  const items = [
+  const [examsOpen, setExamsOpen] = useState(() => localStorage.getItem(EXAMS_OPEN_KEY) !== '0');
+  const bankItems = [
     { label: 'Umumiy ko‘rinish', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Qabul testi savollari', path: `${base}/placement`, icon: CircleHelp, end: false },
     { label: 'Psixologik so‘rovnoma', path: `${base}/psych`, icon: ClipboardList, end: false },
-    { label: 'Imtihon varaqlari', path: `${base}/papers`, icon: FileStack, end: false },
   ];
+  const examItems = [
+    { label: 'Barcha varaqlar', path: `${base}/papers`, icon: FileStack, end: false },
+    ...PAPER_PAGES.map((page) => ({ label: page.label, path: `${base}/exams/${page.slug}`, icon: page.icon, end: false })),
+  ];
+  const items = [...bankItems, ...examItems];
+  const inExams = examItems.some((item) => pathname.startsWith(item.path));
+  const examsShown = examsOpen || inExams;
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
 
   return (
@@ -62,7 +72,24 @@ export default function AuthorShell() {
         <nav className="mg-nav" aria-label="Savol tuzuvchi menyusi">
           <div className="mg-nav-group">
             <div className="mg-nav-title">SAVOLLAR BANKI</div>
-            {items.map(({ label, path, icon: Icon, end }) => (
+            {bankItems.map(({ label, path, icon: Icon, end }) => (
+              <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
+                <Icon size={20} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </div>
+          <div className={`mg-nav-group${examsShown ? '' : ' is-closed'}`}>
+            <button
+              type="button"
+              className="mg-nav-title mg-nav-toggle"
+              aria-expanded={examsShown}
+              onClick={() => setExamsOpen((value) => { localStorage.setItem(EXAMS_OPEN_KEY, value ? '0' : '1'); return !value; })}
+            >
+              <span>IMTIHON VARAQLARI</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            {examItems.map(({ label, path, icon: Icon, end }) => (
               <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
                 <Icon size={20} />
                 <span>{label}</span>

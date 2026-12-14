@@ -336,6 +336,8 @@ export interface PaperSection {
 }
 export interface PaperInput {
   kind: PaperKind;
+  /** Shablon id (`author/paperTemplates.ts`): varaq qaysi sahifada ko'rinishini belgilaydi. */
+  format?: string | null;
   title: string;
   subject: string;
   description: string;
@@ -356,6 +358,7 @@ export interface Paper extends PaperInput {
 export interface PaperSummary {
   id: number;
   kind: PaperKind;
+  format?: string | null;
   title: string;
   subject: string;
   description: string;
@@ -373,7 +376,7 @@ export interface PaperSummary {
   skills: PaperSkill[];
 }
 
-export const getPapers = (filter: { kind?: string; subject?: string; status?: string } = {}) => {
+export const getPapers = (filter: { kind?: string; subject?: string; status?: string; format?: string } = {}) => {
   const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
   return adminApi<PaperSummary[]>(`/exam-papers${query ? `?${query}` : ""}`);
 };
@@ -389,9 +392,10 @@ export async function importPapers(file: File): Promise<{ created: number; faile
   return adminApi("/exam-papers/import", { method: "POST", body });
 }
 
-export async function importPaperPdf(file: File, meta: { title: string; subject: string; kind: PaperKind }): Promise<{ id: number; pages: number }> {
+export async function importPaperPdf(file: File, meta: { title: string; subject: string; kind: PaperKind; format?: string }): Promise<{ id: number; pages: number }> {
   const body = new FormData();
   body.append("file", file);
+  if (meta.format) body.append("format", meta.format);
   body.append("title", meta.title);
   body.append("subject", meta.subject);
   body.append("kind", meta.kind);

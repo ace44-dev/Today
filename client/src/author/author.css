@@ -162,3 +162,14 @@
 .au-review-ok:hover { background: #623d05; }
 button.au-link { padding: 0 6px; border: 0; background: none; font-family: inherit; cursor: pointer; }
 button.au-link:hover { text-decoration: underline; }
+
+.au-template-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.au-template-picker select { flex: 1 1 260px; min-width: 0; }
+.au-template-picker .au-hint { flex-basis: 100%; margin: 0; }
+
+/* Yig'iladigan menyu guruhi */
+.mg-nav-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+.mg-nav-toggle:hover { color: var(--mg-text); }
+.mg-nav-toggle svg { transition: transform .15s; }
+.mg-nav-group.is-closed .mg-nav-toggle svg { transform: rotate(-90deg); }
+.mg-app:not(.is-collapsed) .mg-nav-group.is-closed .mg-nav-link { display: none; }

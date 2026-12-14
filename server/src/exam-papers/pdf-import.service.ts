@@ -45,7 +45,7 @@ export class PdfImportService implements OnModuleInit {
   }
 
   /** PDF ni tekshiradi, bo'sh qoralama yaratadi va qayta ishlashni orqa fonda boshlaydi. Varaq id sini qaytaradi. */
-  async start(buffer: Buffer, filename: string, meta: { title?: string; subject?: string; kind?: string }, userId: number) {
+  async start(buffer: Buffer, filename: string, meta: { title?: string; subject?: string; kind?: string; format?: string }, userId: number) {
     if (!this.config.get<string>('DEEPSEEK_API_KEY')) throw new ServiceUnavailableException('AI yordamchi sozlanmagan (serverda DEEPSEEK_API_KEY yo‘q).');
     if (buffer.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BadRequestException('Faqat PDF fayl yuklash mumkin.');
     if (this.running >= MAX_PARALLEL_IMPORTS) throw new HttpException('Hozir boshqa PDF lar qayta ishlanmoqda. Bir ozdan keyin urinib ko‘ring.', HttpStatus.TOO_MANY_REQUESTS);
@@ -56,7 +56,7 @@ export class PdfImportService implements OnModuleInit {
     const title = str(meta.title, 160) || filename.replace(/\.pdf$/i, '').slice(0, 160) || 'PDF dan varaq';
 
     const pages = await this.readPages(buffer);
-    const shell: PaperInput = { kind, title, subject, description: '', durationMin: null, sections: [] };
+    const shell: PaperInput = { kind, format: meta.format, title, subject, description: '', durationMin: null, sections: [] };
     const paperId = await this.papers.createImportShell(shell, userId, filename);
 
     this.running += 1;

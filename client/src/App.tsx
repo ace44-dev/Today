@@ -241,6 +241,7 @@ function authorRoutes(prefix: string) {
         <Route path="placement" element={<PlacementBankPage />} />
         <Route path="psych" element={<PsychQuestionsPage />} />
         <Route path="papers" element={<PapersPage />} />
+        <Route path="exams/:slug" element={<PapersPage />} />
         <Route path="papers/:id" element={<PaperEditorPage />} />
       </Route>
     </Route>

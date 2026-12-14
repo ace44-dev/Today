@@ -6,10 +6,11 @@ import { assetUrl, uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
 import { isModuleSubdomain } from "../services/subdomains";
 import { Dialog, inputClass, primaryButton, secondaryButton } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
-import { KIND_LABEL, SKILL_HINT, SKILL_LABEL, STATUS_LABEL, isEnglishSubject, newQuestion, newSection, parseQuestions, standardSections } from "./authorUi";
+import { KIND_LABEL, SKILL_HINT, SKILL_LABEL, STATUS_LABEL, isEnglishSubject, newQuestion, newSection, parseQuestions } from "./authorUi";
+import { EXAM_SUBJECTS, PAPER_TEMPLATES, templateById } from "./paperTemplates";
+import { pageByFormat } from "./paperPages";
 
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
-const IELTS_SKILLS: PaperSkill[] = ["listening", "reading", "writing", "speaking"];
 const kindsFor = (skill: PaperSkill): PaperQuestionKind[] => (skill === "writing" || skill === "speaking" ? ["open"] : skill === "general" ? ["mcq", "short", "open"] : ["mcq", "short"]);
 const KIND_NAME: Record<PaperQuestionKind, string> = { mcq: "Variantli", short: "Qisqa javob", open: "Ochiq topshiriq" };
 
@@ -168,6 +169,21 @@ function SectionEditor({ section, index, total, onChange, onRemove, onMove }: { 
   );
 }
 
+function TemplatePicker({ onPick }: { onPick: (id: string) => void }) {
+  const [value, setValue] = useState("");
+  const chosen = templateById(value);
+  return (
+    <div className="au-template-picker">
+      <select className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Shablon">
+        <option value="">Shablon tanlang…</option>
+        {PAPER_TEMPLATES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>
+      <button type="button" className={primaryButton} disabled={!chosen} onClick={() => onPick(value)}><Wand2 size={16} /> Qo‘llash</button>
+      {chosen && <p className="au-hint">{chosen.hint}</p>}
+    </div>
+  );
+}
+
 export default function PaperEditorPage() {
   const { id } = useParams();
   const base = isModuleSubdomain("author") ? "" : "/author";
@@ -202,7 +218,7 @@ export default function PaperEditorPage() {
     if (!current) return null;
     setSaving(true); setError("");
     try {
-      const saved = await savePaper(current.id, { kind: current.kind, title: current.title, subject: current.subject, description: current.description, durationMin: current.durationMin, sections: current.sections });
+      const saved = await savePaper(current.id, { kind: current.kind, format: current.format ?? null, title: current.title, subject: current.subject, description: current.description, durationMin: current.durationMin, sections: current.sections });
       draft.current = saved; setPaper(saved); setDirty(false); setNotice("Saqlandi.");
       return saved;
     } catch (cause) {
@@ -232,7 +248,13 @@ export default function PaperEditorPage() {
 
   if (!paper) return <div className="au-page">{error ? <ErrorNote message={error} /> : <p className="au-empty">Yuklanmoqda…</p>}<Link to={`${base}/papers`} className="au-link"><ArrowLeft size={16} /> Ro‘yxatga qaytish</Link></div>;
 
+  const backPage = pageByFormat(paper.format);
   const addSection = (skill: PaperSkill) => setSections([...paper.sections, newSection(skill)]);
+  const applyTemplate = (id: string) => {
+    const chosen = templateById(id);
+    if (!chosen) return;
+    touch({ sections: chosen.sections(), format: chosen.id, ...(chosen.subjects.length === 1 ? { subject: chosen.subjects[0] } : {}), ...(chosen.durationMin && !paper.durationMin ? { durationMin: chosen.durationMin } : {}) });
+  };
   const moveSection = (i: number, dir: -1 | 1) => { const j = i + dir; if (j < 0 || j >= paper.sections.length) return; const next = [...paper.sections]; [next[i], next[j]] = [next[j], next[i]]; setSections(next); };
   const totalQuestions = paper.sections.reduce((n, s) => n + s.questions.length, 0);
   const totalPoints = paper.sections.reduce((n, s) => n + s.questions.reduce((m, q) => m + q.points, 0), 0);
@@ -242,7 +264,7 @@ export default function PaperEditorPage() {
   return (
     <div className="au-page">
       <div className="au-editor-bar">
-        <Link to={`${base}/papers`} className="au-back"><ArrowLeft size={16} /> Varaqlar</Link>
+        <Link to={backPage ? `${base}/exams/${backPage.slug}` : `${base}/papers`} className="au-back"><ArrowLeft size={16} /> {backPage?.label ?? "Varaqlar"}</Link>
         <span className={`au-status is-${paper.status}`}>{STATUS_LABEL[paper.status]}</span>
         <span className="au-dirty" aria-live="polite">{saving ? "Saqlanmoqda…" : dirty ? "Saqlanmagan o‘zgarishlar" : notice}</span>
         <div className="au-bar-actions">
@@ -260,7 +282,7 @@ export default function PaperEditorPage() {
         <div className="au-grid-meta">
           <label className="is-wide">Imtihon nomi<input className={inputClass} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
           <label>Turi<select className={inputClass} value={paper.kind} onChange={(e) => touch({ kind: e.target.value as PaperKind })}>{(Object.keys(KIND_LABEL) as PaperKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
-          <label>Fan<input className={inputClass} value={paper.subject} onChange={(e) => touch({ subject: e.target.value })} /></label>
+          <label>Fan<select className={inputClass} value={paper.subject} onChange={(e) => touch({ subject: e.target.value })}>{!(EXAM_SUBJECTS as readonly string[]).includes(paper.subject) && <option value={paper.subject}>{paper.subject} (ro‘yxatda yo‘q)</option>}{EXAM_SUBJECTS.map((subject) => <option key={subject} value={subject}>{subject}</option>)}</select></label>
           <label>Umumiy davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
           <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uchun, qanday o‘tkaziladi" /></label>
         </div>
@@ -280,14 +302,14 @@ export default function PaperEditorPage() {
             <div><h3>Bo‘lim qo‘shish</h3><p>Ingliz tili imtihoni: Listening, Reading, Writing, Speaking. Boshqa fanlar uchun «Umumiy».</p></div>
             <div className="au-skill-buttons">
               {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {SKILL_LABEL[skill]}</button>)}
-              {paper.sections.length === 0 && <button type="button" className={primaryButton} onClick={() => setSections(IELTS_SKILLS.map(newSection))}><Wand2 size={16} /> IELTS shabloni (4 skill)</button>}
+              {paper.sections.length === 0 && <TemplatePicker onPick={applyTemplate} />}
             </div>
           </>
         ) : (
           <>
             <div><h3>Bo‘lim qo‘shish</h3><p>Har bir bo‘limga variantli, qisqa javobli yoki ochiq savollarni o‘zingiz qo‘shasiz. Odatda: A — variantli, B — qisqa javobli, C — ochiq topshiriqlar.</p></div>
             <div className="au-skill-buttons">
-              {paper.sections.length === 0 && <button type="button" className={primaryButton} onClick={() => setSections(standardSections())}><Wand2 size={16} /> Standart shablon (A, B, C bo‘limlar)</button>}
+              {paper.sections.length === 0 && <TemplatePicker onPick={applyTemplate} />}
               <button type="button" className={secondaryButton} onClick={() => addSection("general")}><Plus size={16} /> Bo‘lim qo‘shish</button>
               <button type="button" className="au-link" onClick={() => setMoreSkills(true)}>Ingliz tili bo‘limlari (Listening, Reading…)</button>
             </div>

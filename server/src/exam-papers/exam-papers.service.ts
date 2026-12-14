@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { canonicalSubject } from './exam-subjects.js';
+import { PAPER_FORMATS, isPaperFormat } from './exam-formats.js';
 
 export const PAPER_KINDS = ['mock', 'midterm', 'final', 'other'] as const;
 export const SKILLS = ['general', 'listening', 'reading', 'writing', 'speaking'] as const;
@@ -8,7 +10,7 @@ const STATUSES = ['draft', 'published', 'archived'] as const;
 
 export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number; needsReview?: boolean; confidence?: number | null; sourcePage?: number | null };
 export type PaperSectionInput = { skill?: string; title?: string; instructions?: string; passage?: string; audioUrl?: string | null; durationMin?: number | null; questions?: PaperQuestionInput[] };
-export type PaperInput = { kind?: string; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
+export type PaperInput = { kind?: string; format?: string | null; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown, label: string): T => {
   if (typeof value === 'string' && (list as readonly string[]).includes(value)) return value as T;
@@ -56,14 +58,16 @@ function normalizeCore(raw: PaperQuestionInput, where: string): Omit<NormalQuest
 export class ExamPapersService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async list(filter: { kind?: string; subject?: string; status?: string }) {
+  async list(filter: { kind?: string; subject?: string; status?: string; format?: string }) {
     const where: string[] = [];
     const params: unknown[] = [];
     if (filter.kind && (PAPER_KINDS as readonly string[]).includes(filter.kind)) { params.push(filter.kind); where.push(`p.kind = $${params.length}`); }
+    const formats = (filter.format ?? '').split(',').map((f) => f.trim()).filter(isPaperFormat);
+    if (formats.length) { params.push(formats); where.push(`p.format = ANY($${params.length})`); }
     if (filter.subject) { params.push(filter.subject); where.push(`p.subject = $${params.length}`); }
     if (filter.status && (STATUSES as readonly string[]).includes(filter.status)) { params.push(filter.status); where.push(`p.status = $${params.length}`); }
     return this.dataSource.query(
-      `SELECT p.id, p.kind, p.title, p.subject, p.description, p.duration_min AS "durationMin", p.status,
+      `SELECT p.id, p.kind, p.format, p.title, p.subject, p.description, p.duration_min AS "durationMin", p.status,
               p.import_status AS "importStatus", p.import_progress AS "importProgress", p.import_error AS "importError",
               COUNT(q.id) FILTER (WHERE q.needs_review)::int AS "reviewCount",
               p.created_at AS "createdAt", p.updated_at AS "updatedAt", u.full_name AS "authorName",
@@ -83,7 +87,7 @@ export class ExamPapersService {
 
   async get(id: number) {
     const [paper] = await this.dataSource.query(
-      `SELECT id, kind, title, subject, description, duration_min AS "durationMin", status,
+      `SELECT id, kind, format, title, subject, description, duration_min AS "durationMin", status,
               import_status AS "importStatus", import_progress AS "importProgress", import_error AS "importError", source_name AS "sourceName",
               created_at AS "createdAt", updated_at AS "updatedAt"
        FROM exam_papers WHERE id = $1`, [id]);
@@ -112,8 +116,9 @@ export class ExamPapersService {
     await this.dataSource.transaction(async (m) => {
       const meta = this.meta(input);
       await m.query(
-        `UPDATE exam_papers SET kind = $2, title = $3, subject = $4, description = $5, duration_min = $6, updated_at = now() WHERE id = $1`,
-        [id, meta.kind, meta.title, meta.subject, meta.description, meta.durationMin]);
+        `UPDATE exam_papers SET kind = $2, title = $3, subject = $4, description = $5, duration_min = $6,
+                format = CASE WHEN $7::boolean THEN $8 ELSE format END, updated_at = now() WHERE id = $1`,
+        [id, meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, 'format' in input, meta.format]);
       await m.query(`DELETE FROM exam_sections WHERE paper_id = $1`, [id]);
       await this.insertSections(m, id, input.sections ?? []);
     });
@@ -172,9 +177,9 @@ export class ExamPapersService {
   async createImportShell(input: PaperInput, userId: number, sourceName: string): Promise<number> {
     const meta = this.meta(input);
     const [row] = await this.dataSource.query(
-      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name)
-       VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7) RETURNING id`,
-      [meta.kind, meta.title, meta.subject, `PDF dan AI yordamida yuklandi: ${sourceName}`, meta.durationMin, userId, sourceName.slice(0, 255)]);
+      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name, format)
+       VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7, $8) RETURNING id`,
+      [meta.kind, meta.title, meta.subject, `PDF dan AI yordamida yuklandi: ${sourceName}`, meta.durationMin, userId, sourceName.slice(0, 255), meta.format]);
     return row.id;
   }
 
@@ -197,18 +202,22 @@ export class ExamPapersService {
 
   private meta(input: PaperInput) {
     const title = text(input.title, 160);
-    const subject = text(input.subject, 100);
+    const subject = canonicalSubject(text(input.subject, 100));
     if (title.length < 2) throw new BadRequestException('Imtihon nomini kiriting.');
     if (subject.length < 2) throw new BadRequestException('Fanni kiriting.');
-    return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), title, subject, description: text(input.description, 2000), durationMin: minutes(input.durationMin) };
+    if (input.format !== undefined && input.format !== null && input.format !== '' && !isPaperFormat(input.format)) {
+      throw new BadRequestException(`Varaq formati noto‘g‘ri. Mumkin: ${PAPER_FORMATS.join(', ')}.`);
+    }
+    const format = isPaperFormat(input.format) ? input.format : null;
+    return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: text(input.description, 2000), durationMin: minutes(input.durationMin) };
   }
 
   private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string): Promise<number> {
     const meta = this.meta(input);
     const [row] = await m.query(
-      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId]);
+      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId, meta.format]);
     await this.insertSections(m, row.id, input.sections ?? []);
     return row.id;
   }
