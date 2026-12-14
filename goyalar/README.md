@@ -24,6 +24,10 @@ Loyiha g'oyalari, qarorlari va rejalari shu papkada. Har g'oya **alohida faylda*
 | 14 | [Guruh imtihoni: oraliq, yakuniy, mock (1-qadam test)](14-moslashuvchan-imtihon.md) | Qurildi, sinaldi | 2026-12-13 |
 | 08 | [Nashriyot hisobi buxgalter Excelga](08-buxgalter-excel.md) | G'oya | 2026-12-13 |
 | 09 | [Kim nimani bosadi (rol qoidalari)](09-rol-qoidalari.md) | Bajarildi | 2026-12-13 |
+| 15 | [Qabul zanjiri: kelishuv va guruh](15-qabul-zanjiri-kelishuv.md) | Qurildi, real sinov kutilmoqda | 2026-12-14 |
+| 16 | [Guruhga biriktirish, dars rejasi, birinchi oy hisobi](16-guruhga-biriktirish-va-dars-reja.md) | G'oya, qarorlar yozildi | 2026-12-14 |
+| 17 | [Shartnoma va elektron imzo](17-shartnoma-elektron-imzo.md) | G'oya, qilinishi noma'lum | 2026-12-14 |
+| 18 | [Support: qoldirilgan dars, to'lov, KPI](18-support-qoldirilgan-dars.md) | G'oya, qisman kodda | 2026-12-14 |
 
 ## Mayda ishlar (alohida fayl kerak emas)
 

@@ -15,6 +15,7 @@ import ApplicationsPage from './admin/ApplicationsPage';
 import SchedulePage from './admin/SchedulePage';
 import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
+import DealsPage from './admin/DealsPage';
 import StudentProfilePage from './admin/StudentProfilePage';
 import RegisterStudentPage from './admin/RegisterStudentPage';
 import ExaminerPanel, { ExamResultsPage, ExamTabletsPage } from './admin/ExaminerPanel';
@@ -142,6 +143,7 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
+            <Route path="deals" element={<DealsPage mode="manager" />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="groups" element={<GroupsPage />} />
@@ -215,6 +217,7 @@ function accountantRoutes(prefix: string) {
     <Route element={<AccountantProtectedRoute />}>
       <Route path={prefix || '/'} element={<AccountantShell />}>
         <Route index element={<AccountantDashboard />} />
+        <Route path="deals" element={<DealsPage mode="accountant" />} />
         <Route path="finance" element={<FinancePage />} />
       </Route>
     </Route>

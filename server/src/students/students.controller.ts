@@ -25,6 +25,7 @@ import { ExtractIntakeDto } from './dto/extract-intake.dto.js';
 import { IntakeExtractService } from './intake-extract.service.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
+import { DealDecisionDto } from './dto/deal.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
 import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 
@@ -101,6 +102,37 @@ export class StudentsController {
   @ApiOperation({ summary: 'Test navbati: bugungi va davom etayotgan o‘quvchilar' })
   examQueue() {
     return this.studentsService.getExamQueue();
+  }
+
+  // ---- Kelishuv (moliyachi) ----
+
+  @Get('deals')
+  @Roles('superadmin', 'manager', 'accountant')
+  @ApiOperation({ summary: 'Kelishuv ro‘yxati: suhbat kutayotganlar, guruh kutayotganlar, rad etilganlar' })
+  dealList(
+    @Query('deal') deal?: string,
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.studentsService.dealList({ deal: deal ?? 'pending', q, paging: parsePage(page, pageSize) });
+  }
+
+  @Get('deals/counts')
+  @Roles('superadmin', 'manager', 'accountant')
+  dealCounts() {
+    return this.studentsService.dealCounts();
+  }
+
+  @Post(':id/deal')
+  @Roles('superadmin', 'accountant')
+  @ApiOperation({ summary: 'Moliyachi o‘quvchi bilan kelishdi yoki rad etdi' })
+  decideDeal(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DealDecisionDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.studentsService.decideDeal(id, dto, request.user!.sub);
   }
 
   // ---- Bitta o'quvchi ----

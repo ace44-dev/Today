@@ -249,6 +249,7 @@ export const deleteSchedule = (id: number) =>
 // ---- O'quvchilar, imtihon, guruhlar, foydalanuvchilar ----
 
 export type StudentStatus = "waiting" | "testing" | "tested" | "grouped";
+export type DealStatus = "pending" | "agreed" | "declined";
 
 export interface StudentTestResult {
   subject: string;
@@ -296,6 +297,10 @@ export interface Student {
   completeness: Completeness;
   source: string;
   status: StudentStatus;
+  dealStatus?: DealStatus;
+  dealNote?: string;
+  dealAt?: string | null;
+  dealByName?: string | null;
   examStatus: "waiting" | "in_progress" | "completed";
   testSubject: string | null;
   testResults: StudentTestResult[];
@@ -371,6 +376,12 @@ export interface StaffUser {
 export const getStudents = () => adminApi<Student[]>("/students");
 export const getStudentsPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<Student>>(`/students${buildQuery(params)}`);
+export type DealCounts = { pending: number; agreed: number; declined: number };
+export const getDealsPage = (params: Record<string, QueryValue>) =>
+  adminApi<Paged<Student>>(`/students/deals${buildQuery(params)}`);
+export const getDealCounts = () => adminApi<DealCounts>("/students/deals/counts");
+export const decideDeal = (id: string, input: { decision: "agreed" | "declined"; note?: string }) =>
+  adminApi<Student>(`/students/${id}/deal`, { method: "POST", body: JSON.stringify(input) });
 export const getStudentStats = () => adminApi<StudentStats>("/students/stats");
 export const getStudent = (id: string) => adminApi<Student>(`/students/${id}`);
 export const getGroupSuggestions = (id: string) =>

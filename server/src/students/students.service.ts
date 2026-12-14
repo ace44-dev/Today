@@ -31,6 +31,7 @@ function timeExpired(intake: TimedIntake): boolean {
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { intakeCompleteness } from './completeness.js';
+import { validateDeal } from './deal-logic.js';
 import { examKindOf, examSubjectsOf } from './courses.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
@@ -63,9 +64,11 @@ const SELECT = `
          s.cefr_outcome AS "cefrOutcome", (s.psych_finished_at IS NOT NULL) AS "psychSubmitted",
          COALESCE((SELECT count(*) FROM jsonb_array_elements(s.psych_snapshot) a WHERE a->>'flag' = 'true'), 0)::int AS "psychFlags",
          u.full_name AS "registeredByName",
+         s.deal_status AS "dealStatus", s.deal_note AS "dealNote", s.deal_at AS "dealAt", du.full_name AS "dealByName",
          ${GROUPS_SUBQUERY} AS groups
   FROM student_intakes s
-  LEFT JOIN users u ON u.id = s.registered_by`;
+  LEFT JOIN users u ON u.id = s.registered_by
+  LEFT JOIN users du ON du.id = s.deal_by`;
 
 export const STUDENT_STATUSES: StudentStatus[] = [
   'waiting',
@@ -390,7 +393,94 @@ export class StudentsService {
        WHERE id = $1`,
       [id, JSON.stringify(outcome), JSON.stringify(testResults), allTested],
     );
+    await this.notifyDealPending(id);
     return outcome;
+  }
+
+  // ---- Kelishuv: imtihondan keyin moliyachi o'quvchi bilan kelishadi, menejer guruhga qo'yadi ----
+
+  /** O'quvchi `tested` bo'lganda moliyachilarga bir marta xabar yuboradi (qayta-qayta emas). */
+  private async notifyDealPending(id: string, manager?: { query: DataSource['query'] }) {
+    const db = manager ?? this.dataSource;
+    const rows = await db.query(
+      `UPDATE student_intakes SET deal_notified_at = now()
+       WHERE id = $1 AND status = 'tested' AND deal_status = 'pending' AND deal_notified_at IS NULL
+       RETURNING full_name AS "fullName"`,
+      [id],
+    );
+    const row = Array.isArray(rows[0]) ? rows[0][0] : rows[0];
+    if (!row) return;
+    await db.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body)
+       SELECT id, 'deal_pending', 'Yangi o‘quvchi suhbat kutmoqda', $1 FROM users
+       WHERE role = 'accountant' AND is_active`,
+      [`${row.fullName} imtihondan o‘tdi. Kurs narxlari haqida kelishing.`],
+    );
+  }
+
+  /** Suhbat ro'yxati: `pending` (suhbat kutmoqda), `agreed` (guruh kutmoqda), `declined` (rad etilgan). */
+  async dealList(filters: { deal: string; q?: string; paging?: PageParams | null }) {
+    if (!['pending', 'agreed', 'declined'].includes(filters.deal)) {
+      throw new BadRequestException('Noto‘g‘ri kelishuv holati.');
+    }
+    const term = likeTerm(filters.q);
+    const where = new WhereBuilder()
+      .add((p) => `s.deal_status = ${p}`, filters.deal)
+      .add(
+        (p) =>
+          `(lower(s.full_name) LIKE ${p} OR s.phone1 LIKE ${p} OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p})`,
+        term,
+      );
+    where.raw(filters.deal === 'pending' ? `s.status = 'tested'` : `s.status <> 'grouped'`);
+    const result = await queryPaged<Record<string, unknown>>(this.dataSource, {
+      select: SELECT,
+      countFrom: 'SELECT COUNT(*)::int AS n FROM student_intakes s',
+      where,
+      orderBy: filters.deal === 'pending' ? 's.created_at, s.id' : 's.deal_at DESC NULLS LAST, s.id',
+      paging: filters.paging ?? null,
+      legacyLimit: 500,
+    });
+    return result;
+  }
+
+  async dealCounts() {
+    const [row] = await this.dataSource.query(
+      `SELECT COUNT(*) FILTER (WHERE deal_status = 'pending' AND status = 'tested')::int AS pending,
+              COUNT(*) FILTER (WHERE deal_status = 'agreed' AND status <> 'grouped')::int AS agreed,
+              COUNT(*) FILTER (WHERE deal_status = 'declined' AND status <> 'grouped')::int AS declined
+       FROM student_intakes`,
+    );
+    return row;
+  }
+
+  async decideDeal(id: string, input: { decision: unknown; note?: unknown }, userId: number) {
+    let value: ReturnType<typeof validateDeal>;
+    try {
+      value = validateDeal(input.decision, input.note);
+    } catch (cause) {
+      throw new BadRequestException(cause instanceof Error ? cause.message : 'Noto‘g‘ri qaror.');
+    }
+    await this.dataSource.transaction(async (manager) => {
+      const [student] = await manager.query(
+        `SELECT full_name AS "fullName", status FROM student_intakes WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!student) throw new NotFoundException('O‘quvchi topilmadi.');
+      if (student.status === 'grouped') throw new ConflictException('O‘quvchi allaqachon guruhga qo‘yilgan.');
+      if (student.status !== 'tested') throw new ConflictException('O‘quvchi hali imtihonni tugatmagan.');
+      await manager.query(
+        `UPDATE student_intakes SET deal_status = $2, deal_note = $3, deal_by = $4, deal_at = now() WHERE id = $1`,
+        [id, value.decision, value.note, userId],
+      );
+      if (value.decision === 'agreed') {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body)
+           SELECT id, 'deal_agreed', 'O‘quvchi guruh kutmoqda', $1 FROM users WHERE role = 'manager' AND is_active`,
+          [`${student.fullName} bilan kelishildi${value.note ? ` (${value.note})` : ''}. Guruhga qo‘ying.`],
+        );
+      }
+    });
+    return this.findOne(id);
   }
 
   /** Psixologik so'rovnoma javoblari: faqat saqlanadi (ball hisoblanmaydi). */
@@ -548,6 +638,7 @@ export class StudentsService {
         : hasResults ? 'testing' : 'waiting';
     }
     await this.studentIntakes.save(intake);
+    await this.notifyDealPending(id);
     return { id, examStatus: intake.examStatus, status: intake.status };
   }
 
@@ -612,6 +703,7 @@ export class StudentsService {
       }
 
       await manager.save(intake);
+      await this.notifyDealPending(id, manager);
       return {
         saved: true,
         score: result.score,

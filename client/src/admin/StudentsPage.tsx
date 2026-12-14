@@ -160,7 +160,14 @@ export default function StudentsPage() {
                           <p className="mt-2 text-xs text-gray-500">Kutilmoqda: {untested.join(", ")}</p>
                         )}
                       </td>
-                      <td className="px-5 py-4"><StatusBadge status={student.status} /></td>
+                      <td className="px-5 py-4">
+                        <StatusBadge status={student.status} />
+                        {student.status === "tested" && (
+                          <p className={`mt-1 text-xs font-semibold ${student.dealStatus === "agreed" ? "text-green-700" : student.dealStatus === "declined" ? "text-red-600" : "text-amber-700"}`}>
+                            {student.dealStatus === "agreed" ? "Kelishildi" : student.dealStatus === "declined" ? "Rad etilgan" : "Suhbat kutmoqda"}
+                          </p>
+                        )}
+                      </td>
                       <td className="px-5 py-4 text-gray-700">
                         {student.groups.length ? student.groups.map((g) => <span key={g.id} className="block text-xs">{g.name}</span>) : <span className="text-xs text-gray-400">—</span>}
                       </td>
@@ -208,7 +215,7 @@ export default function StudentsPage() {
   );
 }
 
-function AssignGroupDialog({ student, onClose, onChanged }: { student: Student; onClose: () => void; onChanged: () => void }) {
+export function AssignGroupDialog({ student, onClose, onChanged }: { student: Student; onClose: () => void; onChanged: () => void }) {
   const [suggestions, setSuggestions] = useState<GroupSuggestion[] | null>(null);
   const [error, setError] = useState("");
   const [busyGroup, setBusyGroup] = useState<number | null>(null);
@@ -243,6 +250,14 @@ function AssignGroupDialog({ student, onClose, onChanged }: { student: Student; 
 
   return (
     <Dialog title={student.fullName} description="Daraja natijasiga mos guruhlar" onClose={onClose} wide>
+      {student.dealStatus !== "agreed" && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {student.dealStatus === "declined"
+            ? "Moliyachi bu o‘quvchi bilan kelisha olmagan (rad etilgan)."
+            : "Moliyachi hali bu o‘quvchi bilan kelishmagan."}{" "}
+          Guruhga qo‘shish mumkin, lekin avval kelishuvni tekshirib ko‘ring.
+        </p>
+      )}
       {(student.psychFlags ?? 0) > 0 && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           ⚑ So‘rovnomada {student.psychFlags} ta javob e’tibor talab qiladi — guruhga qo‘shishdan oldin o‘quvchi kartasini ko‘rib chiqing.
