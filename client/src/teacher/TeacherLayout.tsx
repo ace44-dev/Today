@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, LogOut, PanelLeftClose, PanelLeftOpen, Upload, Users } from 'lucide-react';
+import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, LogOut, PanelLeftClose, PanelLeftOpen, Upload, Users } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
 import { teacherRoute } from './teacherRoutes';
@@ -24,6 +24,7 @@ const navigation = [
   ] },
   { title: 'Ish', items: [
     { label: 'Vazifalar', path: '/teacher/tasks', Icon: ListChecks },
+    { label: 'Kurs rejasi', path: '/teacher/course-plan', Icon: BookOpenCheck },
     { label: 'Natijalar', path: '/teacher/results', Icon: Upload },
     { label: 'Tadbirlar', path: '/teacher/events', Icon: CalendarCheck },
   ] },

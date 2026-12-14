@@ -16,6 +16,8 @@ import SchedulePage from './admin/SchedulePage';
 import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
 import DealsPage from './admin/DealsPage';
+import CoursePlansAdminPage from './course-plans/CoursePlansAdminPage';
+import CoursePlansPage from './course-plans/CoursePlansPage';
 import StudentProfilePage from './admin/StudentProfilePage';
 import RegisterStudentPage from './admin/RegisterStudentPage';
 import ExaminerPanel, { ExamResultsPage, ExamTabletsPage } from './admin/ExaminerPanel';
@@ -144,6 +146,7 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
+            <Route path="course-plans" element={<CoursePlansAdminPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="groups" element={<GroupsPage />} />
@@ -403,6 +406,7 @@ export default function App() {
                 <Route path="students" element={<Navigate to="../groups" relative="path" replace />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
+                <Route path="course-plan" element={<CoursePlansPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
                 <Route path="profile" element={<TeacherProfilePage />} />

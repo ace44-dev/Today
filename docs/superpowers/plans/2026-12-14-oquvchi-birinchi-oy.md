@@ -17,3 +17,16 @@ Keyin: jonli jarayon xaritasi (React Flow), real HTTP sinov.
 - [x] `StudentsService.journey(id)` va `GET /students/:id/journey` (superadmin, manager, accountant).
 - [x] Klient: `getStudentJourney`, `admin/JourneyTimeline.tsx`, `StudentProfilePage` tepasiga qo'yish.
 - [x] tsc, vitest, eslint, build; brauzerda mock bilan tekshirish.
+
+## 2-bosqich: kurs rejasi
+
+### 2a: jadval, yuklash, tahrirlash, tasdiqlash (bajarildi)
+- [x] Migratsiya `1802100000000-CoursePlans`: `course_plans` (fan noyob, `draft`/`active`) va `course_plan_units` (tartib, nom, daraja 1–4).
+- [x] `server/src/course-plans/`: Excel (`exceljs`, sarlavha "Mavzu"/"Daraja") va PDF (`unpdf` + DeepSeek) dan mavzularni o'qish, qoralama saqlash, tahrirlash, tasdiqlash; qayta yuklashda mavzu id lari nom bo'yicha saqlanadi.
+- [x] Ruxsatlar: o'qituvchi faqat o'z guruhlari fanlarini yuklaydi va tahrirlaydi, menejer faqat ko'radi, o'chirish faqat superadmin.
+- [x] Klient: `course-plans/CoursePlansPage.tsx` (o'qituvchi paneli `/teacher/course-plan`, menejer va superadmin `/admin/course-plans`), menyu bandlari `TeacherLayout`, `ManagerLayout`, `AdminLayout`.
+- [x] Tekshiruv: server testlari 132 ta, bazada haqiqiy sinov, klient tsc, eslint, build, brauzerda mock bilan.
+
+### 2b: jurnalda mavzu tanlash va guruh jarayoni (keyingi)
+- [ ] `lesson_plans.unit_id`, o'qituvchi jurnalda mavzuni rejadan tanlaydi (ixtiyoriy, erkin matn ham qoladi).
+- [ ] Guruh jarayoni = o'tilgan eng oxirgi mavzu tartibi / jami mavzular.

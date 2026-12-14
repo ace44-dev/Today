@@ -13,6 +13,7 @@ import { BooksModule } from './books/books.module.js';
 import { ExamModule } from './exam/exam.module.js';
 import { ExamEventsModule } from './exam-events/exam-events.module.js';
 import { ExamPapersModule } from './exam-papers/exam-papers.module.js';
+import { CoursePlansModule } from './course-plans/course-plans.module.js';
 import { RoomsModule } from './rooms/rooms.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { ReportsModule } from './reports/reports.module.js';
@@ -81,6 +82,7 @@ import { HealthController } from './health.controller.js';
     BooksModule,
     ExamModule,
     ExamPapersModule,
+    CoursePlansModule,
     ExamEventsModule,
     RoomsModule,
     FinanceModule,

@@ -1,0 +1,24 @@
+import { adminApi } from './adminApi';
+
+export type PlanStatus = 'none' | 'draft' | 'active';
+
+export type PlanUnit = { id?: number; position?: number; title: string; level: number | null };
+
+export type CoursePlanSummary = { subject: string; status: PlanStatus; unitCount: number; sourceName: string; updatedAt: string | null };
+
+export type CoursePlan = { subject: string; status: PlanStatus; sourceName: string; updatedAt: string | null; units: Array<PlanUnit & { id: number; position: number }> };
+
+const path = (subject: string) => `/course-plans/${encodeURIComponent(subject)}`;
+
+export const listCoursePlans = () => adminApi<CoursePlanSummary[]>('/course-plans');
+export const getCoursePlan = (subject: string) => adminApi<CoursePlan>(path(subject));
+export const saveCoursePlanUnits = (subject: string, units: PlanUnit[]) =>
+  adminApi<CoursePlan>(`${path(subject)}/units`, { method: 'PUT', body: JSON.stringify({ units }) });
+export const confirmCoursePlan = (subject: string) => adminApi<CoursePlan>(`${path(subject)}/confirm`, { method: 'POST' });
+
+export function importCoursePlan(subject: string, file: File): Promise<CoursePlan> {
+  const body = new FormData();
+  body.append('subject', subject);
+  body.append('file', file);
+  return adminApi<CoursePlan>('/course-plans/import', { method: 'POST', body });
+}

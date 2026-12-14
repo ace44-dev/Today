@@ -2,6 +2,7 @@ import { useState } from "react";
 import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
+  BookOpenCheck,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
@@ -12,6 +13,7 @@ import {
   FileCheck2,
   GraduationCap,
   Gavel,
+  Handshake,
   LogOut,
   MessageSquare,
   PanelLeftClose,
@@ -41,12 +43,14 @@ interface NavItem {
 const navigation: NavItem[] = [
   { section: "VAZIFALAR", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck },
   { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus },
+  { section: "QABUL VA O‘QUV", label: "Guruh kutayotganlar", path: "/admin/deals", icon: Handshake },
   { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
   { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
   { section: "QABUL VA O‘QUV", label: "Davomat olish", path: "/admin/attendance-desk", icon: ClipboardCheck },
   { section: "QABUL VA O‘QUV", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RotateCcw },
   { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
   { section: "QABUL VA O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift },
+  { section: "QABUL VA O‘QUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
   { section: "NATIJA VA TADBIR", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
   { section: "NATIJA VA TADBIR", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
   { section: "MOLIYA VA ALOQA", label: "Moliya", path: "/admin/finance", icon: Wallet },
