@@ -90,12 +90,12 @@ Qabul testi o'zgarmasin. `student_intakes.test_results` ga oraliq/yakuniy natija
 ## Fan shablonlari (2026-12-14)
 - Muallif paneli: varaq yaratishda **shablon** va **fan** ro'yxatdan tanlanadi (`client/src/author/paperTemplates.ts`). Bo'sh varaqda ham shablonni qo'llash mumkin.
 - Shablonlar: Maktab fani testi, Ona tili / Rus tili, Milliy sertifikat, CEFR / IELTS (4 skill), SAT English, SAT Math. Bo'limlar va vaqtlar tayyor, savollarni muallif qo'shadi. Nashr qilishdan oldin har bo'limda savol bo'lishi kerak (yoki bo'limni o'chirish).
-- Fan ro'yxati server `exam-papers/exam-subjects.ts` bilan bir xil. Server fan nomini harf registri va bo'shliqdan qat'i nazar ro'yxatdagiga keltiradi, spec kurslardagi fanlar ro'yxatda borligini tekshiradi. Migratsiya `1801400000000`.
+- Fan ro'yxati server `exam-papers/exam-subjects.ts` bilan bir xil. Server fan nomini harf registri va bo'shliqdan qat'i nazar ro'yxatdagiga keltiradi, spec kurslardagi fanlar ro'yxatda borligini tekshiradi. Migratsiya `1801600000000`.
 - Ona tili va Milliy sertifikat shablonlaridagi yozma/ochiq bo'limli varaqlar hozircha guruhga tayinlanmaydi (writing va ochiq savollar AI bosqichida qo'llab-quvvatlanadi). Faqat test qismi bilan nashr qilsa bo'ladi.
 - Ingliz tili oddiy kursi 3 bosqichli placement testi varaq emas, savol bankida (`PlacementBankPage`).
 
 ## Muallif paneli: tur sahifalari (2026-12-14)
 - Chap menyuda yig'iladigan guruh **IMTIHON VARAQLARI**: Barcha varaqlar, Maktab fanlari, Ona tili va Rus tili, Ingliz tili (CEFR, IELTS), SAT, Milliy sertifikat (`author/paperPages.ts`, marshrut `/exams/:slug`). Faol sahifa ichida guruh o'zi ochiq turadi, holat saqlanadi.
-- Varaq `format` ustuni (migratsiya `1801500000000`): shablon id si, sahifa shu bo'yicha ajratadi. Eski varaqlar fan va bo'limlariga qarab taxminan to'ldirildi, aniqlanmaganlari faqat «Barcha varaqlar» da.
+- Varaq `format` ustuni (migratsiya `1801700000000`): shablon id si, sahifa shu bo'yicha ajratadi. Eski varaqlar fan va bo'limlariga qarab taxminan to'ldirildi, aniqlanmaganlari faqat «Barcha varaqlar» da.
 - Tur sahifasida yaratish va PDF yuklash shu turning shabloniga qulflangan, fan ro'yxati shablonga mos (SAT English = Ingliz tili, SAT Math = Matematika). JSON import faqat «Barcha varaqlar» da.
 - Keyingi qadamlar (kelishilgan tartib): 2) savolga rasm va formula, 3) fayldan yuklashni yaxshilash, 4) SAT Math kalkulyator/grafik (Desmos), 5) Ona tili yozma ishi va AI baholash.

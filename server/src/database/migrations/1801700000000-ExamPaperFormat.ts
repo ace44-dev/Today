@@ -4,8 +4,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Varaqqa `format` ustuni: muallif paneli sahifalari (Maktab fanlari, SAT, CEFR/IELTS...) shu bo'yicha ajratadi.
  * Mavjud varaqlar bo'limlari va faniga qarab taxminan to'ldiriladi, aniqlanmaganlari bo'sh qoladi.
  */
-export class ExamPaperFormat1801500000000 implements MigrationInterface {
-  name = 'ExamPaperFormat1801500000000';
+export class ExamPaperFormat1801700000000 implements MigrationInterface {
+  name = 'ExamPaperFormat1801700000000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`ALTER TABLE "exam_papers" ADD COLUMN "format" varchar(40)`);

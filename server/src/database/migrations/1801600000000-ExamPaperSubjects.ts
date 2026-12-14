@@ -6,8 +6,8 @@ const SUBJECTS = [
   'Ona tili va adabiyoti', 'Rus tili va adabiyoti', 'Turk tili',
 ];
 
-export class ExamPaperSubjects1801400000000 implements MigrationInterface {
-  name = 'ExamPaperSubjects1801400000000';
+export class ExamPaperSubjects1801600000000 implements MigrationInterface {
+  name = 'ExamPaperSubjects1801600000000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
     for (const subject of SUBJECTS) {
