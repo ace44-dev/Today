@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><title>Today Ta'lim: jarayon sxemasi</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;padding:32px;font-family:Inter,system-ui,sans-serif;background:#f4f6fa;color:#0f1b33}
+h1{margin:0 0 4px;font-size:28px} h2{margin:40px 0 12px;font-size:20px}
+p{color:#526079;margin:0 0 8px}
+.card{background:#fff;border:1px solid #d8dfeb;border-radius:16px;padding:20px;overflow:auto}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin:16px 0}
+.legend span{display:inline-flex;align-items:center;gap:8px;font-size:14px}
+.legend i{width:18px;height:18px;border-radius:5px;border:2px solid}
+</style></head><body>
+<h1>Today Ta'lim: jarayon sxemasi</h1>
+<p>2026-12-14. Manba: goyalar/19-jarayon-sxemasi.md</p>
+<div class="legend">
+<span><i style="background:#d8f3e3;border-color:#1f9d6a"></i>Tayyor</span>
+<span><i style="background:#fff0cf;border-color:#d9a441"></i>Qisman</span>
+<span><i style="background:#eceff5;border-color:#8a93a6;border-style:dashed"></i>Rejalashtirilgan</span>
+<span><i style="background:#fff;border-color:#c4cad6;border-style:dotted"></i>Keyinroq</span>
+</div>
+<h2>1. O'quvchi: anketadan birinchi oygacha</h2><div class="card"><pre class="mermaid">
+flowchart TB
+  subgraph M1[&quot;Menejer&quot;]
+    A1[&quot;Anketa to&#x27;ldiradi&lt;br/&gt;chala saqlash, rangli belgi&quot;]
+  end
+  subgraph E[&quot;Imtihonchi va planshet&quot;]
+    E1[&quot;Imtihonga qo&#x27;yadi&quot;] --&gt; E2[&quot;O&#x27;quvchi testni topshiradi&quot;] --&gt; E3[&quot;Daraja natijasi&quot;]
+  end
+  subgraph F[&quot;Moliyachi&quot;]
+    F1{&quot;Suhbat: narx haqida kelishdimi?&quot;}
+    F2[&quot;Rad etildi&lt;br/&gt;sabab yoziladi&quot;]
+    F3[&quot;Birinchi oy summasini kiritadi&lt;br/&gt;kunlar bo&#x27;yicha taklif&quot;]
+  end
+  subgraph T[&quot;O&#x27;qituvchi&quot;]
+    T0[&quot;Kurs rejasini yuklaydi&lt;br/&gt;butun reja, har fanga bitta&quot;]
+    T1[&quot;Birinchi dars&lt;br/&gt;qaysi mavzudan kelgani aytiladi&quot;]
+    T2[&quot;Davomat: dars boshlangach 15 daqiqa&quot;]
+  end
+  subgraph M2[&quot;Menejer&quot;]
+    M3[&quot;Guruhga tavsiya&lt;br/&gt;daraja, o&#x27;tilgan mavzu, vaqt, bo&#x27;sh joy&quot;]
+    M4[&quot;Guruhga qo&#x27;yadi&lt;br/&gt;birinchi dars sanasi&quot;]
+    M5[&quot;Davomatni oladi&lt;br/&gt;o&#x27;qituvchi olmasa&quot;]
+  end
+  subgraph S[&quot;Support&quot;]
+    S1[&quot;Qoldirilgan darsni o&#x27;tadi&lt;br/&gt;mavzu kurs rejasidan&quot;]
+    S2[&quot;Qo&#x27;shimcha dars puli&quot;]
+  end
+  subgraph X[&quot;Keyinroq&quot;]
+    X1[&quot;Shartnoma va elektron imzo&quot;]
+  end
+  A1 --&gt; E1
+  E3 --&gt; F1
+  F1 -- &quot;ha&quot; --&gt; M3
+  F1 -- &quot;yo&#x27;q&quot; --&gt; F2
+  F2 -. &quot;qayta ko&#x27;rib chiqish&quot; .-&gt; F1
+  T0 --&gt; M3
+  M3 --&gt; M4
+  M4 --&gt; F3
+  M4 --&gt; T1
+  T1 --&gt; T2
+  T2 -- &quot;15 daqiqada olinmasa&quot; --&gt; M5
+  T2 -- &quot;kelmadi&quot; --&gt; S1
+  S1 --&gt; S2
+  F3 --&gt; P1[&quot;Ikkinchi oydan to&#x27;liq narx&lt;br/&gt;avtomatik&quot;]
+  E3 -.-&gt; X1
+  classDef done fill:#d8f3e3,stroke:#1f9d6a,color:#0f1b33
+  classDef part fill:#fff0cf,stroke:#d9a441,color:#0f1b33
+  classDef plan fill:#eceff5,stroke:#8a93a6,color:#0f1b33,stroke-dasharray: 5 4
+  classDef later fill:#fff,stroke:#c4cad6,color:#8a93a6,stroke-dasharray: 2 4
+  class A1,E1,E2,E3,F1,F2,T2,M4,M5 done
+  class T1,M3,S1,S2,F3,P1 part
+  class T0 plan
+  class X1 later
+</pre></div>
+<h2>2. Kitob oqimi: filial, ombor, nashriyot</h2><div class="card"><pre class="mermaid">
+flowchart LR
+  subgraph B[&quot;Filial&quot;]
+    B1[&quot;Kitob so&#x27;raydi&quot;]
+    B2[&quot;Qabul qiladi&lt;br/&gt;kamomad bo&#x27;lsa sabab bilan&quot;]
+    B3[&quot;O&#x27;quvchiga beradi&lt;br/&gt;narx va pul yoziladi&quot;]
+    B4[&quot;Pulni omborga topshiradi&quot;]
+  end
+  subgraph W[&quot;Ombor&quot;]
+    W1[&quot;So&#x27;rovni ko&#x27;radi, yuboradi&quot;]
+    W2[&quot;Filial pulini yozadi&lt;br/&gt;qarz eng eski yuborma bo&#x27;yicha yopiladi&quot;]
+    W3[&quot;Tipografiya buyurtma beradi&quot;]
+    W4[&quot;Tayyor kitobni qabul qiladi&lt;br/&gt;kamomad yoziladi&quot;]
+    W5[&quot;Nashriyotga to&#x27;lov yozadi&quot;]
+  end
+  subgraph P[&quot;Nashriyot&quot;]
+    P1[&quot;Bosqichlarni siljitadi&lt;br/&gt;maket, bosma, tayyor&quot;]
+    P2[&quot;Hisob-kitobni ko&#x27;radi&lt;br/&gt;faqat ko&#x27;radi&quot;]
+  end
+  B1 --&gt; W1 --&gt; B2 --&gt; B3 --&gt; B4 --&gt; W2
+  W3 --&gt; P1 --&gt; W4 --&gt; W5 --&gt; P2
+  classDef done fill:#d8f3e3,stroke:#1f9d6a,color:#0f1b33
+  class B1,B2,B3,B4,W1,W2,W3,W4,W5,P1,P2 done
+</pre></div>
+<h2>3. Imtihon: muallifdan natijagacha</h2><div class="card"><pre class="mermaid">
+flowchart LR
+  subgraph A[&quot;Savol tuzuvchi&quot;]
+    A1[&quot;Fan sahifasida varaq yaratadi&lt;br/&gt;formula, rasm, PDF, audio&quot;]
+    A2[&quot;Nashr qiladi&quot;]
+  end
+  subgraph X[&quot;Imtihonchi&quot;]
+    X1[&quot;Guruhga imtihon tayinlaydi&lt;br/&gt;sana, vaqt, varaq&quot;]
+    X2[&quot;Navbatdagi o&#x27;quvchini planshetga qo&#x27;yadi&quot;]
+    X3[&quot;Natijalarni ko&#x27;radi&quot;]
+  end
+  subgraph S[&quot;O&#x27;quvchi, planshet&quot;]
+    S1[&quot;Varaqni topshiradi&lt;br/&gt;javoblar yangilansa ham qoladi&quot;]
+  end
+  subgraph R[&quot;Tizim&quot;]
+    R1[&quot;Test: avtomatik ball&quot;]
+    R2[&quot;Writing: AI baholaydi&lt;br/&gt;imtihonchi tuzatadi&quot;]
+    R3[&quot;Natija o&#x27;qituvchi paneliga&quot;]
+  end
+  A1 --&gt; A2 --&gt; X1 --&gt; X2 --&gt; S1 --&gt; R1 --&gt; X3
+  S1 -.-&gt; R2
+  R1 -.-&gt; R3
+  classDef done fill:#d8f3e3,stroke:#1f9d6a,color:#0f1b33
+  classDef plan fill:#eceff5,stroke:#8a93a6,color:#0f1b33,stroke-dasharray: 5 4
+  class A1,A2,X1,X2,X3,S1,R1 done
+  class R2,R3 plan
+</pre></div>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({startOnLoad:true,theme:'neutral',securityLevel:'strict',flowchart:{useMaxWidth:true,htmlLabels:true}});
+</script></body></html>
