@@ -4,6 +4,7 @@ import { getFirstMonthPending, setFirstMonthFee, type FirstMonthRow } from "../s
 import { formatIsoDate } from "../services/dates";
 import { Badge, EmptyState, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
+import MoneyInput from '../components/MoneyInput';
 
 const keyOf = (row: FirstMonthRow) => `${row.groupId}:${row.studentId}`;
 
@@ -68,7 +69,7 @@ export default function FirstMonthPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <input className={`${inputClass} w-40`} inputMode="numeric" type="number" min={0} max={row.monthlyFee} step={1000} value={values[key] ?? ""} aria-label={`${row.fullName} birinchi oy summasi`}
+                  <MoneyInput className={`${inputClass} w-40`} min={0} max={row.monthlyFee} value={values[key] ?? ""} aria-label={`${row.fullName} birinchi oy summasi`}
                     onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} />
                   <button type="button" className={primaryButton} disabled={busy === key} onClick={() => void save(row)}><Check size={16} />{busy === key ? "Saqlanmoqda…" : "Tasdiqlash"}</button>
                 </div>

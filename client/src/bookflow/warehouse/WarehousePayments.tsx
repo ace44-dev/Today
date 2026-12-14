@@ -8,6 +8,7 @@ import { Kpi, Modal, PageHead } from '../ui'
 import { LineTabs, RowMenu, SelectCtl, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, summarize } from '../format'
+import MoneyInput from '../../components/MoneyInput';
 
 type Tab = 'open' | 'overdue' | 'paid'
 
@@ -161,7 +162,7 @@ export default function WarehousePayments() {
 					</select>
 				</label>
 				<label className="bf-field"><span className="bf-field-label">Topshirilgan pul (so‘m) <span className="bf-optional">qarz {formatSum(debtOf(payBranch))}</span></span>
-					<input required autoFocus type="number" min={1} max={debtOf(payBranch)} step="any" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} />
+					<MoneyInput decimals required autoFocus min={1} max={debtOf(payBranch)} value={amount} onChange={event => setAmount(event.target.value)} />
 				</label>
 				<label className="bf-field"><span className="bf-field-label">Sana</span><input required type="date" max={isoDate(now)} value={paidOn} onChange={event => setPaidOn(event.target.value)} /></label>
 				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan, naqd, kassaga topshirildi" /></label>

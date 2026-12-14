@@ -31,6 +31,7 @@ import { ErrorNote } from "./studentUi";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
 import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
+import MoneyInput from '../components/MoneyInput';
 
 type Tab = "payments" | "debts" | "expenses" | "summary";
 
@@ -443,7 +444,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       )}
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm font-semibold text-gray-700">Summa (so‘m)
-          <input type="number" required min={1} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+          <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Usul
           <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`mt-1.5 ${inputClass}`}>
@@ -494,7 +495,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm font-semibold text-gray-700">Summa (so‘m)
-          <input type="number" required min={1} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+          <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Sana
           <input type="date" required max={todayIso()} value={spentAt} onChange={(e) => setSpentAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />

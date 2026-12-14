@@ -10,6 +10,7 @@ import {
   type CaseCategory, type CaseOutcome, type CaseSource, type CaseStatus, type LegalCase, type Priority,
 } from "../legal/legalStore";
 import { Badge, Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
+import MoneyInput from '../components/MoneyInput';
 
 const STATUS_STYLE: Record<CaseStatus, string> = {
   new: "bg-red-50 text-red-700",
@@ -232,7 +233,7 @@ function ResolveDialog({ item, onClose, onDone }: { item: LegalCase; onClose: ()
         </select>
       </label>
       <label className="block text-sm">Undirilgan / kelishilgan summa (so‘m)
-        <input type="number" min={0} className={inputClass} value={amount} onChange={(event) => setAmount(event.target.value)} />
+        <MoneyInput min={0} className={inputClass} value={amount} onChange={(event) => setAmount(event.target.value)} />
       </label>
       <label className="block text-sm">Izoh
         <textarea className={inputClass} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
@@ -280,7 +281,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
           <input className={inputClass} value={form.groupName} onChange={(event) => set("groupName", event.target.value)} />
         </label>
         <label className="block text-sm">Qarz summasi (so‘m)
-          <input type="number" min={0} className={inputClass} value={form.amount} onChange={(event) => set("amount", event.target.value)} />
+          <MoneyInput min={0} className={inputClass} value={form.amount} onChange={(event) => set("amount", event.target.value)} />
         </label>
         <label className="block text-sm">Muhimlik
           <select className={inputClass} value={form.priority} onChange={(event) => set("priority", event.target.value as Priority)}><option value="normal">Oddiy</option><option value="high">Shoshilinch</option></select>

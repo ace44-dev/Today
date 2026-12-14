@@ -16,6 +16,7 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { Dialog, inputClass, money, primaryButton } from "./ui";
+import MoneyInput from '../components/MoneyInput';
 
 const SUBJECTS = [
   "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
@@ -389,11 +390,9 @@ function FeeCell({ group, onSaved }: { group: Group; onSaved: () => void }) {
   }
   return (
     <div>
-      <input
+      <MoneyInput
         autoFocus
-        type="number"
         min={0}
-        step={1000}
         aria-label="Oylik narx"
         value={value}
         onChange={(e) => setValue(Number(e.target.value))}

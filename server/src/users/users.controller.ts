@@ -55,6 +55,11 @@ export class UsersController {
     return this.usersService.setAvatar(request.user!.sub, dto.avatarUrl ?? '');
   }
 
+  @Post(':id/reset-password')
+  resetPassword(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.resetPassword(id);
+  }
+
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,

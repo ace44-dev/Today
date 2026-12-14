@@ -9,6 +9,7 @@ import { BookCell, Kpi, Modal, PageHead } from '../ui'
 import { LineTabs, RowMenu, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, fmtDateTime } from '../format'
+import MoneyInput from '../../components/MoneyInput';
 
 type Tab = 'all' | 'owing'
 
@@ -116,7 +117,7 @@ export default function BranchSales() {
 					</table>
 				</div>
 				{saleOwed(active) > 0 && <label className="bf-field"><span className="bf-field-label">Yangi olingan pul (so‘m)</span>
-					<input required autoFocus type="number" min={1} max={saleOwed(active)} step="any" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} />
+					<MoneyInput decimals required autoFocus min={1} max={saleOwed(active)} value={amount} onChange={event => setAmount(event.target.value)} />
 				</label>}
 				<footer className="bf-modal-foot">
 					<button type="button" className="bf-btn bf-btn-danger is-ghost" onClick={() => cancel(active)}><Undo2 size={14} /> Berishni bekor qilish</button>

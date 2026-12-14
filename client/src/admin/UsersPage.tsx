@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   createStaffUser,
+  resetStaffPassword,
   getStaffUsersPage,
   updateStaffUser,
   type StaffUser,
@@ -12,24 +13,9 @@ import { useDebounced, usePagedList } from "./usePagedList";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
 import { Dialog } from "./ui";
+import { ROLE_OPTIONS, roleLabel } from "./staffRoles";
 import { ErrorNote, formatDate } from "./studentUi";
 
-const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
-  { value: "superadmin", label: "Superadmin" },
-  { value: "manager", label: "Menejer (qabul)" },
-  { value: "examiner", label: "Examiner (imtihon)" },
-  { value: "publisher", label: "Nashriyot (tipografiya)" },
-  { value: "teacher", label: "O‘qituvchi" },
-  { value: "author", label: "Savol tuzuvchi" },
-  { value: "warehouse", label: "Ombor mudiri" },
-  { value: "branch", label: "Filial (kitob buyurtmachisi)" },
-  { value: "tablet", label: "Imtihon plansheti" },
-  { value: "yurist", label: "Yurist (yuridik bo‘lim)" },
-  { value: "accountant", label: "Buxgalter (moliya)" },
-  { value: "support_teacher", label: "Support teacher (qoldirilgan darslar)" },
-];
-
-const roleLabel = (role: StaffUser["role"]) => ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
 
 /** Rolga xos qisqa tavsif: filial, fan, planshet raqami, lavozim. */
 const profileLine = (user: StaffUser) =>
@@ -95,7 +81,7 @@ export default function UsersPage() {
       <div className="admin-page-title">
         <span className="admin-page-icon"><ShieldCheck size={24} /></span>
         <div>
-          <h2>Foydalanuvchilar</h2>
+          <h2>Xodimlar</h2>
           <p>Xodimlar, ularning rollari va kirish huquqlari.</p>
         </div>
         <div className="ml-auto flex gap-2">
@@ -223,7 +209,30 @@ const profilePayload = (role: StaffUser["role"], value: Profile) => ({
   ...(role === "teacher" ? { subject: value.subject.trim() } : {}),
 });
 
+/** Yangi parol faqat bir marta ko'rsatiladi: nusxa olib xodimga bering. */
+function CredentialsView({ email, password, onClose }: { email: string; password: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const text = `Login: ${email}\nParol: ${password}`;
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); }
+  }
+  return (
+    <div className="space-y-4">
+      <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Parol faqat hozir ko‘rsatiladi. Nusxa olib xodimga bering; keyin ko‘rib bo‘lmaydi, faqat yangisini yaratish mumkin.</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
+        <dt className="text-gray-500">Login</dt><dd className="break-all font-semibold text-gray-900">{email}</dd>
+        <dt className="text-gray-500">Parol</dt><dd className="select-all font-mono text-base font-bold tracking-wide text-gray-900">{password}</dd>
+      </dl>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void copy()} className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-green-500">{copied ? "Nusxa olindi" : "Nusxa olish"}</button>
+        <button type="button" onClick={onClose} className="flex-1 rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700">Tayyor</button>
+      </div>
+    </div>
+  );
+}
+
 function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -238,8 +247,9 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     setSaving(true);
     setError("");
     try {
-      await createStaffUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, password, role, ...profilePayload(role, profile) });
-      onCreated();
+      const result = await createStaffUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, password: password || undefined, role, ...profilePayload(role, profile) });
+      if (result.generatedPassword) { setCreated({ email: result.email, password: result.generatedPassword }); setSaving(false); }
+      else onCreated();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Xodimni yaratib bo‘lmadi.");
       setSaving(false);
@@ -247,6 +257,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   }
 
   return (
+    created ? <Dialog title="Xodim yaratildi" onClose={onCreated}><CredentialsView email={created.email} password={created.password} onClose={onCreated} /></Dialog> :
     <Dialog title="Yangi xodim" onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
       <label className="block text-sm font-semibold text-gray-700">F.I.Sh
@@ -264,8 +275,8 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         </select>
       </label>
       <ProfileFields role={role} value={profile} onChange={setProfile} />
-      <label className="block text-sm font-semibold text-gray-700">Parol (kamida 8 belgi)
-        <input type="password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={`mt-1.5 ${inputClass}`} />
+      <label className="block text-sm font-semibold text-gray-700">Parol <span className="font-normal text-gray-500">(bo‘sh qoldirsangiz, tizim o‘zi yaratadi)</span>
+        <input type="password" minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Avtomatik" className={`mt-1.5 ${inputClass}`} />
       </label>
       <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
         {saving ? "Saqlanmoqda…" : "Xodim qo‘shish"}
@@ -317,6 +328,7 @@ function PasswordDialog({ user, onClose }: { user: StaffUser; onClose: () => voi
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  const [generated, setGenerated] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent) {
@@ -333,18 +345,36 @@ function PasswordDialog({ user, onClose }: { user: StaffUser; onClose: () => voi
     }
   }
 
+  async function generate() {
+    setSaving(true);
+    setError("");
+    try {
+      setGenerated((await resetStaffPassword(user.id)).password);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Parol yaratib bo‘lmadi.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <Dialog title={`Yangi parol — ${user.fullName}`} onClose={onClose} onSubmit={submit}>
+    <Dialog title={`Yangi parol — ${user.fullName}`} onClose={onClose} onSubmit={generated || done ? undefined : submit}>
       <ErrorNote message={error} />
-      {done ? (
+      {generated ? (
+        <CredentialsView email={user.email} password={generated} onClose={onClose} />
+      ) : done ? (
         <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">Parol almashtirildi ({roleLabel(user.role)}).</p>
       ) : (
         <>
+          <button type="button" disabled={saving} onClick={() => void generate()} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
+            {saving ? "Yaratilmoqda…" : "Tizim yangi parol yaratsin"}
+          </button>
+          <p className="text-center text-xs text-gray-500">yoki o‘zingiz yozing</p>
           <label className="block text-sm font-semibold text-gray-700">Yangi parol (kamida 8 belgi)
             <input type="password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={`mt-1.5 ${inputClass}`} />
           </label>
-          <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-            {saving ? "Saqlanmoqda…" : "Parolni almashtirish"}
+          <button type="submit" disabled={saving} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-green-500 disabled:opacity-60">
+            {saving ? "Saqlanmoqda…" : "Shu parolni o‘rnatish"}
           </button>
         </>
       )}

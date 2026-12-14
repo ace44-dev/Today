@@ -12,6 +12,7 @@ import {
   GraduationCap,
   ExternalLink,
   UserPlus,
+  Banknote,
   Handshake,
   BookOpenCheck,
   CircleCheckBig,
@@ -75,6 +76,8 @@ const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["superadmin"], end: true },
   { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: ["superadmin"] },
   { section: "ASOSIY", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: ["superadmin"] },
+  { section: "ASOSIY", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: ["superadmin"] },
+  { section: "ASOSIY", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: ["superadmin"] },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ALL },
   { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["manager"] },
   { section: "QABUL VA O‘QUV", label: "Guruh kutayotganlar", path: "/admin/deals", icon: Handshake, roles: ["manager"] },
@@ -100,7 +103,6 @@ const navigation: NavItem[] = [
   { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["superadmin"] },
   { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["superadmin", "manager"] },
   { section: "ARIZALAR", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare, roles: ["superadmin", "manager"] },
-  { section: "TIZIM", label: "Foydalanuvchilar", path: "/admin/users", icon: ShieldCheck, roles: ["superadmin"] },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ALL },
 ];
 

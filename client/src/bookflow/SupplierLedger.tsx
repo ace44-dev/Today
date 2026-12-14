@@ -8,6 +8,7 @@ import { formatSum, isoDate } from './selectors'
 import type { ActionResult, SupplierLedgerData } from './types'
 import { Kpi, Modal, PageHead } from './ui'
 import { supplierActions, useSupplier } from './useSupplier'
+import MoneyInput from '../components/MoneyInput';
 
 type Report = (pending: ActionResult | Promise<ActionResult>, success: string) => Promise<boolean>
 type Tab = 'open' | 'paid' | 'transit'
@@ -112,7 +113,7 @@ function PayModal({ debt, report, onClose, onDone }: { debt: number; report: Rep
 	return <Modal kicker="NASHRIYOTGA" title="To‘lov yozish" onClose={onClose}>
 		<form onSubmit={submit}>
 			<p className="bf-note">Nashriyot oldidagi qarz: <b>{formatSum(debt)} so‘m</b>. Pul tizim orqali o‘tmaydi, bu yerga faqat to‘langani yoziladi.</p>
-			<label className="bf-field"><span className="bf-field-label">Summa (so‘m)</span><input required autoFocus type="number" min={1} max={debt} step="any" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+			<label className="bf-field"><span className="bf-field-label">Summa (so‘m)</span><MoneyInput decimals required autoFocus min={1} max={debt} value={amount} onChange={event => setAmount(event.target.value)} /></label>
 			<label className="bf-field"><span className="bf-field-label">Sana</span><input required type="date" max={isoDate(new Date())} value={paidOn} onChange={event => setPaidOn(event.target.value)} /></label>
 			<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan, naqd, bank orqali" /></label>
 			<footer className="bf-modal-foot">

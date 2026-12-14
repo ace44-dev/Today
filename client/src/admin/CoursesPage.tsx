@@ -9,6 +9,7 @@ import {
 	type Course,
 	type CourseInput,
 } from '../services/api'
+import MoneyInput from '../components/MoneyInput';
 
 const emptyForm: CourseInput = {
 	title: '',
@@ -230,11 +231,9 @@ export default function CoursesPage() {
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
 							Narxi (so‘m)
-							<input
+							<MoneyInput decimals
 								required
-								type='number'
 								min='0'
-								step='0.01'
 								className={inputClass}
 								value={form.price}
 								onChange={e => setField('price', e.target.value)}

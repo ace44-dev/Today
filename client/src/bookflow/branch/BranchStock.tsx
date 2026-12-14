@@ -8,6 +8,7 @@ import { LineTabs, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDateTime } from '../format'
 import StudentPicker, { type PickedStudent } from './StudentPicker'
+import MoneyInput from '../../components/MoneyInput';
 
 type Tab = 'all' | 'have' | 'none'
 
@@ -130,7 +131,7 @@ export default function BranchStock() {
 				<label className="bf-field"><span className="bf-field-label">O‘quvchi</span><StudentPicker value={student} onChange={setStudent} /></label>
 				<label className="bf-field"><span className="bf-field-label">Nechta dona</span><input required autoFocus type="number" min={1} max={stockOf(state, branchId, giving)} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
 				<label className="bf-field"><span className="bf-field-label">Olingan pul (so‘m) <span className="bf-optional">jami narx {formatSum(total)}</span></span>
-					<input type="number" min={0} max={total} step="any" inputMode="decimal" value={paid} onChange={event => { setPaid(event.target.value); setPaidTouched(true) }} />
+					<MoneyInput decimals min={0} max={total} value={paid} onChange={event => { setPaid(event.target.value); setPaidTouched(true) }} />
 				</label>
 				{total > 0 && Number(paid) < total && <p className="bf-note">O‘quvchining qarzi: {formatSum(total - (Number(paid) || 0))} so‘m. Keyin “O‘quvchilar” bo‘limidan pul olish mumkin.</p>}
 				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={120} placeholder="Masalan, IELTS-12 guruhi" /></label>

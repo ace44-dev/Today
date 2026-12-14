@@ -3,6 +3,7 @@ import { Gauge, Pencil, X } from "lucide-react";
 import { clearKpiRating, getKpi, saveKpiSettings, setKpiRating, setKpiSalary, type KpiEmployee, type KpiOverview, type KpiRating, type KpiSetting } from "../services/kpiApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
+import MoneyInput from '../components/MoneyInput';
 
 const ROLE_LABELS: Record<string, string> = {
   superadmin: "Superadmin",
@@ -224,11 +225,11 @@ function RateDialog({ employee, setting, period, onClose, onSaved }: { employee:
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="mb-1 block text-sm font-semibold text-gray-700">Asosiy oylik (so‘m)</span>
-          <input type="number" min={0} step={1} value={salary} onChange={(event) => setSalary(event.target.value)} className={inputClass} />
+          <MoneyInput min={0} value={salary} onChange={(event) => setSalary(event.target.value)} className={inputClass} />
         </label>
         <label className="block">
           <span className="mb-1 block text-sm font-semibold text-gray-700">KPI summasi (so‘m)</span>
-          <input type="number" min={0} step={1} value={amount} onChange={(event) => setAmount(event.target.value)} className={inputClass} placeholder="Bahoni tanlang" />
+          <MoneyInput min={0} value={amount} onChange={(event) => setAmount(event.target.value)} className={inputClass} placeholder="Bahoni tanlang" />
         </label>
       </div>
       <p className="text-sm text-gray-600">Jami to‘lov: <b className="text-gray-900">{money((Number(salary) || 0) + (Number(amount) || 0) + autoOf(employee))}</b>{autoOf(employee) !== 0 && <span className="text-gray-500"> (natija/tadbir KPI {money(autoOf(employee))} bilan)</span>}</p>
@@ -275,7 +276,7 @@ function SettingsDialog({ setting, onClose, onSaved }: { setting: KpiSetting; on
   const field = (label: string, value: string, set: (value: string) => void) => (
     <label className="block">
       <span className="mb-1 block text-sm font-semibold text-gray-700">{label}</span>
-      <input type="number" min={0} step={1} value={value} onChange={(event) => set(event.target.value)} className={inputClass} />
+      <MoneyInput min={0} value={value} onChange={(event) => set(event.target.value)} className={inputClass} />
     </label>
   );
 

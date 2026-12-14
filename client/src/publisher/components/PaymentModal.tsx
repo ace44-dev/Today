@@ -5,6 +5,7 @@ import { Modal } from '../../bookflow/ui'
 import { orderDue } from '../accounting'
 import { formatSum, orderTotal } from '../orderStatus'
 import { usePublisherData, type PublisherPayment } from '../PublisherDataContext'
+import MoneyInput from '../../components/MoneyInput';
 
 export interface PaymentTarget {
 	branch?: string
@@ -64,7 +65,7 @@ export default function PaymentModal({ target, branches, onClose }: { target: Pa
 				</select>
 			</label>
 			<div className="pp-field-row">
-				<label className="bf-field"><span className="bf-field-label">Summa (so‘m)</span><input required min="1" type="number" value={amount} onChange={event => { setAmount(event.target.value); setError('') }} placeholder="250000" /></label>
+				<label className="bf-field"><span className="bf-field-label">Summa (so‘m)</span><MoneyInput required min="1" value={amount} onChange={event => { setAmount(event.target.value); setError('') }} placeholder="250000" /></label>
 				<label className="bf-field"><span className="bf-field-label">Sana</span><input required type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
 			</div>
 			<div className="pp-quick">

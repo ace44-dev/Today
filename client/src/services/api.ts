@@ -373,6 +373,8 @@ export interface StaffUser {
   /** Ketma-ket xato urinishlar tufayli bloklangan bo'lsa, qulf tugash vaqti. */
   lockedUntil: string | null;
   passwordChangedAt: string | null;
+  /** Oylik maosh (so'm), belgilanmagan bo'lsa null. */
+  monthlySalary: number | null;
   createdAt: string;
 }
 
@@ -408,9 +410,11 @@ export const getStaffUsersPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<StaffUser>>(`/users${buildQuery(params)}`);
 export type StaffProfileInput = { position?: string; branchName?: string; subject?: string };
 
-export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password: string; role: StaffUser["role"] } & StaffProfileInput) =>
-  adminApi<StaffUser>("/users", { method: "POST", body: JSON.stringify(input) });
-export const updateStaffUser = (id: number, input: Partial<{ fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
+export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password?: string; monthlySalary?: number; role: StaffUser["role"] } & StaffProfileInput) =>
+  adminApi<StaffUser & { generatedPassword?: string }>("/users", { method: "POST", body: JSON.stringify(input) });
+export const resetStaffPassword = (id: number) =>
+  adminApi<{ id: number; email: string; password: string }>(`/users/${id}/reset-password`, { method: "POST" });
+export const updateStaffUser = (id: number, input: Partial<{ monthlySalary: number | null; fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
   adminApi<StaffUser>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 
 /** O'quvchi kartasi (GET /students/:id/profile). */

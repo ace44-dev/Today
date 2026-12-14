@@ -11,6 +11,7 @@ import {
   type Channel, type Stage,
 } from "./collectionStore";
 import { LyBadge, LyDrawer, LyEmpty, LyPageHead, type Tone } from "./lyUi";
+import MoneyInput from '../components/MoneyInput';
 
 const STAGE_TONE: Record<Stage, Tone> = { reminder: "neutral", notice: "accent", claim: "warn", court: "bad", settled: "ok" };
 type Filter = Stage | "all" | "overdue";
@@ -156,7 +157,7 @@ export default function LegalDebtorsPage() {
             <h3><CalendarClock size={16} strokeWidth={1.75} /> To‘lov va‘dalari</h3>
             <form onSubmit={submitPromise} className="ly-form">
               <label className="ly-field"><span>Sana</span><input type="date" className="ly-input" min={todayIso()} value={promiseDate} onChange={(e) => setPromiseDate(e.target.value)} /></label>
-              <label className="ly-field"><span>Summa, so‘m</span><input type="number" min={1} className="ly-input" placeholder="0" value={promiseAmount} onChange={(e) => setPromiseAmount(e.target.value)} /></label>
+              <label className="ly-field"><span>Summa, so‘m</span><MoneyInput min={1} className="ly-input" placeholder="0" value={promiseAmount} onChange={(e) => setPromiseAmount(e.target.value)} /></label>
               <button type="submit" className="ly-btn ly-btn--primary">Qo‘shish</button>
             </form>
             {activeCol.promises.length === 0 ? <p className="ly-none" style={{ padding: 0 }}>Hali va‘da yozilmagan.</p> : (

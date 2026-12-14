@@ -5,6 +5,7 @@ import { LineTabs, RowMenu } from '../bookflow/controls'
 import { Modal, PageHead } from '../bookflow/ui'
 import { usePublisherData, type PublisherBook } from './PublisherDataContext'
 import { formatSum } from './orderStatus'
+import MoneyInput from '../components/MoneyInput';
 
 const COLORS = ['#315b52', '#bd623f', '#536b8c', '#b58a40', '#59734e', '#657997', '#8c5e61', '#63848a']
 type Tab = 'all' | 'active' | 'inactive'
@@ -80,7 +81,7 @@ export default function BooksPage() {
 				<label className="bf-field"><span className="bf-field-label">Kitob nomi</span><input required maxLength={140} value={editing.title} onChange={event => setEditing({ ...editing, title: event.target.value })} placeholder="Masalan, Matematika 7-sinf" /></label>
 				<div className="pp-field-row">
 					<label className="bf-field"><span className="bf-field-label">Turkum</span><input required maxLength={60} value={editing.category} onChange={event => setEditing({ ...editing, category: event.target.value })} placeholder="Darslik, atlas, chet tili" /></label>
-					<label className="bf-field"><span className="bf-field-label">Narxi (so‘m)</span><input required type="number" min="0" step="1000" value={editing.price || ''} onChange={event => setEditing({ ...editing, price: Number(event.target.value) })} placeholder="68000" /></label>
+					<label className="bf-field"><span className="bf-field-label">Narxi (so‘m)</span><MoneyInput required min="0" value={editing.price || ''} onChange={event => setEditing({ ...editing, price: Number(event.target.value) })} placeholder="68000" /></label>
 				</div>
 				<div className="bf-field">
 					<span className="bf-field-label">Muqova rasmi <span className="bf-optional">(ixtiyoriy)</span></span>

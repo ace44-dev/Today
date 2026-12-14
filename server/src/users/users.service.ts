@@ -12,6 +12,7 @@ import { STAFF_ROLES } from '../auth/roles.js';
 import { likeTerm, toPaged, type PageParams } from '../common/pagination.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
+import { generatePassword } from './password.js';
 
 function publicUser(user: User) {
   return {
@@ -20,6 +21,7 @@ function publicUser(user: User) {
     email: user.email,
     phone: user.phone,
     role: user.role,
+    monthlySalary: user.monthlySalary,
     isActive: user.isActive,
     position: user.position,
     branchName: user.branchName,
@@ -104,11 +106,14 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto) {
+    const generated = dto.password ? null : generatePassword();
+    const plain = dto.password ?? generated!;
     const user = this.users.create({
+      monthlySalary: dto.monthlySalary ?? null,
       fullName: dto.fullName.trim(),
       email: dto.email,
       phone: dto.phone?.trim() || null,
-      passwordHash: await bcrypt.hash(dto.password, 12),
+      passwordHash: await bcrypt.hash(plain, 12),
       role: dto.role,
       isActive: true,
       passwordChangedAt: new Date(),
@@ -128,13 +133,26 @@ export class UsersService {
             [saved.id],
           );
         }
-        return publicUser(saved);
+        return generated ? { ...publicUser(saved), generatedPassword: generated } : publicUser(saved);
       });
     } catch (error) {
       const message = conflictMessage(error);
       if (message) throw new ConflictException(message);
       throw error;
     }
+  }
+
+  /** Yangi vaqtinchalik parol yaratadi (eskisi ishlamaydi, qulf ochiladi). Parol javobda faqat bir marta ko'rsatiladi. */
+  async resetPassword(id: number) {
+    const user = await this.users.findOneBy({ id });
+    if (!user || !(STAFF_ROLES as readonly string[]).includes(user.role)) throw new NotFoundException('Xodim topilmadi.');
+    const password = generatePassword();
+    user.passwordHash = await bcrypt.hash(password, 12);
+    user.passwordChangedAt = new Date();
+    user.failedLogins = 0;
+    user.lockedUntil = null;
+    await this.users.save(user);
+    return { id: user.id, email: user.email, password };
   }
 
   async update(id: number, dto: UpdateUserDto, actorId: number) {
@@ -186,6 +204,7 @@ export class UsersService {
     }
     applyProfile(user, dto, dto.role !== undefined && dto.role !== previousRole);
     if (dto.isActive !== undefined) user.isActive = dto.isActive;
+    if (dto.monthlySalary !== undefined) user.monthlySalary = dto.monthlySalary;
     if (dto.password) {
       user.passwordHash = await bcrypt.hash(dto.password, 12);
       user.passwordChangedAt = new Date();

@@ -3,10 +3,13 @@ import {
   IsBoolean,
   IsEmail,
   IsIn,
+  IsNumber,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 import { IsUploadPath } from '../../uploads/upload-path.js';
@@ -37,13 +40,22 @@ export class CreateUserDto {
   })
   phone?: string;
 
+  /** Bo'sh qoldirilsa tizim vaqtinchalik parol yaratadi va javobda bir marta qaytaradi. */
+  @IsOptional()
   @IsString()
   @MinLength(8)
   @MaxLength(128)
-  password: string;
+  password?: string;
 
   @IsIn(STAFF_ROLES)
   role: StaffRole;
+
+  /** Oylik maosh (so'm). */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  monthlySalary?: number;
 
   /** Lavozim. Bo'sh qator — o'chiriladi. */
   @IsOptional()
@@ -112,6 +124,13 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   unlock?: boolean;
+
+  /** Oylik maosh (so'm). null — maosh belgilanmagan. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  monthlySalary?: number | null;
 
   /** Berilsa, parol almashtiriladi. */
   @IsOptional()

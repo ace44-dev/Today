@@ -21,6 +21,7 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Dialog } from "./ui";
 import { ErrorNote, formatDate } from "./studentUi";
+import MoneyInput from '../components/MoneyInput';
 
 const STATUS_META: Record<OrderStatus, { label: string; badge: string; action: string }> = {
   new: { label: "Yangi", badge: "bg-orange-50 text-orange-700", action: "" },
@@ -386,7 +387,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
                       <td className="px-4 py-3 text-right text-gray-700">{item.quantity}</td>
                       <td className="px-4 py-3 text-right">
                         {canPrice ? (
-                          <input aria-label={`${item.title} narxi`} type="number" min={0} step="0.01" value={prices[item.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [item.id]: e.target.value }))} placeholder="0" className="w-28 rounded-lg border border-gray-200 px-2.5 py-1.5 text-right text-sm outline-none focus:border-green-500" />
+                          <MoneyInput decimals aria-label={`${item.title} narxi`} min={0} value={prices[item.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [item.id]: e.target.value }))} placeholder="0" className="w-28 rounded-lg border border-gray-200 px-2.5 py-1.5 text-right text-sm outline-none focus:border-green-500" />
                         ) : (
                           <span className="text-gray-700">{item.unitPrice === null ? "—" : money(item.unitPrice)}</span>
                         )}
@@ -420,7 +421,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
               )}
               {canPay && order.unpricedItems === 0 && (
                 <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => setBookOrderPayment(order.id, Number(paid) || 0)); }}>
-                  <input aria-label="To‘langan summa" type="number" min={0} max={order.total} step="0.01" value={paid} onChange={(e) => setPaid(e.target.value)} className={inputClass} />
+                  <MoneyInput decimals aria-label="To‘langan summa" min={0} max={order.total} value={paid} onChange={(e) => setPaid(e.target.value)} className={inputClass} />
                   <button type="submit" disabled={busy} className="whitespace-nowrap rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">Saqlash</button>
                 </form>
               )}

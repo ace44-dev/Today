@@ -26,6 +26,7 @@ import ExamEventPage from './admin/ExamEventPage';
 import ExamEventsPage from './admin/ExamEventsPage';
 import GroupsPage from './admin/GroupsPage';
 import UsersPage from './admin/UsersPage';
+import SalariesPage from './admin/SalariesPage';
 import BooksPage from './admin/BooksPage';
 import SitePage from './admin/SitePage';
 import BookOrdersPage from './admin/BookOrdersPage';
@@ -180,6 +181,7 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
+            <Route path="salaries" element={<SalariesPage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />

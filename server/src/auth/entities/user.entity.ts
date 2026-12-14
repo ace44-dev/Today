@@ -53,6 +53,13 @@ export class User {
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 
+  /** Oylik maosh (so'm), faqat superadmin belgilaydi. */
+  @Column({
+    name: 'monthly_salary', type: 'numeric', precision: 12, scale: 2, nullable: true,
+    transformer: { to: (value: number | null) => value, from: (value: string | null) => (value === null ? null : Number(value)) },
+  })
+  monthlySalary: number | null;
+
   /** Lavozim (ixtiyoriy). */
   @Column({ type: 'varchar', length: 120, nullable: true })
   position: string | null;

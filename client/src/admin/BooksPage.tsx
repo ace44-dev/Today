@@ -7,6 +7,7 @@ import { Dialog } from "./ui";
 import { ErrorNote } from "./studentUi";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
+import MoneyInput from '../components/MoneyInput';
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
@@ -189,7 +190,7 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
             <input type="number" min={1} max={5000} value={pages} onChange={(e) => setPages(e.target.value)} className={`mt-1.5 ${inputClass}`} />
           </label>
           <label className="block text-sm font-semibold text-gray-700">Narxi (so‘m)
-            <input type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Katalog narxi" className={`mt-1.5 ${inputClass}`} />
+            <MoneyInput decimals min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Katalog narxi" className={`mt-1.5 ${inputClass}`} />
           </label>
           <label className="block text-sm font-semibold text-gray-700">Turkum
             <input maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Darslik" className={`mt-1.5 ${inputClass}`} />
