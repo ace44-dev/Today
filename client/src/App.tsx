@@ -16,6 +16,7 @@ import SchedulePage from './admin/SchedulePage';
 import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
 import DealsPage from './admin/DealsPage';
+import FirstMonthPage from './accountant/FirstMonthPage';
 import CoursePlansAdminPage from './course-plans/CoursePlansAdminPage';
 import CoursePlansPage from './course-plans/CoursePlansPage';
 import StudentProfilePage from './admin/StudentProfilePage';
@@ -221,6 +222,7 @@ function accountantRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<AccountantShell />}>
         <Route index element={<AccountantDashboard />} />
         <Route path="deals" element={<DealsPage mode="accountant" />} />
+        <Route path="first-month" element={<FirstMonthPage />} />
         <Route path="finance" element={<FinancePage />} />
       </Route>
     </Route>
@@ -251,6 +253,7 @@ function authorRoutes(prefix: string) {
         <Route path="exams/:slug/:id" element={<PaperEditorPage />} />
         <Route path="papers" element={<PapersPage />} />
         <Route path="papers/:id" element={<PaperEditorPage />} />
+        <Route path="course-plans" element={<CoursePlansPage />} />
       </Route>
     </Route>
   );

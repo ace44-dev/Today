@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BookOpenCheck,
   CalendarRange,
   ClipboardList,
   CircleHelp,
@@ -58,7 +59,8 @@ export default function AuthorShell() {
   const examItems = [
     ...PAPER_PAGES.map((page) => ({ label: page.label, path: `${base}/exams/${page.slug}`, icon: page.icon, end: false })),
   ];
-  const items = [...bankItems, ...examItems];
+  const planItem = { label: 'Dars rejalari', path: `${base}/course-plans`, icon: BookOpenCheck, end: false };
+  const items = [...bankItems, ...examItems, planItem];
   const inExams = examItems.some((item) => pathname.startsWith(item.path));
   const examsShown = examsOpen || inExams;
   const bankShown = bankOpen || !inExams;
@@ -109,6 +111,13 @@ export default function AuthorShell() {
                 <span>{label}</span>
               </NavLink>
             ))}
+          </div>
+          <div className="mg-nav-group">
+            <div className="mg-nav-title">DARS REJALARI</div>
+            <NavLink to={planItem.path} title={planItem.label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
+              <planItem.icon size={20} />
+              <span>{planItem.label}</span>
+            </NavLink>
           </div>
         </nav>
 

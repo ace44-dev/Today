@@ -55,6 +55,7 @@ export type JournalLessonSummary = {
   id: number;
   lessonDate: string;
   topic: string;
+  unitId?: number | null;
   homework: string;
   attendance: AttendanceWindow;
   entries: Array<{

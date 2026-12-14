@@ -554,3 +554,8 @@ a.tp-btn { text-decoration: none; }
 .tp-jr-sub p { margin: 0; max-height: 96px; overflow: auto; white-space: pre-line; }
 .tp-jr-sub a { color: var(--tp-green-ink); font-weight: 600; }
 .tp-jr-material .tp-btn { margin-bottom: 8px; }
+
+/* Jurnal: darsni kurs rejasidagi mavzuga bog'lash */
+.tp-unitpick { display: grid; gap: 4px; margin-top: 6px; }
+.tp-unitpick select { height: 32px; max-width: 360px; padding: 0 8px; border: 1px solid var(--tp-line); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 13px; }
+.tp-unitpick small { color: var(--tp-muted); font-size: 12px; }

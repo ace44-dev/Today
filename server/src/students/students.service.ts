@@ -1,3 +1,4 @@
+import { rankGroups, type GroupCandidate } from './group-fit.js';
 import {
   BadRequestException,
   ConflictException,
@@ -757,11 +758,17 @@ export class StudentsService {
 
     const suggestions = [];
     for (const result of results) {
-      const groups = await this.dataSource.query(
+      const candidates: GroupCandidate[] = await this.dataSource.query(
         `SELECT g.id, g.name, g.subject, g.level, g.capacity,
-                (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
+                (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount",
+                (SELECT max(u.position)::int FROM school_groups sg
+                   JOIN lesson_plans l ON l.group_id = sg.id AND l.lesson_date <= CURRENT_DATE
+                   JOIN course_plan_units u ON u.id = l.unit_id
+                  WHERE sg.admin_group_id = g.id) AS "unitsDone",
+                (SELECT count(*)::int FROM course_plans p JOIN course_plan_units u ON u.plan_id = p.id
+                  WHERE p.subject = g.subject AND p.status = 'active') AS "unitsTotal"
          FROM groups g
-         WHERE g.is_active = true AND g.subject = $1 AND g.level = $2
+         WHERE g.is_active = true AND g.subject = $1 AND g.level BETWEEN $2 - 1 AND $2 + 1
            AND NOT EXISTS (SELECT 1 FROM group_members m
                            WHERE m.group_id = g.id AND m.student_id = $3)
          ORDER BY g.name`,
@@ -770,10 +777,7 @@ export class StudentsService {
       suggestions.push({
         subject: result.subject,
         level: result.reached_level,
-        groups: groups.filter(
-          (g: { memberCount: number; capacity: number }) =>
-            g.memberCount < g.capacity,
-        ),
+        groups: rankGroups(candidates, result.reached_level),
       });
     }
     return suggestions;

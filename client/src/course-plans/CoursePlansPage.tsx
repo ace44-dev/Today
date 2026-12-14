@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpenCheck, Check, FileUp, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpenCheck, Check, Download, FileUp, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import {
   confirmCoursePlan, getCoursePlan, importCoursePlan, listCoursePlans, saveCoursePlanUnits,
   type CoursePlan, type CoursePlanSummary, type PlanStatus, type PlanUnit,
@@ -25,7 +25,7 @@ const dateText = (iso: string | null) => {
 /**
  * Fan bo'yicha kurs rejasi. O'qituvchi yuklaydi, tahrirlaydi va tasdiqlaydi; menejer (readOnly) faqat ko'radi.
  */
-export default function CoursePlansPage({ readOnly = false }: { readOnly?: boolean }) {
+export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna-kurs-rejasi.xlsx' }: { readOnly?: boolean; sampleUrl?: string }) {
   const [subjects, setSubjects] = useState<CoursePlanSummary[] | null>(null);
   const [selected, setSelected] = useState('');
   const [plan, setPlan] = useState<CoursePlan | null>(null);
@@ -154,6 +154,7 @@ export default function CoursePlansPage({ readOnly = false }: { readOnly?: boole
               </p>
             </div>
             {!readOnly && <div className="cp-actions">
+              <a className="cp-btn" href={sampleUrl} download title="Excel namuna: ustunlar va yozilish tartibi"><Download size={16} />Namuna fayl</a>
               <input ref={fileInput} type="file" accept=".xlsx,.pdf" hidden onChange={(event) => chooseFile(event.target.files?.[0])} />
               <button type="button" className="cp-btn" disabled={working} onClick={() => fileInput.current?.click()}><FileUp size={16} />{busy === 'import' ? 'O‘qilmoqda…' : rows.length ? 'Qayta yuklash' : 'Reja yuklash'}</button>
               <button type="button" className="cp-btn" disabled={working || !dirty} onClick={() => void save(false)}><Save size={16} />{busy === 'save' ? 'Saqlanmoqda…' : 'Saqlash'}</button>

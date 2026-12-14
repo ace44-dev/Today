@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import AvatarFace from '../components/AvatarFace';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarRange, ExternalLink, Handshake, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarRange, ExternalLink, Handshake, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -29,6 +29,7 @@ export default function AccountantShell() {
   const items = [
     { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Suhbat', path: `${base}/deals`, icon: Handshake, end: false },
+    { label: 'Birinchi oy', path: `${base}/first-month`, icon: CalendarClock, end: false },
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));

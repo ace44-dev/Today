@@ -285,7 +285,7 @@ export class SchoolService {
       throw new BadRequestException('Jurnal sanalari noto‘g‘ri.');
     }
     const lessons = await this.dataSource.query(`
-      SELECT l.id, l.lesson_date::text AS "lessonDate", l.topic, l.homework,
+      SELECT l.id, l.lesson_date::text AS "lessonDate", l.topic, l.homework, l.unit_id AS "unitId",
         ${attendanceColumnsSql()},
         coalesce(
           json_agg(json_build_object(

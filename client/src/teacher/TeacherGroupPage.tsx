@@ -4,6 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import FileUpload from '../admin/FileUpload';
 import { assetUrl } from '../services/siteApi';
 import { attachHomeworkPdf } from '../services/homeworkPdf';
+import { isTeacherDemo } from '../services/teacherDemo';
+import { getGroupPlan, setLessonUnit, type GroupPlan } from '../services/coursePlansApi';
 import { getTeacherDashboard, getTeacherGroup, getTeacherJournal, getTeacherJournalRange, saveTeacherJournal, type JournalLessonSummary, type TeacherGroup } from '../services/teacherApi';
 import { teacherRoute } from './teacherRoutes';
 import { LAST_GROUP_KEY } from './lastGroup';
@@ -62,6 +64,8 @@ export default function TeacherGroupPage() {
   const [materialEdits, setMaterialEdits] = useState<Record<number, string>>({});
   const [materialNames, setMaterialNames] = useState<Record<number, string>>({});
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [plan, setPlan] = useState<GroupPlan | null>(null);
+  const [unitBusy, setUnitBusy] = useState(false);
   const pdfInput = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const now = useNow();
@@ -88,6 +92,21 @@ export default function TeacherGroupPage() {
   }, [groupId, range.from, range.to, today]);
 
   useEffect(() => { void load(); }, [load]);
+  const reloadPlan = useCallback(() => {
+    if (!Number.isInteger(groupId) || groupId < 1 || isTeacherDemo()) return;
+    getGroupPlan(groupId).then(setPlan).catch(() => setPlan(null));
+  }, [groupId]);
+  useEffect(() => { reloadPlan(); }, [reloadPlan]);
+
+  async function pickUnit(lessonId: number, value: string) {
+    setUnitBusy(true); setError(''); setNotice('');
+    try {
+      const result = await setLessonUnit(lessonId, value ? Number(value) : null);
+      setLessons((current) => current.map((lesson) => (lesson.id === lessonId ? { ...lesson, unitId: result.unitId, topic: result.topic } : lesson)));
+      reloadPlan();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Mavzuni biriktirib bo‘lmadi.'); }
+    finally { setUnitBusy(false); }
+  }
 
   const selectedLesson = lessons.find((lesson) => lesson.id === selectedId) ?? null;
   const selectedDate = selectedLesson?.lessonDate ?? null;
@@ -258,7 +277,15 @@ export default function TeacherGroupPage() {
         {selected && selected.lessonDate <= today && <AttendanceNote window={selected.attendance} />}
         {selected && <div className="tp-jr-lesson">
           <div className="tp-jr-lesson-date"><b>{dateOf(selected.lessonDate).getDate()} {MONTHS_GEN[dateOf(selected.lessonDate).getMonth()]}</b><span>{WEEKDAYS[dateOf(selected.lessonDate).getDay()]}</span></div>
-          <div className="tp-topic"><small>Mavzu</small><b>{selected.topic}</b></div>
+          <div className="tp-topic"><small>Mavzu</small><b>{selected.topic}</b>
+            {plan?.status === 'active' && plan.units.length > 0 && <div className="tp-unitpick">
+              <select aria-label="Rejadagi mavzu" value={selected.unitId ?? ''} disabled={unitBusy} onChange={(event) => void pickUnit(selected.id, event.target.value)}>
+                <option value="">Rejadan mavzu tanlash…</option>
+                {plan.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.position}. {unit.title}</option>)}
+              </select>
+              <small>{plan.done}/{plan.total} mavzu o‘tilgan{plan.lastTitle ? ` · oxirgisi: ${plan.lastTitle}` : ''}</small>
+            </div>}
+          </div>
           <label className="tp-hw"><small>Uyga vazifa</small><textarea value={selected.homework} maxLength={2000} rows={3} placeholder="Vazifani yozing yoki PDF dan AI bilan to‘ldiring…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today || lockFor(selected.id) === 'all'} /></label>
           <button type="button" className="tp-btn" disabled={selected.lessonDate > today || lockFor(selected.id) !== null} onClick={() => allPresent(selected.id)}><Check size={15} /> Hammasi keldi</button>
           {selected.lessonDate <= today && lockFor(selected.id) !== 'all' && <div className="tp-jr-material">

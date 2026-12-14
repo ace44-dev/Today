@@ -469,3 +469,12 @@ export const updatePsychQuestion = (id: number, input: Partial<PsychQuestionInpu
 export const movePsychQuestion = (id: number, direction: "up" | "down") =>
   adminApi<unknown>(`/psych-questions/${id}/move`, { method: "POST", body: JSON.stringify({ direction }) });
 export const deletePsychQuestion = (id: number) => adminApi<unknown>(`/psych-questions/${id}`, { method: "DELETE" });
+
+export type FirstMonthRow = {
+  groupId: number; studentId: string; fullName: string; groupName: string; subject: string; monthlyFee: number;
+  joinedAt: string; firstLessonAt: string | null; startDate: string;
+  suggestion: { amount: number; remaining: number; total: number; basis: "lessons" | "days" };
+};
+export const getFirstMonthPending = () => adminApi<FirstMonthRow[]>("/finance/first-month");
+export const setFirstMonthFee = (input: { studentId: string; groupId: number; amount: number }) =>
+  adminApi<{ studentId: string; groupId: number; firstMonthFee: number }>("/finance/first-month", { method: "POST", body: JSON.stringify(input) });

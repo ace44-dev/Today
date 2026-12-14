@@ -22,6 +22,8 @@ Rules:
 type Actor = { sub: number; role: string };
 type PlanRow = { id: number; subject: string; status: 'draft' | 'active'; sourceName: string; updatedAt: string };
 
+type PlanStatus = 'none' | 'draft' | 'active';
+
 @Injectable()
 export class CoursePlansService {
   private readonly logger = new Logger(CoursePlansService.name);
@@ -42,7 +44,7 @@ export class CoursePlansService {
   }
 
   private async assertRead(subject: string, actor: Actor) {
-    if (actor.role === 'superadmin' || actor.role === 'manager') return;
+    if (actor.role === 'superadmin' || actor.role === 'manager' || actor.role === 'author') return;
     if (!(await this.teacherSubjects(actor.sub)).includes(subject)) throw new ForbiddenException('Bu fan sizning guruhlaringizga tegishli emas.');
   }
 
@@ -66,7 +68,11 @@ export class CoursePlansService {
                 (SELECT COUNT(*)::int FROM course_plan_units u WHERE u.plan_id = p.id) AS "unitCount"
          FROM course_plans p`,
       ),
-      this.dataSource.query(`SELECT DISTINCT subject FROM groups WHERE is_active`),
+      this.dataSource.query(
+        actor.role === 'author' || actor.role === 'superadmin'
+          ? `SELECT DISTINCT subject FROM groups WHERE is_active UNION SELECT DISTINCT subject FROM exam_papers WHERE btrim(subject) <> ''`
+          : `SELECT DISTINCT subject FROM groups WHERE is_active`,
+      ),
     ]);
     const names = new Set([...subjects.map((s) => s.subject), ...plans.map((p) => p.subject), ...(own ?? [])]);
     return [...names]
@@ -146,6 +152,44 @@ export class CoursePlansService {
   }
 
   /** Mavzularni almashtiradi: id si bor yoki nomi mos kelganlar saqlanadi, qolganlari qo'shiladi/o'chadi. */
+  /** Guruhning fani va uning tasdiqlangan rejasi, o'tilgan mavzular bo'yicha jarayon. O'qituvchi faqat o'z guruhini ko'radi. */
+  async groupPlan(schoolGroupId: number, actor: Actor) {
+    const [group]: { subject: string | null; teacherUserId: number }[] = await this.dataSource.query(
+      `SELECT g.subject, t.user_id AS "teacherUserId"
+       FROM school_groups sg JOIN teachers t ON t.id = sg.teacher_id LEFT JOIN groups g ON g.id = sg.admin_group_id
+       WHERE sg.id = $1`,
+      [schoolGroupId],
+    );
+    if (!group || (actor.role === 'teacher' && group.teacherUserId !== actor.sub)) throw new NotFoundException('Guruh topilmadi yoki sizga biriktirilmagan.');
+    const subject = group.subject?.trim() ?? '';
+    const empty = { subject, status: 'none' as PlanStatus, units: [] as { id: number; position: number; title: string; level: number | null }[], total: 0, done: 0, lastTitle: null as string | null };
+    if (!subject) return empty;
+    const [plan] = await this.dataSource.query(`SELECT id, status FROM course_plans WHERE subject = $1`, [subject]);
+    if (!plan || plan.status !== 'active') return { ...empty, status: (plan?.status ?? 'none') as PlanStatus };
+    const units = await this.dataSource.query(`SELECT id, position, title, level FROM course_plan_units WHERE plan_id = $1 ORDER BY position`, [plan.id]);
+    const [last] = await this.dataSource.query(
+      `SELECT u.position, u.title FROM lesson_plans l JOIN course_plan_units u ON u.id = l.unit_id
+       WHERE l.group_id = $1 AND l.lesson_date <= CURRENT_DATE AND u.plan_id = $2 ORDER BY u.position DESC LIMIT 1`,
+      [schoolGroupId, plan.id],
+    );
+    return { subject, status: 'active' as PlanStatus, units, total: units.length, done: last?.position ?? 0, lastTitle: (last?.title as string | undefined) ?? null };
+  }
+
+  /** O'qituvchi darsni rejadagi mavzuga bog'laydi (yoki bog'lanishni olib tashlaydi). Dars mavzu matni rejadagi nomga o'zgaradi. */
+  async setLessonUnit(lessonId: number, unitId: number | null, actor: Actor) {
+    const [lesson]: { groupId: number; topic: string }[] = await this.dataSource.query(`SELECT group_id AS "groupId", topic FROM lesson_plans WHERE id = $1`, [lessonId]);
+    if (!lesson) throw new NotFoundException('Dars topilmadi.');
+    const plan = await this.groupPlan(lesson.groupId, actor);
+    if (unitId === null) {
+      await this.dataSource.query(`UPDATE lesson_plans SET unit_id = NULL, updated_at = now() WHERE id = $1`, [lessonId]);
+      return { lessonId, unitId: null, topic: lesson.topic };
+    }
+    const unit = plan.units.find((item: { id: number }) => item.id === unitId);
+    if (!unit) throw new BadRequestException('Bu mavzu guruh fanining tasdiqlangan rejasida yo‘q.');
+    await this.dataSource.query(`UPDATE lesson_plans SET unit_id = $2, topic = $3, updated_at = now() WHERE id = $1`, [lessonId, unitId, unit.title]);
+    return { lessonId, unitId, topic: unit.title };
+  }
+
   private async replaceUnits(subject: string, incoming: UnitInput[], userId: number, sourceName: string | null, status: 'draft' | null) {
     await this.dataSource.transaction(async (manager) => {
       await manager.query(

@@ -82,3 +82,5 @@
   .cp-row-actions button { width: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .cp-skeleton i { animation: none; } }
+
+a.cp-btn { text-decoration: none; }

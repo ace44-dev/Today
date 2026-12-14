@@ -27,6 +27,25 @@ Keyin: jonli jarayon xaritasi (React Flow), real HTTP sinov.
 - [x] Klient: `course-plans/CoursePlansPage.tsx` (o'qituvchi paneli `/teacher/course-plan`, menejer va superadmin `/admin/course-plans`), menyu bandlari `TeacherLayout`, `ManagerLayout`, `AdminLayout`.
 - [x] Tekshiruv: server testlari 132 ta, bazada haqiqiy sinov, klient tsc, eslint, build, brauzerda mock bilan.
 
-### 2b: jurnalda mavzu tanlash va guruh jarayoni (keyingi)
-- [ ] `lesson_plans.unit_id`, o'qituvchi jurnalda mavzuni rejadan tanlaydi (ixtiyoriy, erkin matn ham qoladi).
-- [ ] Guruh jarayoni = o'tilgan eng oxirgi mavzu tartibi / jami mavzular.
+### 2b: jurnalda mavzu tanlash va guruh jarayoni (bajarildi)
+- [x] Migratsiya `1802200000000-LessonPlanUnit`: `lesson_plans.unit_id` (mavzu o'chsa NULL).
+- [x] `GET /course-plans/group/:groupId` (fan rejasi va jarayon: o'tilgan oxirgi mavzu tartibi / jami), `PUT /course-plans/lessons/:lessonId/unit` (dars mavzu matni rejadagi nomga o'zgaradi).
+- [x] O'qituvchi jurnali: "Rejadan mavzu tanlash" va "N/M mavzu o'tilgan".
+- [x] Savol tuzuvchi panelida "Dars rejalari" sahifasi (o'sha `CoursePlansPage`), `client/public/namuna-kurs-rejasi.xlsx` namuna fayli (testda tekshiriladi).
+
+## 3-bosqich: guruh tavsiyasi (bajarildi)
+- [x] `students/group-fit.ts` `rankGroups`: o'z darajasi, o'tilgan mavzusi kamrog'i tepada; mos guruh bo'lmasa yoki hammasi ancha o'tgan bo'lsa yaqin daraja (±1); rejaning 30% dan ko'pi o'tilgan bo'lsa ogohlantirish (taqiq emas).
+- [x] `AssignGroupDialog`: "Yaqin daraja" belgisi, reja jarayoni va ogohlantirish.
+
+## 4-bosqich: birinchi oy hisobi (bajarildi)
+- [x] Migratsiya `1802300000000-FirstMonthFee`: `group_members.first_month_fee/by/at`.
+- [x] `finance/first-month.ts` taklif (darslar ulushi, jadval bo'lmasa kunlar), `GET/POST /finance/first-month`, moliyachi paneli "Birinchi oy".
+- [x] `debts()`: birinchi oy = kiritilgan summa (kiritilmagan bo'lsa to'liq oylik), ikkinchi oydan to'liq narx.
+
+## 5-bosqich (qisman)
+- [x] Guruhga qo'shilganda o'qituvchiga: guruh qaysi mavzuda ekani; moliyachiga: birinchi oy summasini kiriting.
+- [ ] Ota-onaga SMS (shablon va ruxsat qoidasi kutilmoqda).
+
+## 6-bosqich: support (qisman)
+- [x] Qoldirilgan dars mavzusi support sahifasida oldindan to'ldiriladi; mavzu endi kurs rejasidan keladi (dars mavzuga bog'langan bo'lsa).
+- [ ] Support to'lovi/KPI qoidasi (faqat qo'shimcha dars uchun) hali tasdiqlanmagan.

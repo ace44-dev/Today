@@ -260,10 +260,29 @@ export class GroupsService {
       `SELECT name, subject, level, teacher_user_id AS "teacherId" FROM groups WHERE id = $1`,
       [groupId],
     );
-    if (!group?.teacherId) return;
+    if (!group) return;
     const [student] = await manager.query(
       `SELECT full_name AS "fullName", grade, test_results AS "testResults" FROM student_intakes WHERE id = $1`,
       [studentId],
+    );
+    // Moliyachi: birinchi oy summasini kiritishi kerak.
+    await manager.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body)
+       SELECT u.id, 'first_month_pending', $1, $2 FROM users u WHERE u.role = 'accountant' AND u.is_active`,
+      [`Birinchi oy: ${student.fullName}`, `${student.fullName} «${group.name}» guruhiga qo‘shildi. “Birinchi oy” bo‘limida birinchi oy to‘lov summasini tasdiqlang.`],
+    );
+    if (!group.teacherId) return;
+    const [progress] = await manager.query(
+      `SELECT (SELECT max(u.position)::int FROM school_groups sg
+                 JOIN lesson_plans l ON l.group_id = sg.id AND l.lesson_date <= CURRENT_DATE
+                 JOIN course_plan_units u ON u.id = l.unit_id WHERE sg.admin_group_id = $1) AS done,
+              (SELECT count(*)::int FROM course_plans p JOIN course_plan_units u ON u.plan_id = p.id
+                WHERE p.subject = $2 AND p.status = 'active') AS total,
+              (SELECT u.title FROM school_groups sg
+                 JOIN lesson_plans l ON l.group_id = sg.id AND l.lesson_date <= CURRENT_DATE
+                 JOIN course_plan_units u ON u.id = l.unit_id WHERE sg.admin_group_id = $1
+                ORDER BY u.position DESC LIMIT 1) AS "lastTitle"`,
+      [groupId, group.subject],
     );
     const notice = buildTeacherNotice({
       groupName: group.name,
@@ -275,7 +294,9 @@ export class GroupsService {
     });
     await manager.query(
       `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'student_added', $2, $3)`,
-      [group.teacherId, notice.title, notice.body],
+      [group.teacherId, notice.title, progress?.lastTitle
+        ? `${notice.body}\nGuruh hozir «${progress.lastTitle}» mavzusida (${progress.done}/${progress.total}). O‘quvchi shu mavzudan boshlaydi.`
+        : notice.body],
     );
   }
 

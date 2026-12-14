@@ -22,3 +22,9 @@ export function importCoursePlan(subject: string, file: File): Promise<CoursePla
   body.append('file', file);
   return adminApi<CoursePlan>('/course-plans/import', { method: 'POST', body });
 }
+
+export type GroupPlan = { subject: string; status: PlanStatus; units: Array<{ id: number; position: number; title: string; level: number | null }>; total: number; done: number; lastTitle: string | null };
+
+export const getGroupPlan = (groupId: number) => adminApi<GroupPlan>(`/course-plans/group/${groupId}`);
+export const setLessonUnit = (lessonId: number, unitId: number | null) =>
+  adminApi<{ lessonId: number; unitId: number | null; topic: string }>(`/course-plans/lessons/${lessonId}/unit`, { method: 'PUT', body: JSON.stringify({ unitId }) });

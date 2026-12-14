@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -90,6 +91,23 @@ export class FinanceController {
   @Roles('superadmin')
   deleteExpense(@Param('id', ParseIntPipe) id: number) {
     return this.financeService.deleteExpense(id);
+  }
+
+  @Get('first-month')
+  @Roles('superadmin', 'accountant')
+  firstMonthPending() {
+    return this.financeService.firstMonthPending();
+  }
+
+  @Post('first-month')
+  @Roles('superadmin', 'accountant')
+  setFirstMonth(@Body() body: { studentId?: string; groupId?: number; amount?: number }, @Req() request: AuthenticatedRequest) {
+    const groupId = Number(body?.groupId);
+    const amount = Number(body?.amount);
+    if (typeof body?.studentId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.studentId) || !Number.isInteger(groupId)) {
+      throw new BadRequestException('O‘quvchi va guruh noto‘g‘ri.');
+    }
+    return this.financeService.setFirstMonthFee(body.studentId, groupId, amount, request.user!.sub);
   }
 
   @Get('debts')

@@ -15,7 +15,7 @@ import { getUserRole } from "../services/auth";
 import { panelPath } from "../services/subdomains";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
-import { Dialog, primaryButton } from "./ui";
+import { Badge, Dialog, primaryButton } from "./ui";
 import { ErrorNote, formatDate, ResultChips, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
 import CompletenessBadge from "./CompletenessBadge";
 
@@ -282,9 +282,16 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
                 <ul className="space-y-2">
                   {item.groups.map((group) => (
                     <li key={group.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3">
-                      <div>
-                        <strong className="block text-sm text-gray-900">{group.name}</strong>
-                        <small className="text-gray-500">{group.memberCount} / {group.capacity} o‘quvchi</small>
+                      <div className="min-w-0">
+                        <strong className="flex flex-wrap items-center gap-2 text-sm text-gray-900">
+                          {group.name}
+                          {group.nearest && <Badge className="bg-blue-100 text-blue-800">Yaqin daraja: {group.level}</Badge>}
+                        </strong>
+                        <small className="block text-gray-500">
+                          {group.memberCount} / {group.capacity} o‘quvchi
+                          {group.progress !== null && ` · reja ${group.unitsDone}/${group.unitsTotal} mavzu o‘tilgan`}
+                        </small>
+                        {group.warning && <small className="mt-1 block text-amber-700">⚠ {group.warning}</small>}
                       </div>
                       <button
                         type="button"

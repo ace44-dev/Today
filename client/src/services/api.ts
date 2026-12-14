@@ -348,7 +348,10 @@ export interface GroupDetail extends Group {
 export interface GroupSuggestion {
   subject: string;
   level: number;
-  groups: { id: number; name: string; subject: string; level: number; capacity: number; memberCount: number }[];
+  groups: {
+    id: number; name: string; subject: string; level: number; capacity: number; memberCount: number;
+    unitsDone: number | null; unitsTotal: number; progress: number | null; levelDiff: number; nearest: boolean; warning: string | null;
+  }[];
 }
 
 export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; schedule?: GroupSlot[] };

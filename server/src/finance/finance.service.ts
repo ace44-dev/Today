@@ -8,6 +8,7 @@ import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, type Paged } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { UploadsService } from '../uploads/uploads.service.js';
+import { suggestFirstMonthFee } from './first-month.js';
 import type { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
 
 const PAYMENT_SELECT = `
@@ -179,6 +180,48 @@ export class FinanceService {
    * guruhsiz yoki faol guruhga bog'langan to'lovlari. Qarz = kutilgan − to'langan (> 0).
    * Narxi belgilanmagan (0) guruhlar hisobga olinmaydi.
    */
+  /** Birinchi oy summasi hali kiritilmagan a'zolar (so'nggi 90 kun) va kunlar/darslar bo'yicha taklif. */
+  async firstMonthPending() {
+    const rows: {
+      groupId: number; studentId: string; fullName: string; groupName: string; subject: string; monthlyFee: number;
+      joinedAt: string; firstLessonAt: string | null; schedule: { day_of_week: number }[] | null;
+    }[] = await this.dataSource.query(
+      `SELECT m.group_id AS "groupId", m.student_id AS "studentId", s.full_name AS "fullName", g.name AS "groupName", g.subject,
+              g.monthly_fee::float8 AS "monthlyFee", (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date::text AS "joinedAt", g.schedule,
+              (SELECT min(l.lesson_date)::text
+                 FROM lesson_plans l
+                 JOIN school_groups sg ON sg.id = l.group_id AND sg.admin_group_id = m.group_id
+                 JOIN school_students ss ON ss.group_id = sg.id AND ss.intake_id = m.student_id
+                 JOIN lesson_journal_entries e ON e.lesson_id = l.id AND e.student_id = ss.id) AS "firstLessonAt"
+       FROM group_members m
+       JOIN groups g ON g.id = m.group_id
+       JOIN student_intakes s ON s.id = m.student_id
+       WHERE g.is_active AND g.monthly_fee > 0 AND m.first_month_fee IS NULL AND m.joined_at > now() - interval '90 days'
+       ORDER BY m.joined_at DESC, s.full_name`,
+    );
+    return rows.map(({ schedule, ...row }) => {
+      const startDate = row.firstLessonAt ?? row.joinedAt;
+      const suggestion = suggestFirstMonthFee({ monthlyFee: row.monthlyFee, startDate, weekdays: (schedule ?? []).map((slot) => Number(slot.day_of_week) % 7) });
+      return { ...row, startDate, suggestion };
+    });
+  }
+
+  async setFirstMonthFee(studentId: string, groupId: number, amount: number, userId: number) {
+    const [member] = await this.dataSource.query(
+      `SELECT g.monthly_fee::float8 AS "monthlyFee" FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.group_id = $1 AND m.student_id = $2`,
+      [groupId, studentId],
+    );
+    if (!member) throw new NotFoundException('O‘quvchi bu guruhda topilmadi.');
+    if (!Number.isFinite(amount) || amount < 0 || amount > member.monthlyFee) {
+      throw new BadRequestException(`Birinchi oy summasi 0 dan oylik narxgacha (${member.monthlyFee}) bo‘lishi kerak.`);
+    }
+    await this.dataSource.query(
+      `UPDATE group_members SET first_month_fee = $3, first_month_by = $4, first_month_at = now() WHERE group_id = $1 AND student_id = $2`,
+      [groupId, studentId, amount, userId],
+    );
+    return { studentId, groupId, firstMonthFee: amount };
+  }
+
   async debts(groupId?: number, filters: { q?: string; paging?: PageParams | null } = {}) {
     const rows: {
       studentId: string;
@@ -194,7 +237,7 @@ export class FinanceService {
       lastReminderAt: string | null;
     }[] = await this.dataSource.query(
       `WITH enrolled AS (
-         SELECT m.student_id, g.id AS group_id, g.name, g.monthly_fee,
+         SELECT m.student_id, g.id AS group_id, g.name, g.monthly_fee, m.first_month_fee,
                 GREATEST(
                   (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
                   - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1,
@@ -209,7 +252,10 @@ export class FinanceService {
          SELECT student_id,
                 string_agg(name, ', ' ORDER BY name) AS groups,
                 SUM(monthly_fee)::float8 AS monthly_total,
-                SUM(monthly_fee * months)::float8 AS expected
+                -- Birinchi oy: moliyachi kiritgan summa (kiritilmagan bo'lsa to'liq oylik); ikkinchi oydan to'liq narx.
+                SUM(CASE WHEN months = 0 THEN 0
+                         WHEN first_month_fee IS NOT NULL THEN first_month_fee + monthly_fee * (months - 1)
+                         ELSE monthly_fee * months END)::float8 AS expected
          FROM enrolled GROUP BY student_id
        ),
        paid AS (
