@@ -58,7 +58,7 @@ export default function BooksPage() {
       <ErrorNote message={error} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={query} onChange={setQuery} placeholder="Nomi, fan yoki sinf" label="Kitoblarni qidirish" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Nomi yoki fan" label="Kitoblarni qidirish" />
         <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Arxivda" }]} />
       </div>
 
@@ -75,7 +75,7 @@ export default function BooksPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[750px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Kitob</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Sinf</th><th className="px-5 py-4">Turkum</th><th className="px-5 py-4">Narxi</th><th className="px-5 py-4">Betlar</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Kitob</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Narxi</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {books.map((book) => (
@@ -83,22 +83,18 @@ export default function BooksPage() {
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         {book.coverImage ? (
-                          <img src={assetUrl(book.coverImage)} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-gray-200 object-cover" />
+                          <img src={assetUrl(book.coverImage)} alt="" loading="lazy" className="h-28 w-20 shrink-0 rounded-lg border border-gray-200 bg-gray-50 object-contain shadow-sm" />
                         ) : (
-                          <span className="grid h-14 w-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-300"><BookMarked size={16} /></span>
+                          <span className="grid h-28 w-20 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-300"><BookMarked size={22} /></span>
                         )}
                         <div>
-                          <strong className="block text-gray-900">{book.title}</strong>
-                          {book.description && <span className="mt-1 block max-w-sm text-xs text-gray-500">{book.description}</span>}
+                          <strong className="block text-base text-gray-900">{book.title}</strong>
                           {book.fileUrl && <a href={assetUrl(book.fileUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-green-700 hover:underline">PDF</a>}
                         </div>
                       </div>
                     </td>
                     <td className="px-5 py-4 text-gray-700">{book.subject || "—"}</td>
-                    <td className="px-5 py-4 text-gray-700">{book.grade || "—"}</td>
-                    <td className="px-5 py-4 text-gray-700">{book.category || "—"}</td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">{book.price === null ? "—" : `${new Intl.NumberFormat("uz-UZ").format(book.price)} so‘m`}</td>
-                    <td className="px-5 py-4 text-gray-700">{book.pages ?? "—"}</td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${book.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{book.isActive ? "Faol" : "Arxivda"}</span>
                     </td>
@@ -134,11 +130,7 @@ export default function BooksPage() {
 function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: () => void; onSaved: () => void }) {
   const [title, setTitle] = useState(book?.title ?? "");
   const [subject, setSubject] = useState(book?.subject ?? "");
-  const [grade, setGrade] = useState(book?.grade ?? "");
-  const [pages, setPages] = useState(book?.pages ? String(book.pages) : "");
   const [price, setPrice] = useState(book?.price != null ? String(book.price) : "");
-  const [category, setCategory] = useState(book?.category ?? "");
-  const [description, setDescription] = useState(book?.description ?? "");
   const [coverImage, setCoverImage] = useState(book?.coverImage?.startsWith("/uploads/") ? book.coverImage : "");
   const [fileUrl, setFileUrl] = useState(book?.fileUrl ?? "");
   const [saving, setSaving] = useState(false);
@@ -151,13 +143,9 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
     const input = {
       title: title.trim(),
       subject: subject.trim(),
-      grade: grade.trim(),
-      description: description.trim(),
-      category: category.trim(),
       // Nashriyot kiritgan data URL muqovaga tegmaymiz: faqat yuklangan fayl o'zgarganda yuboriladi.
       ...(coverImage || book?.coverImage?.startsWith("/uploads/") ? { coverImage } : {}),
       fileUrl,
-      ...(pages ? { pages: Number(pages) } : {}),
       ...(price !== "" ? { price: Number(price) } : {}),
     };
     try {
@@ -181,24 +169,10 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
           <label className="block text-sm font-semibold text-gray-700">Fan
             <input maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} className={`mt-1.5 ${inputClass}`} />
           </label>
-          <label className="block text-sm font-semibold text-gray-700">Sinf / daraja
-            <input maxLength={80} value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="7-sinf" className={`mt-1.5 ${inputClass}`} />
-          </label>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <label className="block text-sm font-semibold text-gray-700">Betlar soni
-            <input type="number" min={1} max={5000} value={pages} onChange={(e) => setPages(e.target.value)} className={`mt-1.5 ${inputClass}`} />
-          </label>
           <label className="block text-sm font-semibold text-gray-700">Narxi (so‘m)
             <MoneyInput decimals min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Katalog narxi" className={`mt-1.5 ${inputClass}`} />
           </label>
-          <label className="block text-sm font-semibold text-gray-700">Turkum
-            <input maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Darslik" className={`mt-1.5 ${inputClass}`} />
-          </label>
         </div>
-        <label className="block text-sm font-semibold text-gray-700">Izoh
-          <textarea rows={3} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} className={`mt-1.5 ${inputClass}`} />
-        </label>
         <FileUpload kind="document" label="Kitob fayli (PDF)" value={fileUrl} onChange={setFileUrl} />
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
           {saving ? "Saqlanmoqda…" : "Saqlash"}
