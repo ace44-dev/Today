@@ -49,7 +49,7 @@ export class ExamPapersController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PDF_MAX_BYTES, files: 1 } }))
   importPdf(
     @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined,
-    @Body() body: { title?: string; subject?: string; kind?: string; format?: string },
+    @Body() body: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: string },
     @Req() request: AuthenticatedRequest,
   ) {
     if (!file?.buffer?.length) throw new BadRequestException('PDF fayl yuborilmadi.');

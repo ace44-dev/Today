@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowRight, CircleHelp, FilePlus2, FileStack, LayoutDashboard } from "lucide-react";
+import { AlertTriangle, ArrowRight, CircleHelp, FileStack, LayoutDashboard } from "lucide-react";
 import { getExamSubjects, getPapers, type ExamSubject, type PaperSummary } from "../services/academicApi";
 import { isModuleSubdomain } from "../services/subdomains";
 import { PageHeader } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
 import MyKpiCard from '../results/MyKpiCard';
-import { KIND_LABEL, STATUS_LABEL } from "./authorUi";
+import { STATUS_LABEL, KIND_LABEL } from "./authorUi";
+import { PAPER_PAGES, pageOfPaper, paperPath } from "./paperPages";
 
 export default function AuthorDashboard() {
   const base = isModuleSubdomain("author") ? "" : "/author";
@@ -21,7 +22,6 @@ export default function AuthorDashboard() {
   }, []);
 
   const notReady = (subjects ?? []).filter((s) => !s.ready);
-  const kinds = Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[];
   const drafts = (papers ?? []).filter((p) => p.status === "draft");
 
   return (
@@ -31,8 +31,7 @@ export default function AuthorDashboard() {
       <ErrorNote message={error} />
 
       <div className="au-actions">
-        <Link to={`${base}/papers?new=1`} className="au-action is-primary"><FilePlus2 size={20} /><div><b>Yangi imtihon varag‘i</b><span>Mock, oraliq yoki yakuniy imtihon</span></div><ArrowRight size={18} /></Link>
-        <Link to={`${base}/placement`} className="au-action"><CircleHelp size={20} /><div><b>Qabul testi savollari</b><span>Daraja aniqlash: fan × 4 daraja × 10 savol</span></div><ArrowRight size={18} /></Link>
+        <Link to={`${base}/placement`} className="au-action"><CircleHelp size={20} /><div><b>Qabul testi savollari</b><span>Daraja aniqlash: fan × 3 bosqich × 15 savol</span></div><ArrowRight size={18} /></Link>
       </div>
 
       {notReady.length > 0 && (
@@ -40,13 +39,14 @@ export default function AuthorDashboard() {
       )}
 
       <section className="au-card">
-        <div className="au-card-head"><div><h3>Imtihon varaqlari</h3><p>{papers ? `Jami ${papers.length} ta, shundan ${drafts.length} ta qoralama` : "Yuklanmoqda…"}</p></div><Link to={`${base}/papers`} className="au-link">Hammasi</Link></div>
+        <div className="au-card-head"><div><h3>Fanlar bo‘yicha imtihon varaqlari</h3><p>{papers ? `Jami ${papers.length} ta varaq, shundan ${drafts.length} ta qoralama` : "Yuklanmoqda…"}</p></div></div>
         <div className="au-kinds">
-          {kinds.map((kind) => {
-            const list = (papers ?? []).filter((p) => p.kind === kind);
+          {PAPER_PAGES.map((page) => {
+            const list = (papers ?? []).filter((p) => pageOfPaper(p)?.slug === page.slug);
+            const Icon = page.icon;
             return (
-              <Link key={kind} to={`${base}/papers?kind=${kind}`} className="au-kind">
-                <span>{KIND_LABEL[kind]}</span>
+              <Link key={page.slug} to={`${base}/exams/${page.slug}`} className="au-kind">
+                <span><Icon size={14} aria-hidden /> {page.label}</span>
                 <strong>{list.length}</strong>
                 <small>{list.filter((p) => p.status === "published").length} ta nashr qilingan</small>
               </Link>
@@ -57,10 +57,10 @@ export default function AuthorDashboard() {
 
       <section className="au-card">
         <div className="au-card-head"><div><h3>Oxirgi o‘zgarishlar</h3><p>Eng so‘nggi tahrirlangan varaqlar</p></div></div>
-        {papers && papers.length === 0 ? <p className="au-empty">Hali imtihon varag‘i yo‘q. «Yangi imtihon varag‘i» ni bosing.</p> : (
+        {papers && papers.length === 0 ? <p className="au-empty">Hali imtihon varag‘i yo‘q. Chap menyudan imtihon turini tanlab, «Yangi varaq» ni bosing.</p> : (
           <ul className="au-list">
             {(papers ?? []).slice(0, 6).map((p) => (
-              <li key={p.id}><Link to={`${base}/papers/${p.id}`}><FileStack size={18} /><span><b>{p.title}</b><small>{KIND_LABEL[p.kind]} · {p.subject} · {p.questions} savol</small></span><em className={`au-status is-${p.status}`}>{STATUS_LABEL[p.status]}</em></Link></li>
+              <li key={p.id}><Link to={paperPath(base, p)}><FileStack size={18} /><span><b>{p.title}</b><small>{KIND_LABEL[p.kind]} · {p.subject} · {p.questions} savol</small></span><em className={`au-status is-${p.status}`}>{STATUS_LABEL[p.status]}</em></Link></li>
             ))}
           </ul>
         )}

@@ -34,11 +34,11 @@ function template(id: string, label: string, hint: string, subjects: readonly st
 }
 
 export const PAPER_TEMPLATES: PaperTemplate[] = [
-  template("school-test", "Maktab fani testi", "Variantli va qisqa javobli savollar. Hammasi avtomatik tekshiriladi.", SCHOOL_SUBJECTS, () => [
+  template("school-test", "Oddiy kurs testi", "Variantli va qisqa javobli savollar. Hammasi avtomatik tekshiriladi.", SCHOOL_SUBJECTS, () => [
     section("general", "A bo‘lim. Variantli savollar", 30, "Bitta to‘g‘ri javobni tanlang."),
     section("general", "B bo‘lim. Qisqa javobli savollar", 15, "Javobni yozing."),
   ]),
-  template("humanities", "Ona tili / Rus tili", "Test qismi avtomatik, yozma ish esa AI bilan baholanadi (keyingi bosqich).", HUMANITIES_SUBJECTS, () => [
+  template("humanities", "Test va yozma ish", "Test qismi avtomatik, yozma ish esa AI bilan baholanadi (keyingi bosqich).", HUMANITIES_SUBJECTS, () => [
     section("general", "A bo‘lim. Test", 30, "Bitta to‘g‘ri javobni tanlang."),
     section("writing", "B bo‘lim. Yozma ish", 40),
   ]),

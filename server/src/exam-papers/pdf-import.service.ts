@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PDF_MAX_BYTES, readPdfPages } from '../common/pdf-text.js';
+import { assignAudio, parseAudioUrls } from './audio-assign.js';
 import { ExamPapersService, PAPER_KINDS, SKILLS, type PaperInput, type PaperQuestionInput, type PaperSectionInput } from './exam-papers.service.js';
 
 export { PDF_MAX_BYTES };
@@ -45,7 +46,7 @@ export class PdfImportService implements OnModuleInit {
   }
 
   /** PDF ni tekshiradi, bo'sh qoralama yaratadi va qayta ishlashni orqa fonda boshlaydi. Varaq id sini qaytaradi. */
-  async start(buffer: Buffer, filename: string, meta: { title?: string; subject?: string; kind?: string; format?: string }, userId: number) {
+  async start(buffer: Buffer, filename: string, meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown }, userId: number) {
     if (!this.config.get<string>('DEEPSEEK_API_KEY')) throw new ServiceUnavailableException('AI yordamchi sozlanmagan (serverda DEEPSEEK_API_KEY yo‘q).');
     if (buffer.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BadRequestException('Faqat PDF fayl yuklash mumkin.');
     if (this.running >= MAX_PARALLEL_IMPORTS) throw new HttpException('Hozir boshqa PDF lar qayta ishlanmoqda. Bir ozdan keyin urinib ko‘ring.', HttpStatus.TOO_MANY_REQUESTS);
@@ -60,7 +61,7 @@ export class PdfImportService implements OnModuleInit {
     const paperId = await this.papers.createImportShell(shell, userId, filename);
 
     this.running += 1;
-    void this.process(paperId, pages)
+    void this.process(paperId, pages, parseAudioUrls(meta.audioUrls))
       .catch(async (cause) => {
         this.logger.warn(`PDF import xatosi (varaq ${paperId}): ${cause instanceof Error ? cause.message : 'noma’lum'}`);
         await this.papers.setImportState(paperId, { status: 'failed', error: 'PDF ni qayta ishlab bo‘lmadi. Qayta urinib ko‘ring yoki savollarni qo‘lda kiriting.' }).catch(() => undefined);
@@ -94,7 +95,7 @@ export class PdfImportService implements OnModuleInit {
     });
   }
 
-  private async process(paperId: number, pages: string[]) {
+  private async process(paperId: number, pages: string[], audioUrls: string[] = []) {
     const chunks = this.chunk(pages);
     const merged: PaperSectionInput[] = [];
     const seen = new Map<string, PaperQuestionInput>();
@@ -116,7 +117,7 @@ export class PdfImportService implements OnModuleInit {
       await this.papers.setImportState(paperId, { status: 'failed', error: 'PDF dan savol topilmadi. Fayl savollar varag‘i ekanini tekshiring.' });
       return;
     }
-    await this.papers.appendSections(paperId, merged.slice(0, 12));
+    await this.papers.appendSections(paperId, assignAudio(merged.slice(0, 12), audioUrls));
     const note = failed.length ? `${failed.length} ta qism o‘qilmadi (sahifalar: ${failed.join(', ')}-dan). Shu joylarni qo‘lda to‘ldiring yoki PDF ni qayta yuklang.` : null;
     await this.papers.setImportState(paperId, { status: 'done', progress: null, error: note });
   }

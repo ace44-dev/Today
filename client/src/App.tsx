@@ -240,8 +240,10 @@ function authorRoutes(prefix: string) {
         <Route index element={<AuthorDashboard />} />
         <Route path="placement" element={<PlacementBankPage />} />
         <Route path="psych" element={<PsychQuestionsPage />} />
-        <Route path="papers" element={<PapersPage />} />
+        <Route path="exams" element={<PapersPage />} />
         <Route path="exams/:slug" element={<PapersPage />} />
+        <Route path="exams/:slug/:id" element={<PaperEditorPage />} />
+        <Route path="papers" element={<PapersPage />} />
         <Route path="papers/:id" element={<PaperEditorPage />} />
       </Route>
     </Route>

@@ -1,14 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { canonicalSubject } from './exam-subjects.js';
-import { PAPER_FORMATS, isPaperFormat } from './exam-formats.js';
+import { PAPER_FORMATS, isPaperFormat, formatAllowsSubject } from './exam-formats.js';
 
 export const PAPER_KINDS = ['mock', 'midterm', 'final', 'other'] as const;
 export const SKILLS = ['general', 'listening', 'reading', 'writing', 'speaking'] as const;
 const Q_KINDS = ['mcq', 'short', 'open'] as const;
 const STATUSES = ['draft', 'published', 'archived'] as const;
 
-export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number; needsReview?: boolean; confidence?: number | null; sourcePage?: number | null };
+export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number; needsReview?: boolean; confidence?: number | null; sourcePage?: number | null; imageUrl?: string | null };
 export type PaperSectionInput = { skill?: string; title?: string; instructions?: string; passage?: string; audioUrl?: string | null; durationMin?: number | null; questions?: PaperQuestionInput[] };
 export type PaperInput = { kind?: string; format?: string | null; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
 
@@ -24,16 +24,21 @@ const minutes = (value: unknown) => {
   return n;
 };
 
-type NormalQuestion = { kind: (typeof Q_KINDS)[number]; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; needsReview: boolean; confidence: number | null; sourcePage: number | null };
+type NormalQuestion = { kind: (typeof Q_KINDS)[number]; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; needsReview: boolean; confidence: number | null; sourcePage: number | null; imageUrl: string | null };
+
+/** Faqat o'zimiz yuklagan rasm: `/uploads/<nom>.jpg|png|webp`. Boshqa yo'l (http, data:, ..) rad etiladi. */
+export function safeImageUrl(value: unknown): string | null {
+  return typeof value === 'string' && /^\/uploads\/[\w-]+\.(jpg|png|webp)$/.test(value) ? value : null;
+}
 
 function normalizeQuestion(raw: PaperQuestionInput, where: string): NormalQuestion {
   const base = normalizeCore(raw, where);
   const confidence = typeof raw.confidence === 'number' && raw.confidence >= 0 && raw.confidence <= 1 ? raw.confidence : null;
   const page = Number(raw.sourcePage);
-  return { ...base, needsReview: raw.needsReview === true, confidence, sourcePage: Number.isInteger(page) && page >= 1 && page <= 9999 ? page : null };
+  return { ...base, needsReview: raw.needsReview === true, confidence, sourcePage: Number.isInteger(page) && page >= 1 && page <= 9999 ? page : null, imageUrl: safeImageUrl(raw.imageUrl) };
 }
 
-function normalizeCore(raw: PaperQuestionInput, where: string): Omit<NormalQuestion, 'needsReview' | 'confidence' | 'sourcePage'> {
+function normalizeCore(raw: PaperQuestionInput, where: string): Omit<NormalQuestion, 'needsReview' | 'confidence' | 'sourcePage' | 'imageUrl'> {
   const kind = oneOf(Q_KINDS, raw.kind ?? 'mcq', `${where}: savol turi`);
   const prompt = text(raw.prompt, 2000);
   if (prompt.length < 2) throw new BadRequestException(`${where}: savol matni kerak.`);
@@ -98,7 +103,7 @@ export class ExamPapersService {
     const questions = sections.length
       ? await this.dataSource.query(
         `SELECT id, section_id AS "sectionId", position, kind, prompt, options, correct_index AS "correctIndex", answer, points,
-                needs_review AS "needsReview", confidence, source_page AS "sourcePage"
+                needs_review AS "needsReview", confidence, source_page AS "sourcePage", image_url AS "imageUrl"
          FROM exam_section_questions WHERE section_id = ANY($1) ORDER BY position`, [sections.map((s: { id: number }) => s.id)])
       : [];
     return { ...paper, sections: sections.map((s: { id: number }) => ({ ...s, questions: questions.filter((q: { sectionId: number }) => q.sectionId === s.id) })) };
@@ -209,6 +214,7 @@ export class ExamPapersService {
       throw new BadRequestException(`Varaq formati noto‘g‘ri. Mumkin: ${PAPER_FORMATS.join(', ')}.`);
     }
     const format = isPaperFormat(input.format) ? input.format : null;
+    if (format && !formatAllowsSubject(format, subject)) throw new BadRequestException(`“${subject}” fani uchun bu imtihon formati yo‘q.`);
     return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: text(input.description, 2000), durationMin: minutes(input.durationMin) };
   }
 
@@ -247,9 +253,9 @@ export class ExamPapersService {
         [paperId, offset + si, skill, text(section.title, 160), text(section.instructions, 2000), text(section.passage, 20000), audio, minutes(section.durationMin)]);
       for (const [qi, q] of questions.entries()) {
         await m.query(
-          `INSERT INTO exam_section_questions (section_id, position, kind, prompt, options, correct_index, answer, points, needs_review, confidence, source_page)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-          [row.id, qi, q.kind, q.prompt, q.options ? JSON.stringify(q.options) : null, q.correctIndex, q.answer, q.points, q.needsReview, q.confidence, q.sourcePage]);
+          `INSERT INTO exam_section_questions (section_id, position, kind, prompt, options, correct_index, answer, points, needs_review, confidence, source_page, image_url)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [row.id, qi, q.kind, q.prompt, q.options ? JSON.stringify(q.options) : null, q.correctIndex, q.answer, q.points, q.needsReview, q.confidence, q.sourcePage, q.imageUrl]);
       }
     }
   }

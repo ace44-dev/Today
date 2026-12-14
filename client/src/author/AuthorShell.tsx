@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ExternalLink,
   FilePenLine,
-  FileStack,
   LayoutDashboard,
   LogOut,
   PanelLeftClose,
@@ -25,6 +24,7 @@ import { PAPER_PAGES } from './paperPages';
 const ROLE_LABEL = { author: 'Savol tuzuvchi', superadmin: 'Superadmin' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const EXAMS_OPEN_KEY = 'author-exams-open';
+const BANK_OPEN_KEY = 'author-bank-open';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
   const now = new Date();
@@ -38,11 +38,17 @@ const todayLabel = () => {
 export default function AuthorShell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  // Faol band yon menyu ichida ko'rinib turishi uchun
+  useEffect(() => {
+    document.querySelector('.mg-nav-link.is-active')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const user = getAdminUser();
   const onSubdomain = isModuleSubdomain('author');
   const base = onSubdomain ? '' : '/author';
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
+  const [bankOpen, setBankOpen] = useState(() => localStorage.getItem(BANK_OPEN_KEY) === '1');
   const [examsOpen, setExamsOpen] = useState(() => localStorage.getItem(EXAMS_OPEN_KEY) !== '0');
   const bankItems = [
     { label: 'Umumiy ko‘rinish', path: base || '/', icon: LayoutDashboard, end: true },
@@ -50,12 +56,12 @@ export default function AuthorShell() {
     { label: 'Psixologik so‘rovnoma', path: `${base}/psych`, icon: ClipboardList, end: false },
   ];
   const examItems = [
-    { label: 'Barcha varaqlar', path: `${base}/papers`, icon: FileStack, end: false },
     ...PAPER_PAGES.map((page) => ({ label: page.label, path: `${base}/exams/${page.slug}`, icon: page.icon, end: false })),
   ];
   const items = [...bankItems, ...examItems];
   const inExams = examItems.some((item) => pathname.startsWith(item.path));
   const examsShown = examsOpen || inExams;
+  const bankShown = bankOpen || !inExams;
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
 
   return (
@@ -70,8 +76,16 @@ export default function AuthorShell() {
         </a>
 
         <nav className="mg-nav" aria-label="Savol tuzuvchi menyusi">
-          <div className="mg-nav-group">
-            <div className="mg-nav-title">SAVOLLAR BANKI</div>
+          <div className={`mg-nav-group${bankShown ? '' : ' is-closed'}`}>
+            <button
+              type="button"
+              className="mg-nav-title mg-nav-toggle"
+              aria-expanded={bankShown}
+              onClick={() => setBankOpen((value) => { localStorage.setItem(BANK_OPEN_KEY, value ? '0' : '1'); return !value; })}
+            >
+              <span>SAVOLLAR BANKI</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
             {bankItems.map(({ label, path, icon: Icon, end }) => (
               <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
                 <Icon size={20} />

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CircleAlert, Clock3, FileCheck2, LoaderCircle } from 'lucide-react'
 
+import RichText from '../components/RichText'
+import { assetUrl } from '../services/siteApi'
 import { getSittingPaper, submitSitting, type PaperQuestion, type SittingPaper } from '../services/examEventsApi'
 
 type Answers = Record<string, number | string>
@@ -156,19 +158,20 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 				{paper.sections.map(section => (
 					<section key={section.id} className="paper-section">
 						{section.title && <h2>{section.title}</h2>}
-						{section.instructions && <p className="paper-instructions">{section.instructions}</p>}
-						{section.passage && <p className="paper-passage">{section.passage}</p>}
+						{section.instructions && <p className="paper-instructions"><RichText text={section.instructions} /></p>}
+						{section.passage && <p className="paper-passage"><RichText text={section.passage} /></p>}
 						{section.questions.map(question => {
 							const number = numbers.get(question.id) ?? 0
 							const given = answers[String(question.id)]
 							return (
 								<div key={question.id} className="paper-question">
-									<h3><span>{number}</span>{question.prompt}</h3>
+									<h3><span>{number}</span><RichText text={question.prompt} /></h3>
+									{question.imageUrl && <img className="paper-figure" src={assetUrl(question.imageUrl)} alt={`${number}-savol uchun rasm`} draggable={false} />}
 									{question.kind === 'mcq' ? (
 										<div className="exam-run-answer-list">
 											{(question.options ?? []).map((option, index) => (
 												<button type="button" key={`${question.id}-${index}`} className={given === index ? 'selected' : ''} aria-pressed={given === index} onClick={() => setAnswer(question, index)}>
-													<i>{LETTERS[index] ?? index + 1}</i><span>{option}</span>
+													<i>{LETTERS[index] ?? index + 1}</i><span><RichText text={option} /></span>
 												</button>
 											))}
 										</div>

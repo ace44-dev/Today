@@ -99,3 +99,18 @@ Qabul testi o'zgarmasin. `student_intakes.test_results` ga oraliq/yakuniy natija
 - Varaq `format` ustuni (migratsiya `1801700000000`): shablon id si, sahifa shu bo'yicha ajratadi. Eski varaqlar fan va bo'limlariga qarab taxminan to'ldirildi, aniqlanmaganlari faqat «Barcha varaqlar» da.
 - Tur sahifasida yaratish va PDF yuklash shu turning shabloniga qulflangan, fan ro'yxati shablonga mos (SAT English = Ingliz tili, SAT Math = Matematika). JSON import faqat «Barcha varaqlar» da.
 - Keyingi qadamlar (kelishilgan tartib): 2) savolga rasm va formula, 3) fayldan yuklashni yaxshilash, 4) SAT Math kalkulyator/grafik (Desmos), 5) Ona tili yozma ishi va AI baholash.
+
+## Savolga rasm va formula (2026-12-14)
+- **Formula:** `$x^2$` (qator ichida), `$$\frac{a}{b}$$` (alohida qatorda), `\$` (oddiy dollar). KaTeX bilan ko'rsatiladi (`client/src/components/RichText.tsx`, ajratish `client/src/lib/mathText.ts`). "5$ yoki 6$" kabi narx matn bo'lib qoladi. Muallif tahrirlagichida tez tugmalar (x², kasr, ildiz, indeks, ≤, π) va jonli ko'rinish bor.
+- **Rasm:** har savolga bitta rasm (chizma, grafik, jadval), `exam_section_questions.image_url` (migratsiya `1801800000000`), mavjud `/uploads/image` orqali yuklanadi. Server faqat `/uploads/<nom>.jpg|png|webp` ni qabul qiladi.
+- **Planshet:** guruh imtihoni runneri formula va rasmni ko'rsatadi, rasm qotirilgan varaqqa (snapshot) o'tadi.
+- **Qilinmagan:** variantlarga rasm, qabul testi savol banki (`exam_questions`) uchun formula/rasm, PDF importda formula va rasmni tanish.
+
+## Fan bo'yicha sahifalar (2026-12-14)
+Muallif panelida har fan o'z sahifasiga ega (Matematika, Fizika, Kimyo, Biologiya, Tarix, Huquq, Ona tili, Rus tili, Ingliz tili, IELTS). Sahifada faqat shu fan varaqlari va faqat shu fanda o'tkaziladigan formatlar bor (`client/src/author/paperPages.ts`): oddiy kurs testi, milliy sertifikat, SAT Math (Matematika), SAT English va CEFR (Ingliz tili). Fan sahifadan olinadi, varaq ichida tanlanmaydi. Server ham format fanga mosligini tekshiradi (`FORMAT_SUBJECTS`). Turk tili uchun imtihon formati hozircha yo'q.
+
+## Ixcham tahrirlagich va PDF + audio (2026-12-14)
+- **Ko'p savolli varaq:** savollar 44px yig'ma qator (raqam, qisqa matn, belgilar: rasm, formula, tekshirilmagan, to'liq emas). Bosilganda ochiladi. Bo'lim tepasida yopishqoq savol raqamlari paneli (sariq: AI tekshirmagan, qizil: to'liq emas), "Hammasini ochish/yig'ish".
+- **Nashr qilishdan oldin paneli:** audiosiz listening, bo'sh bo'lim, to'liq bo'lmagan savollar, AI tekshirmagan savollar. Har qatorda "Birinchisiga o'tish", AI savollar uchun "Hammasini tasdiqlash".
+- **PDF import + audio:** PDF oynasida (Listening bo'limi bor shablonda) bir yoki bir nechta audio fayl tanlanadi. Server `audio-assign.ts`: 1 ta audio hamma listening bo'limga, N ta audio tartib bilan. Tahrirlagichda audio "Barcha Listening bo'limlariga" tugmasi bilan qo'llanadi.
+- **Qilinmadi:** variantlarga rasm, PDF'da formula va rasmni tanish.

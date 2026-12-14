@@ -197,7 +197,7 @@ export class ExamEventsService {
     const sections = snapshot.sections.map((section) => ({
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage,
       questions: [...section.questions].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
-        .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points })),
+        .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, imageUrl: q.imageUrl ?? null })),
     }));
     return { sittingId: row.id, studentName: row.fullName, title: row.title, subject: row.subject, timeLimitMin: row.timeLimitMin, remainingSec: row.remainingSec, sections };
   }

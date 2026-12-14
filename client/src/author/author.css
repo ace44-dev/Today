@@ -172,4 +172,87 @@ button.au-link:hover { text-decoration: underline; }
 .mg-nav-toggle:hover { color: var(--mg-text); }
 .mg-nav-toggle svg { transition: transform .15s; }
 .mg-nav-group.is-closed .mg-nav-toggle svg { transform: rotate(-90deg); }
-.mg-app:not(.is-collapsed) .mg-nav-group.is-closed .mg-nav-link { display: none; }
+/* Ochilish va yopilish animatsiyasi: balandlik, shaffoflik va siljish birga o'zgaradi */
+.mg-app:not(.is-collapsed) .mg-nav-group .mg-nav-link { overflow: hidden; transition: height .26s cubic-bezier(.4, 0, .2, 1), margin-top .26s cubic-bezier(.4, 0, .2, 1), opacity .2s ease, transform .26s cubic-bezier(.4, 0, .2, 1), background-color .15s, color .15s; }
+.mg-app:not(.is-collapsed) .mg-nav-group.is-closed .mg-nav-link { height: 0; margin-top: -4px; opacity: 0; transform: translateY(-6px); visibility: hidden; pointer-events: none; transition: height .26s cubic-bezier(.4, 0, .2, 1), margin-top .26s cubic-bezier(.4, 0, .2, 1), opacity .16s ease, transform .26s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .26s; }
+.mg-nav-group:not(.is-closed) .mg-nav-link { animation: mg-nav-in .28s cubic-bezier(.4, 0, .2, 1) both; }
+.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(2) { animation-delay: .02s; }
+.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(3) { animation-delay: .04s; }
+.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(4) { animation-delay: .06s; }
+.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(5) { animation-delay: .08s; }
+.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(n+6) { animation-delay: .1s; }
+@keyframes mg-nav-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mg-app .mg-nav-group .mg-nav-link, .mg-nav-toggle svg { transition: none !important; animation: none !important; }
+}
+
+/* Formula tugmalari, savol rasmi va ko'rinish */
+.au-formula-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.au-formula-bar button { min-width: 36px; height: 30px; padding: 0 10px; border: 1px solid #d6dde9; border-radius: 8px; background: #fff; color: #1b2a44; font-size: 14px; font-weight: 700; cursor: pointer; }
+.au-formula-bar button:hover { border-color: #0f1b33; background: #f3f6fb; }
+.au-formula-bar code { padding: 1px 5px; border-radius: 5px; background: #eef2f8; font-size: 12px; }
+.au-image { display: grid; gap: 8px; }
+.au-image img { max-width: 320px; max-height: 220px; border: 1px solid #d6dde9; border-radius: 10px; background: #fff; object-fit: contain; }
+.au-preview { display: grid; gap: 4px; border: 1px dashed #c3cde0; border-radius: 10px; background: #f8fafd; padding: 10px 12px; }
+.au-preview p { margin: 0; font-size: 15px; line-height: 1.5; }
+.au-preview-opt { padding-left: 4px; }
+
+/* Imtihon sahifasi: qidiruv, filtr, saralash */
+.au-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.au-search { display: flex; flex: 1 1 240px; align-items: center; gap: 8px; min-width: 200px; height: 40px; padding: 0 12px; border: 1px solid #d6dde9; border-radius: 10px; background: #fff; color: #526079; }
+.au-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #1b2a44; font: inherit; }
+.au-search:focus-within { border-color: #0f1b33; box-shadow: 0 0 0 3px rgba(15, 27, 51, .08); }
+.au-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.au-chips button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid #d6dde9; border-radius: 999px; background: #fff; color: #1b2a44; font-size: 13px; font-weight: 600; cursor: pointer; }
+.au-chips button i { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #eef2f8; color: #526079; font-style: normal; font-size: 12px; text-align: center; }
+.au-chips button.is-on { border-color: #0f1b33; background: #0f1b33; color: #fff; }
+.au-chips button.is-on i { background: rgba(255, 255, 255, .18); color: #fff; }
+
+/* Fan o'zgarmas: sahifa belgilaydi */
+.au-fixed { display: grid; align-content: center; gap: 2px; min-height: 52px; padding: 0 2px; }
+.au-fixed .au-label { color: #526079; font-size: 13px; font-weight: 600; }
+.au-fixed b { font-size: 16px; color: #1b2a44; }
+.au-fixed small { color: #526079; font-size: 13px; }
+
+/* ---- Ixcham ko'rinish: ko'p savolli varaqlar uchun ---- */
+.au-qbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; position: sticky; top: 8px; z-index: 5; padding: 8px 10px; border: 1px solid #dfe5ee; border-radius: 12px; background: rgb(255 255 255 / 94%); backdrop-filter: blur(6px); }
+.au-qnav { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; max-height: 92px; overflow-y: auto; }
+.au-qnav button { min-width: 30px; height: 28px; padding: 0 6px; border: 1px solid #d6dde9; border-radius: 7px; background: #fff; color: #1b2a44; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.au-qnav button:hover { border-color: #0f1b33; }
+.au-qnav button.is-on { border-color: #0f1b33; background: #0f1b33; color: #fff; }
+.au-qnav button.is-review { border-color: #e1b64f; background: #fff4d6; color: #6b4a00; }
+.au-qnav button.is-bad { border-color: #e09a8f; background: #fde8e4; color: #8a2a1c; }
+.au-qbar .au-link { flex: none; white-space: nowrap; font-size: 13px; }
+.au-questions { display: grid; gap: 6px; }
+.au-qrow { display: flex; align-items: center; gap: 6px; border: 1px solid #eaeff6; border-radius: 10px; background: #fff; }
+.au-qrow:hover { border-color: #c3cde0; }
+.au-qrow.is-review { border-color: #e9c77a; background: #fffaf0; }
+.au-qrow.is-bad { border-color: #e6b1a8; }
+.au-qrow-main { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px; border: 0; background: transparent; color: #1b2a44; font: inherit; text-align: left; cursor: pointer; }
+.au-qrow-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.au-qrow-badges { display: inline-flex; gap: 4px; }
+.au-qrow-badges i { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 6px; background: #eef2f8; color: #526079; font-style: normal; font-size: 12px; font-weight: 800; }
+.au-qrow-badges i.is-review { background: #fff0c9; color: #8a5a00; }
+.au-qrow-badges i.is-bad { background: #fde8e4; color: #b4412f; }
+.au-qrow-ans { min-width: 34px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 7px; background: #e6f6ee; color: #14683f; font-size: 13px; font-weight: 800; text-align: center; }
+.au-qrow-ans.is-bad { background: #fde8e4; color: #b4412f; }
+.au-qrow .au-q-tools { opacity: .35; padding-right: 4px; transition: opacity .15s; }
+.au-qrow:hover .au-q-tools, .au-qrow:focus-within .au-q-tools { opacity: 1; }
+.au-q-num.is-btn { border: 0; cursor: pointer; }
+.au-q { gap: 10px; padding: 12px 14px; }
+.au-q input:not([type="radio"]):not([type="file"]), .au-q textarea, .au-q select { min-height: 38px; font-size: 14px; }
+.au-q .au-option { padding: 2px 6px; }
+.au-section-body { gap: 12px; padding: 4px 16px 16px; }
+.au-check { display: grid; gap: 8px; padding: 12px 16px; border: 1px solid #e9c77a; border-radius: 14px; background: #fffaf0; color: #5b4200; }
+.au-check ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.au-check li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+.au-check li span { flex: 1 1 260px; }
+.au-check button { height: 30px; padding: 0 12px; border: 1px solid #d9b45a; border-radius: 8px; background: #fff; color: #5b4200; font-size: 13px; font-weight: 700; cursor: pointer; }
+.au-check button:hover { background: #fff4d6; }
+
+/* Varaqlar ro'yxati: bir qatorga sig'ish */
+.au-papers li { gap: 12px; padding: 10px 16px; }
+.au-paper-main { gap: 2px; }
+.au-paper-main b { font-size: 15px; }
+.au-paper-kind { font-size: 11px; }
+.au-skills { display: flex; flex-wrap: wrap; gap: 4px; }

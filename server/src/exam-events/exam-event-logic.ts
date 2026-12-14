@@ -1,10 +1,10 @@
 /** Guruh imtihoni: toza mantiq (DB'siz) — varaq tekshiruvi, qotirish, aralashtirish va ball hisobi. */
 
-export type SourceQuestion = { id: number; kind: string; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number };
+export type SourceQuestion = { id: number; kind: string; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl?: string | null };
 export type SourceSection = { id: number; skill: string; title: string; instructions: string; passage: string; questions: SourceQuestion[] };
 export type SourcePaper = { id: number; kind: string; title: string; subject: string; durationMin: number | null; sections: SourceSection[] };
 
-export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number };
+export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null };
 export type SnapshotSection = { id: number; skill: string; title: string; instructions: string; passage: string; questions: SnapshotQuestion[] };
 export type PaperSnapshot = { paperId: number; title: string; kind: string; subject: string; durationMin: number | null; sections: SnapshotSection[] };
 
@@ -29,7 +29,7 @@ export function buildSnapshot(paper: SourcePaper): PaperSnapshot {
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage,
       questions: section.questions
         .filter((q): q is SourceQuestion & { kind: 'mcq' | 'short' } => q.kind === 'mcq' || q.kind === 'short')
-        .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex, answer: q.answer, points: q.points })),
+        .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex, answer: q.answer, points: q.points, imageUrl: q.imageUrl ?? null })),
     }))
     .filter((section) => section.questions.length > 0);
   return { paperId: paper.id, title: paper.title, kind: paper.kind, subject: paper.subject, durationMin: paper.durationMin, sections };

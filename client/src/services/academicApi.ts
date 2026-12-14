@@ -323,6 +323,8 @@ export interface PaperQuestion {
   needsReview?: boolean;
   confidence?: number | null;
   sourcePage?: number | null;
+  /** Savolga rasm (chizma, grafik, jadval): `/uploads/...`. */
+  imageUrl?: string | null;
 }
 export interface PaperSection {
   id?: number;
@@ -392,13 +394,14 @@ export async function importPapers(file: File): Promise<{ created: number; faile
   return adminApi("/exam-papers/import", { method: "POST", body });
 }
 
-export async function importPaperPdf(file: File, meta: { title: string; subject: string; kind: PaperKind; format?: string }): Promise<{ id: number; pages: number }> {
+export async function importPaperPdf(file: File, meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[] }): Promise<{ id: number; pages: number }> {
   const body = new FormData();
   body.append("file", file);
   if (meta.format) body.append("format", meta.format);
   body.append("title", meta.title);
   body.append("subject", meta.subject);
   body.append("kind", meta.kind);
+  if (meta.audioUrls?.length) body.append("audioUrls", JSON.stringify(meta.audioUrls));
   return adminApi("/exam-papers/import-pdf", { method: "POST", body });
 }
 
