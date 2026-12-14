@@ -12,6 +12,7 @@ import {
   UsersRound,
   Wallet,
 } from "lucide-react";
+import JourneyTimeline from "./JourneyTimeline";
 import { getStudentProfile, type GroupSlot, type ProfileLesson, type StudentProfile } from "../services/api";
 import { panelPath } from "../services/subdomains";
 import { ErrorNote, formatDate, StatusBadge } from "./studentUi";
@@ -551,6 +552,8 @@ export default function StudentProfilePage() {
           </div>
         </div>
       </section>
+
+      <JourneyTimeline studentId={student.id} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Davomat" value={attendance.rate === null ? "—" : `${attendance.rate}%`} hint={`${attendance.lessons} ta darsdan`} tone={attendance.rate !== null && attendance.rate < 75 ? "text-red-600" : undefined} />

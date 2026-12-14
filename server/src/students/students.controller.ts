@@ -143,6 +143,13 @@ export class StudentsController {
     return this.studentsService.findOne(id);
   }
 
+  @Get(':id/journey')
+  @Roles('superadmin', 'manager', 'accountant')
+  @ApiOperation({ summary: 'O‘quvchi yo‘li: anketadan birinchi to‘lovgacha qadamlar' })
+  journey(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.journey(id);
+  }
+
   @Get(':id/profile')
   @Roles('superadmin', 'manager')
   @ApiOperation({ summary: 'O‘quvchi kartasi: ma’lumot, natijalar, jurnal, to‘lovlar' })

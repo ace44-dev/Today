@@ -476,4 +476,16 @@ export interface StudentProfile {
   finance: { expected: number; monthly: number; paid: number; debt: number };
 }
 
+export type JourneyStep = {
+  key: "intake" | "exam" | "deal" | "group" | "firstLesson" | "firstPayment";
+  label: string;
+  owner: string;
+  state: "done" | "current" | "waiting" | "declined";
+  at: string | null;
+  by: string | null;
+  detail: string;
+  overdue: boolean;
+};
+export type StudentJourney = { steps: JourneyStep[]; currentKey: JourneyStep["key"] | null };
+export const getStudentJourney = (id: string) => adminApi<StudentJourney>(`/students/${id}/journey`);
 export const getStudentProfile = (id: string) => adminApi<StudentProfile>(`/students/${id}/profile`);

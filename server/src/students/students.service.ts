@@ -32,6 +32,7 @@ function timeExpired(intake: TimedIntake): boolean {
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { intakeCompleteness } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
+import { buildJourney } from './journey.js';
 import { examKindOf, examSubjectsOf } from './courses.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
@@ -395,6 +396,35 @@ export class StudentsService {
     );
     await this.notifyDealPending(id);
     return outcome;
+  }
+
+  /** O'quvchi yo'li: anketadan birinchi to'lovgacha qadamlar (qarang: journey.ts). */
+  async journey(id: string) {
+    const student = await this.findOne(id);
+    const [extra] = await this.dataSource.query(
+      `SELECT (SELECT MIN(joined_at) FROM group_members WHERE student_id = $1)::text AS "joinedAt",
+              (SELECT MIN(l.lesson_date) FROM lesson_journal_entries e
+                 JOIN lesson_plans l ON l.id = e.lesson_id
+                 JOIN school_students ss ON ss.id = e.student_id
+                WHERE ss.intake_id = $1 AND e.attendance = 'present')::text AS "firstLessonAt",
+              (SELECT MIN(paid_at) FROM payments WHERE student_id = $1)::text AS "firstPaymentAt"`,
+      [id],
+    );
+    return buildJourney({
+      createdAt: new Date(student.createdAt).toISOString(),
+      registeredByName: student.registeredByName ?? null,
+      status: student.status,
+      subjects: student.subjects ?? [],
+      testResults: student.testResults ?? [],
+      dealStatus: student.dealStatus ?? 'pending',
+      dealNote: student.dealNote ?? '',
+      dealAt: student.dealAt ? new Date(student.dealAt).toISOString() : null,
+      dealByName: student.dealByName ?? null,
+      groups: student.groups ?? [],
+      joinedAt: extra?.joinedAt ?? null,
+      firstLessonAt: extra?.firstLessonAt ?? null,
+      firstPaymentAt: extra?.firstPaymentAt ?? null,
+    });
   }
 
   // ---- Kelishuv: imtihondan keyin moliyachi o'quvchi bilan kelishadi, menejer guruhga qo'yadi ----
