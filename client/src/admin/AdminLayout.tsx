@@ -88,7 +88,6 @@ const navigation: NavItem[] = [
   { section: "IMTIHON", label: "Planshetlar", path: "/admin/exam/tablets", icon: Tablet, roles: EXAMINER },
   { section: "IMTIHON", label: "Natijalar", path: "/admin/exam/results", icon: CircleCheckBig, roles: EXAMINER },
   { section: "SAYT", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: OWNER },
-  { section: "SAYT", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: OWNER },
   { section: "SAYT", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: OWNER },
   { section: "SAYT", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: OWNER },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: OWNER },
