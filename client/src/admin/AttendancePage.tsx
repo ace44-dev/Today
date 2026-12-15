@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarCheck, MessageSquareWarning, RefreshCw, Send } from "lucide-react";
-import { getAbsentStudents, getAttendanceGroups, getAttendancePage, sendAbsenceNotices, type AbsenceNoticeReport, type AbsentStudent } from "../services/attendanceApi";
+import { CalendarCheck, Phone, RefreshCw, UserX } from "lucide-react";
+import { getAbsenceStreaks, getAttendanceGroups, getAttendancePage, type AbsenceStreak } from "../services/attendanceApi";
+import AttendanceToday from "./AttendanceToday";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { useDebounced, usePagedList } from "./usePagedList";
-import { Badge, EmptyState, inputClass, PageHeader, primaryButton, secondaryButton, daysAgoIso, todayIso } from "./ui";
+import { Badge, EmptyState, inputClass, PageHeader, secondaryButton, daysAgoIso, todayIso } from "./ui";
 
-type Tab = "report" | "absent";
+type Tab = "today" | "streaks" | "report";
+
+const dayText = (iso: string) => iso.split("-").reverse().join(".");
 
 const rateStyle = (rate: number | null) =>
   rate === null ? "bg-gray-100 text-gray-600" : rate >= 90 ? "bg-green-100 text-green-700" : rate >= 75 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700";
@@ -91,86 +94,53 @@ function Report({ groups }: { groups: Array<{ id: number; name: string }> }) {
   );
 }
 
-function Absent({ groups }: { groups: Array<{ id: number; name: string }> }) {
-  const [date, setDate] = useState(todayIso());
+/** Ketma-ket bir necha dars kelmagan o'quvchilar: menejer ular bilan bog'lanib, sababini aniqlaydi. */
+function Streaks({ groups, min, onMin, rows, loading, error, reload }: {
+  groups: Array<{ id: number; name: string }>;
+  min: number;
+  onMin: (value: number) => void;
+  rows: AbsenceStreak[];
+  loading: boolean;
+  error: string;
+  reload: () => void;
+}) {
   const [groupId, setGroupId] = useState("");
-  const [rows, setRows] = useState<AbsentStudent[]>([]);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState<AbsenceNoticeReport | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await getAbsentStudents({ date, groupId });
-      setRows(data);
-      setSelected(new Set(data.filter((row) => row.canNotify && !row.notified).map((row) => row.id)));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Ro‘yxatni yuklab bo‘lmadi.");
-    } finally {
-      setLoading(false);
-    }
-  }, [date, groupId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function send() {
-    setSending(true);
-    setError("");
-    try {
-      setResult(await sendAbsenceNotices(date, [...selected]));
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Xabarni yuborib bo‘lmadi.");
-    } finally {
-      setSending(false);
-    }
-  }
-
-  const toggle = (id: number) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-
+  const shown = groupId ? rows.filter((row) => String(row.groupId) === groupId) : rows;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <input type="date" aria-label="Sana" className={`${inputClass} w-auto`} value={date} max={todayIso()} onChange={(event) => { setResult(null); setDate(event.target.value); }} />
+        <label className="text-sm text-gray-600" htmlFor="streak-min">Kamida</label>
+        <select id="streak-min" className={inputClass} style={{ width: "13rem" }} value={min} onChange={(event) => onMin(Number(event.target.value))}>
+          {[2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} dars ketma-ket</option>)}
+        </select>
         <FilterSelect label="Guruh" value={groupId} onChange={setGroupId} options={groups.map((group) => ({ value: String(group.id), label: group.name }))} />
-        <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilash"><RefreshCw size={16} /></button>
-        <button type="button" className={`${primaryButton} ml-auto`} disabled={sending || selected.size === 0} onClick={() => void send()}>
-          <Send size={16} /> {sending ? "Yuborilmoqda…" : `Ota-onaga xabar yuborish (${selected.size})`}
-        </button>
+        <button type="button" className={secondaryButton} onClick={reload} aria-label="Yangilash"><RefreshCw size={16} /></button>
       </div>
       {error && <ErrorNote message={error} />}
-      {result && (
-        <div role="status" className={`rounded-xl px-4 py-3 text-sm ${result.summary.failed > 0 ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800"}`}>
-          {result.delivers ? `Yuborildi: ${result.summary.sent}` : `SMS provayder sozlanmagan, xabarlar faqat jurnalga yozildi: ${result.summary.logged}`}
-          {result.summary.failed > 0 && ` · xato: ${result.summary.failed}`}
-          {result.summary.skipped > 0 && ` · o‘tkazib yuborildi: ${result.summary.skipped} (telefon yo‘q yoki yuborilgan)`}
-        </div>
-      )}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {rows.length === 0 && !loading ? (
-          <EmptyState icon={<MessageSquareWarning size={40} />} title="Kelmaganlar yo‘q" text="Shu kuni jurnalda kelmagan deb belgilangan o‘quvchi topilmadi." />
+        {shown.length === 0 && !loading ? (
+          <EmptyState icon={<UserX size={40} />} title="Ketma-ket kelmayotganlar yo‘q" text={`${min} va undan ko‘p dars ketma-ket kelmagan o‘quvchi topilmadi. Faqat davomat olingan darslar hisobga olinadi.`} />
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-              <tr><th className="w-12 px-5 py-3" /><th className="px-3 py-3">O‘quvchi</th><th className="px-3 py-3">Guruh</th><th className="px-3 py-3">Izoh</th><th className="px-5 py-3">Xabar</th></tr>
+              <tr><th className="px-5 py-3">O‘quvchi</th><th className="px-3 py-3">Guruh</th><th className="px-3 py-3">Kelmagan</th><th className="px-3 py-3">Oxirgi kelgan</th><th className="px-5 py-3">Bog‘lanish</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {rows.map((row) => (
+              {shown.map((row) => (
                 <tr key={row.id}>
-                  <td className="px-5 py-3">
-                    <input type="checkbox" aria-label={`${row.fullName} ni tanlash`} disabled={!row.canNotify || row.notified} checked={selected.has(row.id)} onChange={() => toggle(row.id)} />
-                  </td>
-                  <td className="px-3 py-3 font-semibold text-gray-900">{row.fullName}</td>
+                  <td className="px-5 py-3 font-semibold text-gray-900">{row.fullName}</td>
                   <td className="px-3 py-3">{row.groupName}</td>
-                  <td className="px-3 py-3 text-gray-600">{row.note || "—"}</td>
+                  <td className="px-3 py-3">
+                    <Badge className={row.streak >= 4 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}>{row.streak} dars</Badge>
+                    <span className="ml-2 text-xs text-gray-500">{dayText(row.since)} dan</span>
+                  </td>
+                  <td className="px-3 py-3 text-gray-600">{row.lastAttended ? dayText(row.lastAttended) : "Hali kelmagan"}</td>
                   <td className="px-5 py-3">
-                    {row.notified ? <Badge className="bg-green-100 text-green-700">Yuborilgan</Badge> : row.canNotify ? <Badge className="bg-gray-100 text-gray-700">Yuborilmagan</Badge> : <Badge className="bg-amber-100 text-amber-800">Telefon yo‘q</Badge>}
+                    {row.phones.length === 0 ? <span className="text-gray-400">Telefon yo‘q</span> : (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        {row.phones.map((phone) => <a key={phone} href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-medium text-green-700 hover:underline"><Phone size={13} />{phone}</a>)}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -183,24 +153,47 @@ function Absent({ groups }: { groups: Array<{ id: number; name: string }> }) {
 }
 
 export default function AttendancePage() {
-  const [tab, setTab] = useState<Tab>("report");
+  const [tab, setTab] = useState<Tab>("today");
   const [groups, setGroups] = useState<Array<{ id: number; name: string }>>([]);
+  const [min, setMin] = useState(3);
+  const [streaks, setStreaks] = useState<AbsenceStreak[]>([]);
+  const [streaksLoading, setStreaksLoading] = useState(true);
+  const [streaksError, setStreaksError] = useState("");
 
   useEffect(() => {
     getAttendanceGroups().then(setGroups).catch(() => undefined);
   }, []);
+
+  const loadStreaks = useCallback(async () => {
+    setStreaksLoading(true);
+    setStreaksError("");
+    try {
+      setStreaks(await getAbsenceStreaks({ min }));
+    } catch (cause) {
+      setStreaksError(cause instanceof Error ? cause.message : "Ro‘yxatni yuklab bo‘lmadi.");
+    } finally {
+      setStreaksLoading(false);
+    }
+  }, [min]);
+
+  useEffect(() => {
+    void loadStreaks();
+  }, [loadStreaks]);
 
   const tabClass = (value: Tab) =>
     `inline-flex h-10 items-center rounded-[10px] border px-4 text-sm font-semibold transition ${tab === value ? "border-green-600 bg-green-600 text-white shadow-sm" : "border-gray-200 bg-white text-gray-700 hover:border-green-500 hover:bg-green-50"}`;
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<CalendarCheck size={24} />} title="Davomat" description="O‘qituvchilar jurnalidagi davomat: hisobot va kelmaganlarning ota-onasiga xabar." />
-      <div className="flex gap-2" role="tablist">
+      <PageHeader icon={<CalendarCheck size={24} />} title="Davomat" description="Bugungi darslar, davomat olinmaganlari va kelmagan o‘quvchilar." />
+      <div className="flex flex-wrap gap-2" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "today"} className={tabClass("today")} onClick={() => setTab("today")}>Bugun</button>
+        <button type="button" role="tab" aria-selected={tab === "streaks"} className={tabClass("streaks")} onClick={() => setTab("streaks")}>
+          Ketma-ket kelmayotganlar{streaks.length > 0 && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${tab === "streaks" ? "bg-white/25" : "bg-red-100 text-red-700"}`}>{streaks.length}</span>}
+        </button>
         <button type="button" role="tab" aria-selected={tab === "report"} className={tabClass("report")} onClick={() => setTab("report")}>Hisobot</button>
-        <button type="button" role="tab" aria-selected={tab === "absent"} className={tabClass("absent")} onClick={() => setTab("absent")}>Kelmaganlar (kun)</button>
       </div>
-      {tab === "report" ? <Report groups={groups} /> : <Absent groups={groups} />}
+      {tab === "today" ? <AttendanceToday /> : tab === "streaks" ? <Streaks groups={groups} min={min} onMin={setMin} rows={streaks} loading={streaksLoading} error={streaksError} reload={() => void loadStreaks()} /> : <Report groups={groups} />}
     </div>
   );
 }

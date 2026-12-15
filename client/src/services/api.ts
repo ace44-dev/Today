@@ -83,6 +83,13 @@ export function submitStudentIntake(input: StudentForm & { claimed_cefr?: string
 	return adminApi<{ id: string; saved: boolean; completeness: Completeness }>("/students", { method: "POST", body: JSON.stringify(input) });
 }
 
+export const getIntakeForm = (id: string) =>
+	adminApi<{ completeness: Completeness; form: StudentForm & { preferred_times: string[] } }>(`/students/${id}/intake-form`);
+
+/** Chala anketani to'ldirish: KPI yozilmaydi. */
+export const updateStudentIntake = (id: string, input: StudentForm & { preferred_times?: string[] }) =>
+	adminApi<{ id: string; saved: boolean; completeness: Completeness }>(`/students/${id}/intake`, { method: "PATCH", body: JSON.stringify(input) });
+
 export function findIntakeDuplicates(phone: string) {
 	return adminApi<{ matches: Array<{ id: string; fullName: string; createdAt: string }> }>(`/students/intake/duplicates?phone=${encodeURIComponent(phone)}`);
 }
@@ -400,10 +407,46 @@ export const createGroup = (input: GroupInput) =>
   adminApi<GroupDetail>("/groups", { method: "POST", body: JSON.stringify(input) });
 export const updateGroup = (id: number, input: Partial<GroupInput> & { isActive?: boolean }) =>
   adminApi<GroupDetail>(`/groups/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export type StudentCredentials = { accessCode: string; password: string; fullName: string };
+/** `credentials` faqat menejer qo'shganda va o'quvchi panelida hisobi hali bo'lmasa keladi (parol bir marta). */
 export const addGroupMember = (groupId: number, studentId: string) =>
-  adminApi<GroupDetail>(`/groups/${groupId}/members`, { method: "POST", body: JSON.stringify({ studentId }) });
-export const removeGroupMember = (groupId: number, studentId: string) =>
-  adminApi<GroupDetail>(`/groups/${groupId}/members/${studentId}`, { method: "DELETE" });
+  adminApi<GroupDetail & { credentials: StudentCredentials | null }>(`/groups/${groupId}/members`, { method: "POST", body: JSON.stringify({ studentId }) });
+export type StudentAccount = { available: boolean; accessCode: string | null };
+export const getStudentAccount = (id: string) => adminApi<StudentAccount>(`/students/${id}/account`);
+export const resetStudentAccount = (id: string) => adminApi<StudentCredentials>(`/students/${id}/account/reset`, { method: "POST" });
+/** Guruhdan chiqarish sabablari (kalit serverdagi `departure-reasons.ts` bilan bir xil). */
+export const DEPARTURE_REASONS = [
+  { value: "price", label: "Narx qimmat" },
+  { value: "schedule", label: "Vaqt mos kelmadi" },
+  { value: "other_center", label: "Boshqa markazga ketdi" },
+  { value: "finished", label: "Maqsadiga erishdi" },
+  { value: "no_interest", label: "Qiziqishi yo‘qoldi" },
+  { value: "moved_group", label: "Boshqa guruhga o‘tadi" },
+  { value: "other", label: "Boshqa sabab" },
+] as const;
+export type DepartureReason = (typeof DEPARTURE_REASONS)[number]["value"];
+
+export const removeGroupMember = (groupId: number, studentId: string, input: { reason: DepartureReason; note?: string }) =>
+  adminApi<GroupDetail>(`/groups/${groupId}/members/${studentId}`, { method: "DELETE", body: JSON.stringify(input) });
+
+export interface GroupDeparture {
+  id: number;
+  studentId: string;
+  fullName: string;
+  groupId: number;
+  groupName: string;
+  reason: string;
+  note: string;
+  removedBy: string | null;
+  at: string;
+}
+export interface GroupDepartures {
+  days: number;
+  total: number;
+  byReason: Array<{ reason: string; label: string; count: number }>;
+  items: GroupDeparture[];
+}
+export const getGroupDepartures = (days: number) => adminApi<GroupDepartures>(`/groups/departures?days=${days}`);
 
 export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
 export const getStaffUsersPage = (params: Record<string, QueryValue>) =>

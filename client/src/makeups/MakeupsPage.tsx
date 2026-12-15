@@ -3,7 +3,6 @@ import { RotateCcw } from "lucide-react";
 import { ErrorNote } from "../admin/studentUi";
 import { Badge, Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
 import { getUserRole } from "../services/auth";
-import LessonPayCard from "./LessonPayCard";
 import {
   assignMakeup, cancelMakeup, completeMakeup, getLessonPay, getMakeups, getSupportTeachers, releaseMakeup,
   saveMakeupSettings, takeMakeup, type LessonPay, type Makeup, type MakeupSettings, type MakeupStatus,
@@ -53,7 +52,6 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
         description="O‘quvchi darsga kelmasa, bu dars asosiy o‘qituvchiga hisoblanmaydi: uni support teacher o‘tib beradi va dars puli unga beriladi."
       />
       {error && <ErrorNote message={error} />}
-      {mode === "support" && <LessonPayCard />}
 
       {mode === "manage" && (
         <div className="flex flex-wrap gap-2">
@@ -198,15 +196,13 @@ function PayReport({ canEdit }: { canEdit: boolean }) {
       {error && <ErrorNote message={error} />}
       <div className="flex flex-wrap items-center gap-3">
         <input type="month" value={period} max={currentPeriod()} onChange={(event) => event.target.value && setPeriod(event.target.value)} className={`${inputClass} w-44`} aria-label="Davr" />
-        {data && <span className="text-sm text-gray-600">Stavka: o‘qituvchi {money(data.settings.teacherRate)} · support teacher {money(data.settings.supportRate)} · qoldirilgan darslar {day(data.settings.makeupFrom)} dan</span>}
+        {data && <span className="text-sm text-gray-600">Stavka: o‘qituvchi {money(data.settings.teacherRate)} · qoldirilgan darslar {day(data.settings.makeupFrom)} dan</span>}
         {canEdit && <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>Stavkalar</button>}
       </div>
       {data && (
         <>
           <PayTable title="O‘qituvchilar (o‘quvchi qatnashgan darslar)" head={["O‘qituvchi", "O‘tgan", "Kelmagan (hisoblanmaydi)", "Summa"]}
             rows={data.teachers.map((row) => [row.fullName, row.paid, row.unpaid, money(row.amount)])} />
-          <PayTable title="Support teacherlar (o‘tib bergan qoldirilgan darslar)" head={["Support teacher", "O‘tgan darslar", "Summa"]}
-            rows={data.supports.map((row) => [row.fullName, row.done, money(row.amount)])} />
         </>
       )}
       {editing && data && <RatesDialog settings={data.settings} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void load(); }} />}
@@ -230,7 +226,6 @@ function PayTable({ title, head, rows }: { title: string; head: string[]; rows: 
 
 function RatesDialog({ settings, onClose, onSaved }: { settings: MakeupSettings; onClose: () => void; onSaved: () => void }) {
   const [teacherRate, setTeacherRate] = useState(String(settings.teacherRate));
-  const [supportRate, setSupportRate] = useState(String(settings.supportRate));
   const [makeupFrom, setMakeupFrom] = useState(settings.makeupFrom);
   const { busy, error, setError, submit } = useSubmit(onSaved);
   const number = (label: string, value: string, set: (value: string) => void) => (
@@ -240,11 +235,11 @@ function RatesDialog({ settings, onClose, onSaved }: { settings: MakeupSettings;
     <Dialog title="Dars stavkalari" description="Stavka — bitta o‘quvchining bitta darsi uchun (so‘m)." onClose={onClose}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        const [teacher, support] = [teacherRate, supportRate].map(Number);
-        if (![teacher, support].every((value) => Number.isInteger(value) && value >= 0)) return setError("Stavkalar butun va manfiy bo‘lmagan son bo‘lsin.");
-        void submit(() => saveMakeupSettings({ teacherRate: teacher, supportRate: support, makeupFrom }));
+        const teacher = Number(teacherRate);
+        if (!Number.isInteger(teacher) || teacher < 0) return setError("Stavka butun va manfiy bo‘lmagan son bo‘lsin.");
+        void submit(() => saveMakeupSettings({ teacherRate: teacher, makeupFrom }));
       }}>
-      <div className="grid grid-cols-2 gap-3">{number("O‘qituvchi (so‘m)", teacherRate, setTeacherRate)}{number("Support teacher (so‘m)", supportRate, setSupportRate)}</div>
+      {number("O‘qituvchi (so‘m)", teacherRate, setTeacherRate)}
       <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qoldirilgan darslar hisobi shu sanadan boshlanadi</span><input type="date" value={makeupFrom} onChange={(event) => setMakeupFrom(event.target.value)} className={inputClass} /></label>
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlash</button></div>

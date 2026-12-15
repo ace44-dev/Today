@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, LogOut, PanelLeftClose, PanelLeftOpen, Upload, Users } from 'lucide-react';
+import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, PanelLeftClose, PanelLeftOpen, Upload, Users } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
+import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
 import { teacherRoute } from './teacherRoutes';
 import '../admin/manager-shell.css';
@@ -41,7 +41,6 @@ export default function TeacherLayout() {
   const location = useLocation();
   const user = getAdminUser();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
-  const initials = user?.fullName.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || 'U';
   const sectionPath = location.pathname.includes('/groups/') ? '/teacher/journal' : null;
 
   function toggleCollapsed() {
@@ -72,13 +71,7 @@ export default function TeacherLayout() {
         </div>)}
       </nav>
       <div className="mg-side-foot">
-        <div className="mg-user">
-          <NavLink to={teacherRoute('/teacher/profile')} className="mg-user-link" title="Profil">
-            <div className="mg-avatar"><AvatarFace fallback={initials} /></div>
-            <div><b>{user?.fullName ?? 'O‘qituvchi'}</b><small>Profil</small></div>
-          </NavLink>
-          <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={signOut}><LogOut size={18} /></button>
-        </div>
+        <UserBlock name={user?.fullName ?? 'O‘qituvchi'} roleLabel="O‘qituvchi" onLogout={signOut} />
       </div>
     </aside>
 

@@ -21,13 +21,37 @@ export interface AttendanceSummary {
   rate: number | null;
 }
 
+export interface AbsenceContact {
+  label: string;
+  phone: string;
+}
+
 export interface AbsentStudent {
   id: number;
   fullName: string;
   groupName: string;
+  roomName: string | null;
+  start: string | null;
+  /** Anketadagi hamma raqam: avval o'zi, keyin ota va ona. */
+  contacts: AbsenceContact[];
   note: string;
   notified: boolean;
   canNotify: boolean;
+}
+
+export interface AbsenceStreak {
+  id: number;
+  intakeId: string | null;
+  fullName: string;
+  groupId: number;
+  groupName: string;
+  /** Ketma-ket nechta dars kelmagan. */
+  streak: number;
+  /** Ketma-ketlik boshlangan dars sanasi (YYYY-MM-DD). */
+  since: string;
+  /** Oxirgi kelgan dars sanasi, hech kelmagan bo'lsa null. */
+  lastAttended: string | null;
+  phones: string[];
 }
 
 export interface AbsenceNoticeReport {
@@ -42,12 +66,15 @@ export const getAttendancePage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<AttendanceRow> & { summary: AttendanceSummary }>(`/attendance${buildQuery(params)}`);
 export const getAbsentStudents = (params: Record<string, QueryValue>) =>
   adminApi<AbsentStudent[]>(`/attendance/absent${buildQuery(params)}`);
+export const getAbsenceStreaks = (params: Record<string, QueryValue>) =>
+  adminApi<AbsenceStreak[]>(`/attendance/streaks${buildQuery(params)}`);
 export const sendAbsenceNotices = (date: string, studentIds: number[]) =>
   adminApi<AbsenceNoticeReport>("/attendance/absence-notices", { method: "POST", body: JSON.stringify({ date, studentIds }) });
 
 export interface DeskLesson {
   groupId: number;
   groupName: string;
+  roomName: string | null;
   teacherName: string;
   start: string;
   end: string;

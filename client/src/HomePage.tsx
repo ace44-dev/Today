@@ -1,3 +1,4 @@
+import PhoneInput from "./components/PhoneInput";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -1076,18 +1077,7 @@ function HomePage() {
                           </label>
                           <div className="relative">
                             <Phone size={17} className={fieldIcon} />
-                            <input
-                              id="phone"
-                              name="phone"
-                              type="tel"
-                              inputMode="tel"
-                              autoComplete="tel"
-                              required
-                              value={phone}
-                              onChange={(e) => setPhone(e.target.value)}
-                              placeholder="+998 90 123 45 67"
-                              className={inputClass}
-                            />
+                            <PhoneInput id="phone" name="phone" required value={phone} onChange={setPhone} className={inputClass} />
                           </div>
                         </div>
                       </div>

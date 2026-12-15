@@ -1,3 +1,4 @@
+import { displayPhone } from "../lib/phone";
 import { useEffect, useState } from 'react';
 import { Activity, Check, CheckCircle2, CircleAlert, Clock3, LoaderCircle, Play, RefreshCw, Tablet as TabletIcon, Users, X } from 'lucide-react';
 import type { ExaminerQueueStudent } from '../services/api';
@@ -89,7 +90,7 @@ function QueueRow({ student, first, subject, busy, canStart, options: examOption
   const options = untestedSubjects(student).length ? untestedSubjects(student) : student.subjects;
   return <li className={`tp-qrow ${first ? 'is-first' : ''}`}>
     <span className="tp-avatar" aria-hidden="true">{initials(student.fullName)}</span>
-    <div className="tp-qinfo"><strong>{student.fullName}</strong><small>{student.grade} · {student.phone} · {clock(student.createdAt)} da keldi</small></div>
+    <div className="tp-qinfo"><strong>{student.fullName}</strong><small>{student.grade} · {displayPhone(student.phone)} · {clock(student.createdAt)} da keldi</small></div>
     {options.length > 1
       ? <select className="tp-select" value={subject} onChange={(event) => onSubject(event.target.value)} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
       : <span className="tp-chip is-next">{subject || 'Fan yo‘q'}</span>}

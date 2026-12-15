@@ -1,3 +1,5 @@
+import { displayPhone, telHref } from "../lib/phone";
+import { levelName } from "../qabul/levels";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -13,6 +15,8 @@ import {
   Wallet,
 } from "lucide-react";
 import JourneyTimeline from "./JourneyTimeline";
+import StudentAccountCard from "./StudentAccountCard";
+import { getUserRole } from "../services/auth";
 import { getStudentProfile, type GroupSlot, type ProfileLesson, type StudentProfile } from "../services/api";
 import { panelPath } from "../services/subdomains";
 import { ErrorNote, formatDate, StatusBadge } from "./studentUi";
@@ -106,7 +110,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; h
 function PhoneLinks({ main, extra }: { main: string; extra?: string[] }) {
   const numbers = [main, ...(extra ?? [])].filter(Boolean);
   if (numbers.length === 0) return null;
-  return <span className="flex flex-col gap-0.5">{numbers.map((phone) => <a key={phone} className="text-green-700 hover:underline" href={`tel:${phone}`}>{phone}</a>)}</span>;
+  return <span className="flex flex-col gap-0.5">{numbers.map((phone) => <a key={phone} className="text-green-700 hover:underline" href={telHref(phone)}>{displayPhone(phone)}</a>)}</span>;
 }
 
 function General({ data }: { data: StudentProfile }) {
@@ -233,7 +237,7 @@ function Exams({ data }: { data: StudentProfile }) {
                 </div>
                 <div className="flex items-center gap-2">
                   {result.confirmed === false && <Badge className="bg-amber-100 text-amber-800">Tekshiruvda</Badge>}
-                  <Badge className="bg-green-100 text-green-800">{result.reached_level}-daraja</Badge>
+                  <Badge className="bg-green-100 text-green-800">{levelName(result.subject, result.reached_level)}</Badge>
                 </div>
               </div>
               <div>
@@ -420,7 +424,7 @@ function Groups({ data }: { data: StudentProfile }) {
             <div className="mb-4 flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="truncate text-base font-bold text-gray-900">{group.name}</h3>
-                <p className="text-xs text-gray-500">{group.subject} · {group.level}-daraja</p>
+                <p className="text-xs text-gray-500">{group.subject} · {levelName(group.subject, group.level)}</p>
               </div>
               {!group.isActive && <Badge className="bg-gray-100 text-gray-600">Yopilgan</Badge>}
             </div>
@@ -546,7 +550,7 @@ export default function StudentProfilePage() {
             {[student.grade, student.school].filter(Boolean).join(" · ") || "Ma’lumot kiritilmagan"}
           </p>
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            {student.phone1 && <a className="inline-flex items-center gap-1.5 text-green-700 hover:underline" href={`tel:${student.phone1}`}><Phone size={14} />{student.phone1}</a>}
+            {student.phone1 && <a className="inline-flex items-center gap-1.5 text-green-700 hover:underline" href={telHref(student.phone1)}><Phone size={14} />{displayPhone(student.phone1)}</a>}
             {student.fatherPhone && <span className="text-gray-600">Ota: <a className="text-green-700 hover:underline" href={`tel:${student.fatherPhone}`}>{student.fatherPhone}</a></span>}
             {student.motherPhone && <span className="text-gray-600">Ona: <a className="text-green-700 hover:underline" href={`tel:${student.motherPhone}`}>{student.motherPhone}</a></span>}
           </div>
@@ -554,6 +558,7 @@ export default function StudentProfilePage() {
       </section>
 
       <JourneyTimeline studentId={student.id} />
+      {getUserRole() === "manager" && <StudentAccountCard studentId={student.id} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Davomat" value={attendance.rate === null ? "—" : `${attendance.rate}%`} hint={`${attendance.lessons} ta darsdan`} tone={attendance.rate !== null && attendance.rate < 75 ? "text-red-600" : undefined} />

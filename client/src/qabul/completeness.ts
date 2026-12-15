@@ -45,6 +45,24 @@ export function formCompleteness(form: StudentForm): Completeness {
 	}
 }
 
+/**
+ * Saqlash uchun majburiy maydonlar: "Asosiy ma'lumotlar" va "O'qish va kurslar" bo'limlari.
+ * Manzil, ota-ona va manba chala qolishi mumkin (ular faqat to'liqlik rangiga ta'sir qiladi).
+ * Server bilan bir xil: `server/src/students/completeness.ts` `missingRequired`.
+ */
+export function requiredMissing(form: StudentForm): string[] {
+	const checks: Array<[string, boolean]> = [
+		['ism-familiya', has(form.full_name)],
+		['asosiy telefon', has(form.phone1)],
+		['tug‘ilgan sana', has(form.birth_date)],
+		['sinf', has(form.grade)],
+		['o‘qish joyi', has(form.school)],
+	]
+	if (form.grade === STUDENT_GRADE) checks.push(['fakultet', has(form.faculty)])
+	checks.push(['ta’lim tili', has(form.medium)], ['kurs', form.courses.length > 0])
+	return checks.filter(([, ok]) => !ok).map(([label]) => label)
+}
+
 export const LEVEL_LABEL: Record<CompletenessLevel, string> = { complete: 'To‘liq', partial: 'Deyarli to‘liq', poor: 'Chala' }
 
 /** Daraja ranglari (Tailwind): matn/fon/ramka/progress. */

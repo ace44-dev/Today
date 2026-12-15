@@ -1,3 +1,4 @@
+import PhoneInput from "../components/PhoneInput";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, Printer, RefreshCw, X } from "lucide-react";
 import {
@@ -283,7 +284,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           </label>
         </div>
         <label className="block text-sm font-semibold text-gray-700">Telefon <span className="font-normal text-gray-400">(ixtiyoriy)</span>
-          <input maxLength={40} value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
+          <PhoneInput maxLength={40} value={customerPhone} onChange={setCustomerPhone} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Kerak bo‘lish muddati
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={`mt-1.5 ${inputClass}`} />

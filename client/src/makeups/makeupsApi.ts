@@ -23,13 +23,12 @@ export interface Makeup {
   absenceNote: string | null;
 }
 
-export interface MakeupSettings { teacherRate: number; supportRate: number; makeupFrom: string }
+export interface MakeupSettings { teacherRate: number; makeupFrom: string }
 
 export interface LessonPay {
   period: string;
   settings: MakeupSettings;
   teachers: { userId: number; fullName: string; paid: number; unpaid: number; amount: number }[];
-  supports: { userId: number; fullName: string; done: number; amount: number }[];
 }
 
 const post = <T>(path: string, body: unknown = {}) => adminApi<T>(path, { method: "POST", body: JSON.stringify(body) });

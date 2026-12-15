@@ -5,13 +5,13 @@ import type { AttendanceWindow, JournalLessonSummary, JournalRosterEntry, Teache
 
 const KEY = 'teacher_demo';
 
-/** Dev rejimida va localhost'da demo standart YOQILGAN. O'chirish: `?demo=0`, qayta yoqish: `?demo=1`. */
+/** Demo standart O'CHIQ: panel haqiqiy ma'lumotni ko'rsatadi. Faqat dev'da `?demo=1` bilan yoqiladi, `?demo=0` bilan o'chadi. */
 export function isTeacherDemo() {
   if (!import.meta.env.DEV && !isLocalDevHost()) return false;
   const flag = new URLSearchParams(window.location.search).get('demo');
-  if (flag === '1') sessionStorage.removeItem(KEY);
-  if (flag === '0') sessionStorage.setItem(KEY, 'off');
-  return sessionStorage.getItem(KEY) !== 'off';
+  if (flag === '1') sessionStorage.setItem(KEY, 'on');
+  if (flag === '0') sessionStorage.removeItem(KEY);
+  return sessionStorage.getItem(KEY) === 'on';
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');

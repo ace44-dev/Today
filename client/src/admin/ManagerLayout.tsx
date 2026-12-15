@@ -1,5 +1,4 @@
 import { useState } from "react";
-import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpenCheck,
@@ -9,28 +8,23 @@ import {
   ClipboardCheck,
   DoorOpen,
   Gift,
-  ExternalLink,
   FileCheck2,
   GraduationCap,
-  Gavel,
   Handshake,
-  LogOut,
-  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   UserPlus,
   UsersRound,
   Wallet,
   type LucideIcon,
-  RotateCcw,
 } from "lucide-react";
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
+import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
 import './manager-shell.css';
 import './manager-glass.css';
-import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
+import { panelPath } from '../services/subdomains';
 import NavGroup from '../components/NavGroup';
 
 interface NavItem {
@@ -42,21 +36,17 @@ interface NavItem {
 
 /** Menejer — bitta filial rahbari: vazifani superadmindan oladi, o‘qituvchilarga topshiradi. */
 const navigation: NavItem[] = [
-  { section: "VAZIFALAR", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck },
-  { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus },
-  { section: "QABUL VA O‘QUV", label: "Guruh kutayotganlar", path: "/admin/deals", icon: Handshake },
-  { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
-  { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
-  { section: "QABUL VA O‘QUV", label: "Davomat olish", path: "/admin/attendance-desk", icon: ClipboardCheck },
-  { section: "QABUL VA O‘QUV", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RotateCcw },
-  { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
-  { section: "QABUL VA O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift },
-  { section: "QABUL VA O‘QUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
-  { section: "NATIJA VA TADBIR", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
-  { section: "NATIJA VA TADBIR", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
-  { section: "MOLIYA VA ALOQA", label: "Moliya", path: "/admin/finance", icon: Wallet },
-  { section: "MOLIYA VA ALOQA", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare },
-  { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings },
+  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck },
+  { section: "O‘QUVCHI YO‘LI", label: "Qabul", path: "/admin/students", icon: UserPlus },
+  { section: "O‘QUVCHI YO‘LI", label: "Guruhga qo‘yish", path: "/admin/deals", icon: Handshake },
+  { section: "O‘QUVCHI YO‘LI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
+  { section: "O‘QUVCHI YO‘LI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
+  { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
+  { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
+  { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
+  { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
+  { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
+  { section: "SOZLASH", label: "Do‘kon", path: "/admin/shop", icon: Gift },
 ];
 
 const COLLAPSE_KEY = "mg-collapsed";
@@ -72,11 +62,6 @@ export default function ManagerLayout() {
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const user = getAdminUser();
-  const host = window.location.hostname.toLowerCase();
-  const isPanelSubdomain = isPanelHost(host) || host.startsWith('qabul.');
-  const publicSiteUrl = isPanelSubdomain
-    ? `${window.location.protocol}//${window.location.hostname.replace(/^(superadmin|manager|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
-    : '/';
   const branch = user?.branchName?.trim();
   const { pathname } = useLocation();
   const plain = pathname.replace(/\/$/, '');
@@ -95,8 +80,8 @@ export default function ManagerLayout() {
         </a>
 
         <nav className="mg-nav" aria-label="Menejer menyusi">
-          {sections.map((section, index) => (
-            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen={index === 0} hasActive={navigation.some((item) => item.section === section && isHere(item.path))}>
+          {sections.map((section) => (
+            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen={section !== "SOZLASH"} hasActive={navigation.some((item) => item.section === section && isHere(item.path))}>
               {navigation.filter((item) => item.section === section).map(({ label, path, icon: Icon }) => (
                 <NavLink
                   key={path}
@@ -113,30 +98,7 @@ export default function ManagerLayout() {
         </nav>
 
         <div className="mg-side-foot">
-          <div className="mg-user">
-            <div className="mg-avatar"><AvatarFace fallback={(user?.fullName ?? "M").charAt(0).toUpperCase()} /></div>
-            <div>
-              <b>{user?.fullName ?? "Menejer"}</b>
-              <small>{branch ? `Menejer · ${branch}` : "Menejer"}</small>
-            </div>
-            <button
-              type="button"
-              title="Chiqish"
-              aria-label="Chiqish"
-              onClick={() => { logoutAdmin(true); navigate('/login', { replace: true }); }}
-              className="mg-user-exit"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
-          <a className="mg-side-btn" href={moduleUrl('yurist', '/')} title="Yuridik bo‘lim">
-            <Gavel size={18} />
-            <span>Yuridik bo‘lim</span>
-          </a>
-          <a className="mg-side-btn" href={publicSiteUrl} title="Asosiy saytga qaytish">
-            <ExternalLink size={18} />
-            <span>Asosiy saytga qaytish</span>
-          </a>
+          <UserBlock name={user?.fullName ?? "Menejer"} roleLabel={branch ? `Menejer · ${branch}` : "Menejer"} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
         </div>
       </aside>
 

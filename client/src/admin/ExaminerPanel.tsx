@@ -1,3 +1,4 @@
+import { displayPhone } from "../lib/phone";
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Activity, ArrowUpRight, CheckCircle2, CircleAlert, Clock3, FileCheck2, Play, RefreshCw, Tablet as TabletIcon, Users, X, type LucideIcon } from 'lucide-react';
@@ -82,7 +83,7 @@ export default function ExaminerPanel() {
               const subject = desk.subjectFor(student);
               const skills = Boolean(student.claimedCefr && CEFR_SUBJECTS.includes(subject));
               return <tr key={student.id}>
-                <td><strong>{student.fullName}</strong><small>{student.phone}</small>{student.examKind === 'skills' && <small title="CEFR/IELTS kursi: listening, reading, writing skill testi nazarda tutilgan. U tayyor bo‘lgunicha oddiy test ochiladi.">CEFR/IELTS · skill testi (tayyorlanmoqda)</small>}</td>
+                <td><strong>{student.fullName}</strong><small>{displayPhone(student.phone)}</small>{student.examKind === 'skills' && <small title="CEFR/IELTS kursi: listening, reading, writing skill testi nazarda tutilgan. U tayyor bo‘lgunicha oddiy test ochiladi.">CEFR/IELTS · skill testi (tayyorlanmoqda)</small>}</td>
                 <td>{student.grade}</td>
                 <td><select value={subject} onChange={(event) => desk.setSubject(student.id, event.target.value)} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{skills && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
                 <td>{skills ? <small>—</small> : <ExamOptionSelects value={desk.optionsFor(student)} name={student.fullName} onChange={(patch) => desk.setOptions(student.id, patch)} />}</td>
@@ -151,7 +152,7 @@ export function ExamResultsPage() {
           <div className="examiner-empty"><Clock3 size={23} /><strong>Hali natija yo‘q</strong><span>Bugun test topshirgan o‘quvchilar shu yerda ko‘rinadi.</span></div>
         ) : (
           <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Natijalar</th></tr></thead><tbody>
-            {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{student.phone}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{student.psychSubmitted && <small>So‘rovnoma topshirgan</small>}{student.cefrOutcome && <small>CEFR {student.cefrOutcome.claimed}: {student.cefrOutcome.confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({student.cefrOutcome.skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
+            {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{displayPhone(student.phone)}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{student.psychSubmitted && <small>So‘rovnoma topshirgan</small>}{student.cefrOutcome && <small>CEFR {student.cefrOutcome.claimed}: {student.cefrOutcome.confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({student.cefrOutcome.skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
           </tbody></table></div>
         )}
       </section>

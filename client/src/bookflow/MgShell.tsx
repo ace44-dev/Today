@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { CalendarRange, LogOut, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react'
+import { CalendarRange, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
-import AvatarFace from '../components/AvatarFace'
 import NotificationBell from '../components/NotificationBell'
 import { getAdminUser, logoutAdmin } from '../services/auth'
+import UserBlock from '../components/UserBlock';
 import '../admin/manager-shell.css'
 import '../admin/manager-glass.css'
 import './bookflow.css'
@@ -88,11 +88,7 @@ export default function MgShell({ brandIcon: BrandIcon, brand, home, items, topL
 				</div>)}
 			</nav>
 			<div className="mg-side-foot">
-				<div className="mg-user">
-					<div className="mg-avatar"><AvatarFace fallback={userName.charAt(0).toUpperCase()} /></div>
-					<div><b>{userName}</b><small>{userSub}</small></div>
-					<button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={signOut}><LogOut size={18} /></button>
-				</div>
+				<UserBlock name={userName} roleLabel={userSub} onLogout={signOut} />
 			</div>
 		</aside>
 		<main className="mg-main">

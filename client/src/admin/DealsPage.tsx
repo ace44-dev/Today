@@ -1,3 +1,5 @@
+import { displayPhone } from "../lib/phone";
+import { levelName } from "../qabul/levels";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, Handshake, Phone, UsersRound, X } from "lucide-react";
 import {
@@ -38,7 +40,7 @@ const EMPTY: Record<DealStatus, string> = {
 
 function resultText(student: Student) {
   if (student.testResults.length === 0) return "Natija yo‘q";
-  return student.testResults.map((item) => `${item.subject}: ${item.reached_level}-daraja (${item.score}/${item.total})`).join(" · ");
+  return student.testResults.map((item) => `${item.subject}: ${levelName(item.subject, item.reached_level)} (${item.score}/${item.total})`).join(" · ");
 }
 
 /** Imtihondan keyingi bosqich: moliyachi kelishadi, menejer kelishilganlarni guruhga qo'yadi. */
@@ -77,7 +79,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
     <div className="admin-page">
       <PageHeader
         icon={<Handshake size={24} />}
-        title={mode === "accountant" ? "Suhbat" : "Guruh kutayotganlar"}
+        title={mode === "accountant" ? "Suhbat" : "Guruhga qo‘yish"}
         description={
           mode === "accountant"
             ? "Imtihondan o‘tgan o‘quvchilar bilan kurs narxlari haqida kelishing. Guruhga qo‘yishni menejer bajaradi."
@@ -123,7 +125,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                   <p className="mt-1 text-sm text-gray-700">{resultText(student)}</p>
                   {student.courses.length > 0 && <p className="mt-0.5 text-xs text-gray-500">Tanlagan kurslar: {student.courses.join(", ")}</p>}
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-                    <span className="inline-flex items-center gap-1"><Phone size={12} />{student.phone1 || "—"}</span>
+                    <span className="inline-flex items-center gap-1"><Phone size={12} />{displayPhone(student.phone1) || "—"}</span>
                     {student.fatherPhone && <span>Ota: {student.fatherPhone}</span>}
                     {student.motherPhone && <span>Ona: {student.motherPhone}</span>}
                   </p>

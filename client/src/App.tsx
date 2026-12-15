@@ -9,6 +9,7 @@ import ProtectedRoute from './admin/ProtectedRoute';
 import KpiPage from './admin/KpiPage';
 
 import PanelShell from './admin/PanelShell';
+import ProfilePage from './components/ProfilePage';
 import AdminDashboard from './admin/AdminDashboard';
 import CoursesPage from './admin/CoursesPage';
 import ApplicationsPage from './admin/ApplicationsPage';
@@ -39,7 +40,6 @@ import AccountantDashboard from './accountant/AccountantDashboard';
 import SupportProtectedRoute from './support/SupportProtectedRoute';
 import SupportShell from './support/SupportShell';
 import MakeupsPage from './makeups/MakeupsPage';
-import AttendanceDeskPage from './admin/AttendanceDeskPage';
 import AnalyticsPage from './admin/AnalyticsPage';
 import SettingsPage from './admin/SettingsPage';
 import TasksPage from './admin/TasksPage';
@@ -150,6 +150,7 @@ function panelRoutes(base: string) {
             <Route path="deals" element={<DealsPage mode="manager" />} />
             <Route path="course-plans" element={<CoursePlansAdminPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
+            <Route path="students/:id/edit" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />
@@ -159,7 +160,7 @@ function panelRoutes(base: string) {
             <Route path="results" element={<ResultsReviewPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="makeups" element={<MakeupsPage mode="manage" />} />
-            <Route path="attendance-desk" element={<AttendanceDeskPage />} />
+            <Route path="attendance-desk" element={<Navigate to={`${base}/attendance`} replace />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin', 'examiner']} />}>
@@ -193,6 +194,7 @@ function panelRoutes(base: string) {
           </Route>
 
           <Route path="tasks" element={<TasksPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="settings" element={<SettingsPage />} />
 
           {/* Eski manzillar */}
@@ -212,6 +214,7 @@ function yuristRoutes(prefix: string) {
         <Route index element={<LegalDashboardPage />} />
         <Route path="cases" element={<LegalCasesPage />} />
         <Route path="debtors" element={<LegalDebtorsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
   );
@@ -226,6 +229,7 @@ function accountantRoutes(prefix: string) {
         <Route path="deals" element={<DealsPage mode="accountant" />} />
         <Route path="first-month" element={<FirstMonthPage />} />
         <Route path="finance" element={<FinancePage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
   );
@@ -237,6 +241,7 @@ function supportRoutes(prefix: string) {
     <Route element={<SupportProtectedRoute />}>
       <Route path={prefix || '/'} element={<SupportShell />}>
         <Route index element={<MakeupsPage mode="support" />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
   );
@@ -256,6 +261,7 @@ function authorRoutes(prefix: string) {
         <Route path="papers" element={<PapersPage />} />
         <Route path="papers/:id" element={<PaperEditorPage />} />
         <Route path="course-plans" element={<CoursePlansPage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
   );
@@ -275,6 +281,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="sales" element={<BranchSales />} />
             <Route path="payments" element={<BranchPayments />} />
             <Route path="tasks" element={<TasksPage />} />
+            <Route path="profile" element={<ProfilePage />} />
           </>
         ) : (
           <>
@@ -285,6 +292,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="payments" element={<WarehousePayments />} />
             <Route path="supplier" element={<WarehouseSupplier />} />
             <Route path="tasks" element={<TasksPage />} />
+            <Route path="profile" element={<ProfilePage />} />
           </>
         )}
       </Route>
@@ -341,6 +349,7 @@ export default function App() {
                 <Route path="books" element={<PublisherBooks />} />
                 <Route path="accounts" element={<PublisherAccounts />} />
                 <Route path="tasks" element={<TasksPage />} />
+                <Route path="profile" element={<ProfilePage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -478,6 +487,7 @@ export default function App() {
                 <Route path="books" element={<PublisherBooks />} />
                 <Route path="accounts" element={<PublisherAccounts />} />
                 <Route path="tasks" element={<TasksPage />} />
+                <Route path="profile" element={<ProfilePage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

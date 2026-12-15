@@ -1,5 +1,4 @@
 import { useState } from "react";
-import AvatarFace from '../components/AvatarFace'
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -34,13 +33,13 @@ import {
   Globe,
   LineChart,
   CalendarRange,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
 } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
+import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
 import NavGroup from '../components/NavGroup';
@@ -89,7 +88,6 @@ const navigation: NavItem[] = [
   { section: "IMTIHON", label: "Natijalar", path: "/admin/exam/results", icon: CircleCheckBig, roles: ["superadmin", "examiner"] },
   { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["manager"] },
   { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: ["superadmin", "manager"] },
-  { section: "QABUL VA O‘QUV", label: "Davomat olish", path: "/admin/attendance-desk", icon: ClipboardCheck, roles: ["manager"] },
   { section: "QABUL VA O‘QUV", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RotateCcw, roles: ["manager"] },
   { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["manager"] },
   { section: "QABUL VA O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift, roles: ["superadmin", "manager"] },
@@ -104,7 +102,7 @@ const navigation: NavItem[] = [
   { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["superadmin"] },
   { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["superadmin", "manager"] },
   { section: "ARIZALAR", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare, roles: ["superadmin", "manager"] },
-  { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ALL },
+  { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ["superadmin"] },
 ];
 
 const COLLAPSE_KEY = "mg-collapsed";
@@ -160,16 +158,7 @@ export default function AdminLayout() {
         </nav>
 
         <div className="mg-side-foot">
-          <div className="mg-user">
-            <div className="mg-avatar"><AvatarFace fallback={(user?.fullName ?? "A").charAt(0).toUpperCase()} /></div>
-            <div>
-              <b>{user?.fullName ?? ROLE_LABELS[role]}</b>
-              <small>{ROLE_LABELS[role]}</small>
-            </div>
-            <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={() => { logoutAdmin(true); navigate('/login', { replace: true }); }}>
-              <LogOut size={18} />
-            </button>
-          </div>
+          <UserBlock name={user?.fullName ?? ROLE_LABELS[role]} roleLabel={ROLE_LABELS[role]} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           <div className="mg-side-row">
           {(role === 'superadmin' || role === 'manager') && (
             <a className="mg-side-btn" href={moduleUrl('yurist', '/')} title="Yuridik bo‘lim">

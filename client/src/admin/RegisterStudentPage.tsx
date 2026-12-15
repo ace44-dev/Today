@@ -1,9 +1,10 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { panelPath } from "../services/subdomains";
 import AdmissionsPage from "./AdmissionsPage";
 
 /** Menejer yangi o'quvchini ro'yxatdan o'tkazadi (suhbat, anketa, saqlash). */
 export default function RegisterStudentPage() {
   const navigate = useNavigate();
-  return <AdmissionsPage onExit={() => navigate(panelPath("/admin/students"))} />;
+  const { id } = useParams();
+  return <AdmissionsPage key={id ?? "new"} editId={id} onExit={() => navigate(panelPath("/admin/students"))} />;
 }

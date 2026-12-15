@@ -1,5 +1,9 @@
+import { displayPhone } from "../lib/phone";
+import { levelName, levelNames, LEVEL_NUMBERS } from "../qabul/levels";
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, UsersRound } from "lucide-react";
+import { Link } from "react-router-dom";
+import { History, IdCard, Plus, RefreshCw, UserMinus, UsersRound } from "lucide-react";
+import { panelPath } from "../services/subdomains";
 import {
   createGroup,
   getGroup,
@@ -9,6 +13,7 @@ import {
   updateGroup,
   type Group,
   type GroupDetail,
+  type DepartureReason,
   type GroupSlot,
 } from "../services/api";
 import { getRooms, getSettings, type Room } from "../services/academicApi";
@@ -17,6 +22,7 @@ import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { Dialog, inputClass, money, primaryButton } from "./ui";
 import MoneyInput from '../components/MoneyInput';
+import { DeparturesDialog, RemoveMemberDialog } from "./GroupDepartures";
 
 const SUBJECTS = [
   "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
@@ -27,6 +33,8 @@ const SUBJECTS = [
 export default function GroupsPage() {
   const [actionError, setActionError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [leaving, setLeaving] = useState<{ groupId: number; studentId: string; studentName: string; groupName: string } | null>(null);
+  const [showDepartures, setShowDepartures] = useState(false);
   const [teachers, setTeachers] = useState<Array<{ id: number; fullName: string }>>([]);
   const [openGroup, setOpenGroup] = useState<GroupDetail | null>(null);
   const [query, setQuery] = useState("");
@@ -66,14 +74,12 @@ export default function GroupsPage() {
     }
   }
 
-  async function removeMember(groupId: number, studentId: string) {
+  async function confirmRemove(input: { reason: DepartureReason; note: string }) {
+    if (!leaving) return;
     setActionError("");
-    try {
-      setOpenGroup(await removeGroupMember(groupId, studentId));
-      await load();
-    } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "O‘quvchini guruhdan chiqarib bo‘lmadi.");
-    }
+    setOpenGroup(await removeGroupMember(leaving.groupId, leaving.studentId, input));
+    setLeaving(null);
+    await load();
   }
 
   return (
@@ -88,6 +94,9 @@ export default function GroupsPage() {
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
             <RefreshCw size={16} /> Yangilash
           </button>
+          <button type="button" onClick={() => setShowDepartures(true)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:border-green-500 hover:bg-green-50">
+            <History size={16} /> Ketganlar
+          </button>
           <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
             <Plus size={16} /> Yangi guruh
           </button>
@@ -99,7 +108,7 @@ export default function GroupsPage() {
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidirish" />
         <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECTS.map((value) => ({ value, label: value }))} />
-        <FilterSelect label="Daraja" value={level} onChange={setLevel} options={[1, 2, 3, 4].map((value) => ({ value: String(value), label: `${value}-daraja` }))} />
+        <FilterSelect label="Daraja" value={level} onChange={setLevel} options={LEVEL_NUMBERS.map((value) => ({ value: String(value), label: subject ? levelName(subject, value) : `${value}-daraja` }))} />
         <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Yopilgan" }]} />
       </div>
 
@@ -122,7 +131,7 @@ export default function GroupsPage() {
                 {groups.map((group) => (
                   <tr key={group.id} className={group.isActive ? "" : "opacity-60"}>
                     <td className="min-w-[170px] px-3 py-3.5"><strong className="block text-gray-900">{group.name}</strong>
-                      <small className="block whitespace-nowrap text-gray-500">{group.subject} · {group.level}-daraja</small>
+                      <small className="block whitespace-nowrap text-gray-500">{group.subject} · {levelName(group.subject, group.level)}</small>
                       {!group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>
@@ -160,7 +169,7 @@ export default function GroupsPage() {
       {openGroup && (
         <Dialog
           title={openGroup.name}
-          description={`${openGroup.subject} · ${openGroup.level}-daraja · ${openGroup.memberCount} / ${openGroup.capacity} o‘quvchi`}
+          description={`${openGroup.subject} · ${levelName(openGroup.subject, openGroup.level)} · ${openGroup.memberCount} / ${openGroup.capacity} o‘quvchi`}
           onClose={() => setOpenGroup(null)}
           wide
         >
@@ -170,17 +179,23 @@ export default function GroupsPage() {
             <ul className="divide-y divide-gray-100">
               {openGroup.members.map((member) => (
                 <li key={member.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <div>
-                    <strong className="block text-sm text-gray-900">{member.fullName}</strong>
-                    <small className="text-gray-500">{member.phone1} · {member.grade}</small>
+                  <div className="min-w-0">
+                    <Link to={panelPath(`/admin/students/${member.id}`)} className="block truncate text-sm font-bold text-gray-900 hover:text-green-700 hover:underline" title="O‘quvchi kartasini ochish">{member.fullName}</Link>
+                    <small className="text-gray-500">{displayPhone(member.phone1)} · {member.grade}</small>
                   </div>
-                  <button type="button" onClick={() => void removeMember(openGroup.id, member.id)} className="inline-flex h-9 items-center rounded-lg border border-gray-200 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50">Chiqarish</button>
+                  <div className="flex shrink-0 gap-2">
+                    <Link to={panelPath(`/admin/students/${member.id}`)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 px-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"><IdCard size={14} /> Karta</Link>
+                    <button type="button" onClick={() => setLeaving({ groupId: openGroup.id, studentId: member.id, studentName: member.fullName, groupName: openGroup.name })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50"><UserMinus size={14} /> Guruhdan chiqarish</button>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </Dialog>
       )}
+
+      {leaving && <RemoveMemberDialog studentName={leaving.studentName} groupName={leaving.groupName} onClose={() => setLeaving(null)} onConfirm={confirmRemove} />}
+      {showDepartures && <DeparturesDialog onClose={() => setShowDepartures(false)} />}
     </div>
   );
 }
@@ -249,7 +264,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm font-semibold text-gray-700">Daraja
           <select value={level} onChange={(e) => setLevel(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
-            {[1, 2, 3, 4].map((item) => <option key={item} value={item}>{item}-daraja</option>)}
+            {LEVEL_NUMBERS.map((item) => <option key={item} value={item}>{levelNames(subject)[item - 1]}</option>)}
           </select>
         </label>
         <label className="block text-sm font-semibold text-gray-700">Sig‘im

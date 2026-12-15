@@ -81,6 +81,10 @@
 .mg-user div:not(.mg-avatar) { min-width: 0; flex: 1; }
 .mg-user b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 14px; font-weight: 700; line-height: 20px; }
 .mg-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a9d3b8; font-size: 12px; line-height: 16px; }
+.mg-user-link { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.mg-user-link:hover b { text-decoration: underline; }
+.mg-user-link:focus-visible { outline: 2px solid #86efac; outline-offset: 2px; }
+.mg-app.is-collapsed .mg-user-link { flex: none; }
 .mg-user-exit { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: #a9d3b8; cursor: pointer; transition: background-color .15s, color .15s; }
 .mg-user-exit:hover { background: rgb(248 113 113 / 18%); color: #fecaca; }
 .mg-side-btn { width: 100%; height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #d4e8db; font: inherit; font-size: 13px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; transition: background-color .15s, color .15s; }

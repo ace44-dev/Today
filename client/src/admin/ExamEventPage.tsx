@@ -1,3 +1,4 @@
+import { displayPhone } from "../lib/phone";
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, CircleAlert, ClipboardList, Lock, Play, RefreshCw, UserX, X } from 'lucide-react';
@@ -95,7 +96,7 @@ export default function ExamEventPage() {
         <EventProgress event={counts} />
         <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Holat</th><th>Planshet</th><th>Boshladi</th><th>Natija</th><th /></tr></thead><tbody>
           {event.sittings.map((sitting) => <tr key={sitting.id}>
-            <td><strong>{sitting.fullName}</strong>{sitting.phone && <small>{sitting.phone}</small>}</td>
+            <td><strong>{sitting.fullName}</strong>{sitting.phone && <small>{displayPhone(sitting.phone)}</small>}</td>
             <td><SittingChip status={sitting.status} />{sitting.ended === 'time' && <small>vaqt tugadi</small>}</td>
             <td>{sitting.status === 'in_progress' && sitting.tabletId ? `Planshet ${sitting.tabletId}` : '—'}</td>
             <td>{clock(sitting.startedAt)}</td>

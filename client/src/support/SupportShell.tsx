@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import AvatarFace from '../components/AvatarFace';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarRange, ExternalLink, LogOut, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
+import { CalendarRange, ExternalLink, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
+import UserBlock from '../components/UserBlock';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
@@ -56,16 +56,7 @@ export default function SupportShell() {
         </nav>
 
         <div className="mg-side-foot">
-          <div className="mg-user">
-            <div className="mg-avatar"><AvatarFace fallback={(user?.fullName ?? 'S').charAt(0).toUpperCase()} /></div>
-            <div>
-              <b>{user?.fullName ?? roleLabel}</b>
-              <small>{roleLabel}</small>
-            </div>
-            <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={() => { logoutAdmin(true); navigate('/login', { replace: true }); }}>
-              <LogOut size={18} />
-            </button>
-          </div>
+          <UserBlock name={user?.fullName ?? roleLabel} roleLabel={roleLabel} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           {user?.role === 'superadmin' && (
             <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytish">
               <ExternalLink size={18} />

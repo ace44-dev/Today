@@ -1,3 +1,5 @@
+import PhoneInput from "../components/PhoneInput";
+import { displayPhone } from "../lib/phone";
 import { useState, type FormEvent } from "react";
 import { Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import {
@@ -12,6 +14,7 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
+import { copyText } from "../lib/copyText";
 import { Dialog } from "./ui";
 import { ROLE_OPTIONS, roleLabel } from "./staffRoles";
 import { ErrorNote, formatDate } from "./studentUi";
@@ -124,7 +127,7 @@ export default function UsersPage() {
                         <div className="min-w-0">
                         <strong className="block text-gray-900">{user.fullName}{isMe && <span className="ml-2 text-xs font-normal text-gray-400">(siz)</span>}</strong>
                         <span className="text-xs text-gray-500">{user.email}</span>
-                        <span className="mt-1 block text-xs text-gray-600">{user.phone || "Telefon kiritilmagan"}</span>
+                        <span className="mt-1 block text-xs text-gray-600">{displayPhone(user.phone) || "Telefon kiritilmagan"}</span>
                         {profileLine(user) && <span className="mt-1 block text-xs text-gray-600">{profileLine(user)}</span>}
                         <button type="button" onClick={() => setEditing(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Tahrirlash</button>
                         </div>
@@ -214,7 +217,7 @@ function CredentialsView({ email, password, onClose }: { email: string; password
   const [copied, setCopied] = useState(false);
   const text = `Login: ${email}\nParol: ${password}`;
   async function copy() {
-    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); }
+    setCopied(await copyText(text));
   }
   return (
     <div className="space-y-4">
@@ -267,7 +270,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Telefon {role === "teacher" && <span className="font-normal text-gray-500">(Telegram kirishi uchun)</span>}
-        <input type="tel" required={role === "teacher"} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
+        <PhoneInput required={role === "teacher"} value={phone} onChange={setPhone} className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Rol
         <select value={role} onChange={(e) => setRole(e.target.value as StaffUser["role"])} className={`mt-1.5 ${inputClass}`}>
@@ -312,7 +315,7 @@ function EditUserDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: 
         <input required minLength={3} maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Telefon raqami
-        <input type="tel" required={user.role === "teacher"} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`mt-1.5 ${inputClass}`} />
+        <PhoneInput required={user.role === "teacher"} value={phone} onChange={setPhone} className={`mt-1.5 ${inputClass}`} />
       </label>
       {user.role === "teacher" && <p className="text-xs leading-5 text-gray-500">O‘qituvchi Telegram botga shu raqamni yuborib profilini tasdiqlaydi.</p>}
       <ProfileFields role={user.role} value={profile} onChange={setProfile} />

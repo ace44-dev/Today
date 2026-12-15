@@ -1,23 +1,28 @@
+import { displayPhone, telHref } from "../lib/phone";
+import { levelName } from "../qabul/levels";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { IdCard, RefreshCw, UserPlus, UsersRound } from "lucide-react";
+import { IdCard, PencilLine, RefreshCw, UserPlus, UsersRound } from "lucide-react";
 import {
   addGroupMember,
   getGroupSuggestions,
   getStudentsPage,
   getStudentStats,
   type GroupSuggestion,
+  type StudentCredentials,
   type Student,
   type StudentStats,
   type StudentStatus,
 } from "../services/api";
 import { getUserRole } from "../services/auth";
 import { panelPath } from "../services/subdomains";
+import CredentialsDialog from "./CredentialsDialog";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Badge, Dialog, primaryButton } from "./ui";
 import { ErrorNote, formatDate, ResultChips, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
 import CompletenessBadge from "./CompletenessBadge";
+import TabletsStrip from "./TabletsStrip";
 
 const GRADE_OPTIONS = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
@@ -96,6 +101,8 @@ export default function StudentsPage() {
 
       <ErrorNote message={error} />
 
+      {canManage && <TabletsStrip />}
+
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
           {chips.map((chip) => (
@@ -149,7 +156,7 @@ export default function StudentsPage() {
                     <tr key={student.id} className="align-top">
                       <td className="px-5 py-4">
                         <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline">{student.fullName}</Link>
-                        <a className="mt-1 inline-block text-green-700 hover:underline" href={`tel:${student.phone1}`}>{student.phone1}</a>
+                        <a className="mt-1 inline-block text-green-700 hover:underline" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
                         <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${student.school}` : ""}</p>
                         {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik so‘rovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
@@ -183,6 +190,15 @@ export default function StudentsPage() {
                           >
                             <IdCard size={14} /> Karta
                           </Link>
+                          {student.completeness && student.completeness.level !== "complete" && (
+                            <Link
+                              to={panelPath(`/admin/students/${student.id}/edit`)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                              title="Anketa chala: yetishmayotgan maydonlarni to‘ldirish"
+                            >
+                              <PencilLine size={14} /> To‘ldirish
+                            </Link>
+                          )}
                           <button
                             type="button"
                             disabled={student.testResults.length === 0}
@@ -220,6 +236,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
   const [error, setError] = useState("");
   const [busyGroup, setBusyGroup] = useState<number | null>(null);
   const [added, setAdded] = useState<number[]>([]);
+  const [credentials, setCredentials] = useState<StudentCredentials | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -237,7 +254,8 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
     setBusyGroup(groupId);
     setError("");
     try {
-      await addGroupMember(groupId, student.id);
+      const result = await addGroupMember(groupId, student.id);
+      if (result.credentials) setCredentials(result.credentials);
       setAdded((ids) => [...ids, groupId]);
       onChanged();
       await reload();
@@ -247,6 +265,8 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
       setBusyGroup(null);
     }
   }
+
+  if (credentials) return <CredentialsDialog credentials={credentials} onClose={() => setCredentials(null)} />;
 
   return (
     <Dialog title={student.fullName} description="Daraja natijasiga mos guruhlar" onClose={onClose} wide>
@@ -272,7 +292,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
           {suggestions.map((item) => (
             <section key={item.subject}>
               <h4 className="mb-2 text-sm font-bold text-gray-900">
-                {item.subject} <span className="font-normal text-gray-500">· {item.level}-daraja</span>
+                {item.subject} <span className="font-normal text-gray-500">· {levelName(item.subject, item.level)}</span>
               </h4>
               {item.groups.length === 0 ? (
                 <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-500">
@@ -285,7 +305,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
                       <div className="min-w-0">
                         <strong className="flex flex-wrap items-center gap-2 text-sm text-gray-900">
                           {group.name}
-                          {group.nearest && <Badge className="bg-blue-100 text-blue-800">Yaqin daraja: {group.level}</Badge>}
+                          {group.nearest && <Badge className="bg-blue-100 text-blue-800">Yaqin daraja: {levelName(group.subject, group.level)}</Badge>}
                         </strong>
                         <small className="block text-gray-500">
                           {group.memberCount} / {group.capacity} o‘quvchi
