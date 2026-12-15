@@ -1,8 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Download, Gauge, MinusCircle, Search, X } from "lucide-react";
 import { getKpi, getKpiHistory, getKpiRules, penalizeKpi, removeKpiPenalty, updateKpiRule, type KpiEmployee, type KpiHistoryItem, type KpiLevel, type KpiOverview, type KpiRule } from "../services/kpiApi";
-import { panelPath } from "../services/subdomains";
 import { ErrorNote } from "./studentUi";
 import { Dialog, downloadCsv, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
 import MoneyInput from "../components/MoneyInput";
@@ -25,7 +23,6 @@ const currentPeriod = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 };
-const totalOf = (item: KpiEmployee) => item.monthlySalary + item.kpiAmount;
 const signed = (value: number) => (value === 0 ? "—" : `${value > 0 ? "+" : ""}${money(value)}`);
 
 const shiftPeriod = (period: string, delta: number) => {
@@ -316,30 +313,27 @@ function ReportTab() {
     return list;
   }, [all, roleFilter, query, sort]);
   const totals = useMemo(() => ({
-    salary: all.reduce((acc, item) => acc + item.monthlySalary, 0),
     kpi: all.reduce((acc, item) => acc + item.kpiAmount, 0),
     earned: all.filter((item) => item.kpiAmount > 0).length,
+    top: all.reduce<KpiEmployee | null>((best, item) => (item.kpiAmount > (best?.kpiAmount ?? 0) ? item : best), null),
   }), [all]);
 
   const exportCsv = () => downloadCsv(
     `kpi-${period}.csv`,
-    ["Xodim", "Rol", "Oylik", ...SOURCES.map((source) => source.label), "Olib qo‘yilgan", "KPI jami", "Jami to‘lov"],
-    employees.map((item) => [item.fullName, ROLE_LABELS[item.role] ?? item.role, item.monthlySalary, ...SOURCES.map((source) => item[source.key]), item.penaltyAmount, item.kpiAmount, totalOf(item)]),
+    ["Xodim", "Rol", ...SOURCES.map((source) => source.label), "Olib qo‘yilgan", "KPI jami"],
+    employees.map((item) => [item.fullName, ROLE_LABELS[item.role] ?? item.role, ...SOURCES.map((source) => item[source.key]), item.penaltyAmount, item.kpiAmount]),
   );
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Oylik fondi" value={money(totals.salary)} hint={`${all.length} ta xodim`} />
-        <Tile label="KPI jami" value={money(totals.kpi)} tone={totals.kpi < 0 ? "text-red-600" : "text-green-700"} hint={`${totals.earned} ta xodim KPI olgan`} />
-        <Tile label="To‘lanadigan jami" value={money(totals.salary + totals.kpi)} hint="Oylik + KPI" />
-        <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">KPI manbalari</div>
-          <ul className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-gray-600">
-            {SOURCES.map((source) => <li key={source.key} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${source.bar}`} />{source.label}</li>)}
-          </ul>
-        </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Tile label="KPI jami" value={money(totals.kpi)} tone={totals.kpi < 0 ? "text-red-600" : "text-green-700"} hint="Shu oy xodimlarga yozilgan" />
+        <Tile label="KPI olganlar" value={`${totals.earned} / ${all.length}`} hint="xodim shu oy KPI olgan" />
+        <Tile label="Eng ko‘p KPI" value={totals.top ? money(totals.top.kpiAmount) : "—"} hint={totals.top ? totals.top.fullName : "Hali KPI yozilmagan"} />
       </div>
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600" aria-label="KPI manbalari">
+        {SOURCES.map((source) => <li key={source.key} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${source.bar}`} />{source.label}</li>)}
+      </ul>
 
       <div className="flex flex-wrap items-center gap-2">
         <MonthNav period={period} onChange={setPeriod} />
@@ -368,9 +362,7 @@ function ReportTab() {
             <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="px-5 py-2.5">Xodim</th>
-                <th className="w-[17%] px-3 py-2.5 text-right">Oylik</th>
-                <th className="w-[27%] px-3 py-2.5 text-right">KPI</th>
-                <th className="w-[17%] px-5 py-2.5 text-right">Jami</th>
+                <th className="w-[45%] px-5 py-2.5 text-right">KPI</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -389,16 +381,14 @@ function ReportTab() {
                           <ChevronDown size={14} className={`ml-auto shrink-0 text-gray-400 transition ${expanded ? "rotate-180" : ""}`} />
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-right text-gray-700">{employee.monthlySalary > 0 ? money(employee.monthlySalary) : <span className="text-gray-400">Belgilanmagan</span>}</td>
-                      <td className="px-3 py-3">
+                      <td className="px-5 py-3">
                         <div className={`text-right font-semibold ${employee.kpiAmount < 0 ? "text-red-600" : employee.kpiAmount === 0 ? "text-gray-400" : "text-green-700"}`}>{signed(employee.kpiAmount)}</div>
                         <div className="mt-1.5"><SourceBar employee={employee} /></div>
                       </td>
-                      <td className="px-5 py-3 text-right font-bold text-gray-900">{money(totalOf(employee))}</td>
                     </tr>
                     {expanded && (
                       <tr className="bg-gray-50/70">
-                        <td colSpan={4} className="px-5 py-4">
+                        <td colSpan={2} className="px-5 py-4">
                           <EmployeeDetail employee={employee} period={period} version={version} onPenalize={() => setPenalizeTarget(employee)} onChanged={() => setVersion((value) => value + 1)} />
                         </td>
                       </tr>
@@ -410,7 +400,7 @@ function ReportTab() {
           </table>
         </div>
       )}
-      <p className="text-xs text-gray-500">Oylik <Link to={panelPath("/admin/salaries")} className="font-semibold underline">“Oyliklar”</Link> bo‘limida belgilanadi. Xodimni bossangiz, KPI qayerdan kelgani ochiladi.</p>
+      <p className="text-xs text-gray-500">Xodimni bossangiz, KPI qayerdan kelgani ochiladi.</p>
 
       {penalizeTarget && <PenalizeDialog key={penalizeTarget.id} employee={penalizeTarget} onClose={() => setPenalizeTarget(null)} onSaved={() => { setPenalizeTarget(null); setVersion((value) => value + 1); }} />}
     </div>

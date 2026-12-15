@@ -71,7 +71,7 @@ export class KpiService {
     const period = periodParam || (await this.currentPeriod());
     this.checkPeriod(period);
     const employees = await this.dataSource.query(
-      `SELECT u.id, u.full_name AS "fullName", u.role, COALESCE(u.monthly_salary, 0) AS "monthlySalary"
+      `SELECT u.id, u.full_name AS "fullName", u.role, COALESCE(u.monthly_salary, 0)::float8 AS "monthlySalary"
        FROM users u
        WHERE u.is_active = true AND u.role = ANY($1)
        ORDER BY array_position($1::text[], u.role), u.full_name`,
@@ -100,7 +100,7 @@ export class KpiService {
   /** Xodim o'z oyligi va oylar bo'yicha KPI'sini ko'radi (oxirgi 12 oy). */
   async mine(userId: number, role: string) {
     if (!(KPI_ROLES as readonly string[]).includes(role)) throw new NotFoundException('Sizga KPI berilmaydi.');
-    const [user] = await this.dataSource.query(`SELECT COALESCE(monthly_salary, 0) AS salary FROM users WHERE id = $1`, [userId]);
+    const [user] = await this.dataSource.query(`SELECT COALESCE(monthly_salary, 0)::float8 AS salary FROM users WHERE id = $1`, [userId]);
     const monthlySalary: number = user?.salary ?? 0;
     const auto: Auto[] = await this.dataSource.query(AUTO_KPI_SQL, [userId, null]);
     const months = auto
