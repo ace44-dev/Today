@@ -24,3 +24,7 @@ Mavzu avtomatik olinishi uchun **to'liq dars rejasi** (kurikulum) kerak, [16](16
 
 ## Javob (2026-12-14, keyingi suhbat)
 Supportga pul **faqat qo'shimcha (qoldirilgan) dars o'tib bergani uchun** qoladi. Ya'ni o'qituvchidan supportga "o'tkazish" emas: o'qituvchi o'z darsi uchun oladi, support esa shu qo'shimcha dars uchun alohida oladi. KPI qoidasi hali aniqlanmagan.
+
+
+## Qaror (2026-12-15): support qo'shimcha pul olmaydi
+Support teacher qoldirilgan darsni o'tib bergani uchun alohida pul olmaydi: u o'z ishini qiladi, oyligi alohida belgilanadi. Kodda `supportRate`, support dars to'lovi jadvali va "Dars to'lovi" kartasi support uchun olib tashlandi (`makeup_settings.support_rate` ustuni bazada qoldi, ishlatilmaydi). Keyin kerak bo'lsa, stavkani qaytarish oson: `getSettings`/`updateSettings` va `pay()` ga `support_rate` qo'shiladi.

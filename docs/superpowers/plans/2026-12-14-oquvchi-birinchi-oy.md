@@ -48,4 +48,4 @@ Keyin: jonli jarayon xaritasi (React Flow), real HTTP sinov.
 
 ## 6-bosqich: support (qisman)
 - [x] Qoldirilgan dars mavzusi support sahifasida oldindan to'ldiriladi; mavzu endi kurs rejasidan keladi (dars mavzuga bog'langan bo'lsa).
-- [ ] Support to'lovi/KPI qoidasi (faqat qo'shimcha dars uchun) hali tasdiqlanmagan.
+- [x] Support qo'shimcha pul olmaydi (qaror 2026-12-15): dars to'lovi stavkasi va jadvali olib tashlandi.
