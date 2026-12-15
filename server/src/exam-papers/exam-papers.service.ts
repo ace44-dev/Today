@@ -3,10 +3,11 @@ import { awardKpi } from '../kpi/kpi-rules.js';
 import { DataSource, type EntityManager } from 'typeorm';
 import { canonicalSubject } from './exam-subjects.js';
 import { PAPER_FORMATS, isPaperFormat, formatAllowsSubject } from './exam-formats.js';
+import { formatIndexList, parseIndexList } from './answer-rules.js';
 
 export const PAPER_KINDS = ['mock', 'midterm', 'final', 'other'] as const;
 export const SKILLS = ['general', 'listening', 'reading', 'writing', 'speaking'] as const;
-const Q_KINDS = ['mcq', 'short', 'open'] as const;
+const Q_KINDS = ['mcq', 'short', 'open', 'multi'] as const;
 const STATUSES = ['draft', 'published', 'archived'] as const;
 
 export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number; needsReview?: boolean; confidence?: number | null; sourcePage?: number | null; imageUrl?: string | null };
@@ -18,6 +19,22 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown, label: stri
   throw new BadRequestException(`${label} noto‘g‘ri.`);
 };
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
+/**
+ * Qo'lda yozilgan yoki JSON dagi matn uzun bo'lsa, jimgina qirqmaymiz: muallif nima yo'qolganini bilmay qoladi.
+ * PDF import (AI) esa yumshoq rejimda ishlaydi: bitta uzun savol butun importni to'xtatmasin.
+ */
+function field(value: unknown, max: number, label: string, lenient: boolean): string {
+  const clean = typeof value === 'string' ? value.trim() : '';
+  if (clean.length <= max) return clean;
+  if (lenient) return clean.slice(0, max);
+  throw new BadRequestException(`${label} ${max} belgidan oshmasligi kerak (hozir ${clean.length} ta).`);
+}
+
+/** Audio faqat o'zimiz yuklagan fayl: `/uploads/<nom>.mp3|m4a|ogg|wav`. */
+export function safeAudioUrl(value: unknown): string | null {
+  return typeof value === 'string' && /^\/uploads\/[\w-]+\.(mp3|m4a|ogg|wav)$/.test(value) ? value : null;
+}
 const minutes = (value: unknown) => {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
@@ -32,29 +49,47 @@ export function safeImageUrl(value: unknown): string | null {
   return typeof value === 'string' && /^\/uploads\/[\w-]+\.(jpg|png|webp)$/.test(value) ? value : null;
 }
 
-function normalizeQuestion(raw: PaperQuestionInput, where: string): NormalQuestion {
-  const base = normalizeCore(raw, where);
+export function normalizeQuestion(raw: PaperQuestionInput, where: string, lenient = false, draft = false): NormalQuestion {
+  const base = normalizeCore(raw, where, lenient, draft);
   const confidence = typeof raw.confidence === 'number' && raw.confidence >= 0 && raw.confidence <= 1 ? raw.confidence : null;
   const page = Number(raw.sourcePage);
   return { ...base, needsReview: raw.needsReview === true, confidence, sourcePage: Number.isInteger(page) && page >= 1 && page <= 9999 ? page : null, imageUrl: safeImageUrl(raw.imageUrl) };
 }
 
-function normalizeCore(raw: PaperQuestionInput, where: string): Omit<NormalQuestion, 'needsReview' | 'confidence' | 'sourcePage' | 'imageUrl'> {
+/**
+ * `draft`: qoralamani saqlash. Yarim yozilgan savol (matn, variant, to'g'ri javob yo'q) ham saqlanadi, aks holda muallif
+ * "Savol qo'shish" dan keyin saqlay olmaydi. To'liqlik nashr qilishda tekshiriladi (`assertPublishable`).
+ */
+function normalizeCore(raw: PaperQuestionInput, where: string, lenient: boolean, draft: boolean): Omit<NormalQuestion, 'needsReview' | 'confidence' | 'sourcePage' | 'imageUrl'> {
   const kind = oneOf(Q_KINDS, raw.kind ?? 'mcq', `${where}: savol turi`);
-  const prompt = text(raw.prompt, 2000);
-  if (prompt.length < 2) throw new BadRequestException(`${where}: savol matni kerak.`);
+  const prompt = field(raw.prompt, 2000, `${where}: savol matni`, lenient);
+  if (prompt.length < 2 && !draft) throw new BadRequestException(`${where}: savol matni kerak.`);
   const points = raw.points === undefined ? 1 : Number(raw.points);
   if (!Number.isInteger(points) || points < 1 || points > 100) throw new BadRequestException(`${where}: ball 1–100 bo‘lishi kerak.`);
-  if (kind === 'mcq') {
-    const options = (Array.isArray(raw.options) ? raw.options : []).map((o) => text(o, 400));
-    if (options.length < 2 || options.length > 6 || options.some((o) => !o)) throw new BadRequestException(`${where}: 2–6 ta bo‘sh bo‘lmagan javob varianti kerak.`);
-    const correct = Number(raw.correctIndex);
-    if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) throw new BadRequestException(`${where}: to‘g‘ri javobni belgilang.`);
+  if (kind === 'mcq' || kind === 'multi') {
+    const options = (Array.isArray(raw.options) ? raw.options : []).map((o) => field(o, 400, `${where}: javob varianti`, lenient));
+    if (options.length > 6 || (!draft && (options.length < 2 || options.some((o) => !o)))) throw new BadRequestException(`${where}: 2–6 ta bo‘sh bo‘lmagan javob varianti kerak.`);
+    if (kind === 'multi') {
+      // Bir nechta to'g'ri variant: indekslar `answer` da "0,2" ko'rinishida saqlanadi (DB o'zgarmaydi).
+      const list = parseIndexList(raw.answer) ?? [];
+      const inRange = list.filter((i) => i < options.length);
+      if (inRange.length !== list.length || inRange.length < 2) {
+        if (!draft) throw new BadRequestException(`${where}: kamida 2 ta to‘g‘ri variantni belgilang.`);
+        return { kind, prompt, options, correctIndex: null, answer: inRange.length ? formatIndexList(inRange) : null, points };
+      }
+      return { kind, prompt, options, correctIndex: null, answer: formatIndexList(inRange), points };
+    }
+    const unset = raw.correctIndex === null || raw.correctIndex === undefined || (raw.correctIndex as unknown) === '';
+    const correct = unset ? NaN : Number(raw.correctIndex);
+    if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) {
+      if (!draft) throw new BadRequestException(`${where}: to‘g‘ri javobni belgilang.`);
+      return { kind, prompt, options, correctIndex: null, answer: null, points };
+    }
     return { kind, prompt, options, correctIndex: correct, answer: null, points };
   }
   if (kind === 'short') {
-    const answer = text(raw.answer, 400);
-    if (!answer) throw new BadRequestException(`${where}: to‘g‘ri javob matni kerak.`);
+    const answer = field(raw.answer, 400, `${where}: to‘g‘ri javob`, lenient);
+    if (!answer && !draft) throw new BadRequestException(`${where}: to‘g‘ri javob matni kerak.`);
     return { kind, prompt, options: null, correctIndex: null, answer, points };
   }
   return { kind, prompt, options: null, correctIndex: null, answer: null, points };
@@ -111,13 +146,15 @@ export class ExamPapersService {
   }
 
   async create(input: PaperInput, userId: number) {
-    const rows = await this.dataSource.transaction(async (m) => this.insertPaper(m, input, userId, 'draft'));
+    const rows = await this.dataSource.transaction(async (m) => this.insertPaper(m, input, userId, 'draft', true));
     return this.get(rows);
   }
 
   async replace(id: number, input: PaperInput) {
     await this.mustExist(id);
-    const [state] = await this.dataSource.query(`SELECT import_status AS s FROM exam_papers WHERE id = $1`, [id]);
+    const [state] = await this.dataSource.query(`SELECT import_status AS s, status FROM exam_papers WHERE id = $1`, [id]);
+    // Nashr qilingan varaq to'liq bo'lishi shart; qoralama va arxivdagi varaq yarim yozilgan holda ham saqlanadi.
+    const draft = state?.status !== 'published';
     if (state?.s === 'processing') throw new BadRequestException('PDF hali qayta ishlanmoqda. Tugashini kuting.');
     await this.dataSource.transaction(async (m) => {
       const meta = this.meta(input);
@@ -126,7 +163,7 @@ export class ExamPapersService {
                 format = CASE WHEN $7::boolean THEN $8 ELSE format END, updated_at = now() WHERE id = $1`,
         [id, meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, 'format' in input, meta.format]);
       await m.query(`DELETE FROM exam_sections WHERE paper_id = $1`, [id]);
-      await this.insertSections(m, id, input.sections ?? []);
+      await this.insertSections(m, id, input.sections ?? [], 0, false, draft);
     });
     return this.get(id);
   }
@@ -141,6 +178,10 @@ export class ExamPapersService {
       if (paper.importStatus === 'processing') throw new BadRequestException('PDF hali qayta ishlanmoqda. Tugashini kuting.');
       const unchecked = paper.sections.reduce((n: number, s: { questions: { needsReview?: boolean }[] }) => n + s.questions.filter((q) => q.needsReview).length, 0);
       if (unchecked > 0) throw new BadRequestException(`${unchecked} ta savol tekshirilmagan (sariq belgili). Har birini ko‘rib chiqib «Tasdiqlash» ni bosing.`);
+      // Qoralama yarim yozilgan bo'lishi mumkin: nashr qilishdan oldin har savolni to'liq qoida bo'yicha tekshiramiz.
+      for (const [si, section] of paper.sections.entries()) {
+        for (const [qi, question] of section.questions.entries()) normalizeQuestion(question, `${si + 1}-bo‘lim, ${qi + 1}-savol`);
+      }
       const noAudio = paper.sections.find((s: { skill: string; audioUrl: string | null }) => s.skill === 'listening' && !s.audioUrl);
       if (noAudio) throw new BadRequestException('Listening bo‘limiga audio fayl yuklang.');
     }
@@ -157,12 +198,14 @@ export class ExamPapersService {
   async duplicate(id: number, userId: number) {
     const source = await this.get(id);
     const newId = await this.dataSource.transaction(async (m) =>
-      this.insertPaper(m, { ...source, title: `${source.title} (nusxa)` }, userId, 'draft'));
+      this.insertPaper(m, { ...source, title: `${source.title} (nusxa)` }, userId, 'draft', true));
     return this.get(newId);
   }
 
   async remove(id: number) {
-    const rows = await this.dataSource.query(`DELETE FROM exam_papers WHERE id = $1 RETURNING id`, [id]);
+    // TypeORM (pg) DELETE ... RETURNING uchun [qatorlar, soni] qaytaradi.
+    const result = await this.dataSource.query(`DELETE FROM exam_papers WHERE id = $1 RETURNING id`, [id]);
+    const rows: unknown[] = Array.isArray(result[0]) ? result[0] : result;
     if (!rows.length) throw new NotFoundException('Imtihon varag‘i topilmadi.');
     return { ok: true };
   }
@@ -187,7 +230,7 @@ export class ExamPapersService {
 
   /** PDF import uchun bo'sh qoralama varaq (holat: processing). */
   async createImportShell(input: PaperInput, userId: number, sourceName: string): Promise<number> {
-    const meta = this.meta(input);
+    const meta = this.meta(input, true);
     const [row] = await this.dataSource.query(
       `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name, format)
        VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7, $8) RETURNING id`,
@@ -212,8 +255,8 @@ export class ExamPapersService {
     if (!rows.length) throw new NotFoundException('Imtihon varag‘i topilmadi.');
   }
 
-  private meta(input: PaperInput) {
-    const title = text(input.title, 160);
+  private meta(input: PaperInput, lenient = false) {
+    const title = field(input.title, 160, 'Imtihon nomi', lenient);
     const subject = canonicalSubject(text(input.subject, 100));
     if (title.length < 2) throw new BadRequestException('Imtihon nomini kiriting.');
     if (subject.length < 2) throw new BadRequestException('Fanni kiriting.');
@@ -222,16 +265,16 @@ export class ExamPapersService {
     }
     const format = isPaperFormat(input.format) ? input.format : null;
     if (format && !formatAllowsSubject(format, subject)) throw new BadRequestException(`“${subject}” fani uchun bu imtihon formati yo‘q.`);
-    return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: text(input.description, 2000), durationMin: minutes(input.durationMin) };
+    return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: field(input.description, 2000, 'Tavsif', lenient), durationMin: minutes(input.durationMin) };
   }
 
-  private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string): Promise<number> {
+  private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string, draft = false): Promise<number> {
     const meta = this.meta(input);
     const [row] = await m.query(
       `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId, meta.format]);
-    await this.insertSections(m, row.id, input.sections ?? []);
+    await this.insertSections(m, row.id, input.sections ?? [], 0, false, draft);
     return row.id;
   }
 
@@ -239,25 +282,25 @@ export class ExamPapersService {
   async appendSections(paperId: number, sections: PaperSectionInput[]) {
     await this.dataSource.transaction(async (m) => {
       const [{ n }] = await m.query(`SELECT COUNT(*)::int AS n FROM exam_sections WHERE paper_id = $1`, [paperId]);
-      await this.insertSections(m, paperId, sections, n);
+      await this.insertSections(m, paperId, sections, n, true);
     });
   }
 
-  private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[], offset = 0) {
+  private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[], offset = 0, lenient = false, draft = false) {
     if (offset + sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bo‘lim bo‘lmaydi.');
     for (const [si, section] of sections.entries()) {
       const where = `${si + 1}-bo‘lim`;
       const skill = oneOf(SKILLS, section.skill ?? 'general', `${where}: skill`);
-      const questions = (section.questions ?? []).map((q, qi) => normalizeQuestion(q, `${where}, ${qi + 1}-savol`));
+      const questions = (section.questions ?? []).map((q, qi) => normalizeQuestion(q, `${where}, ${qi + 1}-savol`, lenient, draft));
       if (questions.length > 150) throw new BadRequestException(`${where}: 150 tadan ortiq savol bo‘lmaydi.`);
       if ((skill === 'writing' || skill === 'speaking') && questions.some((q) => q.kind !== 'open')) {
         throw new BadRequestException(`${where}: ${skill} bo‘limida faqat ochiq topshiriq bo‘ladi (examiner qo‘lda baholaydi).`);
       }
-      const audio = typeof section.audioUrl === 'string' && section.audioUrl.startsWith('/uploads/') ? section.audioUrl : null;
+      const audio = safeAudioUrl(section.audioUrl);
       const [row] = await m.query(
         `INSERT INTO exam_sections (paper_id, position, skill, title, instructions, passage, audio_url, duration_min)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [paperId, offset + si, skill, text(section.title, 160), text(section.instructions, 2000), text(section.passage, 20000), audio, minutes(section.durationMin)]);
+        [paperId, offset + si, skill, field(section.title, 160, `${where}: bo‘lim nomi`, lenient), field(section.instructions, 2000, `${where}: ko‘rsatma`, lenient), field(section.passage, 20000, `${where}: matn`, lenient), audio, minutes(section.durationMin)]);
       for (const [qi, q] of questions.entries()) {
         await m.query(
           `INSERT INTO exam_section_questions (section_id, position, kind, prompt, options, correct_index, answer, points, needs_review, confidence, source_page, image_url)

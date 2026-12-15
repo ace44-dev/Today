@@ -1,10 +1,12 @@
+import { formatIndexList, parseIndexList, splitAlternatives } from '../exam-papers/answer-rules.js';
+
 /** Guruh imtihoni: toza mantiq (DB'siz) — varaq tekshiruvi, qotirish, aralashtirish va ball hisobi. */
 
 export type SourceQuestion = { id: number; kind: string; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl?: string | null };
 export type SourceSection = { id: number; skill: string; title: string; instructions: string; passage: string; questions: SourceQuestion[] };
 export type SourcePaper = { id: number; kind: string; title: string; subject: string; durationMin: number | null; sections: SourceSection[] };
 
-export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null };
+export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short' | 'multi'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null };
 export type SnapshotSection = { id: number; skill: string; title: string; instructions: string; passage: string; questions: SnapshotQuestion[] };
 export type PaperSnapshot = { paperId: number; title: string; kind: string; subject: string; durationMin: number | null; sections: SnapshotSection[] };
 
@@ -28,7 +30,7 @@ export function buildSnapshot(paper: SourcePaper): PaperSnapshot {
     .map((section) => ({
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage,
       questions: section.questions
-        .filter((q): q is SourceQuestion & { kind: 'mcq' | 'short' } => q.kind === 'mcq' || q.kind === 'short')
+        .filter((q): q is SourceQuestion & { kind: 'mcq' | 'short' | 'multi' } => q.kind === 'mcq' || q.kind === 'short' || q.kind === 'multi')
         .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex, answer: q.answer, points: q.points, imageUrl: q.imageUrl ?? null })),
     }))
     .filter((section) => section.questions.length > 0);
@@ -56,6 +58,19 @@ export function shuffleOrder(ids: number[], seed: number): number[] {
 /** Qisqa javobni solishtirish uchun: kichik harf, ortiqcha bo'sh joylar birlashtiriladi. */
 export const normalizeShort = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
 
+/** Bitta savol to'g'rimi: variantli (indeks), bir nechta variant (to'plam tengligi), qisqa javob (muqobillardan biri). */
+export function isCorrect(q: SnapshotQuestion, given: number | string | undefined): boolean {
+  if (q.kind === 'mcq') return typeof given === 'number' && given === q.correctIndex;
+  if (q.kind === 'multi') {
+    const want = parseIndexList(q.answer);
+    const have = typeof given === 'string' ? parseIndexList(given) : null;
+    return Boolean(want && want.length > 1 && have && formatIndexList(want) === formatIndexList(have));
+  }
+  if (typeof given !== 'string' || given.trim() === '') return false;
+  const typed = normalizeShort(given);
+  return splitAlternatives(q.answer ?? '').some((accepted) => normalizeShort(accepted) === typed);
+}
+
 /** Javoblarni qotirilgan varaq bo'yicha baholaydi. Javob kaliti — savol id (matn). */
 export function scoreSitting(snapshot: PaperSnapshot, answers: SittingAnswers): SittingScore {
   const sections = snapshot.sections.map((section) => {
@@ -64,9 +79,7 @@ export function scoreSitting(snapshot: PaperSnapshot, answers: SittingAnswers): 
     for (const q of section.questions) {
       max += q.points;
       const given = answers[String(q.id)];
-      const correct = q.kind === 'mcq'
-        ? typeof given === 'number' && given === q.correctIndex
-        : typeof given === 'string' && Boolean(q.answer) && given.trim() !== '' && normalizeShort(given) === normalizeShort(q.answer ?? '');
+      const correct = isCorrect(q, given);
       if (correct) score += q.points;
     }
     return { sectionId: section.id, score, max };
