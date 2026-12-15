@@ -296,7 +296,7 @@ export default function FinancePage() {
                   {reminderReport.summary.failed > 0 && ` · xato: ${reminderReport.summary.failed}`}
                 </div>
               )}
-              <table className="w-full min-w-[1100px] text-left text-sm">
+              <table className="w-full min-w-[960px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                   <tr><th className="w-10 px-5 py-4"><input type="checkbox" aria-label="Hammasini tanlash" checked={visibleDebts.length > 0 && visibleDebts.every((d) => selected.has(d.studentId))} onChange={(e) => setSelected(e.target.checked ? new Set(visibleDebts.map((d) => d.studentId)) : new Set())} /></th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">To‘langan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Kechikish</th><th className="px-5 py-4">Oxirgi to‘lov</th><th className="px-5 py-4">Eslatma</th><th className="px-5 py-4">Yuridik</th></tr>
                 </thead>

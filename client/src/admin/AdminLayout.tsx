@@ -43,6 +43,7 @@ import {
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
+import NavGroup from '../components/NavGroup';
 import './manager-shell.css';
 import './manager-glass.css';
 
@@ -128,6 +129,7 @@ export default function AdminLayout() {
   const items = navigation.filter((item) => item.roles.includes(role));
   const sections = Array.from(new Set(items.map((item) => item.section)));
   const plain = pathname.replace(/\/$/, '');
+  const isHere = (path: string, end?: boolean) => { const full = panelPath(path).replace(/\/$/, ''); return end ? plain === full : plain === full || plain.startsWith(`${full}/`); };
   const current = [...items].reverse().find((item) => {
     const target = panelPath(item.path).replace(/\/$/, '');
     return item.end ? plain === target : plain === target || plain.startsWith(`${target}/`);
@@ -145,16 +147,15 @@ export default function AdminLayout() {
         </a>
 
         <nav className="mg-nav" aria-label="Asosiy menyu">
-          {sections.map((section) => (
-            <div key={section} className="mg-nav-group">
-              <div className="mg-nav-title">{section}</div>
+          {sections.map((section, index) => (
+            <NavGroup key={section} id={`admin-${section}`} title={section} defaultOpen={index === 0} hasActive={items.some((item) => item.section === section && isHere(item.path, item.end))}>
               {items.filter((item) => item.section === section).map(({ label, path, icon: Icon, end }) => (
                 <NavLink key={path} to={panelPath(path)} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? " is-active" : ""}`}>
                   <Icon size={20} />
                   <span>{label}</span>
                 </NavLink>
               ))}
-            </div>
+            </NavGroup>
           ))}
         </nav>
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import AvatarFace from '../components/AvatarFace'
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpenCheck,
   CalendarCheck,
@@ -31,6 +31,7 @@ import NotificationBell from '../components/NotificationBell';
 import './manager-shell.css';
 import './manager-glass.css';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
+import NavGroup from '../components/NavGroup';
 
 interface NavItem {
   label: string;
@@ -77,6 +78,9 @@ export default function ManagerLayout() {
     ? `${window.location.protocol}//${window.location.hostname.replace(/^(superadmin|manager|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
   const branch = user?.branchName?.trim();
+  const { pathname } = useLocation();
+  const plain = pathname.replace(/\/$/, '');
+  const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
   const sections = Array.from(new Set(navigation.map((item) => item.section)));
 
   return (
@@ -91,9 +95,8 @@ export default function ManagerLayout() {
         </a>
 
         <nav className="mg-nav" aria-label="Menejer menyusi">
-          {sections.map((section) => (
-            <div key={section} className="mg-nav-group">
-              <div className="mg-nav-title">{section}</div>
+          {sections.map((section, index) => (
+            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen={index === 0} hasActive={navigation.some((item) => item.section === section && isHere(item.path))}>
               {navigation.filter((item) => item.section === section).map(({ label, path, icon: Icon }) => (
                 <NavLink
                   key={path}
@@ -105,7 +108,7 @@ export default function ManagerLayout() {
                   <span>{label}</span>
                 </NavLink>
               ))}
-            </div>
+            </NavGroup>
           ))}
         </nav>
 

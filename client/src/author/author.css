@@ -167,25 +167,6 @@ button.au-link:hover { text-decoration: underline; }
 .au-template-picker select { flex: 1 1 260px; min-width: 0; }
 .au-template-picker .au-hint { flex-basis: 100%; margin: 0; }
 
-/* Yig'iladigan menyu guruhi */
-.mg-nav-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
-.mg-nav-toggle:hover { color: var(--mg-text); }
-.mg-nav-toggle svg { transition: transform .15s; }
-.mg-nav-group.is-closed .mg-nav-toggle svg { transform: rotate(-90deg); }
-/* Ochilish va yopilish animatsiyasi: balandlik, shaffoflik va siljish birga o'zgaradi */
-.mg-app:not(.is-collapsed) .mg-nav-group .mg-nav-link { overflow: hidden; transition: height .26s cubic-bezier(.4, 0, .2, 1), margin-top .26s cubic-bezier(.4, 0, .2, 1), opacity .2s ease, transform .26s cubic-bezier(.4, 0, .2, 1), background-color .15s, color .15s; }
-.mg-app:not(.is-collapsed) .mg-nav-group.is-closed .mg-nav-link { height: 0; margin-top: -4px; opacity: 0; transform: translateY(-6px); visibility: hidden; pointer-events: none; transition: height .26s cubic-bezier(.4, 0, .2, 1), margin-top .26s cubic-bezier(.4, 0, .2, 1), opacity .16s ease, transform .26s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .26s; }
-.mg-nav-group:not(.is-closed) .mg-nav-link { animation: mg-nav-in .28s cubic-bezier(.4, 0, .2, 1) both; }
-.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(2) { animation-delay: .02s; }
-.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(3) { animation-delay: .04s; }
-.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(4) { animation-delay: .06s; }
-.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(5) { animation-delay: .08s; }
-.mg-nav-group:not(.is-closed) .mg-nav-link:nth-of-type(n+6) { animation-delay: .1s; }
-@keyframes mg-nav-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .mg-app .mg-nav-group .mg-nav-link, .mg-nav-toggle svg { transition: none !important; animation: none !important; }
-}
-
 /* Formula tugmalari, savol rasmi va ko'rinish */
 .au-formula-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .au-formula-bar button { min-width: 36px; height: 30px; padding: 0 10px; border: 1px solid #d6dde9; border-radius: 8px; background: #fff; color: #1b2a44; font-size: 14px; font-weight: 700; cursor: pointer; }
