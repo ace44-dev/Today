@@ -3,23 +3,25 @@ import { formatIndexList, parseIndexList, splitAlternatives } from '../exam-pape
 /** Guruh imtihoni: toza mantiq (DB'siz) — varaq tekshiruvi, qotirish, aralashtirish va ball hisobi. */
 
 export type SourceQuestion = { id: number; kind: string; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl?: string | null };
-export type SourceSection = { id: number; skill: string; title: string; instructions: string; passage: string; questions: SourceQuestion[] };
+export type SourceSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: SourceQuestion[] };
 export type SourcePaper = { id: number; kind: string; title: string; subject: string; durationMin: number | null; sections: SourceSection[] };
 
 export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short' | 'multi'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null };
-export type SnapshotSection = { id: number; skill: string; title: string; instructions: string; passage: string; questions: SnapshotQuestion[] };
+export type SnapshotSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: SnapshotQuestion[] };
 export type PaperSnapshot = { paperId: number; title: string; kind: string; subject: string; durationMin: number | null; sections: SnapshotSection[] };
 
 export type SittingAnswers = Record<string, number | string>;
 export type SittingScore = { score: number; maxScore: number; sections: { sectionId: number; score: number; max: number }[] };
 
-const UNSUPPORTED_SKILLS = ['listening', 'writing', 'speaking'];
-const UNSUPPORTED_MESSAGE = 'Bu varaqda hali qo‘llab-quvvatlanmaydigan bo‘lim yoki ochiq savol bor (listening, writing, speaking, ochiq savol). Hozircha faqat variantli va qisqa javobli savollar.';
+const UNSUPPORTED_SKILLS = ['writing', 'speaking'];
+const UNSUPPORTED_MESSAGE = 'Bu varaqda hali qo‘llab-quvvatlanmaydigan bo‘lim yoki ochiq savol bor (writing, speaking, ochiq savol). Hozircha variantli, bir nechta variantli, qisqa javobli savollar va listening qo‘llab-quvvatlanadi.';
+const NO_AUDIO_MESSAGE = 'Listening bo‘limida audio yuklanmagan.';
 
 /** Varaqni tayinlab bo'ladimi: bo'lmasa sababi, bo'lsa null. */
 export function unsupportedReason(paper: SourcePaper): string | null {
   const questions = paper.sections.flatMap((section) => section.questions);
   if (paper.sections.some((section) => UNSUPPORTED_SKILLS.includes(section.skill)) || questions.some((q) => q.kind === 'open')) return UNSUPPORTED_MESSAGE;
+  if (paper.sections.some((section) => section.skill === 'listening' && !section.audioUrl)) return NO_AUDIO_MESSAGE;
   if (questions.length === 0) return 'Varaqda savol yo‘q.';
   return null;
 }
@@ -29,6 +31,7 @@ export function buildSnapshot(paper: SourcePaper): PaperSnapshot {
   const sections = paper.sections
     .map((section) => ({
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage,
+      audioUrl: section.skill === 'listening' ? section.audioUrl ?? null : null,
       questions: section.questions
         .filter((q): q is SourceQuestion & { kind: 'mcq' | 'short' | 'multi' } => q.kind === 'mcq' || q.kind === 'short' || q.kind === 'multi')
         .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex, answer: q.answer, points: q.points, imageUrl: q.imageUrl ?? null })),

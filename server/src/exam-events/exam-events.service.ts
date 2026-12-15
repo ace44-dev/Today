@@ -195,7 +195,7 @@ export class ExamEventsService {
     const snapshot = row.snapshot as PaperSnapshot;
     const rank = new Map<number, number>((row.order as number[]).map((qid, index) => [qid, index]));
     const sections = snapshot.sections.map((section) => ({
-      id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage,
+      id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage, audioUrl: section.audioUrl ?? null,
       questions: [...section.questions].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
         .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, imageUrl: q.imageUrl ?? null })),
     }));

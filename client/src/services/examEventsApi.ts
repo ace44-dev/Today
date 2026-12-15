@@ -45,7 +45,7 @@ export type ExamGroupChoice = { id: number; name: string; subject: string; membe
 
 /** Tablet uchun varaq: to'g'ri javoblarsiz. */
 export type PaperQuestion = { id: number; kind: 'mcq' | 'multi' | 'short'; prompt: string; options: string[] | null; points: number; imageUrl?: string | null };
-export type PaperSection = { id: number; skill: string; title: string; instructions: string; passage: string; questions: PaperQuestion[] };
+export type PaperSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: PaperQuestion[] };
 export type SittingPaper = {
   sittingId: number;
   studentName: string;

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CircleAlert, Clock3, FileCheck2, LoaderCircle } from 'lucide-react'
 
 import RichText from '../components/RichText'
+import ListeningPlayer from './ListeningPlayer'
+import { listeningKeyPrefix } from './listeningStore'
 import { assetUrl } from '../services/siteApi'
 import { getSittingPaper, submitSitting, type PaperQuestion, type SittingPaper } from '../services/examEventsApi'
 
@@ -70,7 +72,10 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 		setError('')
 		try {
 			await submitSitting(sittingId, answers)
-			try { window.localStorage.removeItem(storeKey(sittingId)) } catch { /* e'tiborsiz */ }
+			try {
+				window.localStorage.removeItem(storeKey(sittingId))
+				Object.keys(window.localStorage).filter(name => name.startsWith(listeningKeyPrefix(sittingId))).forEach(name => window.localStorage.removeItem(name))
+			} catch { /* e'tiborsiz */ }
 			setSent(true)
 			onSubmitted()
 		} catch (cause) {
@@ -166,6 +171,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 					<section key={section.id} className="paper-section">
 						{section.title && <h2>{section.title}</h2>}
 						{section.instructions && <p className="paper-instructions"><RichText text={section.instructions} /></p>}
+						{section.skill === 'listening' && section.audioUrl && <ListeningPlayer sittingId={sittingId} sectionId={section.id} src={section.audioUrl} />}
 						{section.passage && <p className="paper-passage"><RichText text={section.passage} /></p>}
 						{section.questions.map(question => {
 							const number = numbers.get(question.id) ?? 0

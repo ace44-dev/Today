@@ -19,10 +19,10 @@ Inputlar bitta umumiy komponentga yig'ilmaydi. Har tur uchun uch joy birga yozil
 ## Bosqichlar
 1. **Qurildi.** Shablon fan bo'yicha qismlarni yaratadi (IELTS 12 qism, Ingliz tili/CEFR 16 qism), "Listening Part", "Reading Passage", "Writing Task", "Speaking Part" tugmalari raqamlangan qism qo'shadi. Writing va Speaking uchun formula paneli yo'q, nomlar va izohlar fanga mos.
 2. **Qurildi.** Savol turlari `author/kinds/` da alohida fayllarda (Mcq, Multi, Short, umumiy OptionList). Yangi tur faqat bitta: `multi` (bir nechta to'g'ri variant, javob `answer` da "0,2", hammasini topsagina ball, migratsiya `1803000000000`). Qolganlari mavjud turlarning imkoniyati: True/False/Not Given va Yes/No/Not Given tayyor to'plam (variantli savol), moslashtirish ("bu variantlarni bo'limdagi hamma savolga qo'llash", har savolda o'z harfi), bo'sh joyni to'ldirish (savolda `___`, javobda muqobillar `color|colour`; "/" kasr uchun band). Imtihon oynasi (`PaperTestRunner`) va tekshirish (`isCorrect` in `exam-event-logic.ts`) yangilandi.
-3. **Listening imtihonda:** audio pleyer (bir marta qo'yiladi), qism bo'yicha o'tish.
+3. **Qurildi.** Listening imtihonda: har Listening qismida audio pleyer (`ListeningPlayer`), audio bir marta eshittiriladi, to'xtatib va orqaga qaytarib bo'lmaydi; joy qurilmada saqlanadi (sahifa yangilansa to'xtagan joydan davom etadi, tugagani qayta boshlanmaydi). Audiosi bor Listening varaqlarni guruhga tayinlash ochildi (`unsupportedReason`: audiosiz rad etiladi), snapshotda `audioUrl` qotiriladi.
 4. **Writing imtihonda:** yozuv maydoni, so'z hisoblagich, imtihonchi balli qo'yadi.
 5. **Speaking:** ovoz yozish va AI baholash (alohida katta ish).
 6. Turk tili va Geografiya uchun format va sahifa.
 
 ## Hozirgi cheklov
-Open, Listening, Writing yoki Speaking bo'limli varaqni guruhga tayinlab bo'lmaydi (`unsupportedReason`), 3 va 4-bosqichdan keyin ochiladi.
+Open savolli, Writing yoki Speaking bo'limli varaqni guruhga tayinlab bo'lmaydi (`unsupportedReason`), 4-bosqichdan keyin ochiladi.

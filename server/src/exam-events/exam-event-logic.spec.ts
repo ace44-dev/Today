@@ -17,9 +17,20 @@ const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
 
 describe('unsupportedReason', () => {
   it('general va reading bo‘limlarni qabul qiladi', () => expect(unsupportedReason(paper())).toBeNull());
-  it.each(['listening', 'writing', 'speaking'])('%s bo‘limini rad etadi', (skill) => {
+  it.each(['writing', 'speaking'])('%s bo‘limini rad etadi', (skill) => {
     const p = paper(); p.sections[0].skill = skill;
     expect(unsupportedReason(p)).toMatch(/qo‘llab-quvvatlanmaydi/);
+  });
+  it('listeningni audio bilan qabul qiladi, audiosizni rad etadi', () => {
+    const p = paper(); p.sections[1].skill = 'listening'; p.sections[1].audioUrl = '/uploads/a-1.mp3';
+    expect(unsupportedReason(p)).toBeNull();
+    p.sections[1].audioUrl = null;
+    expect(unsupportedReason(p)).toMatch(/audio yuklanmagan/);
+  });
+  it('qotirilgan varaqda faqat listening audiosi qoladi', () => {
+    const p = paper(); p.sections[0].audioUrl = '/uploads/x.mp3'; p.sections[1].skill = 'listening'; p.sections[1].audioUrl = '/uploads/a-1.mp3';
+    const snap = buildSnapshot(p);
+    expect(snap.sections.map((s) => s.audioUrl)).toEqual([null, '/uploads/a-1.mp3']);
   });
   it('ochiq savolni rad etadi', () => {
     const p = paper(); p.sections[0].questions[0].kind = 'open';
