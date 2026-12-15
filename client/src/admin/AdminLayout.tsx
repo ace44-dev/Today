@@ -2,7 +2,6 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
-  RotateCcw,
   Gauge,
   BookOpen,
   ClipboardList,
@@ -10,26 +9,19 @@ import {
   Users,
   GraduationCap,
   ExternalLink,
-  UserPlus,
   Banknote,
-  Handshake,
   BookOpenCheck,
   CircleCheckBig,
   FileCheck2,
   Tablet,
-  UsersRound,
   ShieldCheck,
   BookMarked,
   Printer,
-  DoorOpen,
   Gift,
   CircleHelp,
   Wallet,
   Settings,
   ClipboardCheck,
-  CalendarCheck,
-  MessageSquare,
-  Gavel,
   Globe,
   LineChart,
   CalendarRange,
@@ -70,39 +62,36 @@ interface NavItem {
   end?: boolean;
 }
 
-const ALL: AppRole[] = ["superadmin", "manager", "examiner", "publisher"];
+const OWNER: AppRole[] = ["superadmin"];
+const EXAMINER: AppRole[] = ["examiner"];
 
+/**
+ * Superadmin markaz egasi: pul, odamlar, KPI, o'quv nazorati, sayt va sozlamalar.
+ * Kundalik ishlar (qabul, guruh, davomat, imtihon, kitob buyurtmalari) o'z panellarida.
+ */
 const navigation: NavItem[] = [
-  { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: ["superadmin"], end: true },
-  { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: ["superadmin"] },
-  { section: "ASOSIY", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: ["superadmin"] },
-  { section: "ASOSIY", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: ["superadmin"] },
-  { section: "ASOSIY", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: ["superadmin"] },
-  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ALL },
-  { section: "QABUL VA O‘QUV", label: "Qabul", path: "/admin/students", icon: UserPlus, roles: ["manager"] },
-  { section: "QABUL VA O‘QUV", label: "Guruh kutayotganlar", path: "/admin/deals", icon: Handshake, roles: ["manager"] },
-  { section: "QABUL VA O‘QUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: ["superadmin", "manager"] },
-  { section: "IMTIHON", label: "Bugungi imtihonlar", path: "/admin/exam", icon: FileCheck2, roles: ["superadmin", "examiner"], end: true },
-  { section: "IMTIHON", label: "Imtihon tayinlash", path: "/admin/exam/events", icon: ClipboardList, roles: ["superadmin", "examiner"] },
-  { section: "IMTIHON", label: "Planshetlar", path: "/admin/exam/tablets", icon: Tablet, roles: ["superadmin", "examiner"] },
-  { section: "IMTIHON", label: "Natijalar", path: "/admin/exam/results", icon: CircleCheckBig, roles: ["superadmin", "examiner"] },
-  { section: "QABUL VA O‘QUV", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: ["manager"] },
-  { section: "QABUL VA O‘QUV", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: ["superadmin", "manager"] },
-  { section: "QABUL VA O‘QUV", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RotateCcw, roles: ["manager"] },
-  { section: "QABUL VA O‘QUV", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: ["manager"] },
-  { section: "QABUL VA O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift, roles: ["superadmin", "manager"] },
-  { section: "KITOBLAR", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: ["superadmin", "manager"] },
-  { section: "KITOBLAR", label: "Buyurtmalar", path: "/admin/book-orders", icon: Printer, roles: ["superadmin", "manager"] },
-  { section: "AKADEMIK", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: ["superadmin"] },
-  { section: "AKADEMIK", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: ["superadmin"] },
-  { section: "AKADEMIK", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: ["superadmin", "manager"] },
-  { section: "AKADEMIK", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: ["superadmin", "manager"] },
-  { section: "AKADEMIK", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: ["superadmin"] },
-  { section: "ARIZALAR", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: ["superadmin"] },
-  { section: "ARIZALAR", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: ["superadmin"] },
-  { section: "MOLIYA VA HISOBOT", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: ["superadmin", "manager"] },
-  { section: "ARIZALAR", label: "Xabarlar", path: "/admin/messages", icon: MessageSquare, roles: ["superadmin", "manager"] },
-  { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: ["superadmin"] },
+  { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: OWNER, end: true },
+  { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: OWNER },
+  { section: "ASOSIY", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: OWNER },
+  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher"] },
+  { section: "ODAMLAR", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: OWNER },
+  { section: "ODAMLAR", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
+  { section: "ODAMLAR", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: OWNER },
+  { section: "ODAMLAR", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: OWNER },
+  { section: "O‘QUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: OWNER },
+  { section: "O‘QUV", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: OWNER },
+  { section: "O‘QUV", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: OWNER },
+  { section: "O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift, roles: OWNER },
+  { section: "O‘QUV", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: OWNER },
+  { section: "IMTIHON", label: "Bugungi imtihonlar", path: "/admin/exam", icon: FileCheck2, roles: EXAMINER, end: true },
+  { section: "IMTIHON", label: "Imtihon tayinlash", path: "/admin/exam/events", icon: ClipboardList, roles: EXAMINER },
+  { section: "IMTIHON", label: "Planshetlar", path: "/admin/exam/tablets", icon: Tablet, roles: EXAMINER },
+  { section: "IMTIHON", label: "Natijalar", path: "/admin/exam/results", icon: CircleCheckBig, roles: EXAMINER },
+  { section: "SAYT", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: OWNER },
+  { section: "SAYT", label: "Dars jadvali", path: "/admin/schedule", icon: CalendarDays, roles: OWNER },
+  { section: "SAYT", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: OWNER },
+  { section: "SAYT", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: OWNER },
+  { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: OWNER },
 ];
 
 const COLLAPSE_KEY = "mg-collapsed";
@@ -145,8 +134,8 @@ export default function AdminLayout() {
         </a>
 
         <nav className="mg-nav" aria-label="Asosiy menyu">
-          {sections.map((section, index) => (
-            <NavGroup key={section} id={`admin-${section}`} title={section} defaultOpen={index === 0} hasActive={items.some((item) => item.section === section && isHere(item.path, item.end))}>
+          {sections.map((section) => (
+            <NavGroup key={section} id={`admin-${section}`} title={section} defaultOpen hasActive={items.some((item) => item.section === section && isHere(item.path, item.end))}>
               {items.filter((item) => item.section === section).map(({ label, path, icon: Icon, end }) => (
                 <NavLink key={path} to={panelPath(path)} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? " is-active" : ""}`}>
                   <Icon size={20} />
@@ -160,12 +149,6 @@ export default function AdminLayout() {
         <div className="mg-side-foot">
           <UserBlock name={user?.fullName ?? ROLE_LABELS[role]} roleLabel={ROLE_LABELS[role]} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           <div className="mg-side-row">
-          {(role === 'superadmin' || role === 'manager') && (
-            <a className="mg-side-btn" href={moduleUrl('yurist', '/')} title="Yuridik bo‘lim">
-              <Gavel size={18} />
-              <span>Yuridik bo‘lim</span>
-            </a>
-          )}
           {role === 'superadmin' && (
             <a className="mg-side-btn" href={moduleUrl('author', '/')} title="Savol tuzuvchi paneli">
               <CircleHelp size={18} />
@@ -178,10 +161,12 @@ export default function AdminLayout() {
               <span>Nashriyot portali</span>
             </a>
           )}
-          <a className="mg-side-btn" href={publicSiteUrl} title="Asosiy saytga qaytish">
+          {role !== 'superadmin' && (
+            <a className="mg-side-btn" href={publicSiteUrl} title="Asosiy saytga qaytish">
             <ExternalLink size={18} />
             <span>Asosiy saytga qaytish</span>
           </a>
+          )}
           </div>
         </div>
       </aside>
