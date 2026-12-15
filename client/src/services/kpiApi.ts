@@ -58,6 +58,11 @@ export interface MyKpi {
 
 export const getMyKpi = () => adminApi<MyKpi>("/kpi/me");
 
+export interface KpiLevel {
+  label: string;
+  amount: number;
+}
+
 export interface KpiRule {
   key: string;
   role: string;
@@ -66,15 +71,27 @@ export interface KpiRule {
   amount: number;
   active: boolean;
   sort: number;
+  /** auto — tizim o'zi yozadi; manual — superadmin qo'lda beradi. */
+  kind: "auto" | "manual";
+  /** Natija qoidalari uchun daraja jadvali; bo'sh bo'lsa bitta umumiy summa. */
+  levels: KpiLevel[];
 }
 
 export const getKpiRules = () => adminApi<KpiRule[]>("/kpi/rules");
 
-export const updateKpiRule = (key: string, body: { amount: number; active: boolean }) =>
+export const updateKpiRule = (key: string, body: { amount: number; active: boolean; levels?: KpiLevel[]; label?: string }) =>
   adminApi<{ ok: true }>(`/kpi/rules/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify(body) });
 
+export const createKpiRule = (body: { role: string; label: string; hint?: string; amount: number }) =>
+  adminApi<{ ok: true; key: string }>("/kpi/rules", { method: "POST", body: JSON.stringify(body) });
+
+export const awardKpi = (body: { userId: number; ruleKey: string; note?: string }) =>
+  adminApi<{ ok: true }>("/kpi/awards", { method: "POST", body: JSON.stringify(body) });
+
+export const removeKpiAward = (entryId: number) => adminApi<{ ok: true }>(`/kpi/awards/${entryId}`, { method: "DELETE" });
+
 /** Xodim o'z rolidagi faol qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
-export const getMyKpiRules = () => adminApi<{ key: string; label: string; hint: string; amount: number }[]>("/kpi/rules/mine");
+export const getMyKpiRules = () => adminApi<{ key: string; label: string; hint: string; amount: number; levels: KpiLevel[] }[]>("/kpi/rules/mine");
 
 export interface KpiHistoryItem {
   userId: number;
@@ -83,6 +100,9 @@ export interface KpiHistoryItem {
   source: string;
   detail: string;
   amount: number;
+  /** Qo'lda berilgan KPI'ning yozuv raqami (bekor qilish uchun); boshqalarda null. */
+  entryId: number | null;
+  manual: boolean;
 }
 
 export const getKpiHistory = (period: string, userId?: number) =>

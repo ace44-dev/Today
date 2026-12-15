@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { ruleAmount, resultKpiThousands } from '../kpi/kpi-rules.js';
+import { levelAmount, resultKpiThousands, type KpiLevel } from '../kpi/kpi-rules.js';
 import { type CreateTeacherResultDto, type FlagResultDto } from './teacher-results.dto.js';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -53,7 +53,19 @@ export class TeacherResultsService {
     );
     if (duplicate) throw new ConflictException('Bu natija avval kiritilgan (sertifikat raqami yoki o‘quvchi/tur/sana mos keldi).');
     const [user] = await this.dataSource.query(`SELECT full_name FROM users WHERE id = $1`, [actor.sub]);
-    const kpi = resultKpiThousands(await ruleAmount(this.dataSource, `result_${dto.typeId}`));
+    const [rule] = await this.dataSource.query(`SELECT amount, active, levels FROM kpi_rules WHERE key = $1`, [`result_${dto.typeId}`]);
+    let kpiAmount = 0;
+    if (rule?.active) {
+      const levels = (rule.levels ?? []) as KpiLevel[];
+      if (levels.length > 0) {
+        const byLevel = levelAmount(levels, dto.score);
+        if (byLevel === null) throw new BadRequestException('Darajani ro‘yxatdan tanlang.');
+        kpiAmount = byLevel;
+      } else {
+        kpiAmount = rule.amount;
+      }
+    }
+    const kpi = resultKpiThousands(kpiAmount);
     const [row] = await this.dataSource.query(
       `INSERT INTO teacher_results (teacher_id, teacher_name, student_name, group_name, type_id, score, organization,
                                     certificate_no, exam_date, note, file_url, file_name, kpi)

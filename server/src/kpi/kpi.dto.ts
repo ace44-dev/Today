@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 /** KPI beriladigan rollar: tipografiya (publisher), planshet, talaba va superadmin hisobga olinmaydi. */
 export const KPI_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher'] as const;
@@ -31,7 +31,29 @@ export class SetSalaryDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(MAX_SUM) baseSalary: number;
 }
 
+export class KpiLevelDto {
+  @IsString() @MinLength(1) @MaxLength(20) label: string;
+  @Type(() => Number) @IsInt() @Min(0) @Max(MAX_SUM) amount: number;
+}
+
 export class UpdateKpiRuleDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(MAX_SUM) amount: number;
   @IsBoolean() active: boolean;
+  /** Faqat natija qoidalari uchun: daraja jadvali (bo'sh bo'lsa bitta umumiy summa). */
+  @IsOptional() @IsArray() @ArrayMaxSize(15) @ValidateNested({ each: true }) @Type(() => KpiLevelDto) levels?: KpiLevelDto[];
+  /** Faqat qo'lda yaratilgan qoidalar nomini o'zgartirish mumkin. */
+  @IsOptional() @IsString() @MinLength(3) @MaxLength(120) label?: string;
+}
+
+export class CreateKpiRuleDto {
+  @IsIn(KPI_ROLES) role: string;
+  @IsString() @MinLength(3) @MaxLength(120) label: string;
+  @IsOptional() @IsString() @MaxLength(300) hint?: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(MAX_SUM) amount: number;
+}
+
+export class AwardKpiDto {
+  @Type(() => Number) @IsInt() @Min(1) userId: number;
+  @IsString() @MinLength(1) @MaxLength(40) ruleKey: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
 }

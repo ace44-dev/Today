@@ -28,3 +28,11 @@ export async function awardKpi(db: Db, award: KpiAward): Promise<void> {
     [award.userId, award.ruleKey, award.refType, award.refId, award.label.slice(0, 300)],
   );
 }
+
+export type KpiLevel = { label: string; amount: number };
+
+/** Natija darajasiga mos summa (katta-kichik harf farqisiz); daraja ro'yxatda bo'lmasa null. */
+export function levelAmount(levels: KpiLevel[], score: string): number | null {
+  const wanted = score.trim().toLowerCase();
+  return levels.find((level) => level.label.trim().toLowerCase() === wanted)?.amount ?? null;
+}

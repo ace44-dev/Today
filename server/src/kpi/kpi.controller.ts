@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { KPI_ROLES, SetKpiRatingDto, SetSalaryDto, UpdateKpiRuleDto, UpdateKpiSettingsDto } from './kpi.dto.js';
+import { AwardKpiDto, CreateKpiRuleDto, KPI_ROLES, SetKpiRatingDto, SetSalaryDto, UpdateKpiRuleDto, UpdateKpiSettingsDto } from './kpi.dto.js';
 import { KpiService } from './kpi.service.js';
 
 @ApiTags('KPI')
@@ -28,6 +28,21 @@ export class KpiController {
   @Get('rules')
   rules() {
     return this.kpi.rules();
+  }
+
+  @Post('rules')
+  createRule(@Body() dto: CreateKpiRuleDto) {
+    return this.kpi.createRule(dto);
+  }
+
+  @Post('awards')
+  award(@Body() dto: AwardKpiDto) {
+    return this.kpi.award(dto);
+  }
+
+  @Delete('awards/:id')
+  removeAward(@Param('id', ParseIntPipe) id: number) {
+    return this.kpi.removeAward(id);
   }
 
   @Put('rules/:key')

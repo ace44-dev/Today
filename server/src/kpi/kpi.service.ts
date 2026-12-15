@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { KPI_ROLES, PERIOD_PATTERN, type SetKpiRatingDto, type SetSalaryDto, type UpdateKpiRuleDto, type UpdateKpiSettingsDto } from './kpi.dto.js';
+import { awardKpi } from './kpi-rules.js';
+import { KPI_ROLES, PERIOD_PATTERN, type AwardKpiDto, type CreateKpiRuleDto, type SetKpiRatingDto, type SetSalaryDto, type UpdateKpiRuleDto, type UpdateKpiSettingsDto } from './kpi.dto.js';
 
 const SETTING_SELECT = `good_amount AS "goodAmount", average_amount AS "averageAmount", bad_amount AS "badAmount", duties`;
 
@@ -168,24 +169,65 @@ export class KpiService {
 
   async rules() {
     return this.dataSource.query(
-      `SELECT key, role, label, hint, amount, active, sort, updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
+      `SELECT key, role, label, hint, amount, active, sort, kind, levels, updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
     );
   }
 
   /** Xodim o'z rolidagi qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
   async rulesForRole(role: string) {
     return this.dataSource.query(
-      `SELECT key, label, hint, amount FROM kpi_rules WHERE role = $1 AND active AND amount > 0 ORDER BY sort, key`,
+      `SELECT key, label, hint, amount, levels FROM kpi_rules
+       WHERE role = $1 AND active AND (amount > 0 OR jsonb_array_length(levels) > 0) ORDER BY sort, key`,
       [role],
     );
   }
 
-  async updateRule(key: string, dto: UpdateKpiRuleDto) {
-    const rows = await this.dataSource.query(
-      `UPDATE kpi_rules SET amount = $2, active = $3, updated_at = now() WHERE key = $1 RETURNING key`,
-      [key, dto.amount, dto.active],
+  /** Qo'lda beriladigan yangi qoida: rolga, ish nomi va summa bilan (kodda tayyor bo'lmagan ishlar uchun). */
+  async createRule(dto: CreateKpiRuleDto) {
+    const [row] = await this.dataSource.query(
+      `INSERT INTO kpi_rules (key, role, label, hint, amount, kind, sort)
+       VALUES ('custom_' || nextval('kpi_seq'), $1, $2, $3, $4, 'manual', 100 + currval('kpi_seq')::int)
+       RETURNING key`,
+      [dto.role, dto.label.trim(), (dto.hint ?? '').trim(), dto.amount],
     );
-    if (!rows.length) throw new NotFoundException('Bunday KPI qoidasi yo‘q.');
+    return { ok: true, key: row.key as string };
+  }
+
+  async updateRule(key: string, dto: UpdateKpiRuleDto) {
+    const [rule] = await this.dataSource.query(`SELECT kind FROM kpi_rules WHERE key = $1`, [key]);
+    if (!rule) throw new NotFoundException('Bunday KPI qoidasi yo‘q.');
+    if (dto.levels !== undefined) {
+      if (!key.startsWith('result_')) throw new BadRequestException('Daraja jadvali faqat natija qoidalari uchun.');
+      const labels = dto.levels.map((level) => level.label.trim().toLowerCase());
+      if (new Set(labels).size !== labels.length) throw new BadRequestException('Darajalar nomi takrorlanmasin.');
+    }
+    await this.dataSource.query(
+      `UPDATE kpi_rules SET amount = $2, active = $3,
+         levels = COALESCE($4::jsonb, levels),
+         label = CASE WHEN kind = 'manual' AND $5::text IS NOT NULL THEN $5 ELSE label END,
+         updated_at = now()
+       WHERE key = $1`,
+      [key, dto.amount, dto.active, dto.levels ? JSON.stringify(dto.levels.map((level) => ({ label: level.label.trim(), amount: level.amount }))) : null, dto.label?.trim() ?? null],
+    );
+    return { ok: true };
+  }
+
+  /** Qo'lda KPI berish: faqat qoidadagi rolga tegishli faol xodimga. */
+  async award(dto: AwardKpiDto) {
+    const [rule] = await this.dataSource.query(`SELECT role, label, kind, active, amount FROM kpi_rules WHERE key = $1`, [dto.ruleKey]);
+    if (!rule || rule.kind !== 'manual') throw new BadRequestException('Bu qoida qo‘lda berilmaydi.');
+    if (!rule.active || rule.amount <= 0) throw new BadRequestException('Qoida o‘chirilgan yoki summasi 0.');
+    const [user] = await this.dataSource.query(`SELECT role FROM users WHERE id = $1 AND is_active = true`, [dto.userId]);
+    if (!user || user.role !== rule.role) throw new BadRequestException('Bu qoida shu xodim roliga tegishli emas.');
+    const [{ id }] = await this.dataSource.query(`SELECT nextval('kpi_seq')::int AS id`);
+    await awardKpi(this.dataSource, { userId: dto.userId, ruleKey: dto.ruleKey, refType: 'manual', refId: id, label: (dto.note ?? '').trim() });
+    return { ok: true };
+  }
+
+  /** Xato berilgan qo'lda KPI'ni bekor qilish (avtomatik yozuvlar o'chirilmaydi). */
+  async removeAward(entryId: number) {
+    const rows = await this.dataSource.query(`DELETE FROM kpi_entries WHERE id = $1 AND ref_type = 'manual' RETURNING id`, [entryId]);
+    if (!rows.length) throw new NotFoundException('Qo‘lda berilgan bunday KPI topilmadi.');
     return { ok: true };
   }
 
@@ -197,23 +239,24 @@ export class KpiService {
     this.checkPeriod(period);
     return this.dataSource.query(
       `SELECT * FROM (
-         SELECT e.user_id AS "userId", u.full_name AS "userName", e.created_at AS "at", COALESCE(r.label, e.rule_key) AS "source", e.label AS "detail", e.amount
+         SELECT e.user_id AS "userId", u.full_name AS "userName", e.created_at AS "at", COALESCE(r.label, e.rule_key) AS "source", e.label AS "detail", e.amount,
+                  e.id AS "entryId", (e.ref_type = 'manual') AS "manual"
            FROM kpi_entries e JOIN users u ON u.id = e.user_id LEFT JOIN kpi_rules r ON r.key = e.rule_key
            WHERE e.period = $1
          UNION ALL
-         SELECT t.teacher_id, u.full_name, t.created_at, 'Natija', t.student_name, t.kpi * 1000
+         SELECT t.teacher_id, u.full_name, t.created_at, 'Natija', t.student_name, t.kpi * 1000, NULL::int, false
            FROM teacher_results t JOIN users u ON u.id = t.teacher_id
            WHERE to_char(t.created_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1 AND t.kpi > 0
          UNION ALL
-         SELECT t.teacher_id, u.full_name, t.flag_at, 'Natija bekor qilindi', t.student_name, -t.kpi * 1000
+         SELECT t.teacher_id, u.full_name, t.flag_at, 'Natija bekor qilindi', t.student_name, -t.kpi * 1000, NULL::int, false
            FROM teacher_results t JOIN users u ON u.id = t.teacher_id
            WHERE t.flag_at IS NOT NULL AND to_char(t.flag_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1 AND t.kpi > 0
          UNION ALL
-         SELECT l.attendance_by, u.full_name, l.attendance_at, 'Davomat', l.topic, l.attendance_kpi
+         SELECT l.attendance_by, u.full_name, l.attendance_at, 'Davomat', l.topic, l.attendance_kpi, NULL::int, false
            FROM lesson_plans l JOIN users u ON u.id = l.attendance_by
            WHERE l.attendance_at IS NOT NULL AND l.attendance_kpi > 0 AND to_char(l.attendance_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1
          UNION ALL
-         SELECT a.teacher_id, u.full_name, e.completed_at, 'Tadbir', e.title || ' · ' || r.name, r.kpi * 1000
+         SELECT a.teacher_id, u.full_name, e.completed_at, 'Tadbir', e.title || ' · ' || r.name, r.kpi * 1000, NULL::int, false
            FROM event_assignments a JOIN events e ON e.id = a.event_id JOIN event_roles r ON r.id = a.role_id JOIN users u ON u.id = a.teacher_id
            WHERE e.status = 'completed' AND a.attended AND e.completed_at IS NOT NULL AND to_char(e.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1
        ) h

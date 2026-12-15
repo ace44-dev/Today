@@ -11,7 +11,7 @@ const sum = (value: number) => `${new Intl.NumberFormat('uz-UZ').format(value)} 
 /** Xodimning oylik maoshi, administrator qo'shgan KPI summasi va jami olinadigan summa. Barcha KPI rollari uchun umumiy. */
 export default function MyKpiCard() {
   const [data, setData] = useState<MyKpi | null>(null);
-  const [rules, setRules] = useState<{ key: string; label: string; amount: number }[]>([]);
+  const [rules, setRules] = useState<{ key: string; label: string; amount: number; levels: { label: string; amount: number }[] }[]>([]);
 
   useEffect(() => {
     getMyKpi().then(setData).catch(() => setData(null));
@@ -28,7 +28,7 @@ export default function MyKpiCard() {
         <div className="mt-3">
           <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Qaysi ish uchun qancha KPI</div>
           <ul className="mt-1.5 flex flex-wrap gap-2">
-            {rules.map((rule) => <li key={rule.key} className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm">{rule.label}: <b className="text-green-700">{sum(rule.amount)}</b></li>)}
+            {rules.map((rule) => <li key={rule.key} className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm">{rule.label}: <b className="text-green-700">{rule.levels.length > 0 ? `${sum(Math.min(...rule.levels.map((level) => level.amount)))} – ${sum(Math.max(...rule.levels.map((level) => level.amount)))} (daraja bo‘yicha)` : sum(rule.amount)}</b></li>)}
           </ul>
         </div>
       )}

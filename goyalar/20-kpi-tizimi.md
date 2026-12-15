@@ -13,6 +13,12 @@ KPI bitta joyda boshqariladi. Superadmin "qaysi ishga qancha KPI" ekanini qoidal
 - **Qo'lda baho (yaxshi, o'rtacha, yomon)** qo'shimcha bonus sifatida qoladi.
 - **To'liq anketa:** anketa saqlanganda 0 ta yetishmasa (`level = complete`) KPI menejerga yoziladi.
 
+## 2-bosqich (2026-12-15, foydalanuvchi talabi)
+- Yuqoridagi raqamli kartalar olib tashlandi ("biznes egasiga kerak emas"); "Qoidalar" birinchi bo'lim, rol bo'yicha bloklar ("O'qituvchilar uchun").
+- **Yangi qoida qo'shish:** rol, ish nomi, summa. Bunday qoida `kind = manual`: superadmin "Xodimlar" bo'limida xodimni ochib "KPI qo'shish" bilan beradi (faqat qoidadagi rolga tegishli xodimga). Xato bo'lsa "Tarix"da bekor qilinadi (faqat qo'lda berilganlar).
+- **Daraja jadvali:** natija qoidalari (`result_*`) uchun `kpi_rules.levels` (`[{label, amount}]`). Bo'lsa, o'qituvchi natija yuklaganda ro'yxatdan daraja tanlaydi (`score` = daraja nomi), KPI daraja summasidan. Boshlang'ich takliflar: CEFR (A2 5000 ... C2 25000), IELTS (5.5 8000 ... 8.0 30000); superadmin o'zgartiradi. Daraja jadvali bo'sh bo'lsa avvalgidek bitta umumiy summa.
+- Migratsiya `1802600000000`. Endpointlar: `POST /kpi/rules`, `POST /kpi/awards`, `DELETE /kpi/awards/:id`.
+
 ## Sahifa (superadmin `/admin/kpi`)
 Uch bo'lim: **Qoidalar**, **Xodimlar** (oylik, KPI manbalar bo'yicha, qo'lda baho), **Tarix** (kim, qachon, nima uchun, qancha).
 

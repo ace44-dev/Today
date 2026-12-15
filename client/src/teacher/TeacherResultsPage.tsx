@@ -41,15 +41,22 @@ export default function TeacherResultsPage() {
   const myWarnings = useMemo(() => warnings.filter((warning) => warning.teacherId === teacherId), [warnings, teacherId]);
   const unread = myWarnings.filter((warning) => !warning.read);
   const totalKpi = myResults.reduce((sum, result) => sum + (result.flag ? 0 : result.kpi), 0);
-  // Natija turi bo'yicha KPI summasini superadmin belgilaydi (KPI qoidalari); ming so'mda ko'rsatiladi.
-  const [rateByType, setRateByType] = useState<Record<string, number> | null>(null);
+  // Natija turi (va daraja) bo'yicha KPI summasini superadmin belgilaydi (KPI qoidalari); ming so'mda ko'rsatiladi.
+  const [rules, setRules] = useState<{ key: string; amount: number; levels: { label: string; amount: number }[] }[] | null>(null);
   useEffect(() => {
     let alive = true;
-    getMyKpiRules().then((rules) => { if (alive) setRateByType(Object.fromEntries(rules.filter((rule) => rule.key.startsWith('result_')).map((rule) => [rule.key.slice(7), Math.round(rule.amount / 1000)]))); }).catch(() => undefined);
+    getMyKpiRules().then((items) => { if (alive) setRules(items.filter((rule) => rule.key.startsWith('result_'))); }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
-  const rateOf = (id: ResultTypeId) => rateByType?.[id] ?? 0;
-  const kpiPreview = rateOf(form.typeId);
+  const levelsOf = (id: ResultTypeId) => rules?.find((rule) => rule.key === `result_${id}`)?.levels ?? [];
+  const rateOf = (id: ResultTypeId, score = '') => {
+    const rule = rules?.find((item) => item.key === `result_${id}`);
+    if (!rule) return 0;
+    if (rule.levels.length > 0) return Math.round((rule.levels.find((level) => level.label.toLowerCase() === score.trim().toLowerCase())?.amount ?? 0) / 1000);
+    return Math.round(rule.amount / 1000);
+  };
+  const formLevels = levelsOf(form.typeId);
+  const kpiPreview = rateOf(form.typeId, form.score);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) { setForm((current) => ({ ...current, [key]: value })); }
 
@@ -126,12 +133,19 @@ export default function TeacherResultsPage() {
             <datalist id="tp-result-students">{students.map((name) => <option key={name} value={name} />)}</datalist>
           </label>
           <label className="tp-field">Natija turi
-            <select value={form.typeId} onChange={(event) => update('typeId', event.target.value as ResultTypeId)}>
-              {RESULT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label}{rateByType ? ` (+${rateOf(type.id)} KPI)` : ''}</option>)}
+            <select value={form.typeId} onChange={(event) => setForm((current) => ({ ...current, typeId: event.target.value as ResultTypeId, score: '' }))}>
+              {RESULT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label}{rules && levelsOf(type.id).length === 0 ? ` (+${rateOf(type.id)} KPI)` : ''}</option>)}
             </select>
           </label>
-          <label className="tp-field">Ball yoki daraja
-            <input value={form.score} onChange={(event) => update('score', event.target.value)} placeholder="masalan: B2 yoki 6.5" required />
+          <label className="tp-field">{formLevels.length > 0 ? 'Daraja' : 'Ball yoki daraja'}
+            {formLevels.length > 0 ? (
+              <select value={form.score} onChange={(event) => update('score', event.target.value)} required>
+                <option value="">Darajani tanlang</option>
+                {formLevels.map((level) => <option key={level.label} value={level.label}>{level.label} (+{Math.round(level.amount / 1000)} KPI)</option>)}
+              </select>
+            ) : (
+              <input value={form.score} onChange={(event) => update('score', event.target.value)} placeholder="masalan: B2 yoki 6.5" required />
+            )}
           </label>
           <label className="tp-field">Bergan tashkilot
             <input value={form.organization} onChange={(event) => update('organization', event.target.value)} placeholder="masalan: British Council" />
