@@ -46,11 +46,11 @@ function Kpi({ icon, label, value, note, to, tone = "navy" }: { icon: ReactNode;
 }
 
 function RevenueChart({ series }: { series: CeoOverview["series"] }) {
-  const max = Math.max(1, ...series.flatMap((row) => [row.income, row.expenses]));
+  const max = Math.max(1, ...series.flatMap((row) => [row.income, row.expenses + row.payroll + row.kpi]));
   return (
     <div className="cd-chart" role="img" aria-label="Oxirgi 6 oy tushum va xarajat">
       {series.map((row, index) => {
-        const spend = row.expenses;
+        const spend = row.expenses + row.payroll + row.kpi;
         const last = index === series.length - 1;
         return (
           <div key={row.month} className={`cd-chart-col${last ? " is-current" : ""}`} title={`${monthName(row.month)}: tushum ${money(row.income)}, xarajat ${money(spend)}`}>
@@ -128,7 +128,7 @@ export default function AdminDashboard() {
       <div className="cd-grid">
         <section className="cd-card cd-span-2">
           <div className="cd-card-head">
-            <div><h3>Tushum va xarajat</h3><p>Oxirgi 6 oy · tushum = kurs + kitob to‘lovlari</p></div>
+            <div><h3>Tushum va xarajat</h3><p>Oxirgi 6 oy · xarajat = xarajatlar + xodim oyligi + KPI</p></div>
             <div className="cd-legend"><span><i className="is-income" />Tushum</span><span><i className="is-spend" />Xarajat</span></div>
           </div>
           {ceo ? <RevenueChart series={ceo.series} /> : <div className="cd-skeleton" />}
@@ -147,7 +147,8 @@ export default function AdminDashboard() {
           )}
           {current && (
             <dl className="cd-facts">
-              <div><dt>Shu oy xarajat</dt><dd>{money(current.expenses)}</dd></div>
+              <div><dt>Shu oy xarajat (oyliksiz)</dt><dd>{money(current.expenses)}</dd></div>
+              <div><dt>Shu oy xodimlarga</dt><dd>{money(current.payroll + current.kpi)}</dd><small>oylik {money(current.payroll)} + KPI {money(current.kpi)}</small></div>
               <div><dt>Shu oy qoldiq</dt><dd className={current.balance < 0 ? "is-bad" : "is-good"}>{money(current.balance)}</dd></div>
               <div><dt>6 oy tushum</dt><dd>{money(ceo!.series.reduce((sum, row) => sum + row.income, 0))}</dd></div>
             </dl>

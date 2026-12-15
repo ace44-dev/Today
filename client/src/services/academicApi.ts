@@ -225,8 +225,8 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
 // ---- Rahbar (CEO) bosh sahifasi ----
 
 export interface CeoOverview {
-  /** income = kurs + kitob to'lovlari; balance = income − expenses. */
-  series: { month: string; course: number; book: number; income: number; expenses: number; balance: number; students: number }[];
+  /** income = kurs + kitob to'lovlari; balance = income − xarajat − xodim oyligi − KPI. */
+  series: { month: string; course: number; book: number; income: number; expenses: number; payroll: number; kpi: number; balance: number; students: number }[];
   students: { active: number; funnel: { status: string; count: number }[] };
   groups: { groups: number; seats: number; filled: number };
   attendance: { rate: number | null; prevRate: number | null; avgGrade: number | null; prevAvgGrade: number | null };
@@ -243,10 +243,10 @@ export type AnalyticsPart = { label: string; count: number; amount?: number };
 export interface Analytics {
   range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
   money: {
-    course: number; book: number; expenses: number;
-    prev: { course: number; book: number; expenses: number };
+    course: number; book: number; expenses: number; payroll: number; kpi: number;
+    prev: { course: number; book: number; expenses: number; payroll: number; kpi: number };
     payments: number; prevPayments: number;
-    series: { date: string; course: number; book: number; expenses: number }[];
+    series: { date: string; course: number; book: number; expenses: number; payroll: number; kpi: number }[];
     byMethod: { method: string; count: number; amount: number }[];
     bySubject: Required<AnalyticsPart>[];
     byBranch: Required<AnalyticsPart>[];
@@ -272,7 +272,7 @@ export interface Analytics {
       avgPayment: number; maxPayment: number;
       sizes: { label: string; lo: number; count: number; amount: number }[];
       byWeekday: { dow: number; course: number; book: number; count: number }[];
-      history: { month: string; course: number; book: number; expenses: number }[];
+      history: { month: string; course: number; book: number; expenses: number; payroll: number; kpi: number }[];
       topGroups: { label: string; count: number; amount: number }[];
       collection: { expected: number; collected: number };
       debtBuckets: { label: string; lo: number; count: number; amount: number }[];

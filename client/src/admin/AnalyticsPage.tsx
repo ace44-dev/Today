@@ -107,7 +107,11 @@ export default function AnalyticsPage() {
     const m = data.money;
     const income = m.course + m.book;
     const prevIncome = m.prev.course + m.prev.book;
-    return { income, prevIncome, profit: income - m.expenses, prevProfit: prevIncome - m.prev.expenses };
+    // Xodimlarga: shu davrdagi oylik ulushi + yozilgan KPI. Sof natija ularni ham ayiradi.
+    const staff = m.payroll + m.kpi;
+    const prevStaff = m.prev.payroll + m.prev.kpi;
+    const spend = m.expenses + staff;
+    return { income, prevIncome, staff, prevStaff, spend, profit: income - spend, prevProfit: prevIncome - (m.prev.expenses + prevStaff) };
   }, [data]);
 
   function exportCsv() {
@@ -119,14 +123,14 @@ export default function AnalyticsPage() {
       downloadCsv(name, ["Bo‘lim", "Nomi", "Qiymat", "Ulush %"], [
         ["Tushum tarkibi", "Kurs to‘lovlari", m.course, share(m.course, view.income)],
         ["Tushum tarkibi", "Kitob to‘lovlari", m.book, share(m.book, view.income)],
-        ["Jami", "Xarajat", m.expenses, ""], ["Jami", "Sof natija", view.profit, ""], ["Jami", "Qarzdorlik", data.debt.total, ""],
+        ["Jami", "Xarajat", m.expenses, ""], ["Jami", "Xodim oyligi", m.payroll, ""], ["Jami", "KPI", m.kpi, ""], ["Jami", "Sof natija", view.profit, ""], ["Jami", "Qarzdorlik", data.debt.total, ""],
         ...sharesOf("Kurs: fanlar", m.bySubject.map((r) => ({ label: r.label, v: r.amount }))),
         ...sharesOf("Kurs: to‘lov usuli", m.byMethod.map((r) => ({ label: METHOD[r.method] ?? r.method, v: r.amount }))),
         ...sharesOf("Kurs: guruhlar", x.money.topGroups.map((r) => ({ label: r.label, v: r.amount }))),
         ...sharesOf("Kitob: filiallar", m.byBranch.map((r) => ({ label: r.label, v: r.amount }))),
         ...sharesOf("Xarajat: kategoriya", m.byCategory.map((r) => ({ label: r.label, v: r.amount }))),
-        ...x.money.history.map((r) => ["12 oy: " + r.month, "Kurs / Kitob / Xarajat", `${r.course} / ${r.book} / ${r.expenses}`, ""]),
-        ...m.series.map((r) => ["Dinamika " + r.date, "Kurs / Kitob / Xarajat", `${r.course} / ${r.book} / ${r.expenses}`, ""]),
+        ...x.money.history.map((r) => ["12 oy: " + r.month, "Kurs / Kitob / Xarajat / Xodimlar", `${r.course} / ${r.book} / ${r.expenses} / ${r.payroll + r.kpi}`, ""]),
+        ...m.series.map((r) => ["Dinamika " + r.date, "Kurs / Kitob / Xarajat / Xodimlar", `${r.course} / ${r.book} / ${r.expenses} / ${r.payroll + r.kpi}`, ""]),
       ]);
     } else if (tab === "students") {
       downloadCsv(name, ["Bo‘lim", "Nomi", "Soni", "Ulush %"], [
@@ -202,12 +206,13 @@ export default function AnalyticsPage() {
   );
 }
 
-type View = { income: number; prevIncome: number; profit: number; prevProfit: number };
+type View = { income: number; prevIncome: number; staff: number; prevStaff: number; spend: number; profit: number; prevProfit: number };
 const moneySeries = (data: Analytics) => ({
   labels: data.money.series.map((r) => bucketLabel(r.date, data.range.grain)),
   course: data.money.series.map((r) => r.course),
   book: data.money.series.map((r) => r.book),
   expenses: data.money.series.map((r) => r.expenses),
+  staff: data.money.series.map((r) => r.payroll + r.kpi),
 });
 const profitText = (v: number) => `${v < 0 ? "−" : ""}${som(Math.abs(v))}`;
 
@@ -225,15 +230,15 @@ function OverviewTab({ data, view }: { data: Analytics; view: View }) {
     <>
       <div className="an-kpis">
         <Kpi icon={<Banknote size={18} />} label="Jami tushum" value={view.income} format={som} hint={`${m.payments} ta kurs to‘lovi`} delta={<Delta now={view.income} prev={view.prevIncome} />} tone="green" />
-        <Kpi icon={<TrendingUp size={18} />} label="Sof natija" value={view.profit} format={profitText} hint="Tushum − xarajat" delta={<Delta now={view.profit} prev={view.prevProfit} />} tone={view.profit < 0 ? "red" : "green"} />
+        <Kpi icon={<TrendingUp size={18} />} label="Sof natija" value={view.profit} format={profitText} hint="Tushum − xarajat − xodimlarga" delta={<Delta now={view.profit} prev={view.prevProfit} />} tone={view.profit < 0 ? "red" : "green"} />
         <Kpi icon={<GraduationCap size={18} />} label="Yangi o‘quvchilar" value={data.students.now} delta={<Delta now={data.students.now} prev={data.students.prev} />} />
         <Kpi icon={<Percent size={18} />} label="Davomat" text={pctText(a.rate)} hint={`${a.total} ta yozuv`} delta={<Delta unit="pp" now={a.rate} prev={a.prevRate} />} />
         <Kpi icon={<AlertTriangle size={18} />} label="Qarzdorlik" value={data.debt.total} format={som} hint={`${data.debt.debtors} ta o‘quvchi`} tone={data.debt.total > 0 ? "red" : "navy"} />
         <Kpi icon={<Package size={18} />} label="Kitob tushumi" value={m.book} format={som} delta={<Delta now={m.book} prev={m.prev.book} />} />
       </div>
       <div className="an-grid is-2-1">
-        <Card title="Tushum dinamikasi" note={grainNote(data.range.grain)} right={<Legend items={[["Kurs", C.navy], ["Kitob", C.green], ["Xarajat", C.gray]]} />}>
-          <AreaChart labels={ms.labels} series={[{ name: "Kurs", color: C.navy, values: ms.course, area: true }, { name: "Kitob", color: C.green, values: ms.book, area: true }, { name: "Xarajat", color: C.gray, values: ms.expenses }]} />
+        <Card title="Tushum dinamikasi" note={grainNote(data.range.grain)} right={<Legend items={[["Kurs", C.navy], ["Kitob", C.green], ["Xarajat", C.gray], ["Xodimlar", C.amber]]} />}>
+          <AreaChart labels={ms.labels} series={[{ name: "Kurs", color: C.navy, values: ms.course, area: true }, { name: "Kitob", color: C.green, values: ms.book, area: true }, { name: "Xarajat", color: C.gray, values: ms.expenses }, { name: "Xodimlar", color: C.amber, values: ms.staff }]} />
         </Card>
         <Card title="Tushum tarkibi" note="Kurs va kitob ulushi"><ShareDonut data={data} view={view} size={160} /></Card>
       </div>
@@ -264,16 +269,17 @@ function FinanceTab({ data, view }: { data: Analytics; view: View }) {
         <Kpi icon={<GraduationCap size={18} />} label="Kurs to‘lovlari" value={m.course} format={som} hint={`${pctText(share(m.course, view.income))} · ${m.payments} ta`} delta={<Delta now={m.course} prev={m.prev.course} />} />
         <Kpi icon={<BookMarked size={18} />} label="Kitob to‘lovlari" value={m.book} format={som} hint={`${pctText(bookPct)} tushumdan`} delta={<Delta now={m.book} prev={m.prev.book} />} />
         <Kpi icon={<Receipt size={18} />} label="Xarajat" value={m.expenses} format={som} hint={view.income > 0 ? `${pctText(share(m.expenses, view.income))} tushumdan` : undefined} delta={<Delta now={m.expenses} prev={m.prev.expenses} invert />} />
-        <Kpi icon={<TrendingUp size={18} />} label="Sof natija" value={view.profit} format={profitText} delta={<Delta now={view.profit} prev={view.prevProfit} />} tone={view.profit < 0 ? "red" : "green"} />
+        <Kpi icon={<Users size={18} />} label="Xodimlarga" value={view.staff} format={som} hint={`oylik ${som(m.payroll)} + KPI ${som(m.kpi)}`} delta={<Delta now={view.staff} prev={view.prevStaff} invert />} />
+        <Kpi icon={<TrendingUp size={18} />} label="Sof natija" hint="tushum − xarajat − xodimlarga" value={view.profit} format={profitText} delta={<Delta now={view.profit} prev={view.prevProfit} />} tone={view.profit < 0 ? "red" : "green"} />
         <Kpi icon={<AlertTriangle size={18} />} label="Umumiy qarzdorlik" value={data.debt.total} format={som} hint={`${data.debt.debtors} ta o‘quvchi · hozir`} tone={data.debt.total > 0 ? "red" : "navy"} />
         <Kpi icon={<Wallet size={18} />} label="O‘rtacha to‘lov" value={x.avgPayment} format={som} hint={`Eng kattasi: ${som(x.maxPayment)}`} />
-        <Kpi icon={<Percent size={18} />} label="Xarajat / tushum" text={view.income > 0 ? pctText(share(m.expenses, view.income)) : "—"} hint="Past bo‘lgani yaxshi" tone={m.expenses > view.income ? "red" : "navy"} />
+        <Kpi icon={<Percent size={18} />} label="Jami xarajat / tushum" text={view.income > 0 ? pctText(share(view.spend, view.income)) : "—"} hint="Xarajat + xodimlar. Past bo‘lgani yaxshi" tone={view.spend > view.income ? "red" : "navy"} />
       </div>
 
       <Card title="Tushum tarkibi" note="Olingan pulning qancha foizi kursdan, qanchasi kitobdan" wide><ShareDonut data={data} view={view} /></Card>
 
-      <Card title="Tushum va xarajat dinamikasi" note={grainNote(data.range.grain)} wide right={<Legend items={[["Kurs", C.navy], ["Kitob", C.green], ["Xarajat", C.gray]]} />}>
-        <AreaChart height={280} labels={ms.labels} series={[{ name: "Kurs", color: C.navy, values: ms.course, area: true }, { name: "Kitob", color: C.green, values: ms.book, area: true }, { name: "Xarajat", color: C.gray, values: ms.expenses }]} />
+      <Card title="Tushum va xarajat dinamikasi" note={grainNote(data.range.grain)} wide right={<Legend items={[["Kurs", C.navy], ["Kitob", C.green], ["Xarajat", C.gray], ["Xodimlar", C.amber]]} />}>
+        <AreaChart height={280} labels={ms.labels} series={[{ name: "Kurs", color: C.navy, values: ms.course, area: true }, { name: "Kitob", color: C.green, values: ms.book, area: true }, { name: "Xarajat", color: C.gray, values: ms.expenses }, { name: "Xodimlar", color: C.amber, values: ms.staff }]} />
       </Card>
 
       <div className="an-grid">

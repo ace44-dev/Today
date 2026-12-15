@@ -56,8 +56,9 @@
 .cd-chart-col > span small { display: block; white-space: nowrap; color: #76839d; font-size: 11px; font-weight: 600; text-transform: none; }
 .cd-chart-col > span { color: #526079; font-size: 12px; font-weight: 600; text-align: center; text-transform: capitalize; }
 .cd-chart-col.is-current > span { color: #0f1b33; font-weight: 800; }
-.cd-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid #d8dfeb; }
+.cd-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid #d8dfeb; }
 .cd-facts dt { color: #526079; font-size: 12px; line-height: 16px; }
+.cd-facts small { display: block; margin-top: 2px; color: #526079; font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
 .cd-facts dd { margin: 2px 0 0; color: #0f1b33; font-size: 15px; font-weight: 800; line-height: 24px; font-variant-numeric: tabular-nums; }
 .cd-facts dd.is-good { color: #0a6b43; }
 .cd-facts dd.is-bad { color: #b4412f; }
