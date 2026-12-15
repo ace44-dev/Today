@@ -4,6 +4,7 @@ import { getAdminUser } from '../services/auth';
 import { getTeacherDashboard, getTeacherGroup, type TeacherGroup } from '../services/teacherApi';
 import { addResult, checkResultFile, markWarningsRead, RESULT_FILE_ACCEPT, RESULT_TYPES, typeById, type ResultTypeId } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
+import { getMyKpiRules } from '../services/kpiApi';
 import TpModal from './TpModal';
 import './tp.css';
 
@@ -40,7 +41,15 @@ export default function TeacherResultsPage() {
   const myWarnings = useMemo(() => warnings.filter((warning) => warning.teacherId === teacherId), [warnings, teacherId]);
   const unread = myWarnings.filter((warning) => !warning.read);
   const totalKpi = myResults.reduce((sum, result) => sum + (result.flag ? 0 : result.kpi), 0);
-  const kpiPreview = typeById(form.typeId).kpi;
+  // Natija turi bo'yicha KPI summasini superadmin belgilaydi (KPI qoidalari); ming so'mda ko'rsatiladi.
+  const [rateByType, setRateByType] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getMyKpiRules().then((rules) => { if (alive) setRateByType(Object.fromEntries(rules.filter((rule) => rule.key.startsWith('result_')).map((rule) => [rule.key.slice(7), Math.round(rule.amount / 1000)]))); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  const rateOf = (id: ResultTypeId) => rateByType?.[id] ?? 0;
+  const kpiPreview = rateOf(form.typeId);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) { setForm((current) => ({ ...current, [key]: value })); }
 
@@ -118,7 +127,7 @@ export default function TeacherResultsPage() {
           </label>
           <label className="tp-field">Natija turi
             <select value={form.typeId} onChange={(event) => update('typeId', event.target.value as ResultTypeId)}>
-              {RESULT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label} (+{type.kpi} KPI)</option>)}
+              {RESULT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label}{rateByType ? ` (+${rateOf(type.id)} KPI)` : ''}</option>)}
             </select>
           </label>
           <label className="tp-field">Ball yoki daraja

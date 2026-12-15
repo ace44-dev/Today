@@ -35,15 +35,15 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
 
   async getSettings() {
     const [row] = await this.dataSource.query(
-      `SELECT grace_minutes AS "graceMinutes", teacher_kpi AS "teacherKpi", manager_kpi AS "managerKpi" FROM attendance_settings WHERE id = 1`,
+      `SELECT grace_minutes AS "graceMinutes" FROM attendance_settings WHERE id = 1`,
     );
-    return row as { graceMinutes: number; teacherKpi: number; managerKpi: number };
+    return row as { graceMinutes: number };
   }
 
   async updateSettings(dto: UpdateAttendanceSettingsDto) {
     await this.dataSource.query(
-      `UPDATE attendance_settings SET grace_minutes = $1, teacher_kpi = $2, manager_kpi = $3, updated_at = now() WHERE id = 1`,
-      [dto.graceMinutes, dto.teacherKpi, dto.managerKpi],
+      `UPDATE attendance_settings SET grace_minutes = $1, updated_at = now() WHERE id = 1`,
+      [dto.graceMinutes],
     );
     return this.getSettings();
   }

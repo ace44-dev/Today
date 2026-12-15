@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { KPI_ROLES, PERIOD_PATTERN, type SetKpiRatingDto, type SetSalaryDto, type UpdateKpiSettingsDto } from './kpi.dto.js';
+import { KPI_ROLES, PERIOD_PATTERN, type SetKpiRatingDto, type SetSalaryDto, type UpdateKpiRuleDto, type UpdateKpiSettingsDto } from './kpi.dto.js';
 
 const SETTING_SELECT = `good_amount AS "goodAmount", average_amount AS "averageAmount", bad_amount AS "badAmount", duties`;
 
@@ -21,6 +21,8 @@ const AUTO_KPI_SQL = `
     SELECT attendance_by, to_char(attendance_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), 'attendance', attendance_kpi
       FROM lesson_plans WHERE attendance_by IS NOT NULL AND attendance_at IS NOT NULL AND attendance_kpi > 0
     UNION ALL
+    SELECT user_id, period, 'ledger', amount FROM kpi_entries
+    UNION ALL
     SELECT a.teacher_id, to_char(GREATEST(e.completed_at, COALESCE(a.restored_at, e.completed_at)) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), 'events', r.kpi * 1000
       FROM event_assignments a
       JOIN events e ON e.id = a.event_id
@@ -30,7 +32,8 @@ const AUTO_KPI_SQL = `
   SELECT user_id AS "userId", period,
          COALESCE(sum(amount) FILTER (WHERE source = 'results'), 0)::int AS "resultsAmount",
          COALESCE(sum(amount) FILTER (WHERE source = 'events'), 0)::int AS "eventsAmount",
-         COALESCE(sum(amount) FILTER (WHERE source = 'attendance'), 0)::int AS "attendanceAmount"
+         COALESCE(sum(amount) FILTER (WHERE source = 'attendance'), 0)::int AS "attendanceAmount",
+         COALESCE(sum(amount) FILTER (WHERE source = 'ledger'), 0)::int AS "ledgerAmount"
   FROM entries
   WHERE ($1::int IS NULL OR user_id = $1) AND ($2::text IS NULL OR period = $2)
   GROUP BY user_id, period`;
@@ -67,7 +70,7 @@ export class KpiService {
        ORDER BY array_position($1::text[], u.role), u.full_name`,
       [KPI_ROLES, period],
     );
-    const auto: { userId: number; resultsAmount: number; eventsAmount: number; attendanceAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [null, period]);
+    const auto: { userId: number; resultsAmount: number; eventsAmount: number; attendanceAmount: number; ledgerAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [null, period]);
     const autoByUser = new Map(auto.map((row) => [row.userId, row]));
     return {
       period,
@@ -77,6 +80,7 @@ export class KpiService {
         resultsAmount: autoByUser.get(employee.id)?.resultsAmount ?? 0,
         eventsAmount: autoByUser.get(employee.id)?.eventsAmount ?? 0,
         attendanceAmount: autoByUser.get(employee.id)?.attendanceAmount ?? 0,
+        ledgerAmount: autoByUser.get(employee.id)?.ledgerAmount ?? 0,
       })),
     };
   }
@@ -90,7 +94,7 @@ export class KpiService {
       `SELECT period, rating, amount, base_salary AS "baseSalary", note FROM kpi_ratings WHERE user_id = $1`,
       [userId],
     );
-    const auto: { period: string; resultsAmount: number; eventsAmount: number; attendanceAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [userId, null]);
+    const auto: { period: string; resultsAmount: number; eventsAmount: number; attendanceAmount: number; ledgerAmount: number }[] = await this.dataSource.query(AUTO_KPI_SQL, [userId, null]);
     const currentSalary: number = salary?.baseSalary ?? 0;
     const periods = new Set([...rated.map((row) => row.period), ...auto.map((row) => row.period)]);
     const months = [...periods].sort().reverse().slice(0, 12).map((period) => {
@@ -101,7 +105,8 @@ export class KpiService {
       const resultsAmount = extra?.resultsAmount ?? 0;
       const eventsAmount = extra?.eventsAmount ?? 0;
       const attendanceAmount = extra?.attendanceAmount ?? 0;
-      return { period, rating: rating?.rating ?? null, note: rating?.note ?? '', baseSalary, amount, resultsAmount, eventsAmount, attendanceAmount, total: baseSalary + amount + resultsAmount + eventsAmount + attendanceAmount };
+      const ledgerAmount = extra?.ledgerAmount ?? 0;
+      return { period, rating: rating?.rating ?? null, note: rating?.note ?? '', baseSalary, amount, resultsAmount, eventsAmount, attendanceAmount, ledgerAmount, total: baseSalary + amount + resultsAmount + eventsAmount + attendanceAmount + ledgerAmount };
     });
     return { setting: setting ?? null, baseSalary: currentSalary, ratings: months };
   }
@@ -157,5 +162,64 @@ export class KpiService {
     this.checkPeriod(period);
     await this.dataSource.query(`DELETE FROM kpi_ratings WHERE user_id = $1 AND period = $2`, [userId, period]);
     return { ok: true };
+  }
+
+  // ---- KPI qoidalari ----
+
+  async rules() {
+    return this.dataSource.query(
+      `SELECT key, role, label, hint, amount, active, sort, updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
+    );
+  }
+
+  /** Xodim o'z rolidagi qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
+  async rulesForRole(role: string) {
+    return this.dataSource.query(
+      `SELECT key, label, hint, amount FROM kpi_rules WHERE role = $1 AND active AND amount > 0 ORDER BY sort, key`,
+      [role],
+    );
+  }
+
+  async updateRule(key: string, dto: UpdateKpiRuleDto) {
+    const rows = await this.dataSource.query(
+      `UPDATE kpi_rules SET amount = $2, active = $3, updated_at = now() WHERE key = $1 RETURNING key`,
+      [key, dto.amount, dto.active],
+    );
+    if (!rows.length) throw new NotFoundException('Bunday KPI qoidasi yo‘q.');
+    return { ok: true };
+  }
+
+  /**
+   * Tarix: KPI qayerdan kelgani (davomat, natija, tadbir, yangi yozuvlar). Eng yangisi tepada, oxirgi 200 ta.
+   */
+  async history(periodParam?: string, userId?: number) {
+    const period = periodParam || (await this.currentPeriod());
+    this.checkPeriod(period);
+    return this.dataSource.query(
+      `SELECT * FROM (
+         SELECT e.user_id AS "userId", u.full_name AS "userName", e.created_at AS "at", COALESCE(r.label, e.rule_key) AS "source", e.label AS "detail", e.amount
+           FROM kpi_entries e JOIN users u ON u.id = e.user_id LEFT JOIN kpi_rules r ON r.key = e.rule_key
+           WHERE e.period = $1
+         UNION ALL
+         SELECT t.teacher_id, u.full_name, t.created_at, 'Natija', t.student_name, t.kpi * 1000
+           FROM teacher_results t JOIN users u ON u.id = t.teacher_id
+           WHERE to_char(t.created_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1 AND t.kpi > 0
+         UNION ALL
+         SELECT t.teacher_id, u.full_name, t.flag_at, 'Natija bekor qilindi', t.student_name, -t.kpi * 1000
+           FROM teacher_results t JOIN users u ON u.id = t.teacher_id
+           WHERE t.flag_at IS NOT NULL AND to_char(t.flag_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1 AND t.kpi > 0
+         UNION ALL
+         SELECT l.attendance_by, u.full_name, l.attendance_at, 'Davomat', l.topic, l.attendance_kpi
+           FROM lesson_plans l JOIN users u ON u.id = l.attendance_by
+           WHERE l.attendance_at IS NOT NULL AND l.attendance_kpi > 0 AND to_char(l.attendance_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1
+         UNION ALL
+         SELECT a.teacher_id, u.full_name, e.completed_at, 'Tadbir', e.title || ' · ' || r.name, r.kpi * 1000
+           FROM event_assignments a JOIN events e ON e.id = a.event_id JOIN event_roles r ON r.id = a.role_id JOIN users u ON u.id = a.teacher_id
+           WHERE e.status = 'completed' AND a.attended AND e.completed_at IS NOT NULL AND to_char(e.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1
+       ) h
+       WHERE ($2::int IS NULL OR h."userId" = $2)
+       ORDER BY h."at" DESC NULLS LAST LIMIT 200`,
+      [period, userId ?? null],
+    );
   }
 }

@@ -26,6 +26,8 @@ export interface KpiEmployee {
   eventsAmount: number;
   /** Davomat olgani uchun KPI (o'qituvchi yoki menejer). */
   attendanceAmount: number;
+  /** Yangi ish turlari: to'liq anketa, nashr qilingan varaq va boshqalar. */
+  ledgerAmount: number;
 }
 
 export interface KpiOverview {
@@ -51,7 +53,37 @@ export const clearKpiRating = (userId: number, period: string) =>
 export interface MyKpi {
   setting: Omit<KpiSetting, "role"> | null;
   baseSalary: number;
-  ratings: { period: string; rating: KpiRating | null; amount: number; baseSalary: number; resultsAmount: number; eventsAmount: number; attendanceAmount: number; total: number; note: string }[];
+  ratings: { period: string; rating: KpiRating | null; amount: number; baseSalary: number; resultsAmount: number; eventsAmount: number; attendanceAmount: number; ledgerAmount: number; total: number; note: string }[];
 }
 
 export const getMyKpi = () => adminApi<MyKpi>("/kpi/me");
+
+export interface KpiRule {
+  key: string;
+  role: string;
+  label: string;
+  hint: string;
+  amount: number;
+  active: boolean;
+  sort: number;
+}
+
+export const getKpiRules = () => adminApi<KpiRule[]>("/kpi/rules");
+
+export const updateKpiRule = (key: string, body: { amount: number; active: boolean }) =>
+  adminApi<{ ok: true }>(`/kpi/rules/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify(body) });
+
+/** Xodim o'z rolidagi faol qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
+export const getMyKpiRules = () => adminApi<{ key: string; label: string; hint: string; amount: number }[]>("/kpi/rules/mine");
+
+export interface KpiHistoryItem {
+  userId: number;
+  userName: string;
+  at: string | null;
+  source: string;
+  detail: string;
+  amount: number;
+}
+
+export const getKpiHistory = (period: string, userId?: number) =>
+  adminApi<KpiHistoryItem[]>(`/kpi/history?period=${encodeURIComponent(period)}${userId ? `&userId=${userId}` : ""}`);

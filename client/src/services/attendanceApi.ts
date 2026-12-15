@@ -63,7 +63,7 @@ export interface DeskSheet {
   topic: string;
   students: { id: number; fullName: string; attendance: DeskMark; marked: boolean }[];
 }
-export interface AttendanceSettings { graceMinutes: number; teacherKpi: number; managerKpi: number }
+export interface AttendanceSettings { graceMinutes: number }
 
 export const getDesk = (date: string) => adminApi<DeskLesson[]>(`/attendance/desk?date=${encodeURIComponent(date)}`);
 export const getDeskSheet = (groupId: number, date: string) =>

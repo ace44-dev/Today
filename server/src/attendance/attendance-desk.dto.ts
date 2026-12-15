@@ -16,6 +16,4 @@ export class SaveSheetDto {
 
 export class UpdateAttendanceSettingsDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(180) graceMinutes: number;
-  @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) teacherKpi: number;
-  @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) managerKpi: number;
 }

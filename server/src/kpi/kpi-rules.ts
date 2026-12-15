@@ -1,0 +1,30 @@
+import type { DataSource, EntityManager } from 'typeorm';
+
+type Db = DataSource | EntityManager;
+
+/** Natija KPI'si bazada "ming so'm" bilan saqlanadi: qoidadagi so'mni ming so'mga yaxlitlaydi. */
+export function resultKpiThousands(amount: number): number {
+  return Math.max(0, Math.round(amount / 1000));
+}
+
+/** Qoida faol bo'lsa uning summasi, aks holda 0. */
+export async function ruleAmount(db: Db, key: string): Promise<number> {
+  const [row] = await db.query(`SELECT CASE WHEN active THEN amount ELSE 0 END AS amount FROM kpi_rules WHERE key = $1`, [key]);
+  return row?.amount ?? 0;
+}
+
+export type KpiAward = { userId: number; ruleKey: string; refType: string; refId: number; label: string };
+
+/**
+ * Ish bajarilganda KPI yozadi. Summa shu paytdagi qoidadan olinadi; qoida o'chiq yoki 0 bo'lsa hech narsa yozilmaydi.
+ * Bir ish uchun bir marta (qayta chaqirilsa e'tiborsiz).
+ */
+export async function awardKpi(db: Db, award: KpiAward): Promise<void> {
+  await db.query(
+    `INSERT INTO kpi_entries (user_id, rule_key, amount, period, ref_type, ref_id, label)
+     SELECT $1, r.key, r.amount, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), $3, $4, $5
+     FROM kpi_rules r WHERE r.key = $2 AND r.active AND r.amount > 0
+     ON CONFLICT (rule_key, ref_type, ref_id) DO NOTHING`,
+    [award.userId, award.ruleKey, award.refType, award.refId, award.label.slice(0, 300)],
+  );
+}

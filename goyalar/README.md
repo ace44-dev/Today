@@ -28,6 +28,7 @@ Loyiha g'oyalari, qarorlari va rejalari shu papkada. Har g'oya **alohida faylda*
 | 16 | [Guruhga biriktirish, dars rejasi, birinchi oy hisobi](16-guruhga-biriktirish-va-dars-reja.md) | G'oya, qarorlar yozildi | 2026-12-14 |
 | 17 | [Shartnoma va elektron imzo](17-shartnoma-elektron-imzo.md) | G'oya, qilinishi noma'lum | 2026-12-14 |
 | 18 | [Support: qoldirilgan dars, to'lov, KPI](18-support-qoldirilgan-dars.md) | G'oya, qisman kodda | 2026-12-14 |
+| 20 | [KPI tizimi: qoidalar, yozuvlar, sahifa](20-kpi-tizimi.md) | Qurildi | 2026-12-15 |
 
 ## Mayda ishlar (alohida fayl kerak emas)
 

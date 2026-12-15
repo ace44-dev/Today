@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { awardKpi } from '../kpi/kpi-rules.js';
 import { DataSource, type EntityManager } from 'typeorm';
 import { canonicalSubject } from './exam-subjects.js';
 import { PAPER_FORMATS, isPaperFormat, formatAllowsSubject } from './exam-formats.js';
@@ -144,6 +145,12 @@ export class ExamPapersService {
       if (noAudio) throw new BadRequestException('Listening bo‘limiga audio fayl yuklang.');
     }
     await this.dataSource.query(`UPDATE exam_papers SET status = $2, updated_at = now() WHERE id = $1`, [id, next]);
+    if (next === 'published') {
+      const [owner] = await this.dataSource.query(`SELECT created_by AS "createdBy", title FROM exam_papers WHERE id = $1`, [id]);
+      if (owner?.createdBy) {
+        await awardKpi(this.dataSource, { userId: owner.createdBy, ruleKey: 'paper_published', refType: 'paper', refId: id, label: `Varaq: ${owner.title}` });
+      }
+    }
     return this.get(id);
   }
 

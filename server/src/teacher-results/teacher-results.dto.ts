@@ -4,11 +4,6 @@ import { UPLOAD_PATH } from '../uploads/upload-path.js';
 export const RESULT_TYPE_IDS = ['cefr', 'ielts', 'toefl', 'milliy', 'olimpiada', 'boshqa'] as const;
 export type ResultTypeId = (typeof RESULT_TYPE_IDS)[number];
 
-/** Natija turi bo'yicha beriladigan KPI (mijoz ko'rsatadigan qiymatlar bilan bir xil). */
-export const RESULT_KPI: Record<ResultTypeId, number> = {
-  cefr: 10, ielts: 15, toefl: 15, milliy: 12, olimpiada: 20, boshqa: 3,
-};
-
 export class CreateTeacherResultDto {
   @IsString() @MinLength(3) @MaxLength(150) studentName: string;
   @IsString() @MaxLength(200) groupName: string;

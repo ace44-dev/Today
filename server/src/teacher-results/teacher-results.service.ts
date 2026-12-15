@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { RESULT_KPI, type CreateTeacherResultDto, type FlagResultDto } from './teacher-results.dto.js';
+import { ruleAmount, resultKpiThousands } from '../kpi/kpi-rules.js';
+import { type CreateTeacherResultDto, type FlagResultDto } from './teacher-results.dto.js';
 
 const TYPE_LABELS: Record<string, string> = {
   cefr: 'CEFR sertifikati', ielts: 'IELTS', toefl: 'TOEFL', milliy: 'Milliy sertifikat', olimpiada: 'Olimpiada / tanlov', boshqa: 'Boshqa natija',
@@ -52,12 +53,13 @@ export class TeacherResultsService {
     );
     if (duplicate) throw new ConflictException('Bu natija avval kiritilgan (sertifikat raqami yoki o‘quvchi/tur/sana mos keldi).');
     const [user] = await this.dataSource.query(`SELECT full_name FROM users WHERE id = $1`, [actor.sub]);
+    const kpi = resultKpiThousands(await ruleAmount(this.dataSource, `result_${dto.typeId}`));
     const [row] = await this.dataSource.query(
       `INSERT INTO teacher_results (teacher_id, teacher_name, student_name, group_name, type_id, score, organization,
                                     certificate_no, exam_date, note, file_url, file_name, kpi)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
       [actor.sub, user?.full_name ?? 'O‘qituvchi', studentName, dto.groupName.trim(), dto.typeId, dto.score.trim(),
-        dto.organization.trim(), certificateNo, dto.examDate, dto.note.trim(), dto.fileUrl, dto.fileName.trim(), RESULT_KPI[dto.typeId]],
+        dto.organization.trim(), certificateNo, dto.examDate, dto.note.trim(), dto.fileUrl, dto.fileName.trim(), kpi],
     );
     const [created] = await this.dataSource.query(`${RESULT_SELECT} WHERE id = $1`, [row.id]);
     return created;

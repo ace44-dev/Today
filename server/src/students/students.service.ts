@@ -31,6 +31,7 @@ function timeExpired(intake: TimedIntake): boolean {
   return Date.now() >= end - 2_000;
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
+import { awardKpi } from '../kpi/kpi-rules.js';
 import { intakeCompleteness } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
 import { buildJourney } from './journey.js';
@@ -295,12 +296,16 @@ export class StudentsService {
     });
 
     await this.studentIntakes.save(intake);
+    const completeness = intakeCompleteness(intake);
+    if (completeness.level === 'complete') {
+      await awardKpi(this.dataSource, { userId: registeredBy, ruleKey: 'intake_complete', refType: 'intake', refId: Number(intake.id), label: `Anketa: ${intake.fullName}` });
+    }
     return {
       id: intake.id,
       saved: true,
       status: intake.status,
       examStatus: intake.examStatus,
-      completeness: intakeCompleteness(intake),
+      completeness,
     };
   }
 

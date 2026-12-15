@@ -6,7 +6,7 @@ import {
 } from "../services/attendanceApi";
 import { getUserRole } from "../services/auth";
 import { ErrorNote } from "./studentUi";
-import { Badge, Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton, todayIso } from "./ui";
+import { Badge, Dialog, EmptyState, inputClass, PageHeader, primaryButton, secondaryButton, todayIso } from "./ui";
 
 const STATE: Record<DeskLesson["state"], { label: string; badge: string }> = {
   taken: { label: "Davomat olingan", badge: "bg-green-100 text-green-700" },
@@ -139,8 +139,6 @@ function SheetDialog({ lesson, date, onClose, onSaved }: { lesson: DeskLesson; d
 
 function SettingsDialog({ settings, onClose, onSaved }: { settings: AttendanceSettings; onClose: () => void; onSaved: () => void }) {
   const [grace, setGrace] = useState(String(settings.graceMinutes));
-  const [teacherKpi, setTeacherKpi] = useState(String(settings.teacherKpi));
-  const [managerKpi, setManagerKpi] = useState(String(settings.managerKpi));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const field = (label: string, value: string, set: (value: string) => void, hint?: string) => (
@@ -148,16 +146,14 @@ function SettingsDialog({ settings, onClose, onSaved }: { settings: AttendanceSe
   );
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const [graceMinutes, teacher, manager] = [grace, teacherKpi, managerKpi].map(Number);
-    if (![graceMinutes, teacher, manager].every((value) => Number.isInteger(value) && value >= 0) || graceMinutes < 1 || graceMinutes > 180) return setError("Daqiqa 1–180 oralig‘ida, KPI esa butun va manfiy bo‘lmagan son bo‘lsin.");
+    const graceMinutes = Number(grace);
+    if (!Number.isInteger(graceMinutes) || graceMinutes < 1 || graceMinutes > 180) return setError("Daqiqa 1–180 oralig‘ida butun son bo‘lsin.");
     setBusy(true); setError("");
-    try { await saveDeskSettings({ graceMinutes, teacherKpi: teacher, managerKpi: manager }); onSaved(); } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); setBusy(false); }
+    try { await saveDeskSettings({ graceMinutes }); onSaved(); } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); setBusy(false); }
   };
   return (
-    <Dialog title="Davomat sozlamalari" description="KPI summasi bitta darsning davomati uchun, davomatni birinchi olgan kishiga yoziladi." onClose={onClose} onSubmit={submit}>
+    <Dialog title="Davomat sozlamalari" description="Davomat uchun KPI summasi “KPI → Qoidalar” bo‘limida belgilanadi." onClose={onClose} onSubmit={submit}>
       {field("Xabar berish muddati (daqiqa)", grace, setGrace, "Dars boshlanganidan keyin shuncha daqiqada davomat olinmasa menejerga xabar boradi.")}
-      <div className="grid grid-cols-2 gap-3">{field("O‘qituvchi KPI (so‘m)", teacherKpi, setTeacherKpi)}{field("Menejer KPI (so‘m)", managerKpi, setManagerKpi)}</div>
-      <p className="text-xs text-gray-500">Hozir: o‘qituvchi {money(settings.teacherKpi)}, menejer {money(settings.managerKpi)}.</p>
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlash</button></div>
     </Dialog>

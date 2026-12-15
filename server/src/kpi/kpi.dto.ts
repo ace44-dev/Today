@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
 /** KPI beriladigan rollar: tipografiya (publisher), planshet, talaba va superadmin hisobga olinmaydi. */
 export const KPI_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher'] as const;
@@ -29,4 +29,9 @@ export class SetSalaryDto {
   @Type(() => Number) @IsInt() @Min(1) userId: number;
   @Matches(PERIOD_PATTERN, { message: 'Davr YYYY-OO ko‘rinishida bo‘lsin.' }) period: string;
   @Type(() => Number) @IsInt() @Min(0) @Max(MAX_SUM) baseSalary: number;
+}
+
+export class UpdateKpiRuleDto {
+  @Type(() => Number) @IsInt() @Min(0) @Max(MAX_SUM) amount: number;
+  @IsBoolean() active: boolean;
 }
