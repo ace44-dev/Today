@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Query,
@@ -95,6 +96,20 @@ export class StudentsController {
     return this.studentsService.create(dto, request.user!.sub);
   }
 
+  @Get(':id/intake-form')
+  @Roles('superadmin', 'manager')
+  @ApiOperation({ summary: 'Anketani tahrirlash uchun forma ma‘lumoti' })
+  intakeForm(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.intakeForm(id);
+  }
+
+  @Patch(':id/intake')
+  @Roles('superadmin', 'manager')
+  @ApiOperation({ summary: 'Chala anketani to‘ldirish (KPI yozilmaydi)' })
+  updateIntake(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateStudentIntakeDto) {
+    return this.studentsService.updateIntake(id, dto);
+  }
+
   // ---- Imtihon: navbat (examiner va menejer) ----
 
   @Get('exam/queue')
@@ -141,6 +156,21 @@ export class StudentsController {
   @Roles('superadmin', 'manager', 'examiner')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.findOne(id);
+  }
+
+  @Get(':id/account')
+  @Roles('manager')
+  @ApiOperation({ summary: 'O‘quvchi paneli hisobi: kirish kodi bor-yo‘qligi (faqat menejer)' })
+  studentAccount(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.studentAccount(id);
+  }
+
+  @Post(':id/account/reset')
+  @Roles('manager')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'O‘quvchiga yangi parol yaratish; parol javobda bir marta qaytadi (faqat menejer)' })
+  resetStudentAccount(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentsService.resetStudentAccount(id);
   }
 
   @Get(':id/journey')

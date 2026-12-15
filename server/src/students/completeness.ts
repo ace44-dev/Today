@@ -42,6 +42,23 @@ export const STUDENT_GRADE = 'Talaba';
 
 const has = (value: unknown) => Boolean(String(value ?? '').trim());
 
+/** Saqlash uchun majburiy maydonlar (klient `requiredMissing` bilan bir xil). */
+export function missingRequired(row: {
+  fullName: string; phone1: string; birthDate: string; grade: string; school: string;
+  faculty?: string; medium: string; courses?: string[];
+}): string[] {
+  const checks: Array<[string, boolean]> = [
+    ['ism-familiya', has(row.fullName)],
+    ['asosiy telefon', has(row.phone1)],
+    ['tug‘ilgan sana', has(row.birthDate)],
+    ['sinf', has(row.grade)],
+    ['o‘qish joyi', has(row.school)],
+  ];
+  if (row.grade === STUDENT_GRADE) checks.push(['fakultet', has(row.faculty)]);
+  checks.push(['ta’lim tili', has(row.medium)], ['kurs', (row.courses?.length ?? 0) > 0]);
+  return checks.filter(([, ok]) => !ok).map(([label]) => label);
+}
+
 export function intakeCompleteness(row: IntakeCompletenessInput): IntakeCompleteness {
   const checks: Array<[string, boolean]> = [
     ['ism-familiya', has(row.fullName)],

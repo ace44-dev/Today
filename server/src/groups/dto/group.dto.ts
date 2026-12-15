@@ -1,9 +1,11 @@
 import { PartialType } from '@nestjs/swagger';
+import { DEPARTURE_REASON_KEYS, type DepartureReason } from '../departure-reasons.js';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -76,6 +78,16 @@ export class UpdateGroupDto extends PartialType(CreateGroupDto) {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+}
+
+export class RemoveGroupMemberDto {
+  @IsIn(DEPARTURE_REASON_KEYS)
+  reason: DepartureReason;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
 }
 
 export class AddGroupMemberDto {

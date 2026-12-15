@@ -9,15 +9,17 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/roles.js';
 import { parsePage } from '../common/pagination.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import {
   AddGroupMemberDto,
   CreateGroupDto,
+  RemoveGroupMemberDto,
   UpdateGroupDto,
 } from './dto/group.dto.js';
 import { GroupsService } from './groups.service.js';
@@ -55,6 +57,13 @@ export class GroupsController {
     return this.groupsService.teachers();
   }
 
+  @Get('departures')
+  @Roles('superadmin', 'manager')
+  departures(@Query('days') days?: string) {
+    const value = Math.floor(Number(days));
+    return this.groupsService.departures(Number.isFinite(value) ? Math.min(Math.max(value, 7), 365) : 90);
+  }
+
   @Get(':id')
   @Roles('superadmin', 'manager', 'examiner')
   findOne(@Param('id', ParseIntPipe) id: number) {
@@ -78,8 +87,9 @@ export class GroupsController {
   addMember(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: AddGroupMemberDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.groupsService.addMember(id, dto.studentId);
+    return this.groupsService.addMember(id, dto.studentId, request.user?.role);
   }
 
   @Delete(':id/members/:studentId')
@@ -87,7 +97,9 @@ export class GroupsController {
   removeMember(
     @Param('id', ParseIntPipe) id: number,
     @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body() dto: RemoveGroupMemberDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.groupsService.removeMember(id, studentId);
+    return this.groupsService.removeMember(id, studentId, dto, request.user?.sub);
   }
 }

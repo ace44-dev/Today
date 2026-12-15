@@ -135,15 +135,15 @@ export class MakeupsService {
 
   async getSettings() {
     const [row] = await this.dataSource.query(
-      `SELECT teacher_rate AS "teacherRate", support_rate AS "supportRate", makeup_from::text AS "makeupFrom" FROM makeup_settings WHERE id = 1`,
+      `SELECT teacher_rate AS "teacherRate", makeup_from::text AS "makeupFrom" FROM makeup_settings WHERE id = 1`,
     );
     return row;
   }
 
   async updateSettings(dto: UpdateMakeupSettingsDto) {
     await this.dataSource.query(
-      `UPDATE makeup_settings SET teacher_rate = $1, support_rate = $2, makeup_from = $3, updated_at = now() WHERE id = 1`,
-      [dto.teacherRate, dto.supportRate, dto.makeupFrom],
+      `UPDATE makeup_settings SET teacher_rate = $1, makeup_from = $2, updated_at = now() WHERE id = 1`,
+      [dto.teacherRate, dto.makeupFrom],
     );
     return this.getSettings();
   }
@@ -155,8 +155,8 @@ export class MakeupsService {
 
   /**
    * Oylik dars to'lovi (dars birligi = bitta o'quvchining bitta darsi):
-   * - o'qituvchi: o'z guruhlarida o'quvchi QATNASHGAN (keldi/kechikdi) darslar × stavka — kelmagan o'quvchi darsi hisoblanmaydi;
-   * - support teacher: oy ichida o'tgan qoldirilgan darslar × stavka.
+   * - o'qituvchi: o'z guruhlarida o'quvchi QATNASHGAN (keldi/kechikdi) darslar × stavka — kelmagan o'quvchi darsi hisoblanmaydi.
+   * Support teacher qoldirilgan darsni o'tgani uchun qo'shimcha pul olmaydi (u o'z ishini qiladi, oyligi alohida).
    */
   async pay(actor: Actor, periodParam?: string) {
     const period = periodParam || (await this.currentPeriod());
@@ -178,20 +178,9 @@ export class MakeupsService {
        GROUP BY tc.user_id, u.full_name ORDER BY u.full_name`,
       [period, userFilter],
     );
-    const covered = await this.dataSource.query(
-      `SELECT m.support_teacher_id AS "userId", u.full_name AS "fullName", count(*)::int AS done
-       FROM makeup_lessons m JOIN users u ON u.id = m.support_teacher_id
-       WHERE m.status = 'done' AND to_char(m.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1
-         AND ($2::int IS NULL OR m.support_teacher_id = $2)
-       GROUP BY m.support_teacher_id, u.full_name ORDER BY u.full_name`,
-      [period, userFilter],
-    );
     const teachers = (actor.role === 'support_teacher' ? [] : taught).map((row: { userId: number; fullName: string; paid: number; unpaid: number }) => ({
       ...row, amount: row.paid * settings.teacherRate,
     }));
-    const supports = (actor.role === 'teacher' ? [] : covered).map((row: { userId: number; fullName: string; done: number }) => ({
-      ...row, amount: row.done * settings.supportRate,
-    }));
-    return { period, settings, teachers, supports };
+    return { period, settings, teachers };
   }
 }

@@ -10,7 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
-import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, scoreExamAnswers } from '../exam/exam-scoring.js';
+import { analyzeExamAnswers, cefrToGroupLevel, EXAM_QUESTIONS_PER_LEVEL, findStopLevel, scoreExamAnswers } from '../exam/exam-scoring.js';
 
 /** Imtihonchi tanlamasa, har darajada shuncha to'g'ri javob kerak. */
 /** Bosqichda 15 savoldan kamida shuncha to'g'ri bo'lmasa test to'xtatiladi (avval 10 dan 4 edi — bir xil ulush). */
@@ -32,10 +32,11 @@ function timeExpired(intake: TimedIntake): boolean {
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
-import { intakeCompleteness } from './completeness.js';
+import { intakeCompleteness, missingRequired } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
 import { buildJourney } from './journey.js';
 import { examKindOf, examSubjectsOf } from './courses.js';
+import { issueStudentCredentials, type StudentCredentials } from './student-credentials.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import {
@@ -233,6 +234,38 @@ export class StudentsService {
     return { matches };
   }
 
+  /** Chala anketani to'ldirish/tahrirlash. KPI faqat yaratilganda to'liq anketa uchun yoziladi, bu yerda yozilmaydi. */
+  async updateIntake(id: string, dto: CreateStudentIntakeDto) {
+    const intake = await this.studentIntakes.findOne({ where: { id } });
+    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (intakeCompleteness(intake).level === 'complete') {
+      throw new BadRequestException('To‘liq anketa o‘zgartirilmaydi.');
+    }
+    const fields = this.intakeFields(dto);
+    this.assertRequired(fields);
+    Object.assign(intake, fields);
+    await this.studentIntakes.save(intake);
+    return { id: intake.id, saved: true, completeness: intakeCompleteness(intake) };
+  }
+
+  /** Tahrirlash oynasi uchun: saqlangan anketa forma shaklida. */
+  async intakeForm(id: string) {
+    const row = await this.studentIntakes.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('O‘quvchi topilmadi.');
+    return {
+      completeness: intakeCompleteness(row),
+      form: {
+        full_name: row.fullName, phone1: row.phone1, extra_phones: row.extraPhones?.student ?? [],
+        birth_date: row.birthDate, district: row.district, mahalla: row.mahalla, street: row.street, house_no: row.houseNo,
+        school: row.school, faculty: row.faculty, grade: row.grade,
+        father_name: row.fatherName, father_job: row.fatherJob, father_phone: row.fatherPhone, father_extra_phones: row.extraPhones?.father ?? [],
+        mother_name: row.motherName, mother_job: row.motherJob, mother_phone: row.motherPhone, mother_extra_phones: row.extraPhones?.mother ?? [],
+        courses: row.courses ?? [], medium: row.medium, source: row.source,
+        preferred_times: row.preferredTimes ?? [],
+      },
+    };
+  }
+
   async stats() {
     const [row] = await this.dataSource.query(
       `SELECT COUNT(*)::int AS total,
@@ -247,7 +280,14 @@ export class StudentsService {
 
   // ---- Ro'yxatdan o'tkazish (menejer) ----
 
-  async create(dto: CreateStudentIntakeDto, registeredBy: number) {
+  /** Majburiy bo'limlar (asosiy ma'lumotlar, o'qish va kurslar) to'ldirilmasa, saqlanmaydi. */
+  private assertRequired(fields: ReturnType<StudentsService['intakeFields']>) {
+    const missing = missingRequired(fields);
+    if (missing.length > 0) throw new BadRequestException(`Majburiy maydonlar to‘ldirilmagan: ${missing.join(', ')}.`);
+  }
+
+  /** Anketa maydonlari (yaratish va tahrirlashda bir xil). */
+  private intakeFields(dto: CreateStudentIntakeDto) {
     const text = (value?: string) => value?.trim() ?? '';
     const phones = (list?: string[]) => [...new Set((list ?? []).map((phone) => phone.trim()).filter(Boolean))];
     const extra = {
@@ -258,7 +298,7 @@ export class StudentsService {
     const courses = [...new Set(dto.courses ?? [])];
     // Imtihon fanlari kurslardan hisoblanadi (savol banki fan nomi bo'yicha ishlaydi).
     const subjects = examSubjectsOf(courses);
-    const intake = this.studentIntakes.create({
+    return {
       fullName: dto.full_name.trim(),
       phone1: text(dto.phone1),
       phone2: extra.student[0] ?? '',
@@ -288,6 +328,14 @@ export class StudentsService {
           ? dto.claimed_cefr
           : null,
       preferredTimes: dto.preferred_times ?? [],
+    };
+  }
+
+  async create(dto: CreateStudentIntakeDto, registeredBy: number) {
+    const fields = this.intakeFields(dto);
+    this.assertRequired(fields);
+    const intake = this.studentIntakes.create({
+      ...fields,
       status: 'waiting',
       registeredBy,
       examStatus: 'waiting',
@@ -405,6 +453,37 @@ export class StudentsService {
   }
 
   /** O'quvchi yo'li: anketadan birinchi to'lovgacha qadamlar (qarang: journey.ts). */
+  /** O'quvchi paneli hisobi: kirish kodi bor-yo'qligi (parol hech qachon ko'rsatilmaydi). */
+  async studentAccount(id: string) {
+    await this.findOne(id);
+    const rows: { accessCode: string | null; groupName: string | null }[] = await this.dataSource.query(
+      `SELECT s.access_code AS "accessCode", g.name AS "groupName"
+       FROM school_students s LEFT JOIN school_groups g ON g.id = s.group_id
+       WHERE s.intake_id = $1 AND s.is_active = true ORDER BY s.id`,
+      [id],
+    );
+    const issued = rows.find((row) => row.accessCode);
+    return { available: rows.length > 0, accessCode: issued?.accessCode ?? null };
+  }
+
+  /**
+   * Yangi parol yaratadi (eskisi ishlamay qoladi); kod yo'q bo'lsa kod ham beriladi. Parol javobda bir marta qaytadi.
+   * O'quvchi o'qituvchi jurnaliga hali qo'shilmagan bo'lsa (guruhga o'qituvchi biriktirilmagan), hisob ochib bo'lmaydi.
+   */
+  async resetStudentAccount(id: string): Promise<StudentCredentials & { fullName: string }> {
+    const student = await this.findOne(id);
+    const rows: { id: number; accessCode: string | null }[] = await this.dataSource.query(
+      `SELECT id, access_code AS "accessCode" FROM school_students WHERE intake_id = $1 AND is_active = true ORDER BY id`,
+      [id],
+    );
+    if (rows.length === 0) {
+      throw new BadRequestException('O‘quvchi paneli hali ochilmagan: o‘quvchi guruhga qo‘shilib, guruhga o‘qituvchi biriktirilgan bo‘lishi kerak.');
+    }
+    const target = rows.find((row) => row.accessCode) ?? rows[0];
+    const credentials = await issueStudentCredentials(this.dataSource, target.id);
+    return { ...credentials, fullName: student.fullName };
+  }
+
   async journey(id: string) {
     const student = await this.findOne(id);
     const [extra] = await this.dataSource.query(
@@ -708,7 +787,7 @@ export class StudentsService {
         const stopLevel = intake.testMinCorrect ? findStopLevel(questions, answers, intake.testMinCorrect) : null;
         if (stopLevel !== null) {
           ended = 'stopped';
-          answers = answers.map((answer, index) => (index >= stopLevel * 10 ? -1 : answer));
+          answers = answers.map((answer, index) => (index >= stopLevel * EXAM_QUESTIONS_PER_LEVEL ? -1 : answer));
         } else if (timeExpired(intake)) {
           ended = 'time';
         } else {

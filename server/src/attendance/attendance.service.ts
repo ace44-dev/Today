@@ -6,8 +6,12 @@ import { normalizePhone } from '../notifications/notification-message.js';
 import { createSmsProvider, type SmsProvider } from '../notifications/sms-provider.js';
 import { likeTerm, toPaged, type PageParams } from '../common/pagination.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { absenceContacts, type ExtraPhones } from './absence-contacts.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Necha dars ketma-ket kelmasa menejerga ko'rsatiladi (ekranda 2 dan 10 gacha tanlanadi). */
+export const DEFAULT_ABSENCE_STREAK = 3;
 
 export class AbsenceNoticesDto {
   @Matches(DATE)
@@ -111,15 +115,22 @@ export class AttendanceService {
     }
     const rows: Array<{
       id: number; fullName: string; groupName: string; note: string; phones: string[]; intakeId: string | null; notified: boolean;
+      roomName: string | null; start: string | null; fatherName: string; motherName: string; extra: ExtraPhones | null;
     }> = await this.dataSource.query(
       `SELECT s.id, s.full_name AS "fullName", g.name AS "groupName", e.note, s.intake_id AS "intakeId",
               ARRAY[i.father_phone, i.mother_phone, i.phone1, i.phone2] AS phones,
+              i.father_name AS "fatherName", i.mother_name AS "motherName", i.extra_phones AS extra,
+              rm.name AS "roomName",
+              (SELECT to_char(min((slot->>'start_time')::time), 'HH24:MI') FROM jsonb_array_elements(g.schedule) slot
+               WHERE (slot->>'day_of_week')::int = extract(isodow FROM l.lesson_date)::int) AS start,
               EXISTS (SELECT 1 FROM notifications n WHERE n.student_id = s.intake_id AND n.kind = 'absence_notice'
                       AND n.status IN ('sent', 'logged') AND n.message LIKE '%' || $1::text || '%') AS notified
        FROM lesson_journal_entries e
        JOIN lesson_plans l ON l.id = e.lesson_id
        JOIN school_students s ON s.id = e.student_id
        JOIN school_groups g ON g.id = s.group_id
+       LEFT JOIN groups ag ON ag.id = g.admin_group_id
+       LEFT JOIN rooms rm ON rm.id = ag.room_id
        LEFT JOIN student_intakes i ON i.id = s.intake_id
        WHERE e.attendance = 'absent' AND l.lesson_date = $1::date ${groupFilter}
        ORDER BY g.name, s.full_name`,
@@ -129,9 +140,68 @@ export class AttendanceService {
       id: row.id,
       fullName: row.fullName,
       groupName: row.groupName,
+      roomName: row.roomName,
+      start: row.start,
       note: row.note,
       notified: row.notified,
       canNotify: Boolean(row.intakeId && row.phones.some((phone) => normalizePhone(phone))),
+      contacts: absenceContacts({
+        phone1: row.phones[2], phone2: row.phones[3], fatherPhone: row.phones[0], motherPhone: row.phones[1],
+        fatherName: row.fatherName, motherName: row.motherName, extra: row.extra,
+      }),
+    }));
+  }
+
+  /**
+   * Ketma-ket `minStreak` va undan ko'p dars kelmagan faol o'quvchilar. Faqat davomat olingan darslar sanaladi,
+   * oxirgi darsdan boshlab: kelgan yoki kechikkan dars ketma-ketlikni uzadi.
+   */
+  async absenceStreaks(minStreak: number, groupId?: number) {
+    const params: unknown[] = [minStreak];
+    let groupFilter = '';
+    if (groupId) {
+      params.push(groupId);
+      groupFilter = 'AND s.group_id = $2';
+    }
+    const rows: Array<{
+      id: number; intakeId: string | null; fullName: string; groupId: number; groupName: string;
+      streak: number; lastAttended: string | null; since: string; phones: Array<string | null>;
+    }> = await this.dataSource.query(
+      `WITH taken AS (
+         SELECT s.id AS sid, l.lesson_date, COALESCE(e.attendance, 'present') AS att,
+                ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY l.lesson_date DESC) AS rn
+         FROM school_students s
+         JOIN lesson_plans l ON l.group_id = s.group_id AND l.attendance_at IS NOT NULL
+         LEFT JOIN lesson_journal_entries e ON e.lesson_id = l.id AND e.student_id = s.id
+         WHERE s.is_active ${groupFilter}
+       ), streaks AS (
+         SELECT sid,
+                COALESCE(MIN(rn) FILTER (WHERE att <> 'absent'), MAX(rn) + 1) - 1 AS streak,
+                to_char(MAX(lesson_date) FILTER (WHERE att <> 'absent'), 'YYYY-MM-DD') AS "lastAttended"
+         FROM taken GROUP BY sid
+       )
+       SELECT s.id, s.intake_id AS "intakeId", s.full_name AS "fullName", g.id AS "groupId", g.name AS "groupName",
+              st.streak::int AS streak, st."lastAttended", to_char(since.lesson_date, 'YYYY-MM-DD') AS since,
+              ARRAY[i.phone1, i.father_phone, i.mother_phone] AS phones
+       FROM streaks st
+       JOIN school_students s ON s.id = st.sid
+       JOIN school_groups g ON g.id = s.group_id
+       JOIN taken since ON since.sid = st.sid AND since.rn = st.streak
+       LEFT JOIN student_intakes i ON i.id = s.intake_id
+       WHERE st.streak >= $1
+       ORDER BY st.streak DESC, s.full_name`,
+      params,
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      intakeId: row.intakeId,
+      fullName: row.fullName,
+      groupId: row.groupId,
+      groupName: row.groupName,
+      streak: row.streak,
+      since: row.since,
+      lastAttended: row.lastAttended,
+      phones: [...new Set(row.phones.filter((phone): phone is string => Boolean(phone && phone.trim())))].slice(0, 2),
     }));
   }
 

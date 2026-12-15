@@ -6,9 +6,11 @@ import {
 import { DataSource, type EntityManager } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
-import { CreateGroupDto, UpdateGroupDto } from './dto/group.dto.js';
+import { CreateGroupDto, RemoveGroupMemberDto, UpdateGroupDto } from './dto/group.dto.js';
+import { DEPARTURE_REASONS } from './departure-reasons.js';
 import { refreshLessonPlans } from '../school/lesson-plan-generator.js';
 import { buildTeacherNotice } from './teacher-notice.js';
+import { issueStudentCredentials, type StudentCredentials } from '../students/student-credentials.js';
 
 const SELECT = `
   SELECT g.id, g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
@@ -159,7 +161,12 @@ export class GroupsService {
     return this.findOne(id);
   }
 
-  async addMember(groupId: number, studentId: string) {
+  /**
+   * Guruhga o'quvchi qo'shadi. Menejer qo'shsa va o'quvchi panelida hali hisobi bo'lmasa, kirish kodi va parol yaratilib,
+   * javobda BIR MARTA qaytadi (menejer o'quvchiga beradi). Boshqa rol (superadmin) qo'shsa parol yaratilmaydi, menejer keyin o'quvchi kartasidan yaratadi.
+   */
+  async addMember(groupId: number, studentId: string, actorRole?: string) {
+    let credentials: (StudentCredentials & { fullName: string }) | null = null;
     await this.dataSource.transaction(async (manager) => {
       // Guruh qatorini qulflab, bir vaqtda sig'imdan oshib ketishining oldini olamiz.
       const [group] = await manager.query(
@@ -193,13 +200,25 @@ export class GroupsService {
         ),
       );
       await this.syncJournalMembers(manager, groupId, studentId);
+      if (actorRole === 'manager') credentials = await this.issueMemberCredentials(manager, studentId);
       if (inserted[0]) await this.notifyTeacher(manager, groupId, studentId);
       await manager.query(
         `UPDATE student_intakes SET status = 'grouped' WHERE id = $1`,
         [studentId],
       );
     });
-    return this.findOne(groupId);
+    return { ...(await this.findOne(groupId)), credentials };
+  }
+
+  /** O'quvchining jurnal yozuvida kirish kodi bo'lmasa, kod va parol beradi (bor bo'lsa hech narsa o'zgarmaydi). */
+  private async issueMemberCredentials(manager: EntityManager, intakeId: string): Promise<(StudentCredentials & { fullName: string }) | null> {
+    const rows: { id: number; fullName: string; accessCode: string | null }[] = await manager.query(
+      `SELECT id, full_name AS "fullName", access_code AS "accessCode" FROM school_students WHERE intake_id = $1 AND is_active = true ORDER BY id`,
+      [intakeId],
+    );
+    if (rows.length === 0 || rows.some((row) => row.accessCode)) return null;
+    const credentials = await issueStudentCredentials(manager, rows[0].id);
+    return { ...credentials, fullName: rows[0].fullName };
   }
 
   /**
@@ -300,7 +319,7 @@ export class GroupsService {
     );
   }
 
-  async removeMember(groupId: number, studentId: string) {
+  async removeMember(groupId: number, studentId: string, dto: RemoveGroupMemberDto, actorId?: number) {
     await this.dataSource.transaction(async (manager) => {
       const deleted = await manager.query(
         `DELETE FROM group_members WHERE group_id = $1 AND student_id = $2
@@ -308,6 +327,11 @@ export class GroupsService {
         [groupId, studentId],
       );
       if (!returnedRows(deleted)[0]) throw new NotFoundException('O‘quvchi guruhda yo‘q.');
+      await manager.query(
+        `INSERT INTO group_departures (group_id, student_id, reason, note, removed_by)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [groupId, studentId, dto.reason, (dto.note ?? '').trim().slice(0, 300), actorId ?? null],
+      );
       await manager.query(
         `UPDATE school_students SET is_active = false
          WHERE intake_id = $2 AND group_id IN (SELECT id FROM school_groups WHERE admin_group_id = $1)`,
@@ -326,4 +350,31 @@ export class GroupsService {
     });
     return this.findOne(groupId);
   }
+
+  /** Oxirgi `days` kunda guruhdan chiqarilganlar: sabab bo'yicha sonlar va ro'yxat. */
+  async departures(days: number) {
+    const items: Array<{
+      id: number; studentId: string; fullName: string; groupId: number; groupName: string;
+      reason: string; note: string; removedBy: string | null; at: string;
+    }> = await this.dataSource.query(
+      `SELECT d.id, d.student_id AS "studentId", i.full_name AS "fullName", d.group_id AS "groupId",
+              g.name AS "groupName", d.reason, d.note, u.full_name AS "removedBy", d.created_at AS at
+       FROM group_departures d
+       JOIN student_intakes i ON i.id = d.student_id
+       JOIN groups g ON g.id = d.group_id
+       LEFT JOIN users u ON u.id = d.removed_by
+       WHERE d.created_at >= now() - ($1::int * interval '1 day')
+       ORDER BY d.created_at DESC
+       LIMIT 500`,
+      [days],
+    );
+    const counts = new Map<string, number>();
+    for (const item of items) counts.set(item.reason, (counts.get(item.reason) ?? 0) + 1);
+    const byReason = Object.entries(DEPARTURE_REASONS)
+      .map(([reason, label]) => ({ reason, label, count: counts.get(reason) ?? 0 }))
+      .filter((row) => row.count > 0)
+      .sort((a, b) => b.count - a.count);
+    return { days, total: items.length, byReason, items };
+  }
 }
+

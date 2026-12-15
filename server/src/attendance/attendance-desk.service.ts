@@ -79,7 +79,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
          SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true`,
         [
           `Davomat olinmadi: ${row.groupName}`,
-          `${row.teacherName} ning soat ${row.start} dagi darsi boshlanganiga ${graceMinutes} daqiqadan oshdi, davomat hali olinmagan. “Davomat olish” bo‘limidan davomatni oling.`,
+          `${row.teacherName} ning soat ${row.start} dagi darsi boshlanganiga ${graceMinutes} daqiqadan oshdi, davomat hali olinmagan. “Davomat” bo‘limidan davomatni oling.`,
         ],
       );
     }
@@ -103,7 +103,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
     const { graceMinutes } = await this.getSettings();
     return this.dataSource.query(
       `WITH t AS (SELECT now() AT TIME ZONE 'Asia/Tashkent' AS ts)
-       SELECT g.id AS "groupId", g.name AS "groupName", u.full_name AS "teacherName",
+       SELECT g.id AS "groupId", g.name AS "groupName", u.full_name AS "teacherName", rm.name AS "roomName",
               to_char((slot->>'start_time')::time, 'HH24:MI') AS start,
               to_char((slot->>'end_time')::time, 'HH24:MI') AS "end",
               l.attendance_at AS "takenAt", tb.full_name AS "takenByName", l.attendance_role AS "takenByRole",
@@ -118,6 +118,8 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
        CROSS JOIN LATERAL jsonb_array_elements(g.schedule) AS slot
        JOIN teachers tc ON tc.id = g.teacher_id
        JOIN users u ON u.id = tc.user_id
+       LEFT JOIN groups ag ON ag.id = g.admin_group_id
+       LEFT JOIN rooms rm ON rm.id = ag.room_id
        LEFT JOIN lesson_plans l ON l.group_id = g.id AND l.lesson_date = $1::date
        LEFT JOIN users tb ON tb.id = l.attendance_by
        WHERE g.admin_group_id IS NOT NULL AND (slot->>'day_of_week')::int = extract(isodow FROM $1::date)::int

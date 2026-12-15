@@ -4,7 +4,7 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles } from '../auth/roles.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { parsePage } from '../common/pagination.js';
-import { AbsenceNoticesDto, AttendanceService } from './attendance.service.js';
+import { AbsenceNoticesDto, AttendanceService, DEFAULT_ABSENCE_STREAK } from './attendance.service.js';
 import { AttendanceDeskService } from './attendance-desk.service.js';
 import { SaveSheetDto, UpdateAttendanceSettingsDto } from './attendance-desk.dto.js';
 
@@ -82,6 +82,13 @@ export class AttendanceController {
     const day = date ?? today();
     if (!DATE.test(day)) throw new BadRequestException('Sana YYYY-MM-DD ko‘rinishida bo‘lsin.');
     return this.attendanceService.absentOn(day, Number(groupId) || undefined);
+  }
+
+  @Get('streaks')
+  streaks(@Query('min') min?: string, @Query('groupId') groupId?: string) {
+    const value = Math.floor(Number(min));
+    const minStreak = Number.isFinite(value) ? Math.min(Math.max(value, 2), 10) : DEFAULT_ABSENCE_STREAK;
+    return this.attendanceService.absenceStreaks(minStreak, Number(groupId) || undefined);
   }
 
   @Post('absence-notices')

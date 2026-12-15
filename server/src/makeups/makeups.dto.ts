@@ -20,6 +20,5 @@ export class CompleteMakeupDto {
 
 export class UpdateMakeupSettingsDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) teacherRate: number;
-  @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) supportRate: number;
   @Matches(DATE, { message: 'Sana YYYY-MM-DD ko‘rinishida bo‘lsin.' }) makeupFrom: string;
 }

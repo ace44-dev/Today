@@ -135,7 +135,7 @@ const TASK_SELECT = `
     t.assignee_id AS "assigneeId", a.full_name AS "assigneeName", a.role AS "assigneeRole",
     c.full_name AS "createdByName", t.created_by AS "createdById", to_char(t.due_date, 'YYYY-MM-DD') AS "dueDate",
     t.created_at AS "createdAt", t.kpi_amount AS "kpiAmount",
-    EXISTS (SELECT 1 FROM kpi_entries k WHERE k.rule_key = 'task' AND k.ref_type = 'task' AND k.ref_id = t.id) AS "kpiAwarded",
+    EXISTS (SELECT 1 FROM kpi_entries k WHERE k.rule_key = 'task' AND k.ref_type = 'task' AND k.ref_id = t.id::text) AS "kpiAwarded",
     COALESCE((
       SELECT json_agg(json_build_object('id', s.id, 'position', s.position, 'title', s.title,
         'completedAt', s.completed_at) ORDER BY s.position)
