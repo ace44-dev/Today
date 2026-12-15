@@ -298,7 +298,7 @@ export class StudentsService {
     await this.studentIntakes.save(intake);
     const completeness = intakeCompleteness(intake);
     if (completeness.level === 'complete') {
-      await awardKpi(this.dataSource, { userId: registeredBy, ruleKey: 'intake_complete', refType: 'intake', refId: Number(intake.id), label: `Anketa: ${intake.fullName}` });
+      await awardKpi(this.dataSource, { userId: registeredBy, ruleKey: 'intake_complete', refType: 'intake', refId: intake.id, label: `Anketa: ${intake.fullName}` });
     }
     return {
       id: intake.id,
@@ -509,6 +509,7 @@ export class StudentsService {
         [id, value.decision, value.note, userId],
       );
       if (value.decision === 'agreed') {
+        await awardKpi(manager, { userId, ruleKey: 'deal_agreed', refType: 'deal', refId: id, label: student.fullName });
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body)
            SELECT id, 'deal_agreed', 'O‘quvchi guruh kutmoqda', $1 FROM users WHERE role = 'manager' AND is_active`,

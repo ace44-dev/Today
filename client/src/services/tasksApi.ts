@@ -20,6 +20,10 @@ export interface Task {
   createdById: number | null;
   dueDate: string | null;
   createdAt: string;
+  /** Vazifa 100% bajarilganda xodimga yoziladigan KPI (so'm); 0 bo'lsa KPI yo'q. */
+  kpiAmount: number;
+  /** KPI xodimga allaqachon yozilganmi. */
+  kpiAwarded: boolean;
   steps: TaskStep[];
   status: TaskStatus;
   doneSteps: number;
@@ -52,9 +56,10 @@ export const getTasks = (params: { assigneeId?: number; status?: string } = {}) 
   return adminApi<Task[]>(`/tasks${suffix ? `?${suffix}` : ""}`);
 };
 export const getTaskAssignees = () => adminApi<TaskAssignee[]>("/tasks/assignees");
-export const createTask = (input: { title: string; description?: string; assigneeId: number; dueDate?: string; steps: Array<{ title: string }> }) =>
-  adminApi<Task>("/tasks", { method: "POST", body: JSON.stringify(input) });
-export const updateTask = (id: number, input: { title?: string; description?: string; assigneeId?: number; dueDate?: string; addSteps?: Array<{ title: string }> }) =>
+/** Bitta xodimga (`assigneeId`) yoki butun rolga (`assigneeRole`: har xodimga alohida vazifa) beriladi. */
+export const createTask = (input: { title: string; description?: string; assigneeId?: number; assigneeRole?: string; kpiAmount?: number; dueDate?: string; steps: Array<{ title: string }> }) =>
+  adminApi<Task[]>("/tasks", { method: "POST", body: JSON.stringify(input) });
+export const updateTask = (id: number, input: { title?: string; description?: string; assigneeId?: number; kpiAmount?: number; dueDate?: string; addSteps?: Array<{ title: string }> }) =>
   adminApi<Task>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 export const completeTaskStep = (taskId: number, stepId: number) =>
   adminApi<Task>(`/tasks/${taskId}/steps/${stepId}/complete`, { method: "PATCH" });

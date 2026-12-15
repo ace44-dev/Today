@@ -26,3 +26,15 @@ Uch bo'lim: **Qoidalar**, **Xodimlar** (oylik, KPI manbalar bo'yicha, qo'lda bah
 - Qabul testiga savol qo'shgani uchun KPI (savollar ommaviy yuklanadi, keyin alohida hal qilinadi).
 - Tadbir summasini ham shu jadvalga ko'chirish.
 - Boshqa sahifalarni noutbuk uchun moslash (avval faqat KPI).
+
+
+## 2026-12-15: yakuniy qaror (qayta qurildi)
+- KPI faqat ish **100% bajarilganda** beriladi. "Yaxshi/o'rtacha/yomon" baho tizimi butunlay olib tashlandi.
+- KPI sahifasi ikki bo'lim: **"Nimaga KPI beriladi"** (bitta jadval, rol bo'yicha guruhlangan; summa maydondan chiqilganda va "Faol" almashganda o'zi saqlanadi, natija uchun daraja jadvali) va **"Oy hisobi"** (xodimlar: oylik + KPI; xodim ochilganda KPI qayerdan kelgani shu yerning o'zida ko'rinadi, alohida Tarix bo'limi yo'q). Yangi ishni KPI sahifasining o'zida qo'shib bo'lmaydi, qo'lda KPI berish ham yo'q.
+- Oylik bitta joyda: `users.monthly_salary` ("Oyliklar" bo'limi).
+- Vazifalar bo'limida alohida imkon bor: vazifaga "bajarilsa KPI" summasi qo'yiladi va butun rolga berish mumkin (`tasks.kpi_amount`, `kpi_entries.rule_key = 'task'`). KPI sahifasi bilan bog'liq emas.
+- KPI olib qo'yish (jarima, sabab majburiy) Xodimlar qatorida: `kpi_entries.rule_key = 'penalty'`, manfiy summa; Tarixdan qaytariladi. Foydalanuvchi bu fikrni hali tasdiqlamagan.
+- Migratsiya `1802700000000`.
+
+- 2026-12-15 (keyingi tuzatish): KPI sahifasi uch bo'lim: **KPI summalari** (rol bo'yicha alohida kartalar, qatorlar orasi ochiq, avtomatik saqlash), **Oy hisobi** (oylik fondi/KPI/to'lanadigan jami tilelari, xodim qatorida manbalar bo'yicha rangli chiziq, qidiruv, rol filtri, saralash, CSV) va **KPI tarixi** (kunlar bo'yicha guruhlangan; oy, xodim, ish turi filtri; jarimani qaytarish).
+- 2026-12-15: moliyachi (accountant) ishlari uchun KPI: `deal_agreed` (suhbatda "Kelishildi" qarori), `first_month_set` (birinchi oy summasi), `payment_recorded` (har bir to'lov; to'lov o'chirilsa KPI ham o'chadi). Summa 0 dan boshlanadi, superadmin belgilaydi. KPI faqat qoidadagi rolga yoziladi (to'lovni superadmin kiritsa, moliyachi KPI'si yozilmaydi). `kpi_entries.ref_id` matn bo'ldi (anketa raqami uuid; oldingi `Number(uuid)` xatosi tuzatildi). Migratsiya `1802800000000`.

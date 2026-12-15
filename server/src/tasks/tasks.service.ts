@@ -4,19 +4,25 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { DataSource } from 'typeorm';
 import { STAFF_ROLES } from '../auth/roles.js';
+import { recordKpi } from '../kpi/kpi-rules.js';
+import { KPI_ROLES } from '../kpi/kpi.dto.js';
 /** Vazifa oladigan rollar: tizimga kira oladigan barcha xodimlar (o'quvchilar bundan tashqari). */
 /** Vazifa olishi mumkin bo'lganlar: planshet akkaunti shaxs emas, unga vazifa berilmaydi. */
 const ASSIGNEE_ROLES: readonly string[] = STAFF_ROLES.filter((role) => role !== 'tablet');
+const MAX_KPI = 500_000_000;
 
 export class TaskStepDto {
   @IsString()
@@ -36,9 +42,24 @@ export class CreateTaskDto {
   @MaxLength(2000)
   description?: string;
 
+  /** Bitta xodimga beriladi; `assigneeRole` berilsa bu maydon kerak emas. */
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
-  assigneeId: number;
+  assigneeId?: number;
+
+  /** Butun rolga: shu roldagi har bir faol xodimga alohida vazifa yaratiladi (o'qituvchilarning hammasiga va hokazo). */
+  @IsOptional()
+  @IsIn(ASSIGNEE_ROLES)
+  assigneeRole?: string;
+
+  /** Vazifa 100% bajarilganda xodimga yoziladigan KPI (so'm). Faqat superadmin belgilaydi. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_KPI)
+  kpiAmount?: number;
 
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
@@ -69,6 +90,14 @@ export class UpdateTaskDto {
   @IsInt()
   assigneeId?: number;
 
+  /** Faqat superadmin va faqat bajarilmagan vazifada o'zgartiriladi. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_KPI)
+  kpiAmount?: number;
+
   /** Bo'sh qator ('') muddatni olib tashlaydi. */
   @IsOptional()
   @Matches(/^(\d{4}-\d{2}-\d{2})?$/)
@@ -96,6 +125,8 @@ interface TaskRow {
   createdById: number | null;
   dueDate: string | null;
   createdAt: string;
+  kpiAmount: number;
+  kpiAwarded: boolean;
   steps: Array<{ id: number; position: number; title: string; completedAt: string | null }>;
 }
 
@@ -103,7 +134,8 @@ const TASK_SELECT = `
   SELECT t.id, t.title, t.description,
     t.assignee_id AS "assigneeId", a.full_name AS "assigneeName", a.role AS "assigneeRole",
     c.full_name AS "createdByName", t.created_by AS "createdById", to_char(t.due_date, 'YYYY-MM-DD') AS "dueDate",
-    t.created_at AS "createdAt",
+    t.created_at AS "createdAt", t.kpi_amount AS "kpiAmount",
+    EXISTS (SELECT 1 FROM kpi_entries k WHERE k.rule_key = 'task' AND k.ref_type = 'task' AND k.ref_id = t.id) AS "kpiAwarded",
     COALESCE((
       SELECT json_agg(json_build_object('id', s.id, 'position', s.position, 'title', s.title,
         'completedAt', s.completed_at) ORDER BY s.position)
@@ -241,60 +273,83 @@ export class TasksService {
 
   async create(dto: CreateTaskDto, actor: { sub: number; role: string }) {
     const creatorId = actor.sub;
-    const [assignee] = await this.dataSource.query(
-      `SELECT id FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
-      [dto.assigneeId, this.assigneeRolesFor(actor.role)],
-    );
-    if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
+    const kpiAmount = dto.kpiAmount ?? 0;
+    if (kpiAmount > 0 && actor.role !== 'superadmin') throw new ForbiddenException('KPI summasini faqat superadmin belgilaydi.');
+    if (!dto.assigneeId && !dto.assigneeRole) throw new BadRequestException('Xodimni yoki rolni tanlang.');
+    if (dto.assigneeRole && !this.assigneeRolesFor(actor.role).includes(dto.assigneeRole)) {
+      throw new BadRequestException('Bu rolga vazifa bera olmaysiz.');
+    }
+    const assignees: Array<{ id: number; role: string }> = dto.assigneeRole
+      ? await this.dataSource.query(`SELECT id, role FROM users WHERE is_active = true AND role = $1 ORDER BY full_name`, [dto.assigneeRole])
+      : await this.dataSource.query(`SELECT id, role FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`, [
+          dto.assigneeId,
+          this.assigneeRolesFor(actor.role),
+        ]);
+    if (!assignees.length) throw new BadRequestException(dto.assigneeRole ? 'Bu rolda faol xodim yo‘q.' : 'Vazifa beriladigan xodim topilmadi.');
+    if (kpiAmount > 0 && assignees.some((person) => !(KPI_ROLES as readonly string[]).includes(person.role))) {
+      throw new BadRequestException('Bu rol uchun KPI berilmaydi: KPI summasini olib tashlang yoki KPI rolini tanlang.');
+    }
     const titles = dto.steps.map((step) => step.title.trim()).filter(Boolean);
     if (!titles.length) throw new BadRequestException('Kamida bitta bosqich kiriting.');
 
-    const taskId = await this.dataSource.transaction(async (manager) => {
-      const [task] = await manager.query(
-        `INSERT INTO tasks (title, description, assignee_id, created_by, due_date)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [dto.title.trim(), (dto.description ?? '').trim(), dto.assigneeId, creatorId, dto.dueDate ?? null],
-      );
-      for (const [index, title] of titles.entries()) {
-        await manager.query(`INSERT INTO task_steps (task_id, position, title) VALUES ($1, $2, $3)`, [
-          task.id,
-          index + 1,
-          title,
-        ]);
+    const taskIds = await this.dataSource.transaction(async (manager) => {
+      const ids: number[] = [];
+      for (const person of assignees) {
+        const [task] = await manager.query(
+          `INSERT INTO tasks (title, description, assignee_id, created_by, due_date, kpi_amount)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [dto.title.trim(), (dto.description ?? '').trim(), person.id, creatorId, dto.dueDate ?? null, kpiAmount],
+        );
+        for (const [index, title] of titles.entries()) {
+          await manager.query(`INSERT INTO task_steps (task_id, position, title) VALUES ($1, $2, $3)`, [task.id, index + 1, title]);
+        }
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_assigned', $2, $3, $4)`,
+          [
+            person.id,
+            `Yangi vazifa: ${dto.title.trim()}`,
+            `${titles.length} ta bosqich${dto.dueDate ? `, muddat: ${dto.dueDate}` : ''}${kpiAmount > 0 ? `, bajarsangiz KPI: ${new Intl.NumberFormat('uz-UZ').format(kpiAmount)} so‘m` : ''}.`,
+            task.id,
+          ],
+        );
+        ids.push(task.id as number);
       }
-      await manager.query(
-        `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_assigned', $2, $3, $4)`,
-        [
-          dto.assigneeId,
-          `Yangi vazifa: ${dto.title.trim()}`,
-          `${titles.length} ta bosqich${dto.dueDate ? `, muddat: ${dto.dueDate}` : ''}.`,
-          task.id,
-        ],
-      );
-      return task.id as number;
+      return ids;
     });
-    return present(await this.getRow(taskId));
+    return Promise.all(taskIds.map(async (id) => present(await this.getRow(id))));
   }
 
   async update(id: number, dto: UpdateTaskDto, actor: { sub: number; role: string }) {
     const actorId = actor.sub;
     const task = await this.assertCanManage(id, actor);
+    if (dto.kpiAmount !== undefined && dto.kpiAmount !== task.kpiAmount) {
+      if (actor.role !== 'superadmin') throw new ForbiddenException('KPI summasini faqat superadmin o‘zgartiradi.');
+      if (task.kpiAwarded || task.steps.every((step) => step.completedAt)) {
+        throw new BadRequestException('Bajarilgan vazifaning KPI summasini o‘zgartirib bo‘lmaydi.');
+      }
+      if (dto.kpiAmount > 0 && !(KPI_ROLES as readonly string[]).includes(task.assigneeRole)) {
+        throw new BadRequestException('Bu xodim roli uchun KPI berilmaydi.');
+      }
+    }
     const newTitles = (dto.addSteps ?? []).map((step) => step.title.trim()).filter(Boolean);
     const reassigned = dto.assigneeId !== undefined && dto.assigneeId !== task.assigneeId;
     if (task.steps.length + newTitles.length > 30) throw new BadRequestException('Bosqichlar soni 30 tadan oshmasin.');
     if (reassigned) {
       const [assignee] = await this.dataSource.query(
-        `SELECT id FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
+        `SELECT id, role FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
         [dto.assigneeId, this.assigneeRolesFor(actor.role)],
       );
       if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
+      if ((dto.kpiAmount ?? task.kpiAmount) > 0 && !(KPI_ROLES as readonly string[]).includes(assignee.role)) {
+        throw new BadRequestException('KPI berilgan vazifani KPI olmaydigan rolga o‘tkazib bo‘lmaydi.');
+      }
     }
 
     await this.dataSource.transaction(async (manager) => {
       await manager.query(
         `UPDATE tasks SET title = COALESCE($2, title), description = COALESCE($3, description),
            due_date = CASE WHEN $4::boolean THEN $5::date ELSE due_date END,
-           assignee_id = COALESCE($6, assignee_id), updated_at = now()
+           assignee_id = COALESCE($6, assignee_id), kpi_amount = COALESCE($7, kpi_amount), updated_at = now()
          WHERE id = $1`,
         [
           id,
@@ -303,6 +358,7 @@ export class TasksService {
           dto.dueDate !== undefined,
           dto.dueDate || null,
           reassigned ? dto.assigneeId : null,
+          dto.kpiAmount ?? null,
         ],
       );
       for (const [index, title] of newTitles.entries()) {
@@ -347,6 +403,9 @@ export class TasksService {
       ]);
       await manager.query(`UPDATE tasks SET updated_at = now() WHERE id = $1`, [taskId]);
       const isLast = task.steps[task.steps.length - 1].id === stepId;
+      if (isLast && task.kpiAmount > 0 && (KPI_ROLES as readonly string[]).includes(task.assigneeRole)) {
+        await recordKpi(manager, { userId: task.assigneeId, ruleKey: 'task', amount: task.kpiAmount, refType: 'task', refId: taskId, label: task.title });
+      }
       const [me] = await manager.query(`SELECT full_name FROM users WHERE id = $1`, [user.sub]);
       const [creator] = await manager.query(`SELECT created_by FROM tasks WHERE id = $1`, [taskId]);
       if (creator?.created_by && creator.created_by !== user.sub) {

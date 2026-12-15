@@ -17,7 +17,8 @@ import {
 import AssigneePicker from "./AssigneePicker";
 import { FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
-import { Badge, Dialog, Drawer, EmptyState, inputClass, PageHeader, primaryButton, secondaryButton } from "./ui";
+import { Badge, Dialog, Drawer, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
+import MoneyInput from "../components/MoneyInput";
 
 const ROLE_LABELS: Record<string, string> = {
   superadmin: "Superadmin",
@@ -153,6 +154,7 @@ function TaskRow({ task, active, onOpen }: { task: Task; active: boolean; onOpen
           </span>
         </span>
         <span className="flex shrink-0 flex-wrap items-center gap-3">
+          {task.kpiAmount > 0 && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${task.kpiAwarded ? "bg-green-100 text-green-700" : "bg-amber-50 text-amber-800"}`} title="Bajarilsa xodimga yoziladigan KPI">KPI {money(task.kpiAmount)}</span>}
           {due && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${due.tone}`}>{due.label}</span>}
           <span className="flex items-center gap-2">
             <StepPipeline task={task} className={pipelineWidth(task.steps.length)} labels />
@@ -289,6 +291,14 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
             </span>
           ) : <span className="font-normal text-gray-400">Belgilanmagan</span>}
         </Property>
+        {task.kpiAmount > 0 && (
+          <Property label="KPI">
+            <span className="flex flex-wrap items-center gap-2">
+              {money(task.kpiAmount)}
+              {task.kpiAwarded ? <Badge className="bg-green-100 text-green-700">Xodimga yozildi</Badge> : <span className="text-xs font-normal text-gray-500">100% bajarilganda yoziladi</span>}
+            </span>
+          </Property>
+        )}
         <Property label="Bajarilish">
           <span className="block">
             <span className="block h-2 max-w-[260px] overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={task.progress} aria-valuemin={0} aria-valuemax={100}>
@@ -316,12 +326,27 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
   );
 }
 
+/** KPI oladigan rollar (serverdagi KPI_ROLES bilan bir xil): KPI summasi qo'yilsa faqat shular tanlanadi. */
+const KPI_ROLES = ["manager", "examiner", "teacher", "author", "warehouse", "branch", "yurist", "accountant", "support_teacher"];
+
 /** Yangi vazifa yoki (task berilsa) mavjudini tahrirlash: bajarilgan bosqichlar o'zgarmaydi, yangilari oxiriga qo'shiladi. */
 function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assignees: TaskAssignee[]; onClose: () => void; onSaved: () => void }) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
+  const me = getAdminUser();
+  const isSuper = me?.role === "superadmin";
+  const [target, setTarget] = useState<"person" | "role">("person");
   const [assigneeId, setAssigneeId] = useState(task ? String(task.assigneeId) : "");
+  const [assigneeRole, setAssigneeRole] = useState("");
+  const [kpi, setKpi] = useState(task && task.kpiAmount > 0 ? String(task.kpiAmount) : "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
+  const withKpi = (Number(kpi) || 0) > 0;
+  const roleOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    assignees.filter((person) => !withKpi || KPI_ROLES.includes(person.role)).forEach((person) => counts.set(person.role, (counts.get(person.role) ?? 0) + 1));
+    return [...counts.entries()];
+  }, [assignees, withKpi]);
+  const kpiEditable = isSuper && (!task || (task.status !== "completed" && !task.kpiAwarded));
   const [steps, setSteps] = useState<string[]>(task ? [] : ["", ""]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -331,7 +356,10 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
   async function submit(event: FormEvent) {
     event.preventDefault();
     const cleaned = steps.map((step) => step.trim()).filter(Boolean);
-    if (!assigneeId) return setError("Xodimni tanlang.");
+    if (target === "person" && !assigneeId) return setError("Xodimni tanlang.");
+    if (target === "role" && !assigneeRole) return setError("Rolni tanlang.");
+    const kpiValue = Number(kpi) || 0;
+    if (kpiValue < 0 || !Number.isInteger(kpiValue)) return setError("KPI summasi butun va manfiy bo‘lmagan son bo‘lsin.");
     if (!task && cleaned.length === 0) return setError("Kamida bitta bosqich yozing.");
     setSaving(true);
     setError("");
@@ -341,6 +369,7 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
           title: title.trim(),
           description: description.trim(),
           assigneeId: Number(assigneeId),
+          ...(kpiEditable && kpiValue !== task.kpiAmount ? { kpiAmount: kpiValue } : {}),
           dueDate,
           addSteps: cleaned.map((item) => ({ title: item })),
         });
@@ -348,7 +377,8 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
         await createTask({
           title: title.trim(),
           description: description.trim() || undefined,
-          assigneeId: Number(assigneeId),
+          ...(target === "role" ? { assigneeRole } : { assigneeId: Number(assigneeId) }),
+          ...(isSuper && kpiValue > 0 ? { kpiAmount: kpiValue } : {}),
           dueDate: dueDate || undefined,
           steps: cleaned.map((item) => ({ title: item })),
         });
@@ -374,8 +404,34 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
       </label>
       <div className="text-sm font-semibold text-gray-700">
         Kimga beriladi
-        <AssigneePicker assignees={assignees} value={assigneeId} onChange={setAssigneeId} roleLabel={(key) => ROLE_LABELS[key] ?? key} />
+        {!task && (
+          <div role="tablist" className="mb-2 mt-1 inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
+            {([["person", "Bitta xodimga"], ["role", "Butun rolga"]] as const).map(([value, label]) => (
+              <button key={value} type="button" role="tab" aria-selected={target === value} onClick={() => setTarget(value)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${target === value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}>{label}</button>
+            ))}
+          </div>
+        )}
+        {target === "person" ? (
+          <AssigneePicker assignees={assignees} value={assigneeId} onChange={setAssigneeId} roleLabel={(key) => ROLE_LABELS[key] ?? key} />
+        ) : (
+          <div className="mt-1">
+            <select className={inputClass} value={assigneeRole} onChange={(event) => setAssigneeRole(event.target.value)} aria-label="Rol">
+              <option value="">Rolni tanlang…</option>
+              {roleOptions.map(([role, count]) => <option key={role} value={role}>{ROLE_LABELS[role] ?? role} — {count} ta xodim</option>)}
+            </select>
+            <p className="mt-1 text-xs font-normal text-gray-500">Shu roldagi har bir faol xodimga alohida vazifa yaratiladi; har kim o‘zinikini bajaradi.{withKpi && " KPI summasi borligi uchun faqat KPI oladigan rollar ko‘rinadi."}</p>
+          </div>
+        )}
       </div>
+      {(isSuper || (task && task.kpiAmount > 0)) && (
+        <label className="block max-w-xs text-sm font-semibold text-gray-700">
+          Bajarilsa KPI (so‘m)
+          <MoneyInput min={0} value={kpi} onChange={(event) => setKpi(event.target.value)} className={`${inputClass} mt-1`} placeholder="KPI berilmaydi" disabled={!kpiEditable} />
+          <span className="mt-1 block text-xs font-normal text-gray-500">
+            {kpiEditable ? "Oxirgi bosqich bajarilganda xodimning KPI’siga yoziladi. Bo‘sh qolsa, KPI berilmaydi." : "Bajarilgan vazifaning KPI’sini o‘zgartirib bo‘lmaydi."}
+          </span>
+        </label>
+      )}
       <label className="block max-w-xs text-sm font-semibold text-gray-700">
         Muddat
         <input type="date" className={`${inputClass} mt-1`} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />

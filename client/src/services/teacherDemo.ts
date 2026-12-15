@@ -146,7 +146,7 @@ export function demoTasks(): Task[] {
     const status = done === 0 ? 'pending' : done === steps.length ? 'completed' : 'in_progress';
     return {
       id, title, description, assigneeId: 1, assigneeName: 'Azizbek Karimov', assigneeRole: 'teacher', createdByName: 'Dilshod Rahimov', createdById: 2,
-      dueDate: due == null ? null : dateOnly(due), createdAt: day(-6).toISOString(),
+      dueDate: due == null ? null : dateOnly(due), createdAt: day(-6).toISOString(), kpiAmount: 0, kpiAwarded: false,
       steps: steps.map(([stepTitle, at], index) => ({ id: id * 10 + index, position: index + 1, title: stepTitle, completedAt: at ? at.toISOString() : null })),
       status, doneSteps: done, totalSteps: steps.length, progress: Math.round((done / steps.length) * 100),
       overdue: due != null && due < 0 && status !== 'completed',

@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, type Paged } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { awardKpi } from '../kpi/kpi-rules.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { suggestFirstMonthFee } from './first-month.js';
 import type { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
@@ -79,7 +80,7 @@ export class FinanceService {
 
   async createPayment(dto: CreatePaymentDto, userId: number) {
     const [student] = await this.dataSource.query(
-      `SELECT id FROM student_intakes WHERE id = $1`,
+      `SELECT id, full_name AS "fullName" FROM student_intakes WHERE id = $1`,
       [dto.studentId],
     );
     if (!student) throw new BadRequestException('O‘quvchi topilmadi.');
@@ -109,6 +110,7 @@ export class FinanceService {
         dto.receiptUrl || null,
       ],
     );
+    await awardKpi(this.dataSource, { userId, ruleKey: 'payment_recorded', refType: 'payment', refId: rows[0].id, label: `To‘lov: ${student.fullName}` });
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
     return payment;
   }
@@ -118,6 +120,7 @@ export class FinanceService {
       await this.dataSource.query(`DELETE FROM payments WHERE id = $1 RETURNING id, receipt_url`, [id]),
     );
     if (!deleted[0]) throw new NotFoundException('To‘lov topilmadi.');
+    await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'payment_recorded' AND ref_type = 'payment' AND ref_id = $1`, [String(id)]);
     await this.uploads.remove((deleted[0] as { receipt_url?: string }).receipt_url);
     return { message: 'To‘lov o‘chirildi.' };
   }
@@ -219,6 +222,7 @@ export class FinanceService {
       `UPDATE group_members SET first_month_fee = $3, first_month_by = $4, first_month_at = now() WHERE group_id = $1 AND student_id = $2`,
       [groupId, studentId, amount, userId],
     );
+    await awardKpi(this.dataSource, { userId, ruleKey: 'first_month_set', refType: 'first_month', refId: `${groupId}:${studentId}`, label: `Birinchi oy: ${amount}` });
     return { studentId, groupId, firstMonthFee: amount };
   }
 
