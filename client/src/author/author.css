@@ -190,7 +190,7 @@ button.au-link:hover { text-decoration: underline; }
 .au-chips button.is-on i { background: rgba(255, 255, 255, .18); color: #fff; }
 
 /* Fan o'zgarmas: sahifa belgilaydi */
-.au-fixed { display: grid; align-content: center; gap: 2px; min-height: 52px; padding: 0 2px; }
+.au-fixed { display: grid; align-content: center; gap: 2px; min-height: 52px; padding: 6px 12px; border: 1px dashed #cfd7e6; border-radius: 12px; background: #f6f8fc; }
 .au-fixed .au-label { color: #526079; font-size: 13px; font-weight: 600; }
 .au-fixed b { font-size: 16px; color: #1b2a44; }
 .au-fixed small { color: #526079; font-size: 13px; }
@@ -204,6 +204,7 @@ button.au-link:hover { text-decoration: underline; }
 .au-qnav button.is-review { border-color: #e1b64f; background: #fff4d6; color: #6b4a00; }
 .au-qnav button.is-bad { border-color: #e09a8f; background: #fde8e4; color: #8a2a1c; }
 .au-qbar .au-link { flex: none; white-space: nowrap; font-size: 13px; }
+.au-qbar.is-plain { position: static; padding: 0; border: 0; background: none; backdrop-filter: none; justify-content: flex-end; }
 .au-questions { display: grid; gap: 6px; }
 .au-qrow { display: flex; align-items: center; gap: 6px; border: 1px solid #eaeff6; border-radius: 10px; background: #fff; }
 .au-qrow:hover { border-color: #c3cde0; }
@@ -237,3 +238,9 @@ button.au-link:hover { text-decoration: underline; }
 .au-paper-main b { font-size: 15px; }
 .au-paper-kind { font-size: 11px; }
 .au-skills { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.au-flag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fde8e4; color: #8a2a1c; font-size: 11px; font-weight: 800; vertical-align: middle; }
+.au-link.is-danger { display: inline-flex; align-items: center; gap: 6px; color: #b4412f; }
+.au-section-body { grid-template-columns: minmax(0, 1fr); }
+.au-add-row .au-link { margin-left: auto; align-self: center; font-size: 13px; }
+.au-questions { grid-template-columns: minmax(0, 1fr); }

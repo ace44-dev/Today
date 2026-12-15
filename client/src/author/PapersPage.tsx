@@ -102,6 +102,12 @@ function PapersList({ page }: { page: PaperPage }) {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Amalni bajarib bo‘lmadi."); }
   }
 
+  async function removeEmptyDrafts() {
+    if (emptyDrafts.length === 0) return;
+    if (!window.confirm(`${emptyDrafts.length} ta bo‘sh qoralama varaq o‘chiriladi (savoli yo‘q). Davom etasizmi?`)) return;
+    await act(async () => { for (const paper of emptyDrafts) await deletePaper(paper.id); }, `${emptyDrafts.length} ta bo‘sh varaq o‘chirildi.`);
+  }
+
   const setKind = (value: string) => setParams(value ? { kind: value } : {});
   const showTemplateSelect = templates.length > 1;
   const PageIcon = page.icon;
@@ -120,6 +126,12 @@ function PapersList({ page }: { page: PaperPage }) {
       .sort((a, b) => sort === "title" ? a.title.localeCompare(b.title, "uz") : sort === "questions" ? b.questions - a.questions : b.updatedAt.localeCompare(a.updatedAt));
   }, [papers, search, statusFilter, sort]);
   const filtering = search.trim() !== "" || statusFilter !== "active" || formatChoice !== "";
+  const total = papers?.length ?? 0;
+  /** Qidiruv va saralash faqat ro'yxat uzun bo'lganda kerak; format tanlovi esa bir necha format haqiqatan bor bo'lsa. */
+  const manyPapers = total > 6;
+  const formatsPresent = new Set((papers ?? []).map((paper) => paper.format ?? "")).size > 1;
+  const isEmptyDraft = (paper: PaperSummary) => paper.status === "draft" && paper.questions === 0 && paper.importStatus !== "processing";
+  const emptyDrafts = (papers ?? []).filter(isEmptyDraft);
 
   return (
     <div className="au-page">
@@ -140,25 +152,34 @@ function PapersList({ page }: { page: PaperPage }) {
         {KINDS.map((k) => <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "is-on" : ""} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}
       </div>
 
-      <div className="au-toolbar">
-        <label className="au-search"><Search size={16} aria-hidden /><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Varaq nomi bo‘yicha qidirish" aria-label="Varaq qidirish" /></label>
-        {templates.length > 1 && (
-          <select className="au-select" value={formatChoice} onChange={(e) => setFormatChoice(e.target.value)} aria-label="Format bo‘yicha">
-            <option value="">Barcha formatlar</option>
-            {templates.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        )}
-        <select className="au-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Saralash">
-          <option value="updated">Yangilangan avval</option>
-          <option value="title">Nomi bo‘yicha</option>
-          <option value="questions">Savollar soni bo‘yicha</option>
-        </select>
-        <div className="au-chips" role="group" aria-label="Holat">
-          {([["active", "Faol", counts.active], ["draft", "Qoralama", counts.draft], ["published", "Nashr qilingan", counts.published], ["archived", "Arxiv", counts.archived]] as const).map(([value, label, count]) => (
-            <button key={value} type="button" aria-pressed={statusFilter === value} className={statusFilter === value ? "is-on" : ""} onClick={() => setStatusFilter(value)}>{label} <i>{count}</i></button>
-          ))}
+      {(total > 0 || filtering) && (
+        <div className="au-toolbar">
+          {(manyPapers || search) && <label className="au-search"><Search size={16} aria-hidden /><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Varaq nomi bo‘yicha qidirish" aria-label="Qidirish" /></label>}
+          {templates.length > 1 && (formatsPresent || formatChoice) && (
+            <select className="au-select" value={formatChoice} onChange={(e) => setFormatChoice(e.target.value)} aria-label="Format bo‘yicha">
+              <option value="">Barcha formatlar</option>
+              {templates.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          )}
+          {manyPapers && (
+            <select className="au-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Saralash">
+              <option value="updated">Yangilangan avval</option>
+              <option value="title">Nomi bo‘yicha</option>
+              <option value="questions">Savollar soni bo‘yicha</option>
+            </select>
+          )}
+          <div className="au-chips" role="group" aria-label="Holat">
+            {([["active", "Faol", counts.active], ["draft", "Qoralama", counts.draft], ["published", "Nashr qilingan", counts.published], ["archived", "Arxiv", counts.archived]] as const)
+              .filter(([value, , count]) => value === "active" || count > 0 || statusFilter === value)
+              .map(([value, label, count]) => (
+                <button key={value} type="button" aria-pressed={statusFilter === value} className={statusFilter === value ? "is-on" : ""} onClick={() => setStatusFilter(value)}>{label} <i>{count}</i></button>
+              ))}
+          </div>
+          {emptyDrafts.length > 0 && statusFilter !== "archived" && (
+            <button type="button" className="au-link is-danger" onClick={() => void removeEmptyDrafts()}><Trash2 size={14} /> {emptyDrafts.length} ta bo‘sh qoralamani o‘chirish</button>
+          )}
         </div>
-      </div>
+      )}
 
       <div className="au-card is-flush">
         {!papers ? <p className="au-empty">Yuklanmoqda…</p> : shown.length === 0 ? (
@@ -171,9 +192,9 @@ function PapersList({ page }: { page: PaperPage }) {
               <li key={paper.id}>
                 <Link to={`${base}/exams/${page.slug}/${paper.id}`} className="au-paper-main">
                   <span className="au-paper-kind">{KIND_LABEL[paper.kind]}</span>
-                  <b>{paper.title}</b>
-                  <small>{showFormat && templateById(paper.format) ? `${templateById(paper.format)?.label} · ` : ""}{paper.durationMin ? `${paper.durationMin} daqiqa · ` : ""} {paper.sections} bo‘lim · {paper.questions} savol · {paper.points} ball · {new Date(paper.updatedAt).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}</small>
-                  <span className="au-skills">{paper.skills.map((s) => <i key={s}>{SKILL_LABEL[s]}</i>)}</span>
+                  <b>{paper.title}{isEmptyDraft(paper) && paper.importStatus !== "failed" && <span className="au-flag">Bo‘sh</span>}</b>
+                  <small>{showFormat && templateById(paper.format) ? `${templateById(paper.format)?.label} · ` : ""}{paper.durationMin ? `${paper.durationMin} daqiqa · ` : ""} {paper.sections} bo‘lim · {paper.questions} savol · {paper.points} ball · {new Date(paper.updatedAt).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small>
+                  <span className="au-skills">{paper.skills.filter((s) => s !== "general").map((s) => <i key={s}>{SKILL_LABEL[s]}</i>)}</span>
                   {paper.importStatus === "processing" && <span className="au-import is-processing"><LoaderCircle size={14} className="au-spin" /> AI o‘qimoqda… {paper.importProgress}</span>}
                   {paper.importStatus === "failed" && <span className="au-import is-failed">PDF o‘qilmadi: {paper.importError}</span>}
                   {paper.importStatus === "done" && paper.importError && <span className="au-import is-failed">{paper.importError}</span>}

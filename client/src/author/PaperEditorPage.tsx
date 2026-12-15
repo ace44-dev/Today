@@ -224,6 +224,9 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
   const auto = section.skill !== "writing" && section.skill !== "speaking";
   const points = section.questions.reduce((sum, q) => sum + q.points, 0);
   const canPaste = auto;
+  /** Raqam tugmalari faqat uzun bo'limda yoki muammoli savol bo'lsa kerak: qisqa ro'yxatda pastdagi qatorlarning o'zi yetadi. */
+  const expandLink = section.questions.length > 1 ? <button type="button" className="au-link" onClick={() => { setExpandAll(!expandAll); setOpenQ(null); }}>{expandAll ? "Hammasini yig‘ish" : "Hammasini ochish"}</button> : null;
+  const showNav = section.questions.length > 12 || section.questions.some((q) => questionProblem(q) || q.needsReview);
   const showQuestion = (i: number) => {
     setOpen(true); setOpenQ(i);
     window.setTimeout(() => document.getElementById(`q-${index}-${i}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
@@ -239,7 +242,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
     <section id={`sec-${index}`} className={`au-section is-${section.skill}`}>
       <header className="au-section-head">
         <button type="button" className="au-collapse" aria-expanded={open} aria-label={open ? "Yig‘ish" : "Ochish"} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
-        <span className={`au-skill is-${section.skill}`}>{SKILL_LABEL[section.skill]}</span>
+        {section.skill !== "general" && <span className={`au-skill is-${section.skill}`}>{SKILL_LABEL[section.skill]}</span>}
         <input className="au-title-input" value={section.title} onChange={(e) => set({ title: e.target.value })} placeholder="Bo‘lim nomi" aria-label="Bo‘lim nomi" />
         <span className="au-section-meta">{section.questions.length} savol · {points} ball</span>
         <div className="au-q-tools">
@@ -251,7 +254,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
 
       {open && (
         <div className="au-section-body">
-          <p className="au-hint">{SKILL_HINT[section.skill]}</p>
+          {section.skill !== "general" && <p className="au-hint">{SKILL_HINT[section.skill]}</p>}
           <div className="au-grid-2">
             <label>Davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={section.durationMin ?? ""} onChange={(e) => set({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
             <label>Ko‘rsatma (o‘quvchiga)<input className={inputClass} value={section.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Masalan: Barcha savollarga javob bering" /></label>
@@ -263,7 +266,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
             </label>
           )}
 
-          {section.questions.length > 0 && (
+          {showNav && (
             <div className="au-qbar">
               <div className="au-qnav" role="group" aria-label="Savollar navigatori">
                 {section.questions.map((q, i) => {
@@ -271,7 +274,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
                   return <button key={i} type="button" className={`${openQ === i ? "is-on " : ""}${bad ? "is-bad " : q.needsReview ? "is-review " : ""}`.trim()} title={bad ?? (q.needsReview ? "Tekshirilishi kerak" : previewText(q))} onClick={() => showQuestion(i)}>{i + 1}</button>;
                 })}
               </div>
-              <button type="button" className="au-link" onClick={() => { setExpandAll(!expandAll); setOpenQ(null); }}>{expandAll ? "Hammasini yig‘ish" : "Hammasini ochish"}</button>
+              {expandLink}
             </div>
           )}
           <div className="au-questions">
@@ -287,6 +290,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
           <div className="au-add-row">
             <button type="button" className={secondaryButton} onClick={addQuestion}><Plus size={16} /> {auto ? "Savol qo‘shish" : "Topshiriq qo‘shish"}</button>
             {canPaste && <button type="button" className={secondaryButton} onClick={() => { setPasteText(""); setPasting(true); }}><ClipboardPaste size={16} /> Matndan qo‘shish</button>}
+            {!showNav && expandLink}
           </div>
         </div>
       )}
@@ -333,7 +337,6 @@ export default function PaperEditorPage() {
   const [notice, setNotice] = useState("");
   const draft = useRef<Paper | null>(null);
   const importing = paper?.importStatus === "processing";
-  const [moreSkills, setMoreSkills] = useState(false);
   const [jump, setJump] = useState<Jump | null>(null);
 
   useEffect(() => {
@@ -442,7 +445,7 @@ export default function PaperEditorPage() {
         <div className="au-grid-meta">
           <label className="is-wide">Imtihon nomi<input className={inputClass} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
           <label>Turi<select className={inputClass} value={paper.kind} onChange={(e) => touch({ kind: e.target.value as PaperKind })}>{(Object.keys(KIND_LABEL) as PaperKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
-          <div className="au-fixed"><span className="au-label">Fan</span><b>{paper.subject}</b>{templateById(paper.format) && <small>{templateById(paper.format)?.label}</small>}</div>
+          <div className="au-fixed" title="Fan sahifadan olinadi va o‘zgarmaydi"><span className="au-label">Fan</span><b>{paper.subject}</b>{templateById(paper.format) && <small>{templateById(paper.format)?.label}</small>}</div>
           <label>Umumiy davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
           <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uchun, qanday o‘tkaziladi" /></label>
         </div>
@@ -469,21 +472,20 @@ export default function PaperEditorPage() {
       ))}
 
       <section className="au-card au-add-sections">
-        {english || moreSkills ? (
+        {english ? (
           <>
-            <div><h3>Bo‘lim qo‘shish</h3><p>Ingliz tili imtihoni: Listening, Reading, Writing, Speaking. Boshqa fanlar uchun «Umumiy».</p></div>
+            <div><h3>Bo‘lim qo‘shish</h3><p>Listening, Reading, Writing, Speaking yoki oddiy test bo‘limini tanlang.</p></div>
             <div className="au-skill-buttons">
-              {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {SKILL_LABEL[skill]}</button>)}
+              {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {skill === "general" ? "Test bo‘limi" : SKILL_LABEL[skill]}</button>)}
               {paper.sections.length === 0 && <TemplatePicker subject={paper.subject} onPick={applyTemplate} />}
             </div>
           </>
         ) : (
           <>
-            <div><h3>Bo‘lim qo‘shish</h3><p>Har bir bo‘limga variantli, qisqa javobli yoki ochiq savollarni o‘zingiz qo‘shasiz. Odatda: A — variantli, B — qisqa javobli, C — ochiq topshiriqlar.</p></div>
+            <div><h3>Bo‘lim qo‘shish</h3><p>Bo‘limga variantli, qisqa javobli yoki ochiq savollarni qo‘shasiz.</p></div>
             <div className="au-skill-buttons">
               {paper.sections.length === 0 && <TemplatePicker subject={paper.subject} onPick={applyTemplate} />}
               <button type="button" className={secondaryButton} onClick={() => addSection("general")}><Plus size={16} /> Bo‘lim qo‘shish</button>
-              <button type="button" className="au-link" onClick={() => setMoreSkills(true)}>Ingliz tili bo‘limlari (Listening, Reading…)</button>
             </div>
           </>
         )}
