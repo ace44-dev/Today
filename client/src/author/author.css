@@ -244,3 +244,10 @@ button.au-link:hover { text-decoration: underline; }
 .au-section-body { grid-template-columns: minmax(0, 1fr); }
 .au-add-row .au-link { margin-left: auto; align-self: center; font-size: 13px; }
 .au-questions { grid-template-columns: minmax(0, 1fr); }
+
+/* Savol turlari (kinds/): tayyor variantlar va bir nechta to'g'ri variant */
+.au-option input[type="checkbox"] { width: 18px; height: 18px; accent-color: #1f9d6a; }
+.au-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.au-presets button { height: 30px; padding: 0 12px; border: 1px solid #d8dfeb; border-radius: 999px; background: #fff; color: #3d4a62; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.au-presets button:hover { border-color: #1f9d6a; color: #0a6b43; }
+.au-presets button.is-on { border-color: #1f9d6a; background: #e6f6ee; color: #0a6b43; }

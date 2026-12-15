@@ -11,6 +11,13 @@ const storeKey = (sittingId: number) => `today_paper_answers_v1_${sittingId}`
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 const isAnswered = (value: number | string | undefined) => (typeof value === 'string' ? value.trim() !== '' : value !== undefined)
+/** Bir nechta variant javobi "0,2" ko'rinishida (tartiblangan) saqlanadi va yuboriladi. */
+const toggleChoice = (current: number | string | undefined, index: number) => {
+	const list = typeof current === 'string' ? current.split(',').filter(Boolean).map(Number) : []
+	const next = list.includes(index) ? list.filter(value => value !== index) : [...list, index]
+	return next.sort((a, b) => a - b).join(',')
+}
+const hasBlank = (prompt: string) => /_{3,}/.test(prompt)
 
 function loadAnswers(sittingId: number): Answers {
 	try {
@@ -167,7 +174,19 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 								<div key={question.id} className="paper-question">
 									<h3><span>{number}</span><RichText text={question.prompt} /></h3>
 									{question.imageUrl && <img className="paper-figure" src={assetUrl(question.imageUrl)} alt={`${number}-savol uchun rasm`} draggable={false} />}
-									{question.kind === 'mcq' ? (
+									{question.kind === 'multi' ? (
+										<div className="exam-run-answer-list" role="group" aria-label={`${number}-savol: bir nechta javobni belgilang`}>
+											<small className="paper-multi-hint">Bir nechta javobni belgilang</small>
+											{(question.options ?? []).map((option, index) => {
+												const picked = typeof given === 'string' && given.split(',').includes(String(index))
+												return (
+													<button type="button" key={`${question.id}-${index}`} className={picked ? 'selected' : ''} aria-pressed={picked} onClick={() => setAnswer(question, toggleChoice(given, index))}>
+														<i>{LETTERS[index] ?? index + 1}</i><span><RichText text={option} /></span>
+													</button>
+												)
+											})}
+										</div>
+									) : question.kind === 'mcq' ? (
 										<div className="exam-run-answer-list">
 											{(question.options ?? []).map((option, index) => (
 												<button type="button" key={`${question.id}-${index}`} className={given === index ? 'selected' : ''} aria-pressed={given === index} onClick={() => setAnswer(question, index)}>
@@ -176,7 +195,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 											))}
 										</div>
 									) : (
-										<input className="paper-short" type="text" maxLength={400} value={typeof given === 'string' ? given : ''} placeholder="Javobingizni yozing" aria-label={`${number}-savol javobi`} onChange={event => setAnswer(question, event.target.value)} />
+										<input className="paper-short" type="text" maxLength={400} value={typeof given === 'string' ? given : ''} placeholder={hasBlank(question.prompt) ? 'Bo‘sh joy uchun javob' : 'Javobingizni yozing'} aria-label={`${number}-savol javobi`} onChange={event => setAnswer(question, event.target.value)} />
 									)}
 								</div>
 							)

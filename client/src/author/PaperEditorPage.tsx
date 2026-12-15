@@ -10,12 +10,13 @@ import { Dialog, inputClass, primaryButton, secondaryButton } from "../admin/ui"
 import { ErrorNote } from "../admin/studentUi";
 import { KIND_LABEL, SKILL_HINT, SKILL_LABEL, STATUS_LABEL, isEnglishSubject, newQuestion, newSection, parseQuestions } from "./authorUi";
 import { PAPER_TEMPLATES, templateById } from "./paperTemplates";
+import { KIND_NAME, answerText, kindsFor, questionProblem } from "./kinds";
+import McqFields from "./kinds/McqFields";
+import MultiFields from "./kinds/MultiFields";
+import ShortFields from "./kinds/ShortFields";
 import { pageOfPaper, paperPath } from "./paperPages";
 
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
-const kindsFor = (skill: PaperSkill): PaperQuestionKind[] => (skill === "writing" || skill === "speaking" ? ["open"] : skill === "general" ? ["mcq", "short", "open"] : ["mcq", "short"]);
-const KIND_NAME: Record<PaperQuestionKind, string> = { mcq: "Variantli", short: "Qisqa javob", open: "Ochiq topshiriq" };
-
 function AudioField({ value, onChange, onApplyAll }: { value: string | null; onChange: (url: string | null) => void; onApplyAll?: (url: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -83,21 +84,24 @@ function ImageField({ value, onChange }: { value: string | null | undefined; onC
 }
 
 /** Savolda nima yetishmaydi (null: hammasi joyida). Ochiq topshiriq faqat matn talab qiladi. */
-function questionProblem(q: PaperQuestion): string | null {
-  if (q.prompt.trim().length < 2) return "Savol matni yo‘q";
-  if (q.kind === "mcq") {
-    const options = q.options ?? [];
-    if (options.length < 2 || options.some((o) => !o.trim())) return "Variantlar to‘liq emas";
-    if (q.correctIndex === null || q.correctIndex === undefined || q.correctIndex >= options.length) return "To‘g‘ri javob belgilanmagan";
-  }
-  if (q.kind === "short" && !(q.answer ?? "").trim()) return "To‘g‘ri javob yozilmagan";
-  return null;
-}
+const OPEN_PLACEHOLDER: Record<PaperSkill, string> = {
+  general: "Topshiriq matni",
+  listening: "Topshiriq matni",
+  reading: "Topshiriq matni",
+  writing: "Yozma topshiriq mavzusi (masalan: Some people think… Discuss both views and give your opinion.)",
+  speaking: "Gapirish mavzusi yoki savoli (masalan: Describe a place you like to visit.)",
+};
+const OPEN_HINT: Record<PaperSkill, string> = {
+  general: "Ochiq javobni examiner qo‘lda baholaydi.",
+  listening: "Ochiq javobni examiner qo‘lda baholaydi.",
+  reading: "Ochiq javobni examiner qo‘lda baholaydi.",
+  writing: "O‘quvchi shu mavzu bo‘yicha matn yozadi. Hozircha examiner qo‘lda baholaydi.",
+  speaking: "O‘quvchi javobini og‘zaki beradi. AI baholashi hali ulanmagan, hozircha examiner baholaydi.",
+};
 
 const previewText = (q: PaperQuestion) => q.prompt.replace(/\s+/g, " ").trim().slice(0, 160) || "(savol matni bo‘sh)";
-const answerText = (q: PaperQuestion) => (q.kind === "mcq" ? (q.correctIndex === null || q.correctIndex === undefined ? "—" : String.fromCharCode(65 + q.correctIndex)) : q.kind === "short" ? (q.answer?.trim() || "—") : "Ochiq");
 
-function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, onRemove, onMove }: { id: string; index: number; question: PaperQuestion; skill: PaperSkill; open: boolean; onToggle: () => void; onChange: (q: PaperQuestion) => void; onRemove: () => void; onMove: (dir: -1 | 1) => void }) {
+function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, onRemove, onMove, onApplyOptions }: { id: string; index: number; question: PaperQuestion; skill: PaperSkill; onApplyOptions?: (options: string[]) => void; open: boolean; onToggle: () => void; onChange: (q: PaperQuestion) => void; onRemove: () => void; onMove: (dir: -1 | 1) => void }) {
   const kinds = kindsFor(skill);
   const group = useId();
   const set = (patch: Partial<PaperQuestion>) => onChange({ ...question, ...patch });
@@ -155,18 +159,18 @@ function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, 
         {kinds.length > 1 ? (
           <select className="au-select" value={question.kind} onChange={(e) => setKind(e.target.value as PaperQuestionKind)} aria-label="Savol turi">{kinds.map((k) => <option key={k} value={k}>{KIND_NAME[k]}</option>)}</select>
         ) : <span className="au-chip">{KIND_NAME[question.kind]}</span>}
-        <label className="au-points">Ball<input type="number" min={1} max={100} value={question.points} onChange={(e) => set({ points: Number(e.target.value) })} /></label>
+        <label className="au-points">{question.kind === "open" ? "Maks. ball" : "Ball"}<input type="number" min={1} max={100} value={question.points} onChange={(e) => set({ points: Number(e.target.value) })} /></label>
         <div className="au-q-tools">
           <button type="button" className="au-icon-btn" aria-label="Yuqoriga" onClick={() => onMove(-1)}><ChevronUp size={16} /></button>
           <button type="button" className="au-icon-btn" aria-label="Pastga" onClick={() => onMove(1)}><ChevronDown size={16} /></button>
           <button type="button" className="au-icon-btn is-danger" aria-label="Savolni o‘chirish" onClick={onRemove}><Trash2 size={16} /></button>
         </div>
       </div>
-      <div className="au-formula-bar" role="group" aria-label="Formula qo‘shish">
+      {skill !== "writing" && skill !== "speaking" && <div className="au-formula-bar" role="group" aria-label="Formula qo‘shish">
         {FORMULA_SNIPPETS.map((f) => <button key={f.label} type="button" title={`${f.title}: ${f.text}`} onClick={() => insertFormula(f.text)}>{f.label}</button>)}
         <span className="au-hint">Formula <code>$...$</code> orasiga yoziladi</span>
-      </div>
-      <textarea ref={promptRef} className={`${inputClass} au-textarea`} rows={question.kind === "open" ? 3 : 2} value={question.prompt} onChange={(e) => set({ prompt: e.target.value })} placeholder={question.kind === "open" ? "Topshiriq matni (masalan: Describe the chart…)" : "Savol matni"} aria-label="Savol matni" />
+      </div>}
+      <textarea ref={promptRef} maxLength={2000} className={`${inputClass} au-textarea`} rows={question.kind === "open" ? 3 : 2} value={question.prompt} onChange={(e) => set({ prompt: e.target.value })} placeholder={question.kind === "open" ? OPEN_PLACEHOLDER[skill] : "Savol matni"} aria-label="Savol matni" />
       <ImageField value={question.imageUrl} onChange={(imageUrl) => set({ imageUrl })} />
       {showPreview && (
         <div className="au-preview" aria-label="Savol ko‘rinishi">
@@ -175,21 +179,10 @@ function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, 
           {question.kind === "mcq" && options.map((o, i) => <p key={i} className="au-preview-opt"><b>{String.fromCharCode(65 + i)}.</b> <RichText text={o} /></p>)}
         </div>
       )}
-      {question.kind === "mcq" && (
-        <div className="au-options">
-          {options.map((option, i) => (
-            <div key={i} className={`au-option${question.correctIndex === i ? " is-correct" : ""}`}>
-              <input type="radio" name={`correct-${group}`} checked={question.correctIndex === i} onChange={() => set({ correctIndex: i })} aria-label={`${String.fromCharCode(65 + i)} to‘g‘ri javob`} title="To‘g‘ri javob" />
-              <span>{String.fromCharCode(65 + i)}</span>
-              <input className={inputClass} value={option} onChange={(e) => set({ options: options.map((o, j) => (j === i ? e.target.value : o)) })} placeholder={`${String.fromCharCode(65 + i)} variant`} aria-label={`${String.fromCharCode(65 + i)} variant`} />
-              {options.length > 2 && <button type="button" className="au-icon-btn" aria-label="Variantni olib tashlash" onClick={() => set({ options: options.filter((_, j) => j !== i), correctIndex: question.correctIndex === null ? 0 : Math.max(0, question.correctIndex - (i <= question.correctIndex ? 1 : 0)) })}><Trash2 size={14} /></button>}
-            </div>
-          ))}
-          {options.length < 6 && <button type="button" className="au-add-option" onClick={() => set({ options: [...options, ""] })}><Plus size={14} /> Variant qo‘shish</button>}
-        </div>
-      )}
-      {question.kind === "short" && <input className={inputClass} value={question.answer ?? ""} onChange={(e) => set({ answer: e.target.value })} placeholder="To‘g‘ri javob (aniq matn)" aria-label="To‘g‘ri javob" />}
-      {question.kind === "open" && <p className="au-hint">Examiner bu topshiriqni qo‘lda baholaydi (maksimal ball: {question.points}).</p>}
+      {question.kind === "mcq" && <McqFields question={question} set={set} group={group} onApplyOptions={onApplyOptions} />}
+      {question.kind === "multi" && <MultiFields question={question} set={set} group={group} />}
+      {question.kind === "short" && <ShortFields question={question} set={set} group={group} />}
+      {question.kind === "open" && <p className="au-hint">{OPEN_HINT[skill]} (maksimal ball: {question.points})</p>}
     </div>
   );
 }
@@ -202,6 +195,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
   const [expandAll, setExpandAll] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [addPassage, setAddPassage] = useState(false);
   const parsed = pasteText.trim() ? parseQuestions(pasteText) : null;
   const set = (patch: Partial<PaperSection>) => onChange({ ...section, ...patch });
   const setQuestions = (questions: PaperQuestion[]) => set({ questions });
@@ -213,6 +207,8 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
     setQuestions(next);
     if (openQ === i) setOpenQ(j); else if (openQ === j) setOpenQ(i);
   };
+  /** Moslashtirish: bir xil variantlar ro'yxatini bo'limdagi hamma variantli savolga qo'llaydi (to'g'ri javoblar saqlanadi). */
+  const applyOptionsToAll = (options: string[]) => setQuestions(section.questions.map((x) => (x.kind === "mcq" ? { ...x, options: [...options], correctIndex: x.correctIndex !== null && x.correctIndex < options.length ? x.correctIndex : null } : x)));
   const removeQuestion = (i: number) => {
     setQuestions(section.questions.filter((_, j) => j !== i));
     setOpenQ((cur) => (cur === null ? null : cur === i ? null : cur > i ? cur - 1 : cur));
@@ -226,7 +222,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
   const canPaste = auto;
   /** Raqam tugmalari faqat uzun bo'limda yoki muammoli savol bo'lsa kerak: qisqa ro'yxatda pastdagi qatorlarning o'zi yetadi. */
   const expandLink = section.questions.length > 1 ? <button type="button" className="au-link" onClick={() => { setExpandAll(!expandAll); setOpenQ(null); }}>{expandAll ? "Hammasini yig‘ish" : "Hammasini ochish"}</button> : null;
-  const showNav = section.questions.length > 12 || section.questions.some((q) => questionProblem(q) || q.needsReview);
+  const showNav = section.questions.length > 12 || (section.questions.length > 1 && section.questions.some((q) => questionProblem(q) || q.needsReview));
   const showQuestion = (i: number) => {
     setOpen(true); setOpenQ(i);
     window.setTimeout(() => document.getElementById(`q-${index}-${i}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
@@ -243,7 +239,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
       <header className="au-section-head">
         <button type="button" className="au-collapse" aria-expanded={open} aria-label={open ? "Yig‘ish" : "Ochish"} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
         {section.skill !== "general" && <span className={`au-skill is-${section.skill}`}>{SKILL_LABEL[section.skill]}</span>}
-        <input className="au-title-input" value={section.title} onChange={(e) => set({ title: e.target.value })} placeholder="Bo‘lim nomi" aria-label="Bo‘lim nomi" />
+        <input className="au-title-input" maxLength={160} value={section.title} onChange={(e) => set({ title: e.target.value })} placeholder="Bo‘lim nomi" aria-label="Bo‘lim nomi" />
         <span className="au-section-meta">{section.questions.length} savol · {points} ball</span>
         <div className="au-q-tools">
           <button type="button" className="au-icon-btn" aria-label="Bo‘limni yuqoriga" disabled={index === 0} onClick={() => onMove(-1)}><ChevronUp size={16} /></button>
@@ -257,14 +253,21 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
           {section.skill !== "general" && <p className="au-hint">{SKILL_HINT[section.skill]}</p>}
           <div className="au-grid-2">
             <label>Davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={section.durationMin ?? ""} onChange={(e) => set({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
-            <label>Ko‘rsatma (o‘quvchiga)<input className={inputClass} value={section.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Masalan: Barcha savollarga javob bering" /></label>
+            <label>Ko‘rsatma (o‘quvchiga)<input className={inputClass} maxLength={2000} value={section.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Masalan: Barcha savollarga javob bering" /></label>
           </div>
           {section.skill === "listening" && <AudioField value={section.audioUrl} onChange={(audioUrl) => set({ audioUrl })} onApplyAll={listeningCount > 1 ? onApplyAudio : undefined} />}
           {(section.skill === "reading" || section.skill === "listening") && (
             <label>{section.skill === "reading" ? "Matn (passage)" : "Transkript (ixtiyoriy, o‘quvchiga ko‘rsatilmaydi)"}
-              <textarea className={`${inputClass} au-textarea`} rows={section.skill === "reading" ? 8 : 3} value={section.passage} onChange={(e) => set({ passage: e.target.value })} />
+              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={section.skill === "reading" ? 8 : 3} value={section.passage} onChange={(e) => set({ passage: e.target.value })} />
             </label>
           )}
+          {section.skill === "general" && (section.passage || addPassage ? (
+            <label>Matn (ixtiyoriy, savollar ustida ko‘rinadi)
+              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={6} value={section.passage} onChange={(e) => set({ passage: e.target.value })} placeholder="Masalan: Tarix yoki ona tili savollari uchun o‘qish matni" />
+            </label>
+          ) : (
+            <button type="button" className="au-link" onClick={() => setAddPassage(true)}>+ Matn qo‘shish (savollar shu matnga bo‘lsa)</button>
+          ))}
 
           {showNav && (
             <div className="au-qbar">
@@ -283,7 +286,8 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
                 onToggle={() => { if (expandAll) { setExpandAll(false); setOpenQ(i); } else setOpenQ(openQ === i ? null : i); }}
                 onChange={(next) => setQuestions(section.questions.map((x, j) => (j === i ? next : x)))}
                 onRemove={() => removeQuestion(i)}
-                onMove={(dir) => moveQuestion(i, dir)} />
+                onMove={(dir) => moveQuestion(i, dir)}
+                onApplyOptions={section.questions.length > 1 ? applyOptionsToAll : undefined} />
             ))}
             {section.questions.length === 0 && <p className="au-empty">Bu bo‘limda hali savol yo‘q.</p>}
           </div>
@@ -398,11 +402,18 @@ export default function PaperEditorPage() {
   if (!paper) return <div className="au-page">{error ? <ErrorNote message={error} /> : <p className="au-empty">Yuklanmoqda…</p>}<Link to={slug ? `${base}/exams/${slug}` : `${base}/exams`} className="au-link"><ArrowLeft size={16} /> Ro‘yxatga qaytish</Link></div>;
 
   const backPage = pageOfPaper(paper);
-  const addSection = (skill: PaperSkill) => setSections([...paper.sections, newSection(skill)]);
+  const addSection = (skill: PaperSkill) => {
+    const fresh = newSection(skill);
+    if (skill !== "general") {
+      const n = paper.sections.filter((s) => s.skill === skill).length + 1;
+      fresh.title = `${SKILL_LABEL[skill]} · ${skill === "writing" ? "Task" : skill === "reading" ? "Passage" : "Part"} ${n}`;
+    }
+    setSections([...paper.sections, fresh]);
+  };
   const applyTemplate = (id: string) => {
     const chosen = templateById(id);
     if (!chosen) return;
-    touch({ sections: chosen.sections(), format: chosen.id, ...(chosen.durationMin && !paper.durationMin ? { durationMin: chosen.durationMin } : {}) });
+    touch({ sections: chosen.sections(paper.subject), format: chosen.id, ...(chosen.durationMin && !paper.durationMin ? { durationMin: chosen.durationMin } : {}) });
   };
   const moveSection = (i: number, dir: -1 | 1) => { const j = i + dir; if (j < 0 || j >= paper.sections.length) return; const next = [...paper.sections]; [next[i], next[j]] = [next[j], next[i]]; setSections(next); };
   const totalQuestions = paper.sections.reduce((n, s) => n + s.questions.length, 0);
@@ -443,11 +454,11 @@ export default function PaperEditorPage() {
 
       <section className="au-card">
         <div className="au-grid-meta">
-          <label className="is-wide">Imtihon nomi<input className={inputClass} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
+          <label className="is-wide">Imtihon nomi<input className={inputClass} maxLength={160} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
           <label>Turi<select className={inputClass} value={paper.kind} onChange={(e) => touch({ kind: e.target.value as PaperKind })}>{(Object.keys(KIND_LABEL) as PaperKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
           <div className="au-fixed" title="Fan sahifadan olinadi va o‘zgarmaydi"><span className="au-label">Fan</span><b>{paper.subject}</b>{templateById(paper.format) && <small>{templateById(paper.format)?.label}</small>}</div>
           <label>Umumiy davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
-          <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uchun, qanday o‘tkaziladi" /></label>
+          <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} maxLength={2000} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uchun, qanday o‘tkaziladi" /></label>
         </div>
         <p className="au-summary">{paper.sections.length} bo‘lim · {totalQuestions} savol · {totalPoints} ball</p>
       </section>
@@ -474,9 +485,9 @@ export default function PaperEditorPage() {
       <section className="au-card au-add-sections">
         {english ? (
           <>
-            <div><h3>Bo‘lim qo‘shish</h3><p>Listening, Reading, Writing, Speaking yoki oddiy test bo‘limini tanlang.</p></div>
+            <div><h3>Qism qo‘shish</h3><p>Har bir Part, Passage yoki Task alohida qism: o‘z audiosi, matni va savollari bor.</p></div>
             <div className="au-skill-buttons">
-              {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {skill === "general" ? "Test bo‘limi" : SKILL_LABEL[skill]}</button>)}
+              {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {skill === "general" ? "Test bo‘limi" : `${SKILL_LABEL[skill]} ${skill === "writing" ? "Task" : skill === "reading" ? "Passage" : "Part"}`}</button>)}
               {paper.sections.length === 0 && <TemplatePicker subject={paper.subject} onPick={applyTemplate} />}
             </div>
           </>

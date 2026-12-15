@@ -90,7 +90,7 @@ function PapersList({ page }: { page: PaperPage }) {
       const chosen = templateById(form.templateId);
       const paper = await createPaper({
         kind: form.kind, format: chosen?.id ?? null, title: form.title, subject: page.subject,
-        durationMin: form.durationMin ? Number(form.durationMin) : null, sections: chosen ? chosen.sections() : [],
+        durationMin: form.durationMin ? Number(form.durationMin) : null, sections: chosen ? chosen.sections(page.subject) : [],
       });
       navigate(`${base}/exams/${page.slug}/${paper.id}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Yaratib bo‘lmadi."); setBusy(false); }

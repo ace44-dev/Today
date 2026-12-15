@@ -309,7 +309,7 @@ export const getAnalytics = (from: string, to: string) =>
 export type PaperKind = "mock" | "midterm" | "final" | "other";
 export type PaperSkill = "general" | "listening" | "reading" | "writing" | "speaking";
 export type PaperStatus = "draft" | "published" | "archived";
-export type PaperQuestionKind = "mcq" | "short" | "open";
+export type PaperQuestionKind = "mcq" | "multi" | "short" | "open";
 
 export interface PaperQuestion {
   id?: number;
