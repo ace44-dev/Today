@@ -53,6 +53,8 @@ async function cleanup() {
   await db.query(`DELETE FROM bf_shipments WHERE request_id IN (SELECT id FROM bf_requests WHERE branch_name LIKE 'E2E %')`);
   await db.query(`DELETE FROM bf_requests WHERE branch_name LIKE 'E2E %'`);
   await db.query(`DELETE FROM bf_movements WHERE book_id IN (SELECT id FROM books WHERE title LIKE 'E2E %')`);
+  await db.query(`DELETE FROM bf_sales WHERE book_id IN (SELECT id FROM books WHERE title LIKE 'E2E %')`);
+  await db.query(`DELETE FROM bf_payments WHERE branch_id LIKE 'e2e-%'`);
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM payments WHERE student_id IN (SELECT id FROM student_intakes WHERE full_name LIKE 'E2E %')`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
@@ -651,11 +653,11 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
   it('stores the CEFR claim, preferred times, CEFR result and survey in the database', async () => {
     const intake = {
-      full_name: 'E2E CEFR öquvçi', phone1: '+998 90 111 22 33', phone2: '+998 90 111 22 34', birth_date: '2012-05-01',
+      full_name: 'E2E CEFR öquvçi', phone1: '+998 90 111 22 33', extra_phones: ['+998 90 111 22 34'], birth_date: '2012-05-01',
       district: 'Urganç şahri', mahalla: 'Markaz', street: 'Köça', house_no: '1', school: '1-maktab', grade: '7-sinf',
       father_name: 'Ota', father_job: 'Iş', father_phone: '+998 90 111 22 35',
       mother_name: 'Ona', mother_job: 'Iş', mother_phone: '+998 90 111 22 36',
-      subjects: ['Ingliz tili'], medium: 'Özbek', goal: 'Til örganiş', source: 'Instagram', consent: true,
+      courses: ['CEFR'], medium: 'Özbek', source: 'Instagram',
       claimed_cefr: 'B1', preferred_times: ['07:00–09:00', '16:00–18:00'],
     };
     expect((await call('POST', '/students', 'manager', { ...intake, claimed_cefr: 'Z9' })).status).toBe(400);
@@ -663,7 +665,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const created = await call('POST', '/students', 'manager', intake);
     expect(created.status).toBe(201);
     const id: string = created.data.id;
-    const other = await call('POST', '/students', 'manager', { ...intake, full_name: 'E2E Fan öquvçi', subjects: ['Fizika'] });
+    const other = await call('POST', '/students', 'manager', { ...intake, full_name: 'E2E Fan öquvçi', courses: ['Kimyo — Oddiy kurs'] });
     expect((await call('GET', `/students/${other.data.id}`, 'manager')).data.claimedCefr, 'claim is ignored without an English subject').toBeNull();
 
     const row = async () => (await call('GET', '/students/exam/queue', 'examiner')).data.students.find((student: { id: string }) => student.id === id);
@@ -1013,7 +1015,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('POST', '/teacher-results', 'teacher1', { ...body, examDate: '2999-01-01' })).status, 'no future date').toBe(400);
     const created = await call('POST', '/teacher-results', 'teacher1', body);
     expect(created.status).toBe(201);
-    expect(created.data).toMatchObject({ studentName: 'E2E Natija Talaba', typeId: 'ielts', kpi: 15, flag: null, file: { url: '/uploads/e2e-sertifikat.png' } });
+    expect(created.data).toMatchObject({ studentName: 'E2E Natija Talaba', typeId: 'ielts', kpi: 14, flag: null, file: { url: '/uploads/e2e-sertifikat.png' } });
     expect((await call('POST', '/teacher-results', 'teacher2', { ...body, studentName: 'E2E Boşqa', examDate: '2026-01-11' })).status, 'same certificate number').toBe(409);
 
     const own = (await call('GET', '/teacher-results', 'teacher1')).data;
@@ -1031,7 +1033,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const after = (await call('GET', '/teacher-results', 'teacher1')).data;
     const warning = after.warnings.find((w: { resultId: string }) => w.resultId === created.data.id);
     expect(warning).toMatchObject({ read: false });
-    expect(warning.message).toContain('15 KPI bekor qilindi');
+    expect(warning.message).toContain('14 KPI bekor qilindi');
     expect((await call('POST', '/teacher-results/warnings/read', 'teacher1')).status).toBe(201);
     expect((await call('GET', '/teacher-results', 'teacher1')).data.warnings.every((w: { read: boolean }) => w.read)).toBe(true);
   });
@@ -1078,13 +1080,14 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(branchState.stock.warehouse, 'branch does not see warehouse stock').toBeUndefined();
 
     // O'quvchiga berish
-    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 9 })).status, 'more than in stock').toBe(400);
-    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 1, note: 'E2E talaba' })).status).toBe(200);
+    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 9, studentName: 'E2E talaba' })).status, 'more than in stock').toBe(400);
+    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 1, studentName: 'E2E talaba', note: 'E2E talaba' })).status).toBe(200);
     expect((await state('branch')).stock['e2e-filial'][bid]).toBe(3);
 
     // To'lov belgisi va muddat
-    expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/paid`, 'branch', { paid: true })).status).toBe(403);
-    expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/paid`, 'warehouse', { paid: true })).status).toBe(200);
+    const payment = { branchId: 'e2e-filial', amount: 100000 };
+    expect((await call('POST', '/bookflow/payments', 'branch', payment)).status).toBe(403);
+    expect((await call('POST', '/bookflow/payments', 'warehouse', payment)).status).toBe(201);
     wh = await state('warehouse');
     expect(wh.shipments.find((x: { id: string }) => x.id === shipped.data.id).paidAt).not.toBeNull();
     expect((await call('PUT', '/bookflow/payment-term', 'warehouse', { days: 500 })).status).toBe(400);
