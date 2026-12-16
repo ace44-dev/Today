@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { getPaymentMethods, type PaymentMethodItem } from '../services/academicApi'
 
 /** Eski to'lovlar va tarmoq xatosida ishlatiladigan nomlar; qolganini server beradi. */
-const FALLBACK: Record<string, string> = { cash: 'Naqd', card: 'Karta', transfer: 'O‘tkazma' }
+const FALLBACK: Record<string, string> = { cash: 'Naqd', card: 'Karta', transfer: 'Ötkazma' }
 
 type Listener = (methods: PaymentMethodItem[]) => void
 let cache: PaymentMethodItem[] | null = null

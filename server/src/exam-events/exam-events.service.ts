@@ -244,8 +244,8 @@ export class ExamEventsService {
       `SELECT s.status, s.answers, s.manual_scores AS "manualScores", s.score, s.max_score AS "maxScore", s.needs_grading AS "needsGrading", i.full_name AS "fullName", e.title,
               e.paper_snapshot AS snapshot
        FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id WHERE s.id = $1`, [id]);
-    if (!row) throw new NotFoundException('Topshirish yozuvi topilmadi.');
-    if (row.status !== 'submitted') throw new ConflictException('Faqat topshirilgan imtihonni baholash mumkin.');
+    if (!row) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
+    if (row.status !== 'submitted') throw new ConflictException('Faqat topşirilgan imtihonni baholaş mumkin.');
     const answers = (row.answers ?? {}) as SittingAnswers;
     const manual = (row.manualScores ?? {}) as ManualScores;
     const items = openQuestions(row.snapshot as PaperSnapshot).map(({ sectionTitle, question }) => {
@@ -262,8 +262,8 @@ export class ExamEventsService {
       const [row] = await manager.query(
         `SELECT s.status, s.answers, s.manual_scores AS "manualScores", e.paper_snapshot AS snapshot
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1 FOR UPDATE OF s`, [id]);
-      if (!row) throw new NotFoundException('Topshirish yozuvi topilmadi.');
-      if (row.status !== 'submitted') throw new ConflictException('Faqat topshirilgan imtihonni baholash mumkin.');
+      if (!row) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
+      if (row.status !== 'submitted') throw new ConflictException('Faqat topşirilgan imtihonni baholaş mumkin.');
       const snapshot = row.snapshot as PaperSnapshot;
       const parsed = parseManualScores(snapshot, dto.scores);
       if ('error' in parsed) throw new BadRequestException(parsed.error);

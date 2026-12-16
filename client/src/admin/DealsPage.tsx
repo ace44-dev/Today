@@ -140,7 +140,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                       {student.dealPrice != null && student.dealPrice !== student.dealMonthly && (
                         <span className="font-medium text-gray-500"> (narx {money(student.dealPrice)}, chegirma {student.dealDiscountType === "percent" ? `${student.dealDiscountValue}%` : `${money(student.dealDiscountValue ?? 0)}`})</span>
                       )}
-                      {student.dealFirstMonth != null && <span className="font-medium text-gray-600"> · birinchi oy {money(student.dealFirstMonth)}</span>}
+                      {student.dealFirstMonth != null && <span className="font-medium text-gray-600"> · birinçi oy {money(student.dealFirstMonth)}</span>}
                     </p>
                   )}
                   {tab !== "pending" && (student.dealNote || student.dealByName) && (

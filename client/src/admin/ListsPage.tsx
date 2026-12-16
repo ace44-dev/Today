@@ -40,13 +40,13 @@ export default function ListsPage() {
   async function add(event: FormEvent) {
     event.preventDefault();
     const name = label.trim();
-    if (name.length < 2) return setError("Nomi kamida 2 ta belgi bo‘lsin");
+    if (name.length < 2) return setError("Nomi kamida 2 ta belgi bölsin");
     if (await run(() => createPaymentMethod(name))) setLabel("");
   }
 
   async function rename(method: PaymentMethodItem) {
     const name = draft.trim();
-    if (name.length < 2) return setError("Nomi kamida 2 ta belgi bo‘lsin");
+    if (name.length < 2) return setError("Nomi kamida 2 ta belgi bölsin");
     if (name === method.label) return setEditing(null);
     if (await run(() => updatePaymentMethod(method.key, { label: name }))) setEditing(null);
   }
@@ -57,16 +57,16 @@ export default function ListsPage() {
     <div className="space-y-5">
       <PageHeader
         icon={<ListChecks className="h-5 w-5" />}
-        title="Ro‘yxatlar"
-        description="Kurs narxlari va to‘lov usullari."
+        title="Röyxatlar"
+        description="Kurs narxlari va tölov usullari."
       />
 
       <CoursePrices canEdit={isOwner} />
 
       <section className="max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-900">To‘lov usullari</h3>
+        <h3 className="text-base font-semibold text-gray-900">Tölov usullari</h3>
         <p className="mt-1 text-sm text-gray-500">
-          To‘lov qabul qilganda shu ro‘yxatdan tanlanadi. Usul o‘chirilmaydi, faqat yashiriladi — eski to‘lovlarda nomi qoladi.
+          Tölov qabul qilganda şu röyxatdan tanlanadi. Usul öçirilmaydi, faqat yaşiriladi — eski tölovlarda nomi qoladi.
         </p>
 
         <form onSubmit={add} className="mt-4 flex flex-wrap items-center gap-2">
@@ -78,7 +78,7 @@ export default function ListsPage() {
             onChange={event => setLabel(event.target.value)}
           />
           <button type="submit" className={primaryButton} disabled={busy || !label.trim()}>
-            <Plus className="h-4 w-4" /> Qo‘shish
+            <Plus className="h-4 w-4" /> Qöşiş
           </button>
         </form>
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
@@ -100,7 +100,7 @@ export default function ListsPage() {
                       maxLength={LABEL_MAX}
                       onChange={event => setDraft(event.target.value)}
                     />
-                    <button type="submit" className={primaryButton} disabled={busy}>Saqlash</button>
+                    <button type="submit" className={primaryButton} disabled={busy}>Saqlaş</button>
                     <button type="button" className={secondaryButton} onClick={() => setEditing(null)}>Bekor</button>
                   </form>
                 ) : (
@@ -108,7 +108,7 @@ export default function ListsPage() {
                     <span className={`min-w-0 flex-1 truncate text-sm font-medium ${method.active ? "text-gray-900" : "text-gray-400 line-through"}`}>
                       {method.label}
                     </span>
-                    {!method.active && <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500">Yashirin</span>}
+                    {!method.active && <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500">Yaşirin</span>}
                     {isOwner && (
                       <div className="flex items-center gap-1.5">
                         <button
@@ -122,10 +122,10 @@ export default function ListsPage() {
                           type="button"
                           className={secondaryButton}
                           disabled={busy || onlyActive}
-                          title={onlyActive ? "Kamida bitta usul faol bo‘lishi kerak" : undefined}
+                          title={onlyActive ? "Kamida bitta usul faol bölişi kerak" : undefined}
                           onClick={() => void run(() => updatePaymentMethod(method.key, { active: !method.active }))}
                         >
-                          {method.active ? <><EyeOff className="h-4 w-4" /> Yashirish</> : <><Eye className="h-4 w-4" /> Ko‘rsatish</>}
+                          {method.active ? <><EyeOff className="h-4 w-4" /> Yaşiriş</> : <><Eye className="h-4 w-4" /> Körsatiş</>}
                         </button>
                       </div>
                     )}
@@ -136,7 +136,7 @@ export default function ListsPage() {
           })}
           {methods.length === 0 && <li className="px-4 py-6 text-center text-sm text-gray-500">Yuklanmoqda…</li>}
         </ul>
-        {!isOwner && <p className="mt-3 text-xs text-gray-500">Nomini o‘zgartirish va yashirishni faqat superadmin qila oladi.</p>}
+        {!isOwner && <p className="mt-3 text-xs text-gray-500">Nomini özgartiriş va yashirishni faqat superadmin qila oladi.</p>}
       </section>
     </div>
   );
@@ -153,7 +153,7 @@ function CoursePrices({ canEdit }: { canEdit: boolean }) {
   useEffect(() => {
     getCoursePrices()
       .then((items) => { setRows(items); setDraft(Object.fromEntries(items.map((item) => [item.course, String(item.price || "")]))); })
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Narxlarni yuklab bo‘lmadi."));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Narxlarni yuklab bölmadi."));
   }, []);
 
   const changed = rows?.filter((row) => Number(draft[row.course] || 0) !== row.price) ?? [];
@@ -177,7 +177,7 @@ function CoursePrices({ canEdit }: { canEdit: boolean }) {
   return (
     <section className="max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
       <h3 className="text-base font-semibold text-gray-900">Kurs narxlari</h3>
-      <p className="mt-1 text-sm text-gray-500">Oylik narx (so‘m). Suhbatda o‘quvchi kursiga qarab narx shu yerdan taklif qilinadi, moliyachi o‘zgartira oladi.</p>
+      <p className="mt-1 text-sm text-gray-500">Oylik narx (söm). Suhbatda öquvçi kursiga qarab narx şu yerdan taklif qilinadi, moliyachi özgartira oladi.</p>
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       {!rows ? (
         !error && <p className="mt-4 text-sm text-gray-500">Yuklanmoqda…</p>
@@ -204,12 +204,12 @@ function CoursePrices({ canEdit }: { canEdit: boolean }) {
           {canEdit ? (
             <div className="mt-4 flex items-center gap-3">
               <button type="button" className={primaryButton} onClick={() => void save()} disabled={busy || changed.length === 0}>
-                {busy ? "Saqlanmoqda…" : "Narxlarni saqlash"}
+                {busy ? "Saqlanmoqda…" : "Narxlarni saqlaş"}
               </button>
               {saved && <span className="text-sm text-green-700">Saqlandi</span>}
             </div>
           ) : (
-            <p className="mt-3 text-xs text-gray-500">Narxni faqat superadmin o‘zgartiradi.</p>
+            <p className="mt-3 text-xs text-gray-500">Narxni faqat superadmin özgartiradi.</p>
           )}
         </>
       )}

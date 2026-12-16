@@ -56,12 +56,12 @@ export default function StudentAccountCard({ studentId }: { studentId: string })
               {account.password ? (
                 <>
                   <b className="font-mono text-base tracking-wider text-gray-900">{shown ? account.password : "••••••••••"}</b>
-                  <button type="button" aria-label={shown ? "Parolni yashirish" : "Parolni ko‘rsatish"} onClick={() => setShown((value) => !value)} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100">
+                  <button type="button" aria-label={shown ? "Parolni yaşiriş" : "Parolni körsatiş"} onClick={() => setShown((value) => !value)} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100">
                     {shown ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                   <button
                     type="button"
-                    aria-label="Parolni nusxalash"
+                    aria-label="Parolni nusxalaş"
                     onClick={() => { void copyText(account.password ?? "").then((ok) => { setCopied(ok); window.setTimeout(() => setCopied(false), 2000); }); }}
                     className="inline-flex items-center gap-1 rounded-lg p-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-100"
                   >
@@ -69,7 +69,7 @@ export default function StudentAccountCard({ studentId }: { studentId: string })
                   </button>
                 </>
               ) : (
-                <span className="text-gray-500">{account.hasPassword ? "ko‘rsatib bo‘lmaydi (eski yoki o‘quvchi o‘zi almashtirgan). Yangi parol yarating." : "berilmagan"}</span>
+                <span className="text-gray-500">{account.hasPassword ? "körsatib bölmaydi (eski yoki öquvçi özi almashtirgan). Yangi parol yarating." : "berilmagan"}</span>
               )}
             </p>
           )}

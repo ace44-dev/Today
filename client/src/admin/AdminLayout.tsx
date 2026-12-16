@@ -91,7 +91,7 @@ const navigation: NavItem[] = [
   { section: "SAYT", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: OWNER },
   { section: "SAYT", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: OWNER },
   { section: "SAYT", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: OWNER },
-  { section: "TIZIM", label: "Ro‘yxatlar", path: "/admin/lists", icon: ListChecks, roles: OWNER },
+  { section: "TIZIM", label: "Röyxatlar", path: "/admin/lists", icon: ListChecks, roles: OWNER },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: OWNER },
 ];
 

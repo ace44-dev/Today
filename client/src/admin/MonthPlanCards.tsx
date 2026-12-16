@@ -59,7 +59,7 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
           {history === null ? (
             <p className="py-6 text-center text-sm text-gray-500">Yuklanmoqda…</p>
           ) : history.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">Bu oyda KPI yozuvi yo‘q.</p>
+            <p className="py-6 text-center text-sm text-gray-500">Bu oyda KPI yozuvi yöq.</p>
           ) : (
             <ul className="max-h-[50vh] divide-y divide-gray-100 overflow-y-auto">
               {history.map((item, index) => (

@@ -9,9 +9,9 @@ describe('password-vault', () => {
   it('har safar boshqacha shifrlanadi', () => {
     expect(encryptPassword('parol123', 'sir')).not.toBe(encryptPassword('parol123', 'sir'));
   });
-  it('boshqa kalit, buzilgan yoki bo‘sh qiymatda null', () => {
+  it('boşqa kalit, buzilgan yoki böş qiymatda null', () => {
     const stored = encryptPassword('parol123', 'sir');
-    expect(decryptPassword(stored, 'boshqa')).toBeNull();
+    expect(decryptPassword(stored, 'boşqa')).toBeNull();
     expect(decryptPassword(stored.slice(0, -3) + 'AAA', 'sir')).toBeNull();
     expect(decryptPassword('', 'sir')).toBeNull();
     expect(decryptPassword(null, 'sir')).toBeNull();

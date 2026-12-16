@@ -99,7 +99,7 @@ export class FinanceService {
 
     const method = dto.method ?? 'cash';
     const [allowed] = await this.dataSource.query(`SELECT 1 FROM payment_methods WHERE key = $1 AND active`, [method]);
-    if (!allowed) throw new BadRequestException('To‘lov usuli noto‘g‘ri yoki o‘chirilgan.');
+    if (!allowed) throw new BadRequestException('Tölov usuli notöğri yoki öçirilgan.');
 
     const rows = await this.dataSource.query(
       `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by, receipt_url)
@@ -130,15 +130,15 @@ export class FinanceService {
 
   private cleanMethodLabel(raw: string): string {
     const label = raw.trim().replace(/\s+/g, ' ');
-    if (label.length < 2) throw new BadRequestException('Usul nomi kamida 2 belgi bo‘lsin.');
-    if (label.length > PAYMENT_METHOD_LABEL_MAX) throw new BadRequestException(`Usul nomi ${PAYMENT_METHOD_LABEL_MAX} belgidan oshmasin.`);
+    if (label.length < 2) throw new BadRequestException('Usul nomi kamida 2 belgi bölsin.');
+    if (label.length > PAYMENT_METHOD_LABEL_MAX) throw new BadRequestException(`Usul nomi ${PAYMENT_METHOD_LABEL_MAX} belgidan oşmasin.`);
     return label;
   }
 
   async createPaymentMethod(rawLabel: string) {
     const label = this.cleanMethodLabel(rawLabel);
     const [same] = await this.dataSource.query(`SELECT 1 FROM payment_methods WHERE lower(label) = lower($1)`, [label]);
-    if (same) throw new ConflictException('Bunday to‘lov usuli bor.');
+    if (same) throw new ConflictException('Bunday tölov usuli bor.');
     const [row] = await this.dataSource.query(
       `INSERT INTO payment_methods (key, label, sort)
        VALUES ('m' || nextval('payment_method_key_seq'), $1, COALESCE((SELECT max(sort) FROM payment_methods), 0) + 1)
@@ -150,16 +150,16 @@ export class FinanceService {
 
   async updatePaymentMethod(key: string, dto: UpdatePaymentMethodDto) {
     const [current] = await this.dataSource.query(`SELECT key, label, active FROM payment_methods WHERE key = $1`, [key]);
-    if (!current) throw new NotFoundException('To‘lov usuli topilmadi.');
+    if (!current) throw new NotFoundException('Tölov usuli topilmadi.');
     const label = dto.label === undefined ? current.label : this.cleanMethodLabel(dto.label);
     const active = dto.active ?? current.active;
     if (label.toLowerCase() !== String(current.label).toLowerCase()) {
       const [same] = await this.dataSource.query(`SELECT 1 FROM payment_methods WHERE lower(label) = lower($1) AND key <> $2`, [label, key]);
-      if (same) throw new ConflictException('Bunday to‘lov usuli bor.');
+      if (same) throw new ConflictException('Bunday tölov usuli bor.');
     }
     if (current.active && !active) {
       const [{ count }] = await this.dataSource.query(`SELECT count(*)::int AS count FROM payment_methods WHERE active AND key <> $1`, [key]);
-      if (count === 0) throw new BadRequestException('Kamida bitta faol to‘lov usuli qolishi kerak.');
+      if (count === 0) throw new BadRequestException('Kamida bitta faol tölov usuli qolishi kerak.');
     }
     const [row] = returnedRows(await this.dataSource.query(`UPDATE payment_methods SET label = $2, active = $3 WHERE key = $1 RETURNING key, label, active`, [key, label, active]));
     return row;

@@ -502,7 +502,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
           </select>
         </label>
       </div>
-      <label className="block text-sm font-semibold text-gray-700">To‘lovni qabul qilgan sana
+      <label className="block text-sm font-semibold text-gray-700">Tölovni qabul qilgan sana
         <input type="date" required max={todayIso()} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         <span className="mt-1 block text-xs font-normal text-gray-500">
           {paidAt === todayIso() ? "Bugun qabul qilingan." : "Pul boşqa kuni olingan. Tizimga kiritilgan sana (bugun) alohida saqlanadi."}

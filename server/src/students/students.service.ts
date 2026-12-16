@@ -603,11 +603,11 @@ export class StudentsService {
     if (value.decision === 'agreed') {
       // Kurs narxini moliyachi emas, superadmin belgilaydi: moliyachi faqat chegirma beradi.
       const price = await this.coursePriceOf(id);
-      if (price <= 0) throw new BadRequestException('Kurs narxi belgilanmagan. Superadmin Ro‘yxatlar bo‘limida narx qo‘yishi kerak.');
+      if (price <= 0) throw new BadRequestException('Kurs narxi belgilanmagan. Superadmin Röyxatlar bölimida narx qöyişi kerak.');
       try {
         pricing = validatePricing({ ...input, price });
       } catch (cause) {
-        throw new BadRequestException(cause instanceof Error ? cause.message : 'Noto‘g‘ri narx.');
+        throw new BadRequestException(cause instanceof Error ? cause.message : 'Notöğri narx.');
       }
     }
     await this.dataSource.transaction(async (manager) => {

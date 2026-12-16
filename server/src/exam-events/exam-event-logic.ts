@@ -79,7 +79,7 @@ export const normalizeShort = (value: string) =>
 
 /** Bitta savol to'g'rimi: variantli (indeks), bir nechta variant (to'plam tengligi), qisqa javob (muqobillardan biri). */
 export function isCorrect(q: SnapshotQuestion, given: number | string | undefined): boolean {
-  if (q.kind === 'open') return false; // ochiq javobni imtihonchi baholaydi
+  if (q.kind === 'open') return false; // oçiq javobni imtihonçi baholaydi
   if (q.kind === 'mcq') return typeof given === 'number' && given === q.correctIndex;
   if (q.kind === 'multi') {
     const want = parseIndexList(q.answer);
@@ -104,13 +104,13 @@ export const countWords = (text: string) => (text.trim() ? text.trim().split(/\s
  * Yaroqli bo'lsa `{ scores }`, aks holda `{ error }`.
  */
 export function parseManualScores(snapshot: PaperSnapshot, raw: unknown): { scores: ManualScores } | { error: string } {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Ballar ko‘rsatilmagan.' };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Ballar körsatilmagan.' };
   const open = new Map(openQuestions(snapshot).map((item) => [String(item.question.id), item.question]));
   const scores: ManualScores = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     const q = open.get(key);
-    if (!q) return { error: 'Bu savol ochiq savol emas yoki varaqda yo‘q.' };
-    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > q.points) return { error: `Ball 0 dan ${q.points} gacha butun son bo‘lishi kerak.` };
+    if (!q) return { error: 'Bu savol oçiq savol emas yoki varaqda yöq.' };
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > q.points) return { error: `Ball 0 dan ${q.points} gaça butun son bölişi kerak.` };
     scores[key] = value;
   }
   return { scores };

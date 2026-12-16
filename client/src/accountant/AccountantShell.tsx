@@ -30,7 +30,7 @@ export default function AccountantShell() {
     { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Suhbat', path: `${base}/deals`, icon: Handshake, end: false },
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
-    { label: 'Ro‘yxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
+    { label: 'Röyxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';

@@ -203,8 +203,8 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 										</div>
 									) : question.kind === 'open' ? (
 										<div className="paper-open">
-											<textarea value={typeof given === 'string' ? given : ''} maxLength={8000} rows={12} spellCheck={false} placeholder="Javobingizni shu yerga yozing" aria-label={`${number}-topshiriq javobi`} onChange={event => setAnswer(question, event.target.value)} />
-											<small>{countWords(typeof given === 'string' ? given : '')} so‘z</small>
+											<textarea value={typeof given === 'string' ? given : ''} maxLength={8000} rows={12} spellCheck={false} placeholder="Javobingizni şu yerga yozing" aria-label={`${number}-topşiriq javobi`} onChange={event => setAnswer(question, event.target.value)} />
+											<small>{countWords(typeof given === 'string' ? given : '')} söz</small>
 										</div>
 									) : (
 										<input className="paper-short" type="text" maxLength={400} value={typeof given === 'string' ? given : ''} placeholder={hasBlank(question.prompt) ? 'Böş joy uçun javob' : 'Javobingizni yozing'} aria-label={`${number}-savol javobi`} onChange={event => setAnswer(question, event.target.value)} />

@@ -19,7 +19,7 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
         setSheet(loaded);
         setScores(Object.fromEntries(loaded.items.map((item) => [item.questionId, item.score === null ? '' : String(item.score)])));
       },
-      (cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Javoblarni yuklab bo‘lmadi.'); },
+      (cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Javoblarni yuklab bölmadi.'); },
     );
     return () => { active = false; };
   }, [sittingId]);
@@ -32,41 +32,41 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
       const raw = (scores[item.questionId] ?? '').trim();
       if (raw === '') continue;
       const value = Number(raw);
-      if (!Number.isInteger(value) || value < 0 || value > item.points) { setError(`Ball 0 dan ${item.points} gacha butun son bo‘lishi kerak.`); return; }
+      if (!Number.isInteger(value) || value < 0 || value > item.points) { setError(`Ball 0 dan ${item.points} gaça butun son bölişi kerak.`); return; }
       payload[String(item.questionId)] = value;
     }
-    if (Object.keys(payload).length === 0) { setError('Kamida bitta javobga ball qo‘ying.'); return; }
+    if (Object.keys(payload).length === 0) { setError('Kamida bitta javobga ball qöying.'); return; }
     setSaving(true); setError('');
     try {
       const result = await gradeSitting(sittingId, payload);
       onSaved(`${studentName}: ${result.score} / ${result.maxScore}${result.needsGrading ? ' (hali baholanmagan javoblar bor)' : ''}`);
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Ballarni saqlab bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Ballarni saqlab bölmadi.');
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={`Yozma ish: ${studentName}`} description="Javobni o‘qib, har bir topshiriqqa ball qo‘ying." onClose={onClose} onSubmit={save} wide>
+    <Dialog title={`Yozma iş: ${studentName}`} description="Javobni öqib, har bir topshiriqqa ball qöying." onClose={onClose} onSubmit={save} wide>
       {!sheet && !error && <p className="exam-grade-note"><LoaderCircle size={16} className="is-spinning" /> Yuklanmoqda…</p>}
-      {sheet && sheet.items.length === 0 && <p className="exam-grade-note">Bu imtihonda yozma topshiriq yo‘q.</p>}
+      {sheet && sheet.items.length === 0 && <p className="exam-grade-note">Bu imtihonda yozma topşiriq yöq.</p>}
       {sheet?.items.map((item, index) => (
         <section key={item.questionId} className="exam-grade-item">
-          <header><b>{index + 1}. {item.sectionTitle}</b><small>{item.words} so‘z</small></header>
+          <header><b>{index + 1}. {item.sectionTitle}</b><small>{item.words} söz</small></header>
           <p className="exam-grade-prompt">{item.prompt}</p>
-          {item.imageUrl && <img className="exam-grade-figure" src={assetUrl(item.imageUrl)} alt="Topshiriq rasmi" />}
-          <div className={`exam-grade-answer${item.answer.trim() ? '' : ' is-empty'}`}>{item.answer.trim() || 'O‘quvchi javob yozmagan.'}</div>
+          {item.imageUrl && <img className="exam-grade-figure" src={assetUrl(item.imageUrl)} alt="Topşiriq rasmi" />}
+          <div className={`exam-grade-answer${item.answer.trim() ? '' : ' is-empty'}`}>{item.answer.trim() || 'Öquvçi javob yozmagan.'}</div>
           <label className="exam-grade-score">Ball
-            <input className={inputClass} type="number" inputMode="numeric" min={0} max={item.points} step={1} value={scores[item.questionId] ?? ''} onChange={(e) => setScores({ ...scores, [item.questionId]: e.target.value })} aria-label={`${index + 1}-topshiriq balli`} />
+            <input className={inputClass} type="number" inputMode="numeric" min={0} max={item.points} step={1} value={scores[item.questionId] ?? ''} onChange={(e) => setScores({ ...scores, [item.questionId]: e.target.value })} aria-label={`${index + 1}-topşiriq balli`} />
             <span>/ {item.points}</span>
           </label>
         </section>
       ))}
       {error && <p className="exam-grade-error" role="alert"><CircleAlert size={15} /> {error}</p>}
       <div className="exam-grade-actions">
-        <button type="button" className={secondaryButton} onClick={onClose} disabled={saving}>Bekor qilish</button>
-        <button type="submit" className={primaryButton} disabled={saving || !sheet || sheet.items.length === 0}>{saving ? 'Saqlanmoqda…' : 'Ballarni saqlash'}</button>
+        <button type="button" className={secondaryButton} onClick={onClose} disabled={saving}>Bekor qiliş</button>
+        <button type="submit" className={primaryButton} disabled={saving || !sheet || sheet.items.length === 0}>{saving ? 'Saqlanmoqda…' : 'Ballarni saqlaş'}</button>
       </div>
     </Dialog>
   );

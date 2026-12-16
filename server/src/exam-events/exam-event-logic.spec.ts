@@ -21,7 +21,7 @@ describe('unsupportedReason', () => {
     const p = paper(); p.sections[0].skill = 'speaking';
     expect(unsupportedReason(p)).toMatch(/qöllab-quvvatlanmaydi/);
   });
-  it('writing bo‘limini ochiq savol bilan qabul qiladi', () => {
+  it('writing bölimini oçiq savol bilan qabul qiladi', () => {
     const p = paper(); p.sections[0].skill = 'writing'; p.sections[0].questions = [{ id: 30, kind: 'open', prompt: 'Essay', options: null, correctIndex: null, answer: null, points: 9 }];
     expect(unsupportedReason(p)).toBeNull();
   });
@@ -74,7 +74,7 @@ describe('snapshot va aralaştiriş', () => {
   it('normalizeShort ortiqça böş joylarni birlaştiradi', () => expect(normalizeShort('  New   York ')).toBe('new york'));
 });
 
-describe('yozma (ochiq) javoblar', () => {
+describe('yozma (oçiq) javoblar', () => {
   const writing = () => {
     const p = paper();
     p.sections.push({ id: 3, skill: 'writing', title: 'W', instructions: '', passage: '', questions: [
@@ -82,22 +82,22 @@ describe('yozma (ochiq) javoblar', () => {
       { id: 21, kind: 'open', prompt: 'Task 2', options: null, correctIndex: null, answer: null, points: 9 } ] });
     return buildSnapshot(p);
   };
-  it('qotirilgan varaqda ochiq savollar qoladi', () => {
+  it('qotirilgan varaqda oçiq savollar qoladi', () => {
     expect(writing().sections.at(-1)?.questions.map((q) => q.kind)).toEqual(['open', 'open']);
   });
-  it('baholanmaguncha avtomatik ball hisoblanadi, ochiq savollar kutilmoqda', () => {
-    const r = scoreSitting(writing(), { '10': 1, '11': 'toshkent', '12': 0, '20': 'essay text' });
+  it('baholanmaguncha avtomatik ball hisoblanadi, oçiq savollar kutilmoqda', () => {
+    const r = scoreSitting(writing(), { '10': 1, '11': 'toşkent', '12': 0, '20': 'essay text' });
     expect(r).toMatchObject({ score: 6, maxScore: 24, pending: 2 });
   });
-  it('imtihonchi balli umumiy natijaga qo‘shiladi', () => {
-    const r = scoreSitting(writing(), { '10': 1, '11': 'toshkent', '12': 0 }, { '20': 7, '21': 5 });
+  it('imtihonçi balli umumiy natijaga qöşiladi', () => {
+    const r = scoreSitting(writing(), { '10': 1, '11': 'toşkent', '12': 0 }, { '20': 7, '21': 5 });
     expect(r).toMatchObject({ score: 18, maxScore: 24, pending: 0 });
     expect(r.sections.at(-1)).toMatchObject({ score: 12, max: 18 });
   });
-  it('ball savol balligidan oshmaydi', () => {
+  it('ball savol balligidan oşmaydi', () => {
     expect(scoreSitting(writing(), {}, { '20': 99, '21': 0 }).score).toBe(9);
   });
-  it('parseManualScores: faqat ochiq savol, butun son, 0..ball', () => {
+  it('parseManualScores: faqat oçiq savol, butun son, 0..ball', () => {
     const snap = writing();
     expect(parseManualScores(snap, { '20': 8, '21': 0 })).toEqual({ scores: { '20': 8, '21': 0 } });
     expect(parseManualScores(snap, { '20': 10 })).toHaveProperty('error');

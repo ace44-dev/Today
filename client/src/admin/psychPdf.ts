@@ -13,8 +13,8 @@ export type PsychPdfInput = {
 };
 
 const TITLES: Record<PsychPdfAnswer["category"], string> = {
-  family: "Oila va uy sharoiti",
-  study: "O‘qish odatlari",
+  family: "Oila va uy şaroiti",
+  study: "Öqiş odatlari",
   character: "Xarakter va muloqot",
 };
 
@@ -45,9 +45,9 @@ export function buildPsychReportHtml(input: PsychPdfInput): string {
     ? `<section class="summary"><h2>E’tibor talab qiladigan javoblar (${flagged.length})</h2><ul>${flagged
         .map((item) => `<li><p class="q">${escapeHtml(item.prompt)}</p><p class="a">${escapeHtml(item.answer)}</p></li>`)
         .join("")}</ul></section>`
-    : `<section class="summary"><h2>Umumiy xulosa</h2><p>E’tibor talab qiladigan javob yo‘q.</p></section>`;
+    : `<section class="summary"><h2>Umumiy xulosa</h2><p>E’tibor talab qiladigan javob yöq.</p></section>`;
 
-  return `<!doctype html><html lang="uz"><head><meta charset="utf-8"><title>Psixologik so‘rovnoma — ${escapeHtml(input.fullName)}</title>
+  return `<!doctype html><html lang="uz"><head><meta charset="utf-8"><title>Psixologik sörovnoma — ${escapeHtml(input.fullName)}</title>
 <style>
   @page { size: A4; margin: 16mm; }
   * { box-sizing: border-box; }
@@ -64,9 +64,9 @@ export function buildPsychReportHtml(input: PsychPdfInput): string {
   .summary { margin-top: 12px; }
   footer { margin-top: 16px; color: #6b7280; font-size: 11px; }
 </style></head><body>
-<header><h1>${escapeHtml(input.fullName)}</h1><p>${meta ? `${meta} · ` : ""}So‘rovnoma sanasi: ${formatDay(input.finishedAt)} · ${input.answers.length} ta javob</p></header>
+<header><h1>${escapeHtml(input.fullName)}</h1><p>${meta ? `${meta} · ` : ""}Sörovnoma sanasi: ${formatDay(input.finishedAt)} · ${input.answers.length} ta javob</p></header>
 ${flaggedBlock}${sections}
-<footer>Bu tashxis emas: suhbat uchun ishora. Today Ta’lim Markazi.</footer>
+<footer>Bu taşxis emas: suhbat uçun işora. Today Ta’lim Markazi.</footer>
 </body></html>`;
 }
 
