@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Download, Gavel, Plus, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
+import { usePaymentMethods } from "../lib/paymentMethods";
+import { displayPhone } from "../lib/phone";
 import {
   createExpense,
   createPayment,
@@ -32,12 +34,13 @@ import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
 import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 import MoneyInput from '../components/MoneyInput';
+import MonthPlanCards from './MonthPlanCards';
 
 type Tab = "payments" | "debts" | "expenses" | "summary";
 
-const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "Ötkazma" };
 
 export default function FinancePage() {
+  const { methods: allMethods, label: methodLabel } = usePaymentMethods();
   const role = getUserRole();
   const isAdmin = role === "superadmin"; // yozuvlarni o‘chirish faqat superadminda
   const canSeeAll = isAdmin || role === "accountant"; // xarajatlar va xulosa
@@ -61,6 +64,7 @@ export default function FinancePage() {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [actionError, setActionError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [planKey, setPlanKey] = useState(0);
   const [adding, setAdding] = useState<"payment" | "expense" | null>(() => (new URLSearchParams(window.location.search).get("add") === "payment" ? "payment" : null));
   useLegal(); // yuridik bo'limga yuborilgan holat o'zgarganda qayta chizish
 
@@ -112,6 +116,7 @@ export default function FinancePage() {
   }, [tab, groups.length]);
 
   const load = useCallback(async () => {
+    setPlanKey((value) => value + 1);
     if (tab === "summary") await loadSummary();
     else activeList?.reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -221,6 +226,8 @@ export default function FinancePage() {
 
       <ErrorNote message={error} />
 
+      {(role === "accountant" || role === "superadmin") && <MonthPlanCards refreshKey={planKey} />}
+
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex gap-2">
           {tabs.map((item) => (
@@ -231,7 +238,7 @@ export default function FinancePage() {
           <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
             {tab === "payments" && <SearchBox value={paymentQuery} onChange={setPaymentQuery} placeholder="Öquvçi yoki izoh" label="Tölovlarni qidiriş" className="w-56" />}
             {tab === "payments" && (
-              <FilterSelect label="Usul" value={method} onChange={setMethod} options={Object.entries(METHOD_LABEL).map(([value, label]) => ({ value, label }))} />
+              <FilterSelect label="Usul" value={method} onChange={setMethod} options={allMethods.map(({ key, label }) => ({ value: key, label }))} />
             )}
             {tab === "expenses" && <SearchBox value={expenseQuery} onChange={setExpenseQuery} placeholder="Tur yoki izoh" label="Xarajatlarni qidiriş" className="w-56" />}
             {tab === "debts" && <SearchBox value={debtQuery} onChange={setDebtQuery} placeholder="Ism, guruh yoki telefon" label="Qarzdorni qidiriş" className="w-60" />}
@@ -260,10 +267,10 @@ export default function FinancePage() {
                 <tbody className="divide-y divide-gray-100">
                   {paymentsList.items.map((p) => (
                     <tr key={p.id}>
-                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(p.paidAt)}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(p.paidAt)}<span className="ml-2 text-xs text-gray-500">· kiritilgan {enteredAt(p.createdAt)}</span></td>
                       <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}{p.receiptUrl && <a href={assetUrl(p.receiptUrl)} target="_blank" rel="noreferrer" className="block text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
                       <td className="px-5 py-4 text-gray-700">{p.groupName ?? "—"}</td>
-                      <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{METHOD_LABEL[p.method]}</Badge></td>
+                      <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{methodLabel(p.method)}</Badge></td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(p.amount)}</td>
                       {isAdmin && <td className="px-5 py-4 text-right"><button type="button" aria-label="Tölovni öçiriş" onClick={() => void remove("payment", p.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>}
                     </tr>
@@ -384,15 +391,24 @@ export default function FinancePage() {
   );
 }
 
+/** Tizimga kiritilgan vaqt: "16.12.2026 21:07". Pul olingan sana alohida ustunda. */
+function enteredAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [students, setStudents] = useState<Student[] | null>(null);
   const [studentId, setStudentId] = useState("");
   const [groupId, setGroupId] = useState("");
   const [amount, setAmount] = useState("");
+  const { active: activeMethods } = usePaymentMethods();
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [paidAt, setPaidAt] = useState(todayIso());
-  const [note, setNote] = useState("");
   const [receiptUrl, setReceiptUrl] = useState("");
+  const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -403,6 +419,14 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   }, []);
 
   const student = students?.find((s) => s.id === studentId);
+  const found = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    if (!students || text.length < 2) return [];
+    const digits = text.replace(/\D/g, "");
+    return students
+      .filter((s) => s.fullName.toLowerCase().includes(text) || (digits.length >= 3 && [s.phone1, s.phone2].some((phone) => phone?.replace(/\D/g, "").includes(digits))))
+      .slice(0, 8);
+  }, [students, query]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -415,7 +439,6 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         amount: Number(amount),
         method,
         paidAt,
-        note: note.trim() || undefined,
         receiptUrl: receiptUrl || undefined,
       });
       onSaved();
@@ -428,12 +451,39 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   return (
     <Dialog title="Tölov qabul qiliş" onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
-      <label className="block text-sm font-semibold text-gray-700">Öquvçi
-        <select required value={studentId} onChange={(e) => { setStudentId(e.target.value); setGroupId(""); }} className={`mt-1.5 ${inputClass}`}>
-          <option value="">{students ? "Tanlang…" : "Yuklanmoqda…"}</option>
-          {students?.map((s) => <option key={s.id} value={s.id}>{s.fullName} · {s.phone1}</option>)}
-        </select>
-      </label>
+      <div className="text-sm font-semibold text-gray-700">
+        Öquvçi
+        {student ? (
+          <div className="mt-1.5 flex items-center justify-between gap-3 rounded-[10px] border border-green-200 bg-green-50 px-3.5 py-2.5">
+            <span className="min-w-0 truncate font-semibold text-gray-900">{student.fullName}<span className="ml-2 font-normal text-gray-500">{displayPhone(student.phone1)}</span></span>
+            <button type="button" onClick={() => { setStudentId(""); setGroupId(""); setQuery(""); }} className="shrink-0 text-xs font-semibold text-green-700 hover:underline">Özgartiriş</button>
+          </div>
+        ) : (
+          <div className="relative">
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={students ? "Ism yoki telefon raqamini yozing…" : "Yuklanmoqda…"}
+              disabled={!students}
+              className={`mt-1.5 ${inputClass}`}
+            />
+            {query.trim().length >= 2 && (
+              <ul className="mt-1.5 max-h-60 overflow-y-auto rounded-[10px] border border-gray-200 bg-white shadow-sm">
+                {found.length === 0 && <li className="px-3.5 py-3 text-sm font-normal text-gray-500">Topilmadi</li>}
+                {found.map((s) => (
+                  <li key={s.id}>
+                    <button type="button" onClick={() => { setStudentId(s.id); setGroupId(""); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-gray-50">
+                      <span className="min-w-0 truncate font-semibold text-gray-900">{s.fullName}</span>
+                      <span className="shrink-0 font-normal text-gray-500">{displayPhone(s.phone1)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
       {student && student.groups.length > 0 && (
         <label className="block text-sm font-semibold text-gray-700">Guruh (ixtiyoriy)
           <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
@@ -447,16 +497,16 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
           <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Usul
-          <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`mt-1.5 ${inputClass}`}>
-            {(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
+          <select value={method} onChange={(e) => setMethod(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            {activeMethods.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
           </select>
         </label>
       </div>
-      <label className="block text-sm font-semibold text-gray-700">Sana
+      <label className="block text-sm font-semibold text-gray-700">To‘lovni qabul qilgan sana
         <input type="date" required max={todayIso()} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
-      </label>
-      <label className="block text-sm font-semibold text-gray-700">Izoh
-        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan, dekabr oyi uçun" className={`mt-1.5 ${inputClass}`} />
+        <span className="mt-1 block text-xs font-normal text-gray-500">
+          {paidAt === todayIso() ? "Bugun qabul qilingan." : "Pul boşqa kuni olingan. Tizimga kiritilgan sana (bugun) alohida saqlanadi."}
+        </span>
       </label>
       <FileUpload kind="image" label="Çek rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
       <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Tölovni saqlaş"}</button>

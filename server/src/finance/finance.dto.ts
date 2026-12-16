@@ -1,7 +1,9 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
   IsDateString,
-  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -11,10 +13,49 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { IsUploadPath } from '../uploads/upload-path.js';
 
-export const PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
+/** To'lov usullari bazadagi `payment_methods` jadvalida; so'rovdagi kalitni servis tekshiradi. */
+export const PAYMENT_METHOD_LABEL_MAX = 30;
+
+export class PaymentMethodDto {
+  @IsString()
+  @MaxLength(PAYMENT_METHOD_LABEL_MAX)
+  label: string;
+}
+
+export class UpdatePaymentMethodDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(PAYMENT_METHOD_LABEL_MAX)
+  label?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+export class CoursePriceItemDto {
+  @IsString()
+  @MaxLength(150)
+  course: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000_000)
+  price: number;
+}
+
+export class SaveCoursePricesDto {
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => CoursePriceItemDto)
+  items: CoursePriceItemDto[];
+}
 
 export class CreatePaymentDto {
   @IsUUID()
@@ -33,8 +74,9 @@ export class CreatePaymentDto {
   amount: number;
 
   @IsOptional()
-  @IsIn(PAYMENT_METHODS)
-  method?: (typeof PAYMENT_METHODS)[number];
+  @IsString()
+  @MaxLength(20)
+  method?: string;
 
   @IsOptional()
   @IsDateString({ strict: true })

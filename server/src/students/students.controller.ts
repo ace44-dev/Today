@@ -160,7 +160,7 @@ export class StudentsController {
 
   @Get(':id/account')
   @Roles('manager')
-  @ApiOperation({ summary: 'Öquvçi paneli hisobi: kiriş kodi bor-yöqligi (faqat menejer)' })
+  @ApiOperation({ summary: 'Öquvçi paneli hisobi: kiriş kodi va saqlangan parol (faqat menejer)' })
   studentAccount(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.studentAccount(id);
   }

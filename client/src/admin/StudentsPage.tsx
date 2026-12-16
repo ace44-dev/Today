@@ -20,7 +20,7 @@ import CredentialsDialog from "./CredentialsDialog";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Badge, Dialog, primaryButton } from "./ui";
-import { ErrorNote, formatDate, ResultChips, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
+import { ErrorNote, formatDate, ResultChips, schoolLabel, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
 import CompletenessBadge from "./CompletenessBadge";
 import TabletsStrip from "./TabletsStrip";
 
@@ -157,7 +157,7 @@ export default function StudentsPage() {
                       <td className="px-5 py-4">
                         <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline">{student.fullName}</Link>
                         <a className="mt-1 inline-block text-green-700 hover:underline" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
-                        <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${student.school}` : ""}</p>
+                        <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${schoolLabel(student.school, student.grade)}` : ""}</p>
                         {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik sörovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
                       <td className="px-5 py-4"><CompletenessBadge value={student.completeness} /></td>

@@ -89,7 +89,21 @@ export const updateRoom = (id: number, input: Partial<{ name: string; capacity: 
 
 // ---- Moliya ----
 
-export type PaymentMethod = "cash" | "card" | "transfer";
+/** To'lov usuli kaliti: `cash`, `card`, `transfer` yoki qo'shilgan usul (`m1`...). Nomlari `payment_methods` jadvalida. */
+export type PaymentMethod = string;
+export type PaymentMethodItem = { key: string; label: string; active: boolean };
+export const getPaymentMethods = () => adminApi<PaymentMethodItem[]>("/finance/payment-methods");
+export const createPaymentMethod = (label: string) =>
+  adminApi<PaymentMethodItem>("/finance/payment-methods", { method: "POST", body: JSON.stringify({ label }) });
+export const updatePaymentMethod = (key: string, input: Partial<{ label: string; active: boolean }>) =>
+  adminApi<PaymentMethodItem>(`/finance/payment-methods/${key}`, { method: "PATCH", body: JSON.stringify(input) });
+
+export type MonthPlan = { month: string; plan: number; students: number; income: number; percent: number; reward: number };
+export const getMonthPlan = (month?: string) => adminApi<MonthPlan>(`/finance/plan${month ? `?month=${month}` : ""}`);
+export type CoursePrice = { course: string; price: number };
+export const getCoursePrices = () => adminApi<CoursePrice[]>("/finance/course-prices");
+export const saveCoursePrices = (items: CoursePrice[]) =>
+  adminApi<CoursePrice[]>("/finance/course-prices", { method: "PUT", body: JSON.stringify({ items }) });
 
 export interface Payment {
   id: number;
@@ -101,6 +115,7 @@ export interface Payment {
   method: PaymentMethod;
   paidAt: string;
   note: string;
+  createdAt: string;
   receiptUrl: string | null;
   createdByName: string | null;
 }
@@ -470,11 +485,3 @@ export const movePsychQuestion = (id: number, direction: "up" | "down") =>
   adminApi<unknown>(`/psych-questions/${id}/move`, { method: "POST", body: JSON.stringify({ direction }) });
 export const deletePsychQuestion = (id: number) => adminApi<unknown>(`/psych-questions/${id}`, { method: "DELETE" });
 
-export type FirstMonthRow = {
-  groupId: number; studentId: string; fullName: string; groupName: string; subject: string; monthlyFee: number;
-  joinedAt: string; firstLessonAt: string | null; startDate: string;
-  suggestion: { amount: number; remaining: number; total: number; basis: "lessons" | "days" };
-};
-export const getFirstMonthPending = () => adminApi<FirstMonthRow[]>("/finance/first-month");
-export const setFirstMonthFee = (input: { studentId: string; groupId: number; amount: number }) =>
-  adminApi<{ studentId: string; groupId: number; firstMonthFee: number }>("/finance/first-month", { method: "POST", body: JSON.stringify(input) });

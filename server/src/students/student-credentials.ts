@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
 import { generatePassword } from '../users/password.js';
+import { encryptPassword } from './password-vault.js';
 
 /** Kirish kodi belgilari: o'xshash belgilarsiz (0/O, 1/I/L), katta harf va raqam. */
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -21,7 +22,7 @@ type Db = { query: (sql: string, params?: unknown[]) => Promise<any> };
 
 /**
  * Jurnal yozuviga (`school_students`) kirish kodi va yangi parol beradi. Kod allaqachon bor bo'lsa, o'zgarmaydi (faqat parol almashadi).
- * Parol bazada faqat shifrlangan holda saqlanadi, ochiq ko'rinishi shu funksiya natijasida bir marta qaytadi.
+ * Parol bazada bcrypt xesh (kirish uchun) va AES shifrlangan nusxa (menejer ko'rishi uchun) ko'rinishida saqlanadi.
  */
 export async function issueStudentCredentials(db: Db, schoolStudentId: number): Promise<StudentCredentials> {
   const password = generatePassword(STUDENT_PASSWORD_LENGTH);
@@ -32,8 +33,8 @@ export async function issueStudentCredentials(db: Db, schoolStudentId: number): 
     const taken = await db.query(`SELECT 1 FROM school_students WHERE access_code = $1`, [candidate]);
     if ((Array.isArray(taken[0]) ? taken[0] : taken).length > 0) continue;
     const rows = await db.query(
-      `UPDATE school_students SET access_code = COALESCE(access_code, $2), password_hash = $3 WHERE id = $1 RETURNING access_code AS "accessCode"`,
-      [schoolStudentId, candidate, passwordHash],
+      `UPDATE school_students SET access_code = COALESCE(access_code, $2), password_hash = $3, password_enc = $4 WHERE id = $1 RETURNING access_code AS "accessCode"`,
+      [schoolStudentId, candidate, passwordHash, encryptPassword(password)],
     );
     const row = Array.isArray(rows[0]) ? rows[0][0] : rows[0];
     if (!row) throw new Error('Öquvçi jurnal yozuvi topilmadi.');

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarClock, CalendarRange, ExternalLink, Handshake, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
+import { CalendarRange, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -29,8 +29,8 @@ export default function AccountantShell() {
   const items = [
     { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Suhbat', path: `${base}/deals`, icon: Handshake, end: false },
-    { label: 'Birinçi oy', path: `${base}/first-month`, icon: CalendarClock, end: false },
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
+    { label: 'Ro‘yxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';

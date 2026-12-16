@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
@@ -79,16 +80,6 @@ export class StudentService {
   async setNotifications(studentId: number, enabled: boolean) {
     await this.dataSource.query(`UPDATE school_students SET notify_enabled = $2 WHERE id = $1`, [studentId, enabled]);
     return { notifyEnabled: enabled };
-  }
-
-  async changePassword(studentId: number, current: string, next: string) {
-    const [row] = await this.dataSource.query(`SELECT password_hash AS "passwordHash" FROM school_students WHERE id = $1 AND is_active = true`, [studentId]);
-    if (!row?.passwordHash || !(await bcrypt.compare(current, row.passwordHash))) {
-      throw new UnauthorizedException('Joriy parol notöğri.');
-    }
-    if (next === current) throw new BadRequestException('Yangi parol joriy paroldan farq qilişi kerak.');
-    await this.dataSource.query(`UPDATE school_students SET password_hash = $2 WHERE id = $1`, [studentId, await bcrypt.hash(next, 12)]);
-    return { changed: true };
   }
 
   /** coin_transactions asosida balans */
@@ -211,12 +202,10 @@ export class StudentService {
       [link.id],
     );
     const [owed] = await this.dataSource.query(
-      `SELECT COALESCE(SUM(g.monthly_fee * GREATEST(
-                (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0)), 0)::float8 AS expected,
-              COALESCE(SUM(g.monthly_fee), 0)::float8 AS monthly
+      `SELECT COALESCE(SUM(${MEMBER_EXPECTED}), 0)::float8 AS expected,
+              COALESCE(SUM(${MEMBER_FEE}), 0)::float8 AS monthly
        FROM group_members m JOIN groups g ON g.id = m.group_id
-       WHERE m.student_id = $1 AND g.is_active AND g.monthly_fee > 0`,
+       WHERE m.student_id = $1 AND g.is_active AND ${MEMBER_FEE} > 0`,
       [link.id],
     );
     const paid = payments.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0);

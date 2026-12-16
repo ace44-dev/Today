@@ -19,6 +19,12 @@ export class KpiController {
     return this.kpi.mine(request.user!.sub, request.user!.role);
   }
 
+  @Get('me/history')
+  @Roles(...KPI_ROLES)
+  myHistory(@Req() request: AuthenticatedRequest, @Query('period') period?: string) {
+    return this.kpi.history(period, request.user!.sub);
+  }
+
   @Get('rules/mine')
   @Roles(...KPI_ROLES)
   myRules(@Req() request: AuthenticatedRequest) {

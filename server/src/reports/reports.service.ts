@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import { DataSource } from 'typeorm';
 import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 
@@ -64,13 +65,11 @@ export class ReportsService {
       ),
       q<{ debtors: number; total: number }[]>(
         `WITH enrolled AS (
-           SELECT m.student_id, g.monthly_fee,
-                  GREATEST((extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                    - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0) AS months
+           SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
            FROM group_members m JOIN groups g ON g.id = m.group_id
-           WHERE g.is_active AND g.monthly_fee > 0
+           WHERE g.is_active AND ${MEMBER_FEE} > 0
          ),
-         owed AS (SELECT student_id, SUM(monthly_fee * months)::float8 AS expected FROM enrolled GROUP BY student_id),
+         owed AS (SELECT student_id, SUM(owed_amount)::float8 AS expected FROM enrolled GROUP BY student_id),
          paid AS (
            SELECT p.student_id, SUM(p.amount)::float8 AS paid
            FROM payments p LEFT JOIN groups pg ON pg.id = p.group_id
@@ -244,12 +243,10 @@ export class ReportsService {
       ),
       q<{ debtors: number; total: number }[]>(
         `WITH enrolled AS (
-           SELECT m.student_id, g.monthly_fee,
-                  GREATEST((extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                    - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0) AS months
-           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND g.monthly_fee > 0
+           SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
+           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND ${MEMBER_FEE} > 0
          ),
-         owed AS (SELECT student_id, SUM(monthly_fee * months)::float8 AS expected FROM enrolled GROUP BY student_id),
+         owed AS (SELECT student_id, SUM(owed_amount)::float8 AS expected FROM enrolled GROUP BY student_id),
          paid AS (
            SELECT p.student_id, SUM(p.amount)::float8 AS paid FROM payments p LEFT JOIN groups pg ON pg.id = p.group_id
            WHERE p.student_id IN (SELECT student_id FROM owed) AND (p.group_id IS NULL OR pg.is_active) GROUP BY p.student_id
@@ -306,19 +303,17 @@ export class ReportsService {
         [from, to],
       ),
       q<{ expected: number; collected: number }[]>(
-        `SELECT COALESCE((SELECT SUM(g.monthly_fee) FROM group_members m JOIN groups g ON g.id = m.group_id
+        `SELECT COALESCE((SELECT SUM(CASE WHEN m.first_month_fee IS NOT NULL AND date_trunc('month', m.joined_at) = date_trunc('month', current_date) THEN m.first_month_fee ELSE ${MEMBER_FEE} END) FROM group_members m JOIN groups g ON g.id = m.group_id
                           WHERE g.is_active AND m.joined_at < date_trunc('month', current_date) + interval '1 month'), 0)::float8 AS expected,
                 COALESCE((SELECT SUM(amount) FROM payments WHERE date_trunc('month', paid_at) = date_trunc('month', current_date)), 0)::float8 AS collected`,
         [],
       ),
       q(
         `WITH enrolled AS (
-           SELECT m.student_id, g.monthly_fee,
-                  GREATEST((extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                    - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0) AS months
-           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND g.monthly_fee > 0
+           SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
+           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND ${MEMBER_FEE} > 0
          ),
-         owed AS (SELECT student_id, SUM(monthly_fee * months)::float8 AS expected FROM enrolled GROUP BY student_id),
+         owed AS (SELECT student_id, SUM(owed_amount)::float8 AS expected FROM enrolled GROUP BY student_id),
          paid AS (
            SELECT p.student_id, SUM(p.amount)::float8 AS paid FROM payments p LEFT JOIN groups pg ON pg.id = p.group_id
            WHERE p.student_id IN (SELECT student_id FROM owed) AND (p.group_id IS NULL OR pg.is_active) GROUP BY p.student_id

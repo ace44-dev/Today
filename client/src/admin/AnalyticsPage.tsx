@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { usePaymentMethods } from "../lib/paymentMethods";
 import { ArrowDownRight, ArrowUpRight, BookMarked, CalendarCheck, Download, GraduationCap, LayoutGrid, Minus, RefreshCw, Users, Wallet, Banknote, TrendingUp, Percent, AlertTriangle, Package, Clock, Receipt, UserPlus, ClipboardList } from "lucide-react";
 import { getAnalytics, type Analytics } from "../services/academicApi";
 import { downloadCsv, money } from "./ui";
@@ -37,7 +38,6 @@ const num = (value: number) => String(Math.round(value));
 const ta = (value: number) => `${Math.round(value)} ta`;
 const grade = (value: number | null) => (value === null ? "—" : String(value).replace(".", ","));
 
-const METHOD: Record<string, string> = { cash: "Naqd", card: "Karta", transfer: "Ötkazma" };
 const STATUS: Record<string, string> = { grouped: "Guruhga biriktirilgan", tested: "Test topşirgan", testing: "Imtihonda", waiting: "Imtihon kutmoqda", registered: "Röyxatda" };
 const BOOK_STATUS: Record<string, string> = { new: "Yangi", accepted: "Qabul qilingan", printing: "Çop etilmoqda", ready: "Tayyor", delivering: "Yetkazilmoqda", delivered: "Yetkazildi", cancelled: "Bekor qilingan" };
 const ROLE: Record<string, string> = { superadmin: "Superadmin", manager: "Menejer", teacher: "Öqituvçi", examiner: "Examiner", author: "Savol tuzuvçi", publisher: "Naşriyot", yurist: "Yurist", accountant: "Buxgalter", warehouse: "Ombor", branch: "Filial", tablet: "Planşet", student: "Öquvçi" };
@@ -79,6 +79,7 @@ const grainNote = (g: Analytics["range"]["grain"]) => (g === "day" ? "Kunlar bö
 const countRows = (rows: { label: string; count: number }[], map?: Record<string, string>) => rows.map((r) => ({ label: map?.[r.label] ?? r.label, value: r.count }));
 
 export default function AnalyticsPage() {
+  const { label: methodLabel } = usePaymentMethods();
   const [tab, setTab] = useState<TabId>("overview");
   const [preset, setPreset] = useState("30");
   const [from, setFrom] = useState(shift(29));
@@ -125,7 +126,7 @@ export default function AnalyticsPage() {
         ["Tuşum tarkibi", "Kitob tölovlari", m.book, share(m.book, view.income)],
         ["Jami", "Xarajat", m.expenses, ""], ["Jami", "Xodim oyligi", m.payroll, ""], ["Jami", "KPI", m.kpi, ""], ["Jami", "Sof natija", view.profit, ""], ["Jami", "Qarzdorlik", data.debt.total, ""],
         ...sharesOf("Kurs: fanlar", m.bySubject.map((r) => ({ label: r.label, v: r.amount }))),
-        ...sharesOf("Kurs: tölov usuli", m.byMethod.map((r) => ({ label: METHOD[r.method] ?? r.method, v: r.amount }))),
+        ...sharesOf("Kurs: tölov usuli", m.byMethod.map((r) => ({ label: methodLabel(r.method), v: r.amount }))),
         ...sharesOf("Kurs: guruhlar", x.money.topGroups.map((r) => ({ label: r.label, v: r.amount }))),
         ...sharesOf("Kitob: filiallar", m.byBranch.map((r) => ({ label: r.label, v: r.amount }))),
         ...sharesOf("Xarajat: kategoriya", m.byCategory.map((r) => ({ label: r.label, v: r.amount }))),
@@ -256,6 +257,7 @@ function OverviewTab({ data, view }: { data: Analytics; view: View }) {
 }
 
 function FinanceTab({ data, view }: { data: Analytics; view: View }) {
+  const { label: methodLabel } = usePaymentMethods();
   const m = data.money, x = data.extra.money, ms = moneySeries(data);
   const cumulative = ms.course.reduce<number[]>((list, v, i) => [...list, (list[i - 1] ?? 0) + v + ms.book[i]], []);
   const coll = x.collection;
@@ -302,7 +304,7 @@ function FinanceTab({ data, view }: { data: Analytics; view: View }) {
       <div className="an-grid">
         <Card title="Kurs: fanlar böyiça"><Shares format={som} rows={m.bySubject.map((r) => ({ label: r.label, value: r.amount, extra: `${r.count} ta` }))} /></Card>
         <Card title="Kurs: guruhlar böyiça" note="Eng köp tölov tuşgan guruhlar"><Shares format={som} rows={x.topGroups.map((r) => ({ label: r.label, value: r.amount, extra: `${r.count} ta` }))} /></Card>
-        <Card title="Tölov usullari"><Donut size={150} thickness={20} format={som} parts={m.byMethod.map((r, i) => ({ label: METHOD[r.method] ?? r.method, value: r.amount, color: PALETTE[i % PALETTE.length], sub: `${r.count} ta` }))} /></Card>
+        <Card title="Tölov usullari"><Donut size={150} thickness={20} format={som} parts={m.byMethod.map((r, i) => ({ label: methodLabel(r.method), value: r.amount, color: PALETTE[i % PALETTE.length], sub: `${r.count} ta` }))} /></Card>
         <Card title="Kitob tuşumi: filiallar"><Shares format={som} rows={m.byBranch.map((r) => ({ label: r.label, value: r.amount, extra: `${r.count} ta` }))} /></Card>
         <Card title="Xarajatlar: kategoriya" wide><Donut size={150} thickness={20} format={som} parts={m.byCategory.map((r, i) => ({ label: r.label, value: r.amount, color: PALETTE[i % PALETTE.length], sub: `${r.count} ta` }))} /></Card>
       </div>

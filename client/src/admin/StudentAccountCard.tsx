@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound } from "lucide-react";
+import { Copy, Eye, EyeOff, KeyRound } from "lucide-react";
+import { copyText } from "../lib/copyText";
 import { getStudentAccount, resetStudentAccount, type StudentAccount } from "../services/api";
 import CredentialsDialog, { type StudentCredentials } from "./CredentialsDialog";
 import { secondaryButton } from "./ui";
 
-/** O'quvchi paneli hisobi (faqat menejer): kirish kodi va yangi parol yaratish. Parol hech qachon saqlangan holda ko'rsatilmaydi. */
+/** O'quvchi paneli hisobi (faqat menejer): kirish kodi, parol (shifrlab saqlangan bo'lsa ko'rinadi) va yangi parol yaratish. */
 export default function StudentAccountCard({ studentId }: { studentId: string }) {
   const [account, setAccount] = useState<StudentAccount | null>(null);
   const [failed, setFailed] = useState(false);
@@ -12,6 +13,8 @@ export default function StudentAccountCard({ studentId }: { studentId: string })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [credentials, setCredentials] = useState<StudentCredentials | null>(null);
+  const [shown, setShown] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
     getStudentAccount(studentId).then((data) => { setAccount(data); setFailed(false); }).catch(() => setFailed(true));
@@ -43,9 +46,32 @@ export default function StudentAccountCard({ studentId }: { studentId: string })
           {!account.available ? (
             <p className="mt-1 text-sm text-gray-500">Hisob hali oçilmagan: öquvçi guruhga qöşilib, guruhga öqituvçi biriktirilişi kerak.</p>
           ) : hasCode ? (
-            <p className="mt-1 text-sm text-gray-600">Kiriş kodi: <b className="font-mono text-base tracking-wider text-gray-900">{account.accessCode}</b> <span className="text-gray-400">· parol saqlanmaydi, faqat yangisini yaratiş mumkin</span></p>
+            <p className="mt-1 text-sm text-gray-600">Login: <b className="font-mono text-base tracking-wider text-gray-900">{account.accessCode}</b></p>
           ) : (
             <p className="mt-1 text-sm text-gray-500">Kiriş kodi hali berilmagan.</p>
+          )}
+          {account.available && hasCode && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-600">
+              Parol:
+              {account.password ? (
+                <>
+                  <b className="font-mono text-base tracking-wider text-gray-900">{shown ? account.password : "••••••••••"}</b>
+                  <button type="button" aria-label={shown ? "Parolni yashirish" : "Parolni ko‘rsatish"} onClick={() => setShown((value) => !value)} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100">
+                    {shown ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Parolni nusxalash"
+                    onClick={() => { void copyText(account.password ?? "").then((ok) => { setCopied(ok); window.setTimeout(() => setCopied(false), 2000); }); }}
+                    className="inline-flex items-center gap-1 rounded-lg p-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-100"
+                  >
+                    <Copy size={15} /> {copied ? "Nusxalandi" : "Nusxa"}
+                  </button>
+                </>
+              ) : (
+                <span className="text-gray-500">{account.hasPassword ? "ko‘rsatib bo‘lmaydi (eski yoki o‘quvchi o‘zi almashtirgan). Yangi parol yarating." : "berilmagan"}</span>
+              )}
+            </p>
           )}
         </div>
         {account.available && !confirming && (

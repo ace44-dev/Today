@@ -3,6 +3,17 @@ import type { StudentStatus, StudentTestResult } from "../services/api";
 
 type ResultLike = Pick<StudentTestResult, "subject" | "score" | "total" | "reached_level">;
 
+/**
+ * O'qish joyi yozuvi: anketada maktab faqat raqam bilan kiritiladi ("32"), shuning uchun "32-maktab" deb ko'rsatiladi.
+ * Talabada universitet nomi, matnli maktab nomi esa o'zgarishsiz qoladi.
+ */
+export function schoolLabel(school: string | null | undefined, grade?: string | null): string {
+  const value = (school ?? "").trim();
+  if (!value) return "";
+  if (grade === "Talaba") return value;
+  return /^\d+$/.test(value) ? `${value}-maktab` : value;
+}
+
 export const STATUS_META: Record<StudentStatus, { label: string; badge: string }> = {
   waiting: { label: "Imtihon kutmoqda", badge: "bg-orange-100 text-orange-800" },
   testing: { label: "Testda", badge: "bg-blue-100 text-blue-800" },

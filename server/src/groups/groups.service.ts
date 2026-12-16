@@ -165,6 +165,23 @@ export class GroupsService {
    * Guruhga o'quvchi qo'shadi. Menejer qo'shsa va o'quvchi panelida hali hisobi bo'lmasa, kirish kodi va parol yaratilib,
    * javobda BIR MARTA qaytadi (menejer o'quvchiga beradi). Boshqa rol (superadmin) qo'shsa parol yaratilmaydi, menejer keyin o'quvchi kartasidan yaratadi.
    */
+  /**
+   * Suhbatda kelishilgan oylik narx (chegirmali) va birinchi oy summasini yangi a'zoga ko'chiradi.
+   * Faqat o'quvchining birinchi guruhiga qo'llanadi: boshqa kursi uchun guruhning oddiy narxi olinadi.
+   * Birinchi oy summasi faqat guruhga qo'shilgan oy dars boshlanadigan oy bilan bir xil bo'lsa ko'chadi (aks holda to'liq oylik).
+   */
+  private async applyDealPricing(manager: EntityManager, groupId: number, studentId: string) {
+    await manager.query(
+      `UPDATE group_members m SET monthly_fee_override = s.deal_monthly, first_month_fee = CASE WHEN date_trunc('month', s.deal_start_date) = date_trunc('month', m.joined_at AT TIME ZONE 'Asia/Tashkent') THEN s.deal_first_month END,
+           first_month_by = s.deal_by, first_month_at = s.deal_at
+       FROM student_intakes s
+       WHERE m.group_id = $1 AND m.student_id = $2 AND s.id = m.student_id
+         AND s.deal_status = 'agreed' AND s.deal_monthly IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM group_members o WHERE o.student_id = m.student_id AND o.group_id <> m.group_id AND o.monthly_fee_override IS NOT NULL)`,
+      [groupId, studentId],
+    );
+  }
+
   async addMember(groupId: number, studentId: string, actorRole?: string) {
     let credentials: (StudentCredentials & { fullName: string }) | null = null;
     await this.dataSource.transaction(async (manager) => {
@@ -201,7 +218,10 @@ export class GroupsService {
       );
       await this.syncJournalMembers(manager, groupId, studentId);
       if (actorRole === 'manager') credentials = await this.issueMemberCredentials(manager, studentId);
-      if (inserted[0]) await this.notifyTeacher(manager, groupId, studentId);
+      if (inserted[0]) {
+        await this.applyDealPricing(manager, groupId, studentId);
+        await this.notifyTeacher(manager, groupId, studentId);
+      }
       await manager.query(
         `UPDATE student_intakes SET status = 'grouped' WHERE id = $1`,
         [studentId],

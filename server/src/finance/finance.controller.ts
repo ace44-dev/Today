@@ -6,7 +6,9 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -22,7 +24,7 @@ import {
 import { Roles } from '../auth/roles.js';
 import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
-import { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
+import { CreateExpenseDto, CreatePaymentDto, PaymentMethodDto, SaveCoursePricesDto, UpdatePaymentMethodDto } from './finance.dto.js';
 import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
 
@@ -62,6 +64,24 @@ export class FinanceController {
     return this.financeService.createPayment(dto, request.user!.sub);
   }
 
+  @Get('payment-methods')
+  @Roles('superadmin', 'manager', 'accountant')
+  paymentMethods() {
+    return this.financeService.listPaymentMethods();
+  }
+
+  @Post('payment-methods')
+  @Roles('superadmin', 'accountant')
+  createPaymentMethod(@Body() dto: PaymentMethodDto) {
+    return this.financeService.createPaymentMethod(dto.label);
+  }
+
+  @Patch('payment-methods/:key')
+  @Roles('superadmin')
+  updatePaymentMethod(@Param('key') key: string, @Body() dto: UpdatePaymentMethodDto) {
+    return this.financeService.updatePaymentMethod(key, dto);
+  }
+
   @Delete('payments/:id')
   @Roles('superadmin')
   deletePayment(@Param('id', ParseIntPipe) id: number) {
@@ -93,21 +113,22 @@ export class FinanceController {
     return this.financeService.deleteExpense(id);
   }
 
-  @Get('first-month')
+  @Get('plan')
   @Roles('superadmin', 'accountant')
-  firstMonthPending() {
-    return this.financeService.firstMonthPending();
+  plan(@Query('month') month: string | undefined, @Req() request: AuthenticatedRequest) {
+    return this.financeService.monthPlan(month, request.user!.sub, request.user!.role);
   }
 
-  @Post('first-month')
-  @Roles('superadmin', 'accountant')
-  setFirstMonth(@Body() body: { studentId?: string; groupId?: number; amount?: number }, @Req() request: AuthenticatedRequest) {
-    const groupId = Number(body?.groupId);
-    const amount = Number(body?.amount);
-    if (typeof body?.studentId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.studentId) || !Number.isInteger(groupId)) {
-      throw new BadRequestException('Öquvçi va guruh notöğri.');
-    }
-    return this.financeService.setFirstMonthFee(body.studentId, groupId, amount, request.user!.sub);
+  @Get('course-prices')
+  @Roles('superadmin', 'manager', 'accountant')
+  coursePrices() {
+    return this.financeService.coursePrices();
+  }
+
+  @Put('course-prices')
+  @Roles('superadmin')
+  saveCoursePrices(@Body() dto: SaveCoursePricesDto) {
+    return this.financeService.saveCoursePrices(dto.items);
   }
 
   @Get('debts')

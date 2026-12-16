@@ -308,6 +308,13 @@ export interface Student {
   dealNote?: string;
   dealAt?: string | null;
   dealByName?: string | null;
+  /** Suhbatda kelishilgan narx (faqat "kelishildi" bo'lsa). */
+  dealPrice?: number | null;
+  dealDiscountType?: "percent" | "sum" | null;
+  dealDiscountValue?: number | null;
+  dealMonthly?: number | null;
+  dealStartDate?: string | null;
+  dealFirstMonth?: number | null;
   examStatus: "waiting" | "in_progress" | "completed";
   testSubject: string | null;
   testResults: StudentTestResult[];
@@ -392,7 +399,16 @@ export type DealCounts = { pending: number; agreed: number; declined: number };
 export const getDealsPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<Student>>(`/students/deals${buildQuery(params)}`);
 export const getDealCounts = () => adminApi<DealCounts>("/students/deals/counts");
-export const decideDeal = (id: string, input: { decision: "agreed" | "declined"; note?: string }) =>
+export type DealInput = {
+  decision: "agreed" | "declined";
+  note?: string;
+  price?: number;
+  discountType?: "percent" | "sum";
+  discountValue?: number;
+  startDate?: string;
+  firstMonth?: number;
+};
+export const decideDeal = (id: string, input: DealInput) =>
   adminApi<Student>(`/students/${id}/deal`, { method: "POST", body: JSON.stringify(input) });
 export const getStudentStats = () => adminApi<StudentStats>("/students/stats");
 export const getStudent = (id: string) => adminApi<Student>(`/students/${id}`);
@@ -411,7 +427,7 @@ export type StudentCredentials = { accessCode: string; password: string; fullNam
 /** `credentials` faqat menejer qo'shganda va o'quvchi panelida hisobi hali bo'lmasa keladi (parol bir marta). */
 export const addGroupMember = (groupId: number, studentId: string) =>
   adminApi<GroupDetail & { credentials: StudentCredentials | null }>(`/groups/${groupId}/members`, { method: "POST", body: JSON.stringify({ studentId }) });
-export type StudentAccount = { available: boolean; accessCode: string | null };
+export type StudentAccount = { available: boolean; accessCode: string | null; password: string | null; hasPassword: boolean };
 export const getStudentAccount = (id: string) => adminApi<StudentAccount>(`/students/${id}/account`);
 export const resetStudentAccount = (id: string) => adminApi<StudentCredentials>(`/students/${id}/account/reset`, { method: "POST" });
 /** Guruhdan chiqarish sabablari (kalit serverdagi `departure-reasons.ts` bilan bir xil). */
@@ -522,7 +538,7 @@ export interface StudentProfile {
     averages: { lesson: number | null; homework: number | null; conduct: number | null };
   };
   lessons: ProfileLesson[];
-  payments: Array<{ id: number; amount: number; method: "cash" | "card" | "transfer"; paidAt: string; note: string; groupName: string | null }>;
+  payments: Array<{ id: number; amount: number; method: string; paidAt: string; note: string; groupName: string | null }>;
   finance: { expected: number; monthly: number; paid: number; debt: number };
 }
 

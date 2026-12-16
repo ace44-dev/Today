@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,9 +9,10 @@ import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, type Paged } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
+import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
-import { suggestFirstMonthFee } from './first-month.js';
-import type { CreateExpenseDto, CreatePaymentDto } from './finance.dto.js';
+import { COURSE_NAMES } from '../students/courses.js';
+import { PAYMENT_METHOD_LABEL_MAX, type CreateExpenseDto, type CreatePaymentDto, type UpdatePaymentMethodDto } from './finance.dto.js';
 
 const PAYMENT_SELECT = `
   SELECT p.id, p.student_id AS "studentId", s.full_name AS "studentName",
@@ -95,6 +97,10 @@ export class FinanceService {
       }
     }
 
+    const method = dto.method ?? 'cash';
+    const [allowed] = await this.dataSource.query(`SELECT 1 FROM payment_methods WHERE key = $1 AND active`, [method]);
+    if (!allowed) throw new BadRequestException('To‘lov usuli noto‘g‘ri yoki o‘chirilgan.');
+
     const rows = await this.dataSource.query(
       `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by, receipt_url)
        VALUES ($1, $2, $3, $4, COALESCE($5::date, current_date), $6, $7, $8)
@@ -103,7 +109,7 @@ export class FinanceService {
         dto.studentId,
         dto.groupId ?? null,
         dto.amount,
-        dto.method ?? 'cash',
+        method,
         dto.paidAt ?? null,
         dto.note?.trim() ?? '',
         userId,
@@ -113,6 +119,109 @@ export class FinanceService {
     await awardKpi(this.dataSource, { userId, ruleKey: 'payment_recorded', refType: 'payment', refId: rows[0].id, label: `Tölov: ${student.fullName}` });
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
     return payment;
+  }
+
+  // ---- To'lov usullari ro'yxati ----
+
+  /** Hamma usullar (yashirinlari ham, eski to'lovlar nomini ko'rsatishi uchun); `active` bo'yicha tanlanadi. */
+  listPaymentMethods() {
+    return this.dataSource.query(`SELECT key, label, active FROM payment_methods ORDER BY sort, created_at, key`);
+  }
+
+  private cleanMethodLabel(raw: string): string {
+    const label = raw.trim().replace(/\s+/g, ' ');
+    if (label.length < 2) throw new BadRequestException('Usul nomi kamida 2 belgi bo‘lsin.');
+    if (label.length > PAYMENT_METHOD_LABEL_MAX) throw new BadRequestException(`Usul nomi ${PAYMENT_METHOD_LABEL_MAX} belgidan oshmasin.`);
+    return label;
+  }
+
+  async createPaymentMethod(rawLabel: string) {
+    const label = this.cleanMethodLabel(rawLabel);
+    const [same] = await this.dataSource.query(`SELECT 1 FROM payment_methods WHERE lower(label) = lower($1)`, [label]);
+    if (same) throw new ConflictException('Bunday to‘lov usuli bor.');
+    const [row] = await this.dataSource.query(
+      `INSERT INTO payment_methods (key, label, sort)
+       VALUES ('m' || nextval('payment_method_key_seq'), $1, COALESCE((SELECT max(sort) FROM payment_methods), 0) + 1)
+       RETURNING key, label, active`,
+      [label],
+    );
+    return row;
+  }
+
+  async updatePaymentMethod(key: string, dto: UpdatePaymentMethodDto) {
+    const [current] = await this.dataSource.query(`SELECT key, label, active FROM payment_methods WHERE key = $1`, [key]);
+    if (!current) throw new NotFoundException('To‘lov usuli topilmadi.');
+    const label = dto.label === undefined ? current.label : this.cleanMethodLabel(dto.label);
+    const active = dto.active ?? current.active;
+    if (label.toLowerCase() !== String(current.label).toLowerCase()) {
+      const [same] = await this.dataSource.query(`SELECT 1 FROM payment_methods WHERE lower(label) = lower($1) AND key <> $2`, [label, key]);
+      if (same) throw new ConflictException('Bunday to‘lov usuli bor.');
+    }
+    if (current.active && !active) {
+      const [{ count }] = await this.dataSource.query(`SELECT count(*)::int AS count FROM payment_methods WHERE active AND key <> $1`, [key]);
+      if (count === 0) throw new BadRequestException('Kamida bitta faol to‘lov usuli qolishi kerak.');
+    }
+    const [row] = returnedRows(await this.dataSource.query(`UPDATE payment_methods SET label = $2, active = $3 WHERE key = $1 RETURNING key, label, active`, [key, label, active]));
+    return row;
+  }
+
+  /**
+   * Oylik reja: shu oy guruhlarga qo'shilgan hamma o'quvchining to'lashi kerak summasi (suhbatda kelishilgan narx;
+   * oy ichida kelgan o'quvchida birinchi oy summasi). Kirim: shu oy qabul qilingan to'lovlar. Mukofot: moliyachining shu oy KPI'si.
+   */
+  async monthPlan(monthParam: string | undefined, userId: number, role: string) {
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam ?? '') ? (monthParam as string) : isoDate(new Date()).slice(0, 7);
+    const start = `${month}-01`;
+    const [plan] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(CASE
+                WHEN date_trunc('month', m.joined_at AT TIME ZONE 'Asia/Tashkent')::date = $1::date
+                  THEN COALESCE(m.first_month_fee, ${MEMBER_FEE})
+                WHEN m.joined_at AT TIME ZONE 'Asia/Tashkent' < $1::date THEN ${MEMBER_FEE}
+                ELSE 0 END), 0)::float8 AS plan,
+              COUNT(*) FILTER (WHERE (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month'))::int AS students
+       FROM group_members m JOIN groups g ON g.id = m.group_id
+       WHERE g.is_active AND (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month')`,
+      [start],
+    );
+    const [income] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(amount), 0)::float8 AS income FROM payments
+        WHERE paid_at >= $1::date AND paid_at < ($1::date + interval '1 month')`,
+      [start],
+    );
+    // Mukofot: moliyachining o'z KPI'si; superadmin va boshqalar ko'rganda hamma moliyachilar yig'indisi.
+    const [reward] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(e.amount), 0)::float8 AS reward
+         FROM kpi_entries e JOIN users u ON u.id = e.user_id
+        WHERE e.period = $1 AND u.role = 'accountant' AND ($2::boolean OR e.user_id = $3)`,
+      [month, role !== 'accountant', userId],
+    );
+    const percent = plan.plan > 0 ? Math.round((income.income / plan.plan) * 1000) / 10 : 0;
+    return { month, plan: plan.plan, students: plan.students, income: income.income, percent, reward: reward.reward };
+  }
+
+  async coursePrices() {
+    const rows: { course: string; price: number }[] = await this.dataSource.query(
+      `SELECT course_name AS course, monthly_price::float8 AS price FROM course_prices`,
+    );
+    const byName = new Map(rows.map((row) => [row.course, row.price]));
+    return COURSE_NAMES.map((course) => ({ course, price: byName.get(course) ?? 0 }));
+  }
+
+  async saveCoursePrices(items: { course: string; price: number }[]) {
+    const known = new Set(COURSE_NAMES);
+    for (const item of items) {
+      if (!known.has(item.course)) throw new BadRequestException(`Noma’lum kurs: ${item.course}`);
+    }
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of items) {
+        await manager.query(
+          `INSERT INTO course_prices (course_name, monthly_price) VALUES ($1, $2)
+           ON CONFLICT (course_name) DO UPDATE SET monthly_price = EXCLUDED.monthly_price, updated_at = now()`,
+          [item.course, item.price],
+        );
+      }
+    });
+    return this.coursePrices();
   }
 
   async deletePayment(id: number) {
@@ -184,48 +293,6 @@ export class FinanceService {
    * Narxi belgilanmagan (0) guruhlar hisobga olinmaydi.
    */
   /** Birinchi oy summasi hali kiritilmagan a'zolar (so'nggi 90 kun) va kunlar/darslar bo'yicha taklif. */
-  async firstMonthPending() {
-    const rows: {
-      groupId: number; studentId: string; fullName: string; groupName: string; subject: string; monthlyFee: number;
-      joinedAt: string; firstLessonAt: string | null; schedule: { day_of_week: number }[] | null;
-    }[] = await this.dataSource.query(
-      `SELECT m.group_id AS "groupId", m.student_id AS "studentId", s.full_name AS "fullName", g.name AS "groupName", g.subject,
-              g.monthly_fee::float8 AS "monthlyFee", (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date::text AS "joinedAt", g.schedule,
-              (SELECT min(l.lesson_date)::text
-                 FROM lesson_plans l
-                 JOIN school_groups sg ON sg.id = l.group_id AND sg.admin_group_id = m.group_id
-                 JOIN school_students ss ON ss.group_id = sg.id AND ss.intake_id = m.student_id
-                 JOIN lesson_journal_entries e ON e.lesson_id = l.id AND e.student_id = ss.id) AS "firstLessonAt"
-       FROM group_members m
-       JOIN groups g ON g.id = m.group_id
-       JOIN student_intakes s ON s.id = m.student_id
-       WHERE g.is_active AND g.monthly_fee > 0 AND m.first_month_fee IS NULL AND m.joined_at > now() - interval '90 days'
-       ORDER BY m.joined_at DESC, s.full_name`,
-    );
-    return rows.map(({ schedule, ...row }) => {
-      const startDate = row.firstLessonAt ?? row.joinedAt;
-      const suggestion = suggestFirstMonthFee({ monthlyFee: row.monthlyFee, startDate, weekdays: (schedule ?? []).map((slot) => Number(slot.day_of_week) % 7) });
-      return { ...row, startDate, suggestion };
-    });
-  }
-
-  async setFirstMonthFee(studentId: string, groupId: number, amount: number, userId: number) {
-    const [member] = await this.dataSource.query(
-      `SELECT g.monthly_fee::float8 AS "monthlyFee" FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.group_id = $1 AND m.student_id = $2`,
-      [groupId, studentId],
-    );
-    if (!member) throw new NotFoundException('Öquvçi bu guruhda topilmadi.');
-    if (!Number.isFinite(amount) || amount < 0 || amount > member.monthlyFee) {
-      throw new BadRequestException(`Birinçi oy summasi 0 dan oylik narxgaça (${member.monthlyFee}) bölişi kerak.`);
-    }
-    await this.dataSource.query(
-      `UPDATE group_members SET first_month_fee = $3, first_month_by = $4, first_month_at = now() WHERE group_id = $1 AND student_id = $2`,
-      [groupId, studentId, amount, userId],
-    );
-    await awardKpi(this.dataSource, { userId, ruleKey: 'first_month_set', refType: 'first_month', refId: `${groupId}:${studentId}`, label: `Birinçi oy: ${amount}` });
-    return { studentId, groupId, firstMonthFee: amount };
-  }
-
   async debts(groupId?: number, filters: { q?: string; paging?: PageParams | null } = {}) {
     const rows: {
       studentId: string;
@@ -241,15 +308,11 @@ export class FinanceService {
       lastReminderAt: string | null;
     }[] = await this.dataSource.query(
       `WITH enrolled AS (
-         SELECT m.student_id, g.id AS group_id, g.name, g.monthly_fee, m.first_month_fee,
-                GREATEST(
-                  (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                  - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1,
-                  0
-                ) AS months
+         SELECT m.student_id, g.id AS group_id, g.name, ${MEMBER_FEE} AS monthly_fee, m.first_month_fee,
+                ${MEMBER_MONTHS} AS months
          FROM group_members m
          JOIN groups g ON g.id = m.group_id
-         WHERE g.is_active AND g.monthly_fee > 0
+         WHERE g.is_active AND ${MEMBER_FEE} > 0
            AND ($1::int IS NULL OR g.id = $1::int)
        ),
        owed AS (

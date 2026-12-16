@@ -1,4 +1,5 @@
 import { rankGroups, type GroupCandidate } from './group-fit.js';
+import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import {
   BadRequestException,
   ConflictException,
@@ -34,9 +35,11 @@ import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-inta
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { intakeCompleteness, missingRequired } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
+import { validatePricing, type DealPricing } from './deal-pricing.js';
 import { buildJourney } from './journey.js';
 import { examKindOf, examSubjectsOf } from './courses.js';
 import { issueStudentCredentials, type StudentCredentials } from './student-credentials.js';
+import { decryptPassword } from './password-vault.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import {
@@ -69,6 +72,8 @@ const SELECT = `
          COALESCE((SELECT count(*) FROM jsonb_array_elements(s.psych_snapshot) a WHERE a->>'flag' = 'true'), 0)::int AS "psychFlags",
          u.full_name AS "registeredByName",
          s.deal_status AS "dealStatus", s.deal_note AS "dealNote", s.deal_at AS "dealAt", du.full_name AS "dealByName",
+         s.deal_price::float8 AS "dealPrice", s.deal_discount_type AS "dealDiscountType", s.deal_discount_value::float8 AS "dealDiscountValue",
+         s.deal_monthly::float8 AS "dealMonthly", s.deal_start_date::text AS "dealStartDate", s.deal_first_month::float8 AS "dealFirstMonth",
          ${GROUPS_SUBQUERY} AS groups
   FROM student_intakes s
   LEFT JOIN users u ON u.id = s.registered_by
@@ -197,12 +202,10 @@ export class StudentsService {
       [id],
     );
     const [owed] = await this.dataSource.query(
-      `SELECT COALESCE(SUM(g.monthly_fee * GREATEST(
-                (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0)), 0)::float8 AS expected,
-              COALESCE(SUM(g.monthly_fee), 0)::float8 AS monthly
+      `SELECT COALESCE(SUM(${MEMBER_EXPECTED}), 0)::float8 AS expected,
+              COALESCE(SUM(${MEMBER_FEE}), 0)::float8 AS monthly
        FROM group_members m JOIN groups g ON g.id = m.group_id
-       WHERE m.student_id = $1 AND g.is_active AND g.monthly_fee > 0`,
+       WHERE m.student_id = $1 AND g.is_active AND ${MEMBER_FEE} > 0`,
       [id],
     );
     const paid = payments.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0);
@@ -453,17 +456,23 @@ export class StudentsService {
   }
 
   /** O'quvchi yo'li: anketadan birinchi to'lovgacha qadamlar (qarang: journey.ts). */
-  /** O'quvchi paneli hisobi: kirish kodi bor-yo'qligi (parol hech qachon ko'rsatilmaydi). */
+  /** O'quvchi paneli hisobi: kirish kodi va (saqlangan bo'lsa) parol, faqat menejer uchun. */
   async studentAccount(id: string) {
     await this.findOne(id);
-    const rows: { accessCode: string | null; groupName: string | null }[] = await this.dataSource.query(
-      `SELECT s.access_code AS "accessCode", g.name AS "groupName"
-       FROM school_students s LEFT JOIN school_groups g ON g.id = s.group_id
+    const rows: { accessCode: string | null; passwordEnc: string | null; hasPassword: boolean }[] = await this.dataSource.query(
+      `SELECT s.access_code AS "accessCode", s.password_enc AS "passwordEnc", (s.password_hash IS NOT NULL) AS "hasPassword"
+       FROM school_students s
        WHERE s.intake_id = $1 AND s.is_active = true ORDER BY s.id`,
       [id],
     );
     const issued = rows.find((row) => row.accessCode);
-    return { available: rows.length > 0, accessCode: issued?.accessCode ?? null };
+    // password: null bo'lsa, parol yo'q, eski (ko'rsatib bo'lmaydi) yoki o'quvchi o'zi almashtirgan.
+    return {
+      available: rows.length > 0,
+      accessCode: issued?.accessCode ?? null,
+      password: decryptPassword(issued?.passwordEnc),
+      hasPassword: Boolean(issued?.hasPassword),
+    };
   }
 
   /**
@@ -568,12 +577,38 @@ export class StudentsService {
     return row;
   }
 
-  async decideDeal(id: string, input: { decision: unknown; note?: unknown }, userId: number) {
+  /** O'quvchi tanlagan kurslarning superadmin belgilagan oylik narxlari yig'indisi (so'm). */
+  async coursePriceOf(studentId: string): Promise<number> {
+    const [row] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(p.monthly_price), 0)::float8 AS price
+         FROM student_intakes s JOIN course_prices p ON p.course_name = ANY(s.courses)
+        WHERE s.id = $1`,
+      [studentId],
+    );
+    return row?.price ?? 0;
+  }
+
+  async decideDeal(
+    id: string,
+    input: { decision: unknown; note?: unknown; price?: unknown; discountType?: unknown; discountValue?: unknown; startDate?: unknown; firstMonth?: unknown },
+    userId: number,
+  ) {
     let value: ReturnType<typeof validateDeal>;
+    let pricing: DealPricing | null = null;
     try {
       value = validateDeal(input.decision, input.note);
     } catch (cause) {
       throw new BadRequestException(cause instanceof Error ? cause.message : 'Notöğri qaror.');
+    }
+    if (value.decision === 'agreed') {
+      // Kurs narxini moliyachi emas, superadmin belgilaydi: moliyachi faqat chegirma beradi.
+      const price = await this.coursePriceOf(id);
+      if (price <= 0) throw new BadRequestException('Kurs narxi belgilanmagan. Superadmin Ro‘yxatlar bo‘limida narx qo‘yishi kerak.');
+      try {
+        pricing = validatePricing({ ...input, price });
+      } catch (cause) {
+        throw new BadRequestException(cause instanceof Error ? cause.message : 'Noto‘g‘ri narx.');
+      }
     }
     await this.dataSource.transaction(async (manager) => {
       const [student] = await manager.query(
@@ -584,15 +619,19 @@ export class StudentsService {
       if (student.status === 'grouped') throw new ConflictException('Öquvçi allaqaçon guruhga qöyilgan.');
       if (student.status !== 'tested') throw new ConflictException('Öquvçi hali imtihonni tugatmagan.');
       await manager.query(
-        `UPDATE student_intakes SET deal_status = $2, deal_note = $3, deal_by = $4, deal_at = now() WHERE id = $1`,
-        [id, value.decision, value.note, userId],
+        `UPDATE student_intakes SET deal_status = $2, deal_note = $3, deal_by = $4, deal_at = now(),
+                deal_price = $5, deal_discount_type = $6, deal_discount_value = $7, deal_monthly = $8, deal_start_date = $9, deal_first_month = $10
+         WHERE id = $1`,
+        [id, value.decision, value.note, userId,
+          pricing?.price ?? null, pricing?.discountType ?? null, pricing ? pricing.discountValue : null, pricing?.monthly ?? null,
+          pricing?.startDate ?? null, pricing?.firstMonth ?? null],
       );
       if (value.decision === 'agreed') {
         await awardKpi(manager, { userId, ruleKey: 'deal_agreed', refType: 'deal', refId: id, label: student.fullName });
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body)
            SELECT id, 'deal_agreed', 'O‘quvchi guruh kutmoqda', $1 FROM users WHERE role = 'manager' AND is_active`,
-          [`${student.fullName} bilan kelişildi${value.note ? ` (${value.note})` : ''}. Guruhga qo‘ying.`],
+          [`${student.fullName} bilan kelişildi${pricing ? `: oyiga ${pricing.monthly.toLocaleString('ru-RU')} söm` : ''}${value.note ? ` (${value.note})` : ''}. Guruhga qöying.`],
         );
       }
     });

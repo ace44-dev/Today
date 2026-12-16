@@ -9,15 +9,14 @@ import {
   type DebtReport,
   type FinanceMonth,
   type Payment,
-  type PaymentMethod,
 } from "../services/academicApi";
 import { isModuleSubdomain } from "../services/subdomains";
+import { usePaymentMethods } from "../lib/paymentMethods";
 import { downloadFinanceReport } from "../services/financeReport";
 import { ErrorNote } from "../admin/studentUi";
 import MyKpiCard from '../results/MyKpiCard';
 import { EmptyState, money, secondaryButton, primaryButton } from "../admin/ui";
 
-const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "Ötkazma" };
 const MONTH_NAMES = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 
 /** Mahalliy sana (UTC emas): tunda "bugun" bir kunga adashmasin. */
@@ -34,25 +33,18 @@ interface Data {
   months: FinanceMonth[];
 }
 
-function Delta({ now, prev }: { now: number; prev: number }) {
-  if (prev <= 0) return <span className="text-xs text-gray-400">Ötgan oy bilan taqqoslab bölmaydi</span>;
-  const pct = Math.round(((now - prev) / prev) * 100);
-  const up = pct >= 0;
-  return <span className={`text-xs font-semibold ${up ? "text-green-700" : "text-red-600"}`}>{up ? "▲" : "▼"} {Math.abs(pct)}% ötgan oyga nisbatan</span>;
-}
-
-function Kpi({ label, value, note, tone = "text-gray-900" }: { label: string; value: string; note: React.ReactNode; tone?: string }) {
+function Kpi({ label, value, tone = "text-gray-900" }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
-      <p className={`mt-2 text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
-      <p className="mt-1 min-h-[1.25rem] text-xs text-gray-500">{note}</p>
+    <div className="rounded-2xl border border-gray-200 bg-white px-5 py-4">
+      <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
+      <p className="mt-1 text-sm text-gray-500">{label}</p>
     </div>
   );
 }
 
 /** Buxgalter "Bugun" ekrani: bugungi tushum, oylik natija, qarz va eng katta qarzdorlar. */
 export default function AccountantDashboard() {
+  const { label: methodLabel } = usePaymentMethods();
   const base = isModuleSubdomain("accountant") ? "" : "/accountant";
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -102,7 +94,6 @@ export default function AccountantDashboard() {
   const currentKey = localIso().slice(0, 7);
   const sorted = data ? [...data.months].sort((a, b) => b.month.localeCompare(a.month)) : [];
   const current = sorted.find((item) => item.month === currentKey);
-  const previous = sorted.find((item) => item.month < currentKey);
   const income = current?.income ?? 0;
   const spent = (current?.expenses ?? 0) + (current?.bookSpend ?? 0);
   const balance = income - spent;
@@ -131,10 +122,10 @@ export default function AccountantDashboard() {
       ) : data && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi label="Bugungi tuşum" value={money(data.todayAmount)} note={`${data.todayCount} ta tölov`} tone="text-green-700" />
-            <Kpi label={`${monthName(currentKey)} tushumi`} value={money(income)} note={<Delta now={income} prev={previous?.income ?? 0} />} />
-            <Kpi label="Jami qarz" value={money(data.debtTotals.debt)} note={`${data.debtTotals.students} ta qarzdor öquvçi`} tone={data.debtTotals.debt > 0 ? "text-red-600" : "text-gray-900"} />
-            <Kpi label={`${monthName(currentKey)} balansi`} value={money(balance)} note={`Xarajat va kitoblar: ${money(spent)}`} tone={balance >= 0 ? "text-green-700" : "text-red-600"} />
+            <Kpi label="Bugungi tuşum" value={money(data.todayAmount)} tone="text-green-700" />
+            <Kpi label={`${monthName(currentKey)} tuşumi`} value={money(income)} />
+            <Kpi label="Jami qarz" value={money(data.debtTotals.debt)} tone={data.debtTotals.debt > 0 ? "text-red-600" : "text-gray-900"} />
+            <Kpi label={`${monthName(currentKey)} balansi`} value={money(balance)} tone={balance >= 0 ? "text-green-700" : "text-red-600"} />
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
@@ -179,7 +170,7 @@ export default function AccountantDashboard() {
                     <li key={payment.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-gray-900">{payment.studentName}</p>
-                        <p className="truncate text-xs text-gray-500">{[payment.groupName, METHOD_LABEL[payment.method], timeOf(payment.paidAt)].filter(Boolean).join(" · ")}</p>
+                        <p className="truncate text-xs text-gray-500">{[payment.groupName, methodLabel(payment.method), timeOf(payment.paidAt)].filter(Boolean).join(" · ")}</p>
                       </div>
                       <b className="shrink-0 text-sm tabular-nums text-green-700">+{money(payment.amount)}</b>
                     </li>
