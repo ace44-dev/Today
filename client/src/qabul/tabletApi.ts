@@ -20,6 +20,8 @@ export type ServerTablet = {
 		startedAt: string
 		/** `paper` rejimida: guruh imtihonidagi topshirish yozuvi. */
 		sittingId?: number | null
+		/** `paper` rejimida: o'quvchi kirdi (`waiting`) yoki boshladi (`in_progress`). */
+		sittingStatus?: 'waiting' | 'in_progress' | 'submitted' | 'absent' | null
 	} | null
 }
 

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, GraduationCap, Hourglass, Tablet as TabletIcon } from 'lucide-react'
+import { CheckCircle2, GraduationCap, Tablet as TabletIcon } from 'lucide-react'
 
 import ExamTestRunner from './ExamTestRunner'
 import PsychTest from './PsychTest'
 import PaperTestRunner from './PaperTestRunner'
 import SkillTestRunner from './SkillTestRunner'
+import { ExamReadyCard, StudentLoginCard } from './StudentGate'
 import { TABLET_COUNT, type SkillResult } from './flowTypes'
 import { saveCefrResult, saveSurvey } from '../services/api'
 import { leaveTablet, pingTablet, releaseTablet, setTabletPhase, useTablets } from './tabletApi'
@@ -129,14 +130,11 @@ export default function TabletPage() {
 		return (
 			<main className="exam-run-shell">
 				<div className="exam-run-orbit" aria-hidden="true" />
-			<TabletBar label={`Planşet ${tabletId}`} />
-				<section className="exam-run-ready-card">
-					<span className="exam-run-setup-icon"><Hourglass size={28} /></span>
-					<span className="exam-run-kicker">KUTIŞ REJIMI</span>
-					<h1>Kutilmoqda</h1>
-					<p>Examiner testni boşlaganda bu yerda özi oçiladi.</p>
-					<div className="exam-run-ready-actions"><Link to="/tablet?change=1"><button type="button">Planşetni almaştiriş</button></Link></div>
-				</section>
+				<TabletBar label={`Planşet ${tabletId}`} />
+				<StudentLoginCard tabletId={tabletId} onLoggedIn={() => void refresh().catch(() => undefined)}>
+					<p className="exam-run-note">Imtihonchi testni özi boşlatgan bölsa, bu yerda özi oçiladi.</p>
+					<div className="exam-run-ready-actions"><Link to="/tablet?change=1"><button type="button" className="exam-run-secondary">Planşetni almaştiriş</button></Link></div>
+				</StudentLoginCard>
 			</main>
 		)
 	}
@@ -158,7 +156,17 @@ export default function TabletPage() {
 
 	// Guruh imtihoni: varaqni server beradi, topshirgach bosqich o'zi `done` bo'ladi (so'rovnoma yo'q).
 	if (assignment.mode === 'paper' && assignment.sittingId) {
-		return <PaperTestRunner key={assignment.sittingId} sittingId={assignment.sittingId} onSubmitted={() => void refresh().catch(() => undefined)} />
+		// O'quvchi kirdi, lekin "Boshlash" bosmagan: qoidalar ko'rsatiladi. Boshlagach to'liq ekran qulfi ishlaydi.
+		if (assignment.sittingStatus === 'waiting') {
+			return (
+				<main className="exam-run-shell">
+					<div className="exam-run-orbit" aria-hidden="true" />
+					<TabletBar label={`Planşet ${tabletId}`} />
+					<ExamReadyCard key={assignment.sittingId} sittingId={assignment.sittingId} studentName={assignment.studentName} title={assignment.subject} onStarted={() => void refresh().catch(() => undefined)} />
+				</main>
+			)
+		}
+		return <PaperTestRunner key={assignment.sittingId} sittingId={assignment.sittingId} lock onSubmitted={() => void refresh().catch(() => undefined)} />
 	}
 
 	if (assignment.phase === 'psych') {

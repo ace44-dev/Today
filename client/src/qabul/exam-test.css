@@ -137,3 +137,22 @@
 .paper-open textarea { width: 100%; min-height: 280px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; background: rgb(255 255 255 / 92%); padding: 16px 20px; color: var(--ink); font: inherit; font-size: 20px; line-height: 1.6; }
 .paper-open textarea:focus { border-color: var(--ink); outline: 2px solid var(--mint); outline-offset: 1px; }
 .paper-open small { justify-self: end; color: #526079; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Imtihon qulfi: to'liq ekran va ogohlantirishlar */
+.exam-lock { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(11 23 48 / 82%); padding: 20px; backdrop-filter: blur(6px); }
+.exam-lock-card { width: min(520px, 100%); border-radius: 16px; background: #fff; padding: clamp(28px, 5vw, 44px); text-align: center; box-shadow: 0 24px 64px rgb(0 0 0 / 35%); }
+.exam-lock-card h1 { margin: 6px 0 10px; font-size: clamp(26px, 4vw, 32px); font-weight: 700; letter-spacing: -.02em; }
+.exam-lock-card p { margin: 0 auto 26px; color: var(--muted); font-size: 18px; line-height: 1.5; }
+.exam-lock-card button { min-height: 64px; border: 0; border-radius: 12px; background: var(--btn); padding: 0 36px; color: #fff; font-family: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.exam-lock-card button:hover { background: var(--btn-hover); }
+.exam-run-strikes { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: #fff0ed; padding: 8px 14px; color: #b42318; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.exam-run-quiz-top { flex-wrap: wrap; }
+.exam-run-form { display: grid; gap: 14px; width: min(380px, 100%); margin: 28px auto 0; text-align: left; }
+.exam-run-form label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.exam-run-form input { min-height: 60px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 0 18px; color: var(--ink); font-family: inherit; font-size: 20px; letter-spacing: .02em; }
+.exam-run-form input:focus { border-color: var(--ink); outline: 2px solid var(--accent-soft); }
+.exam-run-form .exam-run-form-error { margin: 0; border-radius: 10px; background: #fff0ed; padding: 10px 14px; color: #b42318; font-size: 15px; text-align: center; }
+.exam-run-facts { display: grid; gap: 10px; width: min(420px, 100%); margin: 24px auto 0; padding: 0; list-style: none; text-align: left; }
+.exam-run-facts li { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(255 255 255 / 80%); padding: 12px 16px; font-size: 16px; }
+.exam-run-facts svg { flex: 0 0 20px; color: var(--accent); }
+.exam-run-note { max-width: 460px; margin: 16px auto 0; color: var(--muted); font-size: 14px; line-height: 1.5; }

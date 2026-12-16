@@ -2,7 +2,7 @@ import { displayPhone } from "../lib/phone";
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, CircleAlert, ClipboardList, Lock, PenLine, Play, RefreshCw, UserX, X } from 'lucide-react';
-import { useTablets } from '../qabul/tabletApi';
+import { releaseTablet, useTablets } from '../qabul/tabletApi';
 import { cancelSitting, closeExamEvent, dateLabel, getExamEvent, KIND_LABELS, markSittingAbsent, startSitting, type ExamEvent, type ExamSitting } from '../services/examEventsApi';
 import { panelPath } from '../services/subdomains';
 import { EventProgress, SittingChip } from './ExamEventParts';
@@ -99,12 +99,13 @@ export default function ExamEventPage() {
         <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Holat</th><th>Planşet</th><th>Boşladi</th><th>Natija</th><th /></tr></thead><tbody>
           {event.sittings.map((sitting) => <tr key={sitting.id}>
             <td><strong>{sitting.fullName}</strong>{sitting.phone && <small>{displayPhone(sitting.phone)}</small>}</td>
-            <td><SittingChip status={sitting.status} />{sitting.needsGrading && <span className="exam-chip is-grading">Baholanmagan</span>}{sitting.ended === 'time' && <small>vaqt tugadi</small>}</td>
-            <td>{sitting.status === 'in_progress' && sitting.tabletId ? `Planşet ${sitting.tabletId}` : '—'}</td>
+            <td><SittingChip status={sitting.status} />{sitting.needsGrading && <span className="exam-chip is-grading">Baholanmagan</span>}{sitting.ended === 'time' && <small>vaqt tugadi</small>}{sitting.ended === 'kicked' && <small className="exam-kicked">imtihondan çiqarildi</small>}{sitting.violations > 0 && sitting.ended !== 'kicked' && <small className="exam-kicked">{sitting.violations} ogohlantirish</small>}</td>
+            <td>{(sitting.status === 'in_progress' || sitting.status === 'waiting') && sitting.tabletId ? `Planşet ${sitting.tabletId}${sitting.status === 'waiting' ? ' · kirdi' : ''}` : '—'}</td>
             <td>{clock(sitting.startedAt)}</td>
             <td>{sitting.score !== null && sitting.maxScore ? <div className="exam-score"><strong>{sitting.score} / {sitting.maxScore}</strong><small>{Math.round((sitting.score / sitting.maxScore) * 100)}%</small></div> : '—'}</td>
             <td><div className="exam-row-actions">
-              {open && sitting.status === 'waiting' && <>
+              {open && sitting.status === 'waiting' && sitting.tabletId && <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void run(sitting.id, async () => { await releaseTablet(sitting.tabletId!); return `${sitting.fullName} planşetdan çiqarildi.`; })}><X size={14} /> Planşetdan çiqariş</button>}
+              {open && sitting.status === 'waiting' && !sitting.tabletId && <>
                 <button type="button" className="exam-start-button is-small" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined} onClick={() => void start(sitting)}><Play size={14} fill="currentColor" /> Planşetga qöyiş</button>
                 <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void absent(sitting)}><UserX size={14} /> Kelmadi</button>
               </>}

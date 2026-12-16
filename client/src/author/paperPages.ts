@@ -1,4 +1,4 @@
-import { Atom, BookOpenText, Calculator, Dna, FlaskConical, GraduationCap, Headphones, Landmark, Languages, Scale, type LucideIcon } from "lucide-react";
+import { BookOpenText, Calculator, Dna, FlaskConical, GraduationCap, Headphones, Landmark, Languages, Scale, type LucideIcon } from "lucide-react";
 
 /**
  * Muallif panelidagi imtihon sahifalari: har fan uchun bitta sahifa. Sahifada faqat shu fan varaqlari bo'ladi
@@ -24,15 +24,14 @@ const school = (slug: string, label: string, subject: string, icon: LucideIcon, 
 
 export const PAPER_PAGES: PaperPage[] = [
   school("matematika", "Matematika", "Matematika", Calculator, ["sat-math"]),
-  school("fizika", "Fizika", "Fizika", Atom),
   school("kimyo", "Kimyo", "Kimyo", FlaskConical),
   school("biologiya", "Biologiya", "Biologiya", Dna),
   school("tarix", "Tarix", "Tarix", Landmark),
   school("huquq", "Huquq", "Huquq", Scale),
   { slug: "ona-tili", label: "Ona tili va adabiyoti", subject: "Ona tili va adabiyoti", icon: BookOpenText, description: "Test va yozma iş (yozma iş AI bilan baholanadi), milliy sertifikat.", formats: ["humanities", "national-certificate"] },
   { slug: "rus-tili", label: "Rus tili va adabiyoti", subject: "Rus tili va adabiyoti", icon: Languages, description: "Test va yozma iş (yozma iş AI bilan baholanadi), milliy sertifikat.", formats: ["humanities", "national-certificate"] },
-  { slug: "ingliz-tili", label: "Ingliz tili", subject: "Ingliz tili", icon: Headphones, description: "CEFR (Listening, Reading, Writing, Speaking) va SAT English (Reading and Writing).", formats: ["cefr-ielts", "sat-english"] },
-  { slug: "ielts", label: "IELTS", subject: "IELTS", icon: GraduationCap, description: "Listening, Reading, Writing va Speaking bölimlari.", formats: ["cefr-ielts"] },
+  { slug: "ingliz-tili", label: "Ingliz tili", subject: "Ingliz tili", icon: Headphones, description: "CEFR (Listening, Reading, Writing, Speaking) va SAT English (Reading and Writing).", formats: ["cefr-ielts", "entrance", "sat-english"] },
+  { slug: "ielts", label: "IELTS", subject: "IELTS", icon: GraduationCap, description: "Listening, Reading, Writing va Speaking bölimlari.", formats: ["cefr-ielts", "entrance"] },
 ];
 
 export const pageBySlug = (slug: string | null | undefined) => PAPER_PAGES.find((page) => page.slug === slug) ?? null;

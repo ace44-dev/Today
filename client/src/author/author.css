@@ -251,3 +251,32 @@ button.au-link:hover { text-decoration: underline; }
 .au-presets button { height: 30px; padding: 0 12px; border: 1px solid #d8dfeb; border-radius: 999px; background: #fff; color: #3d4a62; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .au-presets button:hover { border-color: #1f9d6a; color: #0a6b43; }
 .au-presets button.is-on { border-color: #1f9d6a; background: #e6f6ee; color: #0a6b43; }
+
+/* PDF/papka yuklash: fayllar ro'yxati */
+.au-files { display: grid; gap: 8px; }
+.au-files-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.au-files-btn { cursor: pointer; }
+.au-file-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; }
+.au-file-list li { display: flex; align-items: center; gap: 8px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; padding: 6px 10px; font-size: 13px; }
+.au-file-list li > svg { flex: 0 0 auto; color: #6b7280; }
+.au-file-list li > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-file-list li > em { color: #6b7280; font-size: 12px; font-style: normal; }
+.au-file-list select { border: 1px solid #d1d5db; border-radius: 8px; background: #fff; padding: 3px 6px; font-size: 12.5px; }
+.au-file-list button { display: grid; width: 24px; height: 24px; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #6b7280; cursor: pointer; }
+.au-file-list button:hover { background: #f3f4f6; color: #b42318; }
+
+/* Ixchamlashtirish: varaq ma'lumotlari bir necha qatorda emas, bitta-ikkita qatorda */
+.au-grid-meta { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; }
+.au-grid-meta label, .au-grid-2 label { gap: 4px; font-size: 12px; }
+.au-grid-meta input, .au-grid-meta select, .au-grid-2 input { min-height: 36px; font-size: 14px; }
+.au-card:has(.au-grid-meta) { padding: 14px 16px; }
+.au-summary { margin: 10px 0 0; font-size: 12.5px; }
+.au-summary b { color: #1b2a44; }
+.au-grid-2 { grid-template-columns: 140px minmax(0, 1fr); gap: 10px 12px; }
+.au-section-body > .au-hint { margin: 0; font-size: 12.5px; }
+.au-section-body textarea.au-textarea { min-height: 0; }
+@media (max-width: 900px) { .au-grid-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .au-grid-meta label:first-child { grid-column: 1 / -1; } }
+.au-audio { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.au-audio > .au-label { flex: 0 0 100%; font-size: 12px; }
+.au-audio audio { flex: 1 1 260px; min-width: 0; max-width: 420px; height: 40px; }
+.au-audio .au-field-error { flex: 0 0 100%; }

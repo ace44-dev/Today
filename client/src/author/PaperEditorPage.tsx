@@ -258,12 +258,12 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
           {section.skill === "listening" && <AudioField value={section.audioUrl} onChange={(audioUrl) => set({ audioUrl })} onApplyAll={listeningCount > 1 ? onApplyAudio : undefined} />}
           {(section.skill === "reading" || section.skill === "listening") && (
             <label>{section.skill === "reading" ? "Matn (passage)" : "Transkript (ixtiyoriy, öquvçiga körsatilmaydi)"}
-              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={section.skill === "reading" ? 8 : 3} value={section.passage} onChange={(e) => set({ passage: e.target.value })} />
+              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={section.skill === "reading" ? 5 : 2} value={section.passage} onChange={(e) => set({ passage: e.target.value })} />
             </label>
           )}
           {section.skill === "general" && (section.passage || addPassage ? (
             <label>Matn (ixtiyoriy, savollar ustida körinadi)
-              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={6} value={section.passage} onChange={(e) => set({ passage: e.target.value })} placeholder="Masalan: Tarix yoki ona tili savollari uçun öqiş matni" />
+              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={4} value={section.passage} onChange={(e) => set({ passage: e.target.value })} placeholder="Masalan: Tarix yoki ona tili savollari uçun öqiş matni" />
             </label>
           ) : (
             <button type="button" className="au-link" onClick={() => setAddPassage(true)}>+ Matn qöşiş (savollar şu matnga bölsa)</button>
@@ -454,13 +454,12 @@ export default function PaperEditorPage() {
 
       <section className="au-card">
         <div className="au-grid-meta">
-          <label className="is-wide">Imtihon nomi<input className={inputClass} maxLength={160} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
+          <label>Imtihon nomi<input className={inputClass} maxLength={160} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
           <label>Turi<select className={inputClass} value={paper.kind} onChange={(e) => touch({ kind: e.target.value as PaperKind })}>{(Object.keys(KIND_LABEL) as PaperKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
-          <div className="au-fixed" title="Fan sahifadan olinadi va özgarmaydi"><span className="au-label">Fan</span><b>{paper.subject}</b>{templateById(paper.format) && <small>{templateById(paper.format)?.label}</small>}</div>
-          <label>Umumiy davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
+          <label>Davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
           <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} maxLength={2000} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uçun, qanday ötkaziladi" /></label>
         </div>
-        <p className="au-summary">{paper.sections.length} bölim · {totalQuestions} savol · {totalPoints} ball</p>
+        <p className="au-summary" title="Fan sahifadan olinadi va özgarmaydi"><b>{paper.subject}</b>{templateById(paper.format) ? ` · ${templateById(paper.format)?.label}` : ""} · {paper.sections.length} bölim · {totalQuestions} savol · {totalPoints} ball</p>
       </section>
 
       {hasProblems && (

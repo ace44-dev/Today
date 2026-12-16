@@ -31,8 +31,8 @@ const GRADE_OPTIONS = [
   "Talaba",
 ].map((value) => ({ value, label: value }));
 const SUBJECT_OPTIONS = [
-  "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
-  "Huquq", "Geografiya", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
+  "Ona tili va adabiyoti", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
+  "Huquq", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
 ].map((value) => ({ value, label: value }));
 
 export default function StudentsPage() {

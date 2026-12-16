@@ -25,8 +25,8 @@ import MoneyInput from '../components/MoneyInput';
 import { DeparturesDialog, RemoveMemberDialog } from "./GroupDepartures";
 
 const SUBJECTS = [
-  "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
-  "Huquq", "Geografiya", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
+  "Ona tili va adabiyoti", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
+  "Huquq", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
 ];
 
 

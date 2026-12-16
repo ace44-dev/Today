@@ -32,6 +32,7 @@ Loyiha g'oyalari, qarorlari va rejalari shu papkada. Har g'oya **alohida faylda*
 | 21 | [Noutbuk uchun moslash](21-noutbuk-moslash.md) | 1–4-bosqichlar qurildi | 2026-12-15 |
 | 22 | [O‘quvchi birinchi oydan keyin](22-oquvchi-keyingi-oylar.md) | Qisman qurildi | 2026-12-15 |
 | 23 | [Imtihon qismlari va savol turlari](23-imtihon-qismlari-va-savol-turlari.md) | 1–4-bosqichlar qurildi | 2026-12-15 |
+| 24 | [Qabul imtihoni: oddiy test va CEFR/IELTS skill varağı](24-qabul-imtihoni-skill.md) | Qurildi | 2026-12-17 |
 
 ## Mayda ishlar (alohida fayl kerak emas)
 

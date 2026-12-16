@@ -97,3 +97,7 @@
 .exam-grade-error { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #b42318; font-weight: 700; }
 .exam-grade-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 .exam-chip.is-grading { background: #fff4db; color: #8a5a00; }
+
+.exam-kicked { color: #b42318; font-weight: 600; }
+
+.examiner-table .exam-warn { color: #b45309; font-weight: 600; }
