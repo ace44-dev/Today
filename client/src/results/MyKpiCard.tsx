@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Gauge } from 'lucide-react';
-import { getMyKpi, getMyKpiRules, type MyKpi } from '../services/kpiApi';
+import { getMyKpi, getMyKpiRules, KPI_ROLES, type MyKpi } from '../services/kpiApi';
+import { getAdminUser } from '../services/auth';
 
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const periodLabel = (period: string) => { const [year, month] = period.split('-'); return `${MONTHS[Number(month) - 1]} ${year}`; };
@@ -40,6 +41,9 @@ export default function MyKpiCard() {
   const [allMonths, setAllMonths] = useState(false);
 
   useEffect(() => {
+    // Superadmin kabi KPI olmaydigan rollarda server 403 qaytaradi: so'rov yubormaymiz.
+    const role = getAdminUser()?.role;
+    if (!role || !KPI_ROLES.includes(role)) return;
     getMyKpi().then(setData).catch(() => setData(null));
     getMyKpiRules().then(setRules).catch(() => setRules([]));
   }, []);

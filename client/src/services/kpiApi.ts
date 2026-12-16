@@ -42,6 +42,9 @@ export interface MyKpi {
   }[];
 }
 
+/** KPI oladigan rollar (serverdagi `KPI_ROLES` bilan bir xil); boshqa rollarda `/kpi/me` 403 qaytaradi. */
+export const KPI_ROLES: readonly string[] = ["manager", "examiner", "teacher", "author", "warehouse", "branch", "yurist", "accountant", "support_teacher"];
+
 export const getMyKpi = () => adminApi<MyKpi>("/kpi/me");
 
 export interface KpiLevel {
