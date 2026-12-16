@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleAlert, Clock3, FileCheck2, LoaderCircle } from 'lucide-react'
+import { CircleAlert, Clock3, FileCheck2, LoaderCircle, Maximize2, ShieldAlert } from 'lucide-react'
 
 import RichText from '../components/RichText'
 import ListeningPlayer from './ListeningPlayer'
+import { useExamLock } from './useExamLock'
 import { listeningKeyPrefix } from './listeningStore'
 import { assetUrl } from '../services/siteApi'
-import { getSittingPaper, submitSitting, type PaperQuestion, type SittingPaper } from '../services/examEventsApi'
+import { MAX_VIOLATIONS, getSittingPaper, submitSitting, type PaperQuestion, type SittingPaper } from '../services/examEventsApi'
 
 type Answers = Record<string, number | string>
 
@@ -35,7 +36,7 @@ function loadAnswers(sittingId: number): Answers {
  * Guruh imtihoni (oraliq, yakuniy, mock): butun varaq bir sahifada. Vaqt serverdagi muddatga qarab sanaladi,
  * javoblar qurilmada saqlanadi (sahifa yangilansa yo'qolmaydi), muddat tugasa o'zi topshiriladi.
  */
-export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId: number; onSubmitted: () => void }) {
+export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }: { sittingId: number; onSubmitted: () => void; lock?: boolean }) {
 	const [paper, setPaper] = useState<SittingPaper | null>(null)
 	const [loadError, setLoadError] = useState('')
 	const [answers, setAnswers] = useState<Answers>(() => loadAnswers(sittingId))
@@ -46,6 +47,9 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 	const [error, setError] = useState('')
 	const deadlineRef = useRef<number | null>(null)
 	const autoRef = useRef(false)
+	const answersRef = useRef(answers)
+	useEffect(() => { answersRef.current = answers })
+	const [kickedOut, setKickedOut] = useState(false)
 
 	const load = useCallback(() => {
 		setLoadError('')
@@ -86,6 +90,21 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 			setSending(false)
 		}
 	}, [sittingId, answers, onSubmitted])
+
+	const examLock = useExamLock({
+		enabled: lock && Boolean(paper) && !sent,
+		sittingId,
+		getAnswers: () => answersRef.current,
+		onKicked: () => {
+			try {
+				window.localStorage.removeItem(storeKey(sittingId))
+				Object.keys(window.localStorage).filter(name => name.startsWith(listeningKeyPrefix(sittingId))).forEach(name => window.localStorage.removeItem(name))
+			} catch { /* e'tiborsiz */ }
+			setKickedOut(true)
+			setSent(true)
+			onSubmitted()
+		},
+	})
 
 	useEffect(() => {
 		if (!paper || sent) return undefined
@@ -134,11 +153,27 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 				{header}
 				<section className="exam-run-ready-card">
 					<span className="exam-run-setup-icon"><LoaderCircle size={28} className="is-spinning" /></span>
-					<h1>{sent ? 'Javoblar yuborildi' : 'Varaq yuklanmoqda…'}</h1>
+					<h1>{kickedOut ? 'Imtihondan çiqarildingiz' : sent ? 'Javoblar yuborildi' : 'Varaq yuklanmoqda…'}</h1>
+					{kickedOut && <p>Imtihon oynasidan {MAX_VIOLATIONS} marta çiqdingiz. Şu paytgaçaki javoblaringiz topşirildi. Examinerga murojaat qiling.</p>}
 				</section>
 			</main>
 		)
 	}
+
+	const lockOverlay = (examLock.needsFullscreen || examLock.warning) && (
+		<div className="exam-lock" role="alertdialog" aria-modal="true" aria-labelledby="exam-lock-title">
+			<div className="exam-lock-card">
+				<span className="exam-run-setup-icon">{examLock.warning ? <ShieldAlert size={28} /> : <Maximize2 size={28} />}</span>
+				<h1 id="exam-lock-title">{examLock.warning ? `Ogohlantirish: ${examLock.violations} / ${MAX_VIOLATIONS}` : 'Töliq ekran kerak'}</h1>
+				<p>
+					{examLock.warning
+						? `Imtihon oynasidan çiqmang! Yana ${examLock.remaining} marta çiqsangiz, imtihondan çiqarilasiz va javoblaringiz şu holatda topşiriladi.`
+						: 'Imtihon töliq ekranda ötadi. Davom etiş uçun tugmani bosing.'}
+				</p>
+				<button type="button" onClick={examLock.enter}>Davom ettiriş</button>
+			</div>
+		</div>
+	)
 
 	if (confirming) {
 		return (
@@ -155,6 +190,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 						<button type="button" onClick={() => void submit()} disabled={sending}>{sending ? <LoaderCircle size={17} className="is-spinning" /> : null} Topşiriş</button>
 					</div>
 				</section>
+				{lockOverlay}
 			</main>
 		)
 	}
@@ -166,6 +202,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 			<section className="exam-run-quiz-card">
 				<div className="exam-run-quiz-top">
 					<div><span className="exam-run-kicker">{paper.subject}</span><strong>{paper.studentName}</strong><small>{paper.title}</small></div>
+					{examLock.violations > 0 && <span className="exam-run-strikes" title="Ogohlantirishlar"><ShieldAlert size={15} /> {examLock.violations} / {MAX_VIOLATIONS}</span>}
 					{secondsLeft !== null && <span className={`exam-run-quiz-count ${secondsLeft <= 60 ? 'is-urgent' : ''}`} title="Qolgan vaqt"><Clock3 size={16} /> {clock(secondsLeft)}</span>}
 				</div>
 				{paper.sections.map(section => (
@@ -220,6 +257,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)}>Topşiriş</button>
 				</footer>
 			</section>
+			{lockOverlay}
 		</main>
 	)
 }

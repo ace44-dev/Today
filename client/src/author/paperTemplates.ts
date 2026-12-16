@@ -3,11 +3,11 @@ import { newQuestion, newSection } from "./authorUi";
 
 /** Server `exam-papers/exam-subjects.ts` bilan bir xil ro'yxat (server testi kurslar bilan mosligini tekshiradi). */
 export const EXAM_SUBJECTS = [
-  "Ingliz tili", "IELTS", "Matematika", "Fizika", "Kimyo", "Biologiya", "Tarix", "Huquq",
+  "Ingliz tili", "IELTS", "Matematika", "Kimyo", "Biologiya", "Tarix", "Huquq",
   "Ona tili va adabiyoti", "Rus tili va adabiyoti", "Turk tili",
 ] as const;
 
-const SCHOOL_SUBJECTS = ["Matematika", "Fizika", "Kimyo", "Biologiya", "Tarix", "Huquq"] as const;
+const SCHOOL_SUBJECTS = ["Matematika", "Kimyo", "Biologiya", "Tarix", "Huquq"] as const;
 const HUMANITIES_SUBJECTS = ["Ona tili va adabiyoti", "Rus tili va adabiyoti"] as const;
 
 export type PaperTemplate = {
@@ -78,6 +78,11 @@ export const PAPER_TEMPLATES: PaperTemplate[] = [
   ]),
   template("cefr-ielts", "CEFR / IELTS (4 skill)", "IELTS fanida: Listening 4, Reading 3, Writing 2, Speaking 3 qism. Ingliz tilida (CEFR): 6, 5, 2, 3 qism. Qismlarni qöşiş yoki olib taşlaş mumkin.", ["Ingliz tili", "IELTS"],
     (subject) => (subject === "IELTS" ? ieltsParts() : cefrParts()), 165),
+  template("entrance", "Qabul varağı (skill testi)", "Abituriyent darajasini aniqlaş: Listening, Reading va Writing. Imtihonçi uni guruhsiz, bevosita abituriyentga beradi.", ["Ingliz tili", "IELTS"], () => [
+    part("listening", "Listening", "Audio bir marta qöyiladi."),
+    part("reading", "Reading"),
+    part("writing", "Writing"),
+  ], 90),
   template("sat-english", "SAT English (Reading and Writing)", "Ikki modul, har biri 32 daqiqa, variantli savollar.", ["Ingliz tili"], () => [
     section("general", "Module 1", 32, "Bitta töğri javobni tanlang."),
     section("general", "Module 2", 32, "Bitta töğri javobni tanlang."),

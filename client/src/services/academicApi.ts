@@ -52,13 +52,17 @@ export interface ExamImportResult {
   errors: string[];
 }
 
-/** Savollarni fayldan import (.json yoki .csv/.txt). */
-export async function importExamQuestions(file: File): Promise<ExamImportResult> {
+/** Savollarni fayldan import (matn, .json yoki .csv). `defaults` fayl o'zida bermagan fan va bosqich uchun. */
+export async function importExamQuestions(file: File, defaults: { subject?: string; level?: number } = {}): Promise<ExamImportResult> {
   const token = getAdminToken();
   if (!token) throw new Error("Admin avtorizatsiyasi talab qilinadi.");
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch(`${(import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "")}/exam/questions/import`, {
+  const query = new URLSearchParams();
+  if (defaults.subject) query.set("subject", defaults.subject);
+  if (defaults.level) query.set("level", String(defaults.level));
+  const suffix = query.size ? `?${query}` : "";
+  const response = await fetch(`${(import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "")}/exam/questions/import${suffix}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: form,
@@ -418,6 +422,22 @@ export async function importPaperPdf(file: File, meta: { title: string; subject:
   body.append("kind", meta.kind);
   if (meta.audioUrls?.length) body.append("audioUrls", JSON.stringify(meta.audioUrls));
   return adminApi("/exam-papers/import-pdf", { method: "POST", body });
+}
+
+/** Bir nechta PDF (papka) bitta varaqqa: har fayl o'z bo'limiga. */
+export async function importPaperPdfs(
+  files: { file: File; skill: PaperSkill }[],
+  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[] },
+): Promise<{ id: number; pages: number; files: number }> {
+  const body = new FormData();
+  for (const { file } of files) body.append("files", file);
+  body.append("skills", JSON.stringify(files.map((item) => item.skill)));
+  if (meta.format) body.append("format", meta.format);
+  body.append("title", meta.title);
+  body.append("subject", meta.subject);
+  body.append("kind", meta.kind);
+  if (meta.audioUrls?.length) body.append("audioUrls", JSON.stringify(meta.audioUrls));
+  return adminApi("/exam-papers/import-pdfs", { method: "POST", body });
 }
 
 // ---- O'quvchi do'koni (sovg'alar) ----

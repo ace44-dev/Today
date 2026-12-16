@@ -4,7 +4,6 @@ import { Activity, Check, CheckCircle2, CircleAlert, Clock3, LoaderCircle, Play,
 import type { ExaminerQueueStudent } from '../services/api';
 import { untestedSubjects, useExamDesk, type ExamOptions } from './useExamDesk';
 import ExamOptionSelects from './ExamOptionSelects';
-import { CEFR_SUBJECTS } from '../qabul/flowTypes';
 import './tp-examiner.css';
 import MyKpiCard from '../results/MyKpiCard';
 
@@ -60,7 +59,7 @@ export default function ExaminerDashboard() {
       <div className="tp-xpanel-head"><div><h2 id="tp-queue-title">Bugungi test navbati</h2><p>Röyxatdan ötgan öquvçilar şu yerda paydo böladi.</p></div><span className="tp-xcount">{waiting.length} öquvçi</span></div>
       {desk.loading ? <div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /></div> : waiting.length === 0
         ? <div className="tp-empty tp-empty-sm"><Clock3 size={24} /><b>Navbat böş</b><span>Bugun yangi röyxatdan ötgan öquvçilar şu yerda körinadi.</span></div>
-        : <ul className="tp-queue-list">{waiting.map((student, index) => <QueueRow key={student.id} student={student} first={index === 0} subject={desk.subjectFor(student)} busy={busyId === student.id} canStart={freeTablets > 0} options={desk.optionsFor(student)} onOptions={(patch) => desk.setOptions(student.id, patch)} onSubject={(value) => desk.setSubject(student.id, value)} onStart={() => void desk.begin(student.id)} />)}</ul>}
+        : <ul className="tp-queue-list">{waiting.map((student, index) => <QueueRow key={student.id} student={student} first={index === 0} subject={desk.subjectFor(student)} skill={desk.isSkillExam(student, desk.subjectFor(student))} papers={desk.entrancePapersFor(desk.subjectFor(student))} paperId={desk.paperFor(student, desk.subjectFor(student))?.id ?? null} onPaper={(id) => desk.setPaperChoice((current) => ({ ...current, [student.id]: id }))} busy={busyId === student.id} canStart={freeTablets > 0} options={desk.optionsFor(student)} onOptions={(patch) => desk.setOptions(student.id, patch)} onSubject={(value) => desk.setSubject(student.id, value)} onStart={() => void desk.begin(student.id)} />)}</ul>}
     </section>
 
     {stuck.length > 0 && <section className="tp-glass tp-xpanel" aria-labelledby="tp-stuck-title">
@@ -86,7 +85,7 @@ export default function ExaminerDashboard() {
   </div>;
 }
 
-function QueueRow({ student, first, subject, busy, canStart, options: examOptions, onOptions, onSubject, onStart }: { student: ExaminerQueueStudent; first: boolean; subject: string; busy: boolean; canStart: boolean; options: ExamOptions; onOptions: (patch: Partial<ExamOptions>) => void; onSubject: (value: string) => void; onStart: () => void }) {
+function QueueRow({ student, first, subject, skill, papers, paperId, onPaper, busy, canStart, options: examOptions, onOptions, onSubject, onStart }: { student: ExaminerQueueStudent; first: boolean; subject: string; skill: boolean; papers: { id: number; title: string }[]; paperId: number | null; onPaper: (id: number) => void; busy: boolean; canStart: boolean; options: ExamOptions; onOptions: (patch: Partial<ExamOptions>) => void; onSubject: (value: string) => void; onStart: () => void }) {
   const options = untestedSubjects(student).length ? untestedSubjects(student) : student.subjects;
   return <li className={`tp-qrow ${first ? 'is-first' : ''}`}>
     <span className="tp-avatar" aria-hidden="true">{initials(student.fullName)}</span>
@@ -94,7 +93,11 @@ function QueueRow({ student, first, subject, busy, canStart, options: examOption
     {options.length > 1
       ? <select className="tp-select" value={subject} onChange={(event) => onSubject(event.target.value)} aria-label={`${student.fullName} uçun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
       : <span className="tp-chip is-next">{subject || 'Fan yöq'}</span>}
-    {!(student.claimedCefr && CEFR_SUBJECTS.includes(subject)) && <ExamOptionSelects className="tp-select" value={examOptions} name={student.fullName} onChange={onOptions} />}
+    {skill
+      ? (papers.length === 0 ? <span className="tp-chip" title="Muallif qabul varağini yaratıb naşr qilişi kerak">Qabul varağı yöq</span>
+        : papers.length === 1 ? <span className="tp-chip is-next">{papers[0].title}</span>
+        : <select className="tp-select" value={paperId ?? ''} onChange={(event) => onPaper(Number(event.target.value))} aria-label={`${student.fullName} uçun qabul varağı`}>{papers.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select>)
+      : <ExamOptionSelects className="tp-select" value={examOptions} name={student.fullName} onChange={onOptions} />}
     <button type="button" className={`tp-btn ${first ? 'is-primary' : ''}`} onClick={onStart} disabled={busy || !subject || !canStart} title={canStart ? undefined : 'Böş planşet yöq'}>
       {busy ? <LoaderCircle size={15} className="tp-spin" /> : <Play size={15} />} Testni boşlaş
     </button>

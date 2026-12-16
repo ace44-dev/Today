@@ -10,7 +10,10 @@ export type ExamSitting = {
   status: SittingStatus;
   score: number | null;
   maxScore: number | null;
-  ended: 'completed' | 'time' | null;
+  /** `kicked` — to'liq ekrandan 3 marta chiqqani uchun imtihondan chiqarilgan. */
+  ended: 'completed' | 'time' | 'kicked' | null;
+  /** To'liq ekrandan chiqish ogohlantirishlari soni. */
+  violations: number;
   tabletId: number | null;
   startedAt: string | null;
   deadlineAt: string | null;
@@ -46,7 +49,7 @@ export type ExamEvent = Omit<ExamEventSummary, 'total' | 'waiting' | 'inProgress
   sittings: ExamSitting[];
 };
 
-export type ExamPaperChoice = { id: number; title: string; kind: string; subject: string; durationMin: number | null; unsupported: string | null };
+export type ExamPaperChoice = { id: number; title: string; kind: string; subject: string; durationMin: number | null; format: string | null; unsupported: string | null };
 export type ExamGroupChoice = { id: number; name: string; subject: string; members: number };
 
 /** Tablet uchun varaq: to'g'ri javoblarsiz. */
@@ -61,6 +64,9 @@ export type SittingPaper = {
   remainingSec: number | null;
   sections: PaperSection[];
 };
+
+/** Shuncha marta to'liq ekrandan chiqsa, o'quvchi imtihondan chiqariladi (server bilan bir xil). */
+export const MAX_VIOLATIONS = 3
 
 export const KIND_LABELS: Record<string, string> = { midterm: 'Oraliq', final: 'Yakuniy', mock: 'Mock', other: 'Imtihon' };
 export const STATUS_LABELS: Record<SittingStatus, string> = { waiting: 'Kutmoqda', in_progress: 'Testda', submitted: 'Topşirdi', absent: 'Kelmadi' };
@@ -83,13 +89,41 @@ export const listExamPapers = () => adminApi<ExamPaperChoice[]>('/exam-events/pa
 export const listExamGroups = () => adminApi<ExamGroupChoice[]>('/exam-events/groups');
 export const createExamEvent = (input: { paperId: number; groupId: number; examDate: string; timeLimitMin?: number; force?: boolean }) =>
   post<ExamEvent>('/exam-events', input);
+/** IELTS/CEFR qabul imtihoni: abituriyent guruhsiz skill varağiga qöyiladi va bö'ş planşetga jönatiladi. */
+export const startEntranceExam = (input: { paperId: number; studentId: string }) =>
+  post<{ sittingId: number; tabletId: number }>('/exam-events/entrance', input);
 export const closeExamEvent = (id: number) => post<{ ok: boolean }>(`/exam-events/${id}/close`);
 export const startSitting = (id: number) => post<{ tabletId: number }>(`/exam-sittings/${id}/start`);
 export const cancelSitting = (id: number) => post<{ ok: boolean }>(`/exam-sittings/${id}/cancel`);
 export const markSittingAbsent = (id: number) => post<{ ok: boolean }>(`/exam-sittings/${id}/absent`);
 export const getSittingPaper = (id: number) => adminApi<SittingPaper>(`/exam-sittings/${id}/paper`);
 export const submitSitting = (id: number, answers: Record<string, number | string>) =>
-  post<{ saved: boolean; score: number; maxScore: number; ended: 'completed' | 'time' }>(`/exam-sittings/${id}/submit`, { answers });
+  post<{ saved: boolean; score: number; maxScore: number; ended: 'completed' | 'time' | 'kicked' }>(`/exam-sittings/${id}/submit`, { answers });
+
+/** O'quvchi planshetda o'z kodi va paroli bilan kiradi; bugungi imtihoni shu planshetga biriktiriladi. */
+export const tabletStudentLogin = (tabletId: number, accessCode: string, password: string) =>
+  post<{ sittingId: number; studentName: string }>(`/exam-tablets/${tabletId}/student-login`, { accessCode, password });
+/** O'quvchi "Boshlash" bosadi: vaqt shu zahoti hisoblana boshlaydi. */
+export const beginSitting = (id: number) => post<{ ok: boolean }>(`/exam-sittings/${id}/begin`);
+/** To'liq ekrandan chiqish. Uchinchisida o'quvchi chiqariladi va javoblari topshiriladi. */
+export const reportViolation = (id: number, answers: Record<string, number | string>) =>
+  post<{ violations: number; kicked: boolean; remaining: number }>(`/exam-sittings/${id}/violation`, { answers });
+
+/** O'quvchi kartasi uchun: topshirilgan imtihonlar. */
+export type StudentExamResult = {
+  id: number;
+  title: string;
+  subject: string;
+  kind: string;
+  examDate: string;
+  status: SittingStatus;
+  score: number | null;
+  maxScore: number | null;
+  ended: 'completed' | 'time' | 'kicked' | null;
+  violations: number;
+  needsGrading: boolean;
+};
+export const getStudentExamResults = (studentId: string) => adminApi<StudentExamResult[]>(`/exam-students/${studentId}/results`);
 
 /** Imtihonchi baholashi uchun: bitta topshirishdagi yozma javoblar. */
 export type SittingAnswerItem = { questionId: number; sectionTitle: string; prompt: string; imageUrl: string | null; points: number; answer: string; words: number; score: number | null };

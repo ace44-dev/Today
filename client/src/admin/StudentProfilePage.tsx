@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import JourneyTimeline from "./JourneyTimeline";
 import StudentAccountCard from "./StudentAccountCard";
+import StudentExamResults from "./StudentExamResults";
 import { getUserRole } from "../services/auth";
 import { getStudentProfile, type GroupSlot, type ProfileLesson, type StudentProfile } from "../services/api";
 import { panelPath } from "../services/subdomains";
@@ -572,6 +573,7 @@ export default function StudentProfilePage() {
       </section>
 
       <JourneyTimeline studentId={student.id} />
+      <StudentExamResults studentId={student.id} />
       {getUserRole() === "manager" && <StudentAccountCard studentId={student.id} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
