@@ -1,11 +1,12 @@
 import { displayPhone } from "../lib/phone";
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, CircleAlert, ClipboardList, Lock, Play, RefreshCw, UserX, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CircleAlert, ClipboardList, Lock, PenLine, Play, RefreshCw, UserX, X } from 'lucide-react';
 import { useTablets } from '../qabul/tabletApi';
 import { cancelSitting, closeExamEvent, dateLabel, getExamEvent, KIND_LABELS, markSittingAbsent, startSitting, type ExamEvent, type ExamSitting } from '../services/examEventsApi';
 import { panelPath } from '../services/subdomains';
 import { EventProgress, SittingChip } from './ExamEventParts';
+import GradeSittingDialog from './GradeSittingDialog';
 import { PageHeader } from './ui';
 import './examiner-panel.css';
 
@@ -19,6 +20,7 @@ export default function ExamEventPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [grading, setGrading] = useState<ExamSitting | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -97,7 +99,7 @@ export default function ExamEventPage() {
         <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Holat</th><th>Planşet</th><th>Boşladi</th><th>Natija</th><th /></tr></thead><tbody>
           {event.sittings.map((sitting) => <tr key={sitting.id}>
             <td><strong>{sitting.fullName}</strong>{sitting.phone && <small>{displayPhone(sitting.phone)}</small>}</td>
-            <td><SittingChip status={sitting.status} />{sitting.ended === 'time' && <small>vaqt tugadi</small>}</td>
+            <td><SittingChip status={sitting.status} />{sitting.needsGrading && <span className="exam-chip is-grading">Baholanmagan</span>}{sitting.ended === 'time' && <small>vaqt tugadi</small>}</td>
             <td>{sitting.status === 'in_progress' && sitting.tabletId ? `Planşet ${sitting.tabletId}` : '—'}</td>
             <td>{clock(sitting.startedAt)}</td>
             <td>{sitting.score !== null && sitting.maxScore ? <div className="exam-score"><strong>{sitting.score} / {sitting.maxScore}</strong><small>{Math.round((sitting.score / sitting.maxScore) * 100)}%</small></div> : '—'}</td>
@@ -106,11 +108,13 @@ export default function ExamEventPage() {
                 <button type="button" className="exam-start-button is-small" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined} onClick={() => void start(sitting)}><Play size={14} fill="currentColor" /> Planşetga qöyiş</button>
                 <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void absent(sitting)}><UserX size={14} /> Kelmadi</button>
               </>}
+              {sitting.status === 'submitted' && event.hasOpen && <button type="button" className="exam-start-button is-small" onClick={() => setGrading(sitting)}><PenLine size={14} /> {sitting.needsGrading ? 'Baholash' : 'Ballarni köriş'}</button>}
               {sitting.status === 'in_progress' && <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void cancel(sitting)}><X size={14} /> Bekor qiliş</button>}
             </div></td>
           </tr>)}
         </tbody></table></div>
       </section>
+      {grading && <GradeSittingDialog sittingId={grading.id} studentName={grading.fullName} onClose={() => setGrading(null)} onSaved={(message) => { setNotice(`Ball saqlandi: ${message}`); void load(); }} />}
     </main>
   );
 }

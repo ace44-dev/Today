@@ -5,7 +5,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { returnedRows } from '../common/returned-rows.js';
 import { ExamPapersService } from '../exam-papers/exam-papers.service.js';
 import { TABLET_ONLINE_SECONDS } from '../exam-tablets/exam-tablets.service.js';
-import { buildSnapshot, scoreSitting, shuffleOrder, unsupportedReason, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
+import { MAX_OPEN_ANSWER, buildSnapshot, countWords, openQuestions, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
 
 export class CreateExamEventDto {
   @Type(() => Number) @IsInt() @Min(1)
@@ -25,6 +25,11 @@ export class CreateExamEventDto {
   force?: boolean;
 }
 
+export class GradeSittingDto {
+  @IsObject()
+  scores: Record<string, unknown>;
+}
+
 export class SubmitSittingDto {
   @IsObject()
   answers: Record<string, unknown>;
@@ -32,7 +37,7 @@ export class SubmitSittingDto {
 
 const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const SITTING_COLUMNS = `s.id, s.student_id AS "studentId", i.full_name AS "fullName", i.phone1 AS phone, s.status, s.score, s.max_score AS "maxScore",
-  s.ended, s.tablet_id AS "tabletId", s.started_at AS "startedAt", s.deadline_at AS "deadlineAt", s.submitted_at AS "submittedAt"`;
+  s.ended, s.tablet_id AS "tabletId", s.started_at AS "startedAt", s.deadline_at AS "deadlineAt", s.submitted_at AS "submittedAt", s.needs_grading AS "needsGrading"`;
 
 @Injectable()
 export class ExamEventsService {
@@ -102,6 +107,7 @@ export class ExamEventsService {
               count(*) FILTER (WHERE s.status = 'in_progress')::int AS "inProgress",
               count(*) FILTER (WHERE s.status = 'submitted')::int AS submitted,
               count(*) FILTER (WHERE s.status = 'absent')::int AS absent,
+              count(*) FILTER (WHERE s.needs_grading)::int AS ungraded,
               round(avg(s.score * 100.0 / NULLIF(s.max_score, 0)) FILTER (WHERE s.status = 'submitted'))::int AS "avgPercent"
        FROM exam_events e JOIN groups g ON g.id = e.group_id LEFT JOIN exam_sittings s ON s.event_id = e.id
        ${where} GROUP BY e.id, g.id ORDER BY e.exam_date DESC, e.id DESC LIMIT 100`, params);
@@ -112,7 +118,9 @@ export class ExamEventsService {
       `SELECT e.id, e.title, e.kind, e.subject, e.exam_date::text AS "examDate", e.time_limit_min AS "timeLimitMin", e.status,
               g.id AS "groupId", g.name AS "groupName",
               (SELECT COALESCE(sum((q->>'points')::int), 0)::int FROM jsonb_array_elements(e.paper_snapshot->'sections') sec,
-                      jsonb_array_elements(sec->'questions') q) AS "maxScore"
+                      jsonb_array_elements(sec->'questions') q) AS "maxScore",
+              EXISTS (SELECT 1 FROM jsonb_array_elements(e.paper_snapshot->'sections') sec, jsonb_array_elements(sec->'questions') q
+                      WHERE q->>'kind' = 'open') AS "hasOpen"
        FROM exam_events e JOIN groups g ON g.id = e.group_id WHERE e.id = $1`, [id]);
     if (!event) throw new NotFoundException('Imtihon topilmadi.');
     const sittings = await this.dataSource.query(
@@ -212,20 +220,59 @@ export class ExamEventsService {
       if (sitting.status === 'submitted') throw new ConflictException('Bu imtihon allaqaçon topşirilgan.');
       if (sitting.status !== 'in_progress') throw new ConflictException('Imtihon boşlanmagan.');
       const snapshot = sitting.snapshot as PaperSnapshot;
-      const known = new Set(snapshot.sections.flatMap((section) => section.questions.map((q) => String(q.id))));
+      const kinds = new Map(snapshot.sections.flatMap((section) => section.questions.map((q) => [String(q.id), q.kind] as const)));
       const answers: SittingAnswers = {};
       for (const [key, value] of Object.entries(dto.answers)) {
-        if (!known.has(key)) continue;
+        const kind = kinds.get(key);
+        if (!kind) continue;
         if (typeof value === 'number' && Number.isInteger(value)) answers[key] = value;
-        else if (typeof value === 'string') answers[key] = value.slice(0, 400);
+        else if (typeof value === 'string') answers[key] = value.slice(0, kind === 'open' ? MAX_OPEN_ANSWER : 400);
       }
       const result = scoreSitting(snapshot, answers);
       await manager.query(
         `UPDATE exam_sittings SET status = 'submitted', answers = $2, score = $3, max_score = $4, section_scores = $5,
-                ended = $6, submitted_at = now() WHERE id = $1`,
-        [id, JSON.stringify(answers), result.score, result.maxScore, JSON.stringify(result.sections), sitting.late ? 'time' : 'completed']);
+                ended = $6, submitted_at = now(), needs_grading = $7 WHERE id = $1`,
+        [id, JSON.stringify(answers), result.score, result.maxScore, JSON.stringify(result.sections), sitting.late ? 'time' : 'completed', result.pending > 0]);
       await manager.query(`UPDATE exam_tablets SET phase = 'done' WHERE sitting_id = $1`, [id]);
       return { saved: true, score: result.score, maxScore: result.maxScore, ended: sitting.late ? 'time' : 'completed' };
+    });
+  }
+
+  /** Imtihonchi baholashi uchun: topshirilgan ochiq (yozma) javoblar, so'z soni va qo'yilgan ballar. */
+  async getSittingAnswers(id: number) {
+    const [row] = await this.dataSource.query(
+      `SELECT s.status, s.answers, s.manual_scores AS "manualScores", s.score, s.max_score AS "maxScore", s.needs_grading AS "needsGrading", i.full_name AS "fullName", e.title,
+              e.paper_snapshot AS snapshot
+       FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id WHERE s.id = $1`, [id]);
+    if (!row) throw new NotFoundException('Topshirish yozuvi topilmadi.');
+    if (row.status !== 'submitted') throw new ConflictException('Faqat topshirilgan imtihonni baholash mumkin.');
+    const answers = (row.answers ?? {}) as SittingAnswers;
+    const manual = (row.manualScores ?? {}) as ManualScores;
+    const items = openQuestions(row.snapshot as PaperSnapshot).map(({ sectionTitle, question }) => {
+      const given = answers[String(question.id)];
+      const text = typeof given === 'string' ? given : '';
+      return { questionId: question.id, sectionTitle, prompt: question.prompt, imageUrl: question.imageUrl ?? null, points: question.points, answer: text, words: countWords(text), score: typeof manual[String(question.id)] === 'number' ? manual[String(question.id)] : null };
+    });
+    return { fullName: row.fullName, title: row.title, score: row.score, maxScore: row.maxScore, needsGrading: row.needsGrading, items };
+  }
+
+  /** Imtihonchi yozma javoblarga ball qo'yadi; umumiy natija avtomatik qismi bilan qayta hisoblanadi. */
+  async gradeSitting(id: number, dto: GradeSittingDto) {
+    return this.dataSource.transaction(async (manager) => {
+      const [row] = await manager.query(
+        `SELECT s.status, s.answers, s.manual_scores AS "manualScores", e.paper_snapshot AS snapshot
+         FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1 FOR UPDATE OF s`, [id]);
+      if (!row) throw new NotFoundException('Topshirish yozuvi topilmadi.');
+      if (row.status !== 'submitted') throw new ConflictException('Faqat topshirilgan imtihonni baholash mumkin.');
+      const snapshot = row.snapshot as PaperSnapshot;
+      const parsed = parseManualScores(snapshot, dto.scores);
+      if ('error' in parsed) throw new BadRequestException(parsed.error);
+      const merged: ManualScores = { ...((row.manualScores ?? {}) as ManualScores), ...parsed.scores };
+      const result = scoreSitting(snapshot, (row.answers ?? {}) as SittingAnswers, merged);
+      await manager.query(
+        `UPDATE exam_sittings SET manual_scores = $2, score = $3, section_scores = $4, needs_grading = $5 WHERE id = $1`,
+        [id, JSON.stringify(merged), result.score, JSON.stringify(result.sections), result.pending > 0]);
+      return { score: result.score, maxScore: result.maxScore, needsGrading: result.pending > 0 };
     });
   }
 

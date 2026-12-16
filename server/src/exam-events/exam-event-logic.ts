@@ -6,21 +6,25 @@ export type SourceQuestion = { id: number; kind: string; prompt: string; options
 export type SourceSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: SourceQuestion[] };
 export type SourcePaper = { id: number; kind: string; title: string; subject: string; durationMin: number | null; sections: SourceSection[] };
 
-export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short' | 'multi'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null };
+export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short' | 'multi' | 'open'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null };
 export type SnapshotSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: SnapshotQuestion[] };
 export type PaperSnapshot = { paperId: number; title: string; kind: string; subject: string; durationMin: number | null; sections: SnapshotSection[] };
 
 export type SittingAnswers = Record<string, number | string>;
-export type SittingScore = { score: number; maxScore: number; sections: { sectionId: number; score: number; max: number }[] };
+export type SittingScore = { score: number; maxScore: number; sections: { sectionId: number; score: number; max: number }[]; pending: number };
+/** Ochiq javoblar uchun imtihonchi qo'ygan ballar: savol id → ball. */
+export type ManualScores = Record<string, number>;
+/** Ochiq (yozma) javobning eng uzun matni. */
+export const MAX_OPEN_ANSWER = 8000;
 
-const UNSUPPORTED_SKILLS = ['writing', 'speaking'];
-const UNSUPPORTED_MESSAGE = 'Bu varaqda hali qöllab-quvvatlanmaydigan bölim yoki oçiq savol bor (writing, speaking, oçiq savol). Hozirça variantli, bir neçta variantli, qisqa javobli savollar va listening qöllab-quvvatlanadi.';
+const UNSUPPORTED_SKILLS = ['speaking'];
+const UNSUPPORTED_MESSAGE = 'Bu varaqda hali qöllab-quvvatlanmaydigan bölim yoki oçiq savol bor (speaking). Variantli, bir neçta variantli, qisqa javobli, oçiq (yozma) savollar va listening qöllab-quvvatlanadi.';
 const NO_AUDIO_MESSAGE = 'Listening bölimida audio yuklanmagan.';
 
 /** Varaqni tayinlab bo'ladimi: bo'lmasa sababi, bo'lsa null. */
 export function unsupportedReason(paper: SourcePaper): string | null {
   const questions = paper.sections.flatMap((section) => section.questions);
-  if (paper.sections.some((section) => UNSUPPORTED_SKILLS.includes(section.skill)) || questions.some((q) => q.kind === 'open')) return UNSUPPORTED_MESSAGE;
+  if (paper.sections.some((section) => UNSUPPORTED_SKILLS.includes(section.skill))) return UNSUPPORTED_MESSAGE;
   if (paper.sections.some((section) => section.skill === 'listening' && !section.audioUrl)) return NO_AUDIO_MESSAGE;
   if (questions.length === 0) return 'Varaqda savol yöq.';
   return null;
@@ -33,7 +37,7 @@ export function buildSnapshot(paper: SourcePaper): PaperSnapshot {
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage,
       audioUrl: section.skill === 'listening' ? section.audioUrl ?? null : null,
       questions: section.questions
-        .filter((q): q is SourceQuestion & { kind: 'mcq' | 'short' | 'multi' } => q.kind === 'mcq' || q.kind === 'short' || q.kind === 'multi')
+        .filter((q): q is SourceQuestion & { kind: 'mcq' | 'short' | 'multi' | 'open' } => q.kind === 'mcq' || q.kind === 'short' || q.kind === 'multi' || q.kind === 'open')
         .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex, answer: q.answer, points: q.points, imageUrl: q.imageUrl ?? null })),
     }))
     .filter((section) => section.questions.length > 0);
@@ -75,6 +79,7 @@ export const normalizeShort = (value: string) =>
 
 /** Bitta savol to'g'rimi: variantli (indeks), bir nechta variant (to'plam tengligi), qisqa javob (muqobillardan biri). */
 export function isCorrect(q: SnapshotQuestion, given: number | string | undefined): boolean {
+  if (q.kind === 'open') return false; // ochiq javobni imtihonchi baholaydi
   if (q.kind === 'mcq') return typeof given === 'number' && given === q.correctIndex;
   if (q.kind === 'multi') {
     const want = parseIndexList(q.answer);
@@ -86,18 +91,51 @@ export function isCorrect(q: SnapshotQuestion, given: number | string | undefine
   return splitAlternatives(q.answer ?? '').some((accepted) => normalizeShort(accepted) === typed);
 }
 
-/** Javoblarni qotirilgan varaq bo'yicha baholaydi. Javob kaliti — savol id (matn). */
-export function scoreSitting(snapshot: PaperSnapshot, answers: SittingAnswers): SittingScore {
+/** Qotirilgan varaqdagi ochiq (yozma) savollar, bo'lim nomi bilan. */
+export function openQuestions(snapshot: PaperSnapshot) {
+  return snapshot.sections.flatMap((section) => section.questions.filter((q) => q.kind === 'open').map((q) => ({ sectionId: section.id, sectionTitle: section.title, question: q })));
+}
+
+/** So'zlar soni (bo'shliq bo'yicha ajratiladi). */
+export const countWords = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
+
+/**
+ * Imtihonchi kiritgan ballarni tekshiradi: faqat ochiq savollar, 0 dan savol balligacha butun son.
+ * Yaroqli bo'lsa `{ scores }`, aks holda `{ error }`.
+ */
+export function parseManualScores(snapshot: PaperSnapshot, raw: unknown): { scores: ManualScores } | { error: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Ballar ko‘rsatilmagan.' };
+  const open = new Map(openQuestions(snapshot).map((item) => [String(item.question.id), item.question]));
+  const scores: ManualScores = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const q = open.get(key);
+    if (!q) return { error: 'Bu savol ochiq savol emas yoki varaqda yo‘q.' };
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > q.points) return { error: `Ball 0 dan ${q.points} gacha butun son bo‘lishi kerak.` };
+    scores[key] = value;
+  }
+  return { scores };
+}
+
+/**
+ * Javoblarni qotirilgan varaq bo'yicha baholaydi. Ochiq savol imtihonchi balli bilan hisoblanadi;
+ * balli yo'q ochiq savollar soni `pending` da (0 bo'lsa natija to'liq).
+ */
+export function scoreSitting(snapshot: PaperSnapshot, answers: SittingAnswers, manual: ManualScores = {}): SittingScore {
+  let pending = 0;
   const sections = snapshot.sections.map((section) => {
     let score = 0;
     let max = 0;
     for (const q of section.questions) {
       max += q.points;
-      const given = answers[String(q.id)];
-      const correct = isCorrect(q, given);
-      if (correct) score += q.points;
+      if (q.kind === 'open') {
+        const given = manual[String(q.id)];
+        if (typeof given === 'number') score += Math.min(q.points, Math.max(0, given));
+        else pending += 1;
+        continue;
+      }
+      if (isCorrect(q, answers[String(q.id)])) score += q.points;
     }
     return { sectionId: section.id, score, max };
   });
-  return { score: sections.reduce((sum, s) => sum + s.score, 0), maxScore: sections.reduce((sum, s) => sum + s.max, 0), sections };
+  return { score: sections.reduce((sum, s) => sum + s.score, 0), maxScore: sections.reduce((sum, s) => sum + s.max, 0), sections, pending };
 }

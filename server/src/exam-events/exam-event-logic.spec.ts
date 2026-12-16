@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSnapshot, normalizeShort, scoreSitting, shuffleOrder, unsupportedReason, type SourcePaper } from './exam-event-logic.js';
+import { buildSnapshot, countWords, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type SourcePaper } from './exam-event-logic.js';
 
 const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
   id: 7, kind: 'midterm', title: 'Oraliq', subject: 'Matematika', durationMin: 45,
@@ -17,9 +17,13 @@ const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
 
 describe('unsupportedReason', () => {
   it('general va reading bölimlarni qabul qiladi', () => expect(unsupportedReason(paper())).toBeNull());
-  it.each(['writing', 'speaking'])('%s bölimini rad etadi', (skill) => {
-    const p = paper(); p.sections[0].skill = skill;
+  it('speaking bölimini rad etadi', () => {
+    const p = paper(); p.sections[0].skill = 'speaking';
     expect(unsupportedReason(p)).toMatch(/qöllab-quvvatlanmaydi/);
+  });
+  it('writing bo‘limini ochiq savol bilan qabul qiladi', () => {
+    const p = paper(); p.sections[0].skill = 'writing'; p.sections[0].questions = [{ id: 30, kind: 'open', prompt: 'Essay', options: null, correctIndex: null, answer: null, points: 9 }];
+    expect(unsupportedReason(p)).toBeNull();
   });
   it('listeningni audio bilan qabul qiladi, audiosizni rad etadi', () => {
     const p = paper(); p.sections[1].skill = 'listening'; p.sections[1].audioUrl = '/uploads/a-1.mp3';
@@ -31,10 +35,6 @@ describe('unsupportedReason', () => {
     const p = paper(); p.sections[0].audioUrl = '/uploads/x.mp3'; p.sections[1].skill = 'listening'; p.sections[1].audioUrl = '/uploads/a-1.mp3';
     const snap = buildSnapshot(p);
     expect(snap.sections.map((s) => s.audioUrl)).toEqual([null, '/uploads/a-1.mp3']);
-  });
-  it('oçiq savolni rad etadi', () => {
-    const p = paper(); p.sections[0].questions[0].kind = 'open';
-    expect(unsupportedReason(p)).toMatch(/qöllab-quvvatlanmaydi/);
   });
   it('savolsiz varaqni rad etadi', () => expect(unsupportedReason(paper({ sections: [] }))).toMatch(/savol yöq/));
 });
@@ -72,4 +72,44 @@ describe('snapshot va aralaştiriş', () => {
     expect(normalizeShort('Bog‘ot')).toBe(normalizeShort('Boğot'));
   });
   it('normalizeShort ortiqça böş joylarni birlaştiradi', () => expect(normalizeShort('  New   York ')).toBe('new york'));
+});
+
+describe('yozma (ochiq) javoblar', () => {
+  const writing = () => {
+    const p = paper();
+    p.sections.push({ id: 3, skill: 'writing', title: 'W', instructions: '', passage: '', questions: [
+      { id: 20, kind: 'open', prompt: 'Task 1', options: null, correctIndex: null, answer: null, points: 9 },
+      { id: 21, kind: 'open', prompt: 'Task 2', options: null, correctIndex: null, answer: null, points: 9 } ] });
+    return buildSnapshot(p);
+  };
+  it('qotirilgan varaqda ochiq savollar qoladi', () => {
+    expect(writing().sections.at(-1)?.questions.map((q) => q.kind)).toEqual(['open', 'open']);
+  });
+  it('baholanmaguncha avtomatik ball hisoblanadi, ochiq savollar kutilmoqda', () => {
+    const r = scoreSitting(writing(), { '10': 1, '11': 'toshkent', '12': 0, '20': 'essay text' });
+    expect(r).toMatchObject({ score: 6, maxScore: 24, pending: 2 });
+  });
+  it('imtihonchi balli umumiy natijaga qo‘shiladi', () => {
+    const r = scoreSitting(writing(), { '10': 1, '11': 'toshkent', '12': 0 }, { '20': 7, '21': 5 });
+    expect(r).toMatchObject({ score: 18, maxScore: 24, pending: 0 });
+    expect(r.sections.at(-1)).toMatchObject({ score: 12, max: 18 });
+  });
+  it('ball savol balligidan oshmaydi', () => {
+    expect(scoreSitting(writing(), {}, { '20': 99, '21': 0 }).score).toBe(9);
+  });
+  it('parseManualScores: faqat ochiq savol, butun son, 0..ball', () => {
+    const snap = writing();
+    expect(parseManualScores(snap, { '20': 8, '21': 0 })).toEqual({ scores: { '20': 8, '21': 0 } });
+    expect(parseManualScores(snap, { '20': 10 })).toHaveProperty('error');
+    expect(parseManualScores(snap, { '20': -1 })).toHaveProperty('error');
+    expect(parseManualScores(snap, { '20': 1.5 })).toHaveProperty('error');
+    expect(parseManualScores(snap, { '20': '5' })).toHaveProperty('error');
+    expect(parseManualScores(snap, { '10': 1 })).toHaveProperty('error');
+    expect(parseManualScores(snap, null)).toHaveProperty('error');
+    expect(parseManualScores(snap, [])).toHaveProperty('error');
+  });
+  it('countWords', () => {
+    expect(countWords('  one two\nthree  ')).toBe(3);
+    expect(countWords('   ')).toBe(0);
+  });
 });

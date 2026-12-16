@@ -81,3 +81,19 @@
 @media (max-width: 1100px) { .exam-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exam-form button { grid-column: 1 / -1; justify-self: start; } }
 @media (max-width: 640px) { .exam-form { grid-template-columns: minmax(0, 1fr); } }
 .exam-score { display: grid; gap: 2px; }
+
+/* Yozma ishni baholash oynasi */
+.exam-grade-note { display: inline-flex; align-items: center; gap: 8px; color: #526079; }
+.exam-grade-item { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid #e4e9f2; }
+.exam-grade-item:first-of-type { border-top: 0; }
+.exam-grade-item header { display: flex; justify-content: space-between; gap: 12px; color: #1b2740; }
+.exam-grade-item header small { color: #526079; font-weight: 700; font-variant-numeric: tabular-nums; }
+.exam-grade-prompt { margin: 0; color: #3d4a62; font-weight: 600; }
+.exam-grade-figure { max-width: 100%; max-height: 260px; object-fit: contain; border: 1px solid #e4e9f2; border-radius: 10px; background: #fff; }
+.exam-grade-answer { max-height: 320px; overflow: auto; padding: 12px 14px; border: 1px solid #d8dfeb; border-radius: 12px; background: #f7f9fc; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.exam-grade-answer.is-empty { color: #8a96ab; font-style: italic; }
+.exam-grade-score { display: inline-flex; align-items: center; gap: 8px; justify-self: start; font-weight: 700; color: #3d4a62; }
+.exam-grade-score input { width: 84px; text-align: center; }
+.exam-grade-error { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #b42318; font-weight: 700; }
+.exam-grade-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.exam-chip.is-grading { background: #fff4db; color: #8a5a00; }

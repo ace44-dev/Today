@@ -15,6 +15,8 @@ export type ExamSitting = {
   startedAt: string | null;
   deadlineAt: string | null;
   submittedAt: string | null;
+  /** Yozma (ochiq) javoblari baholanmagan. */
+  needsGrading: boolean;
 };
 
 export type ExamEventSummary = {
@@ -33,10 +35,14 @@ export type ExamEventSummary = {
   submitted: number;
   absent: number;
   avgPercent: number | null;
+  /** Baholanmagan yozma ishlar soni. */
+  ungraded: number;
 };
 
-export type ExamEvent = Omit<ExamEventSummary, 'total' | 'waiting' | 'inProgress' | 'submitted' | 'absent' | 'avgPercent'> & {
+export type ExamEvent = Omit<ExamEventSummary, 'total' | 'waiting' | 'inProgress' | 'submitted' | 'absent' | 'avgPercent' | 'ungraded'> & {
   maxScore: number;
+  /** Varaqda yozma (ochiq) savol bor: imtihonchi baholashi kerak. */
+  hasOpen: boolean;
   sittings: ExamSitting[];
 };
 
@@ -44,7 +50,7 @@ export type ExamPaperChoice = { id: number; title: string; kind: string; subject
 export type ExamGroupChoice = { id: number; name: string; subject: string; members: number };
 
 /** Tablet uchun varaq: to'g'ri javoblarsiz. */
-export type PaperQuestion = { id: number; kind: 'mcq' | 'multi' | 'short'; prompt: string; options: string[] | null; points: number; imageUrl?: string | null };
+export type PaperQuestion = { id: number; kind: 'mcq' | 'multi' | 'short' | 'open'; prompt: string; options: string[] | null; points: number; imageUrl?: string | null };
 export type PaperSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: PaperQuestion[] };
 export type SittingPaper = {
   sittingId: number;
@@ -84,3 +90,11 @@ export const markSittingAbsent = (id: number) => post<{ ok: boolean }>(`/exam-si
 export const getSittingPaper = (id: number) => adminApi<SittingPaper>(`/exam-sittings/${id}/paper`);
 export const submitSitting = (id: number, answers: Record<string, number | string>) =>
   post<{ saved: boolean; score: number; maxScore: number; ended: 'completed' | 'time' }>(`/exam-sittings/${id}/submit`, { answers });
+
+/** Imtihonchi baholashi uchun: bitta topshirishdagi yozma javoblar. */
+export type SittingAnswerItem = { questionId: number; sectionTitle: string; prompt: string; imageUrl: string | null; points: number; answer: string; words: number; score: number | null };
+export type SittingAnswerSheet = { fullName: string; title: string; score: number | null; maxScore: number | null; needsGrading: boolean; items: SittingAnswerItem[] };
+
+export const getSittingAnswers = (id: number) => adminApi<SittingAnswerSheet>(`/exam-sittings/${id}/answers`);
+export const gradeSitting = (id: number, scores: Record<string, number>) =>
+  adminApi<{ score: number; maxScore: number; needsGrading: boolean }>(`/exam-sittings/${id}/grade`, { method: 'POST', body: JSON.stringify({ scores }) });

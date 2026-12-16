@@ -131,3 +131,9 @@
 .paper-audio-bar i { display: block; height: 100%; border-radius: inherit; background: var(--mint); transition: width .5s linear; }
 .paper-audio-error { display: inline-flex; align-items: center; gap: 6px; color: #b42318; font-size: 14px; font-weight: 700; }
 .paper-audio-start { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--ink); color: var(--mint); font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+
+/* Yozma (ochiq) javob: katta yozuv maydoni va so'z hisoblagich */
+.paper-open { display: grid; gap: 6px; }
+.paper-open textarea { width: 100%; min-height: 280px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; background: rgb(255 255 255 / 92%); padding: 16px 20px; color: var(--ink); font: inherit; font-size: 20px; line-height: 1.6; }
+.paper-open textarea:focus { border-color: var(--ink); outline: 2px solid var(--mint); outline-offset: 1px; }
+.paper-open small { justify-self: end; color: #526079; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }

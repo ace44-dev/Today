@@ -19,6 +19,7 @@ const toggleChoice = (current: number | string | undefined, index: number) => {
 	const next = list.includes(index) ? list.filter(value => value !== index) : [...list, index]
 	return next.sort((a, b) => a - b).join(',')
 }
+const countWords = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0)
 const hasBlank = (prompt: string) => /_{3,}/.test(prompt)
 
 function loadAnswers(sittingId: number): Answers {
@@ -199,6 +200,11 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 													<i>{LETTERS[index] ?? index + 1}</i><span><RichText text={option} /></span>
 												</button>
 											))}
+										</div>
+									) : question.kind === 'open' ? (
+										<div className="paper-open">
+											<textarea value={typeof given === 'string' ? given : ''} maxLength={8000} rows={12} spellCheck={false} placeholder="Javobingizni shu yerga yozing" aria-label={`${number}-topshiriq javobi`} onChange={event => setAnswer(question, event.target.value)} />
+											<small>{countWords(typeof given === 'string' ? given : '')} so‘z</small>
 										</div>
 									) : (
 										<input className="paper-short" type="text" maxLength={400} value={typeof given === 'string' ? given : ''} placeholder={hasBlank(question.prompt) ? 'Böş joy uçun javob' : 'Javobingizni yozing'} aria-label={`${number}-savol javobi`} onChange={event => setAnswer(question, event.target.value)} />

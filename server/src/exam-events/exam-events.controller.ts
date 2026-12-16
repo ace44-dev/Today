@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Req, UseGuards
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { CreateExamEventDto, ExamEventsService, SubmitSittingDto } from './exam-events.service.js';
+import { CreateExamEventDto, ExamEventsService, GradeSittingDto, SubmitSittingDto } from './exam-events.service.js';
 
 /** Guruh imtihonlari: muallif varag'ini guruhga tayinlash va planshetlarda o'tkazish. */
 @ApiTags('Exam events')
@@ -70,6 +70,18 @@ export class ExamEventsController {
   @Roles('superadmin', 'examiner', 'tablet')
   paper(@Param('id', ParseIntPipe) id: number) {
     return this.service.getPaper(id);
+  }
+
+  @Get('exam-sittings/:id/answers')
+  @Roles('superadmin', 'examiner')
+  answers(@Param('id', ParseIntPipe) id: number) {
+    return this.service.getSittingAnswers(id);
+  }
+
+  @Post('exam-sittings/:id/grade')
+  @Roles('superadmin', 'examiner')
+  grade(@Param('id', ParseIntPipe) id: number, @Body() dto: GradeSittingDto) {
+    return this.service.gradeSitting(id, dto);
   }
 
   @Post('exam-sittings/:id/submit')
