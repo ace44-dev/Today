@@ -41,7 +41,7 @@ describe('intakeCompleteness', () => {
 
 describe('examSubjectsOf', () => {
   it('kurslardan imtihon fanlarini takrorsiz çiqaradi', () => {
-    expect(examSubjectsOf(['IELTS', 'Beginner', 'SAT Math', 'Matematika — Milliy sertifikat'])).toEqual([
+    expect(examSubjectsOf(['IELTS', 'General English', 'SAT Math', 'Matematika'])).toEqual([
       'Ingliz tili', 'IELTS', 'Matematika',
     ]);
   });

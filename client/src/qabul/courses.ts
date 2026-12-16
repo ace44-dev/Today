@@ -11,12 +11,8 @@ export const COURSE_GROUPS: CourseGroup[] = [
 	{
 		id: 'english', title: 'General English / IELTS / CEFR', accent: 'bg-blue-600',
 		items: [
-			{ name: 'Grammar (foundation)', duration: '2 oy', subjects: [ENGLISH] },
-			{ name: 'Beginner', duration: '1 oy', subjects: [ENGLISH] },
-			{ name: 'Elementary', duration: '2 oy', subjects: [ENGLISH] },
-			{ name: 'Pre-intermediate', duration: '2 oy', subjects: [ENGLISH] },
-			{ name: 'Grammar Lab (B1-B2)', duration: '2,5 oy', subjects: [ENGLISH] },
-			{ name: 'Pre CEFR/IELTS', duration: '2 oy', subjects: [ENGLISH] },
+			// Daraja anketada tanlanmaydi: daraja testidan keyin mos guruhga qo'yiladi.
+			{ name: 'General English', duration: '', subjects: [ENGLISH] },
 			{ name: 'IELTS', duration: '5 oy', subjects: ['IELTS'] },
 			{ name: 'CEFR', duration: '4 oy', subjects: [ENGLISH] },
 			{ name: 'Speaking (for businessmen)', duration: '3 oy', subjects: [ENGLISH] },
@@ -53,7 +49,7 @@ export const COURSE_GROUPS: CourseGroup[] = [
 	},
 ]
 
-/** Maktab fanlari: har fan uchun "Oddiy kurs" yoki "Milliy sertifikat". */
+/** Maktab fanlari. Kurs turi (oddiy yoki milliy sertifikat) anketada tanlanmaydi, guruhga qo'yishda hal bo'ladi. */
 export const SCHOOL_SUBJECTS: Array<{ label: string; examSubject: string }> = [
 	{ label: 'Ona tili va adabiyot', examSubject: 'Ona tili va adabiyoti' },
 	{ label: 'Matematika', examSubject: 'Matematika' },
@@ -63,17 +59,10 @@ export const SCHOOL_SUBJECTS: Array<{ label: string; examSubject: string }> = [
 	{ label: 'Huquq', examSubject: 'Huquq' },
 	{ label: 'Rus tili', examSubject: 'Rus tili va adabiyoti' },
 ]
-export const SCHOOL_COURSE_TYPES = [
-	{ label: 'Oddiy kurs', duration: '6–9 oy' },
-	{ label: 'Milliy sertifikat', duration: '3–5 oy' },
-] as const
-
-export const schoolCourseName = (subjectLabel: string, type: string) => `${subjectLabel} — ${type}`
-
 /** Hamma kurs nomlari va ularning imtihon fanlari. */
 const ALL_COURSES: Array<{ name: string; subjects: string[] }> = [
 	...COURSE_GROUPS.filter(group => group.id === 'english' || group.id === 'sat' || group.id === 'languages').flatMap(group => group.items),
-	...SCHOOL_SUBJECTS.flatMap(subject => SCHOOL_COURSE_TYPES.map(type => ({ name: schoolCourseName(subject.label, type.label), subjects: [subject.examSubject] }))),
+	...SCHOOL_SUBJECTS.map(subject => ({ name: subject.label, subjects: [subject.examSubject] })),
 	...COURSE_GROUPS.filter(group => group.id === 'kids' || group.id === 'president').flatMap(group => group.items),
 ]
 

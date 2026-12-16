@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { EMPTY_FORM, STUDENT_GRADE, type StudentForm } from "../qabul/student";
 import { LEVEL_LABEL, LEVEL_STYLE, formCompleteness, requiredMissing, type Completeness } from "../qabul/completeness";
-import { COURSE_GROUPS, SCHOOL_COURSE_TYPES, SCHOOL_SUBJECTS, schoolCourseName } from "../qabul/courses";
+import { COURSE_GROUPS, SCHOOL_SUBJECTS } from "../qabul/courses";
 import { FACULTIES, UNIVERSITIES } from "../qabul/universities";
 import { findIntakeDuplicates, getIntakeForm, submitStudentIntake, updateStudentIntake } from "../services/api";
 import { TIME_SLOTS } from "../qabul/flowTypes";
@@ -453,7 +453,7 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
   const [open, setOpen] = useState<string[]>([]);
   const group = (id: string) => COURSE_GROUPS.find(item => item.id === id)!;
   const president = group("president").items[0];
-  const school = SCHOOL_SUBJECTS.flatMap(subject => SCHOOL_COURSE_TYPES.map(type => schoolCourseName(subject.label, type.label)));
+  const school = SCHOOL_SUBJECTS.map(subject => subject.label);
   const directions: Array<{ id: string; label: string; names: string[] }> = [
     { id: "english", label: "Ingliz tili", names: group("english").items.map(item => item.name) },
     { id: "sat", label: "SAT", names: group("sat").items.map(item => item.name) },
@@ -498,16 +498,7 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
       {panel("english", <div className="flex flex-wrap gap-1.5">{items("english")}</div>)}
       {panel("sat", <div className="flex flex-wrap gap-1.5">{items("sat")}</div>)}
       {panel("languages", <div className="flex flex-wrap gap-1.5">{items("languages")}</div>)}
-      {panel("school", (
-        <div className="space-y-1.5">
-          {SCHOOL_COURSE_TYPES.map(type => (
-            <div key={type.label} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-44 shrink-0 text-[13px] font-semibold text-gray-800">{type.label} <span className="font-medium text-gray-500">· {type.duration}</span></span>
-              {SCHOOL_SUBJECTS.map(subject => courseChip(schoolCourseName(subject.label, type.label), subject.label, ""))}
-            </div>
-          ))}
-        </div>
-      ))}
+      {panel("school", <div className="flex flex-wrap gap-1.5">{SCHOOL_SUBJECTS.map(subject => courseChip(subject.label, subject.label, ""))}</div>)}
       {panel("kids", <div className="flex flex-wrap gap-1.5">{items("kids", /^Kids: /)}</div>)}
 
       {hidden.length > 0 && (
