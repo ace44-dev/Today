@@ -44,7 +44,8 @@ const SELECT = `
          device_id AS "deviceId",
          CASE WHEN student_id IS NULL THEN NULL ELSE json_build_object(
            'studentId', student_id, 'studentName', student_name, 'subject', subject,
-           'mode', mode, 'cefr', cefr, 'phase', phase, 'startedAt', started_at, 'sittingId', sitting_id) END AS assignment
+           'mode', mode, 'cefr', cefr, 'phase', phase, 'startedAt', started_at, 'sittingId', sitting_id,
+           'sittingStatus', (SELECT s.status FROM exam_sittings s WHERE s.id = exam_tablets.sitting_id)) END AS assignment
   FROM exam_tablets`;
 
 @Injectable()
@@ -135,6 +136,12 @@ export class ExamTabletsService {
 
   /** Biriktirilgan testni olib tashlaydi (planshet bo'shaydi). */
   async release(id: number) {
+    // O'quvchi kirgan-u hali boshlamagan bo'lsa, u imtihon navbatiga qaytadi (planshetga bog'liqligi olib tashlanadi).
+    await this.dataSource.query(
+      `UPDATE exam_sittings SET tablet_id = NULL
+       WHERE status = 'waiting' AND id = (SELECT sitting_id FROM exam_tablets WHERE id = $1)`,
+      [id],
+    );
     const rows = returnedRows(await this.dataSource.query(
       `UPDATE exam_tablets
        SET student_id = NULL, student_name = NULL, subject = NULL, mode = NULL, cefr = NULL, phase = NULL, started_at = NULL, sitting_id = NULL

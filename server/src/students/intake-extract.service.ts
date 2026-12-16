@@ -2,8 +2,8 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 
 export const INTAKE_SUBJECTS = [
-  'Ona tili va adabiyoti', 'Fizika', 'Rus tili va adabiyoti', 'IELTS', 'Tarix', 'Biologiya',
-  'Huquq', 'Geografiya', 'Matematika', 'Kimyo', 'Ingliz tili', 'Turk tili',
+  'Ona tili va adabiyoti', 'Rus tili va adabiyoti', 'IELTS', 'Tarix', 'Biologiya',
+  'Huquq', 'Matematika', 'Kimyo', 'Ingliz tili', 'Turk tili',
 ];
 const GRADES = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),

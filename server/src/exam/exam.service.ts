@@ -6,7 +6,9 @@ import {
 import { DataSource } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { EXAM_SUBJECTS, canonicalSubject } from '../exam-papers/exam-subjects.js';
 import type { ExamQuestion } from './exam-scoring.js';
+import { looksLikeQuestionText, parseQuestionText } from './question-text-import.js';
 import { EXAM_LEVEL_COUNT, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
 import type {
   CreateExamQuestionDto,
@@ -44,7 +46,10 @@ export class ExamService {
          GROUP BY subject, level`,
       );
 
-    const bySubject = new Map<string, number[]>();
+    // Qabulda bor har bir fan savol bo'lmasa ham ro'yxatda turadi (muallif unga savol yuklaydi).
+    const bySubject = new Map<string, number[]>(
+      EXAM_SUBJECTS.map((name) => [name as string, Array.from({ length: EXAM_LEVEL_COUNT }, () => 0)]),
+    );
     for (const row of rows) {
       const counts = bySubject.get(row.subject) ?? Array.from({ length: EXAM_LEVEL_COUNT }, () => 0);
       if (row.level >= 1 && row.level <= EXAM_LEVEL_COUNT) counts[row.level - 1] = row.count;
@@ -58,6 +63,15 @@ export class ExamService {
         ready: levels.every((count) => count >= QUESTIONS_PER_LEVEL),
       }))
       .sort((a, b) => a.subject.localeCompare(b.subject, 'uz'));
+  }
+
+  /** Savol faqat kurslar katalogidagi (qabulda bor) fanga qo'shiladi; nom registrdan qat'i nazar to'g'rilanadi. */
+  private catalogSubject(value: string): string {
+    const subject = canonicalSubject(value);
+    if (!(EXAM_SUBJECTS as readonly string[]).includes(subject)) {
+      throw new BadRequestException(`“${subject}” fani qabulda yöq. Faqat kurslardagi fanlarga savol qöşiladi.`);
+    }
+    return subject;
   }
 
   listQuestions(
@@ -104,17 +118,18 @@ export class ExamService {
   }
 
   async createQuestion(dto: CreateExamQuestionDto) {
+    const subject = this.catalogSubject(dto.subject);
     const { options, correctIndex, answer } = this.resolveAnswer(dto);
     const [{ position }] = await this.dataSource.query(
       `SELECT COALESCE(MAX(position), -1) + 1 AS position
        FROM exam_questions WHERE subject = $1 AND level = $2`,
-      [dto.subject.trim(), dto.level],
+      [subject, dto.level],
     );
     const rows = await this.dataSource.query(
       `INSERT INTO exam_questions (subject, level, position, prompt, answer, options, correct_index, topic)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [
-        dto.subject.trim(),
+        subject,
         dto.level,
         position,
         dto.prompt.trim(),
@@ -142,7 +157,7 @@ export class ExamService {
          WHERE id = $1 RETURNING id`,
         [
           id,
-          dto.subject?.trim() ?? current.subject,
+          dto.subject === undefined ? current.subject : this.catalogSubject(dto.subject),
           dto.level ?? current.level,
           dto.prompt?.trim() ?? current.prompt,
           resolved.answer,
@@ -261,26 +276,41 @@ export class ExamService {
    * `.csv`/`.txt` — sarlavhali: subject;level;savol;v1;v2;v3;v4;to'gri(1-4)
    * vergul yoki nuqta-vergul ajratuvchi. Qator xatolari butun importni to'xtatmaydi.
    */
-  async importQuestions(filename: string, buffer: Buffer) {
+  async importQuestions(filename: string, buffer: Buffer, defaults: { subject?: string; level?: number } = {}) {
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
-    const rows = ext === 'json' ? this.parseJsonImport(text) : this.parseCsvImport(text);
-    if (!rows.length) {
-      throw new BadRequestException('Fayldan savol topilmadi. Format: JSON yoki CSV (subject;daraja;savol;v1;v2;v3;v4;töğri).');
+    const errors: string[] = [];
+    let rows: CreateExamQuestionDto[];
+    if (ext !== 'json' && looksLikeQuestionText(text)) {
+      if (!defaults.subject) throw new BadRequestException('Matn formatida fan tanlangan bölişi kerak.');
+      const parsed = parseQuestionText(text);
+      errors.push(...parsed.errors);
+      rows = parsed.questions.map((question) => ({
+        subject: defaults.subject!,
+        level: question.level ?? defaults.level ?? 1,
+        prompt: question.prompt,
+        options: question.options,
+        correctIndex: question.correctIndex,
+      }));
+    } else {
+      rows = ext === 'json' ? this.parseJsonImport(text) : this.parseCsvImport(text, defaults);
+      rows = rows.map((row) => ({ ...row, subject: row.subject || defaults.subject || '', level: row.level || defaults.level || 0 }));
+    }
+    if (!rows.length && !errors.length) {
+      throw new BadRequestException('Fayldan savol topilmadi. Matn (1. savol, A) B) C) D), * töğri variant), JSON yoki CSV (subject;daraja;savol;v1;v2;v3;v4;töğri) qöllab-quvvatlanadi.');
     }
 
-    const created: number[] = [];
-    const errors: string[] = [];
+    let created = 0;
     for (const row of rows) {
       try {
-        const saved = await this.createQuestion(row);
-        created.push(saved.id);
+        await this.createQuestion(row);
+        created += 1;
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : 'xato';
         errors.push(`${(row.prompt ?? '?').slice(0, 60)} — ${message}`);
       }
     }
-    return { created: created.length, failed: errors.length, errors: errors.slice(0, 30) };
+    return { created, failed: errors.length, errors: errors.slice(0, 30) };
   }
 
   private parseJsonImport(text: string): CreateExamQuestionDto[] {
@@ -295,7 +325,7 @@ export class ExamService {
     return list as CreateExamQuestionDto[];
   }
 
-  private parseCsvImport(text: string): CreateExamQuestionDto[] {
+  private parseCsvImport(text: string, defaults: { subject?: string; level?: number } = {}): CreateExamQuestionDto[] {
     const lines = text.split(/\r?\n/).filter((line) => line.trim());
     if (!lines.length) return [];
 
@@ -312,17 +342,17 @@ export class ExamService {
     const iCorrect = col(['correct', 'togr', 'togri', "tögri", 'answer_index']);
     const iAnswer = col(['answer', 'javob']);
 
-    if (iSubject < 0 || iLevel < 0 || iPrompt < 0) {
-      throw new BadRequestException('CSV sarlavhda subject, level va savol ustunlari bölişi kerak.');
+    if ((iSubject < 0 && !defaults.subject) || (iLevel < 0 && !defaults.level) || iPrompt < 0) {
+      throw new BadRequestException('CSV sarlavhada savol ustuni kerak; fan va daraja ustunlari bölmasa, sahifada fan va bosqich tanlangan bölişi kerak.');
     }
 
     return lines.slice(1).map((line) => {
       const cells = this.splitCsvLine(line, delimiter).map((cell) => cell.trim());
-      const level = Number(cells[iLevel]);
+      const level = iLevel >= 0 ? Number(cells[iLevel]) : (defaults.level ?? 0);
       const prompt = cells[iPrompt] ?? '';
       const hasOptions = iOptions.every((i) => i >= 0 && cells[i]);
       const dto: CreateExamQuestionDto = {
-        subject: cells[iSubject] ?? '',
+        subject: (iSubject >= 0 ? cells[iSubject] : '') || defaults.subject || '',
         level,
         prompt,
       };

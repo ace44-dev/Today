@@ -8,6 +8,12 @@ describe('exam subjects', () => {
     expect(missing).toEqual([]);
   });
 
+  it('has no subject without a course (qabulda yo\'q fan imtihonda ham bo\'lmaydi)', () => {
+    const fromCourses = new Set(COURSES.flatMap((course) => course.subjects));
+    const extra = (EXAM_SUBJECTS as readonly string[]).filter((subject) => !fromCourses.has(subject));
+    expect(extra).toEqual([]);
+  });
+
   it('normalizes case and spacing to the listed name', () => {
     expect(canonicalSubject('  matematika ')).toBe('Matematika');
     expect(canonicalSubject('INGLIZ   TILI')).toBe('Ingliz tili');

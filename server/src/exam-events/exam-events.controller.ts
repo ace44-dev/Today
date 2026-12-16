@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { CreateExamEventDto, ExamEventsService, GradeSittingDto, SubmitSittingDto } from './exam-events.service.js';
+import { CreateExamEventDto, ExamEventsService, GradeSittingDto, StartEntranceDto, SubmitSittingDto, TabletStudentLoginDto, ViolationDto } from './exam-events.service.js';
 
 /** Guruh imtihonlari: muallif varag'ini guruhga tayinlash va planshetlarda o'tkazish. */
 @ApiTags('Exam events')
@@ -16,6 +16,13 @@ export class ExamEventsController {
   @Roles('superadmin', 'examiner')
   create(@Body() dto: CreateExamEventDto, @Req() request: AuthenticatedRequest) {
     return this.service.createEvent(dto, request.user!.sub);
+  }
+
+  /** Abituriyentni IELTS/CEFR qabul imtihoniga (skill varağı) qöyadi va planşetga jönatadi. */
+  @Post('exam-events/entrance')
+  @Roles('superadmin', 'examiner')
+  startEntrance(@Body() dto: StartEntranceDto, @Req() request: AuthenticatedRequest) {
+    return this.service.startEntrance(dto, request.user!.sub);
   }
 
   @Get('exam-events/papers')
@@ -88,5 +95,29 @@ export class ExamEventsController {
   @Roles('superadmin', 'examiner', 'tablet')
   submit(@Param('id', ParseIntPipe) id: number, @Body() dto: SubmitSittingDto) {
     return this.service.submit(id, dto);
+  }
+
+  @Post('exam-tablets/:id/student-login')
+  @Roles('superadmin', 'tablet')
+  studentLogin(@Param('id', ParseIntPipe) id: number, @Body() dto: TabletStudentLoginDto) {
+    return this.service.studentLogin(id, dto);
+  }
+
+  @Post('exam-sittings/:id/begin')
+  @Roles('superadmin', 'tablet')
+  begin(@Param('id', ParseIntPipe) id: number) {
+    return this.service.beginSitting(id);
+  }
+
+  @Post('exam-sittings/:id/violation')
+  @Roles('superadmin', 'tablet')
+  violation(@Param('id', ParseIntPipe) id: number, @Body() dto: ViolationDto) {
+    return this.service.recordViolation(id, dto);
+  }
+
+  @Get('exam-students/:studentId/results')
+  @Roles('superadmin', 'manager', 'examiner')
+  studentResults(@Param('studentId', ParseUUIDPipe) studentId: string) {
+    return this.service.studentResults(studentId);
   }
 }

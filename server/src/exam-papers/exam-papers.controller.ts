@@ -1,5 +1,5 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query, Req, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
@@ -54,6 +54,21 @@ export class ExamPapersController {
   ) {
     if (!file?.buffer?.length) throw new BadRequestException('PDF fayl yuborilmadi.');
     return this.pdfImport.start(file.buffer, file.originalname || 'varaq.pdf', body ?? {}, request.user!.sub);
+  }
+
+  /** Bir nechta PDF (papka) bitta varaqqa: har fayl o'z bo'limiga (`skills` — fayllar tartibida). */
+  @Post('import-pdfs')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(6, 600)
+  @UseInterceptors(FilesInterceptor('files', 8, { limits: { fileSize: PDF_MAX_BYTES, files: 8 } }))
+  importPdfs(
+    @UploadedFiles() files: Array<{ buffer: Buffer; originalname: string }> | undefined,
+    @Body() body: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: string; skills?: string },
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const list = (files ?? []).filter((file) => file?.buffer?.length);
+    if (!list.length) throw new BadRequestException('PDF fayl yuborilmadi.');
+    return this.pdfImport.startMany(list, body ?? {}, request.user!.sub);
   }
 
   @Put(':id')

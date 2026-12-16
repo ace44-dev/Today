@@ -7,7 +7,6 @@ export const EXAM_SUBJECTS = [
   'Ingliz tili',
   'IELTS',
   'Matematika',
-  'Fizika',
   'Kimyo',
   'Biologiya',
   'Tarix',

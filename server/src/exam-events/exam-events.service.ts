@@ -1,11 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsObject, IsOptional, Matches, Max, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { DataSource, type EntityManager } from 'typeorm';
 import { returnedRows } from '../common/returned-rows.js';
 import { ExamPapersService } from '../exam-papers/exam-papers.service.js';
 import { TABLET_ONLINE_SECONDS } from '../exam-tablets/exam-tablets.service.js';
-import { MAX_OPEN_ANSWER, buildSnapshot, countWords, openQuestions, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
+import { recordEntranceResult } from '../students/entrance-result.js';
+import { MAX_OPEN_ANSWER, buildSnapshot, countWords, entranceBreakdown, entranceLevel, openQuestions, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
 
 export class CreateExamEventDto {
   @Type(() => Number) @IsInt() @Min(1)
@@ -25,6 +27,14 @@ export class CreateExamEventDto {
   force?: boolean;
 }
 
+export class StartEntranceDto {
+  @Type(() => Number) @IsInt() @Min(1)
+  paperId: number;
+
+  @IsUUID()
+  studentId: string;
+}
+
 export class GradeSittingDto {
   @IsObject()
   scores: Record<string, unknown>;
@@ -35,12 +45,35 @@ export class SubmitSittingDto {
   answers: Record<string, unknown>;
 }
 
+/** O'quvchi planshetda o'z kodi va paroli bilan kiradi (o'quvchi ilovasidagi bilan bir xil). */
+export class TabletStudentLoginDto {
+  @IsString() @MinLength(3) @MaxLength(20)
+  accessCode: string;
+
+  @IsString() @MinLength(1) @MaxLength(100)
+  password: string;
+}
+
+/** To'liq ekrandan chiqish: shu paytgacha yozilgan javoblar ham yuboriladi (chiqarilsa, shular topshiriladi). */
+export class ViolationDto {
+  @IsOptional() @IsObject()
+  answers?: Record<string, unknown>;
+}
+
+/** Shuncha ogohlantirishdan keyin o'quvchi imtihondan chiqariladi. */
+export const MAX_VIOLATIONS = 3;
+const LOGIN_MAX_FAILURES = 6;
+const LOGIN_LOCK_MS = 5 * 60 * 1000;
+
 const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const SITTING_COLUMNS = `s.id, s.student_id AS "studentId", i.full_name AS "fullName", i.phone1 AS phone, s.status, s.score, s.max_score AS "maxScore",
-  s.ended, s.tablet_id AS "tabletId", s.started_at AS "startedAt", s.deadline_at AS "deadlineAt", s.submitted_at AS "submittedAt", s.needs_grading AS "needsGrading"`;
+  s.ended, s.violations, s.tablet_id AS "tabletId", s.started_at AS "startedAt", s.deadline_at AS "deadlineAt", s.submitted_at AS "submittedAt", s.needs_grading AS "needsGrading"`;
 
 @Injectable()
 export class ExamEventsService {
+  /** Noto'g'ri kod/parol urinishlari (xotirada): ketma-ket ko'p xatoda kod vaqtincha qulflanadi. */
+  private readonly loginFailures = new Map<string, { count: number; until: number }>();
+
   constructor(private readonly dataSource: DataSource, private readonly papers: ExamPapersService) {}
 
   async createEvent(dto: CreateExamEventDto, userId: number) {
@@ -49,6 +82,7 @@ export class ExamEventsService {
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan. Avval muallif uni naşr qilsin.');
     const reason = unsupportedReason(paper);
     if (reason) throw new BadRequestException(reason);
+    if ((paper as { format?: string | null }).format === 'entrance') throw new BadRequestException('Bu qabul varağı: u guruhga emas, abituriyentga imtihonçi panelidan beriladi.');
     const [group] = await this.dataSource.query(`SELECT id, name, subject FROM groups WHERE id = $1`, [dto.groupId]);
     if (!group) throw new NotFoundException('Guruh topilmadi.');
     if (!dto.force && !sameSubject(paper.subject, group.subject)) {
@@ -80,6 +114,7 @@ export class ExamEventsService {
     const papers = await Promise.all(rows.map((row: { id: number }) => this.papers.get(row.id) as Promise<SourcePaper>));
     return papers.map((paper) => ({
       id: paper.id, title: paper.title, kind: paper.kind, subject: paper.subject, durationMin: paper.durationMin,
+      format: (paper as { format?: string | null }).format ?? null,
       unsupported: unsupportedReason(paper),
     }));
   }
@@ -101,7 +136,7 @@ export class ExamEventsService {
     }
     return this.dataSource.query(
       `SELECT e.id, e.title, e.kind, e.subject, e.exam_date::text AS "examDate", e.time_limit_min AS "timeLimitMin", e.status,
-              g.id AS "groupId", g.name AS "groupName",
+              g.id AS "groupId", COALESCE(g.name, 'Qabul imtihoni') AS "groupName", e.entrance,
               count(s.id)::int AS total,
               count(*) FILTER (WHERE s.status = 'waiting')::int AS waiting,
               count(*) FILTER (WHERE s.status = 'in_progress')::int AS "inProgress",
@@ -109,19 +144,19 @@ export class ExamEventsService {
               count(*) FILTER (WHERE s.status = 'absent')::int AS absent,
               count(*) FILTER (WHERE s.needs_grading)::int AS ungraded,
               round(avg(s.score * 100.0 / NULLIF(s.max_score, 0)) FILTER (WHERE s.status = 'submitted'))::int AS "avgPercent"
-       FROM exam_events e JOIN groups g ON g.id = e.group_id LEFT JOIN exam_sittings s ON s.event_id = e.id
+       FROM exam_events e LEFT JOIN groups g ON g.id = e.group_id LEFT JOIN exam_sittings s ON s.event_id = e.id
        ${where} GROUP BY e.id, g.id ORDER BY e.exam_date DESC, e.id DESC LIMIT 100`, params);
   }
 
   async getEvent(id: number) {
     const [event] = await this.dataSource.query(
       `SELECT e.id, e.title, e.kind, e.subject, e.exam_date::text AS "examDate", e.time_limit_min AS "timeLimitMin", e.status,
-              g.id AS "groupId", g.name AS "groupName",
+              g.id AS "groupId", COALESCE(g.name, 'Qabul imtihoni') AS "groupName", e.entrance,
               (SELECT COALESCE(sum((q->>'points')::int), 0)::int FROM jsonb_array_elements(e.paper_snapshot->'sections') sec,
                       jsonb_array_elements(sec->'questions') q) AS "maxScore",
               EXISTS (SELECT 1 FROM jsonb_array_elements(e.paper_snapshot->'sections') sec, jsonb_array_elements(sec->'questions') q
                       WHERE q->>'kind' = 'open') AS "hasOpen"
-       FROM exam_events e JOIN groups g ON g.id = e.group_id WHERE e.id = $1`, [id]);
+       FROM exam_events e LEFT JOIN groups g ON g.id = e.group_id WHERE e.id = $1`, [id]);
     if (!event) throw new NotFoundException('Imtihon topilmadi.');
     const sittings = await this.dataSource.query(
       `SELECT ${SITTING_COLUMNS} FROM exam_sittings s JOIN student_intakes i ON i.id = s.student_id WHERE s.event_id = $1 ORDER BY i.full_name`, [id]);
@@ -135,7 +170,11 @@ export class ExamEventsService {
       if (!event) throw new NotFoundException('Imtihon topilmadi.');
       const [busy] = await manager.query(`SELECT 1 FROM exam_sittings WHERE event_id = $1 AND status = 'in_progress' LIMIT 1`, [id]);
       if (busy) throw new ConflictException('Testda ötirgan öquvçilar bor. Avval ular topşirsin yoki bekor qiling.');
-      await manager.query(`UPDATE exam_sittings SET status = 'absent' WHERE event_id = $1 AND status = 'waiting'`, [id]);
+      // Kirgan-u boshlamagan o'quvchining plansheti ham bo'shaydi.
+      await manager.query(
+        `UPDATE exam_tablets SET student_id = NULL, student_name = NULL, subject = NULL, mode = NULL, cefr = NULL, phase = NULL, started_at = NULL, sitting_id = NULL
+         WHERE sitting_id IN (SELECT id FROM exam_sittings WHERE event_id = $1 AND status = 'waiting')`, [id]);
+      await manager.query(`UPDATE exam_sittings SET status = 'absent', tablet_id = NULL WHERE event_id = $1 AND status = 'waiting'`, [id]);
       await manager.query(`UPDATE exam_events SET status = 'closed' WHERE id = $1`, [id]);
       return { ok: true };
     });
@@ -211,10 +250,10 @@ export class ExamEventsService {
   }
 
   /** Javoblarni qabul qiladi va hisoblaydi. Muddatdan keyin kelsa ham qabul qilinadi (`ended = time`). */
-  async submit(id: number, dto: SubmitSittingDto) {
+  async submit(id: number, dto: SubmitSittingDto, forcedEnd?: 'kicked') {
     return this.dataSource.transaction(async (manager) => {
       const [sitting] = await manager.query(
-        `SELECT s.status, (s.deadline_at IS NOT NULL AND now() > s.deadline_at) AS late, e.paper_snapshot AS snapshot
+        `SELECT s.status, s.student_id AS "studentId", (s.deadline_at IS NOT NULL AND now() > s.deadline_at) AS late, e.paper_snapshot AS snapshot, e.entrance, e.subject
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1 FOR UPDATE OF s`, [id]);
       if (!sitting) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
       if (sitting.status === 'submitted') throw new ConflictException('Bu imtihon allaqaçon topşirilgan.');
@@ -229,12 +268,14 @@ export class ExamEventsService {
         else if (typeof value === 'string') answers[key] = value.slice(0, kind === 'open' ? MAX_OPEN_ANSWER : 400);
       }
       const result = scoreSitting(snapshot, answers);
+      const ended = forcedEnd ?? (sitting.late ? 'time' : 'completed');
       await manager.query(
         `UPDATE exam_sittings SET status = 'submitted', answers = $2, score = $3, max_score = $4, section_scores = $5,
                 ended = $6, submitted_at = now(), needs_grading = $7 WHERE id = $1`,
-        [id, JSON.stringify(answers), result.score, result.maxScore, JSON.stringify(result.sections), sitting.late ? 'time' : 'completed', result.pending > 0]);
+        [id, JSON.stringify(answers), result.score, result.maxScore, JSON.stringify(result.sections), ended, result.pending > 0]);
       await manager.query(`UPDATE exam_tablets SET phase = 'done' WHERE sitting_id = $1`, [id]);
-      return { saved: true, score: result.score, maxScore: result.maxScore, ended: sitting.late ? 'time' : 'completed' };
+      if (sitting.entrance) await this.finishEntrance(manager, sitting.studentId, sitting.subject, snapshot, answers, {});
+      return { saved: true, score: result.score, maxScore: result.maxScore, ended };
     });
   }
 
@@ -260,7 +301,7 @@ export class ExamEventsService {
   async gradeSitting(id: number, dto: GradeSittingDto) {
     return this.dataSource.transaction(async (manager) => {
       const [row] = await manager.query(
-        `SELECT s.status, s.answers, s.manual_scores AS "manualScores", e.paper_snapshot AS snapshot
+        `SELECT s.status, s.student_id AS "studentId", s.answers, s.manual_scores AS "manualScores", e.paper_snapshot AS snapshot, e.entrance, e.subject
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1 FOR UPDATE OF s`, [id]);
       if (!row) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
       if (row.status !== 'submitted') throw new ConflictException('Faqat topşirilgan imtihonni baholaş mumkin.');
@@ -272,8 +313,143 @@ export class ExamEventsService {
       await manager.query(
         `UPDATE exam_sittings SET manual_scores = $2, score = $3, section_scores = $4, needs_grading = $5 WHERE id = $1`,
         [id, JSON.stringify(merged), result.score, JSON.stringify(result.sections), result.pending > 0]);
+      if (row.entrance) await this.finishEntrance(manager, row.studentId, row.subject, snapshot, (row.answers ?? {}) as SittingAnswers, merged);
       return { score: result.score, maxScore: result.maxScore, needsGrading: result.pending > 0 };
     });
+  }
+
+  /**
+   * IELTS/CEFR qabul imtihoni: abituriyent guruhsiz, shu kunning shu varaq uchun umumiy "qabul imtihoni"ga qo'shiladi
+   * va darrov bo'sh planshetga qo'yiladi. Natija `student_intakes.test_results` ga yoziladi (yozma qism baholangach).
+   */
+  async startEntrance(dto: StartEntranceDto, userId: number) {
+    const paper = (await this.papers.get(dto.paperId)) as SourcePaper & { status: string; format?: string | null };
+    if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan.');
+    if (paper.format !== 'entrance') throw new BadRequestException('Bu varaq qabul varağı emas.');
+    const reason = unsupportedReason(paper);
+    if (reason) throw new BadRequestException(reason);
+    const [intake] = await this.dataSource.query(`SELECT id, subjects FROM student_intakes WHERE id = $1`, [dto.studentId]);
+    if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
+    if (!(intake.subjects as string[]).includes(paper.subject)) {
+      throw new BadRequestException(`Öquvçi ${paper.subject} fanidan qabulga yozilmagan.`);
+    }
+    const snapshot = buildSnapshot(paper);
+    const sittingId = await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `INSERT INTO exam_events (paper_id, group_id, entrance, title, kind, subject, exam_date, time_limit_min, paper_snapshot, created_by)
+         VALUES ($1, NULL, true, $2, $3, $4, CURRENT_DATE, $5, $6, $7)
+         ON CONFLICT (paper_id, exam_date) WHERE entrance AND paper_id IS NOT NULL DO NOTHING`,
+        [paper.id, paper.title, paper.kind, paper.subject, paper.durationMin, JSON.stringify(snapshot), userId]);
+      const [event] = await manager.query(
+        `SELECT id, status FROM exam_events WHERE entrance AND paper_id = $1 AND exam_date = CURRENT_DATE`, [paper.id]);
+      if (event.status !== 'open') throw new ConflictException('Bugungi qabul imtihoni yopilgan.');
+      await manager.query(`INSERT INTO exam_sittings (event_id, student_id) VALUES ($1, $2) ON CONFLICT (event_id, student_id) DO NOTHING`, [event.id, dto.studentId]);
+      const [sitting] = await manager.query(`SELECT id, status FROM exam_sittings WHERE event_id = $1 AND student_id = $2`, [event.id, dto.studentId]);
+      if (sitting.status === 'submitted') throw new ConflictException('Bu öquvçi bugun bu imtihonni allaqaçon topşirgan.');
+      return sitting.id as number;
+    });
+    return { sittingId, ...(await this.startSitting(sittingId)) };
+  }
+
+  /** Qabul imtihoni tugagach (yozma qism baholanib bo'lsa) natijani abituriyent yozuviga yozadi. */
+  private async finishEntrance(manager: EntityManager, studentId: string, subject: string, snapshot: PaperSnapshot, answers: SittingAnswers, manual: ManualScores) {
+    const result = entranceBreakdown(snapshot, answers, manual);
+    if (result.pending > 0) return;
+    await recordEntranceResult(manager, studentId, {
+      subject, score: result.score, total: result.max, reached_level: entranceLevel(result.percent),
+      completed_at: new Date().toISOString(), kind: 'skills', percent: result.percent, skills: result.skills,
+    });
+  }
+
+  /**
+   * O'quvchi planshetda o'z kodi va paroli bilan kiradi: bugungi ochiq imtihoni shu planshetga biriktiriladi,
+   * lekin o'quvchi "Boshlash" bosmaguncha vaqt ketmaydi.
+   */
+  async studentLogin(tabletId: number, dto: TabletStudentLoginDto) {
+    const code = dto.accessCode.trim().toUpperCase();
+    const lock = this.loginFailures.get(code);
+    if (lock && lock.until > Date.now() && lock.count >= LOGIN_MAX_FAILURES) {
+      throw new HttpException('Ko\'p marta xato kiritildi. Bir neçta daqiqadan keyin urinib köring.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const [student] = await this.dataSource.query(
+      `SELECT id, intake_id AS "intakeId", password_hash AS "passwordHash" FROM school_students WHERE upper(access_code) = $1 AND is_active`, [code]);
+    const ok = Boolean(student?.passwordHash) && (await bcrypt.compare(dto.password, student.passwordHash));
+    if (!ok) {
+      const previous = this.loginFailures.get(code);
+      const count = (previous && previous.until > Date.now() ? previous.count : 0) + 1;
+      this.loginFailures.set(code, { count, until: Date.now() + LOGIN_LOCK_MS });
+      throw new BadRequestException('Kod yoki parol notöğri.');
+    }
+    this.loginFailures.delete(code);
+    if (!student.intakeId) throw new NotFoundException('Bugun sizga imtihon tayinlanmagan.');
+
+    return this.dataSource.transaction(async (manager) => {
+      const [tablet] = await manager.query(`SELECT id, student_id AS "studentId", sitting_id AS "sittingId" FROM exam_tablets WHERE id = $1 FOR UPDATE`, [tabletId]);
+      if (!tablet) throw new NotFoundException('Planşet topilmadi.');
+      const [sitting] = await manager.query(
+        `SELECT s.id, s.status, s.tablet_id AS "tabletId", e.title, i.full_name AS "fullName"
+         FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id
+         WHERE s.student_id = $1 AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress')
+         ORDER BY e.id DESC LIMIT 1 FOR UPDATE OF s`, [student.intakeId]);
+      if (!sitting) throw new NotFoundException('Bugun sizga imtihon tayinlanmagan yoki imtihon yopilgan.');
+      if (tablet.studentId && tablet.sittingId !== sitting.id) throw new ConflictException('Bu planşet band. Boşqa planşetga öting.');
+      if (sitting.tabletId && sitting.tabletId !== tabletId && sitting.status === 'in_progress') {
+        throw new ConflictException(`Siz ${sitting.tabletId}-planşetda testdasiz.`);
+      }
+      const [elsewhere] = await manager.query(`SELECT id FROM exam_tablets WHERE student_id = $1 AND id <> $2`, [student.intakeId, tabletId]);
+      if (elsewhere) throw new ConflictException(`Siz ${elsewhere.id}-planşetda testdasiz.`);
+      await manager.query(
+        `UPDATE exam_tablets SET student_id = $2, student_name = $3, subject = $4, mode = 'paper', cefr = NULL, phase = 'test',
+                started_at = now(), sitting_id = $5 WHERE id = $1`,
+        [tabletId, student.intakeId, sitting.fullName, String(sitting.title).slice(0, 100), sitting.id]);
+      await manager.query(`UPDATE exam_sittings SET tablet_id = $2 WHERE id = $1`, [sitting.id, tabletId]);
+      return { sittingId: sitting.id as number, studentName: sitting.fullName as string };
+    });
+  }
+
+  /** O'quvchi "Boshlash" bosadi: savol tartibi tuziladi va vaqt hisoblanishi boshlanadi. */
+  async beginSitting(id: number) {
+    return this.dataSource.transaction(async (manager) => {
+      const [sitting] = await manager.query(
+        `SELECT s.status, s.tablet_id AS "tabletId", e.status AS "eventStatus", e.time_limit_min AS "timeLimitMin", e.paper_snapshot AS snapshot
+         FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1 FOR UPDATE OF s`, [id]);
+      if (!sitting) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
+      if (sitting.eventStatus !== 'open') throw new ConflictException('Imtihon yopilgan.');
+      if (sitting.status === 'in_progress') return { ok: true };
+      if (sitting.status !== 'waiting' || !sitting.tabletId) throw new ConflictException('Avval planşetda kod va parol bilan kiriş kerak.');
+      const snapshot = sitting.snapshot as PaperSnapshot;
+      const order = snapshot.sections.flatMap((section) => shuffleOrder(section.questions.map((q) => q.id), id * 7919 + section.id));
+      await manager.query(
+        `UPDATE exam_sittings SET status = 'in_progress', question_order = $2, started_at = now(),
+                deadline_at = CASE WHEN $3::int IS NULL THEN NULL ELSE now() + make_interval(mins => $3::int) END WHERE id = $1`,
+        [id, JSON.stringify(order), sitting.timeLimitMin]);
+      return { ok: true };
+    });
+  }
+
+  /**
+   * To'liq ekrandan chiqish qayd etiladi. Uchinchisida o'quvchi imtihondan chiqariladi:
+   * shu paytgacha yozgan javoblari topshiriladi (`ended = 'kicked'`).
+   */
+  async recordViolation(id: number, dto: ViolationDto) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE exam_sittings SET violations = LEAST(violations + 1, ${MAX_VIOLATIONS}) WHERE id = $1 AND status = 'in_progress' RETURNING violations`, [id]));
+    if (!rows[0]) throw new ConflictException('Imtihon boşlanmagan yoki tugagan.');
+    const violations = Number(rows[0].violations);
+    if (violations >= MAX_VIOLATIONS) {
+      await this.submit(id, { answers: dto.answers ?? {} }, 'kicked');
+      return { violations, kicked: true, remaining: 0 };
+    }
+    return { violations, kicked: false, remaining: MAX_VIOLATIONS - violations };
+  }
+
+  /** O'quvchi kartasi uchun: topshirilgan imtihonlar va natijalar. */
+  async studentResults(studentId: string) {
+    return this.dataSource.query(
+      `SELECT s.id, e.title, e.subject, e.kind, e.exam_date::text AS "examDate", s.status, s.score, s.max_score AS "maxScore",
+              s.ended, s.violations, s.needs_grading AS "needsGrading", s.section_scores AS "sectionScores"
+       FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id
+       WHERE s.student_id = $1 AND s.status IN ('submitted', 'absent') ORDER BY e.exam_date DESC, s.id DESC LIMIT 100`, [studentId]);
   }
 
   private async releaseTablet(manager: EntityManager, sittingId: number) {

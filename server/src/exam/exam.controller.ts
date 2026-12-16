@@ -82,12 +82,20 @@ export class ExamController {
     return this.examService.deleteQuestion(id);
   }
 
-  /** Fayldan savol import: .json yoki .csv/.txt (2 MB gacha). */
+  /** Fayldan savol import: matn (.txt), .json yoki .csv (2 MB gacha). `subject` va `level` — fayl o'zida bermagan qiymatlar uchun. */
   @Post('questions/import')
   @Roles(...QUESTION_MANAGERS)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }))
-  importQuestions(@UploadedFile() file?: { originalname: string; buffer: Buffer }) {
+  importQuestions(
+    @UploadedFile() file?: { originalname: string; buffer: Buffer },
+    @Query('subject') subject?: string,
+    @Query('level') level?: string,
+  ) {
     if (!file?.buffer?.length) throw new BadRequestException('Fayl yuborilmadi.');
-    return this.examService.importQuestions(file.originalname, file.buffer);
+    const levelNumber = level ? Number(level) : undefined;
+    if (levelNumber !== undefined && !(Number.isInteger(levelNumber) && levelNumber >= 1 && levelNumber <= 3)) {
+      throw new BadRequestException('Bosqich 1–3 bölişi kerak.');
+    }
+    return this.examService.importQuestions(file.originalname, file.buffer, { subject: subject?.trim() || undefined, level: levelNumber });
   }
 }

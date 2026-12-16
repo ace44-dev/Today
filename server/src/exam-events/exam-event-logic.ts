@@ -139,3 +139,47 @@ export function scoreSitting(snapshot: PaperSnapshot, answers: SittingAnswers, m
   });
   return { score: sections.reduce((sum, s) => sum + s.score, 0), maxScore: sections.reduce((sum, s) => sum + s.max, 0), sections, pending };
 }
+
+export type EntranceBreakdown = {
+  score: number;
+  /** Hisobga olingan ball chegarasi: imtihonchi hali baholamagan yozma savollar kirmaydi. */
+  max: number;
+  percent: number;
+  /** Baholanmagan yozma savollar soni (0 bo'lsa natija to'liq). */
+  pending: number;
+  skills: { skill: string; score: number; max: number; pending: number }[];
+};
+
+/**
+ * IELTS/CEFR qabul imtihoni natijasi: har bo'lim (skill) bo'yicha va umumiy foiz.
+ * Yozma topshiriq baholanmaguncha foiz faqat qolgan bo'limlar bo'yicha hisoblanadi.
+ */
+export function entranceBreakdown(snapshot: PaperSnapshot, answers: SittingAnswers, manual: ManualScores = {}): EntranceBreakdown {
+  const bySkill = new Map<string, { score: number; max: number; pending: number }>();
+  for (const section of snapshot.sections) {
+    const entry = bySkill.get(section.skill) ?? { score: 0, max: 0, pending: 0 };
+    for (const q of section.questions) {
+      if (q.kind === 'open') {
+        const given = manual[String(q.id)];
+        if (typeof given === 'number') { entry.max += q.points; entry.score += Math.min(q.points, Math.max(0, given)); }
+        else entry.pending += 1;
+        continue;
+      }
+      entry.max += q.points;
+      if (isCorrect(q, answers[String(q.id)])) entry.score += q.points;
+    }
+    bySkill.set(section.skill, entry);
+  }
+  const skills = [...bySkill.entries()].map(([skill, value]) => ({ skill, ...value }));
+  const score = skills.reduce((sum, item) => sum + item.score, 0);
+  const max = skills.reduce((sum, item) => sum + item.max, 0);
+  return { score, max, percent: max > 0 ? Math.round((score / max) * 100) : 0, pending: skills.reduce((sum, item) => sum + item.pending, 0), skills };
+}
+
+/** Foizdan guruh darajasi: <35% → 1 (A1–A2), <60% → 2 (B1), <80% → 3 (B2), undan yuqori → 4 (C1+). `cefrToGroupLevel` bilan bir xil darajalar. */
+export function entranceLevel(percent: number): number {
+  if (percent < 35) return 1;
+  if (percent < 60) return 2;
+  if (percent < 80) return 3;
+  return 4;
+}

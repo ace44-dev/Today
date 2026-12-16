@@ -23,7 +23,7 @@ describe('paper formats', () => {
 
   it('keeps other subjects out of a format', () => {
     expect(formatAllowsSubject('sat-math', 'Matematika')).toBe(true);
-    expect(formatAllowsSubject('sat-math', 'Fizika')).toBe(false);
+    expect(formatAllowsSubject('sat-math', 'Kimyo')).toBe(false);
     expect(formatAllowsSubject('sat-english', 'Matematika')).toBe(false);
     expect(formatAllowsSubject('cefr-ielts', 'IELTS')).toBe(true);
     expect(formatAllowsSubject('school-test', 'Ingliz tili')).toBe(false);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSnapshot, countWords, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type SourcePaper } from './exam-event-logic.js';
+import { buildSnapshot, countWords, entranceBreakdown, entranceLevel, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type SourcePaper } from './exam-event-logic.js';
 
 const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
   id: 7, kind: 'midterm', title: 'Oraliq', subject: 'Matematika', durationMin: 45,
@@ -111,5 +111,35 @@ describe('yozma (oçiq) javoblar', () => {
   it('countWords', () => {
     expect(countWords('  one two\nthree  ')).toBe(3);
     expect(countWords('   ')).toBe(0);
+  });
+});
+
+describe('entrance result', () => {
+  const snapshot = buildSnapshot({
+    id: 9, kind: 'other', title: 'IELTS qabul', subject: 'IELTS', durationMin: 120,
+    sections: [
+      { id: 1, skill: 'listening', title: 'L', instructions: '', passage: '', audioUrl: '/uploads/a.mp3', questions: [
+        { id: 1, kind: 'mcq', prompt: 'q', options: ['a', 'b'], correctIndex: 0, answer: null, points: 1 },
+        { id: 2, kind: 'mcq', prompt: 'q', options: ['a', 'b'], correctIndex: 1, answer: null, points: 1 },
+      ] },
+      { id: 2, skill: 'writing', title: 'W', instructions: '', passage: '', questions: [
+        { id: 3, kind: 'open', prompt: 'essay', options: null, correctIndex: null, answer: null, points: 8 },
+      ] },
+    ],
+  });
+
+  it('leaves an ungraded essay out of the percent', () => {
+    const result = entranceBreakdown(snapshot, { 1: 0, 2: 0 });
+    expect(result).toMatchObject({ score: 1, max: 2, percent: 50, pending: 1 });
+    expect(result.skills.find((s) => s.skill === 'writing')).toMatchObject({ max: 0, pending: 1 });
+  });
+
+  it('counts the essay once the examiner has graded it', () => {
+    const result = entranceBreakdown(snapshot, { 1: 0, 2: 1 }, { 3: 4 });
+    expect(result).toMatchObject({ score: 6, max: 10, percent: 60, pending: 0 });
+  });
+
+  it('maps the percent to the group level', () => {
+    expect([0, 34, 35, 59, 60, 79, 80, 100].map(entranceLevel)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });
 });
