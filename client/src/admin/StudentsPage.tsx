@@ -122,7 +122,7 @@ export default function StudentsPage() {
           <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon böyiça qidiriş" className="min-w-60 flex-1 md:max-w-md" />
           <FilterSelect label="Sinf" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
           <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECT_OPTIONS} />
-          <FilterSelect label="Sörovnoma" value={psych} onChange={setPsych} allLabel="Sörovnoma: hammasi" options={[{ value: "flagged", label: "E’tibor talab qiladi" }, { value: "done", label: "Topşirgan" }, { value: "missing", label: "Topşirmagan" }]} />
+          <FilterSelect label="Sörovnoma" value={psych} onChange={setPsych} options={[{ value: "flagged", label: "E’tibor talab qiladi" }, { value: "done", label: "Topşirgan" }, { value: "missing", label: "Topşirmagan" }]} />
         </div>
       </div>
 
