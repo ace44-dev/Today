@@ -27,7 +27,7 @@ export default function PsychQuestionsPage() {
       setItems(await getPsychQuestionsAdmin());
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Savollarni yuklab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Savollarni yuklab bölmadi.");
     } finally {
       setLoading(false);
     }
@@ -53,15 +53,15 @@ export default function PsychQuestionsPage() {
     <div className="admin-page">
       <PageHeader
         icon={<ClipboardList size={24} />}
-        title="Psixologik so‘rovnoma savollari"
-        description={`Daraja testidan keyin o‘quvchiga ko‘rsatiladi (hozir ${activeCount} ta faol). “Diqqat” belgisi — xodimga ko‘rinadigan, o‘quvchiga ko‘rinmaydigan belgi; tashxis emas.`}
+        title="Psixologik sörovnoma savollari"
+        description={`Daraja testidan keyin öquvçiga körsatiladi (hozir ${activeCount} ta faol). “Diqqat” belgisi — xodimga körinadigan, öquvçiga körinmaydigan belgi; taşxis emas.`}
         actions={<button type="button" className={primaryButton} onClick={() => setEditing("new")}><Plus size={16} /> Yangi savol</button>}
       />
       <ErrorNote message={error} />
       {loading ? (
         <p className="text-sm text-gray-500">Yuklanmoqda…</p>
       ) : items.length === 0 ? (
-        <EmptyState icon={<ClipboardList size={28} />} title="Savol yo‘q" text="Birinchi savolni qo‘shing." />
+        <EmptyState icon={<ClipboardList size={28} />} title="Savol yöq" text="Birinçi savolni qöşing." />
       ) : (
         CATEGORIES.map((category) => {
           const group = items.filter((item) => item.category === category);
@@ -87,17 +87,17 @@ export default function PsychQuestionsPage() {
                           </ul>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {!item.isActive && <Badge className="bg-gray-100 text-gray-600">O‘chirilgan</Badge>}
-                          <button type="button" aria-label="Yuqoriga" disabled={index === 0} className={secondaryButton} onClick={() => void run(() => movePsychQuestion(item.id, "up"), "Ko‘chirib bo‘lmadi.")}><ArrowUp size={15} /></button>
-                          <button type="button" aria-label="Pastga" disabled={index === items.length - 1} className={secondaryButton} onClick={() => void run(() => movePsychQuestion(item.id, "down"), "Ko‘chirib bo‘lmadi.")}><ArrowDown size={15} /></button>
-                          <button type="button" className={secondaryButton} onClick={() => void run(() => updatePsychQuestion(item.id, { isActive: !item.isActive }), "Yangilab bo‘lmadi.")}>{item.isActive ? "O‘chirish" : "Yoqish"}</button>
-                          <button type="button" aria-label="Tahrirlash" className={secondaryButton} onClick={() => setEditing(item)}><Pencil size={15} /></button>
+                          {!item.isActive && <Badge className="bg-gray-100 text-gray-600">Öçirilgan</Badge>}
+                          <button type="button" aria-label="Yuqoriga" disabled={index === 0} className={secondaryButton} onClick={() => void run(() => movePsychQuestion(item.id, "up"), "Köçirib bölmadi.")}><ArrowUp size={15} /></button>
+                          <button type="button" aria-label="Pastga" disabled={index === items.length - 1} className={secondaryButton} onClick={() => void run(() => movePsychQuestion(item.id, "down"), "Köçirib bölmadi.")}><ArrowDown size={15} /></button>
+                          <button type="button" className={secondaryButton} onClick={() => void run(() => updatePsychQuestion(item.id, { isActive: !item.isActive }), "Yangilab bölmadi.")}>{item.isActive ? "Öçiriş" : "Yoqiş"}</button>
+                          <button type="button" aria-label="Tahrirlaş" className={secondaryButton} onClick={() => setEditing(item)}><Pencil size={15} /></button>
                           <button
                             type="button"
-                            aria-label="O‘chirib tashlash"
+                            aria-label="Öçirib taşlaş"
                             className={secondaryButton}
                             onClick={() => {
-                              if (window.confirm(`“${item.prompt.slice(0, 80)}” savolini butunlay o‘chirasizmi? Oldingi javoblar saqlanib qoladi.`)) void run(() => deletePsychQuestion(item.id), "O‘chirib bo‘lmadi.");
+                              if (window.confirm(`“${item.prompt.slice(0, 80)}” savolini butunlay öçirasizmi? Oldingi javoblar saqlanib qoladi.`)) void run(() => deletePsychQuestion(item.id), "Öçirib bölmadi.");
                             }}
                           ><Trash2 size={15} /></button>
                         </div>
@@ -139,7 +139,7 @@ function QuestionDialog({ question, onClose, onSaved }: { question: PsychQuestio
     const cleaned = options.map((option) => ({ text: option.text.trim(), ...(option.flag ? { flag: true } : {}) })).filter((option) => option.text);
     if (!prompt.trim()) return setError("Savol matnini kiriting.");
     if (cleaned.length < 2) return setError("Kamida 2 ta javob varianti kerak.");
-    if (new Set(cleaned.map((option) => option.text)).size !== cleaned.length) return setError("Variantlar bir xil bo‘lmasin.");
+    if (new Set(cleaned.map((option) => option.text)).size !== cleaned.length) return setError("Variantlar bir xil bölmasin.");
     setSaving(true);
     setError("");
     try {
@@ -148,16 +148,16 @@ function QuestionDialog({ question, onClose, onSaved }: { question: PsychQuestio
       else await createPsychQuestion(input);
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={question ? "Savolni tahrirlash" : "Yangi savol"} onClose={onClose} onSubmit={(event) => void submit(event)} wide>
+    <Dialog title={question ? "Savolni tahrirlaş" : "Yangi savol"} onClose={onClose} onSubmit={(event) => void submit(event)} wide>
       <ErrorNote message={error} />
       <label className="block text-sm font-semibold text-gray-700">
-        Bo‘lim
+        Bölim
         <select className={`${inputClass} mt-1`} value={category} onChange={(event) => setCategory(event.target.value as PsychCategory)}>
           {CATEGORIES.map((item) => <option key={item} value={item}>{PSYCH_CATEGORY_LABEL[item]}</option>)}
         </select>
@@ -172,20 +172,20 @@ function QuestionDialog({ question, onClose, onSaved }: { question: PsychQuestio
           {options.map((option, index) => (
             <div key={index} className="flex items-center gap-2">
               <input className={inputClass} maxLength={200} placeholder={`Variant ${index + 1}`} value={option.text} onChange={(event) => setOption(index, { text: event.target.value })} />
-              <label className="flex shrink-0 items-center gap-1 text-xs font-semibold text-amber-700" title="Shu javob tanlansa, xodimga ‘diqqat’ belgisi chiqadi">
+              <label className="flex shrink-0 items-center gap-1 text-xs font-semibold text-amber-700" title="Şu javob tanlansa, xodimga ‘diqqat’ belgisi çiqadi">
                 <input type="checkbox" checked={option.flag === true} onChange={(event) => setOption(index, { flag: event.target.checked })} /> Diqqat
               </label>
-              <button type="button" aria-label="Variantni olib tashlash" disabled={options.length <= 2} className={secondaryButton} onClick={() => setOptions((current) => current.filter((_, i) => i !== index))}><Trash2 size={15} /></button>
+              <button type="button" aria-label="Variantni olib taşlaş" disabled={options.length <= 2} className={secondaryButton} onClick={() => setOptions((current) => current.filter((_, i) => i !== index))}><Trash2 size={15} /></button>
             </div>
           ))}
         </div>
         {options.length < 6 && (
-          <button type="button" className={`${secondaryButton} mt-2`} onClick={() => setOptions((current) => [...current, { text: "" }])}><Plus size={15} /> Variant qo‘shish</button>
+          <button type="button" className={`${secondaryButton} mt-2`} onClick={() => setOptions((current) => [...current, { text: "" }])}><Plus size={15} /> Variant qöşiş</button>
         )}
       </div>
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" className={secondaryButton} onClick={onClose}>Bekor qilish</button>
-        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : "Saqlash"}</button>
+        <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>
+        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
       </div>
     </Dialog>
   );

@@ -35,10 +35,10 @@ export function attendanceNote(win: AttendanceWindow | undefined | null, now: nu
   if (!win) return null;
   const state = effectiveState(win, now);
   if (state === 'taken') return null;
-  if (state === 'taken_by_staff') return { tone: 'staff', text: 'Davomatni menejer oldi. Davomat o‘zgarmaydi, baholarni to‘ldirishingiz mumkin.' };
-  if (state === 'locked') return { tone: 'locked', text: `Davomat vaqti o‘tdi (dars boshlanganidan ${win.graceMinutes} daqiqa). Davomatni menejer oladi, shundan keyin baholarni to‘ldirishingiz mumkin.` };
+  if (state === 'taken_by_staff') return { tone: 'staff', text: 'Davomatni menejer oldi. Davomat özgarmaydi, baholarni töldirişingiz mumkin.' };
+  if (state === 'locked') return { tone: 'locked', text: `Davomat vaqti ötdi (dars boşlanganidan ${win.graceMinutes} daqiqa). Davomatni menejer oladi, şundan keyin baholarni töldirişingiz mumkin.` };
   if (!win.startsAt || !win.deadlineAt) return null;
-  if (now < new Date(win.startsAt).getTime()) return { tone: 'wait', text: `Dars ${clockOf(win.startsAt)} da boshlanadi. Davomatni dars boshlanganidan keyin ${win.graceMinutes} daqiqa ichida oling.` };
+  if (now < new Date(win.startsAt).getTime()) return { tone: 'wait', text: `Dars ${clockOf(win.startsAt)} da boşlanadi. Davomatni dars boşlanganidan keyin ${win.graceMinutes} daqiqa içida oling.` };
   const left = Math.max(1, Math.ceil((new Date(win.deadlineAt).getTime() - now) / 60_000));
-  return { tone: left <= 5 ? 'urgent' : 'open', text: `Davomatni ${left} daqiqa ichida oling (${clockOf(win.deadlineAt)} gacha), aks holda uni menejer oladi.` };
+  return { tone: left <= 5 ? 'urgent' : 'open', text: `Davomatni ${left} daqiqa içida oling (${clockOf(win.deadlineAt)} gaça), aks holda uni menejer oladi.` };
 }

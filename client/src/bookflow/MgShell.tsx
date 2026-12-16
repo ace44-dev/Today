@@ -63,7 +63,7 @@ export default function MgShell({ brandIcon: BrandIcon, brand, home, items, topL
 	const current = items.find(item => (item.end ? pathname === item.to : pathname.startsWith(item.to)))
 
 	useEffect(() => {
-		document.title = `${current?.label ?? 'Bosh sahifa'} — ${titleSuffix}`
+		document.title = `${current?.label ?? 'Boş sahifa'} — ${titleSuffix}`
 	}, [current, titleSuffix])
 
 	function signOut() {
@@ -97,16 +97,16 @@ export default function MgShell({ brandIcon: BrandIcon, brand, home, items, topL
 					<button
 						type="button"
 						className="mg-collapse"
-						aria-label={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+						aria-label={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
 						aria-expanded={!collapsed}
-						title={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+						title={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
 						onClick={() => setCollapsed(value => { try { localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1') } catch { /* private mode */ } return !value })}
 					>
 						{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
 					</button>
 					<div>
 						<span className="mg-topbar-label">{topLabel}</span>
-						<h1>{current?.label ?? 'Umumiy ko‘rinish'}</h1>
+						<h1>{current?.label ?? 'Umumiy köriniş'}</h1>
 					</div>
 				</div>
 				<div className="mg-topbar-right">

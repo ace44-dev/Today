@@ -16,14 +16,14 @@ import ComboField from "./ComboField";
 import CompletenessBadge from "./CompletenessBadge";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
 
-const SOURCES = ["Telegram", "Instagram", "Televidenie", "Do'stimdan"];
+const SOURCES = ["Telegram", "Instagram", "Televidenie", "Döstimdan"];
 const GRADE_OPTIONS = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
   "Maktabni tamomlagan", STUDENT_GRADE,
 ];
 type Stage = "review" | "saved";
 
-const NEW_FORM: StudentForm = { ...EMPTY_FORM, medium: "O'zbek" };
+const NEW_FORM: StudentForm = { ...EMPTY_FORM, medium: "Özbek" };
 const hasValue = (value: unknown) => (Array.isArray(value) ? value.length > 0 : Boolean(String(value ?? "").trim()));
 /** Ixcham tugma: kurslar va dars vaqtlari uchun. */
 const cchip = (active: boolean) =>
@@ -60,7 +60,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
         setForm({ ...NEW_FORM, ...fields });
         setSlots(times ?? []);
       })
-      .catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : "Anketani yuklab bo‘lmadi."); })
+      .catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : "Anketani yuklab bölmadi."); })
       .finally(() => { if (alive) setLoadingEdit(false); });
     return () => { alive = false; };
   }, [editId]);
@@ -69,7 +69,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
   const mahallaOptions = mahallasOf(form.district);
   const streetOptions = streetsIn(streets, form.district, form.mahalla);
   /** Ro'yxatda bo'lmagan, qo'lda yozilgan qiymat haqida kichik eslatma. */
-  const manualHint = (value: string, options: string[]) => (value.trim() && options.length > 0 && !options.includes(value) ? "Ro‘yxatda yo‘q, qo‘lda yozildi." : undefined);
+  const manualHint = (value: string, options: string[]) => (value.trim() && options.length > 0 && !options.includes(value) ? "Röyxatda yöq, qölda yozildi." : undefined);
 
   const completeness = formCompleteness(form);
   const formatErrors = getFormatErrors(form);
@@ -135,7 +135,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
     } catch (cause) {
       setError(cause instanceof Error && cause.message
         ? cause.message
-        : "Ma’lumotni saqlab bo‘lmadi. Bazaga ulanishni tekshirib, qayta urinib ko‘ring.");
+        : "Ma’lumotni saqlab bölmadi. Bazaga ulanişni tekşirib, qayta urinib köring.");
     } finally {
       setSaving(false);
     }
@@ -166,10 +166,10 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
       <div className="admin-page-title">
         <span className="admin-page-icon"><UserPlus size={24} /></span>
         <div>
-          <h2>{editId ? "Anketani to‘ldirish" : "Yangi o‘quvchi qabuli"}</h2>
-          <p>{loadingEdit ? "Saqlangan ma’lumot yuklanmoqda…" : editId ? "Yetishmayotgan maydonlarni to‘ldiring. Tahrirlash uchun KPI yozilmaydi." : "Anketani to‘ldiring va o‘quvchini imtihon navbatiga qo‘shing."}</p>
+          <h2>{editId ? "Anketani töldiriş" : "Yangi öquvçi qabuli"}</h2>
+          <p>{loadingEdit ? "Saqlangan ma’lumot yuklanmoqda…" : editId ? "Yetişmayotgan maydonlarni töldiring. Tahrirlaş uçun KPI yozilmaydi." : "Anketani töldiring va öquvçini imtihon navbatiga qöşing."}</p>
         </div>
-        <ol className="ml-auto hidden items-center gap-2 md:flex" aria-label="Qabul bosqichlari">
+        <ol className="ml-auto hidden items-center gap-2 md:flex" aria-label="Qabul bosqiçlari">
           {steps.map((step, index) => (
             <li key={step.id} aria-current={index === stepIndex ? "step" : undefined} className="flex items-center gap-2">
               <span className={`flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${index === stepIndex ? "bg-gray-900 text-white" : index < stepIndex ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}>
@@ -184,15 +184,15 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
       {stage === "review" && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="space-y-5">
-            <SectionCard number="1" title="Asosiy ma’lumotlar" note="O‘quvchining shaxsiy ma’lumotlari">
+            <SectionCard number="1" title="Asosiy ma’lumotlar" note="Öquvçining şaxsiy ma’lumotlari">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field required label="Familiya, ism, sharifi" className="sm:col-span-2">
-                  <input value={form.full_name} onChange={event => updateField("full_name", event.target.value)} placeholder="Masalan, Aliyev Ali Anvar o‘g‘li" autoComplete="name" className={todo("full_name")} />
+                <Field required label="Familiya, ism, şarifi" className="sm:col-span-2">
+                  <input value={form.full_name} onChange={event => updateField("full_name", event.target.value)} placeholder="Masalan, Aliyev Ali Anvar öğli" autoComplete="name" className={todo("full_name")} />
                 </Field>
                 <Field
                   label="Telefon raqamlar"
                   className="sm:col-span-2"
-                  warning={duplicates.length ? `Bu raqam bilan ${duplicates.map(item => `${item.fullName} (${new Date(item.createdAt).toLocaleDateString("uz-UZ")})`).join(", ")} oldin ro‘yxatga olingan. Takroriy emasligini tekshiring.` : undefined}
+                  warning={duplicates.length ? `Bu raqam bilan ${duplicates.map(item => `${item.fullName} (${new Date(item.createdAt).toLocaleDateString("uz-UZ")})`).join(", ")} oldin röyxatga olingan. Takroriy emasligini tekşiring.` : undefined}
                   group
                 >
                   <PhoneList
@@ -204,7 +204,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                     onExtras={list => updateField("extra_phones", list)}
                   />
                 </Field>
-                <Field required label="Tug‘ilgan sana">
+                <Field required label="Tuğilgan sana">
                   <input type="date" autoComplete="bday" value={form.birth_date} onChange={event => updateField("birth_date", event.target.value)} className={todo("birth_date")} />
                 </Field>
                 <Field required label="Sinf">
@@ -216,19 +216,19 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
               </div>
             </SectionCard>
 
-            <SectionCard number="2" title="Manzil" note="Tumanni tanlang, mahalla va ko‘chani yozib qidiring">
+            <SectionCard number="2" title="Manzil" note="Tumanni tanlang, mahalla va köçani yozib qidiring">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Tuman / shahar">
+                <Field label="Tuman / şahar">
                   <select
                     value={form.district}
                     onChange={event => { updateField("district", event.target.value); updateField("mahalla", ""); updateField("street", ""); }}
                     className={todo("district")}
                   >
-                    <option value="">Tuman yoki shaharni tanlang</option>
+                    <option value="">Tuman yoki şaharni tanlang</option>
                     {KHOREZM_DISTRICTS.map(district => <option value={district} key={district}>{district}</option>)}
                   </select>
                 </Field>
-                <Field label="Mahalla / qishloq">
+                <Field label="Mahalla / qişloq">
                   <ComboField
                     value={form.mahalla}
                     options={mahallaOptions}
@@ -239,14 +239,14 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                     onChange={(value, fromList) => { updateField("mahalla", value); if (fromList) updateField("street", ""); }}
                   />
                 </Field>
-                <Field label="Ko‘cha">
+                <Field label="Köça">
                   <ComboField
                     value={form.street}
                     options={streetOptions}
                     disabled={!form.mahalla}
-                    placeholder={!form.mahalla ? "Avval mahallani tanlang" : streetOptions.length ? "Ko‘chani tanlang yoki yozing" : "Ko‘cha nomi"}
+                    placeholder={!form.mahalla ? "Avval mahallani tanlang" : streetOptions.length ? "Köçani tanlang yoki yozing" : "Köça nomi"}
                     className={todo("street")}
-                    hint={manualHint(form.street, streetOptions) ?? (form.mahalla && streetOptions.length === 0 ? "Bu mahalla uchun ro‘yxat yo‘q, ko‘cha nomini yozing." : undefined)}
+                    hint={manualHint(form.street, streetOptions) ?? (form.mahalla && streetOptions.length === 0 ? "Bu mahalla uçun röyxat yöq, köça nomini yozing." : undefined)}
                     onChange={value => updateField("street", value)}
                   />
                 </Field>
@@ -256,7 +256,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
               </div>
             </SectionCard>
 
-            <SectionCard number="3" title="O‘qish va kurslar" note="O‘qish joyi, ta’lim tili va tanlangan kurslar">
+            <SectionCard number="3" title="Öqiş va kurslar" note="Öqiş joyi, ta’lim tili va tanlangan kurslar">
               <div className="grid gap-4 sm:grid-cols-2">
                 {isStudent ? (
                   <>
@@ -283,13 +283,13 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                     </Field>
                   </>
                 ) : (
-                  <Field required label="Maktab yoki o‘qish joyi">
+                  <Field required label="Maktab yoki öqiş joyi">
                     <input value={form.school} onChange={event => updateField("school", event.target.value)} placeholder="Masalan, 12-maktab" autoComplete="organization" className={todo("school")} />
                   </Field>
                 )}
                 <Field required label="Ta’lim tili" group>
                   <div className="flex flex-wrap gap-2">
-                    {["O'zbek", "Rus"].map(language => (
+                    {["Özbek", "Rus"].map(language => (
                       <button type="button" key={language} aria-pressed={form.medium === language} onClick={() => updateField("medium", language)} className={chip(form.medium === language)}>{language}</button>
                     ))}
                   </div>
@@ -298,7 +298,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                 <div className="sm:col-span-2">
                   <p className="mb-2 flex flex-wrap items-center gap-x-2 text-[13px] font-semibold text-gray-700">
                     <span>Kurslar<span className="text-red-500" title="Majburiy" aria-hidden>*</span></span>
-                    <span role="status" className="inline-flex items-center gap-1 text-xs font-medium text-blue-700"><Info size={13} /> Bir nechta kurs tanlash mumkin</span>
+                    <span role="status" className="inline-flex items-center gap-1 text-xs font-medium text-blue-700"><Info size={13} /> Bir neçta kurs tanlaş mumkin</span>
                   </p>
                   <CoursePicker courses={form.courses} onToggle={toggleCourse} />
                 </div>
@@ -318,13 +318,13 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
               </div>
             </SectionCard>
 
-            <SectionCard number="4" title="Ota-ona va qo‘shimcha ma’lumotlar" note="Bog‘lanish uchun ota-ona ma’lumotlari va manba">
+            <SectionCard number="4" title="Ota-ona va qöşimça ma’lumotlar" note="Boğlaniş uçun ota-ona ma’lumotlari va manba">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Otaning ismi">
                   <input value={form.father_name} onChange={event => updateField("father_name", event.target.value)} placeholder="Ism, familiya" autoComplete="off" className={todo("father_name")} />
                 </Field>
-                <Field label="Otaning ish joyi">
-                  <input value={form.father_job} onChange={event => updateField("father_job", event.target.value)} placeholder="Ish joyi" className={todo("father_job")} />
+                <Field label="Otaning iş joyi">
+                  <input value={form.father_job} onChange={event => updateField("father_job", event.target.value)} placeholder="Iş joyi" className={todo("father_job")} />
                 </Field>
                 <Field label="Ota telefonlari" group className="sm:col-span-2">
                   <PhoneList
@@ -339,8 +339,8 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                 <Field label="Onaning ismi">
                   <input value={form.mother_name} onChange={event => updateField("mother_name", event.target.value)} placeholder="Ism, familiya" autoComplete="off" className={todo("mother_name")} />
                 </Field>
-                <Field label="Onaning ish joyi">
-                  <input value={form.mother_job} onChange={event => updateField("mother_job", event.target.value)} placeholder="Ish joyi" className={todo("mother_job")} />
+                <Field label="Onaning iş joyi">
+                  <input value={form.mother_job} onChange={event => updateField("mother_job", event.target.value)} placeholder="Iş joyi" className={todo("mother_job")} />
                 </Field>
                 <Field label="Ona telefonlari" group className="sm:col-span-2">
                   <PhoneList
@@ -352,7 +352,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                     onExtras={list => updateField("mother_extra_phones", list)}
                   />
                 </Field>
-                <Field label="Biz haqimizda qayerdan eshitdi" group className="sm:col-span-2">
+                <Field label="Biz haqimizda qayerdan eşitdi" group className="sm:col-span-2">
                   <div className="flex flex-wrap gap-2">
                     {SOURCES.map(source => (
                       <button type="button" key={source} aria-pressed={form.source === source} onClick={() => updateField("source", source)} className={chip(form.source === source)}>{source}</button>
@@ -366,31 +366,31 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
           <aside className="space-y-4 lg:sticky lg:top-4">
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-gray-900">Anketa to‘liqligi</h3>
+                <h3 className="text-sm font-bold text-gray-900">Anketa töliqligi</h3>
                 <span className={`text-xs font-bold ${levelStyle.text}`}>{LEVEL_LABEL[completeness.level]} · {completeness.filled} / {completeness.total}</span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin={0} aria-valuemax={completeness.total} aria-valuenow={completeness.filled} aria-label="To‘ldirilgan maydonlar">
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin={0} aria-valuemax={completeness.total} aria-valuenow={completeness.filled} aria-label="Töldirilgan maydonlar">
                 <div className={`h-full rounded-full transition-all ${levelStyle.bar}`} style={{ width: `${Math.round((completeness.filled / completeness.total) * 100)}%` }} />
               </div>
               {completeness.missing.length > 0 ? (
                 <div className="mt-4" aria-live="polite">
-                  <p className={`flex items-center gap-1.5 text-xs font-bold ${levelStyle.text}`}><CircleAlert size={14} /> Yetishmaydi</p>
+                  <p className={`flex items-center gap-1.5 text-xs font-bold ${levelStyle.text}`}><CircleAlert size={14} /> Yetişmaydi</p>
                   <ul className="mt-2 flex flex-wrap gap-1.5">
                     {completeness.missing.map(label => <li key={label} className={`rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${levelStyle.chip}`}>{label}</li>)}
                   </ul>
-                  <p className="mt-3 text-xs leading-5 text-gray-500">Chala anketa ham saqlanadi. Faqat to‘liq anketa KPI uchun hisoblanadi.</p>
+                  <p className="mt-3 text-xs leading-5 text-gray-500">Çala anketa ham saqlanadi. Faqat töliq anketa KPI uçun hisoblanadi.</p>
                 </div>
               ) : (
-                <p className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-green-700"><CircleCheck size={16} /> Anketa to‘liq to‘ldirilgan</p>
+                <p className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-green-700"><CircleCheck size={16} /> Anketa töliq töldirilgan</p>
               )}
               {formatErrors.length > 0 && (
                 <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Tuzating: {formatErrors.join(", ")}.</p>
               )}
               {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
               <button type="button" onClick={() => void saveStudent()} disabled={saving || !canSave} className={`${primaryButton} mt-4 w-full`}>
-                {saving ? <><Loader2 size={16} className="animate-spin" /> Saqlanmoqda…</> : <>Saqlash <ArrowRight size={16} /></>}
+                {saving ? <><Loader2 size={16} className="animate-spin" /> Saqlanmoqda…</> : <>Saqlaş <ArrowRight size={16} /></>}
               </button>
-              {required.length > 0 && <p className="mt-2 text-center text-xs text-gray-600"><span className="text-red-500">*</span> Saqlash uchun majburiy: {required.join(", ")}.</p>}
+              {required.length > 0 && <p className="mt-2 text-center text-xs text-gray-600"><span className="text-red-500">*</span> Saqlaş uçun majburiy: {required.join(", ")}.</p>}
             </section>
           </aside>
         </div>
@@ -399,14 +399,14 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
       {stage === "saved" && (
         <section className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center">
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-green-50 text-green-600"><Check size={32} /></span>
-          <p className="mt-5 text-xs font-bold uppercase tracking-wide text-green-700">{editId ? "Anketa yangilandi" : "Imtihon navbatiga qo‘shildi"}</p>
-          <h3 className="mt-1 text-2xl font-extrabold text-gray-900">{editId ? `${form.full_name} anketasi saqlandi` : `${form.full_name} ro‘yxatga olindi`}</h3>
+          <p className="mt-5 text-xs font-bold uppercase tracking-wide text-green-700">{editId ? "Anketa yangilandi" : "Imtihon navbatiga qöşildi"}</p>
+          <h3 className="mt-1 text-2xl font-extrabold text-gray-900">{editId ? `${form.full_name} anketasi saqlandi` : `${form.full_name} röyxatga olindi`}</h3>
           <div className="mt-3 flex justify-center"><CompletenessBadge value={saved ?? undefined} /></div>
-          {saved && saved.missing.length > 0 && <p className="mt-2 text-xs text-gray-500">Yetishmaydi: {saved.missing.join(", ")}.</p>}
-          <p className="mt-3 text-sm leading-6 text-gray-600">O‘quvchi imtihon navbatida. Examiner «Imtihon» sahifasida testni ochib beradi, o‘quvchi planshetda javob beradi.</p>
+          {saved && saved.missing.length > 0 && <p className="mt-2 text-xs text-gray-500">Yetişmaydi: {saved.missing.join(", ")}.</p>}
+          <p className="mt-3 text-sm leading-6 text-gray-600">Öquvçi imtihon navbatida. Examiner «Imtihon» sahifasida testni oçib beradi, öquvçi planşetda javob beradi.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {onExit && <button type="button" onClick={onExit} className={secondaryButton}><ArrowLeft size={16} /> O‘quvchilar ro‘yxati</button>}
-            {!editId && <button type="button" onClick={startOver} className={primaryButton}>Yangi o‘quvchini ro‘yxatga olish <ArrowRight size={16} /></button>}
+            {onExit && <button type="button" onClick={onExit} className={secondaryButton}><ArrowLeft size={16} /> Öquvçilar röyxati</button>}
+            {!editId && <button type="button" onClick={startOver} className={primaryButton}>Yangi öquvçini röyxatga oliş <ArrowRight size={16} /></button>}
           </div>
         </section>
       )}
@@ -429,17 +429,17 @@ function PhoneList({ mainLabel, main, extras, mainClass, onMain, onExtras }: {
           {input(main, mainLabel, mainClass, onMain)}
           {getPhoneError(main) && <small role="alert" className="mt-1 block text-xs font-medium text-red-600">{getPhoneError(main)}</small>}
         </div>
-        <button type="button" onClick={() => onExtras([...extras, ""])} aria-label={`${mainLabel}: yana raqam qo‘shish`} title="Yana raqam qo‘shish" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-gray-200 bg-white text-gray-700 transition hover:border-green-500 hover:text-green-700">
+        <button type="button" onClick={() => onExtras([...extras, ""])} aria-label={`${mainLabel}: yana raqam qöşiş`} title="Yana raqam qöşiş" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-gray-200 bg-white text-gray-700 transition hover:border-green-500 hover:text-green-700">
           <Plus size={18} />
         </button>
       </div>
       {extras.map((phone, index) => (
         <div className="flex items-start gap-2" key={index}>
           <div className="min-w-0 flex-1">
-            {input(phone, `${mainLabel}: qo‘shimcha raqam ${index + 1}`, inputClass, value => onExtras(extras.map((item, at) => (at === index ? value : item))))}
+            {input(phone, `${mainLabel}: qöşimça raqam ${index + 1}`, inputClass, value => onExtras(extras.map((item, at) => (at === index ? value : item))))}
             {getPhoneError(phone) && <small role="alert" className="mt-1 block text-xs font-medium text-red-600">{getPhoneError(phone)}</small>}
           </div>
-          <button type="button" onClick={() => onExtras(extras.filter((_, at) => at !== index))} aria-label={`Qo‘shimcha raqam ${index + 1} ni o‘chirish`} title="O‘chirish" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-gray-200 bg-white text-gray-500 transition hover:border-red-300 hover:text-red-600">
+          <button type="button" onClick={() => onExtras(extras.filter((_, at) => at !== index))} aria-label={`Qöşimça raqam ${index + 1} ni öçiriş`} title="Öçiriş" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-gray-200 bg-white text-gray-500 transition hover:border-red-300 hover:text-red-600">
             <X size={16} />
           </button>
         </div>
@@ -457,7 +457,7 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
   const directions: Array<{ id: string; label: string; names: string[] }> = [
     { id: "english", label: "Ingliz tili", names: group("english").items.map(item => item.name) },
     { id: "sat", label: "SAT", names: group("sat").items.map(item => item.name) },
-    { id: "languages", label: "Boshqa tillar", names: group("languages").items.map(item => item.name) },
+    { id: "languages", label: "Boşqa tillar", names: group("languages").items.map(item => item.name) },
     { id: "school", label: "Maktab fanlari", names: school },
     { id: "kids", label: "Kids guruhlari", names: group("kids").items.map(item => item.name) },
   ];
@@ -480,7 +480,7 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kurs yo‘nalishlari">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kurs yönalişlari">
         {directions.map(direction => {
           const picked = direction.names.filter(name => courses.includes(name)).length;
           const isOpen = open.includes(direction.id);
@@ -516,7 +516,7 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
           {hidden.map(name => (
             <span key={name} className="inline-flex items-center gap-0.5 rounded-md bg-green-50 py-0.5 pl-2 pr-0.5 text-xs font-semibold text-green-800">
               {name}
-              <button type="button" onClick={() => onToggle(name)} aria-label={`${name} ni olib tashlash`} className="grid h-4 w-4 place-items-center rounded text-green-700 hover:bg-green-100"><X size={11} /></button>
+              <button type="button" onClick={() => onToggle(name)} aria-label={`${name} ni olib taşlaş`} className="grid h-4 w-4 place-items-center rounded text-green-700 hover:bg-green-100"><X size={11} /></button>
             </span>
           ))}
         </div>
@@ -528,10 +528,10 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
 /** Format xatolari: to'ldirilgan, lekin noto'g'ri qiymatlar (bo'sh maydon xato emas). */
 function getFormatErrors(form: StudentForm) {
   const errors: string[] = [];
-  if (form.grade.trim() && !GRADE_OPTIONS.includes(form.grade)) errors.push("sinfni ro‘yxatdan tanlang");
-  if (form.district.trim() && !KHOREZM_DISTRICTS.includes(form.district)) errors.push("tuman yoki shaharni ro‘yxatdan tanlang");
+  if (form.grade.trim() && !GRADE_OPTIONS.includes(form.grade)) errors.push("sinfni röyxatdan tanlang");
+  if (form.district.trim() && !KHOREZM_DISTRICTS.includes(form.district)) errors.push("tuman yoki şaharni röyxatdan tanlang");
   const phones: Array<[string, string[]]> = [
-    ["o‘quvchi telefoni", [form.phone1, ...form.extra_phones]],
+    ["öquvçi telefoni", [form.phone1, ...form.extra_phones]],
     ["ota telefoni", [form.father_phone, ...form.father_extra_phones]],
     ["ona telefoni", [form.mother_phone, ...form.mother_extra_phones]],
   ];
@@ -542,7 +542,7 @@ function getFormatErrors(form: StudentForm) {
 }
 
 function getPhoneError(value: string) {
-  return value.trim() && !isValidUzPhone(value) ? "Raqam +998 dan keyin 9 ta raqamdan iborat bo‘lishi kerak." : "";
+  return value.trim() && !isValidUzPhone(value) ? "Raqam +998 dan keyin 9 ta raqamdan iborat bölişi kerak." : "";
 }
 
 function SectionCard({ number, title, note, children }: { number: string; title: string; note: string; children: ReactNode }) {

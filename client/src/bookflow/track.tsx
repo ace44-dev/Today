@@ -6,7 +6,7 @@ import { REQUEST_ICON, REQUEST_STATUS_TONE, TRACK_STEPS, type PrintMeta, type St
 
 /** Bosqichma-bosqich jarayon chiziqchasi: bosqich o'z ikonkasi bilan. */
 export function Track({ defs, steps, compact }: { defs: StepDef[]; steps: StepState[]; compact?: boolean }) {
-	return <ol className={`bf-track${compact ? ' is-compact' : ''}`} aria-label="Jarayon bosqichlari">
+	return <ol className={`bf-track${compact ? ' is-compact' : ''}`} aria-label="Jarayon bosqiçlari">
 		{defs.map((step, index) => {
 			const Icon = step.icon
 			const current = steps[index]

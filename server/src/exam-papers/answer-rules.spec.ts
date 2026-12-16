@@ -8,7 +8,7 @@ const q = (patch: Partial<SnapshotQuestion>): SnapshotQuestion =>
   ({ id: 1, kind: 'short', prompt: 'x', options: null, correctIndex: null, answer: null, points: 1, ...patch }) as SnapshotQuestion;
 
 describe('parseIndexList', () => {
-  it('tartiblaydi va takrorni olib tashlaydi', () => {
+  it('tartiblaydi va takrorni olib taşlaydi', () => {
     expect(parseIndexList('2, 0,2')).toEqual([0, 2]);
     expect(parseIndexList([3, 1])).toEqual([1, 3]);
   });
@@ -18,14 +18,14 @@ describe('parseIndexList', () => {
     expect(parseIndexList('9')).toBeNull();
     expect(parseIndexList(5)).toBeNull();
   });
-  it('bo‘sh qator bo‘sh ro‘yxat beradi', () => {
+  it('böş qator böş röyxat beradi', () => {
     expect(parseIndexList('')).toEqual([]);
     expect(formatIndexList([2, 0])).toBe('0,2');
   });
 });
 
 describe('splitAlternatives', () => {
-  it('| bo‘yicha ajratadi, "/" ga tegmaydi', () => {
+  it('| böyiça ajratadi, "/" ga tegmaydi', () => {
     expect(splitAlternatives(' color | colour ')).toEqual(['color', 'colour']);
     expect(splitAlternatives('1/2')).toEqual(['1/2']);
     expect(splitAlternatives(' | ')).toEqual([]);
@@ -33,7 +33,7 @@ describe('splitAlternatives', () => {
 });
 
 describe('isCorrect', () => {
-  it('multi: to‘plam tengligi (tartib muhim emas), qisman javob xato', () => {
+  it('multi: töplam tengligi (tartib muhim emas), qisman javob xato', () => {
     const multi = q({ kind: 'multi', options: ['a', 'b', 'c', 'd'], answer: '0,2' });
     expect(isCorrect(multi, '2,0')).toBe(true);
     expect(isCorrect(multi, '0')).toBe(false);
@@ -41,18 +41,18 @@ describe('isCorrect', () => {
     expect(isCorrect(multi, undefined)).toBe(false);
     expect(isCorrect(multi, 0)).toBe(false);
   });
-  it('multi: kaliti buzuq bo‘lsa hech kim to‘g‘ri javob bermaydi', () => {
+  it('multi: kaliti buzuq bölsa heç kim töğri javob bermaydi', () => {
     expect(isCorrect(q({ kind: 'multi', answer: null }), '')).toBe(false);
     expect(isCorrect(q({ kind: 'multi', answer: '1' }), '1')).toBe(false);
   });
-  it('short: muqobillardan biri yetarli, harf registri va bo‘shliq e‘tiborsiz', () => {
+  it('short: muqobillardan biri yetarli, harf registri va böşliq e‘tiborsiz', () => {
     const short = q({ answer: 'color|colour' });
     expect(isCorrect(short, '  COLOUR ')).toBe(true);
     expect(isCorrect(short, 'colors')).toBe(false);
     expect(isCorrect(short, '')).toBe(false);
     expect(isCorrect(q({ answer: '' }), '')).toBe(false);
   });
-  it('mcq o‘zgarmagan', () => {
+  it('mcq özgarmagan', () => {
     expect(isCorrect(q({ kind: 'mcq', correctIndex: 1 }), 1)).toBe(true);
     expect(isCorrect(q({ kind: 'mcq', correctIndex: 1 }), '1')).toBe(false);
   });
@@ -66,17 +66,17 @@ describe('isCorrect', () => {
 
 describe('normalizeQuestion: multi', () => {
   const base = { kind: 'multi', prompt: 'Choose TWO letters.', options: ['a', 'b', 'c', 'd'], answer: '0,2' };
-  it('to‘g‘ri savolni saqlaydi', () => {
+  it('töğri savolni saqlaydi', () => {
     expect(normalizeQuestion(base, '1-savol')).toMatchObject({ kind: 'multi', answer: '0,2', correctIndex: null });
   });
-  it('bitta variant belgilangan bo‘lsa rad etadi', () => {
+  it('bitta variant belgilangan bölsa rad etadi', () => {
     expect(() => normalizeQuestion({ ...base, answer: '1' }, '1-savol')).toThrow(BadRequestException);
     expect(() => normalizeQuestion({ ...base, answer: '' }, '1-savol')).toThrow(BadRequestException);
   });
-  it('variantdan tashqaridagi indeksni rad etadi', () => {
+  it('variantdan taşqaridagi indeksni rad etadi', () => {
     expect(() => normalizeQuestion({ ...base, answer: '0,5' }, '1-savol')).toThrow(BadRequestException);
   });
-  it('qoralamada chala saqlanadi, to‘g‘ri qismi qoladi', () => {
+  it('qoralamada çala saqlanadi, töğri qismi qoladi', () => {
     expect(normalizeQuestion({ ...base, answer: '1' }, '1-savol', false, true)).toMatchObject({ kind: 'multi', answer: '1' });
     expect(normalizeQuestion({ ...base, answer: undefined }, '1-savol', false, true)).toMatchObject({ answer: null });
   });

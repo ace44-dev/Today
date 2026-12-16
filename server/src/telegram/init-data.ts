@@ -13,13 +13,13 @@ type TelegramUser = { id?: number };
  */
 export function verifyInitData(initData: string, botToken: string, now = Date.now()): string {
   if (!initData || initData.length > 4096) {
-    throw new UnauthorizedException('Telegram sessiyasi topilmadi. WebApp’ni bot ichidan oching.');
+    throw new UnauthorizedException('Telegram sessiyasi topilmadi. WebApp’ni bot içidan oçing.');
   }
 
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
   if (!hash || !/^[0-9a-f]{64}$/i.test(hash)) {
-    throw new UnauthorizedException('Telegram sessiya ma’lumotlari noto‘g‘ri.');
+    throw new UnauthorizedException('Telegram sessiya ma’lumotlari notöğri.');
   }
   params.delete('hash');
 
@@ -31,22 +31,22 @@ export function verifyInitData(initData: string, botToken: string, now = Date.no
   const expected = createHmac('sha256', secret).update(dataCheckString).digest();
   const received = Buffer.from(hash, 'hex');
   if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
-    throw new UnauthorizedException('Telegram sessiya ma’lumotlari noto‘g‘ri.');
+    throw new UnauthorizedException('Telegram sessiya ma’lumotlari notöğri.');
   }
 
   const authDate = Number(params.get('auth_date'));
   if (!Number.isFinite(authDate) || now / 1000 - authDate > MAX_AGE_SECONDS) {
-    throw new UnauthorizedException('Telegram sessiyasi eskirgan. Ilovani qayta oching.');
+    throw new UnauthorizedException('Telegram sessiyasi eskirgan. Ilovani qayta oçing.');
   }
 
   let user: TelegramUser;
   try {
     user = JSON.parse(params.get('user') ?? '') as TelegramUser;
   } catch {
-    throw new UnauthorizedException('Telegram foydalanuvchisi aniqlanmadi.');
+    throw new UnauthorizedException('Telegram foydalanuvçisi aniqlanmadi.');
   }
   if (!Number.isSafeInteger(user.id) || Number(user.id) <= 0) {
-    throw new UnauthorizedException('Telegram foydalanuvchisi aniqlanmadi.');
+    throw new UnauthorizedException('Telegram foydalanuvçisi aniqlanmadi.');
   }
   return String(user.id);
 }

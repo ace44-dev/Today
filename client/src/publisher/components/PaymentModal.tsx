@@ -29,7 +29,7 @@ export default function PaymentModal({ target, branches, onClose }: { target: Pa
 	const [orderId, setOrderId] = useState(String(editing?.orderId ?? target.orderId ?? ''))
 	const [amount, setAmount] = useState(editing ? String(editing.amount) : '')
 	const [date, setDate] = useState(editing?.date ?? today())
-	const [note, setNote] = useState(editing && editing.note !== 'Qo‘lda kiritilgan to‘lov' ? editing.note : '')
+	const [note, setNote] = useState(editing && editing.note !== 'Qölda kiritilgan tölov' ? editing.note : '')
 	const [error, setError] = useState('')
 	const [saving, setSaving] = useState(false)
 
@@ -44,44 +44,44 @@ export default function PaymentModal({ target, branches, onClose }: { target: Pa
 
 	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (value <= 0) { setError('To‘lov summasi noldan katta bo‘lishi kerak.'); return }
+		if (value <= 0) { setError('Tölov summasi noldan katta bölişi kerak.'); return }
 		setSaving(true)
-		const common = { date, amount: value, note: note.trim() || 'Qo‘lda kiritilgan to‘lov', orderId: orderId ? Number(orderId) : undefined }
+		const common = { date, amount: value, note: note.trim() || 'Qölda kiritilgan tölov', orderId: orderId ? Number(orderId) : undefined }
 		const saved = editing ? await updatePayment(editing.id, common) : await addPayment({ branch, ...common })
 		setSaving(false)
 		if (saved) onClose()
-		else setError('To‘lovni saqlab bo‘lmadi. Yuqoridagi xabarni tekshiring.')
+		else setError('Tölovni saqlab bölmadi. Yuqoridagi xabarni tekşiring.')
 	}
 
-	return <Modal kicker={editing ? 'TO‘LOVNI TAHRIRLASH' : 'QO‘LDA KIRITISH'} title={editing ? `To‘lov #${editing.id}` : 'Yangi to‘lov'} onClose={onClose}>
+	return <Modal kicker={editing ? 'TÖLOVNI TAHRIRLAŞ' : 'QÖLDA KIRITIŞ'} title={editing ? `Tölov #${editing.id}` : 'Yangi tölov'} onClose={onClose}>
 		<form onSubmit={submit}>
 			<label className="bf-field"><span className="bf-field-label">Filial</span>
 				<select required value={branch} disabled={Boolean(editing) || Boolean(target.orderId)} onChange={event => { setBranch(event.target.value); setOrderId('') }}>{branches.map(item => <option key={item}>{item}</option>)}</select>
 			</label>
-			<label className="bf-field"><span className="bf-field-label">Qaysi buyurtma uchun</span>
+			<label className="bf-field"><span className="bf-field-label">Qaysi buyurtma uçun</span>
 				<select value={orderId} onChange={event => setOrderId(event.target.value)}>
-					<option value="">Avtomatik: eng eski qarzdan boshlab ({formatSum(branchDebt)} so‘m)</option>
+					<option value="">Avtomatik: eng eski qarzdan boşlab ({formatSum(branchDebt)} söm)</option>
 					{open.map(order => <option key={order.number} value={String(idOf(order))}>{order.number} · {order.studentName} · qoldiq {formatSum(orderDue(order))}</option>)}
 				</select>
 			</label>
 			<div className="pp-field-row">
-				<label className="bf-field"><span className="bf-field-label">Summa (so‘m)</span><MoneyInput required min="1" value={amount} onChange={event => { setAmount(event.target.value); setError('') }} placeholder="250000" /></label>
+				<label className="bf-field"><span className="bf-field-label">Summa (söm)</span><MoneyInput required min="1" value={amount} onChange={event => { setAmount(event.target.value); setError('') }} placeholder="250000" /></label>
 				<label className="bf-field"><span className="bf-field-label">Sana</span><input required type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
 			</div>
 			<div className="pp-quick">
-				{target$ > 0 && <button type="button" className="bf-btn is-ghost is-quiet" onClick={() => setAmount(String(target$))}>To‘liq qoldiq: {formatSum(target$)}</button>}
-				{chosen && <span className="bf-note">Buyurtma summasi {formatSum(orderTotal(chosen))}, to‘langan {formatSum(chosen.paid ?? 0)}</span>}
+				{target$ > 0 && <button type="button" className="bf-btn is-ghost is-quiet" onClick={() => setAmount(String(target$))}>Töliq qoldiq: {formatSum(target$)}</button>}
+				{chosen && <span className="bf-note">Buyurtma summasi {formatSum(orderTotal(chosen))}, tölangan {formatSum(chosen.paid ?? 0)}</span>}
 			</div>
 			{value > 0 && <p className={`pp-hint-line${extra > 0 ? ' is-warn' : ''}`}><Info size={13} />
 				{extra > 0
-					? chosen ? <>Buyurtma qoldig‘i {formatSum(target$)} so‘m. Ortiqcha {formatSum(extra)} so‘m filialning boshqa qarzlariga o‘tadi, qolsa avans bo‘ladi.</> : <>Filial qarzi {formatSum(target$)} so‘m. Ortiqcha {formatSum(extra)} so‘m avans bo‘lib turadi.</>
-					: <>To‘lovdan keyin {chosen ? 'buyurtma' : 'filial'} qoldig‘i: {formatSum(target$ - value)} so‘m.</>}
+					? chosen ? <>Buyurtma qoldiği {formatSum(target$)} söm. Ortiqça {formatSum(extra)} söm filialning boşqa qarzlariga ötadi, qolsa avans böladi.</> : <>Filial qarzi {formatSum(target$)} söm. Ortiqça {formatSum(extra)} söm avans bölib turadi.</>
+					: <>Tölovdan keyin {chosen ? 'buyurtma' : 'filial'} qoldiği: {formatSum(target$ - value)} söm.</>}
 			</p>}
 			<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><textarea value={note} onChange={event => setNote(event.target.value)} maxLength={160} placeholder="Masalan, naqd pul / noyabr hisob-kitobi" /></label>
 			{error && <p className="pp-error" role="alert">{error}</p>}
 			<footer className="bf-modal-foot">
-				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Bekor qilish</button>
-				<button type="submit" className="bf-btn" disabled={saving}><Check size={14} /> {editing ? 'Saqlash' : 'To‘lovni saqlash'}</button>
+				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Bekor qiliş</button>
+				<button type="submit" className="bf-btn" disabled={saving}><Check size={14} /> {editing ? 'Saqlaş' : 'Tölovni saqlaş'}</button>
 			</footer>
 		</form>
 	</Modal>

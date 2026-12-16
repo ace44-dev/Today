@@ -54,7 +54,7 @@ export default function AdminLogin() {
       setError(
         err instanceof Error
           ? err.message
-          : 'Tizimga kirishda xatolik yuz berdi.',
+          : 'Tizimga kirişda xatolik yuz berdi.',
       );
     } finally {
       setLoading(false);
@@ -73,10 +73,10 @@ export default function AdminLogin() {
         <div className="lg-card relative rounded-[32px] border border-white/60 bg-white/35 p-8 backdrop-blur-2xl backdrop-saturate-150 sm:p-11">
           <div className="mb-7 flex items-center gap-3">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#14153a] text-xl font-extrabold text-[#c6f51d] shadow-[0_8px_20px_-8px_rgba(20,21,58,.6)]">T</span>
-            <div className="leading-tight"><b className="block text-lg tracking-tight">Today Ta’lim</b><small className="text-xs font-medium text-[#55577c]">Boshqaruv paneli</small></div>
+            <div className="leading-tight"><b className="block text-lg tracking-tight">Today Ta’lim</b><small className="text-xs font-medium text-[#55577c]">Boşqaruv paneli</small></div>
           </div>
           <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.035em]">Hisobingizga <span className="lg-mark">kiring</span></h2>
-          <p className="mt-3 text-[15px] leading-6 text-[#4b4d72]">Xodim, o‘qituvchi, ombor, filial yoki nashriyot hisobingiz bilan kiring.</p>
+          <p className="mt-3 text-[15px] leading-6 text-[#4b4d72]">Xodim, öqituvçi, ombor, filial yoki naşriyot hisobingiz bilan kiring.</p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <div>
@@ -92,7 +92,7 @@ export default function AdminLogin() {
               <div className="group relative">
                 <LockKeyhole aria-hidden="true" size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7d7fa0] transition-colors group-focus-within:text-[#14153a]" />
                 <input id="admin-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Parolingizni kiriting" autoComplete="current-password" required className={`${field} pr-14`} />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-xl text-[#6b6d8a] transition hover:bg-white/70 hover:text-[#14153a]" aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}>
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-xl text-[#6b6d8a] transition hover:bg-white/70 hover:text-[#14153a]" aria-label={showPassword ? 'Parolni yaşiriş' : 'Parolni körsatiş'}>
                   {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>
               </div>
@@ -102,7 +102,7 @@ export default function AdminLogin() {
 
             <button type="submit" disabled={loading} className="lg-btn group relative flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-[#14153a] px-5 text-base font-bold text-[#c6f51d] transition active:scale-[.99] disabled:cursor-wait disabled:opacity-70">
               {loading ? <LoaderCircle size={19} className="animate-spin" /> : null}
-              {loading ? 'Tekshirilmoqda…' : 'Tizimga kirish'}
+              {loading ? 'Tekşirilmoqda…' : 'Tizimga kiriş'}
               {!loading && <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />}
             </button>
           </form>

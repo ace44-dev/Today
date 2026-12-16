@@ -21,11 +21,11 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (!this.config.get<string>('TELEGRAM_BOT_TOKEN')) {
-      this.logger.warn('Telegram bot token yo‘q; bot polling o‘chiq.');
+      this.logger.warn('Telegram bot token yöq; bot polling öçiq.');
       return;
     }
     if (this.config.get<string>('TELEGRAM_WEBAPP_URL') && !this.webAppUrl()) {
-      this.logger.warn('Telegram WebApp URL HTTPS manzil bo‘lishi kerak; WebApp tugmasi o‘chiq.');
+      this.logger.warn('Telegram WebApp URL HTTPS manzil bölişi kerak; WebApp tugmasi öçiq.');
     }
     this.running = true;
     void this.poll();
@@ -50,7 +50,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
           try {
             await this.handleMessage(update.message);
           } catch (error) {
-            this.logger.error(`Telegram xabari qayta ishlanmadi: ${this.errorMessage(error)}`);
+            this.logger.error(`Telegram xabari qayta işlanmadi: ${this.errorMessage(error)}`);
           }
         }
       } catch (error) {
@@ -76,7 +76,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
       if (known.length) {
         await this.sendWebAppLink(message.chat.id, `Qaytganingiz bilan, <b>${this.escapeHtml(known[0].fullName as string)}</b>!
 
-Pastdagi tugma orqali kabinetni oching — parol so‘ralmaydi.`, botUrl);
+Pastdagi tugma orqali kabinetni oçing — parol söralmaydi.`, botUrl);
         return;
       }
       await this.sendContactPrompt(message.chat.id, botUrl);
@@ -85,14 +85,14 @@ Pastdagi tugma orqali kabinetni oching — parol so‘ralmaydi.`, botUrl);
 
     if (!message.contact) return;
     if (message.contact.user_id !== message.from.id) {
-      await this.sendText(message.chat.id, 'Iltimos, o‘zingizning Telegram raqamingizni ulashing.');
+      await this.sendText(message.chat.id, 'Iltimos, özingizning Telegram raqamingizni ulaşing.');
       return;
     }
 
     const digits = message.contact.phone_number.replace(/\D/g, '');
     const lastNine = digits.slice(-9);
     if (lastNine.length !== 9) {
-      await this.sendText(message.chat.id, 'Telefon raqami noto‘g‘ri ko‘rinishda. Qayta yuboring.');
+      await this.sendText(message.chat.id, 'Telefon raqami notöğri körinişda. Qayta yuboring.');
       return;
     }
 
@@ -105,11 +105,11 @@ Pastdagi tugma orqali kabinetni oching — parol so‘ralmaydi.`, botUrl);
     `, [lastNine]);
 
     if (matches.length === 0) {
-      await this.sendText(message.chat.id, 'Bu raqam o‘qituvchi profilida topilmadi. Administrator profilingizga telefon raqamingizni kiritishi kerak.');
+      await this.sendText(message.chat.id, 'Bu raqam öqituvçi profilida topilmadi. Administrator profilingizga telefon raqamingizni kiritişi kerak.');
       return;
     }
     if (matches.length > 1) {
-      await this.sendText(message.chat.id, 'Bu raqam bir nechta profilga biriktirilgan. Administrator bilan bog‘laning.');
+      await this.sendText(message.chat.id, 'Bu raqam bir neçta profilga biriktirilgan. Administrator bilan boğlaning.');
       return;
     }
 
@@ -121,12 +121,12 @@ Pastdagi tugma orqali kabinetni oching — parol so‘ralmaydi.`, botUrl);
         RETURNING id
       `, [String(message.from.id), teacher.teacherId]);
       if (!linked.length) {
-        await this.sendText(message.chat.id, 'O‘qituvchi profili boshqa Telegram hisobiga ulangan. Administrator yordam berishi kerak.');
+        await this.sendText(message.chat.id, 'Öqituvçi profili boşqa Telegram hisobiga ulangan. Administrator yordam berişi kerak.');
         return;
       }
     } catch (error) {
       if ((error as { code?: string }).code === '23505') {
-        await this.sendText(message.chat.id, 'Bu Telegram hisobi boshqa o‘qituvchi profiliga ulangan. Administrator bilan bog‘laning.');
+        await this.sendText(message.chat.id, 'Bu Telegram hisobi boşqa öqituvçi profiliga ulangan. Administrator bilan boğlaning.');
         return;
       }
       throw error;
@@ -134,30 +134,30 @@ Pastdagi tugma orqali kabinetni oching — parol so‘ralmaydi.`, botUrl);
 
     await this.sendWebAppLink(message.chat.id, `✅ Raqamingiz tasdiqlandi, <b>${this.escapeHtml(teacher.fullName)}</b>.
 
-Endi pastdagi tugma orqali kabinetni parolsiz oching.`, botUrl);
+Endi pastdagi tugma orqali kabinetni parolsiz oçing.`, botUrl);
   }
 
   private async sendContactPrompt(chatId: number, webAppUrl?: string) {
     const text = [
-      '<b>Today Ta’lim</b> ga xush kelibsiz!',
+      '<b>Today Ta’lim</b> ga xuş kelibsiz!',
       '',
-      '<b>O‘qituvchi</b> bo‘lsangiz: <b>«Raqamni ulashish»</b> tugmasini bosing. Raqamingiz administrator kiritgan raqam bilan solishtiriladi va kabinet parolsiz ochiladi.',
+      '<b>Öqituvçi</b> bölsangiz: <b>«Raqamni ulaşiş»</b> tugmasini bosing. Raqamingiz administrator kiritgan raqam bilan soliştiriladi va kabinet parolsiz oçiladi.',
       '',
-      '<b>O‘quvchi</b> bo‘lsangiz: <b>«Kabinetni ochish»</b> tugmasini bosing va o‘qituvchingizdan olgan kod bilan kiring.',
+      '<b>Öquvçi</b> bölsangiz: <b>«Kabinetni oçiş»</b> tugmasini bosing va öqituvçingizdan olgan kod bilan kiring.',
     ].join('\n');
-    const keyboard: Record<string, unknown>[][] = [[{ text: '📱 Raqamni ulashish', request_contact: true }]];
-    if (webAppUrl) keyboard.push([{ text: 'Kabinetni ochish', web_app: { url: webAppUrl } }]);
+    const keyboard: Record<string, unknown>[][] = [[{ text: '📱 Raqamni ulaşiş', request_contact: true }]];
+    if (webAppUrl) keyboard.push([{ text: 'Kabinetni oçiş', web_app: { url: webAppUrl } }]);
     await this.call('sendMessage', {
       chat_id: chatId,
       text,
       parse_mode: 'HTML',
-      reply_markup: { keyboard, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Raqamni ulashing yoki kabinetni oching' },
+      reply_markup: { keyboard, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Raqamni ulaşing yoki kabinetni oçing' },
     });
   }
 
   private async sendWebAppLink(chatId: number, text: string, webAppUrl?: string) {
     if (!webAppUrl) {
-      await this.sendText(chatId, `${text}\n\nWebApp manzili sozlanmagan. Administrator bot sozlamasiga HTTPS manzil kiritishi kerak.`);
+      await this.sendText(chatId, `${text}\n\nWebApp manzili sozlanmagan. Administrator bot sozlamasiga HTTPS manzil kiritişi kerak.`);
       return;
     }
     await this.call('sendMessage', {
@@ -165,7 +165,7 @@ Endi pastdagi tugma orqali kabinetni parolsiz oching.`, botUrl);
       text,
       parse_mode: 'HTML',
       reply_markup: {
-        keyboard: [[{ text: 'Kabinetni ochish', web_app: { url: webAppUrl } }]],
+        keyboard: [[{ text: 'Kabinetni oçiş', web_app: { url: webAppUrl } }]],
         resize_keyboard: true,
         is_persistent: true,
       },
@@ -179,11 +179,11 @@ Endi pastdagi tugma orqali kabinetni parolsiz oching.`, botUrl);
   /** Bot sahifasi: tavsif (chat ochilmasdan oldingi matn), qisqa tavsif va buyruqlar. */
   private async configureProfile() {
     try {
-      await this.call('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash va kabinetni ochish' }] });
-      await this.call('setMyDescription', { description: 'Today Ta’lim: o‘qituvchilar uchun davomat, baho va jurnal, o‘quvchilar uchun baholar, uyga vazifa va coinlar. Boshlash uchun «Start» ni bosing.' });
+      await this.call('setMyCommands', { commands: [{ command: 'start', description: 'Boşlaş va kabinetni oçiş' }] });
+      await this.call('setMyDescription', { description: 'Today Ta’lim: öqituvçilar uçun davomat, baho va jurnal, öquvçilar uçun baholar, uyga vazifa va coinlar. Boşlaş uçun «Start» ni bosing.' });
       await this.call('setMyShortDescription', { short_description: 'Today Ta’lim: davomat, baho, vazifa va coinlar bitta joyda.' });
     } catch (error) {
-      this.logger.warn(`Bot profilini sozlab bo‘lmadi: ${this.errorMessage(error)}`);
+      this.logger.warn(`Bot profilini sozlab bölmadi: ${this.errorMessage(error)}`);
     }
   }
 
@@ -196,10 +196,10 @@ Endi pastdagi tugma orqali kabinetni parolsiz oching.`, botUrl);
     if (!hubUrl) return;
     try {
       await this.call('setChatMenuButton', {
-        menu_button: { type: 'web_app', text: 'Kabinetni ochish', web_app: { url: hubUrl } },
+        menu_button: { type: 'web_app', text: 'Kabinetni oçiş', web_app: { url: hubUrl } },
       });
     } catch (error) {
-      this.logger.warn(`Telegram menyu tugmasini sozlab bo‘lmadi: ${this.errorMessage(error)}`);
+      this.logger.warn(`Telegram menyu tugmasini sozlab bölmadi: ${this.errorMessage(error)}`);
     }
   }
 
@@ -212,7 +212,7 @@ Endi pastdagi tugma orqali kabinetni parolsiz oching.`, botUrl);
       signal: AbortSignal.timeout(35_000),
     });
     const result = await response.json() as TelegramApiResult<T>;
-    if (!response.ok || !result.ok) throw new Error(result.description || `Telegram ${method} so‘rovi bajarilmadi.`);
+    if (!response.ok || !result.ok) throw new Error(result.description || `Telegram ${method} sörovi bajarilmadi.`);
     return result.result as T;
   }
 

@@ -90,7 +90,7 @@ export class SchoolService {
       });
     } catch (error) {
       if ((error as { code?: string }).code === '23505') {
-        throw new ConflictException('Bu email bilan foydalanuvchi oldin yaratilgan.');
+        throw new ConflictException('Bu email bilan foydalanuvçi oldin yaratilgan.');
       }
       throw error;
     }
@@ -101,10 +101,10 @@ export class SchoolService {
       `SELECT id FROM teachers WHERE id = $1`,
       [dto.teacher_id],
     );
-    if (!teachers.length) throw new BadRequestException('Tanlangan o‘qituvchi topilmadi.');
+    if (!teachers.length) throw new BadRequestException('Tanlangan öqituvçi topilmadi.');
     for (const slot of dto.schedule) {
       if (slot.end_time <= slot.start_time) {
-        throw new BadRequestException('Dars tugash vaqti boshlanish vaqtidan keyin bo‘lishi kerak.');
+        throw new BadRequestException('Dars tugaş vaqti boşlaniş vaqtidan keyin bölişi kerak.');
       }
     }
     const [group] = await this.dataSource.query(
@@ -129,7 +129,7 @@ export class SchoolService {
             AND NOT EXISTS (SELECT 1 FROM school_students ss WHERE ss.intake_id = i.id)
           FOR UPDATE
         `, [dto.intake_id]);
-        if (!intake) throw new BadRequestException('Tanlangan qabul o‘quvchisi topilmadi yoki hali testi tugamagan.');
+        if (!intake) throw new BadRequestException('Tanlangan qabul öquvçisi topilmadi yoki hali testi tugamagan.');
       }
       const testLevel = intake?.testResults?.length
         ? intake.testResults.map((result) => `${result.subject}: ${result.reached_level}-daraja`).join(' · ').slice(0, 120)
@@ -164,7 +164,7 @@ export class SchoolService {
        WHERE u.id = $1 AND u.role = 'teacher'`,
       [teacherId],
     );
-    if (!teacher) throw new NotFoundException('O‘qituvchi topilmadi.');
+    if (!teacher) throw new NotFoundException('Öqituvçi topilmadi.');
     // Jadval bo'yicha keyingi kunlar uchun dars rejalari (sinxronlangan guruhlar) doim tayyor turadi.
     const synced = await this.dataSource.query(
       `SELECT g.id FROM school_groups g JOIN teachers t ON t.id = g.teacher_id
@@ -282,7 +282,7 @@ export class SchoolService {
       return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
     };
     if (!validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
-      throw new BadRequestException('Jurnal sanalari noto‘g‘ri.');
+      throw new BadRequestException('Jurnal sanalari notöğri.');
     }
     const lessons = await this.dataSource.query(`
       SELECT l.id, l.lesson_date::text AS "lessonDate", l.topic, l.homework, l.unit_id AS "unitId",
@@ -325,11 +325,11 @@ export class SchoolService {
       [groupId, dto.lesson_date],
     );
     const lesson = plans[0];
-    if (!lesson) throw new BadRequestException('Bu sana uchun dars rejasini menejer hali kiritmagan.');
+    if (!lesson) throw new BadRequestException('Bu sana uçun dars rejasini menejer hali kiritmagan.');
     // Davomatni o'qituvchi dars boshlanganidan keyin belgilangan daqiqa ichida olishi kerak, keyin uni menejer oladi.
     const window = attendanceWindowOf(lesson, await getGraceMinutes(this.dataSource));
     if (window.state === 'locked') {
-      throw new ConflictException(`Davomat vaqti o‘tgan: dars boshlanganidan ${window.graceMinutes} daqiqa ichida olinishi kerak edi. Davomatni menejer oladi, shundan keyin baholarni to‘ldirishingiz mumkin.`);
+      throw new ConflictException(`Davomat vaqti ötgan: dars boşlanganidan ${window.graceMinutes} daqiqa içida olinişi kerak edi. Davomatni menejer oladi, şundan keyin baholarni töldirişingiz mumkin.`);
     }
     // Davomatni menejer olgan bo'lsa, o'qituvchi uni o'zgartira olmaydi (baho va vazifa o'zgaradi).
     if (window.state === 'taken_by_staff') {
@@ -340,14 +340,14 @@ export class SchoolService {
       dto = { ...dto, entries: dto.entries.map((entry) => ({ ...entry, attendance: fixed.get(entry.student_id) ?? entry.attendance })) };
     }
     const uniqueStudentIds = new Set(dto.entries.map((entry) => entry.student_id));
-    if (uniqueStudentIds.size !== dto.entries.length) throw new BadRequestException('Jurnalda o‘quvchi takrorlangan.');
+    if (uniqueStudentIds.size !== dto.entries.length) throw new BadRequestException('Jurnalda öquvçi takrorlangan.');
     const roster = await this.dataSource.query(
       `SELECT id FROM school_students WHERE group_id = $1 AND is_active = true`,
       [groupId],
     );
     const rosterIds = new Set<number>(roster.map((student: { id: number }) => Number(student.id)));
     if (dto.entries.some((entry) => !rosterIds.has(entry.student_id))) {
-      throw new BadRequestException('Tanlangan o‘quvchi bu guruhga biriktirilmagan.');
+      throw new BadRequestException('Tanlangan öquvçi bu guruhga biriktirilmagan.');
     }
 
     const before = await this.push.snapshotLesson(lesson.id);
@@ -408,7 +408,7 @@ export class SchoolService {
       WHERE s.id = $1 AND t.user_id = $2 AND s.is_active = true
     `, [studentId, teacherId]);
     const student = rows[0];
-    if (!student) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!student) throw new NotFoundException('Öquvçi topilmadi.');
     const history = await this.dataSource.query(`
       SELECT l.lesson_date::text AS "lessonDate", l.topic,
              e.lesson_grade AS "lessonGrade", e.homework_grade AS "homeworkGrade",

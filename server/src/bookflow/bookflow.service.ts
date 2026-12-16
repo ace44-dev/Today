@@ -54,7 +54,7 @@ export class BookflowService {
 
   private async assertBranch(actor: Actor, branchId: string) {
     const own = await this.ownBranch(actor);
-    if (own !== null && own !== branchId) throw new ForbiddenException('Bu filial sizga tegishli emas.');
+    if (own !== null && own !== branchId) throw new ForbiddenException('Bu filial sizga tegişli emas.');
   }
 
   private async lock(manager: EntityManager) {
@@ -238,12 +238,12 @@ export class BookflowService {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const [today] = await manager.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS d`);
-      if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana noto‘g‘ri.');
-      if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bo‘lmaydi.');
+      if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana notöğri.');
+      if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bölmaydi.');
       const debt = await this.supplierDebtCents(manager);
       const amount = cents(dto.amount);
-      if (debt === 0) throw new BadRequestException('Nashriyot oldida qarz yo‘q.');
-      if (amount > debt) throw new BadRequestException(`Summa qarzdan oshib ketdi (qarz ${debt / 100} so‘m).`);
+      if (debt === 0) throw new BadRequestException('Naşriyot oldida qarz yöq.');
+      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${debt / 100} söm).`);
       const [row] = await manager.query(
         `INSERT INTO bf_supplier_payments (amount, paid_on, note, created_by) VALUES ($1, COALESCE($2::date, $3::date), $4, $5) RETURNING id`,
         [amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],
@@ -256,7 +256,7 @@ export class BookflowService {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const rows: { id: number }[] = await manager.query(`UPDATE bf_supplier_payments SET voided_at = now(), voided_by = $2 WHERE id = $1 AND voided_at IS NULL RETURNING id`, [id, actor.sub]);
-      if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('To‘lov topilmadi yoki allaqachon bekor qilingan.');
+      if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('Tölov topilmadi yoki allaqaçon bekor qilingan.');
       return { ok: true };
     });
   }
@@ -285,11 +285,11 @@ export class BookflowService {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const [request] = await manager.query(`SELECT branch_id, cancelled FROM bf_requests WHERE id = $1 FOR UPDATE`, [id]);
-      if (!request) throw new NotFoundException('So‘rov topilmadi.');
+      if (!request) throw new NotFoundException('Sörov topilmadi.');
       await this.assertBranch(actor, request.branch_id);
-      if (request.cancelled) throw new ConflictException('So‘rov allaqachon bekor qilingan.');
+      if (request.cancelled) throw new ConflictException('Sörov allaqaçon bekor qilingan.');
       const [shipped] = await manager.query(`SELECT 1 FROM bf_shipments WHERE request_id = $1 LIMIT 1`, [id]);
-      if (shipped) throw new ConflictException('Kitob yuborilgan so‘rovni bekor qilib bo‘lmaydi.');
+      if (shipped) throw new ConflictException('Kitob yuborilgan sörovni bekor qilib bölmaydi.');
       await manager.query(`UPDATE bf_requests SET cancelled = true WHERE id = $1`, [id]);
       return { ok: true };
     });
@@ -302,7 +302,7 @@ export class BookflowService {
         `SELECT branch_id, received_at, 'YU-' || extract(year FROM shipped_at AT TIME ZONE 'Asia/Tashkent')::int || '-' || lpad(id::text, 4, '0') AS number FROM bf_shipments WHERE id = $1 FOR UPDATE`, [id]);
       if (!shipment) throw new NotFoundException('Yuborma topilmadi.');
       await this.assertBranch(actor, shipment.branch_id);
-      if (shipment.received_at) throw new ConflictException('Bu yuborma allaqachon qabul qilingan.');
+      if (shipment.received_at) throw new ConflictException('Bu yuborma allaqaçon qabul qilingan.');
       const sent: SentLine[] = await manager.query(`SELECT book_id, quantity FROM bf_shipment_lines WHERE shipment_id = $1 ORDER BY book_id`, [id]);
       const counted = this.count(sent, dto);
       await manager.query(`UPDATE bf_shipments SET received_at = now(), receive_note = $2 WHERE id = $1`, [id, (dto.note ?? '').trim()]);
@@ -337,12 +337,12 @@ export class BookflowService {
       let studentName = dto.studentName.trim();
       if (dto.studentId !== undefined) {
         const [student] = await manager.query(`SELECT full_name FROM school_students WHERE id = $1`, [dto.studentId]);
-        if (!student) throw new BadRequestException('O‘quvchi topilmadi.');
+        if (!student) throw new BadRequestException('Öquvçi topilmadi.');
         studentName = student.full_name;
       }
       const total = cents(book.price * dto.quantity);
       const paid = dto.paid === undefined ? total : cents(dto.paid);
-      if (paid > total) throw new BadRequestException(`Olingan pul kitob narxidan (${total / 100} so‘m) ko‘p bo‘lishi mumkin emas.`);
+      if (paid > total) throw new BadRequestException(`Olingan pul kitob narxidan (${total / 100} söm) köp bölişi mumkin emas.`);
 
       const [sale] = await manager.query(
         `INSERT INTO bf_sales (branch_id, student_id, student_name, book_id, quantity, unit_price, paid, note, created_by)
@@ -364,8 +364,8 @@ export class BookflowService {
       await this.assertBranch(actor, sale.branch_id);
       const left = cents(sale.price * sale.quantity) - cents(sale.paid);
       const amount = cents(dto.amount);
-      if (left <= 0) throw new ConflictException('Bu kitob uchun pul to‘liq olingan.');
-      if (amount > left) throw new BadRequestException(`Qolgan qarz ${left / 100} so‘m, undan ko‘p kiritib bo‘lmaydi.`);
+      if (left <= 0) throw new ConflictException('Bu kitob uçun pul töliq olingan.');
+      if (amount > left) throw new BadRequestException(`Qolgan qarz ${left / 100} söm, undan köp kiritib bölmaydi.`);
       await manager.query(`UPDATE bf_sales SET paid = $2 WHERE id = $1`, [id, (cents(sale.paid) + amount) / 100]);
       await manager.query(`INSERT INTO bf_sale_payments (sale_id, amount, created_by) VALUES ($1, $2, $3)`, [id, amount / 100, actor.sub]);
       return { ok: true };
@@ -379,10 +379,10 @@ export class BookflowService {
       const [sale] = await manager.query(
         `SELECT s.branch_id, s.book_id, s.quantity, s.student_name, b.title FROM bf_sales s JOIN books b ON b.id = s.book_id
          WHERE s.id = $1 AND s.voided_at IS NULL FOR UPDATE OF s`, [id]);
-      if (!sale) throw new NotFoundException('Yozuv topilmadi yoki allaqachon bekor qilingan.');
+      if (!sale) throw new NotFoundException('Yozuv topilmadi yoki allaqaçon bekor qilingan.');
       await this.assertBranch(actor, sale.branch_id);
       await manager.query(`UPDATE bf_sales SET voided_at = now(), voided_by = $2 WHERE id = $1`, [id, actor.sub]);
-      await this.move(manager, sale.branch_id, sale.book_id, sale.quantity, 'adjust', `Berish bekor qilindi: ${sale.student_name} · ${sale.title}`);
+      await this.move(manager, sale.branch_id, sale.book_id, sale.quantity, 'adjust', `Beriş bekor qilindi: ${sale.student_name} · ${sale.title}`);
       return { ok: true };
     });
   }
@@ -405,11 +405,11 @@ export class BookflowService {
   async shipRequest(id: number, dto: ShipRequestDto) {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
-      if (!isRealDate(dto.dueDate)) throw new BadRequestException('To‘lov muddati noto‘g‘ri sana.');
+      if (!isRealDate(dto.dueDate)) throw new BadRequestException('Tölov muddati notöğri sana.');
       const [now] = await manager.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS d`);
-      if (dto.dueDate < now.d) throw new BadRequestException('To‘lov muddati o‘tgan sana bo‘lishi mumkin emas.');
+      if (dto.dueDate < now.d) throw new BadRequestException('Tölov muddati ötgan sana bölişi mumkin emas.');
       const [request] = await manager.query(`SELECT id, branch_id, cancelled, ${num('SO', 'bf_requests')} AS number FROM bf_requests WHERE id = $1 FOR UPDATE`, [id]);
-      if (!request || request.cancelled) throw new NotFoundException('So‘rov topilmadi.');
+      if (!request || request.cancelled) throw new NotFoundException('Sörov topilmadi.');
       const lines = await this.cleanLines(manager, dto.lines);
       const outstanding: { book_id: number; qty: number }[] = await manager.query(
         `SELECT l.book_id, l.quantity - COALESCE((SELECT SUM(COALESCE(sl.received_quantity, sl.quantity)) FROM bf_shipment_lines sl JOIN bf_shipments s ON s.id = sl.shipment_id
@@ -418,7 +418,7 @@ export class BookflowService {
       for (const line of lines) {
         const title = await this.titleOf(manager, line.bookId);
         const need = Number(outstanding.find((item) => item.book_id === line.bookId)?.qty ?? 0);
-        if (line.quantity > need) throw new BadRequestException(`“${title}”: so‘ralganidan ko‘p yuborib bo‘lmaydi (qolgan ${need} ta).`);
+        if (line.quantity > need) throw new BadRequestException(`“${title}”: söralganidan köp yuborib bölmaydi (qolgan ${need} ta).`);
         const have = await this.stockOf(manager, WAREHOUSE, line.bookId);
         if (line.quantity > have) throw new BadRequestException(`“${title}”: omborda yetarli emas (${have} ta bor).`);
       }
@@ -430,7 +430,7 @@ export class BookflowService {
         await manager.query(
           `INSERT INTO bf_shipment_lines (shipment_id, book_id, quantity, unit_price) SELECT $1, $2, $3, price FROM books WHERE id = $2`,
           [shipment.id, line.bookId, line.quantity]);
-        await this.move(manager, WAREHOUSE, line.bookId, -line.quantity, 'shipment_out', `${shipment.number} · ${request.number} so‘rovi`);
+        await this.move(manager, WAREHOUSE, line.bookId, -line.quantity, 'shipment_out', `${shipment.number} · ${request.number} sörovi`);
       }
       return { id: String(shipment.id) };
     });
@@ -442,12 +442,12 @@ export class BookflowService {
       await this.lock(manager);
       if (!(await this.branchNames(manager)).some((branch) => branch.id === dto.branchId)) throw new BadRequestException('Filial topilmadi.');
       const [today] = await manager.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS d`);
-      if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana noto‘g‘ri.');
-      if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bo‘lmaydi.');
+      if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana notöğri.');
+      if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bölmaydi.');
       const debt = await this.debtCents(manager, dto.branchId);
       const amount = cents(dto.amount);
-      if (debt === 0) throw new BadRequestException('Bu filialning qarzi yo‘q.');
-      if (amount > debt) throw new BadRequestException(`Summa qarzdan oshib ketdi (qarz ${debt / 100} so‘m).`);
+      if (debt === 0) throw new BadRequestException('Bu filialning qarzi yöq.');
+      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${debt / 100} söm).`);
       const [row] = await manager.query(
         `INSERT INTO bf_payments (branch_id, amount, paid_on, note, created_by) VALUES ($1, $2, COALESCE($3::date, $4::date), $5, $6) RETURNING id`,
         [dto.branchId, amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],
@@ -461,7 +461,7 @@ export class BookflowService {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const rows: { id: number }[] = await manager.query(`UPDATE bf_payments SET voided_at = now(), voided_by = $2 WHERE id = $1 AND voided_at IS NULL RETURNING id`, [id, actor.sub]);
-      if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('To‘lov topilmadi yoki allaqachon bekor qilingan.');
+      if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('Tölov topilmadi yoki allaqaçon bekor qilingan.');
       return { ok: true };
     });
   }
@@ -480,7 +480,7 @@ export class BookflowService {
       const requestIds = [...new Set(dto.requestIds)];
       if (requestIds.length) {
         const found: { id: number }[] = await manager.query(`SELECT id FROM bf_requests WHERE id = ANY($1::int[])`, [requestIds]);
-        if (found.length !== requestIds.length) throw new BadRequestException('So‘rov topilmadi.');
+        if (found.length !== requestIds.length) throw new BadRequestException('Sörov topilmadi.');
       }
       const [order] = await manager.query(`INSERT INTO bf_print_orders (note, created_by) VALUES ($1, $2) RETURNING id`, [(dto.note ?? '').trim(), actor.sub]);
       for (const line of lines) await manager.query(`INSERT INTO bf_print_order_lines (print_order_id, book_id, quantity, unit_price) SELECT $1, $2, $3, COALESCE(price, 0) FROM books WHERE id = $2`, [order.id, line.bookId, line.quantity]);
@@ -495,7 +495,7 @@ export class BookflowService {
       const [order] = await manager.query(`SELECT status FROM bf_print_orders WHERE id = $1 FOR UPDATE`, [id]);
       if (!order) throw new NotFoundException('Buyurtma topilmadi.');
       const next = PRINT_NEXT[order.status];
-      if (!next) throw new ConflictException('Buyurtma allaqachon yetkazilgan.');
+      if (!next) throw new ConflictException('Buyurtma allaqaçon yetkazilgan.');
       await manager.query(`UPDATE bf_print_orders SET status = $2 WHERE id = $1`, [id, next]);
       return { status: next };
     });
@@ -508,7 +508,7 @@ export class BookflowService {
       const [order] = await manager.query(`SELECT status, received_at, ${num('TP', 'bf_print_orders')} AS number FROM bf_print_orders WHERE id = $1 FOR UPDATE`, [id]);
       if (!order) throw new NotFoundException('Buyurtma topilmadi.');
       if (order.status !== 'delivered') throw new ConflictException('Tipografiya hali yetkazganini tasdiqlamagan.');
-      if (order.received_at) throw new ConflictException('Bu buyurtma allaqachon qabul qilingan.');
+      if (order.received_at) throw new ConflictException('Bu buyurtma allaqaçon qabul qilingan.');
       const sent: SentLine[] = await manager.query(`SELECT book_id, quantity FROM bf_print_order_lines WHERE print_order_id = $1 ORDER BY book_id`, [id]);
       const counted = this.count(sent, dto);
       await manager.query(`UPDATE bf_print_orders SET received_at = now(), receive_note = $2 WHERE id = $1`, [id, (dto.note ?? '').trim()]);
@@ -530,7 +530,7 @@ export class BookflowService {
       const bookId = Number(dto.bookId);
       await this.cleanLines(manager, [{ bookId: dto.bookId, quantity: 1 }]);
       const delta = dto.quantity - (await this.stockOf(manager, dto.locationId, bookId));
-      if (delta === 0) throw new BadRequestException('Qoldiq o‘zgarmadi.');
+      if (delta === 0) throw new BadRequestException('Qoldiq özgarmadi.');
       await this.move(manager, dto.locationId, bookId, delta, 'adjust', (dto.note ?? '').trim() || 'Inventarizatsiya');
       return { ok: true };
     });

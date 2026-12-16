@@ -258,7 +258,7 @@ export class BooksService {
   async createOrder(dto: CreateOrderDto, userId: number) {
     const bookIds = [...new Set(dto.items.map((item) => item.bookId))];
     if (bookIds.length !== dto.items.length) {
-      throw new BadRequestException('Bir kitob buyurtmada faqat bir marta bo‘lishi kerak.');
+      throw new BadRequestException('Bir kitob buyurtmada faqat bir marta bölişi kerak.');
     }
     const branch = dto.branch?.trim() || (await this.defaultBranch());
 
@@ -320,11 +320,11 @@ export class BooksService {
 
       if (!TRANSITIONS[order.status as OrderStatus].includes(dto.status)) {
         throw new BadRequestException(
-          'Buyurtmani bu holatdan tanlangan holatga o‘tkazib bo‘lmaydi.',
+          'Buyurtmani bu holatdan tanlangan holatga ötkazib bölmaydi.',
         );
       }
       if (!ROLE_TARGETS[user.role].includes(dto.status)) {
-        throw new ForbiddenException('Bu holatga o‘tkazish huquqingiz yo‘q.');
+        throw new ForbiddenException('Bu holatga ötkaziş huquqingiz yöq.');
       }
 
       await manager.query(
@@ -348,7 +348,7 @@ export class BooksService {
       );
       if (!order) throw new NotFoundException('Buyurtma topilmadi.');
       if (order.status === 'delivered' || order.status === 'cancelled') {
-        throw new BadRequestException('Yakunlangan buyurtma narxini o‘zgartirib bo‘lmaydi.');
+        throw new BadRequestException('Yakunlangan buyurtma narxini özgartirib bölmaydi.');
       }
 
       for (const item of dto.items) {
@@ -358,7 +358,7 @@ export class BooksService {
           [item.itemId, id, item.unitPrice],
         );
         if (!returnedRows(updated)[0]) {
-          throw new BadRequestException('Buyurtmada bunday kitob qatori yo‘q.');
+          throw new BadRequestException('Buyurtmada bunday kitob qatori yöq.');
         }
       }
 
@@ -386,17 +386,17 @@ export class BooksService {
   async setPayment(id: number, dto: PaymentDto, userId: number) {
     const order = await this.findOrder(id);
     if (order.status === 'cancelled') {
-      throw new BadRequestException('Bekor qilingan buyurtmaga to‘lov kiritib bo‘lmaydi.');
+      throw new BadRequestException('Bekor qilingan buyurtmaga tölov kiritib bölmaydi.');
     }
     if (order.unpricedItems > 0) {
-      throw new BadRequestException('To‘lovdan oldin barcha kitoblar narxi kiritilishi kerak.');
+      throw new BadRequestException('Tölovdan oldin barça kitoblar narxi kiritilişi kerak.');
     }
     if (dto.paidAmount > order.total) {
-      throw new BadRequestException('To‘langan summa jami summadan oshib ketdi.');
+      throw new BadRequestException('Tölangan summa jami summadan oşib ketdi.');
     }
     const delta = Math.round((dto.paidAmount - order.paidAmount) * 100) / 100;
     if (delta < 0) {
-      throw new BadRequestException('Kiritilgan to‘lovni kamaytirib bo‘lmaydi.');
+      throw new BadRequestException('Kiritilgan tölovni kamaytirib bölmaydi.');
     }
 
     await this.dataSource.transaction(async (manager) => {
@@ -408,7 +408,7 @@ export class BooksService {
         const [payment] = await manager.query(
           `INSERT INTO book_payments (branch, amount, note, order_id, created_by)
            VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-          [order.branch || (await this.defaultBranch()), delta, `#${id} buyurtma uchun`, id, userId],
+          [order.branch || (await this.defaultBranch()), delta, `#${id} buyurtma uçun`, id, userId],
         );
         await manager.query(
           `INSERT INTO book_payment_allocations (payment_id, order_id, amount) VALUES ($1, $2, $3)`,

@@ -45,10 +45,10 @@ export class ApplicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Barcha arizalar ro‘yxatini olish',
+    summary: 'Barça arizalar röyxatini oliş',
   })
   @ApiUnauthorizedResponse({
-    description: 'Admin avtorizatsiyasidan o‘tmagan.',
+    description: 'Admin avtorizatsiyasidan ötmagan.',
   })
   findAll(
     @Query('q') q?: string,
@@ -68,10 +68,10 @@ export class ApplicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Arizalar statistikasini olish',
+    summary: 'Arizalar statistikasini oliş',
   })
   @ApiUnauthorizedResponse({
-    description: 'Admin avtorizatsiyasidan o‘tmagan.',
+    description: 'Admin avtorizatsiyasidan ötmagan.',
   })
   getStats() {
     return this.applicationsService.getStats();
@@ -86,13 +86,13 @@ export class ApplicationsController {
   @RateLimit(5, 60)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Kursga yozilish uchun ariza yuborish',
+    summary: 'Kursga yoziliş uçun ariza yuboriş',
   })
   @ApiCreatedResponse({
     description: 'Ariza muvaffaqiyatli qabul qilindi.',
   })
   @ApiBadRequestResponse({
-    description: 'Yuborilgan ma’lumotlar noto‘g‘ri.',
+    description: 'Yuborilgan ma’lumotlar notöğri.',
   })
   create(@Body() dto: CreateApplicationDto) {
     return this.applicationsService.create(dto);
@@ -106,10 +106,10 @@ export class ApplicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Ariza holatini yangilash',
+    summary: 'Ariza holatini yangilaş',
   })
   @ApiUnauthorizedResponse({
-    description: 'Admin avtorizatsiyasidan o‘tmagan.',
+    description: 'Admin avtorizatsiyasidan ötmagan.',
   })
   updateStatus(
     @Param('id', ParseIntPipe) id: number,

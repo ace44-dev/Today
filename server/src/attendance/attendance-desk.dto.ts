@@ -10,7 +10,7 @@ export class SheetEntryDto {
 
 export class SaveSheetDto {
   @Type(() => Number) @IsInt() @Min(1) groupId: number;
-  @Matches(DATE, { message: 'Sana YYYY-MM-DD ko‘rinishida bo‘lsin.' }) date: string;
+  @Matches(DATE, { message: 'Sana YYYY-MM-DD körinişida bölsin.' }) date: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => SheetEntryDto) entries: SheetEntryDto[];
 }
 

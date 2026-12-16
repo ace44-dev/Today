@@ -27,11 +27,11 @@ export default function BranchPayments() {
 	}, tab === 'open' ? { key: 'due', dir: 'asc' } : { key: 'shipped', dir: 'desc' })
 
 	return <div className="bf-view">
-		<PageHead icon={ReceiptText} title="To‘lovlar va muddatlar" />
+		<PageHead icon={ReceiptText} title="Tölovlar va muddatlar" />
 
 		<div className="bf-two">
 			<section className="bf-panel">
-				<header className="bf-panel-head"><h2>Omborga topshirilgan pullar</h2><span className="bf-faint">Jami <b>{formatSum(handedOverTotal(state.payments, branchId))}</b> so‘m</span></header>
+				<header className="bf-panel-head"><h2>Omborga topşirilgan pullar</h2><span className="bf-faint">Jami <b>{formatSum(handedOverTotal(state.payments, branchId))}</b> söm</span></header>
 				<div className="bf-table-wrap bf-scroll">
 					<table className="bf-data-table is-flush is-fixed">
 						<colgroup><col style={{ width: '26%' }} /><col style={{ width: '44%' }} /><col style={{ width: '30%' }} /></colgroup>
@@ -39,23 +39,23 @@ export default function BranchPayments() {
 						<tbody>{myPayments.map(item => <tr key={item.id}>
 							<td className="bf-nowrap">{fmtDate(item.paidOn)}</td>
 							<td className="bf-cell-books">{item.note || '—'}</td>
-							<td className="is-num bf-nowrap"><b>{formatSum(item.amount)}</b> <small className="bf-faint">so‘m</small></td>
+							<td className="is-num bf-nowrap"><b>{formatSum(item.amount)}</b> <small className="bf-faint">söm</small></td>
 						</tr>)}</tbody>
 					</table>
-					{myPayments.length === 0 && <div className="bf-empty">Hali pul topshirilmagan.</div>}
+					{myPayments.length === 0 && <div className="bf-empty">Hali pul topşirilmagan.</div>}
 				</div>
 			</section>
-			<div className="bf-kpi-stack" aria-label="Qarz ko‘rsatkichlari">
-				<Kpi hero label="JAMI QARZ" value={formatSum(branchDebt(mine, branchId))} unit="so‘m" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta yuborma to‘lanmagan</>} />
+			<div className="bf-kpi-stack" aria-label="Qarz körsatkiçlari">
+				<Kpi hero label="JAMI QARZ" value={formatSum(branchDebt(mine, branchId))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta yuborma tölanmagan</>} />
 				{overdue.length > 0 || !next
-					? <Kpi danger={overdue.length > 0} label="MUDDATI O‘TGAN" value={formatSum(overdue.reduce((sum, item) => sum + shipmentDue(item), 0))} unit="so‘m" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta yuborma kechikkan</>} />
-					: <Kpi label="ENG YAQIN MUDDAT" value={fmtDate(next.dueDate)} icon={<CalendarClock size={14} />} foot={<>{dueLabel(next, now)} · {formatSum(shipmentDue(next))} so‘m</>} />}
+					? <Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={formatSum(overdue.reduce((sum, item) => sum + shipmentDue(item), 0))} unit="söm" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta yuborma keçikkan</>} />
+					: <Kpi label="ENG YAQIN MUDDAT" value={fmtDate(next.dueDate)} icon={<CalendarClock size={14} />} foot={<>{dueLabel(next, now)} · {formatSum(shipmentDue(next))} söm</>} />}
 			</div>
 		</div>
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
-			{ key: 'open', label: 'To‘lanmagan', icon: Clock, count: open.length },
-			{ key: 'paid', label: 'To‘langan', icon: CheckCircle2, count: paid.length },
+			{ key: 'open', label: 'Tölanmagan', icon: Clock, count: open.length },
+			{ key: 'paid', label: 'Tölangan', icon: CheckCircle2, count: paid.length },
 		]} />
 
 		<div className="bf-table-wrap">
@@ -64,7 +64,7 @@ export default function BranchPayments() {
 					<SortTh id="number" label="Yuborma" sort={sort} onSort={toggle} />
 					<th>Kitoblar</th>
 					<SortTh id="shipped" label="Yuborilgan" sort={sort} onSort={toggle} />
-					<SortTh id="due" label={tab === 'open' ? 'Muddat' : 'To‘langan'} sort={sort} onSort={toggle} />
+					<SortTh id="due" label={tab === 'open' ? 'Muddat' : 'Tölangan'} sort={sort} onSort={toggle} />
 					<SortTh id="total" label={tab === 'open' ? 'Qoldiq' : 'Summa'} sort={sort} onSort={toggle} className="is-num" />
 				</tr></thead>
 				<tbody>{shown.map(item => {
@@ -75,11 +75,11 @@ export default function BranchPayments() {
 						<td className="bf-cell-books" title={summarize(state, item.lines, 10)}>{summarize(state, item.lines, 2)}</td>
 						<td className="bf-nowrap">{fmtDate(item.shippedAt)}{!item.receivedAt && <span className="bf-tag is-warn" title="Siz hali qabul qilmagansiz">Qabul kutilmoqda</span>}</td>
 						<td className="bf-nowrap"><span className={`bf-due is-${status}`}>{item.paidAt ? fmtDate(item.paidAt) : `${fmtDate(item.dueDate)} · ${dueLabel(item, now)}`}</span></td>
-						<td className="is-num bf-nowrap"><b>{formatSum(partial ? shipmentDue(item) : shipmentTotal(item))}</b> <small className="bf-faint">so‘m</small>{partial && <small className="bf-sub">{formatSum(shipmentTotal(item))} dan {formatSum(item.paidAmount)} to‘langan</small>}</td>
+						<td className="is-num bf-nowrap"><b>{formatSum(partial ? shipmentDue(item) : shipmentTotal(item))}</b> <small className="bf-faint">söm</small>{partial && <small className="bf-sub">{formatSum(shipmentTotal(item))} dan {formatSum(item.paidAmount)} tölangan</small>}</td>
 					</tr>
 				})}</tbody>
 			</table>
-			{shown.length === 0 && <div className="bf-empty">{tab === 'open' ? 'Qarz yo‘q: hamma narsa to‘langan.' : 'Hali to‘langan yuborma yo‘q.'}</div>}
+			{shown.length === 0 && <div className="bf-empty">{tab === 'open' ? 'Qarz yöq: hamma narsa tölangan.' : 'Hali tölangan yuborma yöq.'}</div>}
 		</div>
 	</div>
 }

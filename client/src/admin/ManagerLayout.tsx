@@ -37,16 +37,16 @@ interface NavItem {
 /** Menejer — bitta filial rahbari: vazifani superadmindan oladi, o‘qituvchilarga topshiradi. */
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck },
-  { section: "O‘QUVCHI YO‘LI", label: "Qabul", path: "/admin/students", icon: UserPlus },
-  { section: "O‘QUVCHI YO‘LI", label: "Guruhga qo‘yish", path: "/admin/deals", icon: Handshake },
-  { section: "O‘QUVCHI YO‘LI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
-  { section: "O‘QUVCHI YO‘LI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
+  { section: "ÖQUVÇI YÖLI", label: "Qabul", path: "/admin/students", icon: UserPlus },
+  { section: "ÖQUVÇI YÖLI", label: "Guruhga qöyiş", path: "/admin/deals", icon: Handshake },
+  { section: "ÖQUVÇI YÖLI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
+  { section: "ÖQUVÇI YÖLI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
   { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
   { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
   { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
   { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
   { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
-  { section: "SOZLASH", label: "Do‘kon", path: "/admin/shop", icon: Gift },
+  { section: "SOZLASH", label: "Dökon", path: "/admin/shop", icon: Gift },
 ];
 
 const COLLAPSE_KEY = "mg-collapsed";
@@ -108,15 +108,15 @@ export default function ManagerLayout() {
             <button
               type="button"
               className="mg-collapse"
-              aria-label={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              aria-label={collapsed ? "Yon menyuni oçiş" : "Yon menyuni yopiş"}
               aria-expanded={!collapsed}
-              title={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              title={collapsed ? "Yon menyuni oçiş" : "Yon menyuni yopiş"}
               onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? "0" : "1"); return !value; })}
             >
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : 'Filial boshqaruvi'}</span>
+            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : 'Filial boşqaruvi'}</span>
             <h1>Menejer paneli</h1>
             </div>
           </div>

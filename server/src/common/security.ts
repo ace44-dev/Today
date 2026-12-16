@@ -24,7 +24,7 @@ export function assertSecureConfig(
 
   if (secret.length < MIN_JWT_SECRET_LENGTH) {
     throw new Error(
-      `JWT_SECRET kamida ${MIN_JWT_SECRET_LENGTH} belgidan iborat bo'lishi kerak. ${HOWTO}`,
+      `JWT_SECRET kamida ${MIN_JWT_SECRET_LENGTH} belgidan iborat bölişi kerak. ${HOWTO}`,
     );
   }
 
@@ -32,7 +32,7 @@ export function assertSecureConfig(
     createHash('sha256').update(secret).digest('hex') === LEAKED_JWT_SECRET_SHA256;
   if (leaked) {
     const message =
-      "JWT_SECRET ochiq repozitoriyda e'lon qilingan namunaviy qiymat. " + HOWTO;
+      "JWT_SECRET oçiq repozitoriyda e'lon qilingan namunaviy qiymat. " + HOWTO;
     if (env.NODE_ENV === 'production') throw new Error(message);
     warn(`[XAVFSIZLIK] ${message}`);
   }
@@ -41,12 +41,12 @@ export function assertSecureConfig(
     const missing = ['CORS_ORIGIN', 'DB_PASSWORD'].filter((name) => !env[name]);
     if (missing.length > 0) {
       throw new Error(
-        `Production uchun majburiy sozlamalar berilmagan: ${missing.join(', ')}.`,
+        `Production uçun majburiy sozlamalar berilmagan: ${missing.join(', ')}.`,
       );
     }
     if (!env.TRUST_PROXY) {
       warn(
-        "[SOZLAMA] TRUST_PROXY berilmagan: reverse proxy (nginx) orqasida bo'lsa 1 qo'ying, aks holda login cheklovi barcha foydalanuvchilarni bitta IP deb hisoblaydi.",
+        "[SOZLAMA] TRUST_PROXY berilmagan: reverse proxy (nginx) orqasida bölsa 1 qöying, aks holda login çeklovi barça foydalanuvçilarni bitta IP deb hisoblaydi.",
       );
     }
     if (env.SWAGGER_ENABLED === 'true') {

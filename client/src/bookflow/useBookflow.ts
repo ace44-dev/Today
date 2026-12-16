@@ -6,7 +6,7 @@ import type { ActionResult, BookflowState } from './types'
 
 export function useBookflow() {
 	const shared = useContext(BookflowContext)
-	if (!shared) throw new Error('BookflowProvider ilova qobig‘ida bo‘lishi kerak.')
+	if (!shared) throw new Error('BookflowProvider ilova qobiğida bölişi kerak.')
 	const state: BookflowState = useSyncExternalStore(subscribeBookflow, getBookflowState)
 	const { toast } = shared
 

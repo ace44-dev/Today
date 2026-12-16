@@ -54,7 +54,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 				setSecondsLeft(loaded.remainingSec)
 				setPaper(loaded)
 			},
-			cause => setLoadError(cause instanceof Error ? cause.message : 'Varaqni yuklab bo‘lmadi.'),
+			cause => setLoadError(cause instanceof Error ? cause.message : 'Varaqni yuklab bölmadi.'),
 		)
 	}, [sittingId])
 	useEffect(load, [load])
@@ -79,7 +79,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 			setSent(true)
 			onSubmitted()
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : 'Javoblarni yuborib bo‘lmadi.')
+			setError(cause instanceof Error ? cause.message : 'Javoblarni yuborib bölmadi.')
 			setConfirming(false)
 		} finally {
 			setSending(false)
@@ -118,9 +118,9 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 				{header}
 				<section className="exam-run-ready-card">
 					<span className="exam-run-setup-icon"><CircleAlert size={28} /></span>
-					<h1>Varaq ochilmadi</h1>
+					<h1>Varaq oçilmadi</h1>
 					<p>{loadError}</p>
-					<div className="exam-run-ready-actions"><button type="button" onClick={load}>Qayta urinish</button></div>
+					<div className="exam-run-ready-actions"><button type="button" onClick={load}>Qayta uriniş</button></div>
 				</section>
 			</main>
 		)
@@ -146,12 +146,12 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 				{header}
 				<section className="exam-run-ready-card">
 					<span className="exam-run-setup-icon"><FileCheck2 size={28} /></span>
-					<span className="exam-run-kicker">TOPSHIRISH</span>
+					<span className="exam-run-kicker">TOPŞIRIŞ</span>
 					<h1>{unanswered ? `${unanswered} ta savolga javob berilmagan` : 'Hamma savolga javob berildi'}</h1>
-					<p>Topshirgandan keyin javoblarni o‘zgartirib bo‘lmaydi.</p>
+					<p>Topşirgandan keyin javoblarni özgartirib bölmaydi.</p>
 					<div className="exam-run-ready-actions">
-						<button type="button" onClick={() => setConfirming(false)} disabled={sending}>Qaytish</button>
-						<button type="button" onClick={() => void submit()} disabled={sending}>{sending ? <LoaderCircle size={17} className="is-spinning" /> : null} Topshirish</button>
+						<button type="button" onClick={() => setConfirming(false)} disabled={sending}>Qaytiş</button>
+						<button type="button" onClick={() => void submit()} disabled={sending}>{sending ? <LoaderCircle size={17} className="is-spinning" /> : null} Topşiriş</button>
 					</div>
 				</section>
 			</main>
@@ -182,7 +182,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 									{question.imageUrl && <img className="paper-figure" src={assetUrl(question.imageUrl)} alt={`${number}-savol uchun rasm`} draggable={false} />}
 									{question.kind === 'multi' ? (
 										<div className="exam-run-answer-list" role="group" aria-label={`${number}-savol: bir nechta javobni belgilang`}>
-											<small className="paper-multi-hint">Bir nechta javobni belgilang</small>
+											<small className="paper-multi-hint">Bir neçta javobni belgilang</small>
 											{(question.options ?? []).map((option, index) => {
 												const picked = typeof given === 'string' && given.split(',').includes(String(index))
 												return (
@@ -201,7 +201,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 											))}
 										</div>
 									) : (
-										<input className="paper-short" type="text" maxLength={400} value={typeof given === 'string' ? given : ''} placeholder={hasBlank(question.prompt) ? 'Bo‘sh joy uchun javob' : 'Javobingizni yozing'} aria-label={`${number}-savol javobi`} onChange={event => setAnswer(question, event.target.value)} />
+										<input className="paper-short" type="text" maxLength={400} value={typeof given === 'string' ? given : ''} placeholder={hasBlank(question.prompt) ? 'Böş joy uçun javob' : 'Javobingizni yozing'} aria-label={`${number}-savol javobi`} onChange={event => setAnswer(question, event.target.value)} />
 									)}
 								</div>
 							)
@@ -211,7 +211,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted }: { sittingId:
 				{error && <p className="exam-run-error" role="alert"><CircleAlert size={16} />{error}</p>}
 				<footer className="exam-run-quiz-footer">
 					<span>{questions.length - unanswered} / {questions.length} javob berildi</span>
-					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)}>Topshirish</button>
+					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)}>Topşiriş</button>
 				</footer>
 			</section>
 		</main>

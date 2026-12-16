@@ -94,7 +94,7 @@ export default function ComboField({ value, onChange, options, placeholder, disa
           // Menejer paneli `bg-white` ni shaffof qiladi, shuning uchun qat'iy rang beriladi.
           className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-gray-200 bg-[#ffffff] p-1 shadow-xl"
         >
-          {shown.length === 0 && <li role="presentation" className="px-3 py-2 text-sm text-gray-500">Ro‘yxatda topilmadi, yozganingiz saqlanadi.</li>}
+          {shown.length === 0 && <li role="presentation" className="px-3 py-2 text-sm text-gray-500">Röyxatda topilmadi, yozganingiz saqlanadi.</li>}
           {shown.map((option, index) => (
             <li
               key={option}
@@ -109,7 +109,7 @@ export default function ComboField({ value, onChange, options, placeholder, disa
               {option}
             </li>
           ))}
-          {extra > 0 && <li role="presentation" className="px-3 py-2 text-xs text-gray-500">Yana {extra} ta bor, qidiruvni aniqlashtiring.</li>}
+          {extra > 0 && <li role="presentation" className="px-3 py-2 text-xs text-gray-500">Yana {extra} ta bor, qidiruvni aniqlaştiring.</li>}
         </ul>
       )}
       {hint && !open && <small className="mt-1 block text-xs text-gray-500">{hint}</small>}

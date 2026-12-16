@@ -6,12 +6,12 @@ import { Dialog, downloadCsv, EmptyState, inputClass, money, PageHeader, primary
 import MoneyInput from "../components/MoneyInput";
 
 const ROLE_LABELS: Record<string, string> = {
-  manager: "Menejer", examiner: "Imtihonchi", teacher: "O‘qituvchi", author: "Savol tuzuvchi", warehouse: "Ombor mudiri",
-  branch: "Filial", yurist: "Yurist", accountant: "Moliyachi", support_teacher: "Support o‘qituvchi",
+  manager: "Menejer", examiner: "Imtihonçi", teacher: "Öqituvçi", author: "Savol tuzuvçi", warehouse: "Ombor mudiri",
+  branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", support_teacher: "Support öqituvçi",
 };
 const ROLE_PLURAL: Record<string, string> = {
-  manager: "Menejerlar", examiner: "Imtihonchilar", teacher: "O‘qituvchilar", author: "Savol tuzuvchilar", warehouse: "Ombor mudirlari",
-  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyachilar", support_teacher: "Support o‘qituvchilar",
+  manager: "Menejerlar", examiner: "Imtihonçilar", teacher: "Öqituvçilar", author: "Savol tuzuvçilar", warehouse: "Ombor mudirlari",
+  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", support_teacher: "Support öqituvçilar",
 };
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -43,9 +43,9 @@ const SOURCES = [
 
 type Tab = "rules" | "report" | "history";
 const TABS: { id: Tab; label: string; hint: string }[] = [
-  { id: "rules", label: "KPI summalari", hint: "Qaysi ish uchun qancha KPI berilishi" },
+  { id: "rules", label: "KPI summalari", hint: "Qaysi iş uçun qança KPI berilişi" },
   { id: "report", label: "Oy hisobi", hint: "Xodimlar oyligi va KPI’si" },
-  { id: "history", label: "KPI tarixi", hint: "Kimga, nima uchun, qachon KPI berilgan" },
+  { id: "history", label: "KPI tarixi", hint: "Kimga, nima uçun, qaçon KPI berilgan" },
 ];
 
 /** Oy tanlash: oldingi/keyingi oyga o'tish tugmalari bilan. */
@@ -74,7 +74,7 @@ export default function KpiPage() {
       <PageHeader
         icon={<Gauge size={22} />}
         title="KPI"
-        description="KPI faqat ish to‘liq (100%) bajarilganda beriladi. Qaysi ish uchun qancha KPI berilishini shu yerda belgilaysiz."
+        description="KPI faqat iş töliq (100%) bajarilganda beriladi. Qaysi iş uçun qança KPI berilişini şu yerda belgilaysiz."
       />
       {error && <ErrorNote message={error} />}
 
@@ -118,9 +118,9 @@ function RulesTab({ rules }: { rules: KpiRule[] | null }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-start gap-3">
-        <p className="min-w-0 flex-1 basis-80 text-sm text-gray-600">Har bir ish uchun KPI summasini yozing: summa maydondan chiqqach o‘zi saqlanadi. Summa butun rolga amal qiladi (masalan, barcha o‘qituvchilarga). 0 yoki “o‘chiq” bo‘lsa, KPI yozilmaydi; yangi summa faqat keyingi ishlarga ta’sir qiladi.</p>
+        <p className="min-w-0 flex-1 basis-80 text-sm text-gray-600">Har bir iş uçun KPI summasini yozing: summa maydondan çiqqaç özi saqlanadi. Summa butun rolga amal qiladi (masalan, barça öqituvçilarga). 0 yoki “öçiq” bölsa, KPI yozilmaydi; yangi summa faqat keyingi işlarga ta’sir qiladi.</p>
         <button type="button" className={secondaryButton} onClick={() => update(allClosed ? [] : groups.map(([role]) => role))}>
-          <ChevronsUpDown size={14} /> {allClosed ? "Hammasini ochish" : "Hammasini yig‘ish"}
+          <ChevronsUpDown size={14} /> {allClosed ? "Hammasini oçiş" : "Hammasini yiğiş"}
         </button>
       </div>
       {groups.map(([role, items]) => {
@@ -132,7 +132,7 @@ function RulesTab({ rules }: { rules: KpiRule[] | null }) {
               <ChevronDown size={16} className={`shrink-0 text-gray-500 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
               <h3 className="text-sm font-bold text-gray-900">{ROLE_PLURAL[role] ?? role}</h3>
               <span className="ml-auto flex items-center gap-2 text-xs text-gray-500">
-                {items.length} ta ish
+                {items.length} ta iş
                 <span className={`rounded-full px-2 py-0.5 font-semibold ${activeCount > 0 ? "bg-green-100 text-green-700" : "bg-gray-200 text-gray-600"}`}>{activeCount} ta beriladi</span>
               </span>
             </button>
@@ -141,7 +141,7 @@ function RulesTab({ rules }: { rules: KpiRule[] | null }) {
                 <table className="w-full table-fixed border-t border-gray-200 text-left text-sm">
                   <colgroup><col /><col style={{ width: 220 }} /><col style={{ width: 160 }} /></colgroup>
                   <thead className="text-xs uppercase tracking-wide text-gray-400">
-                    <tr><th className="px-5 pb-1 pt-3 font-semibold">Qaysi ish uchun</th><th className="px-3 pb-1 pt-3 text-right font-semibold">KPI summasi</th><th className="px-5 pb-1 pt-3 font-semibold">Holat</th></tr>
+                    <tr><th className="px-5 pb-1 pt-3 font-semibold">Qaysi iş uçun</th><th className="px-3 pb-1 pt-3 text-right font-semibold">KPI summasi</th><th className="px-5 pb-1 pt-3 font-semibold">Holat</th></tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {items.map((rule) => <RuleRows key={rule.key} rule={rule} />)}
@@ -152,7 +152,7 @@ function RulesTab({ rules }: { rules: KpiRule[] | null }) {
           </section>
         );
       })}
-      <p className="text-xs text-gray-500">Tadbirdagi rollar uchun KPI summasi tadbirning o‘zida (“Tadbirlar” bo‘limi) belgilanadi.</p>
+      <p className="text-xs text-gray-500">Tadbirdagi rollar uçun KPI summasi tadbirning özida (“Tadbirlar” bölimi) belgilanadi.</p>
     </div>
   );
 }
@@ -166,10 +166,10 @@ function LevelsEditor({ levels, onChange }: { levels: KpiLevel[]; onChange: (lev
         <div key={index} className="flex items-center gap-2">
           <input value={level.label} maxLength={20} onChange={(event) => set(index, { label: event.target.value })} className={inputClass} style={{ width: 96 }} placeholder="B2" aria-label="Daraja nomi" />
           <MoneyInput min={0} value={String(level.amount)} onChange={(event) => set(index, { amount: Number(event.target.value) || 0 })} className={`${inputClass} text-right`} style={{ width: 132 }} aria-label={`${level.label || "Daraja"}: summa`} />
-          <button type="button" onClick={() => onChange(levels.filter((_, i) => i !== index))} className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Darajani olib tashlash"><X size={14} /></button>
+          <button type="button" onClick={() => onChange(levels.filter((_, i) => i !== index))} className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Darajani olib taşlaş"><X size={14} /></button>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...levels, { label: "", amount: 0 }])} className="text-sm font-semibold text-gray-700 hover:underline">+ Daraja qo‘shish</button>
+      <button type="button" onClick={() => onChange([...levels, { label: "", amount: 0 }])} className="text-sm font-semibold text-gray-700 hover:underline">+ Daraja qöşiş</button>
     </div>
   );
 }
@@ -187,7 +187,7 @@ function RuleRows({ rule }: { rule: KpiRule }) {
   const [error, setError] = useState("");
 
   const persist = async (next: Saved) => {
-    if (next.levels.some((level) => !level.label.trim())) return setError("Daraja nomini yozing yoki qatorni olib tashlang.");
+    if (next.levels.some((level) => !level.label.trim())) return setError("Daraja nomini yozing yoki qatorni olib taşlang.");
     setStatus("saving");
     setError("");
     try {
@@ -218,13 +218,13 @@ function RuleRows({ rule }: { rule: KpiRule }) {
         <td className={`px-5 py-4 ${active ? "" : "opacity-60"}`}>
           <div className="font-semibold text-gray-900">{rule.label}</div>
           {rule.hint && <div className="text-xs text-gray-500">{rule.hint}</div>}
-          {supportsLevels && !byLevel && <button type="button" onClick={() => { setShowLevels(true); setLevels([{ label: "", amount: 0 }]); }} className="mt-1 text-xs font-semibold text-gray-600 hover:underline">Daraja bo‘yicha belgilash</button>}
+          {supportsLevels && !byLevel && <button type="button" onClick={() => { setShowLevels(true); setLevels([{ label: "", amount: 0 }]); }} className="mt-1 text-xs font-semibold text-gray-600 hover:underline">Daraja böyiça belgilaş</button>}
           {error && <div className="mt-1 text-xs font-semibold text-red-600">{error}</div>}
         </td>
         <td className="px-3 py-4 text-right">
           {byLevel ? (
             <button type="button" onClick={() => setShowLevels((value) => !value)} aria-expanded={showLevels} className="inline-flex items-center gap-1 text-sm font-semibold text-gray-800 hover:underline">
-              Daraja bo‘yicha · {levels.length} ta <ChevronDown size={14} className={`transition ${showLevels ? "rotate-180" : ""}`} />
+              Daraja böyiça · {levels.length} ta <ChevronDown size={14} className={`transition ${showLevels ? "rotate-180" : ""}`} />
             </button>
           ) : (
             <MoneyInput min={0} value={amount} onChange={(event) => setAmount(event.target.value)} onBlur={commitAmount} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} className={`${inputClass} text-right`} style={{ width: 160 }} aria-label={`${rule.label}: summa`} />
@@ -237,7 +237,7 @@ function RuleRows({ rule }: { rule: KpiRule }) {
               <span className="relative h-5 w-9 rounded-full bg-gray-300 transition peer-checked:bg-green-600 peer-focus-visible:ring-2 peer-focus-visible:ring-green-600/40 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-4" />
             </label>
             <span className={`text-xs font-semibold ${status === "saved" ? "text-green-700" : status === "saving" ? "text-gray-400" : active ? "text-gray-600" : "text-gray-400"}`}>
-              {status === "saved" ? "Saqlandi ✓" : status === "saving" ? "Saqlanmoqda…" : active ? "Beriladi" : "O‘chiq"}
+              {status === "saved" ? "Saqlandi ✓" : status === "saving" ? "Saqlanmoqda…" : active ? "Beriladi" : "Öçiq"}
             </span>
           </div>
         </td>
@@ -245,10 +245,10 @@ function RuleRows({ rule }: { rule: KpiRule }) {
       {byLevel && showLevels && (
         <tr className="bg-gray-50/60">
           <td colSpan={3} className="px-5 py-4">
-            <p className="mb-2 text-xs text-gray-500">O‘qituvchi natija yuklaganda shu ro‘yxatdan darajani tanlaydi, KPI daraja summasidan olinadi.</p>
+            <p className="mb-2 text-xs text-gray-500">Öqituvçi natija yuklaganda şu röyxatdan darajani tanlaydi, KPI daraja summasidan olinadi.</p>
             <LevelsEditor levels={levels} onChange={setLevels} />
             <div className="mt-3 flex gap-2">
-              <button type="button" disabled={!levelsDirty || status === "saving"} onClick={() => void persist({ amount: saved.amount, active, levels })} className={`${primaryButton} disabled:opacity-40`}>Darajalarni saqlash</button>
+              <button type="button" disabled={!levelsDirty || status === "saving"} onClick={() => void persist({ amount: saved.amount, active, levels })} className={`${primaryButton} disabled:opacity-40`}>Darajalarni saqlaş</button>
               {levelsDirty && <button type="button" className={secondaryButton} onClick={() => { setLevels(saved.levels); setError(""); }}>Bekor</button>}
             </div>
           </td>
@@ -320,16 +320,16 @@ function ReportTab() {
 
   const exportCsv = () => downloadCsv(
     `kpi-${period}.csv`,
-    ["Xodim", "Rol", ...SOURCES.map((source) => source.label), "Olib qo‘yilgan", "KPI jami"],
+    ["Xodim", "Rol", ...SOURCES.map((source) => source.label), "Olib qöyilgan", "KPI jami"],
     employees.map((item) => [item.fullName, ROLE_LABELS[item.role] ?? item.role, ...SOURCES.map((source) => item[source.key]), item.penaltyAmount, item.kpiAmount]),
   );
 
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Tile label="KPI jami" value={money(totals.kpi)} tone={totals.kpi < 0 ? "text-red-600" : "text-green-700"} hint="Shu oy xodimlarga yozilgan" />
-        <Tile label="KPI olganlar" value={`${totals.earned} / ${all.length}`} hint="xodim shu oy KPI olgan" />
-        <Tile label="Eng ko‘p KPI" value={totals.top ? money(totals.top.kpiAmount) : "—"} hint={totals.top ? totals.top.fullName : "Hali KPI yozilmagan"} />
+        <Tile label="KPI jami" value={money(totals.kpi)} tone={totals.kpi < 0 ? "text-red-600" : "text-green-700"} hint="Şu oy xodimlarga yozilgan" />
+        <Tile label="KPI olganlar" value={`${totals.earned} / ${all.length}`} hint="xodim şu oy KPI olgan" />
+        <Tile label="Eng köp KPI" value={totals.top ? money(totals.top.kpiAmount) : "—"} hint={totals.top ? totals.top.fullName : "Hali KPI yozilmagan"} />
       </div>
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600" aria-label="KPI manbalari">
         {SOURCES.map((source) => <li key={source.key} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${source.bar}`} />{source.label}</li>)}
@@ -339,23 +339,23 @@ function ReportTab() {
         <MonthNav period={period} onChange={setPeriod} />
         <div className="relative min-w-52 flex-1 basis-52">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-9`} placeholder="Xodim ismi bo‘yicha qidirish" aria-label="Qidirish" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-9`} placeholder="Xodim ismi böyiça qidiriş" aria-label="Qidiriş" />
         </div>
-        <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={inputClass} style={{ width: 170 }} aria-label="Rol bo‘yicha">
-          <option value="">Barcha rollar</option>
+        <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={inputClass} style={{ width: 170 }} aria-label="Rol böyiça">
+          <option value="">Barça rollar</option>
           {Object.keys(ROLE_LABELS).map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
         </select>
-        <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className={inputClass} style={{ width: 230 }} aria-label="Saralash">
-          <option value="role">Saralash: rol bo‘yicha</option>
-          <option value="kpi">Saralash: KPI ko‘pi avval</option>
-          <option value="name">Saralash: ism bo‘yicha</option>
+        <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className={inputClass} style={{ width: 230 }} aria-label="Saralaş">
+          <option value="role">Saralaş: rol böyiça</option>
+          <option value="kpi">Saralaş: KPI köpi avval</option>
+          <option value="name">Saralaş: ism böyiça</option>
         </select>
         <button type="button" className={secondaryButton} onClick={exportCsv} disabled={employees.length === 0}><Download size={14} /> CSV</button>
       </div>
       {error && <ErrorNote message={error} />}
 
       {employees.length === 0 ? (
-        <EmptyState icon={<Gauge size={22} />} title="Xodim topilmadi" text="Qidiruv yoki rol filtrini o‘zgartiring." />
+        <EmptyState icon={<Gauge size={22} />} title="Xodim topilmadi" text="Qidiruv yoki rol filtrini özgartiring." />
       ) : (
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
           <table className="w-full table-fixed text-left text-sm">
@@ -400,7 +400,7 @@ function ReportTab() {
           </table>
         </div>
       )}
-      <p className="text-xs text-gray-500">Xodimni bossangiz, KPI qayerdan kelgani ochiladi.</p>
+      <p className="text-xs text-gray-500">Xodimni bossangiz, KPI qayerdan kelgani oçiladi.</p>
 
       {penalizeTarget && <PenalizeDialog key={penalizeTarget.id} employee={penalizeTarget} onClose={() => setPenalizeTarget(null)} onSaved={() => { setPenalizeTarget(null); setVersion((value) => value + 1); }} />}
     </div>
@@ -420,7 +420,7 @@ function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { 
   }, [period, employee.id, version]);
 
   const revert = async (entryId: number) => {
-    if (!window.confirm("Olib qo‘yilgan KPI qaytarilsinmi?")) return;
+    if (!window.confirm("Olib qöyilgan KPI qaytarilsinmi?")) return;
     try { await removeKpiPenalty(entryId); onChanged(); } catch (err) { setError(err instanceof Error ? err.message : "Qaytarilmadi."); }
   };
 
@@ -432,9 +432,9 @@ function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { 
             <span className={`h-2 w-2 rounded-full ${source.bar}`} /><span className="text-gray-500">{source.label}:</span><b className="text-green-700">{signed(employee[source.key])}</b>
           </span>
         ))}
-        {employee.penaltyAmount !== 0 && <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-xs"><span className="h-2 w-2 rounded-full bg-red-500" /><span className="text-red-700">Olib qo‘yilgan:</span><b className="text-red-600">{signed(employee.penaltyAmount)}</b></span>}
+        {employee.penaltyAmount !== 0 && <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-xs"><span className="h-2 w-2 rounded-full bg-red-500" /><span className="text-red-700">Olib qöyilgan:</span><b className="text-red-600">{signed(employee.penaltyAmount)}</b></span>}
         {employee.kpiAmount === 0 && employee.penaltyAmount === 0 && <span className="text-xs text-gray-500">Bu oyda KPI yozilmagan.</span>}
-        <button type="button" className={`${secondaryButton} ml-auto`} onClick={onPenalize}><MinusCircle size={14} /> KPI olib qo‘yish</button>
+        <button type="button" className={`${secondaryButton} ml-auto`} onClick={onPenalize}><MinusCircle size={14} /> KPI olib qöyiş</button>
       </div>
       {error && <ErrorNote message={error} />}
       {items === null ? <p className="text-xs text-gray-500">Yuklanmoqda…</p> : items.length > 0 && (
@@ -444,7 +444,7 @@ function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { 
               <span className="w-24 shrink-0 text-xs text-gray-500">{item.at ? `${pad2(new Date(item.at).getDate())}.${pad2(new Date(item.at).getMonth() + 1)} ${timeOf(item.at)}` : "—"}</span>
               <span className="min-w-0 flex-1 truncate"><span className="font-semibold text-gray-800">{item.source}</span>{item.detail && <span className="text-gray-500"> · {item.detail}</span>}</span>
               <span className={`shrink-0 font-bold ${item.amount < 0 ? "text-red-600" : "text-green-700"}`}>{signed(item.amount)}</span>
-              {item.penalty && item.entryId !== null && <button type="button" onClick={() => void revert(item.entryId as number)} className="shrink-0 text-xs font-semibold text-gray-600 hover:underline">Qaytarish</button>}
+              {item.penalty && item.entryId !== null && <button type="button" onClick={() => void revert(item.entryId as number)} className="shrink-0 text-xs font-semibold text-gray-600 hover:underline">Qaytariş</button>}
             </li>
           ))}
         </ul>
@@ -457,7 +457,7 @@ function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { 
 
 const pad2 = (value: number) => String(value).padStart(2, "0");
 const dayKey = (at: string | null) => {
-  if (!at) return "Sana yo‘q";
+  if (!at) return "Sana yöq";
   const date = new Date(at);
   return `${date.getDate()}-${MONTHS[date.getMonth()]}, ${date.getFullYear()}`;
 };
@@ -498,7 +498,7 @@ function HistoryTab() {
   }, [shown]);
 
   const revert = async (entryId: number) => {
-    if (!window.confirm("Olib qo‘yilgan KPI qaytarilsinmi?")) return;
+    if (!window.confirm("Olib qöyilgan KPI qaytarilsinmi?")) return;
     try { await removeKpiPenalty(entryId); setVersion((value) => value + 1); } catch (err) { setError(err instanceof Error ? err.message : "Qaytarilmadi."); }
   };
 
@@ -506,19 +506,19 @@ function HistoryTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <MonthNav period={period} onChange={(next) => { setItems(null); setSource(""); setPeriod(next); }} />
-        <select value={userId} onChange={(event) => { setItems(null); setSource(""); setUserId(event.target.value); }} className={inputClass} style={{ width: 230 }} aria-label="Xodim bo‘yicha">
+        <select value={userId} onChange={(event) => { setItems(null); setSource(""); setUserId(event.target.value); }} className={inputClass} style={{ width: 230 }} aria-label="Xodim böyiça">
           <option value="">Hamma xodimlar</option>
           {people.map((person) => <option key={person.id} value={person.id}>{person.fullName}</option>)}
         </select>
-        <select value={source} onChange={(event) => setSource(event.target.value)} className={inputClass} style={{ width: 230 }} aria-label="Ish turi bo‘yicha">
-          <option value="">Hamma ish turlari</option>
+        <select value={source} onChange={(event) => setSource(event.target.value)} className={inputClass} style={{ width: 230 }} aria-label="Iş turi böyiça">
+          <option value="">Hamma iş turlari</option>
           {sources.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        {items && <span className="ml-auto text-sm text-gray-600">{shown.length} ta yozuv · berilgan <b className="text-green-700">{money(summary.given)}</b>{summary.taken < 0 && <> · olib qo‘yilgan <b className="text-red-600">{money(summary.taken)}</b></>}</span>}
+        {items && <span className="ml-auto text-sm text-gray-600">{shown.length} ta yozuv · berilgan <b className="text-green-700">{money(summary.given)}</b>{summary.taken < 0 && <> · olib qöyilgan <b className="text-red-600">{money(summary.taken)}</b></>}</span>}
       </div>
       {error && <ErrorNote message={error} />}
       {items === null ? <p className="text-sm text-gray-500">Yuklanmoqda…</p> : shown.length === 0 ? (
-        <EmptyState icon={<Gauge size={22} />} title="Bu oyda KPI yozilmagan" text="KPI summasi belgilangan ish bajarilganda shu yerda ko‘rinadi." />
+        <EmptyState icon={<Gauge size={22} />} title="Bu oyda KPI yozilmagan" text="KPI summasi belgilangan iş bajarilganda şu yerda körinadi." />
       ) : (
         <div className="space-y-4">
           {days.map(([day, rows]) => (
@@ -533,14 +533,14 @@ function HistoryTab() {
                       <span className="block truncate font-semibold text-gray-900">{item.userName}</span>
                       <span className="block truncate text-xs text-gray-500">{item.source}{item.detail && ` · ${item.detail}`}</span>
                     </span>
-                    {item.penalty && item.entryId !== null && <button type="button" onClick={() => void revert(item.entryId as number)} className="shrink-0 text-xs font-semibold text-gray-600 hover:underline">Qaytarish</button>}
+                    {item.penalty && item.entryId !== null && <button type="button" onClick={() => void revert(item.entryId as number)} className="shrink-0 text-xs font-semibold text-gray-600 hover:underline">Qaytariş</button>}
                     <span className={`w-32 shrink-0 text-right font-bold tabular-nums ${item.amount < 0 ? "text-red-600" : "text-green-700"}`}>{signed(item.amount)}</span>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
-          {items.length >= 200 && <p className="text-xs text-gray-500">Oxirgi 200 ta yozuv ko‘rsatilgan; aniqroq ko‘rish uchun xodim yoki ish turini tanlang.</p>}
+          {items.length >= 200 && <p className="text-xs text-gray-500">Oxirgi 200 ta yozuv körsatilgan; aniqroq köriş uçun xodim yoki iş turini tanlang.</p>}
         </div>
       )}
     </div>
@@ -556,7 +556,7 @@ function PenalizeDialog({ employee, onClose, onSaved }: { employee: KpiEmployee;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const value = Number(amount);
-    if (!Number.isInteger(value) || value < 1) return setError("Summa 0 dan katta butun son bo‘lsin.");
+    if (!Number.isInteger(value) || value < 1) return setError("Summa 0 dan katta butun son bölsin.");
     if (reason.trim().length < 3) return setError("Sababini yozing (kamida 3 harf).");
     setBusy(true);
     setError("");
@@ -570,9 +570,9 @@ function PenalizeDialog({ employee, onClose, onSaved }: { employee: KpiEmployee;
   };
 
   return (
-    <Dialog title={`KPI olib qo‘yish — ${employee.fullName}`} description="Summa joriy oy KPI’sidan ayriladi. Sabab xodimga ham ko‘rinadi. Xato bo‘lsa, xodim ochilganda “Qaytarish” bosiladi." onClose={onClose} onSubmit={submit}>
+    <Dialog title={`KPI olib qöyiş — ${employee.fullName}`} description="Summa joriy oy KPI’sidan ayriladi. Sabab xodimga ham körinadi. Xato bölsa, xodim oçilganda “Qaytariş” bosiladi." onClose={onClose} onSubmit={submit}>
       <label className="block">
-        <span className="mb-1 block text-sm font-semibold text-gray-700">Qancha olib qo‘yiladi (so‘m)</span>
+        <span className="mb-1 block text-sm font-semibold text-gray-700">Qança olib qöyiladi (söm)</span>
         <MoneyInput min={1} value={amount} onChange={(event) => setAmount(event.target.value)} className={inputClass} required />
       </label>
       <label className="block">
@@ -582,7 +582,7 @@ function PenalizeDialog({ employee, onClose, onSaved }: { employee: KpiEmployee;
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2">
         <button type="button" className={secondaryButton} onClick={onClose}><X size={14} /> Bekor</button>
-        <button type="submit" disabled={busy} className={primaryButton}>Olib qo‘yish</button>
+        <button type="submit" disabled={busy} className={primaryButton}>Olib qöyiş</button>
       </div>
     </Dialog>
   );

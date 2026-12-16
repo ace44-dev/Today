@@ -21,7 +21,7 @@ import '../admin/manager-glass.css';
 import './author.css';
 import { PAPER_PAGES } from './paperPages';
 
-const ROLE_LABEL = { author: 'Savol tuzuvchi', superadmin: 'Superadmin' } as const;
+const ROLE_LABEL = { author: 'Savol tuzuvçi', superadmin: 'Superadmin' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const EXAMS_OPEN_KEY = 'author-exams-open';
 const BANK_OPEN_KEY = 'author-bank-open';
@@ -51,9 +51,9 @@ export default function AuthorShell() {
   const [bankOpen, setBankOpen] = useState(() => localStorage.getItem(BANK_OPEN_KEY) === '1');
   const [examsOpen, setExamsOpen] = useState(() => localStorage.getItem(EXAMS_OPEN_KEY) !== '0');
   const bankItems = [
-    { label: 'Umumiy ko‘rinish', path: base || '/', icon: LayoutDashboard, end: true },
+    { label: 'Umumiy köriniş', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Qabul testi savollari', path: `${base}/placement`, icon: CircleHelp, end: false },
-    { label: 'Psixologik so‘rovnoma', path: `${base}/psych`, icon: ClipboardList, end: false },
+    { label: 'Psixologik sörovnoma', path: `${base}/psych`, icon: ClipboardList, end: false },
   ];
   const examItems = [
     ...PAPER_PAGES.map((page) => ({ label: page.label, path: `${base}/exams/${page.slug}`, icon: page.icon, end: false })),
@@ -68,15 +68,15 @@ export default function AuthorShell() {
   return (
     <div className={`mg-app mg-t-glass mg-t-author${collapsed ? ' is-collapsed' : ''}`}>
       <aside className="mg-sidebar">
-        <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Savol tuzuvchi">
+        <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Savol tuzuvçi">
           <span className="mg-brand-mark"><FilePenLine size={22} /></span>
           <span>
             <b>Today Ta’lim</b>
-            <small>SAVOL TUZUVCHI</small>
+            <small>SAVOL TUZUVÇI</small>
           </span>
         </a>
 
-        <nav className="mg-nav" aria-label="Savol tuzuvchi menyusi">
+        <nav className="mg-nav" aria-label="Savol tuzuvçi menyusi">
           <div className={`mg-nav-group${bankShown ? '' : ' is-closed'}`}>
             <button
               type="button"
@@ -123,9 +123,9 @@ export default function AuthorShell() {
         <div className="mg-side-foot">
           <UserBlock name={user?.fullName ?? roleLabel} roleLabel={roleLabel} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           {user?.role !== 'author' && (
-            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytish">
+            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytiş">
               <ExternalLink size={18} />
-              <span>Admin paneliga qaytish</span>
+              <span>Admin paneliga qaytiş</span>
             </a>
           )}
         </div>
@@ -137,16 +137,16 @@ export default function AuthorShell() {
             <button
               type="button"
               className="mg-collapse"
-              aria-label={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              aria-label={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               aria-expanded={!collapsed}
-              title={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              title={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1'); return !value; })}
             >
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-              <span className="mg-topbar-label">Savol tuzuvchi</span>
-              <h1>{current?.label ?? 'Savol tuzuvchi'}</h1>
+              <span className="mg-topbar-label">Savol tuzuvçi</span>
+              <h1>{current?.label ?? 'Savol tuzuvçi'}</h1>
             </div>
           </div>
           <div className="mg-topbar-right">

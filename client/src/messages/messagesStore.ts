@@ -58,7 +58,7 @@ export async function refreshMessages(): Promise<void> {
   } catch { /* tarmoq xatosi — oldingi ro'yxat qoladi */ }
 }
 
-const failure = (cause: unknown): ActionResult => ({ ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.' });
+const failure = (cause: unknown): ActionResult => ({ ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bölmadi.' });
 
 /** Server qaytargan suhbatni do'konda almashtiradi (yo'q bo'lsa — boshiga qo'shadi). */
 const upsert = (thread: Thread) => {
@@ -82,7 +82,7 @@ export async function createThread(input: { kind: ThreadKind; subject: string; t
 
 export async function postMessage(threadId: string, textRaw: string): Promise<ActionResult> {
   const text = textRaw.trim();
-  if (!text) return { ok: false, error: 'Xabar bo‘sh bo‘lmasligi kerak.' };
+  if (!text) return { ok: false, error: 'Xabar böş bölmasligi kerak.' };
   try {
     upsert(await adminApi<Thread>(`/messages/threads/${threadId}/posts`, { method: 'POST', body: JSON.stringify({ text }) }));
     return { ok: true };

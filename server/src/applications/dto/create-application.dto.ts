@@ -19,7 +19,7 @@ export class CreateApplicationDto {
   @IsNotEmpty()
   @MaxLength(30)
   @Matches(/^\+?[0-9][0-9\s()-]{6,28}$/, {
-    message: 'Telefon raqami noto‘g‘ri formatda.',
+    message: 'Telefon raqami notöğri formatda.',
   })
   phone: string;
 

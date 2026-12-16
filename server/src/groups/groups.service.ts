@@ -81,7 +81,7 @@ export class GroupsService {
       `SELECT 1 FROM users WHERE id = $1 AND role = 'teacher' AND is_active = true`,
       [teacherId],
     );
-    if (!rows.length) throw new BadRequestException('Tanlangan o‘qituvchi topilmadi.');
+    if (!rows.length) throw new BadRequestException('Tanlangan öqituvçi topilmadi.');
   }
 
   /** Kunlar takrorlanmasligi va tugash vaqti boshlanishdan keyin bo'lishi shart; kun/vaqt bo'yicha tartiblanadi. */
@@ -90,7 +90,7 @@ export class GroupsService {
     const days = new Set<number>();
     for (const slot of schedule) {
       if (slot.end_time <= slot.start_time) {
-        throw new BadRequestException('Dars tugash vaqti boshlanish vaqtidan keyin bo‘lishi kerak.');
+        throw new BadRequestException('Dars tugaş vaqti boşlaniş vaqtidan keyin bölişi kerak.');
       }
       if (days.has(slot.day_of_week)) throw new BadRequestException('Bir kun jadvalda ikki marta kiritilgan.');
       days.add(slot.day_of_week);
@@ -133,7 +133,7 @@ export class GroupsService {
     const capacity = dto.capacity ?? current.capacity;
     if (capacity < current.memberCount) {
       throw new BadRequestException(
-        'Sig‘im guruhdagi o‘quvchilar sonidan kam bo‘lishi mumkin emas.',
+        'Siğim guruhdagi öquvçilar sonidan kam bölişi mumkin emas.',
       );
     }
     await this.dataSource.transaction(async (manager) => {
@@ -182,14 +182,14 @@ export class GroupsService {
         `SELECT id FROM student_intakes WHERE id = $1`,
         [studentId],
       );
-      if (!student) throw new NotFoundException('O‘quvchi topilmadi.');
+      if (!student) throw new NotFoundException('Öquvçi topilmadi.');
 
       const [{ count }] = await manager.query(
         `SELECT COUNT(*)::int AS count FROM group_members WHERE group_id = $1`,
         [groupId],
       );
       if (count >= group.capacity) {
-        throw new BadRequestException('Guruhda bo‘sh joy qolmagan.');
+        throw new BadRequestException('Guruhda böş joy qolmagan.');
       }
 
       const inserted = returnedRows(
@@ -288,7 +288,7 @@ export class GroupsService {
     await manager.query(
       `INSERT INTO user_notifications (user_id, kind, title, body)
        SELECT u.id, 'first_month_pending', $1, $2 FROM users u WHERE u.role = 'accountant' AND u.is_active`,
-      [`Birinchi oy: ${student.fullName}`, `${student.fullName} «${group.name}» guruhiga qo‘shildi. “Birinchi oy” bo‘limida birinchi oy to‘lov summasini tasdiqlang.`],
+      [`Birinçi oy: ${student.fullName}`, `${student.fullName} «${group.name}» guruhiga qöşildi. “Birinçi oy” bölimida birinçi oy tölov summasini tasdiqlang.`],
     );
     if (!group.teacherId) return;
     const [progress] = await manager.query(
@@ -314,7 +314,7 @@ export class GroupsService {
     await manager.query(
       `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'student_added', $2, $3)`,
       [group.teacherId, notice.title, progress?.lastTitle
-        ? `${notice.body}\nGuruh hozir «${progress.lastTitle}» mavzusida (${progress.done}/${progress.total}). O‘quvchi shu mavzudan boshlaydi.`
+        ? `${notice.body}\nGuruh hozir «${progress.lastTitle}» mavzusida (${progress.done}/${progress.total}). Öquvçi şu mavzudan boşlaydi.`
         : notice.body],
     );
   }
@@ -326,7 +326,7 @@ export class GroupsService {
          RETURNING student_id`,
         [groupId, studentId],
       );
-      if (!returnedRows(deleted)[0]) throw new NotFoundException('O‘quvchi guruhda yo‘q.');
+      if (!returnedRows(deleted)[0]) throw new NotFoundException('Öquvçi guruhda yöq.');
       await manager.query(
         `INSERT INTO group_departures (group_id, student_id, reason, note, removed_by)
          VALUES ($1, $2, $3, $4, $5)`,

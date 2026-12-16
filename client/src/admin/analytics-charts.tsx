@@ -210,7 +210,7 @@ export function Funnel({ steps }: { steps: { label: string; value: number; color
 
 /* ---------- Foizli gorizontal ro'yxat ---------- */
 
-export function Shares({ rows, format, empty = "Bu davrda ma’lumot yo‘q." }: { rows: { label: string; value: number; extra?: string }[]; format: (value: number) => string; empty?: string }) {
+export function Shares({ rows, format, empty = "Bu davrda ma’lumot yöq." }: { rows: { label: string; value: number; extra?: string }[]; format: (value: number) => string; empty?: string }) {
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   if (rows.length === 0 || total === 0) return <p className="an-empty">{empty}</p>;
   const top = Math.max(...rows.map((row) => row.value));

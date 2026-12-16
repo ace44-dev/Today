@@ -123,7 +123,7 @@ function SharedLoginEntry() {
   }, [location, sharedHost]);
 
   return sharedHost
-    ? <main className="grid min-h-screen place-items-center bg-[#f5f7f1] text-sm text-[#66746a]" aria-live="polite">Umumiy kirish sahifasiga yo‘naltirilmoqda…</main>
+    ? <main className="grid min-h-screen place-items-center bg-[#f5f7f1] text-sm text-[#66746a]" aria-live="polite">Umumiy kiriş sahifasiga yönaltirilmoqda…</main>
     : <AdminLogin />;
 }
 

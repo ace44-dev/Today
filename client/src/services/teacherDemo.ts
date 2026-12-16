@@ -29,7 +29,7 @@ function todayDay() {
 }
 
 const TOPICS = ['Reading: True / False / Not Given', 'Kvadrat tenglamalar', 'Nyuton qonunlari', 'Present Perfect', 'Organik birikmalar', 'Listening: Part 3', 'Funksiya grafigi'];
-const NAMES = ['Azizbek Karimov', 'Madina Yusupova', 'Jasur Rahmonov', 'Dilnoza Aliyeva', 'Sardor Tursunov', 'Malika Qodirova', 'Bobur Ismoilov', 'Nigora Sobirova', 'Otabek Xolmatov', 'Zarina Ergasheva', 'Sherzod Nazarov', 'Kamola Hakimova'];
+const NAMES = ['Azizbek Karimov', 'Madina Yusupova', 'Jasur Rahmonov', 'Dilnoza Aliyeva', 'Sardor Tursunov', 'Malika Qodirova', 'Bobur Ismoilov', 'Nigora Sobirova', 'Otabek Xolmatov', 'Zarina Ergaşeva', 'Şerzod Nazarov', 'Kamola Hakimova'];
 
 function groups(): TeacherGroup[] {
   const { dow } = todayDay();
@@ -90,7 +90,7 @@ export function demoJournal(groupId: number, date: string) {
     lessonGrade: index === 2 ? null : [5, 4, null, 3, 5, 4, 2, 4, 5, null, 3, 4][index],
     homeworkGrade: [4, 5, 3, null, 5, 4, 3, 4, 5, 4, null, 5][index],
     conductGrade: index === 2 ? null : [5, 5, null, 4, 5, 4, 3, 5, 5, null, 4, 5][index],
-    note: index === 6 ? 'Darsda chalg‘idi' : '',
+    note: index === 6 ? 'Darsda çalğidi' : '',
   }));
   return { lesson: { id: 1, topic: TOPICS[(Number(date.slice(-2)) + groupId) % TOPICS.length], homework: '12-mashq, 45-bet', materialUrl: null, materialName: '', attendance: demoAttendance(date) }, students };
 }
@@ -124,7 +124,7 @@ export function demoStudent(id: number) {
       topic: TOPICS[(step + groupId) % TOPICS.length],
       lessonGrade: grade(0), homeworkGrade: grade(1), conductGrade: grade(2),
       attendance: (step % 7 === 3 ? 'absent' : step % 5 === 4 ? 'late' : 'present') as 'present' | 'late' | 'absent',
-      note: step === 2 ? 'Faol qatnashdi' : '',
+      note: step === 2 ? 'Faol qatnaşdi' : '',
     };
   });
   return {
@@ -145,7 +145,7 @@ export function demoTasks(): Task[] {
     const done = steps.filter(([, at]) => at).length;
     const status = done === 0 ? 'pending' : done === steps.length ? 'completed' : 'in_progress';
     return {
-      id, title, description, assigneeId: 1, assigneeName: 'Azizbek Karimov', assigneeRole: 'teacher', createdByName: 'Dilshod Rahimov', createdById: 2,
+      id, title, description, assigneeId: 1, assigneeName: 'Azizbek Karimov', assigneeRole: 'teacher', createdByName: 'Dilşod Rahimov', createdById: 2,
       dueDate: due == null ? null : dateOnly(due), createdAt: day(-6).toISOString(), kpiAmount: 0, kpiAwarded: false,
       steps: steps.map(([stepTitle, at], index) => ({ id: id * 10 + index, position: index + 1, title: stepTitle, completedAt: at ? at.toISOString() : null })),
       status, doneSteps: done, totalSteps: steps.length, progress: Math.round((done / steps.length) * 100),
@@ -153,14 +153,14 @@ export function demoTasks(): Task[] {
     };
   };
   return [
-    make(1, 'IELTS guruhi uchun mock test o‘tkazish', 'Reading va Listening qismlarini bitta darsda o‘tkazing, natijalarni menejerga yuboring.', -1, [
-      ['Test variantini tanlash', day(-4, 10, 15)], ['O‘quvchilarni ogohlantirish', null], ['Testni o‘tkazish', null], ['Natijalarni tizimga kiritish', null]]),
-    make(2, 'Yangi chorak dars rejalarini topshirish', 'Barcha guruhlar bo‘yicha mavzular ro‘yxati. Dars rejasi bo‘limiga kiriting.', 2, [
-      ['Mavzular ro‘yxatini tuzish', day(-3, 15, 40)], ['Uyga vazifalarni belgilash', day(-1, 9, 5)], ['Menejerga tasdiqlash uchun yuborish', null]]),
-    make(3, 'Ota-onalar yig‘ilishiga tayyorgarlik', 'Yig‘ilishda har bir o‘quvchining o‘zlashtirishi haqida qisqa ma’lumot bering.', 9, [
-      ['O‘quvchilar natijalarini yig‘ish', null], ['Kam o‘zlashtirayotganlar ro‘yxatini tuzish', null], ['Taqdimot tayyorlash', null], ['Yig‘ilishda ishtirok etish', null]]),
-    make(4, 'Oylik davomat hisobotini yuborish', '', -8, [
-      ['Davomatni tekshirish', day(-12, 11, 0)], ['Hisobotni tuzish', day(-10, 14, 30)], ['Menejerga yuborish', day(-9, 16, 10)]]),
+    make(1, 'IELTS guruhi uçun mock test ötkaziş', 'Reading va Listening qismlarini bitta darsda ötkazing, natijalarni menejerga yuboring.', -1, [
+      ['Test variantini tanlaş', day(-4, 10, 15)], ['Öquvçilarni ogohlantiriş', null], ['Testni ötkaziş', null], ['Natijalarni tizimga kiritiş', null]]),
+    make(2, 'Yangi çorak dars rejalarini topşiriş', 'Barça guruhlar böyiça mavzular röyxati. Dars rejasi bölimiga kiriting.', 2, [
+      ['Mavzular röyxatini tuziş', day(-3, 15, 40)], ['Uyga vazifalarni belgilaş', day(-1, 9, 5)], ['Menejerga tasdiqlaş uçun yuboriş', null]]),
+    make(3, 'Ota-onalar yiğilişiga tayyorgarlik', 'Yiğilişda har bir öquvçining özlaştirişi haqida qisqa ma’lumot bering.', 9, [
+      ['Öquvçilar natijalarini yiğiş', null], ['Kam özlaştirayotganlar röyxatini tuziş', null], ['Taqdimot tayyorlaş', null], ['Yiğilişda iştirok etiş', null]]),
+    make(4, 'Oylik davomat hisobotini yuboriş', '', -8, [
+      ['Davomatni tekşiriş', day(-12, 11, 0)], ['Hisobotni tuziş', day(-10, 14, 30)], ['Menejerga yuboriş', day(-9, 16, 10)]]),
   ];
 }
 

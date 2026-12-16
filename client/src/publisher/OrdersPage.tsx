@@ -64,21 +64,21 @@ export default function OrdersPage() {
 	const totalValue = sorted.reduce((sum, order) => sum + orderTotal(order), 0)
 
 	return <div className="bf-view">
-		<PageHead icon={ClipboardList} title="Buyurtmalar" sub={counts.new > 0 ? `${counts.new} ta yangi buyurtma tayyorlashni kutmoqda` : undefined} />
+		<PageHead icon={ClipboardList} title="Buyurtmalar" sub={counts.new > 0 ? `${counts.new} ta yangi buyurtma tayyorlaşni kutmoqda` : undefined} />
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
-			{ key: 'all' as OrderStatusFilter, label: 'Barchasi', icon: Layers, count: counts.all },
+			{ key: 'all' as OrderStatusFilter, label: 'Barçasi', icon: Layers, count: counts.all },
 			...ORDER_STAGES.map(status => ({ key: status as OrderStatusFilter, label: STATUS_LABEL[status], icon: STATUS_ICON[status], count: counts[status] })),
 		]} />
 
 		<div className="bf-toolbar">
-			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Buyurtma, o‘quvchi yoki kitob" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidirish" /></label>
+			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Buyurtma, öquvçi yoki kitob" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidiriş" /></label>
 		</div>
 
 		<div className="bf-table-wrap">
 			<table className="bf-data-table is-dense">
 				<thead><tr>
-					<th>Buyurtma</th><th>Holat</th><th>Kitoblar</th><th>To‘lov</th>
+					<th>Buyurtma</th><th>Holat</th><th>Kitoblar</th><th>Tölov</th>
 					<th className="bf-col-act"><span className="bf-sr">Amallar</span></th>
 				</tr></thead>
 				<tbody>{sorted.map(order => {
@@ -90,19 +90,19 @@ export default function OrdersPage() {
 						<td className="bf-cell-books" title={order.lines.map(line => `${line.title} × ${line.quantity}`).join(', ')}>{first?.title}{rest.length > 0 && <span className="bf-tag">+{rest.length}</span>}</td>
 						<td><PayBar order={order} now={now} term={term} /></td>
 						<td className="bf-col-act" onClick={event => event.stopPropagation()}><div className="bf-row-actions">
-							{isTerminal(order.status) ? <span className="pp-done"><Check size={13} /> Yetkazildi</span> : order.status === 'delivering' && byPublisher ? <span className="pp-wait" title="Yetkazilganini markaz qabul qilganda o‘zi tasdiqlaydi"><Clock size={13} /> Markaz qabulini kutmoqda</span> : <button type="button" className="bf-btn is-dark is-quiet" onClick={() => void advance(order.number)}><span title={NEXT_ACTION_LABEL[order.status]}>{NEXT_SHORT_LABEL[order.status]}</span> <ArrowRight size={12} /></button>}
+							{isTerminal(order.status) ? <span className="pp-done"><Check size={13} /> Yetkazildi</span> : order.status === 'delivering' && byPublisher ? <span className="pp-wait" title="Yetkazilganini markaz qabul qilganda özi tasdiqlaydi"><Clock size={13} /> Markaz qabulini kutmoqda</span> : <button type="button" className="bf-btn is-dark is-quiet" onClick={() => void advance(order.number)}><span title={NEXT_ACTION_LABEL[order.status]}>{NEXT_SHORT_LABEL[order.status]}</span> <ArrowRight size={12} /></button>}
 							<RowMenu items={[
 								{ label: 'Batafsil', icon: Eye, onClick: () => setSelected(order.number) },
-								...(orderDue(order) > 0 && !byPublisher ? [{ label: 'To‘lov kiritish', icon: Plus, onClick: () => setPayTarget({ branch: order.branch, orderId: idOf(order) }) }] : []),
-								...(done ? [] : [{ label: 'Bosqichni qaytarish', icon: Undo2, disabled: order.status === 'new', onClick: () => { const index = ORDER_STAGES.indexOf(order.status); void changeOrderStatus(order.number, ORDER_STAGES[Math.max(0, index - 1)]) } }]),
+								...(orderDue(order) > 0 && !byPublisher ? [{ label: 'Tölov kiritiş', icon: Plus, onClick: () => setPayTarget({ branch: order.branch, orderId: idOf(order) }) }] : []),
+								...(done ? [] : [{ label: 'Bosqiçni qaytariş', icon: Undo2, disabled: order.status === 'new', onClick: () => { const index = ORDER_STAGES.indexOf(order.status); void changeOrderStatus(order.number, ORDER_STAGES[Math.max(0, index - 1)]) } }]),
 							]} />
 						</div></td>
 					</tr>
 				})}</tbody>
 			</table>
-			{sorted.length === 0 && <div className="bf-empty">{orders.length === 0 ? 'Hali buyurtma tushmagan.' : 'Qidiruv yoki holat bo‘yicha buyurtma topilmadi.'}</div>}
+			{sorted.length === 0 && <div className="bf-empty">{orders.length === 0 ? 'Hali buyurtma tuşmagan.' : 'Qidiruv yoki holat böyiça buyurtma topilmadi.'}</div>}
 		</div>
-		<footer className="bf-tablefoot"><span>{sorted.length} ta buyurtma</span><span>{totalCopies} nusxa · {formatSum(totalValue)} so‘m</span></footer>
+		<footer className="bf-tablefoot"><span>{sorted.length} ta buyurtma</span><span>{totalCopies} nusxa · {formatSum(totalValue)} söm</span></footer>
 
 		{selectedOrder && <OrderDetail order={selectedOrder} now={now} term={term} onClose={() => setSelected(null)} canPay={!byPublisher} canConfirm={!byPublisher} onAdvance={number => void advance(number)} onPay={() => setPayTarget({ branch: selectedOrder.branch, orderId: idOf(selectedOrder) })} />}
 		{payTarget && <PaymentModal target={payTarget} branches={[...new Set(orders.map(order => order.branch))].sort()} onClose={() => setPayTarget(null)} />}

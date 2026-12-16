@@ -30,7 +30,7 @@ export const COURSE_GROUPS: CourseGroup[] = [
 		],
 	},
 	{
-		id: 'languages', title: 'Boshqa til kurslari', accent: 'bg-sky-600',
+		id: 'languages', title: 'Boşqa til kurslari', accent: 'bg-sky-600',
 		items: [
 			{ name: 'Turk tili', duration: '3 oy', subjects: ['Turk tili'] },
 			{ name: 'Koreys tili', duration: '4–6 oy', subjects: [] },

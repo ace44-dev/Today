@@ -210,7 +210,7 @@ export class AttendanceService {
     const absent = new Map((await this.absentOn(dto.date)).map((row) => [row.id, row]));
     const unknown = dto.studentIds.filter((id) => !absent.has(id));
     if (unknown.length === dto.studentIds.length) {
-      throw new BadRequestException('Tanlangan o‘quvchilar shu kuni kelmaganlar ro‘yxatida yo‘q.');
+      throw new BadRequestException('Tanlangan öquvçilar şu kuni kelmaganlar röyxatida yöq.');
     }
     const provider = this.getProvider();
     const { centerName } = await this.settingsService.get();
@@ -227,11 +227,11 @@ export class AttendanceService {
       const phone =
         normalizePhone(contact?.father_phone) ?? normalizePhone(contact?.mother_phone) ?? normalizePhone(contact?.phone1) ?? normalizePhone(contact?.phone2);
       if (!contact?.intakeId || !phone) {
-        results.push({ studentId: id, fullName: row.fullName, status: 'skipped', reason: 'Yaroqli telefon raqami yo‘q.' });
+        results.push({ studentId: id, fullName: row.fullName, status: 'skipped', reason: 'Yaroqli telefon raqami yöq.' });
         continue;
       }
       if (row.notified) {
-        results.push({ studentId: id, fullName: row.fullName, status: 'skipped', reason: 'Bu kun uchun xabar yuborilgan.' });
+        results.push({ studentId: id, fullName: row.fullName, status: 'skipped', reason: 'Bu kun uçun xabar yuborilgan.' });
         continue;
       }
       const message = buildAbsenceMessage({ centerName, studentName: row.fullName, date: dto.date });

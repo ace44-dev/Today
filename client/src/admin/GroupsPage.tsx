@@ -60,7 +60,7 @@ export default function GroupsPage() {
     try {
       setOpenGroup(await getGroup(id));
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Guruhni ochib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Guruhni oçib bölmadi.");
     }
   }
 
@@ -70,7 +70,7 @@ export default function GroupsPage() {
       await updateGroup(group.id, { isActive: !group.isActive });
       await load();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Guruhni yangilab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Guruhni yangilab bölmadi.");
     }
   }
 
@@ -88,11 +88,11 @@ export default function GroupsPage() {
         <span className="admin-page-icon"><UsersRound size={24} /></span>
         <div>
           <h2>Guruhlar</h2>
-          <p>Fan va daraja bo‘yicha guruhlar. O‘quvchilar “Qabul” bo‘limidan biriktiriladi.</p>
+          <p>Fan va daraja böyiça guruhlar. Öquvçilar “Qabul” bölimidan biriktiriladi.</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-            <RefreshCw size={16} /> Yangilash
+            <RefreshCw size={16} /> Yangilaş
           </button>
           <button type="button" onClick={() => setShowDepartures(true)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:border-green-500 hover:bg-green-50">
             <History size={16} /> Ketganlar
@@ -106,7 +106,7 @@ export default function GroupsPage() {
       <ErrorNote message={error} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidirish" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidiriş" />
         <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECTS.map((value) => ({ value, label: value }))} />
         <FilterSelect label="Daraja" value={level} onChange={setLevel} options={LEVEL_NUMBERS.map((value) => ({ value: String(value), label: subject ? levelName(subject, value) : `${value}-daraja` }))} />
         <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Yopilgan" }]} />
@@ -118,14 +118,14 @@ export default function GroupsPage() {
         ) : groups.length === 0 ? (
           <div className="p-10 text-center">
             <UsersRound className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Hech narsa topilmadi" : "Guruhlar hozircha yo‘q"}</h3>
-            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni o‘zgartirib ko‘ring." : "Fan va daraja bo‘yicha birinchi guruhni oching."}</p>
+            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Heç narsa topilmadi" : "Guruhlar hozirça yöq"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni özgartirib köring." : "Fan va daraja böyiça birinçi guruhni oçing."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">O‘qituvchi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Oylik narx</th><th className="whitespace-nowrap px-3 py-3.5">O‘quvchilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
+                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">Öqituvçi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Oylik narx</th><th className="whitespace-nowrap px-3 py-3.5">Öquvçilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
@@ -141,9 +141,9 @@ export default function GroupsPage() {
                     <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-gray-900">{group.memberCount} <span className="font-normal text-gray-500">/ {group.capacity}</span></td>
                                         <td className="px-3 py-3.5">
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => void open(group.id)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">O‘quvchilar</button>
+                        <button type="button" onClick={() => void open(group.id)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">Öquvçilar</button>
                         <button type="button" onClick={() => void toggleActive(group)} className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
-                          {group.isActive ? "Yopish" : "Ochish"}
+                          {group.isActive ? "Yopiş" : "Oçiş"}
                         </button>
                       </div>
                     </td>
@@ -169,23 +169,23 @@ export default function GroupsPage() {
       {openGroup && (
         <Dialog
           title={openGroup.name}
-          description={`${openGroup.subject} · ${levelName(openGroup.subject, openGroup.level)} · ${openGroup.memberCount} / ${openGroup.capacity} o‘quvchi`}
+          description={`${openGroup.subject} · ${levelName(openGroup.subject, openGroup.level)} · ${openGroup.memberCount} / ${openGroup.capacity} öquvçi`}
           onClose={() => setOpenGroup(null)}
           wide
         >
           {openGroup.members.length === 0 ? (
-            <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">Guruhda hali o‘quvchi yo‘q.</p>
+            <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">Guruhda hali öquvçi yöq.</p>
           ) : (
             <ul className="divide-y divide-gray-100">
               {openGroup.members.map((member) => (
                 <li key={member.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <Link to={panelPath(`/admin/students/${member.id}`)} className="block truncate text-sm font-bold text-gray-900 hover:text-green-700 hover:underline" title="O‘quvchi kartasini ochish">{member.fullName}</Link>
+                    <Link to={panelPath(`/admin/students/${member.id}`)} className="block truncate text-sm font-bold text-gray-900 hover:text-green-700 hover:underline" title="Öquvçi kartasini oçiş">{member.fullName}</Link>
                     <small className="text-gray-500">{displayPhone(member.phone1)} · {member.grade}</small>
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Link to={panelPath(`/admin/students/${member.id}`)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 px-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"><IdCard size={14} /> Karta</Link>
-                    <button type="button" onClick={() => setLeaving({ groupId: openGroup.id, studentId: member.id, studentName: member.fullName, groupName: openGroup.name })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50"><UserMinus size={14} /> Guruhdan chiqarish</button>
+                    <button type="button" onClick={() => setLeaving({ groupId: openGroup.id, studentId: member.id, studentName: member.fullName, groupName: openGroup.name })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50"><UserMinus size={14} /> Guruhdan çiqariş</button>
                   </div>
                 </li>
               ))}
@@ -206,11 +206,11 @@ function TeacherCell({ group, teachers, onSaved, onError }: { group: Group; teac
       await updateGroup(group.id, { teacherId: value ? Number(value) : null });
       onSaved();
     } catch (cause) {
-      onError(cause instanceof Error ? cause.message : "O‘qituvchini o‘zgartirib bo‘lmadi.");
+      onError(cause instanceof Error ? cause.message : "Öqituvçini özgartirib bölmadi.");
     }
   }
   return (
-    <select aria-label={`${group.name} o‘qituvchisi`} value={group.teacherId ?? ""} onChange={(event) => void change(event.target.value)} className="h-9 max-w-[180px] rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-green-500">
+    <select aria-label={`${group.name} öqituvçisi`} value={group.teacherId ?? ""} onChange={(event) => void change(event.target.value)} className="h-9 max-w-[180px] rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-green-500">
       <option value="">Biriktirilmagan</option>
       {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
     </select>
@@ -245,7 +245,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       await createGroup({ name: name.trim(), subject, level, capacity, monthlyFee, roomId: roomId ? Number(roomId) : null, teacherId: teacherId ? Number(teacherId) : null, schedule });
       onCreated();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Guruhni yaratib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Guruhni yaratib bölmadi.");
       setSaving(false);
     }
   }
@@ -267,39 +267,39 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
             {LEVEL_NUMBERS.map((item) => <option key={item} value={item}>{levelNames(subject)[item - 1]}</option>)}
           </select>
         </label>
-        <label className="block text-sm font-semibold text-gray-700">Sig‘im
+        <label className="block text-sm font-semibold text-gray-700">Siğim
           <input type="number" min={1} max={200} required value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
         </label>
       </div>
-      <label className="block text-sm font-semibold text-gray-700">Oylik to‘lov narxi (so‘m)
+      <label className="block text-sm font-semibold text-gray-700">Oylik tölov narxi (söm)
         <input type="number" min={0} step={1000} value={monthlyFee} onChange={(e) => setMonthlyFee(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
-        <span className="mt-1 block text-xs font-normal text-gray-500">0 bo‘lsa, bu guruh uchun qarz hisoblanmaydi.</span>
+        <span className="mt-1 block text-xs font-normal text-gray-500">0 bölsa, bu guruh uçun qarz hisoblanmaydi.</span>
       </label>
       <label className="block text-sm font-semibold text-gray-700">Sinf (xona)
         <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
           <option value="">Biriktirilmagan</option>
-          {rooms.map((room) => <option key={room.id} value={room.id}>{room.name} ({room.capacity} o‘rin)</option>)}
+          {rooms.map((room) => <option key={room.id} value={room.id}>{room.name} ({room.capacity} örin)</option>)}
         </select>
       </label>
-      <label className="block text-sm font-semibold text-gray-700">O‘qituvchi
+      <label className="block text-sm font-semibold text-gray-700">Öqituvçi
         <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
           <option value="">Biriktirilmagan</option>
           {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
         </select>
-        <span className="mt-1 block text-xs font-normal text-gray-500">O‘quvchi guruhga qo‘shilganda o‘qituvchiga uning ma’lumotlari, test natijasi va zaif mavzulari bildirishnoma bo‘lib boradi.</span>
+        <span className="mt-1 block text-xs font-normal text-gray-500">Öquvçi guruhga qöşilganda öqituvçiga uning ma’lumotlari, test natijasi va zaif mavzulari bildirişnoma bölib boradi.</span>
       </label>
       <div className="text-sm font-semibold text-gray-700">Dars jadvali
         <div className="mt-1.5"><ScheduleEditor value={schedule} onChange={setSchedule} /></div>
-        <span className="mt-1 block text-xs font-normal text-gray-500">O‘qituvchi biriktirilsa, jadval uning jurnaliga ham ko‘chadi.</span>
+        <span className="mt-1 block text-xs font-normal text-gray-500">Öqituvçi biriktirilsa, jadval uning jurnaliga ham köçadi.</span>
       </div>
       <button type="submit" disabled={saving} className={`${primaryButton} w-full`}>
-        {saving ? "Saqlanmoqda…" : "Guruh yaratish"}
+        {saving ? "Saqlanmoqda…" : "Guruh yaratiş"}
       </button>
     </Dialog>
   );
 }
 
-const DAYS = ["Du", "Se", "Chor", "Pay", "Ju", "Sha", "Yak"];
+const DAYS = ["Du", "Se", "Çor", "Pay", "Ju", "Şa", "Yak"];
 const DEFAULT_SLOT = { start_time: "14:00", end_time: "15:30" };
 
 /** Bir xil vaqtli kunlar birlashtiriladi: "Du, Chor, Ju · 15:00–16:30". */
@@ -356,7 +356,7 @@ function ScheduleCell({ group, onSaved, onError }: { group: Group; onSaved: () =
       onError("");
       onSaved();
     } catch (cause) {
-      onError(cause instanceof Error ? cause.message : "Jadvalni saqlab bo‘lmadi.");
+      onError(cause instanceof Error ? cause.message : "Jadvalni saqlab bölmadi.");
     } finally {
       setSaving(false);
     }
@@ -364,14 +364,14 @@ function ScheduleCell({ group, onSaved, onError }: { group: Group; onSaved: () =
 
   return (
     <>
-      <button type="button" aria-label={`${group.name} jadvalini o‘zgartirish`} onClick={() => { setDraft(group.schedule); setEditing(true); }} className="rounded-lg px-2 py-1 text-left text-xs leading-5 text-gray-700 transition hover:bg-green-50">
+      <button type="button" aria-label={`${group.name} jadvalini özgartiriş`} onClick={() => { setDraft(group.schedule); setEditing(true); }} className="rounded-lg px-2 py-1 text-left text-xs leading-5 text-gray-700 transition hover:bg-green-50">
         {group.schedule.length ? scheduleLines(group.schedule).map((line) => <span key={line} className="block whitespace-nowrap">{line}</span>) : <span className="text-gray-400">Belgilanmagan</span>}
       </button>
       {editing && (
         <Dialog title="Dars jadvali" description={group.name} onClose={() => setEditing(false)}>
           <ScheduleEditor value={draft} onChange={setDraft} />
           <button type="button" disabled={saving} onClick={() => void save()} className={`${primaryButton} w-full`}>
-            {saving ? "Saqlanmoqda…" : "Saqlash"}
+            {saving ? "Saqlanmoqda…" : "Saqlaş"}
           </button>
         </Dialog>
       )}
@@ -392,13 +392,13 @@ function FeeCell({ group, onSaved }: { group: Group; onSaved: () => void }) {
       setEditing(false);
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
     }
   }
 
   if (!editing) {
     return (
-      <button type="button" aria-label={`${group.name} narxini o‘zgartirish`} onClick={() => { setValue(group.monthlyFee); setEditing(true); }} className="rounded-lg px-2 py-1 text-left text-gray-700 hover:bg-green-50">
+      <button type="button" aria-label={`${group.name} narxini özgartiriş`} onClick={() => { setValue(group.monthlyFee); setEditing(true); }} className="rounded-lg px-2 py-1 text-left text-gray-700 hover:bg-green-50">
         {group.monthlyFee > 0 ? money(group.monthlyFee) : <span className="text-gray-400">Belgilanmagan</span>}
       </button>
     );

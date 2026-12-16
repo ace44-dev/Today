@@ -15,17 +15,17 @@ export default function ResultsReviewPage() {
     setError(''); setNotice('');
     const outcome = await flagResult(id, reasons[id] ?? '');
     if (!outcome.ok) { setError(outcome.error); return; }
-    setNotice('Natija noto‘g‘ri deb belgilandi. KPI bekor qilindi va o‘qituvchiga ogohlantirish yuborildi.');
+    setNotice('Natija notöğri deb belgilandi. KPI bekor qilindi va öqituvçiga ogohlantiriş yuborildi.');
     setReasons((current) => ({ ...current, [id]: '' }));
   }
 
   return <div className="results-page results-review">
-    <PageHeader icon={<FileCheck2 size={24} />} title="O‘qituvchi natijalari" description="O‘qituvchilar yuklagan natijalarni tekshiring. Noto‘g‘ri ma’lumot topilsa, KPI bekor qilinadi va o‘qituvchiga ogohlantirish beriladi." />
+    <PageHeader icon={<FileCheck2 size={24} />} title="Öqituvçi natijalari" description="Öqituvçilar yuklagan natijalarni tekşiring. Notöğri ma’lumot topilsa, KPI bekor qilinadi va öqituvçiga ogohlantiriş beriladi." />
     {error && <p className="results-alert" role="alert">{error}</p>}
     {notice && <p className="results-notice" role="status">{notice}</p>}
     <section className="results-list">
       {results.length === 0 ? <p className="results-empty">Hali natija yuklanmagan.</p> : <table>
-        <thead><tr><th>Sana</th><th>O‘qituvchi</th><th>O‘quvchi</th><th>Natija</th><th>Fayl</th><th>KPI</th><th>Tekshiruv</th></tr></thead>
+        <thead><tr><th>Sana</th><th>Öqituvçi</th><th>Öquvçi</th><th>Natija</th><th>Fayl</th><th>KPI</th><th>Tekşiruv</th></tr></thead>
         <tbody>{results.map((result) => <tr key={result.id}>
           <td>{new Date(result.createdAt).toLocaleDateString('uz-UZ')}</td>
           <td>{result.teacherName}</td>
@@ -34,8 +34,8 @@ export default function ResultsReviewPage() {
           <td>{result.file ? <a href={result.file.url} target="_blank" rel="noreferrer"><FileText size={15} /> {result.file.name}</a> : '—'}</td>
           <td>{result.flag ? <b className="results-side is-revoked">0 (bekor)</b> : `+${result.kpi}`}</td>
           <td>{result.flag
-            ? <small>Noto‘g‘ri: {result.flag.reason}<br />({result.flag.by})</small>
-            : <div className="flag-box"><input placeholder="Nima noto‘g‘ri?" value={reasons[result.id] ?? ''} onChange={(e) => setReasons((current) => ({ ...current, [result.id]: e.target.value }))} /><button type="button" onClick={() => void flag(result.id)}>Noto‘g‘ri deb belgilash</button></div>}</td>
+            ? <small>Notöğri: {result.flag.reason}<br />({result.flag.by})</small>
+            : <div className="flag-box"><input placeholder="Nima notöğri?" value={reasons[result.id] ?? ''} onChange={(e) => setReasons((current) => ({ ...current, [result.id]: e.target.value }))} /><button type="button" onClick={() => void flag(result.id)}>Notöğri deb belgilaş</button></div>}</td>
         </tr>)}</tbody>
       </table>}
     </section>

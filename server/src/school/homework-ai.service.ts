@@ -9,7 +9,7 @@ const SYSTEM_PROMPT = `You read the TEXT of a teacher's homework PDF and write t
 Reply with JSON only: {"homework": "..."}
 Rules:
 - Write in Uzbek (Latin script), short imperative sentences, no greeting. Keep exercise titles, English words and formulas as they appear in the document.
-- State precisely WHAT to do: page numbers, exercise/task numbers, how many tasks, any deadline or format (written, learn by heart, solve, read) if the document says so. Number the tasks on separate lines when there are several, for example "1) 45-bet, 3–7-mashqlar".
+- State precisely WHAT to do: page numbers, exercise/task numbers, how many tasks, any deadline or format (written, learn by heart, solve, read) if the document says so. Number the tasks on separate lines when there are several, for example "1) 45-bet, 3–7-maşqlar".
 - Copy numbers and names exactly. NEVER invent tasks, pages or deadlines that are not in the document. If something is unclear, leave it out.
 - If the PDF is theory and not a task list, write what the students must read or learn.
 - Maximum 1400 characters.
@@ -24,10 +24,10 @@ export class HomeworkAiService {
 
   async analyze(buffer: Buffer, hint: { topic?: string }) {
     const key = this.config.get<string>('DEEPSEEK_API_KEY');
-    if (!key) throw new ServiceUnavailableException('AI yordamchi sozlanmagan. Vazifani qo‘lda yozing.');
+    if (!key) throw new ServiceUnavailableException('AI yordamçi sozlanmagan. Vazifani qölda yozing.');
     const pages = await readPdfPages(buffer, {
       maxPages: MAX_PAGES,
-      noTextMessage: 'Bu PDF da o‘qiladigan matn yo‘q (rasm yoki skaner). Vazifani qo‘lda yozing; PDF baribir o‘quvchilarga material bo‘lib ko‘rinadi.',
+      noTextMessage: 'Bu PDF da öqiladigan matn yöq (rasm yoki skaner). Vazifani qölda yozing; PDF baribir öquvçilarga material bölib körinadi.',
     });
     let text = pages.map((page, index) => `=== PAGE ${index + 1} ===\n${page}`).join('\n\n');
     const truncated = text.length > MAX_CHARS;
@@ -56,7 +56,7 @@ export class HomeworkAiService {
       const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
       content = payload.choices?.[0]?.message?.content ?? '';
     } catch {
-      throw new ServiceUnavailableException('AI xizmatiga ulanib bo‘lmadi (internet yoki AI kaliti). Vazifani qo‘lda yozing.');
+      throw new ServiceUnavailableException('AI xizmatiga ulanib bölmadi (internet yoki AI kaliti). Vazifani qölda yozing.');
     }
 
     let homework = '';
@@ -66,7 +66,7 @@ export class HomeworkAiService {
     } catch {
       /* quyida xato beriladi */
     }
-    if (homework.length < 5) throw new BadRequestException('AI vazifa matnini tayyorlay olmadi. Vazifani qo‘lda yozing.');
+    if (homework.length < 5) throw new BadRequestException('AI vazifa matnini tayyorlay olmadi. Vazifani qölda yozing.');
     return { homework, pages: pages.length, truncated };
   }
 }

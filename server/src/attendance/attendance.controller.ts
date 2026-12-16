@@ -25,13 +25,13 @@ export class AttendanceController {
   /** Davomat stoli: bugungi jadvaldagi darslar va davomat holati. */
   @Get('desk')
   deskList(@Query('date') date?: string) {
-    if (date !== undefined && !DATE.test(date)) throw new BadRequestException('Sana YYYY-MM-DD ko‘rinishida bo‘lsin.');
+    if (date !== undefined && !DATE.test(date)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölsin.');
     return this.desk.pending(date);
   }
 
   @Get('desk/sheet')
   deskSheet(@Query('groupId', ParseIntPipe) groupId: number, @Query('date') date: string) {
-    if (!DATE.test(date ?? '')) throw new BadRequestException('Sana YYYY-MM-DD ko‘rinishida bo‘lsin.');
+    if (!DATE.test(date ?? '')) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölsin.');
     return this.desk.sheet(groupId, date);
   }
 
@@ -67,7 +67,7 @@ export class AttendanceController {
   ) {
     const end = to ?? today();
     const start = from ?? new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
-    if (!DATE.test(start) || !DATE.test(end)) throw new BadRequestException('Sana YYYY-MM-DD ko‘rinishida bo‘lsin.');
+    if (!DATE.test(start) || !DATE.test(end)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölsin.');
     return this.attendanceService.report({
       from: start,
       to: end,
@@ -80,7 +80,7 @@ export class AttendanceController {
   @Get('absent')
   absent(@Query('date') date?: string, @Query('groupId') groupId?: string) {
     const day = date ?? today();
-    if (!DATE.test(day)) throw new BadRequestException('Sana YYYY-MM-DD ko‘rinishida bo‘lsin.');
+    if (!DATE.test(day)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölsin.');
     return this.attendanceService.absentOn(day, Number(groupId) || undefined);
   }
 

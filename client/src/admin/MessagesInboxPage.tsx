@@ -17,10 +17,10 @@ export default function MessagesInboxPage() {
     {role === 'yurist' ? (
       <header>
         <h1>Yuridik murojaatlar</h1>
-        <p>O‘qituvchilarning yuridik bo‘limga murojaatlari.</p>
+        <p>Öqituvçilarning yuridik bölimga murojaatlari.</p>
       </header>
     ) : (
-      <PageHeader icon={<MessageSquare size={24} />} title="Xabarlar" description="O‘qituvchilar murojaatlari va apellyatsiyalar bo‘yicha yozishmalar." />
+      <PageHeader icon={<MessageSquare size={24} />} title="Xabarlar" description="Öqituvçilar murojaatlari va apellyatsiyalar böyiça yozişmalar." />
     )}
     <MessagesWorkspace side="staff" viewerName={user?.fullName ?? label} viewerRoleLabel={label} visibleKinds={kinds} canClose />
   </div>;

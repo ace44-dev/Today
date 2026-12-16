@@ -29,7 +29,7 @@ export default function AccountantShell() {
   const items = [
     { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Suhbat', path: `${base}/deals`, icon: Handshake, end: false },
-    { label: 'Birinchi oy', path: `${base}/first-month`, icon: CalendarClock, end: false },
+    { label: 'Birinçi oy', path: `${base}/first-month`, icon: CalendarClock, end: false },
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
@@ -48,7 +48,7 @@ export default function AccountantShell() {
 
         <nav className="mg-nav" aria-label="Buxgalter menyusi">
           <div className="mg-nav-group">
-            <div className="mg-nav-title">ISH STOLI</div>
+            <div className="mg-nav-title">IŞ STOLI</div>
             {items.map(({ label, path, icon: Icon, end }) => (
               <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
                 <Icon size={20} />
@@ -61,9 +61,9 @@ export default function AccountantShell() {
         <div className="mg-side-foot">
           <UserBlock name={user?.fullName ?? roleLabel} roleLabel={roleLabel} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           {user?.role === 'superadmin' && (
-            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytish">
+            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytiş">
               <ExternalLink size={18} />
-              <span>Admin paneliga qaytish</span>
+              <span>Admin paneliga qaytiş</span>
             </a>
           )}
         </div>
@@ -75,9 +75,9 @@ export default function AccountantShell() {
             <button
               type="button"
               className="mg-collapse"
-              aria-label={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              aria-label={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               aria-expanded={!collapsed}
-              title={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              title={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1'); return !value; })}
             >
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}

@@ -26,10 +26,10 @@ function Report({ groups }: { groups: Array<{ id: number; name: string }> }) {
   );
   const summary = list.data?.summary;
   const cards: Array<[string, string | number, string]> = [
-    ["O‘quvchilar", summary?.students ?? "—", "text-gray-900"],
+    ["Öquvçilar", summary?.students ?? "—", "text-gray-900"],
     ["Jurnalga yozilgan darslar", summary?.lessons ?? "—", "text-gray-900"],
     ["Kelmaganlar", summary?.absent ?? "—", summary?.absent ? "text-red-600" : "text-gray-900"],
-    ["O‘rtacha davomat", summary?.rate == null ? "—" : `${summary.rate}%`, "text-green-700"],
+    ["Örtaça davomat", summary?.rate == null ? "—" : `${summary.rate}%`, "text-green-700"],
   ];
 
   return (
@@ -40,11 +40,11 @@ function Report({ groups }: { groups: Array<{ id: number; name: string }> }) {
           <input type="date" className={`${inputClass} w-auto`} value={from} max={to} onChange={(event) => setFrom(event.target.value)} />
         </label>
         <label className="flex items-center gap-2 text-sm text-gray-600">
-          <span>Gacha</span>
+          <span>Gaça</span>
           <input type="date" className={`${inputClass} w-auto`} value={to} min={from} onChange={(event) => setTo(event.target.value)} />
         </label>
         <FilterSelect label="Guruh" value={groupId} onChange={setGroupId} options={groups.map((group) => ({ value: String(group.id), label: group.name }))} />
-        <SearchBox value={query} onChange={setQuery} placeholder="O‘quvchi ismi" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Öquvçi ismi" />
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {cards.map(([label, value, color]) => (
@@ -57,17 +57,17 @@ function Report({ groups }: { groups: Array<{ id: number; name: string }> }) {
       {list.error && <ErrorNote message={list.error} />}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {list.items.length === 0 && !list.loading ? (
-          <EmptyState icon={<CalendarCheck size={40} />} title="Ma’lumot topilmadi" text="Tanlangan davr va filtrlar bo‘yicha o‘quvchi yo‘q." />
+          <EmptyState icon={<CalendarCheck size={40} />} title="Ma’lumot topilmadi" text="Tanlangan davr va filtrlar böyiça öquvçi yöq." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
-                  <th className="px-5 py-3">O‘quvchi</th>
+                  <th className="px-5 py-3">Öquvçi</th>
                   <th className="px-3 py-3">Guruh</th>
                   <th className="px-3 py-3">Darslar</th>
                   <th className="px-3 py-3">Keldi</th>
-                  <th className="px-3 py-3">Kechikdi</th>
+                  <th className="px-3 py-3">Keçikdi</th>
                   <th className="px-3 py-3">Kelmadi</th>
                   <th className="px-5 py-3">Davomat</th>
                 </tr>
@@ -81,7 +81,7 @@ function Report({ groups }: { groups: Array<{ id: number; name: string }> }) {
                     <td className="px-3 py-3 text-green-700">{row.present}</td>
                     <td className="px-3 py-3 text-amber-700">{row.late}</td>
                     <td className={`px-3 py-3 ${row.absent ? "font-semibold text-red-600" : ""}`}>{row.absent}</td>
-                    <td className="px-5 py-3"><Badge className={rateStyle(row.rate)}>{row.rate === null ? "Dars yo‘q" : `${row.rate}%`}</Badge></td>
+                    <td className="px-5 py-3"><Badge className={rateStyle(row.rate)}>{row.rate === null ? "Dars yöq" : `${row.rate}%`}</Badge></td>
                   </tr>
                 ))}
               </tbody>
@@ -114,16 +114,16 @@ function Streaks({ groups, min, onMin, rows, loading, error, reload }: {
           {[2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} dars ketma-ket</option>)}
         </select>
         <FilterSelect label="Guruh" value={groupId} onChange={setGroupId} options={groups.map((group) => ({ value: String(group.id), label: group.name }))} />
-        <button type="button" className={secondaryButton} onClick={reload} aria-label="Yangilash"><RefreshCw size={16} /></button>
+        <button type="button" className={secondaryButton} onClick={reload} aria-label="Yangilaş"><RefreshCw size={16} /></button>
       </div>
       {error && <ErrorNote message={error} />}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {shown.length === 0 && !loading ? (
-          <EmptyState icon={<UserX size={40} />} title="Ketma-ket kelmayotganlar yo‘q" text={`${min} va undan ko‘p dars ketma-ket kelmagan o‘quvchi topilmadi. Faqat davomat olingan darslar hisobga olinadi.`} />
+          <EmptyState icon={<UserX size={40} />} title="Ketma-ket kelmayotganlar yöq" text={`${min} va undan köp dars ketma-ket kelmagan öquvçi topilmadi. Faqat davomat olingan darslar hisobga olinadi.`} />
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-              <tr><th className="px-5 py-3">O‘quvchi</th><th className="px-3 py-3">Guruh</th><th className="px-3 py-3">Kelmagan</th><th className="px-3 py-3">Oxirgi kelgan</th><th className="px-5 py-3">Bog‘lanish</th></tr>
+              <tr><th className="px-5 py-3">Öquvçi</th><th className="px-3 py-3">Guruh</th><th className="px-3 py-3">Kelmagan</th><th className="px-3 py-3">Oxirgi kelgan</th><th className="px-5 py-3">Boğlaniş</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {shown.map((row) => (
@@ -136,7 +136,7 @@ function Streaks({ groups, min, onMin, rows, loading, error, reload }: {
                   </td>
                   <td className="px-3 py-3 text-gray-600">{row.lastAttended ? dayText(row.lastAttended) : "Hali kelmagan"}</td>
                   <td className="px-5 py-3">
-                    {row.phones.length === 0 ? <span className="text-gray-400">Telefon yo‘q</span> : (
+                    {row.phones.length === 0 ? <span className="text-gray-400">Telefon yöq</span> : (
                       <div className="flex flex-wrap gap-x-3 gap-y-1">
                         {row.phones.map((phone) => <a key={phone} href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-medium text-green-700 hover:underline"><Phone size={13} />{phone}</a>)}
                       </div>
@@ -170,7 +170,7 @@ export default function AttendancePage() {
     try {
       setStreaks(await getAbsenceStreaks({ min }));
     } catch (cause) {
-      setStreaksError(cause instanceof Error ? cause.message : "Ro‘yxatni yuklab bo‘lmadi.");
+      setStreaksError(cause instanceof Error ? cause.message : "Röyxatni yuklab bölmadi.");
     } finally {
       setStreaksLoading(false);
     }
@@ -185,7 +185,7 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<CalendarCheck size={24} />} title="Davomat" description="Bugungi darslar, davomat olinmaganlari va kelmagan o‘quvchilar." />
+      <PageHeader icon={<CalendarCheck size={24} />} title="Davomat" description="Bugungi darslar, davomat olinmaganlari va kelmagan öquvçilar." />
       <div className="flex flex-wrap gap-2" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "today"} className={tabClass("today")} onClick={() => setTab("today")}>Bugun</button>
         <button type="button" role="tab" aria-selected={tab === "streaks"} className={tabClass("streaks")} onClick={() => setTab("streaks")}>

@@ -50,12 +50,12 @@ export function buildJourney(input: JourneyInput, now: Date = new Date()): { ste
       detail: '', since: null, limit: 0,
     },
     {
-      key: 'exam', label: 'Imtihon', owner: 'Imtihonchi', done: examDone, at: examDone ? lastTestAt : null, by: null,
-      detail: results.length > 0 ? results.map((r) => r.subject).join(', ') : 'Hali topshirmagan',
+      key: 'exam', label: 'Imtihon', owner: 'Imtihonçi', done: examDone, at: examDone ? lastTestAt : null, by: null,
+      detail: results.length > 0 ? results.map((r) => r.subject).join(', ') : 'Hali topşirmagan',
       since: input.createdAt, limit: OVERDUE_DAYS.exam,
     },
     {
-      key: 'deal', label: 'Kelishuv', owner: 'Moliyachi', done: dealDone, declined: input.dealStatus === 'declined' && !grouped,
+      key: 'deal', label: 'Kelişuv', owner: 'Moliyaçi', done: dealDone, declined: input.dealStatus === 'declined' && !grouped,
       at: dealDone ? input.dealAt : null, by: input.dealByName,
       detail: input.dealStatus === 'declined' && !grouped ? `Rad etilgan${input.dealNote ? `: ${input.dealNote}` : ''}` : input.dealNote,
       since: lastTestAt ?? input.createdAt, limit: OVERDUE_DAYS.deal,
@@ -66,11 +66,11 @@ export function buildJourney(input: JourneyInput, now: Date = new Date()): { ste
       since: input.dealAt ?? lastTestAt ?? input.createdAt, limit: OVERDUE_DAYS.group,
     },
     {
-      key: 'firstLesson', label: 'Birinchi dars', owner: 'O‘qituvchi', done: !!input.firstLessonAt, at: input.firstLessonAt, by: null,
+      key: 'firstLesson', label: 'Birinçi dars', owner: 'Öqituvçi', done: !!input.firstLessonAt, at: input.firstLessonAt, by: null,
       detail: '', since: input.joinedAt, limit: OVERDUE_DAYS.firstLesson,
     },
     {
-      key: 'firstPayment', label: 'Birinchi to‘lov', owner: 'Moliyachi', done: !!input.firstPaymentAt, at: input.firstPaymentAt, by: null,
+      key: 'firstPayment', label: 'Birinçi tölov', owner: 'Moliyaçi', done: !!input.firstPaymentAt, at: input.firstPaymentAt, by: null,
       detail: '', since: input.joinedAt, limit: OVERDUE_DAYS.firstPayment,
     },
   ];

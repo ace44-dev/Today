@@ -29,13 +29,13 @@ export default function SalariesPage() {
   async function save(user: StaffUser) {
     const text = (drafts[user.id] ?? toText(user)).trim();
     const value = text === "" ? null : Number(text);
-    if (value !== null && (!Number.isFinite(value) || value < 0)) { setError("Oylik 0 yoki undan katta son bo‘lishi kerak."); return; }
+    if (value !== null && (!Number.isFinite(value) || value < 0)) { setError("Oylik 0 yoki undan katta son bölişi kerak."); return; }
     setBusy(user.id); setError("");
     try {
       await updateStaffUser(user.id, { monthlySalary: value });
       setDrafts((current) => { const next = { ...current }; delete next[user.id]; return next; });
       reload();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi."); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Saqlab bölmadi."); }
     finally { setBusy(null); }
   }
 
@@ -44,18 +44,18 @@ export default function SalariesPage() {
       <PageHeader
         icon={<Banknote size={24} />}
         title="Oyliklar"
-        description="Faol xodimlarning oylik maoshini belgilang. Login va parolni “Xodimlar” bo‘limida berasiz."
-        actions={<button type="button" className={secondaryButton} onClick={() => reload()}><RefreshCw size={16} />Yangilash</button>}
+        description="Faol xodimlarning oylik maoşini belgilang. Login va parolni “Xodimlar” bölimida berasiz."
+        actions={<button type="button" className={secondaryButton} onClick={() => reload()}><RefreshCw size={16} />Yangilaş</button>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki email" label="Xodimlarni qidirish" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki email" label="Xodimlarni qidiriş" />
         <FilterSelect label="Rol" value={roleFilter} onChange={setRoleFilter} options={ROLE_OPTIONS} />
-        <span className="ml-auto text-sm text-gray-600">Shu sahifadagi jami: <b className="text-gray-900">{money(pageSum)}</b></span>
+        <span className="ml-auto text-sm text-gray-600">Şu sahifadagi jami: <b className="text-gray-900">{money(pageSum)}</b></span>
       </div>
       <ErrorNote message={error} />
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {loading && users.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
-          : users.length === 0 ? <EmptyState icon={<Banknote size={30} />} title="Xodim topilmadi" text="Qidiruv yoki rol filtrini o‘zgartirib ko‘ring." />
+          : users.length === 0 ? <EmptyState icon={<Banknote size={30} />} title="Xodim topilmadi" text="Qidiruv yoki rol filtrini özgartirib köring." />
           : <ul className="divide-y divide-gray-100">
             {users.map((user) => {
               const text = drafts[user.id] ?? toText(user);
@@ -67,11 +67,11 @@ export default function SalariesPage() {
                     <span className="text-xs text-gray-500">{roleLabel(user.role)}{user.position ? ` · ${user.position}` : ""}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <MoneyInput className={`${inputClass} w-44`} min={0} placeholder="Belgilanmagan" value={text} aria-label={`${user.fullName} oylik maoshi, so‘m`}
+                    <MoneyInput className={`${inputClass} w-44`} min={0} placeholder="Belgilanmagan" value={text} aria-label={`${user.fullName} oylik maoşi, söm`}
                       onChange={(event) => setDrafts((current) => ({ ...current, [user.id]: event.target.value }))} />
-                    <span className="text-sm text-gray-500">so‘m</span>
+                    <span className="text-sm text-gray-500">söm</span>
                     <button type="button" className={primaryButton} disabled={!dirty || busy === user.id} onClick={() => void save(user)}>
-                      <Check size={16} />{busy === user.id ? "Saqlanmoqda…" : "Saqlash"}
+                      <Check size={16} />{busy === user.id ? "Saqlanmoqda…" : "Saqlaş"}
                     </button>
                   </div>
                 </li>

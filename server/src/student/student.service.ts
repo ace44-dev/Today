@@ -36,10 +36,10 @@ export class StudentService {
     );
     const student = rows[0];
     if (!student?.passwordHash) {
-      throw new UnauthorizedException('Kod yoki parol noto‘g‘ri.');
+      throw new UnauthorizedException('Kod yoki parol notöğri.');
     }
     const ok = await bcrypt.compare(password, student.passwordHash);
-    if (!ok) throw new UnauthorizedException('Kod yoki parol noto‘g‘ri.');
+    if (!ok) throw new UnauthorizedException('Kod yoki parol notöğri.');
 
     await this.linkTelegram(student.id, initData);
 
@@ -84,9 +84,9 @@ export class StudentService {
   async changePassword(studentId: number, current: string, next: string) {
     const [row] = await this.dataSource.query(`SELECT password_hash AS "passwordHash" FROM school_students WHERE id = $1 AND is_active = true`, [studentId]);
     if (!row?.passwordHash || !(await bcrypt.compare(current, row.passwordHash))) {
-      throw new UnauthorizedException('Joriy parol noto‘g‘ri.');
+      throw new UnauthorizedException('Joriy parol notöğri.');
     }
-    if (next === current) throw new BadRequestException('Yangi parol joriy paroldan farq qilishi kerak.');
+    if (next === current) throw new BadRequestException('Yangi parol joriy paroldan farq qilişi kerak.');
     await this.dataSource.query(`UPDATE school_students SET password_hash = $2 WHERE id = $1`, [studentId, await bcrypt.hash(next, 12)]);
     return { changed: true };
   }
@@ -139,7 +139,7 @@ export class StudentService {
        WHERE s.id = $1 AND s.is_active = true`,
       [studentId],
     );
-    if (!rows[0]) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!rows[0]) throw new NotFoundException('Öquvçi topilmadi.');
     return rows[0];
   }
 
@@ -341,7 +341,7 @@ export class StudentService {
         [itemId],
       ))[0];
       if (!item) throw new NotFoundException('Tovar topilmadi.');
-      if (item.stock !== null && item.stock <= 0) throw new BadRequestException('Bu sovg‘a tugagan.');
+      if (item.stock !== null && item.stock <= 0) throw new BadRequestException('Bu sovğa tugagan.');
       const balance = (await manager.query(
         `SELECT coalesce(sum(amount), 0)::int AS balance FROM coin_transactions WHERE student_id = $1`,
         [studentId],

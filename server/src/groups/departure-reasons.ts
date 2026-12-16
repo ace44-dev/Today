@@ -2,11 +2,11 @@
 export const DEPARTURE_REASONS = {
   price: 'Narx qimmat',
   schedule: 'Vaqt mos kelmadi',
-  other_center: 'Boshqa markazga ketdi',
-  finished: 'Maqsadiga erishdi',
-  no_interest: 'Qiziqishi yo‘qoldi',
-  moved_group: 'Boshqa guruhga o‘tadi',
-  other: 'Boshqa sabab',
+  other_center: 'Boşqa markazga ketdi',
+  finished: 'Maqsadiga erişdi',
+  no_interest: 'Qiziqişi yöqoldi',
+  moved_group: 'Boşqa guruhga ötadi',
+  other: 'Boşqa sabab',
 } as const;
 
 export type DepartureReason = keyof typeof DEPARTURE_REASONS;

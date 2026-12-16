@@ -10,7 +10,7 @@ type Props = {
   onOpenLesson: (date: string) => void;
 };
 
-const WEEKDAYS = ['Du', 'Se', 'Cho', 'Pay', 'Ju', 'Sha', 'Ya'];
+const WEEKDAYS = ['Du', 'Se', 'Ço', 'Pay', 'Ju', 'Şa', 'Ya'];
 
 export default function TeacherLessonPlanPanel({ plans, onOpenLesson }: Props) {
   const [month, setMonth] = useState(() => {
@@ -45,15 +45,15 @@ export default function TeacherLessonPlanPanel({ plans, onOpenLesson }: Props) {
 
   return <section className="teacher-plan-card">
     <div className="teacher-plan-toolbar">
-      <div><h2>Dars rejasi</h2><p>Menejer rejalashtirgan mavzular</p></div>
+      <div><h2>Dars rejasi</h2><p>Menejer rejalaştirgan mavzular</p></div>
       <div className="teacher-plan-actions">
         <div className="teacher-plan-month"><button type="button" aria-label="Oldingi oy" onClick={() => shiftMonth(-1)}><ArrowLeft size={16} /></button><label><CalendarDays size={16} /><input aria-label="Dars rejasi oyi" type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></label><button type="button" aria-label="Keyingi oy" onClick={() => shiftMonth(1)}><ArrowRight size={16} /></button></div>
-        <div className="teacher-mode-switch"><button type="button" className={view === 'calendar' ? 'active' : ''} onClick={() => setView('calendar')}><CalendarDays size={14} /> Kalendar</button><button type="button" className={view === 'list' ? 'active' : ''} onClick={() => setView('list')}><List size={14} /> Ro‘yxat</button></div>
+        <div className="teacher-mode-switch"><button type="button" className={view === 'calendar' ? 'active' : ''} onClick={() => setView('calendar')}><CalendarDays size={14} /> Kalendar</button><button type="button" className={view === 'list' ? 'active' : ''} onClick={() => setView('list')}><List size={14} /> Röyxat</button></div>
       </div>
     </div>
-    {view === 'calendar' ? <div className="teacher-plan-calendar"><div className="teacher-plan-weekdays">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div><div className="teacher-plan-days">{calendarDays.map(({ key, day, plan }) => day === null ? <span key={key} className="teacher-plan-day blank" /> : <button type="button" key={key} className={`teacher-plan-day ${plan ? 'has-plan' : ''}`} onClick={() => plan && onOpenLesson(plan.lessonDate)} aria-label={plan ? `${day}-sana: ${plan.topic}` : `${day}-sana, reja yo‘q`}><span>{day}</span>{plan && <strong>{plan.topic}</strong>}</button>)}</div></div>
+    {view === 'calendar' ? <div className="teacher-plan-calendar"><div className="teacher-plan-weekdays">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div><div className="teacher-plan-days">{calendarDays.map(({ key, day, plan }) => day === null ? <span key={key} className="teacher-plan-day blank" /> : <button type="button" key={key} className={`teacher-plan-day ${plan ? 'has-plan' : ''}`} onClick={() => plan && onOpenLesson(plan.lessonDate)} aria-label={plan ? `${day}-sana: ${plan.topic}` : `${day}-sana, reja yöq`}><span>{day}</span>{plan && <strong>{plan.topic}</strong>}</button>)}</div></div>
       : monthPlans.length ? <div className="teacher-plan-list">{monthPlans.map((plan) => <button type="button" className="teacher-plan-row" key={plan.id} onClick={() => onOpenLesson(plan.lessonDate)}><span>{formatUzDate(new Date(`${plan.lessonDate}T12:00:00`), { weekday: 'short', month: 'short' })}</span><strong>{plan.topic}</strong><ArrowRight size={16} /></button>)}</div>
-        : <div className="teacher-empty compact">Bu oy uchun dars rejasi kiritilmagan.</div>}
-    {!monthPlans.length && view === 'calendar' && <p className="teacher-plan-empty-note">Bu oyda menejer kiritgan dars rejasi yo‘q.</p>}
+        : <div className="teacher-empty compact">Bu oy uçun dars rejasi kiritilmagan.</div>}
+    {!monthPlans.length && view === 'calendar' && <p className="teacher-plan-empty-note">Bu oyda menejer kiritgan dars rejasi yöq.</p>}
   </section>;
 }

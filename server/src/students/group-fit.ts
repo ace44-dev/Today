@@ -26,7 +26,7 @@ export function rankGroups(candidates: GroupCandidate[], studentLevel: number): 
       const late = progress !== null && progress >= LATE_JOIN_RATIO;
       return {
         ...group, progress, levelDiff, nearest: levelDiff > 0,
-        warning: late ? `Guruh rejaning ${Math.round((progress ?? 0) * 100)}% qismini o‘tgan (${group.unitsDone}/${group.unitsTotal} mavzu): o‘quvchi yetib olishi qiyin bo‘lishi mumkin.` : null,
+        warning: late ? `Guruh rejaning ${Math.round((progress ?? 0) * 100)}% qismini ötgan (${group.unitsDone}/${group.unitsTotal} mavzu): öquvçi yetib olişi qiyin bölişi mumkin.` : null,
       };
     });
   const byFit = (a: RankedGroup, b: RankedGroup) => a.levelDiff - b.levelDiff || (a.progress ?? 0) - (b.progress ?? 0) || a.name.localeCompare(b.name);

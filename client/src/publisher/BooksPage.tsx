@@ -42,18 +42,18 @@ export default function BooksPage() {
 	}
 
 	return <div className="bf-view">
-		<PageHead icon={BookOpen} title="Kitoblar" sub={`${books.length} ta kitob, ${activeCount} tasi buyurtma uchun ochiq`}>
-			<button type="button" className="bf-btn" onClick={() => openBook()}><Plus size={14} /> Kitob qo‘shish</button>
+		<PageHead icon={BookOpen} title="Kitoblar" sub={`${books.length} ta kitob, ${activeCount} tasi buyurtma uçun oçiq`}>
+			<button type="button" className="bf-btn" onClick={() => openBook()}><Plus size={14} /> Kitob qöşiş</button>
 		</PageHead>
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
-			{ key: 'all', label: 'Barchasi', icon: Layers, count: books.length },
+			{ key: 'all', label: 'Barçasi', icon: Layers, count: books.length },
 			{ key: 'active', label: 'Faol', icon: BookOpen, count: activeCount },
 			{ key: 'inactive', label: 'Faol emas', icon: CircleSlash, count: books.length - activeCount },
 		]} />
 
 		<div className="bf-toolbar">
-			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Kitob yoki turkum" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidirish" /></label>
+			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Kitob yoki turkum" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidiriş" /></label>
 		</div>
 
 		<div className="bf-table-wrap">
@@ -68,25 +68,25 @@ export default function BooksPage() {
 				<tbody>{sorted.map(book => <tr key={book.id} className={book.active ? '' : 'pp-inactive'}>
 					<td><span className="bf-book"><Cover book={book} /><span><strong>{book.title}</strong></span></span></td>
 					<td>{book.category}</td>
-					<td className="is-num"><span className="bf-amount">{formatSum(book.price)}<small>so‘m</small></span></td>
-					<td className="pp-keep"><button type="button" className="pp-switch" aria-pressed={book.active} aria-label={book.active ? 'Kitobni faolsizlantirish' : 'Kitobni faollashtirish'} onClick={() => void toggleBook(book.id)}><i /></button></td>
-					<td className="bf-col-act"><RowMenu items={[{ label: 'Tahrirlash', icon: Pencil, onClick: () => openBook(book) }]} /></td>
+					<td className="is-num"><span className="bf-amount">{formatSum(book.price)}<small>söm</small></span></td>
+					<td className="pp-keep"><button type="button" className="pp-switch" aria-pressed={book.active} aria-label={book.active ? 'Kitobni faolsizlantiriş' : 'Kitobni faollaştiriş'} onClick={() => void toggleBook(book.id)}><i /></button></td>
+					<td className="bf-col-act"><RowMenu items={[{ label: 'Tahrirlaş', icon: Pencil, onClick: () => openBook(book) }]} /></td>
 				</tr>)}</tbody>
 			</table>
 			{sorted.length === 0 && <div className="bf-empty">Kitob topilmadi.</div>}
 		</div>
 
-		{editing && <Modal kicker="NASHR MA’LUMOTI" title={editing.id ? 'Kitobni tahrirlash' : 'Yangi kitob'} onClose={() => setEditing(null)}>
+		{editing && <Modal kicker="NAŞR MA’LUMOTI" title={editing.id ? 'Kitobni tahrirlaş' : 'Yangi kitob'} onClose={() => setEditing(null)}>
 			<form onSubmit={save}>
 				<label className="bf-field"><span className="bf-field-label">Kitob nomi</span><input required maxLength={140} value={editing.title} onChange={event => setEditing({ ...editing, title: event.target.value })} placeholder="Masalan, Matematika 7-sinf" /></label>
 				<div className="pp-field-row">
-					<label className="bf-field"><span className="bf-field-label">Turkum</span><input required maxLength={60} value={editing.category} onChange={event => setEditing({ ...editing, category: event.target.value })} placeholder="Darslik, atlas, chet tili" /></label>
-					<label className="bf-field"><span className="bf-field-label">Narxi (so‘m)</span><MoneyInput required min="0" value={editing.price || ''} onChange={event => setEditing({ ...editing, price: Number(event.target.value) })} placeholder="68000" /></label>
+					<label className="bf-field"><span className="bf-field-label">Turkum</span><input required maxLength={60} value={editing.category} onChange={event => setEditing({ ...editing, category: event.target.value })} placeholder="Darslik, atlas, çet tili" /></label>
+					<label className="bf-field"><span className="bf-field-label">Narxi (söm)</span><MoneyInput required min="0" value={editing.price || ''} onChange={event => setEditing({ ...editing, price: Number(event.target.value) })} placeholder="68000" /></label>
 				</div>
 				<div className="bf-field">
 					<span className="bf-field-label">Muqova rasmi <span className="bf-optional">(ixtiyoriy)</span></span>
 					<span className="pp-upload">
-						<label><input type="file" accept="image/*" aria-label="Muqova rasmi yuklash" onChange={event => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => setCoverImage(String(reader.result)); reader.readAsDataURL(file) }} /><ImagePlus size={15} /> Rasm tanlash</label>
+						<label><input type="file" accept="image/*" aria-label="Muqova rasmi yuklaş" onChange={event => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => setCoverImage(String(reader.result)); reader.readAsDataURL(file) }} /><ImagePlus size={15} /> Rasm tanlaş</label>
 						{(coverImage ?? editing.coverImage) && <img src={coverImage ?? editing.coverImage} alt="Tanlangan muqova" />}
 					</span>
 				</div>
@@ -94,11 +94,11 @@ export default function BooksPage() {
 					<span className="bf-field-label">Muqova rangi</span>
 					<div className="pp-colors">{COLORS.map(color => <button type="button" key={color} aria-label={`Muqova rangi ${color}`} aria-pressed={editing.coverColor === color} style={{ backgroundColor: color }} onClick={() => setEditing({ ...editing, coverColor: color })} />)}</div>
 				</div>
-				<label className="pp-check"><input type="checkbox" checked={editing.active} onChange={event => setEditing({ ...editing, active: event.target.checked })} /> Katalogda faol ko‘rinsin</label>
+				<label className="pp-check"><input type="checkbox" checked={editing.active} onChange={event => setEditing({ ...editing, active: event.target.checked })} /> Katalogda faol körinsin</label>
 				{error && <p className="pp-error" role="alert">{error}</p>}
 				<footer className="bf-modal-foot">
-					<button type="button" className="bf-btn is-ghost" onClick={() => setEditing(null)}>Bekor qilish</button>
-					<button type="submit" className="bf-btn"><Check size={14} /> Saqlash</button>
+					<button type="button" className="bf-btn is-ghost" onClick={() => setEditing(null)}>Bekor qiliş</button>
+					<button type="submit" className="bf-btn"><Check size={14} /> Saqlaş</button>
 				</footer>
 			</form>
 		</Modal>}

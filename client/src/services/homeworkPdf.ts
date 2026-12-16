@@ -17,7 +17,7 @@ export type HomeworkPdfResult = {
  */
 export async function attachHomeworkPdf(file: File, topic?: string): Promise<HomeworkPdfResult> {
   if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) throw new Error('Faqat PDF fayl tanlang.');
-  if (file.size > UPLOAD_LIMIT_MB.document * 1024 * 1024) throw new Error(`Fayl ${UPLOAD_LIMIT_MB.document} MB dan oshmasligi kerak.`);
+  if (file.size > UPLOAD_LIMIT_MB.document * 1024 * 1024) throw new Error(`Fayl ${UPLOAD_LIMIT_MB.document} MB dan oşmasligi kerak.`);
   const [uploaded, analysis] = await Promise.allSettled([uploadFile('document', file), analyzeHomeworkPdf(file, topic)]);
   if (uploaded.status === 'rejected') throw uploaded.reason instanceof Error ? uploaded.reason : new Error('PDF yuklanmadi.');
   return {

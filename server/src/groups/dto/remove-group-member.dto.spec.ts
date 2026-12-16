@@ -15,13 +15,13 @@ describe('RemoveGroupMemberDto', () => {
     expect(await check({ reason: 'price', note: 'Oyligi yetmadi' })).toHaveLength(0);
   });
 
-  it('sabab majburiy: yo‘q yoki noma’lum bo‘lsa rad etiladi', async () => {
+  it('sabab majburiy: yöq yoki noma’lum bölsa rad etiladi', async () => {
     expect(await check({})).not.toHaveLength(0);
     expect(await check({ reason: 'xohlamadi' })).not.toHaveLength(0);
     expect(await check({ reason: '' })).not.toHaveLength(0);
   });
 
-  it('izoh 300 belgidan oshmasin', async () => {
+  it('izoh 300 belgidan oşmasin', async () => {
     expect(await check({ reason: 'other', note: 'a'.repeat(300) })).toHaveLength(0);
     expect(await check({ reason: 'other', note: 'a'.repeat(301) })).not.toHaveLength(0);
   });

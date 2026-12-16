@@ -1,14 +1,14 @@
 import type { PaperKind, PaperQuestion, PaperSection, PaperSkill, PaperStatus } from "../services/academicApi";
 
-export const KIND_LABEL: Record<PaperKind, string> = { mock: "Mock imtihon", midterm: "Oraliq (middle)", final: "Yakuniy", other: "Boshqa" };
-export const STATUS_LABEL: Record<PaperStatus, string> = { draft: "Qoralama", published: "Nashr qilingan", archived: "Arxiv" };
+export const KIND_LABEL: Record<PaperKind, string> = { mock: "Mock imtihon", midterm: "Oraliq (middle)", final: "Yakuniy", other: "Boşqa" };
+export const STATUS_LABEL: Record<PaperStatus, string> = { draft: "Qoralama", published: "Naşr qilingan", archived: "Arxiv" };
 export const SKILL_LABEL: Record<PaperSkill, string> = { general: "Umumiy", listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
 export const SKILL_HINT: Record<PaperSkill, string> = {
-  general: "Variantli, qisqa javobli va ochiq savollarni aralash qo‘shish mumkin",
-  listening: "Audio fayl yuklanadi, savollar avtomatik tekshiriladi",
-  reading: "Matn (passage) va unga savollar, avtomatik tekshiriladi",
-  writing: "Yozma topshiriq: mavzu beriladi, o‘quvchi matn yozadi. Hozircha examiner baholaydi",
-  speaking: "Og‘zaki topshiriq: mavzu beriladi, o‘quvchi gapiradi. AI baholashi keyin ulanadi",
+  general: "Variantli, qisqa javobli va oçiq savollarni aralaş qöşiş mumkin",
+  listening: "Audio fayl yuklanadi, savollar avtomatik tekşiriladi",
+  reading: "Matn (passage) va unga savollar, avtomatik tekşiriladi",
+  writing: "Yozma topşiriq: mavzu beriladi, öquvçi matn yozadi. Hozirça examiner baholaydi",
+  speaking: "Oğzaki topşiriq: mavzu beriladi, öquvçi gapiradi. AI baholaşi keyin ulanadi",
 };
 
 export const newQuestion = (kind: PaperQuestion["kind"] = "mcq"): PaperQuestion => ({
@@ -58,8 +58,8 @@ export function parseQuestions(text: string): { questions: PaperQuestion[]; skip
 export const SAMPLE_PAPER = {
   kind: "mock", title: "IELTS Mock 1", subject: "Ingliz tili", durationMin: 165, description: "",
   sections: [
-    { skill: "listening", title: "Listening", durationMin: 30, instructions: "Audio ikki marta eshittirilmaydi.", audioUrl: null, passage: "", questions: [{ kind: "mcq", prompt: "Where does the speaker live?", options: ["London", "Paris", "Rome", "Berlin"], correctIndex: 0, points: 1 }] },
-    { skill: "reading", title: "Reading", durationMin: 60, passage: "Passage matni shu yerda…", questions: [{ kind: "short", prompt: "What is the main idea?", answer: "education", points: 1 }] },
+    { skill: "listening", title: "Listening", durationMin: 30, instructions: "Audio ikki marta eşittirilmaydi.", audioUrl: null, passage: "", questions: [{ kind: "mcq", prompt: "Where does the speaker live?", options: ["London", "Paris", "Rome", "Berlin"], correctIndex: 0, points: 1 }] },
+    { skill: "reading", title: "Reading", durationMin: 60, passage: "Passage matni şu yerda…", questions: [{ kind: "short", prompt: "What is the main idea?", answer: "education", points: 1 }] },
     { skill: "writing", title: "Writing Task 1", durationMin: 20, questions: [{ kind: "open", prompt: "Describe the chart below (150 words).", points: 9 }] },
     { skill: "speaking", title: "Speaking Part 1", durationMin: 5, questions: [{ kind: "open", prompt: "Tell me about your hometown.", points: 9 }] },
   ],

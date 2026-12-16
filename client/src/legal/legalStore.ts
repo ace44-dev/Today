@@ -9,32 +9,32 @@ import type { Collection } from './collectionStore';
 
 export type CaseSource = 'finance' | 'academic' | 'other';
 export const SOURCES: { id: CaseSource; label: string }[] = [
-  { id: 'finance', label: 'Moliya bo‘limi' },
-  { id: 'academic', label: 'O‘quv bo‘limi' },
-  { id: 'other', label: 'Boshqa' },
+  { id: 'finance', label: 'Moliya bölimi' },
+  { id: 'academic', label: 'Öquv bölimi' },
+  { id: 'other', label: 'Boşqa' },
 ];
 
 export type CaseCategory = 'debt' | 'refusal' | 'contract' | 'other';
 export const CATEGORIES: { id: CaseCategory; label: string }[] = [
-  { id: 'debt', label: 'Kurs to‘lovi qarzi' },
-  { id: 'refusal', label: 'To‘lashdan bosh tortish' },
-  { id: 'contract', label: 'Shartnoma nizosi' },
-  { id: 'other', label: 'Boshqa' },
+  { id: 'debt', label: 'Kurs tölovi qarzi' },
+  { id: 'refusal', label: 'Tölaşdan boş tortiş' },
+  { id: 'contract', label: 'Şartnoma nizosi' },
+  { id: 'other', label: 'Boşqa' },
 ];
 
 export type CaseStatus = 'new' | 'in_progress' | 'resolved' | 'failed';
 export const STATUSES: { id: CaseStatus; label: string }[] = [
   { id: 'new', label: 'Yangi' },
-  { id: 'in_progress', label: 'Ishda' },
+  { id: 'in_progress', label: 'Işda' },
   { id: 'resolved', label: 'Hal qilindi' },
-  { id: 'failed', label: 'Hal bo‘lmadi' },
+  { id: 'failed', label: 'Hal bölmadi' },
 ];
 
 export type CaseOutcome = 'paid' | 'plan' | 'withdrawn';
 export const OUTCOMES: { id: CaseOutcome; label: string }[] = [
-  { id: 'paid', label: 'To‘liq to‘landi' },
-  { id: 'plan', label: 'Bo‘lib to‘lash kelishuvi' },
-  { id: 'withdrawn', label: 'Kursdan chiqdi, qarz yopildi' },
+  { id: 'paid', label: 'Töliq tölandi' },
+  { id: 'plan', label: 'Bölib tölaş kelişuvi' },
+  { id: 'withdrawn', label: 'Kursdan çiqdi, qarz yopildi' },
 ];
 
 export type Priority = 'normal' | 'high';
@@ -113,7 +113,7 @@ export async function legalAction(path: string, method: 'POST' | 'PATCH' | 'DELE
     setCases(exists ? state.cases.map((item) => (item.id === updated.id ? updated : item)) : [updated, ...state.cases]);
     return { ok: true };
   } catch (cause) {
-    return { ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.' };
+    return { ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bölmadi.' };
   }
 }
 
@@ -125,8 +125,8 @@ export type NewCaseInput = {
 export function createCase(input: NewCaseInput): Promise<ActionResult> {
   const title = input.title.trim();
   if (title.length < 3) return Promise.resolve({ ok: false, error: 'Sarlavhani kiriting.' });
-  if (!input.studentName.trim()) return Promise.resolve({ ok: false, error: 'O‘quvchi ismini kiriting.' });
-  if (!Number.isFinite(input.amount) || input.amount < 0) return Promise.resolve({ ok: false, error: 'Summa noto‘g‘ri.' });
+  if (!input.studentName.trim()) return Promise.resolve({ ok: false, error: 'Öquvçi ismini kiriting.' });
+  if (!Number.isFinite(input.amount) || input.amount < 0) return Promise.resolve({ ok: false, error: 'Summa notöğri.' });
   const { studentId, ...rest } = input;
   return legalAction('', 'POST', { ...rest, title, amount: Math.round(input.amount), ...(studentId ? { studentId } : {}) });
 }

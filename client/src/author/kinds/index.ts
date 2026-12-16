@@ -2,7 +2,7 @@ import type { PaperQuestion, PaperQuestionKind, PaperSkill } from "../../service
 
 /** Har savol turining nomi, qaysi bo'limlarda ruxsat etilgani, to'liqlik tekshiruvi va javob ko'rinishi shu yerda. */
 
-export const KIND_NAME: Record<PaperQuestionKind, string> = { mcq: "Variantli", multi: "Bir nechta to‘g‘ri variant", short: "Qisqa javob / to‘ldirish", open: "Ochiq topshiriq" };
+export const KIND_NAME: Record<PaperQuestionKind, string> = { mcq: "Variantli", multi: "Bir neçta töğri variant", short: "Qisqa javob / töldiriş", open: "Oçiq topşiriq" };
 
 export const kindsFor = (skill: PaperSkill): PaperQuestionKind[] =>
   skill === "writing" || skill === "speaking" ? ["open"] : skill === "general" ? ["mcq", "multi", "short", "open"] : ["mcq", "multi", "short"];
@@ -16,17 +16,17 @@ export const formatMulti = (list: number[]) => [...list].sort((a, b) => a - b).j
 const letter = (i: number) => String.fromCharCode(65 + i);
 
 export function questionProblem(q: PaperQuestion): string | null {
-  if (q.prompt.trim().length < 2) return "Savol matni yo‘q";
+  if (q.prompt.trim().length < 2) return "Savol matni yöq";
   if (q.kind === "mcq" || q.kind === "multi") {
     const options = q.options ?? [];
-    if (options.length < 2 || options.some((o) => !o.trim())) return "Variantlar to‘liq emas";
-    if (q.kind === "mcq" && (q.correctIndex === null || q.correctIndex === undefined || q.correctIndex >= options.length)) return "To‘g‘ri javob belgilanmagan";
+    if (options.length < 2 || options.some((o) => !o.trim())) return "Variantlar töliq emas";
+    if (q.kind === "mcq" && (q.correctIndex === null || q.correctIndex === undefined || q.correctIndex >= options.length)) return "Töğri javob belgilanmagan";
     if (q.kind === "multi") {
       const list = parseMulti(q.answer);
-      if (list.length < 2 || list.some((i) => i >= options.length)) return "Kamida 2 ta to‘g‘ri variant belgilanmagan";
+      if (list.length < 2 || list.some((i) => i >= options.length)) return "Kamida 2 ta töğri variant belgilanmagan";
     }
   }
-  if (q.kind === "short" && !(q.answer ?? "").trim()) return "To‘g‘ri javob yozilmagan";
+  if (q.kind === "short" && !(q.answer ?? "").trim()) return "Töğri javob yozilmagan";
   return null;
 }
 

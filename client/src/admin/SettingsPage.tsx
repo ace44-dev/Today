@@ -16,7 +16,7 @@ export default function SettingsPage() {
         <span className="admin-page-icon"><Settings size={24} /></span>
         <div>
           <h2>Sozlamalar</h2>
-          <p>Markaz ma’lumotlari va guruhlar uchun standart qiymatlar.</p>
+          <p>Markaz ma’lumotlari va guruhlar uçun standart qiymatlar.</p>
         </div>
       </div>
 
@@ -55,7 +55,7 @@ function CenterCard() {
         setCapacity(s.defaultGroupCapacity);
         setLoaded(true);
       })
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Sozlamalarni yuklab bo‘lmadi."));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Sozlamalarni yuklab bölmadi."));
   }, []);
 
   async function submit(event: FormEvent) {
@@ -67,7 +67,7 @@ function CenterCard() {
       await saveSettings({ centerName: centerName.trim(), phone: phone.trim(), address: address.trim(), defaultGroupCapacity: capacity });
       setDone(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sozlamalarni saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Sozlamalarni saqlab bölmadi.");
     } finally {
       setSaving(false);
     }
@@ -87,10 +87,10 @@ function CenterCard() {
         <label className="block text-sm font-semibold text-gray-700">Manzil
           <input maxLength={300} disabled={!loaded} value={address} onChange={(e) => setAddress(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
-        <label className="block text-sm font-semibold text-gray-700">Yangi guruh uchun standart sig‘im
+        <label className="block text-sm font-semibold text-gray-700">Yangi guruh uçun standart siğim
           <input type="number" required min={1} max={200} disabled={!loaded} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
         </label>
-        <button type="submit" disabled={saving || !loaded} className={primaryButton}>{saving ? "Saqlanmoqda…" : "Saqlash"}</button>
+        <button type="submit" disabled={saving || !loaded} className={primaryButton}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
       </Card>
     </form>
   );

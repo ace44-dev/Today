@@ -12,13 +12,13 @@ const date = (value: string) => value.split('-').reverse().join('.')
 function messageFor(field: Field): string {
 	const state = field.validity
 	const isDate = field instanceof HTMLInputElement && field.type === 'date'
-	if (state.valueMissing) return field instanceof HTMLSelectElement ? 'Ro‘yxatdan tanlang.' : 'Maydonni to‘ldiring.'
-	if (state.badInput) return isDate ? 'Sanani to‘g‘ri kiriting.' : 'Sonni to‘g‘ri kiriting.'
-	if (state.typeMismatch || state.patternMismatch) return 'Qiymat noto‘g‘ri formatda.'
+	if (state.valueMissing) return field instanceof HTMLSelectElement ? 'Röyxatdan tanlang.' : 'Maydonni töldiring.'
+	if (state.badInput) return isDate ? 'Sanani töğri kiriting.' : 'Sonni töğri kiriting.'
+	if (state.typeMismatch || state.patternMismatch) return 'Qiymat notöğri formatda.'
 	if (field instanceof HTMLInputElement) {
-		if (state.rangeUnderflow) return isDate ? `Sana ${date(field.min)} dan oldin bo‘lmasligi kerak.` : `Qiymat ${number(field.min)} dan kam bo‘lmasligi kerak.`
-		if (state.rangeOverflow) return isDate ? `Sana ${date(field.max)} dan keyin bo‘lmasligi kerak.` : `Qiymat ${number(field.max)} dan oshmasligi kerak.`
-		if (state.stepMismatch) return !field.step || field.step === '1' ? 'Butun son kiriting.' : 'Qiymat noto‘g‘ri.'
+		if (state.rangeUnderflow) return isDate ? `Sana ${date(field.min)} dan oldin bölmasligi kerak.` : `Qiymat ${number(field.min)} dan kam bölmasligi kerak.`
+		if (state.rangeOverflow) return isDate ? `Sana ${date(field.max)} dan keyin bölmasligi kerak.` : `Qiymat ${number(field.max)} dan oşmasligi kerak.`
+		if (state.stepMismatch) return !field.step || field.step === '1' ? 'Butun son kiriting.' : 'Qiymat notöğri.'
 	}
 	if (state.tooShort) return 'Matn juda qisqa.'
 	if (state.tooLong) return 'Matn juda uzun.'

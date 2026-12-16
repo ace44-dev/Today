@@ -24,7 +24,7 @@ export default function TpModal({ title, onClose, children, wide = false }: { ti
 
   return <div className="tp-modal-back" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div ref={dialog} className={`tp-modal ${wide ? 'is-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-      <header className="tp-modal-head"><h2>{title}</h2><button type="button" className="tp-icon-btn" aria-label="Yopish" onClick={onClose}><X size={18} /></button></header>
+      <header className="tp-modal-head"><h2>{title}</h2><button type="button" className="tp-icon-btn" aria-label="Yopiş" onClick={onClose}><X size={18} /></button></header>
       {children}
     </div>
   </div>;

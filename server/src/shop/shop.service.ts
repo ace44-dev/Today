@@ -57,7 +57,7 @@ export class ShopService {
 
   async update(id: number, dto: UpdateShopItemDto) {
     const [current] = await this.dataSource.query(`SELECT image_url FROM shop_items WHERE id = $1`, [id]);
-    if (!current) throw new NotFoundException('Sovg‘a topilmadi.');
+    if (!current) throw new NotFoundException('Sovğa topilmadi.');
 
     const sets: string[] = [];
     const values: unknown[] = [];
@@ -87,7 +87,7 @@ export class ShopService {
       `SELECT image_url, (SELECT count(*)::int FROM purchases WHERE item_id = $1) AS purchases FROM shop_items WHERE id = $1`,
       [id],
     );
-    if (!row) throw new NotFoundException('Sovg‘a topilmadi.');
+    if (!row) throw new NotFoundException('Sovğa topilmadi.');
     if (row.purchases > 0) {
       await this.dataSource.query(`UPDATE shop_items SET is_active = false WHERE id = $1`, [id]);
       return { removed: false, archived: true };

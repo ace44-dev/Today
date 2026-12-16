@@ -9,9 +9,9 @@ import {
 } from "./makeupsApi";
 
 const STATUS: Record<MakeupStatus, { label: string; badge: string }> = {
-  open: { label: "Ochiq", badge: "bg-amber-100 text-amber-800" },
+  open: { label: "Oçiq", badge: "bg-amber-100 text-amber-800" },
   assigned: { label: "Biriktirilgan", badge: "bg-blue-100 text-blue-700" },
-  done: { label: "O‘tildi", badge: "bg-green-100 text-green-700" },
+  done: { label: "Ötildi", badge: "bg-green-100 text-green-700" },
   cancelled: { label: "Bekor qilingan", badge: "bg-gray-100 text-gray-600" },
 };
 const day = (value: string) => { const [year, month, date] = value.slice(0, 10).split("-"); return `${date}.${month}.${year}`; };
@@ -49,31 +49,31 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
       <PageHeader
         icon={<RotateCcw size={22} />}
         title="Qoldirilgan darslar"
-        description="O‘quvchi darsga kelmasa, bu dars asosiy o‘qituvchiga hisoblanmaydi: uni support teacher o‘tib beradi va dars puli unga beriladi."
+        description="Öquvçi darsga kelmasa, bu dars asosiy öqituvçiga hisoblanmaydi: uni support teacher ötib beradi va dars puli unga beriladi."
       />
       {error && <ErrorNote message={error} />}
 
       {mode === "manage" && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={tab === "list" ? primaryButton : secondaryButton} onClick={() => setTab("list")}>Darslar</button>
-          <button type="button" className={tab === "pay" ? primaryButton : secondaryButton} onClick={() => setTab("pay")}>Dars to‘lovi</button>
+          <button type="button" className={tab === "pay" ? primaryButton : secondaryButton} onClick={() => setTab("pay")}>Dars tölovi</button>
         </div>
       )}
 
       {tab === "pay" && mode === "manage" ? <PayReport canEdit={role === "superadmin"} /> : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            {[["", "Hammasi"], ["open", "Ochiq"], ["assigned", "Biriktirilgan"], ["done", "O‘tilgan"], ["cancelled", "Bekor"]].map(([value, label]) => (
+            {[["", "Hammasi"], ["open", "Oçiq"], ["assigned", "Biriktirilgan"], ["done", "Ötilgan"], ["cancelled", "Bekor"]].map(([value, label]) => (
               <button key={value} type="button" className={status === value ? primaryButton : secondaryButton} onClick={() => setStatus(value)}>{label}</button>
             ))}
           </div>
           {items.length === 0 ? (
-            <EmptyState icon={<RotateCcw size={22} />} title="Qoldirilgan dars yo‘q" text="O‘quvchi darsga kelmagan deb belgilansa, dars shu yerda paydo bo‘ladi." />
+            <EmptyState icon={<RotateCcw size={22} />} title="Qoldirilgan dars yöq" text="Öquvçi darsga kelmagan deb belgilansa, dars şu yerda paydo böladi." />
           ) : (
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
               <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr><th className="px-4 py-3">Dars sanasi</th><th className="px-4 py-3">O‘quvchi</th><th className="px-4 py-3">Guruh / o‘qituvchi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3">Support teacher</th><th className="px-4 py-3" /></tr>
+                  <tr><th className="px-4 py-3">Dars sanasi</th><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh / öqituvçi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3">Support teacher</th><th className="px-4 py-3" /></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {items.map((item) => (
@@ -87,13 +87,13 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
                       <td className="px-4 py-3 text-gray-600">{item.supportTeacherName ?? "—"}{item.status === "done" && item.topic && <div className="text-xs text-gray-400">Mavzu: {item.topic}</div>}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex flex-wrap justify-end gap-2">
-                          {mode === "support" && item.status === "open" && <button type="button" className={primaryButton} onClick={() => setAction({ kind: "take", makeup: item })}>Olish</button>}
+                          {mode === "support" && item.status === "open" && <button type="button" className={primaryButton} onClick={() => setAction({ kind: "take", makeup: item })}>Oliş</button>}
                           {mode === "support" && item.status === "assigned" && (<>
-                            <button type="button" className={primaryButton} onClick={() => setAction({ kind: "complete", makeup: item })}>O‘tdim</button>
-                            <button type="button" className={secondaryButton} onClick={() => void run(() => releaseMakeup(item.id))}>Qaytarish</button>
+                            <button type="button" className={primaryButton} onClick={() => setAction({ kind: "complete", makeup: item })}>Ötdim</button>
+                            <button type="button" className={secondaryButton} onClick={() => void run(() => releaseMakeup(item.id))}>Qaytariş</button>
                           </>)}
                           {mode === "manage" && (item.status === "open" || item.status === "assigned") && (<>
-                            <button type="button" className={secondaryButton} onClick={() => setAction({ kind: "assign", makeup: item })}>{item.status === "open" ? "Biriktirish" : "Almashtirish"}</button>
+                            <button type="button" className={secondaryButton} onClick={() => setAction({ kind: "assign", makeup: item })}>{item.status === "open" ? "Biriktiriş" : "Almaştiriş"}</button>
                             <button type="button" className={secondaryButton} onClick={() => { if (window.confirm("Bu qoldirilgan dars bekor qilinsinmi?")) void run(() => cancelMakeup(item.id)); }}>Bekor</button>
                           </>)}
                         </div>
@@ -132,11 +132,11 @@ function TakeDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: () =
   const [date, setDate] = useState("");
   const { busy, error, submit } = useSubmit(onDone);
   return (
-    <Dialog title="Darsni o‘zimga olish" description="Dars puli sizga hisoblanadi." onClose={onClose} onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(() => takeMakeup(makeup.id, date || undefined)); }}>
+    <Dialog title="Darsni özimga oliş" description="Dars puli sizga hisoblanadi." onClose={onClose} onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(() => takeMakeup(makeup.id, date || undefined)); }}>
       <Info makeup={makeup} />
-      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qachon o‘tasiz (ixtiyoriy)</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></label>
+      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qaçon ötasiz (ixtiyoriy)</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></label>
       {error && <ErrorNote message={error} />}
-      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Olish</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Oliş</button></div>
     </Dialog>
   );
 }
@@ -146,13 +146,13 @@ function CompleteDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: 
   const [note, setNote] = useState("");
   const { busy, error, setError, submit } = useSubmit(onDone);
   return (
-    <Dialog title="Dars o‘tildi" description="Tasdiqlangach dars puli sizga hisoblanadi." onClose={onClose}
+    <Dialog title="Dars ötildi" description="Tasdiqlangaç dars puli sizga hisoblanadi." onClose={onClose}
       onSubmit={(event: FormEvent) => { event.preventDefault(); if (!topic.trim()) return setError("Dars mavzusini yozing."); void submit(() => completeMakeup(makeup.id, topic, note)); }}>
       <Info makeup={makeup} />
-      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">O‘tilgan mavzu</span><input value={topic} maxLength={240} onChange={(event) => setTopic(event.target.value)} className={inputClass} /></label>
+      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Ötilgan mavzu</span><input value={topic} maxLength={240} onChange={(event) => setTopic(event.target.value)} className={inputClass} /></label>
       <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Izoh (ixtiyoriy)</span><textarea value={note} maxLength={1000} rows={3} onChange={(event) => setNote(event.target.value)} className={`${inputClass} h-auto py-2`} /></label>
       {error && <ErrorNote message={error} />}
-      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Dars o‘tildi</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Dars ötildi</button></div>
     </Dialog>
   );
 }
@@ -164,18 +164,18 @@ function AssignDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: ()
   const { busy, error, setError, submit } = useSubmit(onDone);
   useEffect(() => { getSupportTeachers().then(setTeachers).catch((err) => setError(err instanceof Error ? err.message : "Yuklanmadi.")); }, [setError]);
   return (
-    <Dialog title="Support teacherga biriktirish" onClose={onClose}
+    <Dialog title="Support teacherga biriktiriş" onClose={onClose}
       onSubmit={(event: FormEvent) => { event.preventDefault(); if (!teacherId) return setError("Support teacherni tanlang."); void submit(() => assignMakeup(makeup.id, Number(teacherId), date || undefined)); }}>
       <Info makeup={makeup} />
       <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Support teacher</span>
         <select value={teacherId} onChange={(event) => setTeacherId(event.target.value)} className={inputClass}>
           <option value="">Tanlang…</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
         </select>
-        {teachers.length === 0 && <span className="mt-1 block text-xs text-gray-500">Support teacher yo‘q: “Foydalanuvchilar” bo‘limida shu rolli xodim yarating.</span>}
+        {teachers.length === 0 && <span className="mt-1 block text-xs text-gray-500">Support teacher yöq: “Foydalanuvçilar” bölimida şu rolli xodim yarating.</span>}
       </label>
       <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Reja sanasi (ixtiyoriy)</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></label>
       {error && <ErrorNote message={error} />}
-      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlash</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
     </Dialog>
   );
 }
@@ -196,12 +196,12 @@ function PayReport({ canEdit }: { canEdit: boolean }) {
       {error && <ErrorNote message={error} />}
       <div className="flex flex-wrap items-center gap-3">
         <input type="month" value={period} max={currentPeriod()} onChange={(event) => event.target.value && setPeriod(event.target.value)} className={`${inputClass} w-44`} aria-label="Davr" />
-        {data && <span className="text-sm text-gray-600">Stavka: o‘qituvchi {money(data.settings.teacherRate)} · qoldirilgan darslar {day(data.settings.makeupFrom)} dan</span>}
+        {data && <span className="text-sm text-gray-600">Stavka: öqituvçi {money(data.settings.teacherRate)} · qoldirilgan darslar {day(data.settings.makeupFrom)} dan</span>}
         {canEdit && <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>Stavkalar</button>}
       </div>
       {data && (
         <>
-          <PayTable title="O‘qituvchilar (o‘quvchi qatnashgan darslar)" head={["O‘qituvchi", "O‘tgan", "Kelmagan (hisoblanmaydi)", "Summa"]}
+          <PayTable title="Öqituvçilar (öquvçi qatnaşgan darslar)" head={["Öqituvçi", "Ötgan", "Kelmagan (hisoblanmaydi)", "Summa"]}
             rows={data.teachers.map((row) => [row.fullName, row.paid, row.unpaid, money(row.amount)])} />
         </>
       )}
@@ -214,7 +214,7 @@ function PayTable({ title, head, rows }: { title: string; head: string[]; rows: 
   return (
     <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
       <div className="border-b border-gray-100 px-4 py-3 text-sm font-bold text-gray-900">{title}</div>
-      {rows.length === 0 ? <p className="px-4 py-4 text-sm text-gray-500">Bu oyda ma’lumot yo‘q.</p> : (
+      {rows.length === 0 ? <p className="px-4 py-4 text-sm text-gray-500">Bu oyda ma’lumot yöq.</p> : (
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500"><tr>{head.map((label) => <th key={label} className="px-4 py-2.5">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-100">{rows.map((row, index) => <tr key={index}>{row.map((cell, i) => <td key={i} className={`px-4 py-2.5 ${i === 0 ? "font-semibold text-gray-900" : "text-gray-700"}`}>{cell}</td>)}</tr>)}</tbody>
@@ -232,17 +232,17 @@ function RatesDialog({ settings, onClose, onSaved }: { settings: MakeupSettings;
     <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">{label}</span><input type="number" min={0} step={1} value={value} onChange={(event) => set(event.target.value)} className={inputClass} /></label>
   );
   return (
-    <Dialog title="Dars stavkalari" description="Stavka — bitta o‘quvchining bitta darsi uchun (so‘m)." onClose={onClose}
+    <Dialog title="Dars stavkalari" description="Stavka — bitta öquvçining bitta darsi uçun (söm)." onClose={onClose}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
         const teacher = Number(teacherRate);
-        if (!Number.isInteger(teacher) || teacher < 0) return setError("Stavka butun va manfiy bo‘lmagan son bo‘lsin.");
+        if (!Number.isInteger(teacher) || teacher < 0) return setError("Stavka butun va manfiy bölmagan son bölsin.");
         void submit(() => saveMakeupSettings({ teacherRate: teacher, makeupFrom }));
       }}>
-      {number("O‘qituvchi (so‘m)", teacherRate, setTeacherRate)}
-      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qoldirilgan darslar hisobi shu sanadan boshlanadi</span><input type="date" value={makeupFrom} onChange={(event) => setMakeupFrom(event.target.value)} className={inputClass} /></label>
+      {number("Öqituvçi (söm)", teacherRate, setTeacherRate)}
+      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qoldirilgan darslar hisobi şu sanadan boşlanadi</span><input type="date" value={makeupFrom} onChange={(event) => setMakeupFrom(event.target.value)} className={inputClass} /></label>
       {error && <ErrorNote message={error} />}
-      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlash</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
     </Dialog>
   );
 }

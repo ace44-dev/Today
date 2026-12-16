@@ -6,7 +6,7 @@ type ResultLike = Pick<StudentTestResult, "subject" | "score" | "total" | "reach
 export const STATUS_META: Record<StudentStatus, { label: string; badge: string }> = {
   waiting: { label: "Imtihon kutmoqda", badge: "bg-orange-100 text-orange-800" },
   testing: { label: "Testda", badge: "bg-blue-100 text-blue-800" },
-  tested: { label: "Test topshirgan", badge: "bg-purple-100 text-purple-800" },
+  tested: { label: "Test topşirgan", badge: "bg-purple-100 text-purple-800" },
   grouped: { label: "Guruhda", badge: "bg-green-100 text-green-800" },
 };
 
@@ -30,13 +30,13 @@ export function StatusBadge({ status }: { status: StudentStatus }) {
 
 /** Fan bo'yicha natija va daraja chiplari. */
 export function ResultChips({ results }: { results: ResultLike[] }) {
-  if (!results.length) return <span className="text-xs text-gray-400">Natija yo‘q</span>;
+  if (!results.length) return <span className="text-xs text-gray-400">Natija yöq</span>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {results.map((result) => (
         <span
           key={result.subject}
-          title={`${result.score} / ${result.total} to‘g‘ri`}
+          title={`${result.score} / ${result.total} töğri`}
           className="rounded-lg bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800"
         >
           {result.subject}: {result.reached_level}-daraja

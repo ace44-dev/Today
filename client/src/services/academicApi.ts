@@ -442,8 +442,8 @@ export const deleteShopItem = (id: number) =>
 
 export type PsychCategory = "family" | "study" | "character";
 export const PSYCH_CATEGORY_LABEL: Record<PsychCategory, string> = {
-  family: "Oila va uy sharoiti",
-  study: "O‘qish odatlari",
+  family: "Oila va uy şaroiti",
+  study: "Öqiş odatlari",
   character: "Xarakter va muloqot",
 };
 export type PsychOption = { text: string; flag?: boolean };

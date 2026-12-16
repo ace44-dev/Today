@@ -4,7 +4,7 @@ import { LEVEL_LABEL, LEVEL_STYLE, type Completeness } from "../qabul/completene
 export default function CompletenessBadge({ value }: { value?: Completeness }) {
   if (!value) return null;
   const style = LEVEL_STYLE[value.level];
-  const hint = value.missing.length ? `Yetishmaydi: ${value.missing.join(", ")}` : "Anketa to‘liq to‘ldirilgan";
+  const hint = value.missing.length ? `Yetishmaydi: ${value.missing.join(", ")}` : "Anketa töliq töldirilgan";
   return (
     <span
       title={hint}

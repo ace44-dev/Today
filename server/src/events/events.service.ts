@@ -51,7 +51,7 @@ export class EventsService {
 
   async create(dto: CreateEventDto, userId: number) {
     const [{ today }] = await this.dataSource.query(`SELECT ${TODAY}::text AS today`);
-    if (dto.date < today) throw new BadRequestException('Tadbir sanasi o‘tib ketgan bo‘lmasligi kerak.');
+    if (dto.date < today) throw new BadRequestException('Tadbir sanasi ötib ketgan bölmasligi kerak.');
     const names = dto.roles.map((role) => role.name.trim().toLowerCase());
     if (new Set(names).size !== names.length) throw new BadRequestException('Rol nomlari takrorlanmasligi kerak.');
     const author = await this.nameOf(userId);
@@ -78,7 +78,7 @@ export class EventsService {
 
   async complete(id: number) {
     await this.dataSource.transaction(async (manager) => {
-      await this.lockActive(manager, id, 'Tadbir allaqachon yakunlangan yoki bekor qilingan.');
+      await this.lockActive(manager, id, 'Tadbir allaqaçon yakunlangan yoki bekor qilingan.');
       await manager.query(`UPDATE events SET status = 'completed', completed_at = now() WHERE id = $1`, [id]);
     });
     return this.getEvent(id);
@@ -86,7 +86,7 @@ export class EventsService {
 
   async cancel(id: number) {
     await this.dataSource.transaction(async (manager) => {
-      await this.lockActive(manager, id, 'Faqat faol tadbirni bekor qilish mumkin.');
+      await this.lockActive(manager, id, 'Faqat faol tadbirni bekor qiliş mumkin.');
       await manager.query(`UPDATE events SET status = 'cancelled' WHERE id = $1`, [id]);
     });
     return this.getEvent(id);
@@ -94,12 +94,12 @@ export class EventsService {
 
   async setAttendance(id: number, dto: AttendanceDto) {
     await this.dataSource.transaction(async (manager) => {
-      await this.lockActive(manager, id, 'Yakunlangan tadbirni o‘zgartirib bo‘lmaydi.');
+      await this.lockActive(manager, id, 'Yakunlangan tadbirni özgartirib bölmaydi.');
       const rows = await manager.query(
         `UPDATE event_assignments SET attended = $4 WHERE event_id = $1 AND role_id = $2 AND teacher_id = $3 RETURNING id`,
         [id, dto.roleId, dto.teacherId, dto.attended],
       );
-      if (!(Array.isArray(rows[0]) ? rows[0] : rows).length) throw new NotFoundException('Ishtirokchi topilmadi.');
+      if (!(Array.isArray(rows[0]) ? rows[0] : rows).length) throw new NotFoundException('Iştirokçi topilmadi.');
     });
     return this.getEvent(id);
   }
@@ -110,13 +110,13 @@ export class EventsService {
     await this.dataSource.transaction(async (manager) => {
       const event = await this.lockActive(manager, id);
       const [{ today }] = await manager.query(`SELECT ${TODAY}::text AS today`);
-      if (event.date < today) throw new BadRequestException('Tadbir sanasi o‘tib ketgan.');
+      if (event.date < today) throw new BadRequestException('Tadbir sanasi ötib ketgan.');
       const [mine] = await manager.query(`SELECT 1 FROM event_assignments WHERE event_id = $1 AND teacher_id = $2`, [id, teacher.sub]);
-      if (mine) throw new BadRequestException('Siz bu tadbirda allaqachon rol band qilgansiz.');
+      if (mine) throw new BadRequestException('Siz bu tadbirda allaqaçon rol band qilgansiz.');
       const [role] = await manager.query(`SELECT slots FROM event_roles WHERE id = $1 AND event_id = $2`, [roleId, id]);
       if (!role) throw new NotFoundException('Rol topilmadi.');
       const [{ taken }] = await manager.query(`SELECT count(*)::int AS taken FROM event_assignments WHERE role_id = $1`, [roleId]);
-      if (taken >= role.slots) throw new BadRequestException('Bu rolning o‘rinlari band.');
+      if (taken >= role.slots) throw new BadRequestException('Bu rolning örinlari band.');
       await manager.query(
         `INSERT INTO event_assignments (event_id, role_id, teacher_id, teacher_name) VALUES ($1, $2, $3, $4)`,
         [id, roleId, teacher.sub, name],
@@ -127,7 +127,7 @@ export class EventsService {
 
   async releaseRole(id: number, teacher: { sub: number }) {
     await this.dataSource.transaction(async (manager) => {
-      await this.lockActive(manager, id, 'Faol bo‘lmagan tadbirda rolni bekor qilib bo‘lmaydi.');
+      await this.lockActive(manager, id, 'Faol bölmagan tadbirda rolni bekor qilib bölmaydi.');
       await manager.query(`DELETE FROM event_assignments WHERE event_id = $1 AND teacher_id = $2`, [id, teacher.sub]);
     });
     return this.getEvent(id);
@@ -135,7 +135,7 @@ export class EventsService {
 
   async fileAppeal(id: number, dto: AppealDto, teacher: { sub: number }) {
     const event = await this.getEvent(id);
-    if (event.status === 'cancelled') throw new BadRequestException('Bekor qilingan tadbir bo‘yicha apellyatsiya berib bo‘lmaydi.');
+    if (event.status === 'cancelled') throw new BadRequestException('Bekor qilingan tadbir böyiça apellyatsiya berib bölmaydi.');
     const [mine] = await this.dataSource.query(
       `SELECT role_id, attended, teacher_name FROM event_assignments WHERE event_id = $1 AND teacher_id = $2`,
       [id, teacher.sub],
@@ -144,13 +144,13 @@ export class EventsService {
     const reason = dto.reason.trim();
     if (reason.length < 10) throw new BadRequestException('Nomuvofiqlikni batafsilroq yozing (kamida 10 belgi).');
     if (dto.kind === 'attendance' && mine.attended) {
-      throw new BadRequestException('Siz “keldi” deb belgilangansiz — bu bo‘yicha apellyatsiya kerak emas.');
+      throw new BadRequestException('Siz “keldi” deb belgilangansiz — bu böyiça apellyatsiya kerak emas.');
     }
     const [pending] = await this.dataSource.query(
       `SELECT 1 FROM event_appeals WHERE event_id = $1 AND teacher_id = $2 AND status = 'pending'`,
       [id, teacher.sub],
     );
-    if (pending) throw new ConflictException('Bu tadbir bo‘yicha apellyatsiyangiz ko‘rib chiqilmoqda.');
+    if (pending) throw new ConflictException('Bu tadbir böyiça apellyatsiyangiz körib çiqilmoqda.');
     const [created] = await this.dataSource.query(
       `INSERT INTO event_appeals (event_id, role_id, teacher_id, teacher_name, kind, reason)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
@@ -171,12 +171,12 @@ export class EventsService {
 
   async resolveAppeal(appealId: number, dto: ResolveAppealDto, userId: number) {
     const response = dto.response?.trim() ?? '';
-    if (dto.decision === 'rejected' && response.length < 5) throw new BadRequestException('Rad etish sababini yozing.');
+    if (dto.decision === 'rejected' && response.length < 5) throw new BadRequestException('Rad etiş sababini yozing.');
     const by = await this.nameOf(userId);
     await this.dataSource.transaction(async (manager) => {
       const [appeal] = await manager.query(`SELECT * FROM event_appeals WHERE id = $1 FOR UPDATE`, [appealId]);
       if (!appeal) throw new NotFoundException('Apellyatsiya topilmadi.');
-      if (appeal.status !== 'pending') throw new BadRequestException('Bu apellyatsiya allaqachon ko‘rib chiqilgan.');
+      if (appeal.status !== 'pending') throw new BadRequestException('Bu apellyatsiya allaqaçon körib çiqilgan.');
       await manager.query(
         `UPDATE event_appeals SET status = $2, response = $3, resolved_at = now(), resolved_by = $4 WHERE id = $1`,
         [appealId, dto.decision, response, by],

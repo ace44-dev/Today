@@ -66,7 +66,7 @@ export default function AssigneePicker({ assignees, value, onChange, roleLabel }
       {open && (
         <div className="mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white">
           <label className="relative block border-b border-gray-100">
-            <span className="sr-only">Xodimni qidirish</span>
+            <span className="sr-only">Xodimni qidiriş</span>
             <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
             <input
               ref={searchRef}
@@ -84,7 +84,7 @@ export default function AssigneePicker({ assignees, value, onChange, roleLabel }
             />
           </label>
           <ul id={listId} role="listbox" aria-label="Xodimlar" className="max-h-56 overflow-y-auto">
-            {matches.length === 0 && <li className="px-4 py-4 text-center text-sm font-normal text-gray-500">Hech kim topilmadi.</li>}
+            {matches.length === 0 && <li className="px-4 py-4 text-center text-sm font-normal text-gray-500">Heç kim topilmadi.</li>}
             {matches.map((person, index) => (
               <li key={person.id} role="presentation">
                 <button

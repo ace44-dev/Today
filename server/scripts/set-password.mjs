@@ -13,11 +13,11 @@ const email = process.env.EMAIL?.trim().toLowerCase();
 const password = process.env.NEW_PASSWORD;
 
 if (!email || !password) {
-  console.error('EMAIL va NEW_PASSWORD kerak. Masalan: EMAIL=nashriyot@gmail.com NEW_PASSWORD="<kamida-12-belgi>" node scripts/set-password.mjs');
+  console.error('EMAIL va NEW_PASSWORD kerak. Masalan: EMAIL=naşriyot@gmail.com NEW_PASSWORD="<kamida-12-belgi>" node scripts/set-password.mjs');
   process.exit(1);
 }
 if (password.length < 12) {
-  console.error('Parol kamida 12 ta belgidxan iborat bo‘lishi kerak.');
+  console.error('Parol kamida 12 ta belgidxan iborat bölişi kerak.');
   process.exit(1);
 }
 
@@ -38,10 +38,10 @@ try {
     [email, hash],
   );
   if (result.rowCount === 0) {
-    console.error(`"${email}" email bilan foydalanuvchi topilmadi.`);
+    console.error(`"${email}" email bilan foydalanuvçi topilmadi.`);
     process.exitCode = 1;
   } else {
-    console.log(`Parol almashtirildi (${email}, rol: ${result.rows[0].role}).`);
+    console.log(`Parol almaştirildi (${email}, rol: ${result.rows[0].role}).`);
   }
 } finally {
   await client.end();

@@ -73,12 +73,12 @@ export class CreateBookDto {
 
   /** Yuklangan muqova (`/uploads/...`); bo'sh qator — muqovani olib tashlash. */
   @IsOptional()
-  @Matches(/^(\/uploads\/[\w.-]+)?$/, { message: 'Muqova manzili noto‘g‘ri. Avval rasmni yuklang.' })
+  @Matches(/^(\/uploads\/[\w.-]+)?$/, { message: 'Muqova manzili notöğri. Avval rasmni yuklang.' })
   coverImage?: string;
 
   /** Yuklangan PDF (`/uploads/...`); bo'sh qator — faylni olib tashlash. */
   @IsOptional()
-  @Matches(/^(\/uploads\/[\w.-]+)?$/, { message: 'Fayl manzili noto‘g‘ri. Avval faylni yuklang.' })
+  @Matches(/^(\/uploads\/[\w.-]+)?$/, { message: 'Fayl manzili notöğri. Avval faylni yuklang.' })
   fileUrl?: string;
 }
 

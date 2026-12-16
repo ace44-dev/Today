@@ -45,7 +45,7 @@ export default function SupportShell() {
 
         <nav className="mg-nav" aria-label="Support teacher menyusi">
           <div className="mg-nav-group">
-            <div className="mg-nav-title">ISH STOLI</div>
+            <div className="mg-nav-title">IŞ STOLI</div>
             {items.map(({ label, path, icon: Icon, end }) => (
               <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
                 <Icon size={20} />
@@ -58,9 +58,9 @@ export default function SupportShell() {
         <div className="mg-side-foot">
           <UserBlock name={user?.fullName ?? roleLabel} roleLabel={roleLabel} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           {user?.role === 'superadmin' && (
-            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytish">
+            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytiş">
               <ExternalLink size={18} />
-              <span>Admin paneliga qaytish</span>
+              <span>Admin paneliga qaytiş</span>
             </a>
           )}
         </div>
@@ -72,9 +72,9 @@ export default function SupportShell() {
             <button
               type="button"
               className="mg-collapse"
-              aria-label={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              aria-label={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               aria-expanded={!collapsed}
-              title={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              title={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1'); return !value; })}
             >
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}

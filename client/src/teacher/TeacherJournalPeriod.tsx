@@ -9,17 +9,17 @@ type Props = {
   onOpenLesson: (date: string) => void;
 };
 
-const ATTENDANCE: Record<string, string> = { present: 'Keldi', late: 'Kechikdi', absent: 'Kelmagan' };
+const ATTENDANCE: Record<string, string> = { present: 'Keldi', late: 'Keçikdi', absent: 'Kelmagan' };
 
 export default function TeacherJournalPeriod({ lessons, loading, onOpenLesson }: Props) {
   if (loading) return <div className="teacher-loading">Jurnal yozuvlari yuklanmoqda…</div>;
-  if (!lessons.length) return <div className="teacher-empty compact"><span><ClipboardList size={21} /></span><h3>Bu davrda jurnal yozuvi yo‘q</h3><p>Dars rejalashtirilgach va jurnal saqlangach, uchala baho va davomat shu yerda ko‘rinadi.</p></div>;
+  if (!lessons.length) return <div className="teacher-empty compact"><span><ClipboardList size={21} /></span><h3>Bu davrda jurnal yozuvi yöq</h3><p>Dars rejalaştirilgaç va jurnal saqlangaç, uçala baho va davomat şu yerda körinadi.</p></div>;
 
-  return <section className="teacher-period-journal" aria-label="Davr bo‘yicha jurnal">
+  return <section className="teacher-period-journal" aria-label="Davr böyiça jurnal">
     {lessons.map((lesson) => <article className="teacher-period-lesson" key={lesson.id}>
-      <header><div><span><CalendarDays size={15} /> {formatUzDate(new Date(`${lesson.lessonDate}T12:00:00`), { weekday: 'long', month: 'long' })}</span><h3>{lesson.topic}</h3></div><button type="button" onClick={() => onOpenLesson(lesson.lessonDate)}>Kunlik jurnalni ochish</button></header>
+      <header><div><span><CalendarDays size={15} /> {formatUzDate(new Date(`${lesson.lessonDate}T12:00:00`), { weekday: 'long', month: 'long' })}</span><h3>{lesson.topic}</h3></div><button type="button" onClick={() => onOpenLesson(lesson.lessonDate)}>Kunlik jurnalni oçiş</button></header>
       {lesson.homework && <p className="teacher-period-homework"><strong>Uyga vazifa:</strong> {lesson.homework}</p>}
-      {lesson.entries.length ? <div className="teacher-journal-table-wrap"><table className="teacher-journal-table teacher-period-ratings"><thead><tr><th>O‘quvchi</th><th>Davomat</th><th>Uyga vazifa</th><th>Izoh</th></tr></thead><tbody>{lesson.entries.map((entry) => <tr key={entry.studentId}><td><strong>{entry.fullName}</strong></td><td><span className={`history-pill ${entry.attendance}`}>{ATTENDANCE[entry.attendance]}</span></td><td><span className={`history-grade ${entry.homeworkGrade ? `grade-${entry.homeworkGrade}` : ''}`}>{entry.homeworkGrade ?? '—'}</span></td><td>{entry.note || '—'}</td></tr>)}</tbody></table></div> : <p className="teacher-period-unmarked">Bu dars uchun jurnal hali saqlanmagan.</p>}
+      {lesson.entries.length ? <div className="teacher-journal-table-wrap"><table className="teacher-journal-table teacher-period-ratings"><thead><tr><th>Öquvçi</th><th>Davomat</th><th>Uyga vazifa</th><th>Izoh</th></tr></thead><tbody>{lesson.entries.map((entry) => <tr key={entry.studentId}><td><strong>{entry.fullName}</strong></td><td><span className={`history-pill ${entry.attendance}`}>{ATTENDANCE[entry.attendance]}</span></td><td><span className={`history-grade ${entry.homeworkGrade ? `grade-${entry.homeworkGrade}` : ''}`}>{entry.homeworkGrade ?? '—'}</span></td><td>{entry.note || '—'}</td></tr>)}</tbody></table></div> : <p className="teacher-period-unmarked">Bu dars uçun jurnal hali saqlanmagan.</p>}
     </article>)}
   </section>;
 }

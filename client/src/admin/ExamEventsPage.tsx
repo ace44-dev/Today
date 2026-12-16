@@ -24,13 +24,13 @@ export default function ExamEventsPage() {
     try {
       setEvents(await listExamEvents());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imtihonlarni yuklab bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Imtihonlarni yuklab bölmadi.');
     }
   }, []);
 
   useEffect(() => {
     void Promise.all([listExamPapers(), listExamGroups()]).then(([paperList, groupList]) => { setPapers(paperList); setGroups(groupList); })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Ma‘lumotlarni yuklab bo‘lmadi.'));
+      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Ma‘lumotlarni yuklab bölmadi.'));
     void loadEvents();
     const timer = window.setInterval(() => void loadEvents(), 10_000);
     return () => window.clearInterval(timer);
@@ -49,7 +49,7 @@ export default function ExamEventsPage() {
       const created = await createExamEvent({ paperId: paper.id, groupId: group.id, examDate: date, timeLimitMin: minutes ? Number(minutes) : undefined, force });
       navigate(panelPath(`/admin/exam/events/${created.id}`));
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Imtihonni tayinlab bo‘lmadi.';
+      const message = cause instanceof Error ? cause.message : 'Imtihonni tayinlab bölmadi.';
       if (!force && message.includes('mos emas') && window.confirm(`${message}`)) {
         await submit(event, true);
         return;
@@ -62,7 +62,7 @@ export default function ExamEventsPage() {
 
   return (
     <main className="examiner-panel">
-      <PageHeader icon={<ClipboardList size={24} />} title="Imtihon tayinlash" description="Muallif nashr qilgan varaqni butun guruhga tayinlang. O‘quvchilarni planshetga keyin birma-bir qo‘yasiz." />
+      <PageHeader icon={<ClipboardList size={24} />} title="Imtihon tayinlaş" description="Muallif naşr qilgan varaqni butun guruhga tayinlang. Öquvçilarni planşetga keyin birma-bir qöyasiz." />
       {error && <div className="examiner-message error" role="alert"><CircleAlert size={17} />{error}</div>}
 
       <section className="examiner-queue">
@@ -71,28 +71,28 @@ export default function ExamEventsPage() {
           <label>Guruh
             <select value={groupId} onChange={(event) => setGroupId(event.target.value)} required>
               <option value="">Guruhni tanlang</option>
-              {groups.map((item) => <option key={item.id} value={item.id} disabled={item.members === 0}>{item.name} · {item.subject} · {item.members} kishi</option>)}
+              {groups.map((item) => <option key={item.id} value={item.id} disabled={item.members === 0}>{item.name} · {item.subject} · {item.members} kişi</option>)}
             </select>
           </label>
-          <label>Imtihon varag‘i
+          <label>Imtihon varaği
             <select value={paperId} onChange={(event) => { setPaperId(event.target.value); setMinutes(''); }} required>
               <option value="">Varaqni tanlang</option>
-              {papers.map((item) => <option key={item.id} value={item.id} disabled={Boolean(item.unsupported)}>{KIND_LABELS[item.kind] ?? item.kind} · {item.title} · {item.subject}{item.unsupported ? ' (hozircha mumkin emas)' : ''}</option>)}
+              {papers.map((item) => <option key={item.id} value={item.id} disabled={Boolean(item.unsupported)}>{KIND_LABELS[item.kind] ?? item.kind} · {item.title} · {item.subject}{item.unsupported ? ' (hozirça mumkin emas)' : ''}</option>)}
             </select>
           </label>
           <label>Sana<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
           <label>Vaqt (daqiqa)<input type="number" min={1} max={600} placeholder={paper?.durationMin ? String(paper.durationMin) : 'cheksiz'} value={minutes} onChange={(event) => setMinutes(event.target.value)} /></label>
-          <button type="submit" className="exam-start-button" disabled={busy || !paper || !group}>{busy ? <RefreshCw size={16} className="is-spinning" /> : <CalendarPlus size={16} />} Tayinlash</button>
+          <button type="submit" className="exam-start-button" disabled={busy || !paper || !group}>{busy ? <RefreshCw size={16} className="is-spinning" /> : <CalendarPlus size={16} />} Tayinlaş</button>
         </form>
-        {papers.length > 0 && usable.length === 0 && <p className="exam-hint">Nashr qilingan varaqlarning hammasida hozircha qo‘llab-quvvatlanmaydigan bo‘lim bor.</p>}
-        {papers.length === 0 && <p className="exam-hint">Nashr qilingan varaq yo‘q. Savol tuzuvchi varaqni nashr qilgach shu yerda paydo bo‘ladi.</p>}
+        {papers.length > 0 && usable.length === 0 && <p className="exam-hint">Naşr qilingan varaqlarning hammasida hozirça qöllab-quvvatlanmaydigan bölim bor.</p>}
+        {papers.length === 0 && <p className="exam-hint">Naşr qilingan varaq yöq. Savol tuzuvçi varaqni naşr qilgaç şu yerda paydo böladi.</p>}
         {paper?.unsupported && <p className="exam-hint">{paper.unsupported}</p>}
       </section>
 
       <section className="examiner-queue">
         <div className="examiner-section-heading"><div><h3>Tayinlangan imtihonlar</h3><p>Oxirgi 100 ta, yangisi tepada.</p></div><span className="queue-count">{events?.length ?? 0} ta</span></div>
         {events === null ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Yuklanmoqda…</span></div> : events.length === 0 ? (
-          <div className="examiner-empty"><CheckCircle2 size={23} /><strong>Hali imtihon tayinlanmagan</strong><span>Yuqoridagi shakldan birinchisini tayinlang.</span></div>
+          <div className="examiner-empty"><CheckCircle2 size={23} /><strong>Hali imtihon tayinlanmagan</strong><span>Yuqoridagi şakldan birinçisini tayinlang.</span></div>
         ) : (
           <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Imtihon</th><th>Guruh</th><th>Sana</th><th>Jarayon</th><th /></tr></thead><tbody>
             {events.map((item) => <tr key={item.id}>
@@ -100,7 +100,7 @@ export default function ExamEventsPage() {
               <td>{item.groupName}</td>
               <td>{dateLabel(item.examDate)}</td>
               <td><EventProgress event={item} /></td>
-              <td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Ochish</Link></td>
+              <td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Oçiş</Link></td>
             </tr>)}
           </tbody></table></div>
         )}

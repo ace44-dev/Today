@@ -15,7 +15,7 @@ export class CreateEventDto {
   @IsString() @MinLength(3) @MaxLength(200) title: string;
   @IsOptional() @IsString() @MaxLength(3000) description?: string;
   @IsDateString({ strict: true }) date: string;
-  @IsOptional() @Matches(/^(\d{2}:\d{2})?$/, { message: 'Vaqt HH:MM ko‘rinishida bo‘lsin.' }) time?: string;
+  @IsOptional() @Matches(/^(\d{2}:\d{2})?$/, { message: 'Vaqt HH:MM körinişida bölsin.' }) time?: string;
   @IsOptional() @IsString() @MaxLength(200) place?: string;
   /** Tadbir afishasi (yuklangan fayl yo'li). */
   @IsUploadPath() imageUrl?: string;

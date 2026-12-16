@@ -40,7 +40,7 @@ export default function YuristShell() {
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
   const items = [
     { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
-    { label: 'Shikoyatlar', path: `${base}/cases`, icon: Gavel, end: false },
+    { label: 'Şikoyatlar', path: `${base}/cases`, icon: Gavel, end: false },
     { label: 'Qarzdorlar', path: `${base}/debtors`, icon: Users, end: false },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
@@ -48,17 +48,17 @@ export default function YuristShell() {
   return (
     <div className={`mg-app mg-t-glass mg-t-legal${collapsed ? ' is-collapsed' : ''}`}>
       <aside className="mg-sidebar">
-        <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Yuridik bo‘lim">
+        <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Yuridik bölim">
           <span className="mg-brand-mark"><Scale size={22} /></span>
           <span>
             <b>Today Ta’lim</b>
-            <small>YURIDIK BO‘LIM</small>
+            <small>YURIDIK BÖLIM</small>
           </span>
         </a>
 
-        <nav className="mg-nav" aria-label="Yuridik bo‘lim menyusi">
+        <nav className="mg-nav" aria-label="Yuridik bölim menyusi">
           <div className="mg-nav-group">
-            <div className="mg-nav-title">ISH STOLI</div>
+            <div className="mg-nav-title">IŞ STOLI</div>
             {items.map(({ label, path, icon: Icon, end }) => (
               <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
                 <Icon size={20} />
@@ -71,9 +71,9 @@ export default function YuristShell() {
         <div className="mg-side-foot">
           <UserBlock name={user?.fullName ?? roleLabel} roleLabel={roleLabel} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           {user?.role !== 'yurist' && (
-            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytish">
+            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytiş">
               <ExternalLink size={18} />
-              <span>Admin paneliga qaytish</span>
+              <span>Admin paneliga qaytiş</span>
             </a>
           )}
         </div>
@@ -85,16 +85,16 @@ export default function YuristShell() {
             <button
               type="button"
               className="mg-collapse"
-              aria-label={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              aria-label={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               aria-expanded={!collapsed}
-              title={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'}
+              title={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'}
               onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1'); return !value; })}
             >
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-              <span className="mg-topbar-label">Yuridik bo‘lim</span>
-              <h1>{current?.label ?? 'Yuridik bo‘lim'}</h1>
+              <span className="mg-topbar-label">Yuridik bölim</span>
+              <h1>{current?.label ?? 'Yuridik bölim'}</h1>
             </div>
           </div>
           <div className="mg-topbar-right">

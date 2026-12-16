@@ -84,21 +84,21 @@ export class ExamService {
     const hasOptions = Boolean(dto.options?.length);
     const hasIndex = dto.correctIndex !== undefined;
     if (hasOptions !== hasIndex) {
-      throw new BadRequestException('4 ta javob varianti va to‘g‘ri javob raqami birga berilishi kerak.');
+      throw new BadRequestException('4 ta javob varianti va töğri javob raqami birga berilişi kerak.');
     }
     if (hasOptions) {
       const options = dto.options!.map((item) => item.trim());
       if (options.some((item) => !item)) {
-        throw new BadRequestException('Javob variantlari bo‘sh bo‘lishi mumkin emas.');
+        throw new BadRequestException('Javob variantlari böş bölişi mumkin emas.');
       }
       const index = dto.correctIndex!;
       if (!Number.isInteger(index) || index < 0 || index >= options.length) {
-        throw new BadRequestException('To‘g‘ri javob raqami 1–4 oralig‘ida bo‘lishi kerak.');
+        throw new BadRequestException('Töğri javob raqami 1–4 oraliğida bölişi kerak.');
       }
       return { options, correctIndex: index, answer: options[index] };
     }
     if (!dto.answer?.trim()) {
-      throw new BadRequestException('To‘g‘ri javob matni yoki 4 ta javob varianti kerak.');
+      throw new BadRequestException('Töğri javob matni yoki 4 ta javob varianti kerak.');
     }
     return { options: null, correctIndex: null, answer: dto.answer.trim() };
   }
@@ -191,7 +191,7 @@ export class ExamService {
       [subject],
     );
     if (rows.length === 0) {
-      throw new NotFoundException('Bu fan bo‘yicha savollar topilmadi.');
+      throw new NotFoundException('Bu fan böyiça savollar topilmadi.');
     }
 
     const answerPool = [...new Set(rows.map((row) => row.answer))];
@@ -266,7 +266,7 @@ export class ExamService {
     const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
     const rows = ext === 'json' ? this.parseJsonImport(text) : this.parseCsvImport(text);
     if (!rows.length) {
-      throw new BadRequestException('Fayldan savol topilmadi. Format: JSON yoki CSV (subject;daraja;savol;v1;v2;v3;v4;to‘g‘ri).');
+      throw new BadRequestException('Fayldan savol topilmadi. Format: JSON yoki CSV (subject;daraja;savol;v1;v2;v3;v4;töğri).');
     }
 
     const created: number[] = [];
@@ -288,7 +288,7 @@ export class ExamService {
     try {
       data = JSON.parse(text);
     } catch {
-      throw new BadRequestException('JSON fayl noto‘g‘ri formatda.');
+      throw new BadRequestException('JSON fayl notöğri formatda.');
     }
     const list = Array.isArray(data) ? data : (data as { questions?: unknown[] })?.questions;
     if (!Array.isArray(list)) throw new BadRequestException('JSON da savollar massivi topilmadi.');
@@ -309,11 +309,11 @@ export class ExamService {
     const iLevel = col(['level', 'daraja']);
     const iPrompt = col(['prompt', 'savol', 'question']);
     const iOptions = [0, 1, 2, 3].map((n) => col([`v${n + 1}`, `option${n + 1}`, `javob${n + 1}`]));
-    const iCorrect = col(['correct', 'togr', 'togri', "to'gri", 'answer_index']);
+    const iCorrect = col(['correct', 'togr', 'togri', "tögri", 'answer_index']);
     const iAnswer = col(['answer', 'javob']);
 
     if (iSubject < 0 || iLevel < 0 || iPrompt < 0) {
-      throw new BadRequestException('CSV sarlavhda subject, level va savol ustunlari bo‘lishi kerak.');
+      throw new BadRequestException('CSV sarlavhda subject, level va savol ustunlari bölişi kerak.');
     }
 
     return lines.slice(1).map((line) => {

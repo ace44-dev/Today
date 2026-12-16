@@ -3,13 +3,13 @@ import { buildSnapshot } from '../exam-events/exam-event-logic.js';
 import { safeImageUrl } from './exam-papers.service.js';
 
 describe('safeImageUrl', () => {
-  it('faqat o‘zimiz yuklagan rasmni qabul qiladi', () => {
+  it('faqat özimiz yuklagan rasmni qabul qiladi', () => {
     expect(safeImageUrl('/uploads/abc-123def.png')).toBe('/uploads/abc-123def.png');
     expect(safeImageUrl('/uploads/x1.jpg')).toBe('/uploads/x1.jpg');
     expect(safeImageUrl('/uploads/x1.webp')).toBe('/uploads/x1.webp');
   });
 
-  it('tashqi manzil, data:, yo‘l o‘tish va boshqa fayl turini rad etadi', () => {
+  it('taşqi manzil, data:, yöl ötiş va boşqa fayl turini rad etadi', () => {
     for (const bad of ['https://evil.example/a.png', 'data:image/png;base64,AAAA', '/uploads/../secret.png', '/uploads/a/b.png', '/uploads/a.svg', '/uploads/a.mp3', '', null, undefined, 42]) {
       expect(safeImageUrl(bad)).toBeNull();
     }
@@ -17,7 +17,7 @@ describe('safeImageUrl', () => {
 });
 
 describe('buildSnapshot: savol rasmi', () => {
-  it('rasm yo‘li qotirilgan varaqqa o‘tadi, rasmsiz savolda null bo‘ladi', () => {
+  it('rasm yöli qotirilgan varaqqa ötadi, rasmsiz savolda null böladi', () => {
     const snapshot = buildSnapshot({
       id: 1, kind: 'midterm', title: 'T', subject: 'Matematika', durationMin: 30,
       sections: [{ id: 1, skill: 'general', title: '', instructions: '', passage: '', questions: [

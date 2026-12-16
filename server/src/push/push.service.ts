@@ -101,7 +101,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         await this.notifyStudents([entry.student_id], `⭐ <b>Yangi baho</b> · ${subject}\n${parts.join(' · ')}\n<i>${escapeHtml(lesson.topic)}</i>`);
       }
     } catch (error) {
-      this.warn('Jurnal bildirishnomasi', error);
+      this.warn('Jurnal bildirişnomasi', error);
     }
   }
 
@@ -118,9 +118,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         [studentId, lessonId],
       );
       if (!row) return;
-      await this.send(String(row.chat), `📥 <b>${escapeHtml(row.student)}</b> uyga vazifa topshirdi\n<i>${escapeHtml(row.topic)}</i>`, 'teacher');
+      await this.send(String(row.chat), `📥 <b>${escapeHtml(row.student)}</b> uyga vazifa topşirdi\n<i>${escapeHtml(row.topic)}</i>`, 'teacher');
     } catch (error) {
-      this.warn('Topshirilgan vazifa bildirishnomasi', error);
+      this.warn('Topşirilgan vazifa bildirişnomasi', error);
     }
   }
 
@@ -150,8 +150,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         `SELECT id FROM school_students WHERE group_id = $1 AND is_active = true`,
         [row.groupId],
       );
-      await this.notifyStudents(roster.map((item) => Number(item.id)), `⏰ <b>${subject}</b> darsi soat <b>${row.start}</b> da boshlanadi${topic}`);
-      if (row.teacherChat) await this.send(row.teacherChat, `⏰ <b>${subject}</b> darsi soat <b>${row.start}</b> da boshlanadi${topic}`, 'teacher');
+      await this.notifyStudents(roster.map((item) => Number(item.id)), `⏰ <b>${subject}</b> darsi soat <b>${row.start}</b> da boşlanadi${topic}`);
+      if (row.teacherChat) await this.send(row.teacherChat, `⏰ <b>${subject}</b> darsi soat <b>${row.start}</b> da boşlanadi${topic}`, 'teacher');
     }
     await this.dataSource.query(`DELETE FROM push_log WHERE created_at < now() - interval '3 days'`);
   }
@@ -187,8 +187,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       await this.send(
         row.chat,
         row.expired
-          ? `⛔ <b>${subject}</b> darsi (${row.start}) davomati vaqti o‘tdi. Davomatni endi menejer oladi, shundan keyin baholarni to‘ldirishingiz mumkin.`
-          : `📋 <b>${subject}</b> darsi boshlandi (${row.start}). Davomatni <b>${row.grace} daqiqa ichida</b> oling, aks holda uni menejer oladi.`,
+          ? `⛔ <b>${subject}</b> darsi (${row.start}) davomati vaqti ötdi. Davomatni endi menejer oladi, şundan keyin baholarni töldirişingiz mumkin.`
+          : `📋 <b>${subject}</b> darsi boşlandi (${row.start}). Davomatni <b>${row.grace} daqiqa içida</b> oling, aks holda uni menejer oladi.`,
         'teacher',
       );
     }
@@ -228,12 +228,12 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
           text: html,
           parse_mode: 'HTML',
           disable_web_page_preview: true,
-          ...(url ? { reply_markup: { inline_keyboard: [[{ text: 'Ochish', web_app: { url } }]] } } : {}),
+          ...(url ? { reply_markup: { inline_keyboard: [[{ text: 'Oçiş', web_app: { url } }]] } } : {}),
         }),
       });
       if (!response.ok) this.logger.warn(`Telegram xabar yuborilmadi (${response.status}).`);
     } catch (error) {
-      this.warn('Telegram so‘rovi', error);
+      this.warn('Telegram sörovi', error);
     }
   }
 

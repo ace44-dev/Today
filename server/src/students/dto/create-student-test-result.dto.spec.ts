@@ -8,13 +8,13 @@ import { CreateStudentTestResultDto, MAX_TEST_ANSWERS } from './create-student-t
 const check = (count: number) => validate(plainToInstance(CreateStudentTestResultDto, { subject: 'Matematika', answers: Array.from({ length: count }, () => 0) }));
 
 describe('CreateStudentTestResultDto', () => {
-  it('to‘liq test (3 bosqich × 15 savol) javoblari qabul qilinadi', async () => {
+  it('töliq test (3 bosqiç × 15 savol) javoblari qabul qilinadi', async () => {
     expect(MAX_TEST_ANSWERS).toBe(EXAM_LEVEL_COUNT * EXAM_QUESTIONS_PER_LEVEL);
     expect(MAX_TEST_ANSWERS).toBe(45);
     expect(await check(45)).toHaveLength(0);
   });
 
-  it('savollar sonidan ko‘p javob rad etiladi', async () => {
+  it('savollar sonidan köp javob rad etiladi', async () => {
     expect(await check(MAX_TEST_ANSWERS + 1)).not.toHaveLength(0);
   });
 });

@@ -252,7 +252,7 @@ export class TasksService {
   private async assertCanManage(taskId: number, actor: { sub: number; role: string }) {
     const row = await this.getRow(taskId);
     if (actor.role !== 'superadmin' && row.createdById !== actor.sub) {
-      throw new ForbiddenException('Faqat o‘zingiz bergan vazifani o‘zgartira olasiz.');
+      throw new ForbiddenException('Faqat özingiz bergan vazifani özgartira olasiz.');
     }
     return row;
   }
@@ -285,12 +285,12 @@ export class TasksService {
           dto.assigneeId,
           this.assigneeRolesFor(actor.role),
         ]);
-    if (!assignees.length) throw new BadRequestException(dto.assigneeRole ? 'Bu rolda faol xodim yo‘q.' : 'Vazifa beriladigan xodim topilmadi.');
+    if (!assignees.length) throw new BadRequestException(dto.assigneeRole ? 'Bu rolda faol xodim yöq.' : 'Vazifa beriladigan xodim topilmadi.');
     if (kpiAmount > 0 && assignees.some((person) => !(KPI_ROLES as readonly string[]).includes(person.role))) {
-      throw new BadRequestException('Bu rol uchun KPI berilmaydi: KPI summasini olib tashlang yoki KPI rolini tanlang.');
+      throw new BadRequestException('Bu rol uçun KPI berilmaydi: KPI summasini olib taşlang yoki KPI rolini tanlang.');
     }
     const titles = dto.steps.map((step) => step.title.trim()).filter(Boolean);
-    if (!titles.length) throw new BadRequestException('Kamida bitta bosqich kiriting.');
+    if (!titles.length) throw new BadRequestException('Kamida bitta bosqiç kiriting.');
 
     const taskIds = await this.dataSource.transaction(async (manager) => {
       const ids: number[] = [];
@@ -308,7 +308,7 @@ export class TasksService {
           [
             person.id,
             `Yangi vazifa: ${dto.title.trim()}`,
-            `${titles.length} ta bosqich${dto.dueDate ? `, muddat: ${dto.dueDate}` : ''}${kpiAmount > 0 ? `, bajarsangiz KPI: ${new Intl.NumberFormat('uz-UZ').format(kpiAmount)} so‘m` : ''}.`,
+            `${titles.length} ta bosqiç${dto.dueDate ? `, muddat: ${dto.dueDate}` : ''}${kpiAmount > 0 ? `, bajarsangiz KPI: ${new Intl.NumberFormat('uz-UZ').format(kpiAmount)} söm` : ''}.`,
             task.id,
           ],
         );
@@ -323,17 +323,17 @@ export class TasksService {
     const actorId = actor.sub;
     const task = await this.assertCanManage(id, actor);
     if (dto.kpiAmount !== undefined && dto.kpiAmount !== task.kpiAmount) {
-      if (actor.role !== 'superadmin') throw new ForbiddenException('KPI summasini faqat superadmin o‘zgartiradi.');
+      if (actor.role !== 'superadmin') throw new ForbiddenException('KPI summasini faqat superadmin özgartiradi.');
       if (task.kpiAwarded || task.steps.every((step) => step.completedAt)) {
-        throw new BadRequestException('Bajarilgan vazifaning KPI summasini o‘zgartirib bo‘lmaydi.');
+        throw new BadRequestException('Bajarilgan vazifaning KPI summasini özgartirib bölmaydi.');
       }
       if (dto.kpiAmount > 0 && !(KPI_ROLES as readonly string[]).includes(task.assigneeRole)) {
-        throw new BadRequestException('Bu xodim roli uchun KPI berilmaydi.');
+        throw new BadRequestException('Bu xodim roli uçun KPI berilmaydi.');
       }
     }
     const newTitles = (dto.addSteps ?? []).map((step) => step.title.trim()).filter(Boolean);
     const reassigned = dto.assigneeId !== undefined && dto.assigneeId !== task.assigneeId;
-    if (task.steps.length + newTitles.length > 30) throw new BadRequestException('Bosqichlar soni 30 tadan oshmasin.');
+    if (task.steps.length + newTitles.length > 30) throw new BadRequestException('Bosqiçlar soni 30 tadan oşmasin.');
     if (reassigned) {
       const [assignee] = await this.dataSource.query(
         `SELECT id, role FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
@@ -341,7 +341,7 @@ export class TasksService {
       );
       if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
       if ((dto.kpiAmount ?? task.kpiAmount) > 0 && !(KPI_ROLES as readonly string[]).includes(assignee.role)) {
-        throw new BadRequestException('KPI berilgan vazifani KPI olmaydigan rolga o‘tkazib bo‘lmaydi.');
+        throw new BadRequestException('KPI berilgan vazifani KPI olmaydigan rolga ötkazib bölmaydi.');
       }
     }
 
@@ -372,16 +372,16 @@ export class TasksService {
       if (reassigned) {
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_assigned', $2, $3, $4)`,
-          [dto.assigneeId, `Yangi vazifa: ${title}`, `${task.steps.length + newTitles.length} ta bosqich.`, id],
+          [dto.assigneeId, `Yangi vazifa: ${title}`, `${task.steps.length + newTitles.length} ta bosqiç.`, id],
         );
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_revoked', $2, '', NULL)`,
-          [task.assigneeId, `Vazifa boshqa xodimga o'tkazildi: ${title}`],
+          [task.assigneeId, `Vazifa boşqa xodimga ötkazildi: ${title}`],
         );
       } else if (actorId !== task.assigneeId) {
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body, task_id) VALUES ($1, 'task_updated', $2, $3, $4)`,
-          [task.assigneeId, `Vazifa yangilandi: ${title}`, newTitles.length ? `${newTitles.length} ta yangi bosqich qo'shildi.` : '', id],
+          [task.assigneeId, `Vazifa yangilandi: ${title}`, newTitles.length ? `${newTitles.length} ta yangi bosqiç qöşildi.` : '', id],
         );
       }
     });
@@ -391,10 +391,10 @@ export class TasksService {
   /** Bosqichlar ketma-ket bajariladi: keyingisini faqat oldingisi bajarilgach belgilash mumkin. */
   async completeStep(taskId: number, stepId: number, user: { sub: number; role: string }) {
     const task = await this.getRow(taskId);
-    if (task.assigneeId !== user.sub) throw new ForbiddenException('Faqat vazifa egasi bosqichni belgilay oladi.');
+    if (task.assigneeId !== user.sub) throw new ForbiddenException('Faqat vazifa egasi bosqiçni belgilay oladi.');
     const next = task.steps.find((step) => !step.completedAt);
-    if (!next) throw new BadRequestException('Vazifa allaqachon bajarilgan.');
-    if (next.id !== stepId) throw new BadRequestException('Bosqichlar ketma-ket bajariladi.');
+    if (!next) throw new BadRequestException('Vazifa allaqaçon bajarilgan.');
+    if (next.id !== stepId) throw new BadRequestException('Bosqiçlar ketma-ket bajariladi.');
 
     await this.dataSource.transaction(async (manager) => {
       await manager.query(`UPDATE task_steps SET completed_at = now(), completed_by = $2 WHERE id = $1`, [
@@ -414,7 +414,7 @@ export class TasksService {
           [
             creator.created_by,
             isLast ? 'task_completed' : 'task_step_done',
-            isLast ? `Vazifa bajarildi: ${task.title}` : `Bosqich bajarildi: ${task.title}`,
+            isLast ? `Vazifa bajarildi: ${task.title}` : `Bosqiç bajarildi: ${task.title}`,
             `${me?.full_name ?? 'Xodim'}: «${next.title}» (${next.position}/${task.steps.length}).`,
             taskId,
           ],

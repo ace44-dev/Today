@@ -30,12 +30,12 @@ const TABS: Array<{ id: Tab; label: string; icon: ReactNode }> = [
   { id: "exams", label: "Imtihonlar", icon: <ClipboardList size={16} /> },
   { id: "journal", label: "Davomat va baholar", icon: <CalendarCheck size={16} /> },
   { id: "groups", label: "Guruh va jadval", icon: <UsersRound size={16} /> },
-  { id: "payments", label: "To‘lovlar", icon: <Wallet size={16} /> },
+  { id: "payments", label: "Tölovlar", icon: <Wallet size={16} /> },
 ];
 
-const WEEK = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"];
-const WEEK_SHORT = ["Du", "Se", "Chor", "Pay", "Ju", "Sha", "Yak"];
-const METHODS = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" } as const;
+const WEEK = ["Duşanba", "Seşanba", "Çorşanba", "Payşanba", "Juma", "Şanba", "Yakşanba"];
+const WEEK_SHORT = ["Du", "Se", "Çor", "Pay", "Ju", "Şa", "Yak"];
+const METHODS = { cash: "Naqd", card: "Karta", transfer: "Ötkazma" } as const;
 
 /** YYYY-MM-DD → KK.OO.YYYY (vaqt zonasiga bog'liq emas). */
 const day = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
@@ -56,7 +56,7 @@ function Grade({ value }: { value: number | null }) {
 
 const ATTENDANCE: Record<ProfileLesson["attendance"], { label: string; className: string }> = {
   present: { label: "Keldi", className: "bg-green-100 text-green-800" },
-  late: { label: "Kechikdi", className: "bg-amber-100 text-amber-800" },
+  late: { label: "Keçikdi", className: "bg-amber-100 text-amber-800" },
   absent: { label: "Kelmadi", className: "bg-red-100 text-red-700" },
 };
 
@@ -118,9 +118,9 @@ function General({ data }: { data: StudentProfile }) {
   const address = [s.district, s.mahalla, s.street, s.houseNo && `${s.houseNo}-uy`].filter(Boolean).join(", ");
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Section title="Shaxsiy ma’lumotlar" icon={<UserRound size={16} />}>
+      <Section title="Şaxsiy ma’lumotlar" icon={<UserRound size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
-          <Field label="Tug‘ilgan sana">{s.birthDate && day(s.birthDate)}</Field>
+          <Field label="Tuğilgan sana">{s.birthDate && day(s.birthDate)}</Field>
           <Field label="Sinf">{s.grade}</Field>
           <Field label={s.grade === "Talaba" ? "Universitet" : "Maktab"}>{s.school}</Field>
           {s.grade === "Talaba" && <Field label="Fakultet">{s.faculty}</Field>}
@@ -132,16 +132,16 @@ function General({ data }: { data: StudentProfile }) {
       <Section title="Ota-ona" icon={<Phone size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Field label="Otasi">{s.fatherName}</Field>
-          <Field label="Otasining ish joyi">{s.fatherJob}</Field>
+          <Field label="Otasining iş joyi">{s.fatherJob}</Field>
           <Field label="Otasining telefoni"><PhoneLinks main={s.fatherPhone} extra={s.extraPhones?.father} /></Field>
           <Field label="Onasi">{s.motherName}</Field>
-          <Field label="Onasining ish joyi">{s.motherJob}</Field>
+          <Field label="Onasining iş joyi">{s.motherJob}</Field>
           <Field label="Onasining telefoni"><PhoneLinks main={s.motherPhone} extra={s.extraPhones?.mother} /></Field>
-          <Field label="O‘quvchi telefoni"><PhoneLinks main={s.phone1} extra={s.extraPhones?.student?.length ? s.extraPhones.student : s.phone2 ? [s.phone2] : []} /></Field>
+          <Field label="Öquvçi telefoni"><PhoneLinks main={s.phone1} extra={s.extraPhones?.student?.length ? s.extraPhones.student : s.phone2 ? [s.phone2] : []} /></Field>
         </dl>
       </Section>
 
-      <Section title="O‘qish maqsadi" icon={<Target size={16} />}>
+      <Section title="Öqiş maqsadi" icon={<Target size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
           {s.courses?.length > 0 && (
             <div className="sm:col-span-2">
@@ -168,13 +168,13 @@ function General({ data }: { data: StudentProfile }) {
         </dl>
       </Section>
 
-      <Section title="Ro‘yxat" icon={<ClipboardList size={16} />}>
+      <Section title="Röyxat" icon={<ClipboardList size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
-          <Field label="Anketa to‘liqligi"><CompletenessBadge value={s.completeness} /></Field>
-          <Field label="Ro‘yxatdan o‘tgan">{formatDate(s.createdAt)}</Field>
-          <Field label="Kim ro‘yxatga oldi">{s.registeredByName}</Field>
+          <Field label="Anketa töliqligi"><CompletenessBadge value={s.completeness} /></Field>
+          <Field label="Röyxatdan ötgan">{formatDate(s.createdAt)}</Field>
+          <Field label="Kim röyxatga oldi">{s.registeredByName}</Field>
           <Field label="Imtihon holati">{{ waiting: "Kutmoqda", in_progress: "Jarayonda", completed: "Tugatgan" }[s.examStatus]}</Field>
-          <Field label="Psixologik so‘rovnoma">{s.psychSubmitted ? "Topshirgan" : "Topshirmagan"}</Field>
+          <Field label="Psixologik sörovnoma">{s.psychSubmitted ? "Topşirgan" : "Topşirmagan"}</Field>
         </dl>
       </Section>
 
@@ -183,16 +183,16 @@ function General({ data }: { data: StudentProfile }) {
   );
 }
 
-const PSYCH_TITLES = { family: "Oila va uy sharoiti", study: "O‘qish odatlari", character: "Xarakter va muloqot" } as const;
+const PSYCH_TITLES = { family: "Oila va uy şaroiti", study: "Öqiş odatlari", character: "Xarakter va muloqot" } as const;
 
 function PsychSection({ report }: { report: NonNullable<StudentProfile["psychReport"]> }) {
   const flagged = report.answers.filter((item) => item.flag).length;
   return (
-    <Section title="Psixologik so‘rovnoma natijasi" icon={<ClipboardList size={16} />}>
+    <Section title="Psixologik sörovnoma natijasi" icon={<ClipboardList size={16} />}>
       <p className="mb-4 text-xs text-gray-500">
         {formatDate(report.finishedAt)} · {report.answers.length} ta javob ·{" "}
-        {flagged > 0 ? <strong className="text-amber-700">{flagged} ta javob e’tibor talab qiladi</strong> : "e’tibor talab qiladigan javob yo‘q"}.
-        Bu tashxis emas — suhbat uchun ishora.
+        {flagged > 0 ? <strong className="text-amber-700">{flagged} ta javob e’tibor talab qiladi</strong> : "e’tibor talab qiladigan javob yöq"}.
+        Bu taşxis emas — suhbat uçun işora.
       </p>
       <div className="space-y-5">
         {(Object.keys(PSYCH_TITLES) as (keyof typeof PSYCH_TITLES)[]).map((category) => {
@@ -220,7 +220,7 @@ function PsychSection({ report }: { report: NonNullable<StudentProfile["psychRep
 function Exams({ data }: { data: StudentProfile }) {
   const { testResults, cefrOutcome } = data.student;
   if (!testResults.length && !cefrOutcome) {
-    return <div className={card}><EmptyState icon={<ClipboardList size={40} />} title="Imtihon natijasi yo‘q" text="O‘quvchi hali test topshirmagan." /></div>;
+    return <div className={card}><EmptyState icon={<ClipboardList size={40} />} title="Imtihon natijasi yöq" text="Öquvçi hali test topşirmagan." /></div>;
   }
   return (
     <div className="space-y-4">
@@ -236,20 +236,20 @@ function Exams({ data }: { data: StudentProfile }) {
                   <p className="text-xs text-gray-500">{formatDate(result.completed_at)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  {result.confirmed === false && <Badge className="bg-amber-100 text-amber-800">Tekshiruvda</Badge>}
+                  {result.confirmed === false && <Badge className="bg-amber-100 text-amber-800">Tekşiruvda</Badge>}
                   <Badge className="bg-green-100 text-green-800">{levelName(result.subject, result.reached_level)}</Badge>
                 </div>
               </div>
               <div>
                 <div className="mb-1.5 flex items-baseline justify-between text-sm">
-                  <span className="text-gray-600">To‘g‘ri javoblar</span>
+                  <span className="text-gray-600">Töğri javoblar</span>
                   <span className="font-bold text-gray-900">{result.score} / {result.total} <span className="font-medium text-gray-500">({score}%)</span></span>
                 </div>
                 <Bar value={score} tone={toneOf(score)} />
               </div>
               {analysis && analysis.levels.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Daraja bo‘yicha</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Daraja böyiça</p>
                   <div className="space-y-2">
                     {analysis.levels.map((level) => {
                       const value = percent(level.correct, level.total);
@@ -266,7 +266,7 @@ function Exams({ data }: { data: StudentProfile }) {
               )}
               {analysis && analysis.topics.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Mavzular bo‘yicha</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Mavzular böyiça</p>
                   <div className="space-y-2">
                     {analysis.topics.map((topic) => {
                       const value = percent(topic.correct, topic.total);
@@ -303,7 +303,7 @@ function Exams({ data }: { data: StudentProfile }) {
               return (
                 <div key={skill.skill}>
                   <div className="mb-1.5 flex items-baseline justify-between text-sm">
-                    <span className="text-gray-700">{skill.skill === "listening" ? "Tinglab tushunish" : "O‘qib tushunish"}</span>
+                    <span className="text-gray-700">{skill.skill === "listening" ? "Tinglab tuşuniş" : "Öqib tuşuniş"}</span>
                     <span className="font-bold text-gray-900">{skill.correct}/{skill.total} <span className="font-medium text-gray-500">({value}%)</span></span>
                   </div>
                   <Bar value={value} tone={value >= 60 ? "green" : "red"} />
@@ -325,15 +325,15 @@ function Journal({ data }: { data: StudentProfile }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <Stat label="Darslar" value={attendance.lessons} />
         <Stat label="Keldi" value={attendance.present} tone="text-green-700" />
-        <Stat label="Kechikdi" value={attendance.late} tone="text-amber-700" />
+        <Stat label="Keçikdi" value={attendance.late} tone="text-amber-700" />
         <Stat label="Kelmadi" value={attendance.absent} tone={attendance.absent ? "text-red-600" : undefined} />
-        <Stat label="O‘rtacha dars bahosi" value={avg(attendance.averages.lesson)} />
-        <Stat label="O‘rtacha uy vazifasi" value={avg(attendance.averages.homework)} />
-        <Stat label="O‘rtacha xulq" value={avg(attendance.averages.conduct)} />
+        <Stat label="Örtaça dars bahosi" value={avg(attendance.averages.lesson)} />
+        <Stat label="Örtaça uy vazifasi" value={avg(attendance.averages.homework)} />
+        <Stat label="Örtaça xulq" value={avg(attendance.averages.conduct)} />
       </div>
       <div className={`${card} overflow-hidden`}>
         {lessons.length === 0 ? (
-          <EmptyState icon={<CalendarCheck size={40} />} title="Jurnal yozuvi yo‘q" text="O‘qituvchi hali bu o‘quvchiga baho yoki davomat qo‘ymagan." />
+          <EmptyState icon={<CalendarCheck size={40} />} title="Jurnal yozuvi yöq" text="Öqituvçi hali bu öquvçiga baho yoki davomat qöymagan." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
@@ -393,7 +393,7 @@ function Timetable({ groups }: { groups: StudentProfile["groups"] }) {
             <div key={d.name} className={`min-h-[96px] rounded-xl border p-3 ${index === today ? "border-green-500 bg-green-50" : "border-gray-200 bg-gray-50"}`}>
               <p className="text-xs font-bold uppercase tracking-wide text-gray-500"><span className="lg:hidden">{d.name}</span><span className="hidden lg:inline">{d.short}</span></p>
               {d.items.length === 0 ? (
-                <p className="mt-2 text-xs text-gray-300">Dars yo‘q</p>
+                <p className="mt-2 text-xs text-gray-300">Dars yöq</p>
               ) : (
                 d.items.map((item) => (
                   <div key={item.group + item.start_time} className="mt-2 rounded-lg bg-white px-2.5 py-2 text-xs shadow-sm">
@@ -413,7 +413,7 @@ function Timetable({ groups }: { groups: StudentProfile["groups"] }) {
 
 function Groups({ data }: { data: StudentProfile }) {
   if (!data.groups.length) {
-    return <div className={card}><EmptyState icon={<UsersRound size={40} />} title="Guruhga biriktirilmagan" text="Qabul sahifasidan o‘quvchini mos guruhga qo‘shing." /></div>;
+    return <div className={card}><EmptyState icon={<UsersRound size={40} />} title="Guruhga biriktirilmagan" text="Qabul sahifasidan öquvçini mos guruhga qöşing." /></div>;
   }
   return (
     <div className="space-y-4">
@@ -429,10 +429,10 @@ function Groups({ data }: { data: StudentProfile }) {
               {!group.isActive && <Badge className="bg-gray-100 text-gray-600">Yopilgan</Badge>}
             </div>
             <dl className="grid gap-4 sm:grid-cols-2">
-              <Field label="O‘qituvchi">{group.teacherName}</Field>
+              <Field label="Öqituvçi">{group.teacherName}</Field>
               <Field label="Sinf">{group.roomName}</Field>
               <Field label="Oylik narx">{group.monthlyFee > 0 && money(group.monthlyFee)}</Field>
-              <Field label="Qo‘shilgan">{day(group.joinedAt)}</Field>
+              <Field label="Qöşilgan">{day(group.joinedAt)}</Field>
               <div className="sm:col-span-2">
                 <Field label="Dars kunlari">
                   {group.schedule.length > 0 && (
@@ -459,14 +459,14 @@ function Payments({ data }: { data: StudentProfile }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Oylik to‘lov" value={money(finance.monthly)} />
+        <Stat label="Oylik tölov" value={money(finance.monthly)} />
         <Stat label="Hisoblangan" value={money(finance.expected)} />
-        <Stat label="To‘langan" value={money(finance.paid)} tone="text-green-700" />
+        <Stat label="Tölangan" value={money(finance.paid)} tone="text-green-700" />
         <Stat label="Qarz" value={money(finance.debt)} tone={finance.debt > 0 ? "text-red-600" : "text-green-700"} />
       </div>
       <div className={`${card} overflow-hidden`}>
         {payments.length === 0 ? (
-          <EmptyState icon={<CreditCard size={40} />} title="To‘lov yo‘q" text="Bu o‘quvchi hali to‘lov qilmagan." />
+          <EmptyState icon={<CreditCard size={40} />} title="Tölov yöq" text="Bu öquvçi hali tölov qilmagan." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px] text-left text-sm">
@@ -512,7 +512,7 @@ export default function StudentProfilePage() {
     setError("");
     getStudentProfile(id)
       .then((profile) => active && setData(profile))
-      .catch((cause) => active && setError(cause instanceof Error ? cause.message : "O‘quvchi kartasini yuklab bo‘lmadi."));
+      .catch((cause) => active && setError(cause instanceof Error ? cause.message : "Öquvçi kartasini yuklab bölmadi."));
     return () => {
       active = false;
     };
@@ -520,7 +520,7 @@ export default function StudentProfilePage() {
 
   const back = (
     <Link to={panelPath("/admin/students")} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 transition hover:text-green-700">
-      <ArrowLeft size={16} /> O‘quvchilar
+      <ArrowLeft size={16} /> Öquvçilar
     </Link>
   );
 
@@ -562,12 +562,12 @@ export default function StudentProfilePage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Davomat" value={attendance.rate === null ? "—" : `${attendance.rate}%`} hint={`${attendance.lessons} ta darsdan`} tone={attendance.rate !== null && attendance.rate < 75 ? "text-red-600" : undefined} />
-        <Stat label="O‘rtacha dars bahosi" value={attendance.averages.lesson === null ? "—" : attendance.averages.lesson.toFixed(1)} hint="5 ballik tizim" />
+        <Stat label="Örtaça dars bahosi" value={attendance.averages.lesson === null ? "—" : attendance.averages.lesson.toFixed(1)} hint="5 ballik tizim" />
         <Stat label="Eng yuqori daraja" value={best === null ? "—" : `${best}-daraja`} hint={`${student.testResults.length} ta imtihon`} />
-        <Stat label="Qarz" value={money(finance.debt)} hint={`To‘langan: ${money(finance.paid)}`} tone={finance.debt > 0 ? "text-red-600" : "text-green-700"} />
+        <Stat label="Qarz" value={money(finance.debt)} hint={`Tölangan: ${money(finance.paid)}`} tone={finance.debt > 0 ? "text-red-600" : "text-green-700"} />
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="O‘quvchi kartasi bo‘limlari">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Öquvçi kartasi bölimlari">
         {TABS.map((item) => (
           <button
             key={item.id}

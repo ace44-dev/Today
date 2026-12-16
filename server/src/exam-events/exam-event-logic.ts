@@ -14,15 +14,15 @@ export type SittingAnswers = Record<string, number | string>;
 export type SittingScore = { score: number; maxScore: number; sections: { sectionId: number; score: number; max: number }[] };
 
 const UNSUPPORTED_SKILLS = ['writing', 'speaking'];
-const UNSUPPORTED_MESSAGE = 'Bu varaqda hali qo‘llab-quvvatlanmaydigan bo‘lim yoki ochiq savol bor (writing, speaking, ochiq savol). Hozircha variantli, bir nechta variantli, qisqa javobli savollar va listening qo‘llab-quvvatlanadi.';
-const NO_AUDIO_MESSAGE = 'Listening bo‘limida audio yuklanmagan.';
+const UNSUPPORTED_MESSAGE = 'Bu varaqda hali qöllab-quvvatlanmaydigan bölim yoki oçiq savol bor (writing, speaking, oçiq savol). Hozirça variantli, bir neçta variantli, qisqa javobli savollar va listening qöllab-quvvatlanadi.';
+const NO_AUDIO_MESSAGE = 'Listening bölimida audio yuklanmagan.';
 
 /** Varaqni tayinlab bo'ladimi: bo'lmasa sababi, bo'lsa null. */
 export function unsupportedReason(paper: SourcePaper): string | null {
   const questions = paper.sections.flatMap((section) => section.questions);
   if (paper.sections.some((section) => UNSUPPORTED_SKILLS.includes(section.skill)) || questions.some((q) => q.kind === 'open')) return UNSUPPORTED_MESSAGE;
   if (paper.sections.some((section) => section.skill === 'listening' && !section.audioUrl)) return NO_AUDIO_MESSAGE;
-  if (questions.length === 0) return 'Varaqda savol yo‘q.';
+  if (questions.length === 0) return 'Varaqda savol yöq.';
   return null;
 }
 

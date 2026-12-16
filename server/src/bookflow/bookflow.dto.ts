@@ -4,14 +4,14 @@ import {
 } from 'class-validator';
 
 export class LineDto {
-  @Matches(/^\d+$/, { message: 'Kitob noto‘g‘ri.' }) bookId: string;
+  @Matches(/^\d+$/, { message: 'Kitob notöğri.' }) bookId: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(100000) quantity: number;
 }
 
 /** Qabulda sanalgan son (0 ham bo'lishi mumkin: hech narsa kelmagan). */
 export class ReceivedLineDto {
-  @Matches(/^\d+$/, { message: 'Kitob noto‘g‘ri.' }) bookId: string;
-  @Type(() => Number) @IsInt({ message: 'Son butun bo‘lsin.' }) @Min(0, { message: 'Son manfiy bo‘lmasin.' }) @Max(100000) quantity: number;
+  @Matches(/^\d+$/, { message: 'Kitob notöğri.' }) bookId: string;
+  @Type(() => Number) @IsInt({ message: 'Son butun bölsin.' }) @Min(0, { message: 'Son manfiy bölmasin.' }) @Max(100000) quantity: number;
 }
 
 /** Qabul: `lines` berilmasa hammasi to'liq keldi. Kamomadda `note` (sabab) shart. */
@@ -31,29 +31,29 @@ export class CreateRequestDto {
 
 export class ShipRequestDto {
   @apply(lines()) lines: LineDto[];
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'To‘lov muddatini kiriting.' }) dueDate: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Tölov muddatini kiriting.' }) dueDate: string;
 }
 
-const money = () => [Type(() => Number), IsNumber({ maxDecimalPlaces: 2 }, { message: 'Summa noto‘g‘ri.' }), Max(1_000_000_000_000)];
+const money = () => [Type(() => Number), IsNumber({ maxDecimalPlaces: 2 }, { message: 'Summa notöğri.' }), Max(1_000_000_000_000)];
 
 /** Ombor mudiri: filial shuncha pul topshirdi. */
 export class RecordPaymentDto {
   @IsString() @MaxLength(120) branchId: string;
-  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bo‘lsin.' }) amount: number;
-  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana noto‘g‘ri.' }) paidOn?: string;
+  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bölsin.' }) amount: number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana notöğri.' }) paidOn?: string;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
 /** Filial: o'quvchi ilgari qisman to'lagan kitob uchun yana pul berdi. */
 /** Ombor mudiri: nashriyotga shuncha to'ladi. */
 export class SupplierPaymentDto {
-  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bo‘lsin.' }) amount: number;
-  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana noto‘g‘ri.' }) paidOn?: string;
+  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bölsin.' }) amount: number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana notöğri.' }) paidOn?: string;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
 export class CollectDto {
-  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bo‘lsin.' }) amount: number;
+  @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bölsin.' }) amount: number;
 }
 
 export class CreatePrintOrderDto {
@@ -68,7 +68,7 @@ export class HandOutDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(100000) quantity: number;
   /** Mavjud o'quvchi (ixtiyoriy). Bo'lmasa `studentName` erkin yoziladi. */
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) studentId?: number;
-  @IsString() @MinLength(2, { message: 'O‘quvchi ismini kiriting.' }) @MaxLength(180) studentName: string;
+  @IsString() @MinLength(2, { message: 'Öquvçi ismini kiriting.' }) @MaxLength(180) studentName: string;
   /** O'quvchidan olingan pul. Ko'rsatilmasa — to'liq narx. */
   @IsOptional() @apply(money()) @Min(0) paid?: number;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
@@ -82,5 +82,5 @@ export class AdjustStockDto {
 }
 
 export class PaymentTermDto {
-  @Type(() => Number) @IsInt() @Min(1, { message: 'Muddat 1–120 kun oralig‘ida bo‘lsin.' }) @Max(120, { message: 'Muddat 1–120 kun oralig‘ida bo‘lsin.' }) days: number;
+  @Type(() => Number) @IsInt() @Min(1, { message: 'Muddat 1–120 kun oraliğida bölsin.' }) @Max(120, { message: 'Muddat 1–120 kun oraliğida bölsin.' }) days: number;
 }

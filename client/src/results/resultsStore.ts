@@ -16,7 +16,7 @@ export const RESULT_TYPES: { id: ResultTypeId; label: string; kpi: number }[] = 
   { id: 'toefl', label: 'TOEFL', kpi: 15 },
   { id: 'milliy', label: 'Milliy sertifikat', kpi: 12 },
   { id: 'olimpiada', label: 'Olimpiada / tanlov', kpi: 20 },
-  { id: 'boshqa', label: 'Boshqa natija', kpi: 3 },
+  { id: 'boshqa', label: 'Boşqa natija', kpi: 3 },
 ];
 
 export const typeById = (id: ResultTypeId) => RESULT_TYPES.find((type) => type.id === id) ?? RESULT_TYPES[RESULT_TYPES.length - 1];
@@ -91,7 +91,7 @@ export async function refreshResults(): Promise<void> {
   }
 }
 
-const failure = (cause: unknown): ActionResult => ({ ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.' });
+const failure = (cause: unknown): ActionResult => ({ ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bölmadi.' });
 
 
 export type NewResultInput = {
@@ -110,18 +110,18 @@ export const RESULT_FILE_ACCEPT = 'image/jpeg,image/png,image/webp,application/p
 
 /** Fayl turi va hajmini yuklashdan oldin tekshiradi (xato matni yoki bo'sh qator). */
 export function checkResultFile(file: File): string {
-  if (file.type === 'application/pdf') return file.size > UPLOAD_LIMIT_MB.document * 1024 * 1024 ? `PDF hajmi ${UPLOAD_LIMIT_MB.document} MB dan oshmasligi kerak.` : '';
-  if (/^image\/(jpeg|png|webp)$/.test(file.type)) return file.size > UPLOAD_LIMIT_MB.image * 1024 * 1024 ? `Rasm hajmi ${UPLOAD_LIMIT_MB.image} MB dan oshmasligi kerak.` : '';
-  return 'Faqat JPG, PNG, WEBP rasm yoki PDF fayl yuklash mumkin.';
+  if (file.type === 'application/pdf') return file.size > UPLOAD_LIMIT_MB.document * 1024 * 1024 ? `PDF hajmi ${UPLOAD_LIMIT_MB.document} MB dan oşmasligi kerak.` : '';
+  if (/^image\/(jpeg|png|webp)$/.test(file.type)) return file.size > UPLOAD_LIMIT_MB.image * 1024 * 1024 ? `Rasm hajmi ${UPLOAD_LIMIT_MB.image} MB dan oşmasligi kerak.` : '';
+  return 'Faqat JPG, PNG, WEBP rasm yoki PDF fayl yuklaş mumkin.';
 }
 
 export async function addResult(input: NewResultInput): Promise<ActionResult> {
   const studentName = input.studentName.trim();
   const score = input.score.trim();
-  if (studentName.length < 3) return { ok: false, error: 'O‘quvchining ism-familiyasini to‘liq kiriting.' };
+  if (studentName.length < 3) return { ok: false, error: 'Öquvçining ism-familiyasini töliq kiriting.' };
   if (!score) return { ok: false, error: 'Natija (ball yoki daraja)ni kiriting.' };
   if (!input.examDate) return { ok: false, error: 'Natija olingan sanani kiriting.' };
-  if (input.examDate > new Date().toISOString().slice(0, 10)) return { ok: false, error: 'Sana kelajakda bo‘lishi mumkin emas.' };
+  if (input.examDate > new Date().toISOString().slice(0, 10)) return { ok: false, error: 'Sana kelajakda bölişi mumkin emas.' };
   if (!input.file) return { ok: false, error: 'Natija faylini (sertifikat rasmi yoki PDF) yuklang.' };
   const fileError = checkResultFile(input.file);
   if (fileError) return { ok: false, error: fileError };
@@ -146,7 +146,7 @@ export async function addResult(input: NewResultInput): Promise<ActionResult> {
 /** Admin/menejer natijani noto'g'ri deb belgilaydi: KPI bekor qilinadi, o'qituvchiga ogohlantirish yuboriladi. */
 export async function flagResult(resultId: string, reason: string): Promise<ActionResult> {
   const text = reason.trim();
-  if (text.length < 5) return { ok: false, error: 'Sababni kamida bir necha so‘z bilan yozing.' };
+  if (text.length < 5) return { ok: false, error: 'Sababni kamida bir neça söz bilan yozing.' };
   try {
     const updated = await adminApi<StudentResult>(`/teacher-results/${resultId}/flag`, { method: 'POST', body: JSON.stringify({ reason: text }) });
     setState(state.results.map((result) => result.id === updated.id ? updated : result), state.warnings);

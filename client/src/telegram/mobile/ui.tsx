@@ -59,7 +59,7 @@ export function Sheet({ title, subtitle, onClose, children, footer }: { title: s
   return <div className="m-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="m-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
       <span className="m-sheet-grip" aria-hidden />
-      <header><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button type="button" className="m-sheet-close" onClick={onClose} aria-label="Yopish">✕</button></header>
+      <header><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button type="button" className="m-sheet-close" onClick={onClose} aria-label="Yopiş">✕</button></header>
       <div className="m-sheet-body">{children}</div>
       {footer && <footer>{footer}</footer>}
     </div>
@@ -69,7 +69,7 @@ export function Sheet({ title, subtitle, onClose, children, footer }: { title: s
 /** `window.confirm` o'rniga: Telegram ichki brauzerlarida ishonchli ishlaydigan tasdiqlash varag'i. */
 export function ConfirmSheet({ title, text, confirmLabel, danger = false, onConfirm, onCancel }: { title: string; text: string; confirmLabel: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
   return <Sheet title={title} onClose={onCancel} footer={<>
-    <button type="button" className="m-btn is-soft" onClick={onCancel}>Bekor qilish</button>
+    <button type="button" className="m-btn is-soft" onClick={onCancel}>Bekor qiliş</button>
     <button type="button" className={`m-btn ${danger ? 'is-danger' : ''}`} onClick={onConfirm}>{confirmLabel}</button>
   </>}>
     <p className="m-confirm-text">{text}</p>
@@ -77,7 +77,7 @@ export function ConfirmSheet({ title, text, confirmLabel, danger = false, onConf
 }
 
 export function TabBar({ tabs, active, onChange }: { tabs: { id: string; label: string; icon: ReactNode; badge?: number }[]; active: string; onChange: (id: string) => void }) {
-  return <nav className="m-tabbar" aria-label="Asosiy bo‘limlar">
+  return <nav className="m-tabbar" aria-label="Asosiy bölimlar">
     {tabs.map((tab) => <button key={tab.id} type="button" className={active === tab.id ? 'is-on' : ''} aria-current={active === tab.id ? 'page' : undefined} onClick={() => onChange(tab.id)}>
       <span className="m-tab-icon">{tab.icon}{tab.badge ? <i aria-label={`${tab.badge} ta yangi`}>{tab.badge > 9 ? '9+' : tab.badge}</i> : null}</span>
       <span>{tab.label}</span>

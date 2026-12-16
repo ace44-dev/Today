@@ -34,7 +34,7 @@ export default function SitePage() {
     try {
       setTeachers(await getAdminSiteTeachers());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "O‘qituvchilarni yuklab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Öqituvçilarni yuklab bölmadi.");
     } finally {
       setLoading(false);
     }
@@ -45,12 +45,12 @@ export default function SitePage() {
   }, [load]);
 
   async function remove(teacher: SiteTeacher) {
-    if (!window.confirm(`${teacher.name} saytdan o‘chirilsinmi?`)) return;
+    if (!window.confirm(`${teacher.name} saytdan öçirilsinmi?`)) return;
     try {
       await deleteSiteTeacher(teacher.id);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Öçirib bölmadi.");
     }
   }
 
@@ -59,7 +59,7 @@ export default function SitePage() {
       await updateSiteTeacher(teacher.id, { isActive: !teacher.isActive });
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Yangilab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Yangilab bölmadi.");
     }
   }
 
@@ -69,20 +69,20 @@ export default function SitePage() {
         <span className="admin-page-icon"><Globe size={24} /></span>
         <div>
           <h2>Sayt ma’lumotlari</h2>
-          <p>Asosiy saytdagi o‘qituvchilar va aloqa ma’lumotlari.</p>
+          <p>Asosiy saytdagi öqituvçilar va aloqa ma’lumotlari.</p>
         </div>
         <button type="button" onClick={() => setEditing("new")} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
-          <Plus size={16} /> Yangi o‘qituvchi
+          <Plus size={16} /> Yangi öqituvçi
         </button>
       </div>
 
       <ErrorNote message={error} />
 
-      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">O‘qituvchilar</h3>
+      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Öqituvçilar</h3>
       {loading ? (
         <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
       ) : teachers.length === 0 ? (
-        <p className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">Hozircha o‘qituvchi yo‘q.</p>
+        <p className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">Hozirça öqituvçi yöq.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {teachers.map((teacher) => (
@@ -95,9 +95,9 @@ export default function SitePage() {
                 <span className="block text-xs text-gray-500">{teacher.subject || "—"} · {teacher.experience || "—"}</span>
                 <span className="block text-xs text-gray-500">{teacher.tag || "—"}</span>
                 <div className="flex flex-wrap gap-2 pt-3">
-                  <button type="button" onClick={() => setEditing(teacher)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50"><Pencil size={13} /> Tahrirlash</button>
-                  <button type="button" onClick={() => void toggle(teacher)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">{teacher.isActive ? "Yashirish" : "Ko‘rsatish"}</button>
-                  <button type="button" onClick={() => void remove(teacher)} aria-label={`${teacher.name} ni o‘chirish`} className="rounded-lg border border-red-200 px-3 py-2 text-red-600 hover:bg-red-50"><Trash2 size={13} /></button>
+                  <button type="button" onClick={() => setEditing(teacher)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50"><Pencil size={13} /> Tahrirlaş</button>
+                  <button type="button" onClick={() => void toggle(teacher)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">{teacher.isActive ? "Yaşiriş" : "Körsatiş"}</button>
+                  <button type="button" onClick={() => void remove(teacher)} aria-label={`${teacher.name} ni öçiriş`} className="rounded-lg border border-red-200 px-3 py-2 text-red-600 hover:bg-red-50"><Trash2 size={13} /></button>
                 </div>
               </div>
             </article>
@@ -141,16 +141,16 @@ function TeacherDialog({ teacher, onClose, onSaved }: { teacher: SiteTeacher | n
       else await createSiteTeacher(input);
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={teacher ? "O‘qituvchini tahrirlash" : "Yangi o‘qituvchi"} onClose={onClose} onSubmit={submit}>
+    <Dialog title={teacher ? "Öqituvçini tahrirlaş" : "Yangi öqituvçi"} onClose={onClose} onSubmit={submit}>
         <ErrorNote message={error} />
         <FileUpload kind="image" label="Rasm" value={imageUrl} onChange={setImageUrl} />
-        <label className="block text-sm font-semibold text-gray-700">F.I.Sh.
+        <label className="block text-sm font-semibold text-gray-700">F.I.Ş.
           <input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Fani
@@ -165,7 +165,7 @@ function TeacherDialog({ teacher, onClose, onSaved }: { teacher: SiteTeacher | n
           </label>
         </div>
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-          {saving ? "Saqlanmoqda…" : "Saqlash"}
+          {saving ? "Saqlanmoqda…" : "Saqlaş"}
         </button>
     </Dialog>
   );
@@ -189,7 +189,7 @@ function ContactCard() {
   useEffect(() => {
     getSiteInfo()
       .then((info) => setValues(Object.fromEntries(Object.entries(info).map(([key, value]) => [key, value ?? ""]))))
-      .catch(() => setError("Ma’lumotni yuklab bo‘lmadi."))
+      .catch(() => setError("Ma’lumotni yuklab bölmadi."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -200,9 +200,9 @@ function ContactCard() {
     setMessage("");
     try {
       await updateSiteInfo(values);
-      setMessage("Saqlandi. Bo‘sh qoldirilgan maydon uchun saytdagi standart qiymat ishlatiladi.");
+      setMessage("Saqlandi. Böş qoldirilgan maydon uçun saytdagi standart qiymat işlatiladi.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
     } finally {
       setSaving(false);
     }
@@ -213,7 +213,7 @@ function ContactCard() {
       <h3 className="text-sm font-bold uppercase tracking-wide text-gray-500">Aloqa ma’lumotlari va logotip</h3>
       <ErrorNote message={error} />
       {!loading && (
-        <FileUpload kind="image" label="Sayt logotipi (bo‘sh bo‘lsa, standart logotip)" value={values.logoUrl ?? ""} onChange={(url) => setValues((current) => ({ ...current, logoUrl: url }))} aspect="aspect-square" />
+        <FileUpload kind="image" label="Sayt logotipi (böş bölsa, standart logotip)" value={values.logoUrl ?? ""} onChange={(url) => setValues((current) => ({ ...current, logoUrl: url }))} aspect="aspect-square" />
       )}
       {message && <p role="status" className="rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-700">{message}</p>}
       {loading ? (
@@ -231,7 +231,7 @@ function ContactCard() {
         ))
       )}
       <button type="submit" disabled={saving || loading} className="rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-        {saving ? "Saqlanmoqda…" : "Saqlash"}
+        {saving ? "Saqlanmoqda…" : "Saqlaş"}
       </button>
     </form>
   );
@@ -245,7 +245,7 @@ function GalleryCard() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    getGallery().then(setItems).catch(() => setError("Galereyani yuklab bo‘lmadi."));
+    getGallery().then(setItems).catch(() => setError("Galereyani yuklab bölmadi."));
   }, []);
   useEffect(() => load(), [load]);
 
@@ -260,42 +260,42 @@ function GalleryCard() {
       setCaption("");
       load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Qo‘shib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Qöşib bölmadi.");
     } finally {
       setBusy(false);
     }
   }
 
   async function remove(item: GalleryItem) {
-    if (!window.confirm("Rasm galereyadan o‘chirilsinmi?")) return;
+    if (!window.confirm("Rasm galereyadan öçirilsinmi?")) return;
     try {
       await deleteGalleryItem(item.id);
       load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Öçirib bölmadi.");
     }
   }
 
   return (
     <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
-      <h3 className="text-sm font-bold uppercase tracking-wide text-gray-500">Galereya (saytda “Galereya” bo‘limi)</h3>
+      <h3 className="text-sm font-bold uppercase tracking-wide text-gray-500">Galereya (saytda “Galereya” bölimi)</h3>
       <ErrorNote message={error} />
       <form onSubmit={add} className="mt-4 flex flex-wrap items-end gap-4">
         <FileUpload kind="image" label="Yangi rasm" value={photo} onChange={setPhoto} aspect="aspect-[4/3]" />
         <label className="block text-sm font-semibold text-gray-700">Izoh (ixtiyoriy)
           <input maxLength={160} value={caption} onChange={(e) => setCaption(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
-        <button type="submit" disabled={!photo || busy} className="rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">Galereyaga qo‘shish</button>
+        <button type="submit" disabled={!photo || busy} className="rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">Galereyaga qöşiş</button>
       </form>
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {items.map((item) => (
           <figure key={item.id} className="relative overflow-hidden rounded-xl border border-gray-200">
             <img src={assetUrl(item.imageUrl)} alt={item.caption} loading="lazy" className="aspect-[4/3] w-full object-cover" />
             {item.caption && <figcaption className="px-3 py-2 text-xs text-gray-600">{item.caption}</figcaption>}
-            <button type="button" onClick={() => void remove(item)} aria-label="Rasmni o‘chirish" className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow hover:bg-white"><Trash2 size={14} /></button>
+            <button type="button" onClick={() => void remove(item)} aria-label="Rasmni öçiriş" className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow hover:bg-white"><Trash2 size={14} /></button>
           </figure>
         ))}
-        {items.length === 0 && <p className="col-span-full text-sm text-gray-500">Hozircha rasm yo‘q.</p>}
+        {items.length === 0 && <p className="col-span-full text-sm text-gray-500">Hozirça rasm yöq.</p>}
       </div>
     </section>
   );

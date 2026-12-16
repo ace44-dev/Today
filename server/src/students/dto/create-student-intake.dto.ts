@@ -27,9 +27,9 @@ const VALID_GRADES = [
   'Talaba',
 ];
 const KHOREZM_DISTRICTS = [
-  'Urganch shahri', 'Xiva shahri', 'Bog‘ot tumani', 'Gurlan tumani',
-  'Qo‘shko‘pir tumani', 'Urganch tumani', 'Xazorasp tumani',
-  'Tuproqqal’a tumani', 'Xonqa tumani', 'Xiva tumani', 'Shovot tumani',
+  'Urganç şahri', 'Xiva şahri', 'Boğot tumani', 'Gurlan tumani',
+  'Qöşköpir tumani', 'Urganç tumani', 'Xazorasp tumani',
+  'Tuproqqal’a tumani', 'Xonqa tumani', 'Xiva tumani', 'Şovot tumani',
   'Yangiariq tumani', 'Yangibozor tumani',
 ];
 const PHONE = /^\+998 \d{2} \d{3} \d{2} \d{2}$/;

@@ -19,7 +19,7 @@ describe('buildTeacherNotice', () => {
         { subject: 'Fizika', score: 10, total: 30, reached_level: 1, completed_at: '' },
       ],
     });
-    expect(notice.title).toBe('Guruhingizga yangi o‘quvchi: Ali Valiyev');
+    expect(notice.title).toBe('Guruhingizga yangi öquvçi: Ali Valiyev');
     expect(notice.body).toContain('Guruh: Mat-2 (Matematika, 2-daraja)');
     expect(notice.body).toContain('Matematika: 22/30 (73%), 2-darajagacha yetdi.');
     expect(notice.body).toContain('1-daraja 10/10, 2-daraja 7/10, 3-daraja 5/10');
@@ -30,8 +30,8 @@ describe('buildTeacherNotice', () => {
   });
 
   it('handles missing results and old tests without analysis', () => {
-    expect(buildTeacherNotice({ ...base, results: [] }).body).toContain('Test natijasi yo‘q.');
+    expect(buildTeacherNotice({ ...base, results: [] }).body).toContain('Test natijasi yöq.');
     const old = buildTeacherNotice({ ...base, results: [{ subject: 'Matematika', score: 3, total: 30, reached_level: 1, completed_at: '' }] });
-    expect(old.body).toContain('Mavzu bo‘yicha tafsilot yo‘q');
+    expect(old.body).toContain('Mavzu böyiça tafsilot yöq');
   });
 });

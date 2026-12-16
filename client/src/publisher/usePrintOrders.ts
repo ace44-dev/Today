@@ -30,7 +30,7 @@ export function usePrintOrders() {
 			setOrders(await adminApi<PrintOrderRow[]>('/bookflow/print-orders'))
 			setError('')
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : 'Buyurtmalarni yuklab bo‘lmadi.')
+			setError(cause instanceof Error ? cause.message : 'Buyurtmalarni yuklab bölmadi.')
 		} finally {
 			setLoaded(true)
 		}

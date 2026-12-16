@@ -6,7 +6,7 @@ import { PublisherDataProvider, usePublisherData } from '../PublisherDataContext
 import '../publisher.css'
 
 const NAV_ITEMS = [
-	{ label: 'Umumiy ko‘rinish', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
+	{ label: 'Umumiy köriniş', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
 	{ label: 'Buyurtmalar', to: '/print-orders', icon: PackageOpen, end: false, section: 'ASOSIY', tone: '#c79bff' },
 	{ label: 'Kitoblar', to: '/books', icon: BookOpen, end: false, section: 'KATALOG VA PUL', tone: '#4fd1a1' },
 	{ label: 'Hisob-kitob', to: '/accounts', icon: ReceiptText, end: false, section: 'KATALOG VA PUL', tone: '#ff8fa3' },
@@ -26,13 +26,13 @@ function PublisherFrame({ preview }: { preview: boolean }) {
 		items={NAV_ITEMS.map(item => ({ ...item, to: route(item.to), badge: 0 }))}
 		topLabel="Today Press"
 		role="Nashriyot xodimi"
-		userSub="Nashriyot xodimi"
+		userSub="Naşriyot xodimi"
 		tasksHref={route('/tasks')}
-		titleSuffix="Today Nashriyot"
-		fallbackUser="Nashriyot operatori"
+		titleSuffix="Today Naşriyot"
+		fallbackUser="Naşriyot operatori"
 		banner={error && <div className="pp-alert" role="alert">
 			<p><strong>Xatolik</strong> · {error}</p>
-			<button type="button" className="bf-btn is-ghost is-quiet" onClick={() => void reload()}>Qayta urinish</button>
+			<button type="button" className="bf-btn is-ghost is-quiet" onClick={() => void reload()}>Qayta uriniş</button>
 		</div>}
 	>
 		{loading ? <div className="bf-empty">Ma’lumotlar yuklanmoqda…</div> : <Outlet context={{ today: new Date() }} />}

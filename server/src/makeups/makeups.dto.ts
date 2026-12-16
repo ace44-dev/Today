@@ -6,11 +6,11 @@ export const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export class AssignMakeupDto {
   @Type(() => Number) @IsInt() @Min(1) supportTeacherId: number;
-  @IsOptional() @Matches(DATE, { message: 'Sana YYYY-MM-DD ko‘rinishida bo‘lsin.' }) scheduledDate?: string;
+  @IsOptional() @Matches(DATE, { message: 'Sana YYYY-MM-DD körinişida bölsin.' }) scheduledDate?: string;
 }
 
 export class TakeMakeupDto {
-  @IsOptional() @Matches(DATE, { message: 'Sana YYYY-MM-DD ko‘rinishida bo‘lsin.' }) scheduledDate?: string;
+  @IsOptional() @Matches(DATE, { message: 'Sana YYYY-MM-DD körinişida bölsin.' }) scheduledDate?: string;
 }
 
 export class CompleteMakeupDto {
@@ -20,5 +20,5 @@ export class CompleteMakeupDto {
 
 export class UpdateMakeupSettingsDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) teacherRate: number;
-  @Matches(DATE, { message: 'Sana YYYY-MM-DD ko‘rinishida bo‘lsin.' }) makeupFrom: string;
+  @Matches(DATE, { message: 'Sana YYYY-MM-DD körinişida bölsin.' }) makeupFrom: string;
 }

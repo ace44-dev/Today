@@ -45,11 +45,11 @@ export class CoursePlansService {
 
   private async assertRead(subject: string, actor: Actor) {
     if (actor.role === 'superadmin' || actor.role === 'manager' || actor.role === 'author') return;
-    if (!(await this.teacherSubjects(actor.sub)).includes(subject)) throw new ForbiddenException('Bu fan sizning guruhlaringizga tegishli emas.');
+    if (!(await this.teacherSubjects(actor.sub)).includes(subject)) throw new ForbiddenException('Bu fan sizning guruhlaringizga tegişli emas.');
   }
 
   private async assertEdit(subject: string, actor: Actor) {
-    if (actor.role === 'manager') throw new ForbiddenException('Menejer kurs rejasini faqat ko‘ra oladi.');
+    if (actor.role === 'manager') throw new ForbiddenException('Menejer kurs rejasini faqat köra oladi.');
     await this.assertRead(subject, actor);
   }
 
@@ -106,13 +106,13 @@ export class CoursePlansService {
     const name = (file.originalname || 'reja').slice(0, 200);
     const isPdf = file.buffer.subarray(0, 5).toString('latin1') === '%PDF-';
     const isXlsx = file.buffer.subarray(0, 2).toString('latin1') === 'PK';
-    if (!isPdf && !isXlsx) throw new BadRequestException('Faqat Excel (.xlsx) yoki PDF fayl yuklash mumkin.');
+    if (!isPdf && !isXlsx) throw new BadRequestException('Faqat Excel (.xlsx) yoki PDF fayl yuklaş mumkin.');
     let units: UnitInput[];
     try {
       units = isPdf ? await this.unitsFromPdf(file.buffer) : await this.unitsFromXlsx(file.buffer);
     } catch (cause) {
       if (cause instanceof HttpException) throw cause;
-      throw new BadRequestException(cause instanceof Error ? cause.message : 'Faylni o‘qib bo‘lmadi.');
+      throw new BadRequestException(cause instanceof Error ? cause.message : 'Faylni öqib bölmadi.');
     }
     await this.replaceUnits(subject, units, actor.sub, name, 'draft');
     return this.get(subject, actor);
@@ -125,7 +125,7 @@ export class CoursePlansService {
     try {
       units = normalizeUnits(raw);
     } catch (cause) {
-      throw new BadRequestException(cause instanceof Error ? cause.message : 'Mavzular noto‘g‘ri.');
+      throw new BadRequestException(cause instanceof Error ? cause.message : 'Mavzular notöğri.');
     }
     await this.replaceUnits(subject, units, actor.sub, null, null);
     return this.get(subject, actor);
@@ -140,13 +140,13 @@ export class CoursePlansService {
       [subject],
     );
     const updated = Array.isArray(rows[0]) ? rows[0] : rows;
-    if (!updated[0]) throw new NotFoundException('Tasdiqlash uchun mavzular yo‘q. Avval reja yuklang.');
+    if (!updated[0]) throw new NotFoundException('Tasdiqlaş uçun mavzular yöq. Avval reja yuklang.');
     return this.get(subject, actor);
   }
 
   async remove(subjectRaw: string, actor: Actor) {
     const subject = this.cleanSubject(subjectRaw);
-    if (actor.role !== 'superadmin') throw new ForbiddenException('Rejani faqat superadmin o‘chiradi.');
+    if (actor.role !== 'superadmin') throw new ForbiddenException('Rejani faqat superadmin öçiradi.');
     await this.dataSource.query(`DELETE FROM course_plans WHERE subject = $1`, [subject]);
     return { subject, status: 'none' as const };
   }
@@ -185,7 +185,7 @@ export class CoursePlansService {
       return { lessonId, unitId: null, topic: lesson.topic };
     }
     const unit = plan.units.find((item: { id: number }) => item.id === unitId);
-    if (!unit) throw new BadRequestException('Bu mavzu guruh fanining tasdiqlangan rejasida yo‘q.');
+    if (!unit) throw new BadRequestException('Bu mavzu guruh fanining tasdiqlangan rejasida yöq.');
     await this.dataSource.query(`UPDATE lesson_plans SET unit_id = $2, topic = $3, updated_at = now() WHERE id = $1`, [lessonId, unitId, unit.title]);
     return { lessonId, unitId, topic: unit.title };
   }
@@ -223,10 +223,10 @@ export class CoursePlansService {
     try {
       await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
     } catch {
-      throw new BadRequestException('Excel faylni o‘qib bo‘lmadi (buzilgan yoki parol bilan himoyalangan).');
+      throw new BadRequestException('Excel faylni öqib bölmadi (buzilgan yoki parol bilan himoyalangan).');
     }
     const sheet = workbook.worksheets[0];
-    if (!sheet) throw new BadRequestException('Excel faylda varaq yo‘q.');
+    if (!sheet) throw new BadRequestException('Excel faylda varaq yöq.');
     const rows: string[][] = [];
     sheet.eachRow({ includeEmpty: false }, (row) => {
       const cells: string[] = [];
@@ -240,12 +240,12 @@ export class CoursePlansService {
 
   private async unitsFromPdf(buffer: Buffer): Promise<UnitInput[]> {
     if (!this.config.get<string>('DEEPSEEK_API_KEY')) {
-      throw new ServiceUnavailableException('PDF uchun AI yordamchi sozlanmagan. Rejani Excel (.xlsx) shaklida yuklang.');
+      throw new ServiceUnavailableException('PDF uçun AI yordamçi sozlanmagan. Rejani Excel (.xlsx) şaklida yuklang.');
     }
-    const pages = await readPdfPages(buffer, { maxPages: PDF_MAX_PAGES, noTextMessage: 'PDF da matn topilmadi (skaner qilingan bo‘lishi mumkin). Excel yuklang.' });
+    const pages = await readPdfPages(buffer, { maxPages: PDF_MAX_PAGES, noTextMessage: 'PDF da matn topilmadi (skaner qilingan bölişi mumkin). Excel yuklang.' });
     const text = pages.join('\n').slice(0, PDF_MAX_CHARS);
     const raw = await this.askAi(text);
-    if (!raw) throw new HttpException('AI mavzularni ajrata olmadi. Qayta urinib ko‘ring yoki Excel yuklang.', HttpStatus.BAD_GATEWAY);
+    if (!raw) throw new HttpException('AI mavzularni ajrata olmadi. Qayta urinib köring yoki Excel yuklang.', HttpStatus.BAD_GATEWAY);
     return normalizeUnits(raw);
   }
 
@@ -270,7 +270,7 @@ export class CoursePlansService {
         const parsed = JSON.parse(payload.choices?.[0]?.message?.content ?? '') as { units?: unknown };
         if (Array.isArray(parsed.units)) return parsed.units;
       } catch {
-        this.logger.warn('DeepSeek so‘rovi yoki javobi yaroqsiz, qayta urinilmoqda.');
+        this.logger.warn('DeepSeek sörovi yoki javobi yaroqsiz, qayta urinilmoqda.');
       }
     }
     return null;

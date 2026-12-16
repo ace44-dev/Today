@@ -79,30 +79,30 @@ const c = (title: string, subtitle: string, category: string, duration: string):
 });
 
 const subjectCourse = (title: string) =>
-  c(title, `${title} fanidan bilimlarni mustahkamlash va imtihonlarga tayyorlanish.`, "Fanlar", "Guruhga qarab");
+  c(title, `${title} fanidan bilimlarni mustahkamlaş va imtihonlarga tayyorlaniş.`, "Fanlar", "Guruhga qarab");
 
 const FALLBACK_COURSES: CourseCard[] = [
-  c("Grammar (foundation)", "Ingliz tili grammatikasini mustahkam asoslardan o‘rganish.", "Ingliz tili", "2 oy"),
-  c("Beginner", "Ingliz tiliga ilk qadam: kundalik so‘zlar va sodda gaplar.", "Ingliz tili", "1 oy"),
-  c("Elementary", "Asosiy grammatika, lug‘at va kundalik muloqot.", "Ingliz tili", "2 oy"),
-  c("Pre-intermediate", "Muloqot va grammatikani keyingi bosqichga olib chiqish.", "Ingliz tili", "2 oy"),
-  c("Grammar Lab (B1)", "B1 darajasi uchun chuqurlashtirilgan grammatika mashg‘ulotlari.", "Ingliz tili", "2,5 oy"),
-  c("Speaking (for businessmen)", "Ishbilarmonlar uchun ingliz tilida samarali muloqot.", "Ingliz tili", "3 oy"),
-  c("Pre CEFR / IELTS", "CEFR va IELTS imtihonlariga tayyorlov bosqichi.", "Imtihonlar", "2 oy"),
-  c("IELTS", "Xalqaro IELTS imtihoni uchun kompleks tayyorgarlik.", "Imtihonlar", "5 oy"),
-  c("CEFR", "CEFR darajalarini egallash va imtihonga tayyorlanish.", "Imtihonlar", "3 oy"),
+  c("Grammar (foundation)", "Ingliz tili grammatikasini mustahkam asoslardan örganiş.", "Ingliz tili", "2 oy"),
+  c("Beginner", "Ingliz tiliga ilk qadam: kundalik sözlar va sodda gaplar.", "Ingliz tili", "1 oy"),
+  c("Elementary", "Asosiy grammatika, luğat va kundalik muloqot.", "Ingliz tili", "2 oy"),
+  c("Pre-intermediate", "Muloqot va grammatikani keyingi bosqiçga olib çiqiş.", "Ingliz tili", "2 oy"),
+  c("Grammar Lab (B1)", "B1 darajasi uçun çuqurlaştirilgan grammatika maşğulotlari.", "Ingliz tili", "2,5 oy"),
+  c("Speaking (for businessmen)", "Işbilarmonlar uçun ingliz tilida samarali muloqot.", "Ingliz tili", "3 oy"),
+  c("Pre CEFR / IELTS", "CEFR va IELTS imtihonlariga tayyorlov bosqiçi.", "Imtihonlar", "2 oy"),
+  c("IELTS", "Xalqaro IELTS imtihoni uçun kompleks tayyorgarlik.", "Imtihonlar", "5 oy"),
+  c("CEFR", "CEFR darajalarini egallaş va imtihonga tayyorlaniş.", "Imtihonlar", "3 oy"),
   c("Milliy sertifikat", "Milliy sertifikat imtihoniga tayyorlov kursi.", "Imtihonlar", "3–5 oy"),
   c("Turk tili", "Turk tilida kundalik muloqot va til asoslari.", "Tillar", "3 oy"),
-  c("Koreys tili", "Koreys tili va muloqot ko‘nikmalari.", "Tillar", "3–6 oy"),
-  c("Nemis tili", "Nemis tilini bosqichma-bosqich o‘rganish.", "Tillar", "3–6 oy"),
-  c("Rus tili (razgovor)", "Rus tilida kundalik suhbat va ravon gapirish amaliyoti.", "Tillar", "3 oy"),
+  c("Koreys tili", "Koreys tili va muloqot könikmalari.", "Tillar", "3–6 oy"),
+  c("Nemis tili", "Nemis tilini bosqiçma-bosqiç örganiş.", "Tillar", "3–6 oy"),
+  c("Rus tili (razgovor)", "Rus tilida kundalik suhbat va ravon gapiriş amaliyoti.", "Tillar", "3 oy"),
   ...["Ona tili va adabiyot", "Matematika", "Biologiya", "Kimyo", "Tarix", "Huquq", "Rus tili"].map(subjectCourse),
-  c("Oddiy kurs", "Umumiy o‘quv dasturi bo‘yicha ta’lim.", "Fanlar", "6 oy"),
-  c("Ingliz tili · Kids", "2–4-sinf o‘quvchilari uchun ingliz tili.", "Kids", "9 oy"),
-  c("Matematika · Kids", "2–4-sinf o‘quvchilari uchun matematika.", "Kids", "6 oy"),
-  c("Rus tili · Kids", "2–4-sinf o‘quvchilari uchun rus tili.", "Kids", "6 oy"),
-  c("Koreys tili · Kids", "2–4-sinf o‘quvchilari uchun koreys tili.", "Kids", "9 oy"),
-  c("Matematika (PM)", "Prezident maktabiga kirish imtihoniga tayyorlov.", "Prezident maktabi", "5 oy"),
+  c("Oddiy kurs", "Umumiy öquv dasturi böyiça ta’lim.", "Fanlar", "6 oy"),
+  c("Ingliz tili · Kids", "2–4-sinf öquvçilari uçun ingliz tili.", "Kids", "9 oy"),
+  c("Matematika · Kids", "2–4-sinf öquvçilari uçun matematika.", "Kids", "6 oy"),
+  c("Rus tili · Kids", "2–4-sinf öquvçilari uçun rus tili.", "Kids", "6 oy"),
+  c("Koreys tili · Kids", "2–4-sinf öquvçilari uçun koreys tili.", "Kids", "9 oy"),
+  c("Matematika (PM)", "Prezident maktabiga kiriş imtihoniga tayyorlov.", "Prezident maktabi", "5 oy"),
 ];
 
 function formatDuration(weeks: number) {
@@ -112,27 +112,27 @@ function formatDuration(weeks: number) {
 }
 
 const INITIAL_VISIBLE = 9;
-const DAY_NAMES = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"];
+const DAY_NAMES = ["Duşanba", "Seşanba", "Çorşanba", "Payşanba", "Juma", "Şanba", "Yakşanba"];
 const todayIndex = () => (new Date().getDay() + 6) % 7; // 0 = dushanba
 
 /* ---------- Boshqa ma'lumotlar ---------- */
 const stats = [
   { value: 7, decimals: 0, suffix: " yil", label: "ta’lim sohasida tajriba" },
-  { value: 9000, decimals: 0, suffix: "+", label: "o‘quvchi" },
+  { value: 9000, decimals: 0, suffix: "+", label: "öquvçi" },
   { value: 89.6, decimals: 1, suffix: "%", label: "test va sertifikat natijasi" },
   { value: 60, decimals: 0, suffix: " ga yaqin", label: "ustoz va xodimlar" },
 ];
 
 const advantages = [
-  { icon: GraduationCap, title: "Tajribali ustozlar", description: "Bilim va tajribaga asoslangan tushunarli darslar." },
-  { icon: Users, title: "Qulay guruhlar", description: "O‘quvchilar bilan individual ishlashga e’tibor." },
-  { icon: CheckCircle2, title: "Natijaga yo‘naltirilgan", description: "Bilimlarni muntazam tekshirish va rivojlanishni kuzatish." },
+  { icon: GraduationCap, title: "Tajribali ustozlar", description: "Bilim va tajribaga asoslangan tuşunarli darslar." },
+  { icon: Users, title: "Qulay guruhlar", description: "Öquvçilar bilan individual işlaşga e’tibor." },
+  { icon: CheckCircle2, title: "Natijaga yönaltirilgan", description: "Bilimlarni muntazam tekşiriş va rivojlanişni kuzatiş." },
 ];
 
 const steps = [
-  ["Ariza qoldiring", "Formani to‘ldiring yoki bizga qo‘ng‘iroq qiling."],
-  ["Bepul maslahat oling", "Menejer sizga mos kurs va darajani tanlashga yordam beradi."],
-  ["Darsni boshlang", "Guruhga qo‘shiling va o‘rganishni bugunoq boshlang."],
+  ["Ariza qoldiring", "Formani töldiring yoki bizga qönğiroq qiling."],
+  ["Bepul maslahat oling", "Menejer sizga mos kurs va darajani tanlaşga yordam beradi."],
+  ["Darsni boşlang", "Guruhga qöşiling va örganişni bugunoq boşlang."],
 ];
 
 const baseLinks: [string, string][] = [
@@ -215,9 +215,9 @@ function HomePage() {
           return {
             title: item.title,
             subtitle: item.description,
-            category: item.category || "Boshqa",
+            category: item.category || "Boşqa",
             duration: formatDuration(item.durationWeeks),
-            price: price > 0 ? `${price.toLocaleString("uz-UZ")} so‘m` : undefined,
+            price: price > 0 ? `${price.toLocaleString("uz-UZ")} söm` : undefined,
             image: item.imageUrl ? assetUrl(item.imageUrl) : undefined,
           };
         });
@@ -342,7 +342,7 @@ function HomePage() {
     event.preventDefault();
     const normalized = normalizePhone(phone);
     if (!normalized) {
-      setSubmitError("Telefon raqamini to‘g‘ri kiriting, masalan: +998 90 123 45 67");
+      setSubmitError("Telefon raqamini töğri kiriting, masalan: +998 90 123 45 67");
       return;
     }
     setSubmitting(true);
@@ -353,7 +353,7 @@ function HomePage() {
       setFullName("");
       setPhone("");
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Ariza yuborilmadi. Qayta urinib ko‘ring.");
+      setSubmitError(error instanceof Error ? error.message : "Ariza yuborilmadi. Qayta urinib köring.");
     } finally {
       setSubmitting(false);
     }
@@ -403,8 +403,8 @@ function HomePage() {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              aria-label="Kurslarni qidirish"
-              title="Kurs qidirish"
+              aria-label="Kurslarni qidiriş"
+              title="Kurs qidiriş"
               onClick={() => {
                 document.getElementById("courses")?.scrollIntoView({ behavior: "smooth" });
                 window.setTimeout(
@@ -426,7 +426,7 @@ function HomePage() {
             </a>
             <a
               href={CONTACT.phoneHref}
-              aria-label={`Qo‘ng‘iroq qilish: ${CONTACT.phoneLabel}`}
+              aria-label={`Qönğiroq qiliş: ${CONTACT.phoneLabel}`}
               title={CONTACT.phoneLabel}
               className="grid h-10 w-10 place-items-center rounded-xl bg-moss text-cream transition-colors hover:bg-lime hover:text-forest"
             >
@@ -436,7 +436,7 @@ function HomePage() {
               href="#application"
               className="group hidden items-center gap-2 rounded-full bg-gradient-to-r from-lime via-[#d4f68b] to-[#a6e94f] px-5 py-3 text-[10px] font-extrabold uppercase tracking-[0.13em] text-forest shadow-[0_12px_26px_-16px_rgba(201,242,110,0.9)] transition-transform hover:-translate-y-0.5 sm:inline-flex"
             >
-              Kursga yozilish
+              Kursga yoziliş
               <ArrowUpRight
                 size={14}
                 className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
@@ -444,7 +444,7 @@ function HomePage() {
             </a>
             <button
               type="button"
-              aria-label={menuOpen ? "Menyuni yopish" : "Menyuni ochish"}
+              aria-label={menuOpen ? "Menyuni yopiş" : "Menyuni oçiş"}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen(!menuOpen)}
               className="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-cream transition-colors hover:bg-white/15 lg:hidden"
@@ -486,7 +486,7 @@ function HomePage() {
               onClick={closeMenu}
               className="flex items-center justify-center gap-2 rounded-full bg-lime py-4 text-[11px] font-bold uppercase tracking-[0.16em] text-forest"
             >
-              Kursga yozilish <ArrowRight size={15} />
+              Kursga yoziliş <ArrowRight size={15} />
             </a>
           </div>
         </div>
@@ -515,7 +515,7 @@ function HomePage() {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-moss opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-moss" />
                   </span>
-                  Yangi guruhlarga qabul ochiq
+                  Yangi guruhlarga qabul oçiq
                 </p>
 
                 <h1
@@ -526,15 +526,15 @@ function HomePage() {
                   <br />
                   qadamni <span className="font-serif font-normal italic text-moss">bugun</span>
                   <br />
-                  boshlang<span className="text-moss">.</span>
+                  boşlang<span className="text-moss">.</span>
                 </h1>
 
                 <p
                   className="rise mt-7 max-w-md text-[15px] leading-8 text-ink/60"
                   style={{ animationDelay: "220ms" }}
                 >
-                  Today Ta’lim Markazi bilan xorijiy tillar va fanlarni o‘rganing, imtihonlarga tayyorlaning va
-                  maqsadlaringiz sari ishonch bilan yuring.
+                  Today Ta’lim Markazi bilan xorijiy tillar va fanlarni örganing, imtihonlarga tayyorlaning va
+                  maqsadlaringiz sari işonç bilan yuring.
                 </p>
 
                 <div className="rise mt-9 flex flex-wrap items-center gap-3" style={{ animationDelay: "300ms" }}>
@@ -542,7 +542,7 @@ function HomePage() {
                     href="#courses"
                     className="group inline-flex items-center gap-3 rounded-full bg-moss px-7 py-4 text-[12px] font-bold uppercase tracking-[0.14em] text-cream shadow-[0_20px_40px_-24px_rgba(22,163,74,0.9)] transition-colors hover:bg-forest"
                   >
-                    Kurslarni ko‘rish
+                    Kurslarni köriş
                     <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                   </a>
                   <a
@@ -555,7 +555,7 @@ function HomePage() {
 
                 <div className="rise mt-7 flex items-center gap-2 text-xs text-ink/50" style={{ animationDelay: "360ms" }}>
                   <CheckCircle2 size={15} className="text-moss" />
-                  Mos kurs va darajani tanlashda yordam beramiz
+                  Mos kurs va darajani tanlaşda yordam beramiz
                 </div>
               </div>
 
@@ -578,14 +578,14 @@ function HomePage() {
                       playsInline
                       preload="metadata"
                     >
-                      Brauzeringiz videoni qo‘llab-quvvatlamaydi.
+                      Brauzeringiz videoni qöllab-quvvatlamaydi.
                     </video>
                     <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-5 text-[9px] font-bold uppercase tracking-[0.22em] text-paper/80">
                       <span>Reel — 01</span>
                       <span>Today</span>
                     </div>
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/30 to-transparent p-5 pt-20 text-paper">
-                      <p className="font-display text-lg font-semibold leading-tight">Yurakdan o‘qitamiz</p>
+                      <p className="font-display text-lg font-semibold leading-tight">Yurakdan öqitamiz</p>
                       <p className="mt-1 text-[11px] text-paper/70">Fanlar va xorijiy tillar</p>
                     </div>
                   </div>
@@ -595,7 +595,7 @@ function HomePage() {
                   <p className="font-display text-2xl font-bold leading-none text-forest">
                     <CountUp value={9000} suffix="+" />
                   </p>
-                  <p className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-ink/45">O‘quvchi</p>
+                  <p className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-ink/45">Öquvçi</p>
                 </div>
               </div>
             </div>
@@ -642,17 +642,17 @@ function HomePage() {
                 <p className={label}>Kurslar</p>
                 <h2 className="mt-4 font-display break-words text-[clamp(1.75rem,4.4vw,3.5rem)] font-bold leading-[1.08] tracking-tight">
                   Maqsadingizga mos{" "}
-                  <span className="font-serif font-normal italic text-moss">yo‘nalish</span>
+                  <span className="font-serif font-normal italic text-moss">yönaliş</span>
                 </h2>
               </div>
               <p className="max-w-md text-sm leading-7 text-ink/55 lg:justify-self-end">
-                Yo‘nalishni tanlang yoki kurs nomini qidiring — o‘rganishni bugunoq boshlang. Har bir kurs amaliy
-                natijaga yo‘naltirilgan.
+                Yönalişni tanlang yoki kurs nomini qidiring — örganişni bugunoq boşlang. Har bir kurs amaliy
+                natijaga yönaltirilgan.
               </p>
             </Reveal>
 
             <div className="mt-10 flex flex-col gap-5 border-b border-line pb-5 md:flex-row md:items-center md:justify-between">
-              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Kurs yo‘nalishlari">
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Kurs yönalişlari">
                 {tabs.map((tab) => (
                   <button
                     key={tab}
@@ -672,14 +672,14 @@ function HomePage() {
               </div>
 
               <label className="flex items-center gap-2 rounded-full border border-line bg-paper px-4 py-2.5 transition focus-within:border-moss focus-within:ring-4 focus-within:ring-moss/10 md:w-72">
-                <span className="sr-only">Kurs qidirish</span>
+                <span className="sr-only">Kurs qidiriş</span>
                 <Search size={16} className="shrink-0 text-moss" />
                 <input
                   id="course-search"
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Kurs qidirish"
+                  placeholder="Kurs qidiriş"
                   className="w-full bg-transparent text-sm outline-none placeholder:text-ink/35"
                 />
               </label>
@@ -696,16 +696,16 @@ function HomePage() {
                   }}
                   className="inline-flex items-center gap-1.5 text-moss hover:text-forest"
                 >
-                  Filtrni tozalash <X size={13} />
+                  Filtrni tozalaş <X size={13} />
                 </button>
               )}
             </div>
 
             {visible.length === 0 ? (
               <div className="mt-8 rounded-[1.5rem] border border-dashed border-line bg-paper px-6 py-16 text-center">
-                <p className="font-display text-xl font-semibold">“{query}” bo‘yicha kurs topilmadi</p>
+                <p className="font-display text-xl font-semibold">“{query}” böyiça kurs topilmadi</p>
                 <p className="mt-3 text-sm text-ink/55">
-                  Boshqa nom bilan qidiring yoki{" "}
+                  Boşqa nom bilan qidiring yoki{" "}
                   <a href="#application" className="font-semibold text-moss underline underline-offset-4">
                     ariza qoldiring
                   </a>{" "}
@@ -742,12 +742,12 @@ function HomePage() {
                           <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-ink/40 transition-colors group-hover:text-cream/50">
                             Narx
                           </p>
-                          <p className="mt-1 text-sm font-bold">{item.price ?? "So‘rov bo‘yicha"}</p>
+                          <p className="mt-1 text-sm font-bold">{item.price ?? "Sörov böyiça"}</p>
                         </div>
                         <a
                           href="#application"
                           onClick={() => setCourse(item.title)}
-                          aria-label={`${item.title} kursiga yozilish`}
+                          aria-label={`${item.title} kursiga yoziliş`}
                           className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-cream text-forest transition-colors group-hover:border-transparent group-hover:bg-lime"
                         >
                           <ArrowUpRight size={17} />
@@ -766,7 +766,7 @@ function HomePage() {
                   onClick={() => setShowAll(!showAll)}
                   className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] transition hover:border-moss hover:bg-moss hover:text-cream"
                 >
-                  {showAll ? "Kamroq ko‘rsatish" : `Barcha kurslar (${filtered.length})`}
+                  {showAll ? "Kamroq körsatiş" : `Barça kurslar (${filtered.length})`}
                   <ArrowRight size={14} className={showAll ? "-rotate-90" : "rotate-90"} />
                 </button>
               </div>
@@ -783,15 +783,15 @@ function HomePage() {
           <div className="relative mx-auto max-w-[1400px]">
             <Reveal className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
               <div>
-                <p className={labelOnDark}>Nima uchun biz</p>
+                <p className={labelOnDark}>Nima uçun biz</p>
                 <h2 className="mt-4 font-display break-words text-[clamp(1.75rem,4.4vw,3.5rem)] font-bold leading-[1.08] tracking-tight">
                   Ta’lim — kelajakka{" "}
                   <span className="font-serif font-normal italic text-lime">kiritilgan</span> sarmoya.
                 </h2>
               </div>
               <p className="max-w-sm text-sm leading-7 text-cream/60 lg:justify-self-end">
-                Biz bilim olish jarayonini tushunarli, maqsadli va qulay qilishga intilamiz — har bir o‘quvchi
-                uchun alohida e’tibor bilan.
+                Biz bilim oliş jarayonini tuşunarli, maqsadli va qulay qilişga intilamiz — har bir öquvçi
+                uçun alohida e’tibor bilan.
               </p>
             </Reveal>
 
@@ -834,13 +834,13 @@ function HomePage() {
                 <div>
                   <p className={label}>Dars jadvali</p>
                   <h2 className="mt-4 font-display break-words text-[clamp(1.75rem,4.4vw,3.5rem)] font-bold leading-[1.08] tracking-tight">
-                    Hafta bo‘ylab{" "}
+                    Hafta böylab{" "}
                     <span className="font-serif font-normal italic text-moss">qulay</span> jadval.
                   </h2>
                 </div>
                 <p className="max-w-md text-sm leading-7 text-ink/55 lg:justify-self-end">
-                  Sahifani scroll qiling — jadval keyingi kunga o‘tadi. Kerakli kunni ro‘yxatdan ham
-                  tanlashingiz mumkin.
+                  Sahifani scroll qiling — jadval keyingi kunga ötadi. Kerakli kunni röyxatdan ham
+                  tanlaşingiz mumkin.
                 </p>
               </Reveal>
 
@@ -885,7 +885,7 @@ function HomePage() {
 
                     <div className="mt-auto flex items-center gap-2.5 border-t border-line px-4 pb-3 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-ink/40">
                       <ArrowRight size={13} className="shrink-0 rotate-90 text-moss" />
-                      Sahifani scroll qiling — kun o‘zgaradi
+                      Sahifani scroll qiling — kun özgaradi
                     </div>
                   </div>
                 </Reveal>
@@ -919,7 +919,7 @@ function HomePage() {
                         </span>
                         <p className="mt-4 font-display text-lg font-semibold">Bu kunga darslar belgilanmagan</p>
                         <p className="mt-2 max-w-xs text-[13px] leading-6 text-ink/45">
-                          Boshqa kunni tanlang yoki mos vaqt uchun biz bilan bog‘laning.
+                          Boşqa kunni tanlang yoki mos vaqt uçun biz bilan boğlaning.
                         </p>
                       </div>
                     ) : (
@@ -954,7 +954,7 @@ function HomePage() {
             <Reveal>
               <p className={label}>Jarayon</p>
               <h2 className="mt-4 max-w-2xl font-display break-words text-[clamp(1.75rem,4.4vw,3.5rem)] font-bold leading-[1.08] tracking-tight">
-                Uch qadamda <span className="font-serif font-normal italic text-moss">boshlang</span>
+                Uç qadamda <span className="font-serif font-normal italic text-moss">boşlang</span>
               </h2>
             </Reveal>
 
@@ -987,17 +987,17 @@ function HomePage() {
             <Reveal>
               <p className={labelOnDark}>Ariza</p>
               <h2 className="mt-4 font-display break-words text-[clamp(1.75rem,4.6vw,3.7rem)] font-bold leading-[1.02] tracking-tight">
-                Kursga yozilish uchun{" "}
+                Kursga yoziliş uçun{" "}
                 <span className="pr-2.5 font-serif font-normal italic text-lime">ariza</span>
                 {" "}qoldiring.
               </h2>
               <p className="mt-6 max-w-md text-[15px] leading-8 text-cream/60">
-                Ism, telefon raqam va kursni tanlang — markaz xodimi tez orada siz bilan bog‘lanadi. Bu bepul
-                va bir daqiqadan ko‘p vaqt olmaydi.
+                Ism, telefon raqam va kursni tanlang — markaz xodimi tez orada siz bilan boğlanadi. Bu bepul
+                va bir daqiqadan köp vaqt olmaydi.
               </p>
 
               <ul className="mt-8 grid gap-3">
-                {["Bepul maslahat va daraja aniqlash", "Sizga mos guruh va vaqt tanlash", "Birinchi darsga taklif"].map(
+                {["Bepul maslahat va daraja aniqlaş", "Sizga mos guruh va vaqt tanlaş", "Birinçi darsga taklif"].map(
                   (item) => (
                     <li key={item} className="flex items-center gap-3 text-sm text-cream/75">
                       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lime/15 text-lime">
@@ -1019,7 +1019,7 @@ function HomePage() {
                     </div>
                     <h3 className="mt-6 font-display text-2xl font-bold">Arizangiz yuborildi!</h3>
                     <p className="mx-auto mt-3 max-w-xs text-sm leading-7 text-ink/55">
-                      Ma’lumotlaringiz qabul qilindi. Markaz xodimi siz bilan bog‘lanadi.
+                      Ma’lumotlaringiz qabul qilindi. Markaz xodimi siz bilan boğlanadi.
                     </p>
                     <button
                       type="button"
@@ -1033,8 +1033,8 @@ function HomePage() {
                   <>
                     <div className="flex items-center justify-between border-b border-line pb-5">
                       <div>
-                        <h3 className="font-display text-xl font-semibold">Ariza qoldirish</h3>
-                        <p className="mt-1 text-xs text-ink/45">Maydonlarni to‘ldiring — biz bog‘lanamiz.</p>
+                        <h3 className="font-display text-xl font-semibold">Ariza qoldiriş</h3>
+                        <p className="mt-1 text-xs text-ink/45">Maydonlarni töldiring — biz boğlanamiz.</p>
                       </div>
                       <span className="rounded-full bg-lime px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-forest">
                         Bepul
@@ -1113,12 +1113,12 @@ function HomePage() {
                         disabled={submitting}
                         className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-moss py-4 text-[11px] font-bold uppercase tracking-[0.16em] text-cream shadow-[0_20px_40px_-24px_rgba(22,163,74,0.9)] transition-colors hover:bg-forest disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {submitting ? "Yuborilmoqda…" : "Ariza yuborish"}
+                        {submitting ? "Yuborilmoqda…" : "Ariza yuboriş"}
                         <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
                       </button>
 
                       <p className="text-center text-[11px] leading-5 text-ink/40">
-                        Ma’lumotlaringiz faqat bog‘lanish uchun ishlatiladi.
+                        Ma’lumotlaringiz faqat boğlaniş uçun işlatiladi.
                       </p>
                     </form>
                   </>
@@ -1129,7 +1129,7 @@ function HomePage() {
 
           <Reveal className="relative mx-auto mt-16 max-w-[1400px] border-t border-cream/10 pt-8">
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <p className={labelOnDark}>Bog‘lanish</p>
+              <p className={labelOnDark}>Boğlaniş</p>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cream/35">
                 Telefon · Manzil · Ijtimoiy tarmoqlar
               </p>
@@ -1156,7 +1156,7 @@ function HomePage() {
                 href={CONTACT.mapLink}
                 target="_blank"
                 rel="noreferrer"
-                title="Xaritada ochish"
+                title="Xaritada oçiş"
                 className="group flex items-center justify-between gap-4 rounded-2xl border border-cream/10 bg-white/[0.06] p-4 transition-colors hover:border-lime/40 hover:bg-white/10"
               >
                 <span className="flex min-w-0 items-center gap-3.5">
@@ -1220,13 +1220,13 @@ function HomePage() {
                 TODAY<span className="text-lime">.</span>
               </p>
               <p className="mt-4 max-w-sm text-[15px] leading-7 text-cream/60">
-                Ta’lim markazi — yurakdan o‘qitamiz. Fanlar va xorijiy tillar bo‘yicha bilim sari birga.
+                Ta’lim markazi — yurakdan öqitamiz. Fanlar va xorijiy tillar böyiça bilim sari birga.
               </p>
               <a
                 href="#application"
                 className="mt-7 inline-flex items-center gap-2 rounded-full bg-lime px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] text-forest transition-colors hover:bg-cream"
               >
-                Kursga yozilish <ArrowUpRight size={15} />
+                Kursga yoziliş <ArrowUpRight size={15} />
               </a>
             </div>
 
@@ -1276,7 +1276,7 @@ function HomePage() {
           </div>
 
           <div className="mt-16 flex flex-col gap-4 border-t border-cream/15 pt-7 text-[12px] text-cream/50 sm:flex-row sm:items-center sm:justify-between sm:text-[13px]">
-            <p>© {new Date().getFullYear()} Today Ta’lim Markazi. Barcha huquqlar himoyalangan.</p>
+            <p>© {new Date().getFullYear()} Today Ta’lim Markazi. Barça huquqlar himoyalangan.</p>
             <a
               href="#home"
               className="inline-flex w-fit items-center gap-2 rounded-full border border-cream/20 px-4 py-2 font-semibold text-cream/70 transition-colors hover:border-lime hover:text-lime"
@@ -1297,13 +1297,13 @@ function HomePage() {
             href={CONTACT.phoneHref}
             className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-forest"
           >
-            <Phone size={14} /> Qo‘ng‘iroq
+            <Phone size={14} /> Qönğiroq
           </a>
           <a
             href="#application"
             className="flex flex-1 items-center justify-center gap-2 rounded-full bg-moss py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-cream"
           >
-            Yozilish <ArrowUpRight size={14} />
+            Yoziliş <ArrowUpRight size={14} />
           </a>
         </div>
       )}

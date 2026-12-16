@@ -34,7 +34,7 @@ export function useExamDesk() {
       setQueue(await getExamQueue());
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Navbatni yuklab bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Navbatni yuklab bölmadi.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -67,7 +67,7 @@ export function useExamDesk() {
     setNotice('');
     try {
       if (!tablets.some((tablet) => !tablet.assignment && tablet.online)) {
-        setError('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
+        setError('Böş planşet yöq. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.');
         return;
       }
       const chosen = examOptions[studentId] ?? DEFAULT_EXAM_OPTIONS;
@@ -77,15 +77,15 @@ export function useExamDesk() {
         assigned = await assignTablet({ studentId, subject, mode, cefr: mode === 'cefr' ? (student.claimedCefr as CefrLevel | null) : null });
       } catch (cause) {
         if (mode === 'placement') await cancelStudentTest(studentId);
-        setError(cause instanceof Error ? cause.message : 'Planshetni biriktirib bo‘lmadi.');
+        setError(cause instanceof Error ? cause.message : 'Planşetni biriktirib bölmadi.');
         return;
       } finally {
         await refreshTablets();
       }
-      setNotice(`${student.fullName} uchun test ${assigned.tabletId}-planshetda boshlandi.`);
+      setNotice(`${student.fullName} uçun test ${assigned.tabletId}-planshetda boshlandi.`);
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Testni boshlash imkoni bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Testni boşlaş imkoni bölmadi.');
       await refresh();
     } finally {
       setBusyId(null);
@@ -94,7 +94,7 @@ export function useExamDesk() {
 
   async function cancel(student: { id: string; fullName: string }) {
     const onTablet = tablets.find((tablet) => tablet.assignment?.studentId === student.id);
-    if (onTablet?.assignment?.phase !== 'done' && !window.confirm(`${student.fullName} uchun davom etayotgan testni bekor qilasizmi? Belgilangan javoblar saqlanmaydi.`)) return;
+    if (onTablet?.assignment?.phase !== 'done' && !window.confirm(`${student.fullName} uçun davom etayotgan testni bekor qilasizmi? Belgilangan javoblar saqlanmaydi.`)) return;
     setBusyId(student.id);
     setError('');
     try {
@@ -108,10 +108,10 @@ export function useExamDesk() {
       }
       await refreshTablets();
       try { window.localStorage.removeItem(`today_exam_session_v3_${student.id}`); } catch { /* e'tiborsiz */ }
-      setNotice('Test bekor qilindi, planshet bo‘shatildi, o‘quvchi navbatga qaytdi.');
+      setNotice('Test bekor qilindi, planşet böşatildi, öquvçi navbatga qaytdi.');
       await refresh(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Testni bekor qilib bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Testni bekor qilib bölmadi.');
     } finally {
       setBusyId(null);
     }

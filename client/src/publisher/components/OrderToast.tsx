@@ -4,7 +4,7 @@ import { Undo2, X } from 'lucide-react'
 export default function OrderToast({ message, onUndo, onDismiss }: { message: string; onUndo: () => void; onDismiss: () => void }) {
 	return <div className="bf-toast" role="status" aria-live="polite">
 		<span>{message}</span>
-		<button type="button" className="pp-undo" onClick={onUndo}><Undo2 size={13} /> Bekor qilish</button>
-		<button type="button" onClick={onDismiss} aria-label="Yopish"><X size={14} /></button>
+		<button type="button" className="pp-undo" onClick={onUndo}><Undo2 size={13} /> Bekor qiliş</button>
+		<button type="button" onClick={onDismiss} aria-label="Yopiş"><X size={14} /></button>
 	</div>
 }

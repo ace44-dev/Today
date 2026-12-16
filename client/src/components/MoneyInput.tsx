@@ -46,7 +46,7 @@ export default function MoneyInput({ value, onChange, min, max, decimals = false
     const hi = max === undefined ? null : Number(max);
     const nf = (n: number) => new Intl.NumberFormat('en-US').format(n);
     if (number !== null && lo !== null && number < lo) input.setCustomValidity(`Eng kami ${nf(lo)}`);
-    else if (number !== null && hi !== null && number > hi) input.setCustomValidity(`Eng ko‘pi ${nf(hi)}`);
+    else if (number !== null && hi !== null && number > hi) input.setCustomValidity(`Eng köpi ${nf(hi)}`);
     else input.setCustomValidity('');
   }, [raw, min, max]);
 

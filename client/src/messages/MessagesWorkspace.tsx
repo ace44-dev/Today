@@ -66,19 +66,19 @@ export default function MessagesWorkspace({ side, visibleKinds, creatableKinds =
   }
 
   const kindTabs = THREAD_KINDS.filter((kind) => visibleKinds.includes(kind.id));
-  const peerName = (thread: Thread) => side === 'staff' ? thread.teacherName : thread.kind === 'legal' ? 'Yuridik bo‘lim' : 'Administratsiya';
+  const peerName = (thread: Thread) => side === 'staff' ? thread.teacherName : thread.kind === 'legal' ? 'Yuridik bölim' : 'Administratsiya';
 
   return <div className="msg-wrap">
     <aside className={`msg-list ${active ? 'has-active' : ''}`}>
       <div className="msg-list-head">
-        <div className="msg-search"><Search size={15} /><input type="search" aria-label="Suhbatlarni qidirish" placeholder="Qidirish…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <div className="msg-search"><Search size={15} /><input type="search" aria-label="Suhbatlarni qidiriş" placeholder="Qidiriş…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         {kindTabs.length > 1 && <div className="msg-tabs">
-          <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Barchasi</button>
+          <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Barçasi</button>
           {kindTabs.map((kind) => <button key={kind.id} type="button" className={filter === kind.id ? 'active' : ''} onClick={() => setFilter(kind.id)}>{kind.label}</button>)}
         </div>}
         {creatableKinds.length > 0 && <button type="button" className="results-primary" onClick={() => { setCreateError(''); setCreating(true); }}><Plus size={16} /> Yangi murojaat</button>}
       </div>
-      {mine.length === 0 ? <p className="results-empty">Suhbatlar yo‘q.</p> : <ul>
+      {mine.length === 0 ? <p className="results-empty">Suhbatlar yöq.</p> : <ul>
         {mine.map((thread) => {
           const unread = unreadCount(thread, side);
           const last = thread.messages[thread.messages.length - 1];
@@ -100,12 +100,12 @@ export default function MessagesWorkspace({ side, visibleKinds, creatableKinds =
     </aside>
 
     <section className={`msg-thread ${active ? 'has-active' : ''}`}>
-      {!active ? <p className="results-empty">Suhbatni tanlang{creatableKinds.length > 0 ? ' yoki yangi murojaat oching' : ''}.</p> : <>
+      {!active ? <p className="results-empty">Suhbatni tanlang{creatableKinds.length > 0 ? ' yoki yangi murojaat oçing' : ''}.</p> : <>
         <header className="msg-thread-head">
           <button type="button" className="msg-back" aria-label="Orqaga" onClick={() => setActiveId(null)}>←</button>
           <Avatar name={peerName(active)} kind={active.kind} />
           <div className="msg-thread-title"><h2>{peerName(active)}</h2><small>{active.subject} · {kindLabel(active.kind)}{active.status === 'closed' ? ' · yopilgan' : ''}</small></div>
-          {canClose && <button type="button" className="results-secondary" onClick={() => void setThreadStatus(active.id, active.status === 'open' ? 'closed' : 'open')}>{active.status === 'open' ? 'Yopish' : 'Qayta ochish'}</button>}
+          {canClose && <button type="button" className="results-secondary" onClick={() => void setThreadStatus(active.id, active.status === 'open' ? 'closed' : 'open')}>{active.status === 'open' ? 'Yopiş' : 'Qayta oçiş'}</button>}
         </header>
         <div className="msg-bubbles">
           {active.messages.map((message, index) => {
@@ -118,7 +118,7 @@ export default function MessagesWorkspace({ side, visibleKinds, creatableKinds =
               <div className={`msg-bubble ${own ? 'own' : ''}`}>
                 {!own && (!prev || prev.side !== message.side || newDay) && <small className="msg-author">{message.authorName} · {message.authorRoleLabel}</small>}
                 <p>{message.text}</p>
-                <span className="msg-meta">{clock(message.at)}{own && (new Date(peerSeen).getTime() >= new Date(message.at).getTime() ? <CheckCheck size={14} className="seen" aria-label="O‘qilgan" /> : <Check size={14} aria-label="Yuborilgan" />)}</span>
+                <span className="msg-meta">{clock(message.at)}{own && (new Date(peerSeen).getTime() >= new Date(message.at).getTime() ? <CheckCheck size={14} className="seen" aria-label="Öqilgan" /> : <Check size={14} aria-label="Yuborilgan" />)}</span>
               </div>
             </div>;
           })}
@@ -126,8 +126,8 @@ export default function MessagesWorkspace({ side, visibleKinds, creatableKinds =
         </div>
         {error && <p className="results-alert" role="alert">{error}</p>}
         <form className="msg-compose" onSubmit={send}>
-          <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder="Xabar yozing… (Enter — yuborish)" aria-label="Xabar" />
-          <button type="submit" className="results-primary msg-send" aria-label="Yuborish"><Send size={16} /></button>
+          <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder="Xabar yozing… (Enter — yuboriş)" aria-label="Xabar" />
+          <button type="submit" className="results-primary msg-send" aria-label="Yuboriş"><Send size={16} /></button>
         </form>
       </>}
     </section>
@@ -135,16 +135,16 @@ export default function MessagesWorkspace({ side, visibleKinds, creatableKinds =
     {creating && <div className="results-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setCreating(false); }}>
       <ModalEffects onClose={() => setCreating(false)} />
       <form className="results-form results-modal" role="dialog" aria-modal="true" aria-labelledby="msg-new-title" onSubmit={create}>
-        <div className="results-modal-head"><h2 id="msg-new-title">Yangi murojaat</h2><button type="button" className="results-close" aria-label="Yopish" onClick={() => setCreating(false)}><X size={18} /></button></div>
+        <div className="results-modal-head"><h2 id="msg-new-title">Yangi murojaat</h2><button type="button" className="results-close" aria-label="Yopiş" onClick={() => setCreating(false)}><X size={18} /></button></div>
         {createError && <p className="results-alert" role="alert">{createError}</p>}
         <label>Kimga
           <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as ThreadKind })}>
-            {creatableKinds.map((kind) => <option key={kind} value={kind}>{kind === 'legal' ? 'Yuridik bo‘lim' : 'Administratsiya'}</option>)}
+            {creatableKinds.map((kind) => <option key={kind} value={kind}>{kind === 'legal' ? 'Yuridik bölim' : 'Administratsiya'}</option>)}
           </select>
         </label>
         <label>Mavzu<input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} required /></label>
         <label>Xabar<textarea rows={4} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} required /></label>
-        <button type="submit" className="results-primary" style={{ marginTop: 12 }}>Yuborish</button>
+        <button type="submit" className="results-primary" style={{ marginTop: 12 }}>Yuboriş</button>
       </form>
     </div>}
   </div>;
@@ -162,8 +162,8 @@ const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYe
 const dayLabel = (iso: string) => {
   const now = new Date();
   if (dayKey(iso) === dayKey(now.toISOString())) return 'Bugun';
-  if (dayKey(iso) === dayKey(new Date(now.getTime() - 86_400_000).toISOString())) return 'Kecha';
+  if (dayKey(iso) === dayKey(new Date(now.getTime() - 86_400_000).toISOString())) return 'Keça';
   const d = new Date(iso);
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
 };
-const listTime = (iso?: string) => !iso ? '' : dayKey(iso) === dayKey(new Date().toISOString()) ? clock(iso) : dayLabel(iso) === 'Kecha' ? 'Kecha' : dayLabel(iso).slice(0, 5);
+const listTime = (iso?: string) => !iso ? '' : dayKey(iso) === dayKey(new Date().toISOString()) ? clock(iso) : dayLabel(iso) === 'Keça' ? 'Keça' : dayLabel(iso).slice(0, 5);

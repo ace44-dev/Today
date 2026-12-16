@@ -7,5 +7,5 @@ export const UPLOAD_PATH = /^(\/uploads\/[\w.-]+)?$/;
 export const IsUploadPath = () =>
   applyDecorators(
     IsOptional(),
-    Matches(UPLOAD_PATH, { message: 'Fayl manzili noto‘g‘ri. Avval faylni yuklang.' }),
+    Matches(UPLOAD_PATH, { message: 'Fayl manzili notöğri. Avval faylni yuklang.' }),
   );

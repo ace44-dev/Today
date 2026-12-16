@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { dealWarning, validateDeal } from './deal-logic.js';
 
 describe('validateDeal', () => {
-  it('kelishildi izohsiz ham qabul qilinadi', () => {
+  it('kelişildi izohsiz ham qabul qilinadi', () => {
     expect(validateDeal('agreed', undefined)).toEqual({ decision: 'agreed', note: '' });
   });
-  it('rad etishda sabab majburiy', () => {
+  it('rad etişda sabab majburiy', () => {
     expect(() => validateDeal('declined', '  ')).toThrow('sababini');
     expect(validateDeal('declined', ' narx qimmat ').note).toBe('narx qimmat');
   });
@@ -16,8 +16,8 @@ describe('validateDeal', () => {
 });
 
 describe('dealWarning', () => {
-  it('kelishilgan bo‘lsa ogohlantirish yo‘q', () => expect(dealWarning('agreed')).toBeNull());
-  it('kutilmoqda va rad etilgan uchun ogohlantiradi', () => {
+  it('kelişilgan bölsa ogohlantiriş yöq', () => expect(dealWarning('agreed')).toBeNull());
+  it('kutilmoqda va rad etilgan uçun ogohlantiradi', () => {
     expect(dealWarning('pending')).toContain('hali');
     expect(dealWarning('declined')).toContain('rad');
     expect(dealWarning(undefined)).toContain('hali');

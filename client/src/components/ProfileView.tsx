@@ -17,7 +17,7 @@ export function ProfileView({ roleLabel, onLogout }: { roleLabel: string; onLogo
           <p className="mt-0.5 flex items-center gap-1.5 text-sm text-gray-600"><Mail size={15} /> {user?.email ?? '—'}</p>
         </div>
         <button type="button" onClick={onLogout} className={`${secondaryButton} !text-red-600 hover:!border-red-300 hover:!bg-red-50`}>
-          <LogOut size={16} /> Tizimdan chiqish
+          <LogOut size={16} /> Tizimdan çiqiş
         </button>
       </section>
       <MyKpiCard />

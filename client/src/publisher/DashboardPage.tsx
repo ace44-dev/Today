@@ -22,15 +22,15 @@ export default function PublisherDashboard() {
 	const debt = ledger?.debt ?? 0
 
 	return <div className="bf-view">
-		<PageHead icon={ChartNoAxesCombined} title="Umumiy ko‘rinish">
-			<button type="button" className="bf-btn is-ghost" onClick={() => window.print()}><Printer size={14} /> Chop etish</button>
+		<PageHead icon={ChartNoAxesCombined} title="Umumiy köriniş">
+			<button type="button" className="bf-btn is-ghost" onClick={() => window.print()}><Printer size={14} /> Çop etiş</button>
 		</PageHead>
 
-		<section className="bf-kpis" aria-label="Nashriyot ko‘rsatkichlari">
-			<Kpi hero label="OMBOR QARZI" value={formatSum(debt)} unit="so‘m" icon={<CircleDollarSign size={14} />} foot={<Link to="/accounts">Hisob-kitobni ochish <ArrowRight size={11} /></Link>} />
+		<section className="bf-kpis" aria-label="Naşriyot körsatkiçlari">
+			<Kpi hero label="OMBOR QARZI" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<Link to="/accounts">Hisob-kitobni oçiş <ArrowRight size={11} /></Link>} />
 			<Kpi label="BAJARILMOQDA" value={active.length} unit="ta" icon={<Clock3 size={14} />} foot={<>{newCount} ta yangi buyurtma kutmoqda</>} />
-			<Kpi label="BOSMADAGI NUSXA" value={copies} unit="dona" icon={<PackageCheck size={14} />} foot={<>{inPrint} ta buyurtma ishlab chiqarishda</>} />
-			<Kpi label="TO‘LANGAN" value={formatSum(ledger?.paid ?? 0)} unit="so‘m" icon={<ReceiptText size={14} />} foot={<>Jami hisoblangan {formatSum(ledger?.owed ?? 0)} so‘m</>} />
+			<Kpi label="BOSMADAGI NUSXA" value={copies} unit="dona" icon={<PackageCheck size={14} />} foot={<>{inPrint} ta buyurtma işlab çiqarişda</>} />
+			<Kpi label="TÖLANGAN" value={formatSum(ledger?.paid ?? 0)} unit="söm" icon={<ReceiptText size={14} />} foot={<>Jami hisoblangan {formatSum(ledger?.owed ?? 0)} söm</>} />
 		</section>
 
 		<div className="bf-two">
@@ -42,15 +42,15 @@ export default function PublisherDashboard() {
 						<tbody>{recent.map(order => <tr key={order.id}>
 							<td><Link className="bf-id" to="/print-orders">{order.number}</Link><small className="pp-sub">{printCopies(order)} nusxa</small></td>
 							<td><Status tone={STATUS_TONE[order.status]} icon={STATUS_ICON[order.status]}>{STATUS_LABEL[order.status]}</Status></td>
-							<td className="is-num"><span className="bf-amount">{formatSum(printTotal(order))}<small>so‘m</small></span></td>
+							<td className="is-num"><span className="bf-amount">{formatSum(printTotal(order))}<small>söm</small></span></td>
 						</tr>)}</tbody>
 					</table>
-					{orders.length === 0 && <div className="bf-empty">{loaded ? 'Hali ombor buyurtmasi yo‘q.' : 'Yuklanmoqda…'}</div>}
+					{orders.length === 0 && <div className="bf-empty">{loaded ? 'Hali ombor buyurtmasi yöq.' : 'Yuklanmoqda…'}</div>}
 				</div>
 			</section>
 
 			<section className="bf-panel">
-				<header className="bf-panel-head"><h2>Ishlab chiqarish bosqichlari</h2><span className="bf-faint">{active.length} ta jarayonda</span></header>
+				<header className="bf-panel-head"><h2>Işlab çiqariş bosqiçlari</h2><span className="bf-faint">{active.length} ta jarayonda</span></header>
 				<div className="pp-rows">{stages.map(({ status, count }) => {
 					const Icon = STATUS_ICON[status]
 					return <div className="pp-row-line" key={status}>

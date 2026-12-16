@@ -26,18 +26,18 @@ import MoneyInput from '../components/MoneyInput';
 
 const STATUS_META: Record<OrderStatus, { label: string; badge: string; action: string }> = {
   new: { label: "Yangi", badge: "bg-orange-50 text-orange-700", action: "" },
-  accepted: { label: "Qabul qilindi", badge: "bg-blue-50 text-blue-700", action: "Qabul qilish" },
-  printing: { label: "Bosilmoqda", badge: "bg-purple-50 text-purple-700", action: "Bosishni boshlash" },
-  ready: { label: "Tayyor", badge: "bg-green-50 text-green-700", action: "Tayyor deb belgilash" },
-  delivering: { label: "Yetkazilmoqda", badge: "bg-sky-50 text-sky-700", action: "Yetkazishga berish" },
+  accepted: { label: "Qabul qilindi", badge: "bg-blue-50 text-blue-700", action: "Qabul qiliş" },
+  printing: { label: "Bosilmoqda", badge: "bg-purple-50 text-purple-700", action: "Bosişni boşlaş" },
+  ready: { label: "Tayyor", badge: "bg-green-50 text-green-700", action: "Tayyor deb belgilaş" },
+  delivering: { label: "Yetkazilmoqda", badge: "bg-sky-50 text-sky-700", action: "Yetkazişga beriş" },
   delivered: { label: "Yetkazildi", badge: "bg-gray-100 text-gray-700", action: "Yetkazildi" },
-  cancelled: { label: "Bekor qilindi", badge: "bg-red-50 text-red-700", action: "Bekor qilish" },
+  cancelled: { label: "Bekor qilindi", badge: "bg-red-50 text-red-700", action: "Bekor qiliş" },
 };
 
 const PAYMENT_META: Record<PaymentStatus, { label: string; badge: string }> = {
-  unpaid: { label: "To‘lanmagan", badge: "bg-red-50 text-red-700" },
+  unpaid: { label: "Tölanmagan", badge: "bg-red-50 text-red-700" },
   partial: { label: "Qisman", badge: "bg-orange-50 text-orange-700" },
-  paid: { label: "To‘langan", badge: "bg-green-50 text-green-700" },
+  paid: { label: "Tölangan", badge: "bg-green-50 text-green-700" },
 };
 
 // Serverdagi qoidalar bilan bir xil: qaysi holatdan qayerga va kim o'tkaza oladi.
@@ -72,7 +72,7 @@ const FILTERS: { value: OrderStatus | "active" | "all"; label: string }[] = [
   { value: "all", label: "Hammasi" },
 ];
 
-const money = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} so‘m`;
+const money = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} söm`;
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
 
@@ -124,11 +124,11 @@ export default function BookOrdersPage() {
         <span className="admin-page-icon"><Printer size={24} /></span>
         <div>
           <h2>Kitob buyurtmalari</h2>
-          <p>Tipografiyaga buyurtma, bosib chiqarish jarayoni, narx va to‘lov.</p>
+          <p>Tipografiyaga buyurtma, bosib çiqariş jarayoni, narx va tölov.</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-            <RefreshCw size={16} /> Yangilash
+            <RefreshCw size={16} /> Yangilaş
           </button>
           {canCreate && (
             <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
@@ -155,8 +155,8 @@ export default function BookOrdersPage() {
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchBox value={query} onChange={setQuery} placeholder="№, mijoz yoki filial" label="Buyurtmalarni qidirish" />
-        <FilterSelect label="To‘lov" value={payment} onChange={setPayment} options={[{ value: "unpaid", label: "To‘lanmagan" }, { value: "partial", label: "Qisman" }, { value: "paid", label: "To‘langan" }]} />
+        <SearchBox value={query} onChange={setQuery} placeholder="№, mijoz yoki filial" label="Buyurtmalarni qidiriş" />
+        <FilterSelect label="Tölov" value={payment} onChange={setPayment} options={[{ value: "unpaid", label: "Tölanmagan" }, { value: "partial", label: "Qisman" }, { value: "paid", label: "Tölangan" }]} />
       </div>
       </div>
 
@@ -166,14 +166,14 @@ export default function BookOrdersPage() {
         ) : visible.length === 0 ? (
           <div className="p-10 text-center">
             <Printer className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Hech narsa topilmadi" : "Buyurtmalar yo‘q"}</h3>
-            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni o‘zgartirib ko‘ring." : canCreate ? "“Yangi buyurtma” tugmasi bilan birinchi buyurtmani bering." : "Yangi buyurtma kelganda shu yerda ko‘rinadi."}</p>
+            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Heç narsa topilmadi" : "Buyurtmalar yöq"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni özgartirib köring." : canCreate ? "“Yangi buyurtma” tugmasi bilan birinçi buyurtmani bering." : "Yangi buyurtma kelganda şu yerda körinadi."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">№</th><th className="px-5 py-4">Tarkibi</th><th className="px-5 py-4">Muddat</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Summa</th><th className="px-5 py-4">To‘lov</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">№</th><th className="px-5 py-4">Tarkibi</th><th className="px-5 py-4">Muddat</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Summa</th><th className="px-5 py-4">Tölov</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {visible.map((order) => (
@@ -184,7 +184,7 @@ export default function BookOrdersPage() {
                     <td className="px-5 py-4"><Badge className={STATUS_META[order.status].badge}>{STATUS_META[order.status].label}</Badge></td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">{order.unpricedItems > 0 ? <span className="text-xs text-orange-600">Narx kiritilmagan</span> : money(order.total)}</td>
                     <td className="px-5 py-4">{order.unpricedItems > 0 ? <span className="text-xs text-gray-400">—</span> : <Badge className={PAYMENT_META[order.paymentStatus].badge}>{PAYMENT_META[order.paymentStatus].label}</Badge>}</td>
-                    <td className="px-5 py-4"><button type="button" onClick={() => setOpenId(order.id)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50">Ochish</button></td>
+                    <td className="px-5 py-4"><button type="button" onClick={() => setOpenId(order.id)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50">Oçiş</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -223,7 +223,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   useEffect(() => {
     getBooks()
       .then((all) => setBooks(all.filter((b) => b.isActive)))
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Kitoblarni yuklab bo‘lmadi."));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Kitoblarni yuklab bölmadi."));
   }, []);
 
   const items = Object.entries(quantities)
@@ -245,7 +245,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       });
       onCreated(order.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Buyurtmani yuborib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Buyurtmani yuborib bölmadi.");
       setSaving(false);
     }
   }
@@ -259,7 +259,7 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           {!books ? (
             <p className="text-sm text-gray-500">Yuklanmoqda…</p>
           ) : books.length === 0 ? (
-            <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-500">Katalogda faol kitob yo‘q. Avval “Kitoblar” bo‘limida kitob qo‘shing.</p>
+            <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-500">Katalogda faol kitob yöq. Avval “Kitoblar” bölimida kitob qöşing.</p>
           ) : (
             <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
               {books.map((book) => (
@@ -279,21 +279,21 @@ function CreateOrderDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           <label className="block text-sm font-semibold text-gray-700">Filial <span className="font-normal text-gray-400">(ixtiyoriy)</span>
             <input maxLength={120} value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Markaz" className={`mt-1.5 ${inputClass}`} />
           </label>
-          <label className="block text-sm font-semibold text-gray-700">O‘quvchi / mijoz <span className="font-normal text-gray-400">(ixtiyoriy)</span>
+          <label className="block text-sm font-semibold text-gray-700">Öquvçi / mijoz <span className="font-normal text-gray-400">(ixtiyoriy)</span>
             <input maxLength={180} value={customerName} onChange={(e) => setCustomerName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
           </label>
         </div>
         <label className="block text-sm font-semibold text-gray-700">Telefon <span className="font-normal text-gray-400">(ixtiyoriy)</span>
           <PhoneInput maxLength={40} value={customerPhone} onChange={setCustomerPhone} className={`mt-1.5 ${inputClass}`} />
         </label>
-        <label className="block text-sm font-semibold text-gray-700">Kerak bo‘lish muddati
+        <label className="block text-sm font-semibold text-gray-700">Kerak böliş muddati
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Izoh
           <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <button type="submit" disabled={saving || items.length === 0} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">
-          {saving ? "Yuborilmoqda…" : `Buyurtma berish${items.length ? ` (${items.length} xil)` : ""}`}
+          {saving ? "Yuborilmoqda…" : `Buyurtma beriş${items.length ? ` (${items.length} xil)` : ""}`}
         </button>
     </Dialog>
   );
@@ -321,7 +321,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
         setPrices(Object.fromEntries(loaded.items.map((i) => [i.id, i.unitPrice === null ? "" : String(i.unitPrice)])));
         setPaid(String(loaded.paidAmount));
       })
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Buyurtmani ochib bo‘lmadi."));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Buyurtmani oçib bölmadi."));
   }, [id]);
 
   async function run(action: () => Promise<BookOrderDetail>, onDone?: () => void) {
@@ -365,7 +365,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
           </div>
           <div className="flex items-center gap-2">
             {order && <Badge className={STATUS_META[order.status].badge}>{STATUS_META[order.status].label}</Badge>}
-            <button type="button" onClick={onClose} aria-label="Yopish" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
+            <button type="button" onClick={onClose} aria-label="Yopiş" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
           </div>
         </div>
 
@@ -407,30 +407,30 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
             </div>
 
             {canPrice && (
-              <button type="button" disabled={busy || !pricesChanged} onClick={savePrices} className="rounded-xl border border-green-600 px-4 py-2.5 text-sm font-semibold text-green-700 hover:bg-green-50 disabled:opacity-40">Narxlarni saqlash</button>
+              <button type="button" disabled={busy || !pricesChanged} onClick={savePrices} className="rounded-xl border border-green-600 px-4 py-2.5 text-sm font-semibold text-green-700 hover:bg-green-50 disabled:opacity-40">Narxlarni saqlaş</button>
             )}
 
             <section className="rounded-xl border border-gray-200 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-gray-900">To‘lov</h4>
+                <h4 className="text-sm font-bold text-gray-900">Tölov</h4>
                 {order.unpricedItems === 0 && <Badge className={PAYMENT_META[order.paymentStatus].badge}>{PAYMENT_META[order.paymentStatus].label}</Badge>}
               </div>
               {order.unpricedItems > 0 ? (
-                <p className="mt-2 text-sm text-gray-500">To‘lov kiritish uchun barcha kitoblar narxini kiriting.</p>
+                <p className="mt-2 text-sm text-gray-500">Tölov kiritiş uçun barça kitoblar narxini kiriting.</p>
               ) : (
-                <p className="mt-2 text-sm text-gray-700">To‘langan: <strong>{money(order.paidAmount)}</strong> / {money(order.total)}{order.total > order.paidAmount && <span className="text-gray-500"> · qoldi {money(order.total - order.paidAmount)}</span>}</p>
+                <p className="mt-2 text-sm text-gray-700">Tölangan: <strong>{money(order.paidAmount)}</strong> / {money(order.total)}{order.total > order.paidAmount && <span className="text-gray-500"> · qoldi {money(order.total - order.paidAmount)}</span>}</p>
               )}
               {canPay && order.unpricedItems === 0 && (
                 <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => setBookOrderPayment(order.id, Number(paid) || 0)); }}>
-                  <MoneyInput decimals aria-label="To‘langan summa" min={0} max={order.total} value={paid} onChange={(e) => setPaid(e.target.value)} className={inputClass} />
-                  <button type="submit" disabled={busy} className="whitespace-nowrap rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">Saqlash</button>
+                  <MoneyInput decimals aria-label="Tölangan summa" min={0} max={order.total} value={paid} onChange={(e) => setPaid(e.target.value)} className={inputClass} />
+                  <button type="submit" disabled={busy} className="whitespace-nowrap rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">Saqlaş</button>
                 </form>
               )}
             </section>
 
             {nextStatuses.length > 0 && (
               <section className="rounded-xl border border-gray-200 p-4">
-                <h4 className="mb-2 text-sm font-bold text-gray-900">Holatni o‘zgartirish</h4>
+                <h4 className="mb-2 text-sm font-bold text-gray-900">Holatni özgartiriş</h4>
                 <input aria-label="Izoh (ixtiyoriy)" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder="Izoh (ixtiyoriy)" className={`mb-3 ${inputClass}`} />
                 <div className="flex flex-wrap gap-2">
                   {nextStatuses.map((status) => (

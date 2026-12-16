@@ -58,6 +58,6 @@ for (const student of rows) {
   out.push(`${code}\t${password}\t${student.fullName} (${student.grade})`);
 }
 
-console.log(`Yangilangan o'quvchilar: ${out.length}`);
+console.log(`Yangilangan öquvçilar: ${out.length}`);
 for (const line of out) console.log(line);
 await client.end();

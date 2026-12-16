@@ -37,11 +37,11 @@ export default function JourneyTimeline({ studentId }: { studentId: string }) {
   }, [studentId]);
 
   if (failed) return null;
-  if (!journey) return <section className="h-28 animate-pulse rounded-2xl border border-gray-200 bg-white" aria-label="O‘quvchi yo‘li yuklanmoqda" />;
+  if (!journey) return <section className="h-28 animate-pulse rounded-2xl border border-gray-200 bg-white" aria-label="Öquvçi yöli yuklanmoqda" />;
 
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5" aria-label="O‘quvchi yo‘li">
-      <h3 className="mb-4 text-sm font-bold text-gray-900">O‘quvchi yo‘li</h3>
+    <section className="rounded-2xl border border-gray-200 bg-white p-5" aria-label="Öquvçi yöli">
+      <h3 className="mb-4 text-sm font-bold text-gray-900">Öquvçi yöli</h3>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
         {journey.steps.map((step, index) => {
           const Icon = ICONS[step.key];
@@ -59,11 +59,11 @@ export default function JourneyTimeline({ studentId }: { studentId: string }) {
                 </div>
               </div>
               <p className="mt-2 min-h-5 text-xs text-gray-600">
-                {step.state === "done" && step.at ? formatIsoDate(step.at.slice(0, 10)) : step.state === "waiting" ? "Kutilmoqda" : step.state === "declined" ? "To‘xtagan" : "Hozir shu qadam"}
+                {step.state === "done" && step.at ? formatIsoDate(step.at.slice(0, 10)) : step.state === "waiting" ? "Kutilmoqda" : step.state === "declined" ? "Töxtagan" : "Hozir şu qadam"}
                 {step.by && step.state === "done" ? ` · ${step.by}` : ""}
               </p>
               {step.detail && <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">{step.detail}</p>}
-              {step.overdue && <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Kechikdi</span>}
+              {step.overdue && <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Keçikdi</span>}
             </li>
           );
         })}

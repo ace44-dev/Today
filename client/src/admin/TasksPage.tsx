@@ -24,9 +24,9 @@ const ROLE_LABELS: Record<string, string> = {
   superadmin: "Superadmin",
   manager: "Menejer",
   examiner: "Examiner",
-  publisher: "Nashriyot",
-  teacher: "O‘qituvchi",
-  author: "Savol tuzuvchi",
+  publisher: "Naşriyot",
+  teacher: "Öqituvçi",
+  author: "Savol tuzuvçi",
   warehouse: "Ombor mudiri",
   branch: "Filial",
   yurist: "Yurist",
@@ -35,7 +35,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
-  pending: "Boshlanmagan",
+  pending: "Boşlanmagan",
   in_progress: "Jarayonda",
   completed: "Bajarilgan",
 };
@@ -73,7 +73,7 @@ function dueInfo(task: Task): { label: string; tone: string } | null {
   if (!task.dueDate) return null;
   if (task.status === "completed") return { label: formatDay(task.dueDate), tone: "bg-gray-100 text-gray-600" };
   const diff = daysUntil(task.dueDate);
-  if (diff < 0) return { label: `${-diff} kun kechikdi`, tone: "bg-red-50 text-red-700" };
+  if (diff < 0) return { label: `${-diff} kun keçikdi`, tone: "bg-red-50 text-red-700" };
   if (diff === 0) return { label: "Bugun", tone: "bg-amber-50 text-amber-800" };
   if (diff <= 3) return { label: `${diff} kun qoldi`, tone: "bg-amber-50 text-amber-800" };
   return { label: `${diff} kun qoldi`, tone: "bg-gray-100 text-gray-600" };
@@ -87,7 +87,7 @@ function StepPipeline({ task, className = "w-44", labels = false }: { task: Task
   const nextId = task.steps.find((step) => !step.completedAt)?.id;
   const total = task.steps.length;
   if (total === 0) return null;
-  const ariaLabel = `${task.doneSteps} / ${task.totalSteps} bosqich bajarilgan`;
+  const ariaLabel = `${task.doneSteps} / ${task.totalSteps} bosqiç bajarilgan`;
   if (total > 12) {
     return (
       <span className={`flex gap-0.5 ${className}`} role="img" aria-label={ariaLabel}>
@@ -194,16 +194,16 @@ function StepList({ task, canAct, busy, onComplete }: { task: Task; canAct: bool
             <div className={`min-w-0 flex-1 ${last ? "" : "pb-4"}`}>
               <span className={`block text-sm font-semibold leading-8 ${done || isNext ? "text-gray-900" : "text-gray-500"}`}>
                 {step.title}
-                <span className="sr-only">{done ? " — bajarilgan" : isNext ? " — navbatdagi bosqich" : ""}</span>
+                <span className="sr-only">{done ? " — bajarilgan" : isNext ? " — navbatdagi bosqiç" : ""}</span>
               </span>
               {step.completedAt ? (
                 <span className="-mt-1 block text-xs text-gray-500">{formatDateTime(step.completedAt)}</span>
               ) : isNext ? (
-                <span className="-mt-1 block text-xs font-semibold text-green-700">Navbatdagi bosqich</span>
+                <span className="-mt-1 block text-xs font-semibold text-green-700">Navbatdagi bosqiç</span>
               ) : null}
               {actionable && (
                 <button type="button" disabled={busy} onClick={() => onComplete(step.id)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-green-700 disabled:opacity-60">
-                  <Check size={15} strokeWidth={3} /> Bajarildi deb belgilash
+                  <Check size={15} strokeWidth={3} /> Bajarildi deb belgilaş
                 </button>
               )}
             </div>
@@ -237,20 +237,20 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
       await completeTaskStep(task.id, stepId);
       onChanged();
     } catch (cause) {
-      onError(cause instanceof Error ? cause.message : "Bosqichni belgilab bo‘lmadi.");
+      onError(cause instanceof Error ? cause.message : "Bosqiçni belgilab bölmadi.");
     } finally {
       setBusy(false);
     }
   }
 
   async function remove() {
-    if (!window.confirm(`«${task.title}» vazifasini o‘chirasizmi?`)) return;
+    if (!window.confirm(`«${task.title}» vazifasini öçirasizmi?`)) return;
     try {
       await deleteTask(task.id);
       onClose();
       onChanged();
     } catch (cause) {
-      onError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
+      onError(cause instanceof Error ? cause.message : "Öçirib bölmadi.");
     }
   }
 
@@ -260,8 +260,8 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
       onClose={onClose}
       actions={canEdit && (
         <>
-          <button type="button" onClick={onEdit} aria-label="Vazifani tahrirlash" className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800"><Pencil size={17} /></button>
-          <button type="button" onClick={() => void remove()} aria-label="Vazifani o‘chirish" className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600"><Trash2 size={17} /></button>
+          <button type="button" onClick={onEdit} aria-label="Vazifani tahrirlaş" className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800"><Pencil size={17} /></button>
+          <button type="button" onClick={() => void remove()} aria-label="Vazifani öçiriş" className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600"><Trash2 size={17} /></button>
         </>
       )}
     >
@@ -269,7 +269,7 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
         <Property label="Holat">
           <span className="flex flex-wrap items-center gap-2">
             <Badge className={STATUS_STYLES[task.status]}>{STATUS_LABELS[task.status]}</Badge>
-            {task.overdue && <Badge className="bg-red-100 text-red-700">Muddati o‘tgan</Badge>}
+            {task.overdue && <Badge className="bg-red-100 text-red-700">Muddati ötgan</Badge>}
           </span>
         </Property>
         <Property label="Xodim">
@@ -299,12 +299,12 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
             </span>
           </Property>
         )}
-        <Property label="Bajarilish">
+        <Property label="Bajariliş">
           <span className="block">
             <span className="block h-2 max-w-[260px] overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={task.progress} aria-valuemin={0} aria-valuemax={100}>
               <span className={`block h-full rounded-full ${task.overdue ? "bg-red-500" : "bg-green-500"}`} style={{ width: `${task.progress}%` }} />
             </span>
-            <span className="mt-1.5 block text-xs"><b className="tabular-nums">{task.progress}%</b> <span className="font-normal text-gray-500">· {task.doneSteps}/{task.totalSteps} bosqich</span></span>
+            <span className="mt-1.5 block text-xs"><b className="tabular-nums">{task.progress}%</b> <span className="font-normal text-gray-500">· {task.doneSteps}/{task.totalSteps} bosqiç</span></span>
           </span>
         </Property>
       </dl>
@@ -315,12 +315,12 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
         </div>
       )}
 
-      <section className="px-6 pb-6 pt-5" aria-label="Bosqichlar">
+      <section className="px-6 pb-6 pt-5" aria-label="Bosqiçlar">
         <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-gray-900">
-          Bosqichlar <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-600">{task.totalSteps}</span>
+          Bosqiçlar <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-600">{task.totalSteps}</span>
         </h3>
         <StepList task={task} canAct={canAct} busy={busy} onComplete={(stepId) => void complete(stepId)} />
-        {canAct && <p className="mt-3 text-xs text-gray-500">Bajargach, «Bajarildi deb belgilash» tugmasini bosing.</p>}
+        {canAct && <p className="mt-3 text-xs text-gray-500">Bajargaç, «Bajarildi deb belgilaş» tugmasini bosing.</p>}
       </section>
     </Drawer>
   );
@@ -359,8 +359,8 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
     if (target === "person" && !assigneeId) return setError("Xodimni tanlang.");
     if (target === "role" && !assigneeRole) return setError("Rolni tanlang.");
     const kpiValue = Number(kpi) || 0;
-    if (kpiValue < 0 || !Number.isInteger(kpiValue)) return setError("KPI summasi butun va manfiy bo‘lmagan son bo‘lsin.");
-    if (!task && cleaned.length === 0) return setError("Kamida bitta bosqich yozing.");
+    if (kpiValue < 0 || !Number.isInteger(kpiValue)) return setError("KPI summasi butun va manfiy bölmagan son bölsin.");
+    if (!task && cleaned.length === 0) return setError("Kamida bitta bosqiç yozing.");
     setSaving(true);
     setError("");
     try {
@@ -385,18 +385,18 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
       }
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Vazifani saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Vazifani saqlab bölmadi.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={task ? "Vazifani tahrirlash" : "Yangi vazifa"} onClose={onClose} onSubmit={submit} wide>
+    <Dialog title={task ? "Vazifani tahrirlaş" : "Yangi vazifa"} onClose={onClose} onSubmit={submit} wide>
       {error && <ErrorNote message={error} />}
       <label className="block text-sm font-semibold text-gray-700">
         Vazifa nomi
-        <input className={`${inputClass} mt-1`} value={title} onChange={(event) => setTitle(event.target.value)} required minLength={2} maxLength={200} placeholder="Masalan: Yangi guruhlarni shakllantirish" />
+        <input className={`${inputClass} mt-1`} value={title} onChange={(event) => setTitle(event.target.value)} required minLength={2} maxLength={200} placeholder="Masalan: Yangi guruhlarni şakllantiriş" />
       </label>
       <label className="block text-sm font-semibold text-gray-700">
         Izoh
@@ -419,16 +419,16 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
               <option value="">Rolni tanlang…</option>
               {roleOptions.map(([role, count]) => <option key={role} value={role}>{ROLE_LABELS[role] ?? role} — {count} ta xodim</option>)}
             </select>
-            <p className="mt-1 text-xs font-normal text-gray-500">Shu roldagi har bir faol xodimga alohida vazifa yaratiladi; har kim o‘zinikini bajaradi.{withKpi && " KPI summasi borligi uchun faqat KPI oladigan rollar ko‘rinadi."}</p>
+            <p className="mt-1 text-xs font-normal text-gray-500">Şu roldagi har bir faol xodimga alohida vazifa yaratiladi; har kim özinikini bajaradi.{withKpi && " KPI summasi borligi uçun faqat KPI oladigan rollar körinadi."}</p>
           </div>
         )}
       </div>
       {(isSuper || (task && task.kpiAmount > 0)) && (
         <label className="block max-w-xs text-sm font-semibold text-gray-700">
-          Bajarilsa KPI (so‘m)
+          Bajarilsa KPI (söm)
           <MoneyInput min={0} value={kpi} onChange={(event) => setKpi(event.target.value)} className={`${inputClass} mt-1`} placeholder="KPI berilmaydi" disabled={!kpiEditable} />
           <span className="mt-1 block text-xs font-normal text-gray-500">
-            {kpiEditable ? "Oxirgi bosqich bajarilganda xodimning KPI’siga yoziladi. Bo‘sh qolsa, KPI berilmaydi." : "Bajarilgan vazifaning KPI’sini o‘zgartirib bo‘lmaydi."}
+            {kpiEditable ? "Oxirgi bosqiç bajarilganda xodimning KPI’siga yoziladi. Böş qolsa, KPI berilmaydi." : "Bajarilgan vazifaning KPI’sini özgartirib bölmaydi."}
           </span>
         </label>
       )}
@@ -437,7 +437,7 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
         <input type="date" className={`${inputClass} mt-1`} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
       </label>
       <fieldset>
-        <legend className="mb-2 text-sm font-semibold text-gray-700">Bosqichlar (ketma-ket bajariladi)</legend>
+        <legend className="mb-2 text-sm font-semibold text-gray-700">Bosqiçlar (ketma-ket bajariladi)</legend>
         <ol className="space-y-2">
           {task?.steps.map((step) => (
             <li key={step.id} className="flex items-center gap-2">
@@ -459,13 +459,13 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
         </ol>
         {(task?.steps.length ?? 0) + steps.length < 30 && (
           <button type="button" onClick={() => setSteps((current) => [...current, ""])} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline">
-            <Plus size={15} /> Bosqich qo‘shish
+            <Plus size={15} /> Bosqiç qöşiş
           </button>
         )}
       </fieldset>
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" className={secondaryButton} onClick={onClose}>Bekor qilish</button>
-        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : task ? "Saqlash" : "Vazifani berish"}</button>
+        <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>
+        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : task ? "Saqlaş" : "Vazifani beriş"}</button>
       </div>
     </Dialog>
   );
@@ -486,13 +486,13 @@ function compareUrgent(a: Task, b: Task) {
 function FilterChips({ counts, filter, onFilter }: { counts: Record<Filter, number>; filter: Filter; onFilter: (value: Filter) => void }) {
   const chips: Array<{ key: Filter; label: string; alert?: boolean }> = [
     { key: "all", label: "Jami" },
-    { key: "overdue", label: "Muddati o‘tgan", alert: true },
+    { key: "overdue", label: "Muddati ötgan", alert: true },
     { key: "in_progress", label: "Jarayonda" },
-    { key: "pending", label: "Boshlanmagan" },
+    { key: "pending", label: "Boşlanmagan" },
     { key: "completed", label: "Bajarilgan" },
   ];
   return (
-    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Holat bo‘yicha filtr">
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Holat böyiça filtr">
       {chips.map((chip) => {
         const on = filter === chip.key;
         const hot = Boolean(chip.alert) && counts[chip.key] > 0;
@@ -531,11 +531,11 @@ function UpcomingDeadlines({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: numb
     .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))
     .slice(0, 5);
   return (
-    <SideCard title="Yaqin muddatlar" hint="Bajarilmagan vazifalar, muddati bo‘yicha">
+    <SideCard title="Yaqin muddatlar" hint="Bajarilmagan vazifalar, muddati böyiça">
       {items.length === 0 ? (
         <div className="flex items-start gap-3 rounded-xl bg-gray-50 px-4 py-3.5">
           <CalendarClock size={20} className="mt-0.5 shrink-0 text-gray-400" aria-hidden />
-          <p className="text-sm text-gray-500"><b className="block font-semibold text-gray-700">Muddatli faol vazifa yo‘q</b>Vazifaga muddat qo‘ysangiz, yaqinlashganda shu yerda ko‘rinadi.</p>
+          <p className="text-sm text-gray-500"><b className="block font-semibold text-gray-700">Muddatli faol vazifa yöq</b>Vazifaga muddat qöysangiz, yaqinlaşganda şu yerda körinadi.</p>
         </div>
       ) : (
         <ul className="-mx-2 divide-y divide-gray-100">
@@ -563,7 +563,7 @@ function UpcomingDeadlines({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: numb
 function StaffSummary({ stats, selectedId, onSelect }: { stats: TaskStats; selectedId: string; onSelect: (id: string) => void }) {
   if (stats.byAssignee.length === 0) return null;
   return (
-    <SideCard title="Xodimlar kesimida" hint="Bosilsa ro‘yxat shu xodim bo‘yicha chiqadi">
+    <SideCard title="Xodimlar kesimida" hint="Bosilsa röyxat şu xodim böyiça çiqadi">
       <ul className="-mx-2 space-y-0.5">
         {stats.byAssignee.map((row) => {
           const on = selectedId === String(row.assigneeId);
@@ -584,7 +584,7 @@ function StaffSummary({ stats, selectedId, onSelect }: { stats: TaskStats; selec
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block text-sm font-semibold tabular-nums text-gray-900">{row.completed}/{row.total}</span>
-                    {row.overdue > 0 && <span className="block text-xs font-semibold text-red-600">{row.overdue} kechikkan</span>}
+                    {row.overdue > 0 && <span className="block text-xs font-semibold text-red-600">{row.overdue} keçikkan</span>}
                   </span>
                 </span>
                 <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-gray-100">
@@ -623,7 +623,7 @@ export default function TasksPage() {
       setTasks(list);
       setStats(report);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Vazifalarni yuklab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Vazifalarni yuklab bölmadi.");
     } finally {
       setLoading(false);
     }
@@ -664,10 +664,10 @@ export default function TasksPage() {
       <PageHeader
         icon={<ClipboardCheck size={24} />}
         title="Vazifalar"
-        description={isSuperadmin ? "Xodimlarga bosqichma-bosqich vazifa bering va bajarilishini kuzating." : isAdmin ? "Superadmin bergan vazifalarni bajaring, o‘qituvchilarga esa o‘zingiz vazifa bering." : "Sizga berilgan vazifalar va ularning bosqichlari."}
+        description={isSuperadmin ? "Xodimlarga bosqiçma-bosqiç vazifa bering va bajarilişini kuzating." : isAdmin ? "Superadmin bergan vazifalarni bajaring, öqituvçilarga esa özingiz vazifa bering." : "Sizga berilgan vazifalar va ularning bosqiçlari."}
         actions={
           <>
-            <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilash" disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
+            <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilaş" disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
             {isAdmin && <button type="button" className={primaryButton} onClick={() => setDialog("new")}><Plus size={17} /> Yangi vazifa</button>}
           </>
         }
@@ -680,16 +680,16 @@ export default function TasksPage() {
         <p className="p-10 text-center text-sm text-gray-500" role="status">Yuklanmoqda…</p>
       ) : tasks.length === 0 ? (
         <div className="rounded-2xl border border-gray-200 bg-white">
-          <EmptyState icon={<ClipboardCheck size={40} />} title="Vazifalar yo‘q" text={isAdmin ? "«Yangi vazifa» tugmasi bilan birinchi vazifani bering." : "Hozircha sizga vazifa berilmagan."} />
+          <EmptyState icon={<ClipboardCheck size={40} />} title="Vazifalar yöq" text={isAdmin ? "«Yangi vazifa» tugmasi bilan birinçi vazifani bering." : "Hozirça sizga vazifa berilmagan."} />
         </div>
       ) : (
         <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <label className="relative min-w-[220px] flex-1">
-                <span className="sr-only">Qidirish</span>
+                <span className="sr-only">Qidiriş</span>
                 <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-                <input className={`${inputClass} pl-10`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Vazifa yoki xodim bo‘yicha qidirish" />
+                <input className={`${inputClass} pl-10`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Vazifa yoki xodim böyiça qidiriş" />
               </label>
               {isAdmin && (
                 <FilterSelect label="Xodim" value={assigneeId} onChange={setAssigneeId} options={assignees.map((person) => ({ value: String(person.id), label: person.fullName }))} />
@@ -701,12 +701,12 @@ export default function TasksPage() {
                   <option value="new">Yangilari avval</option>
                 </select>
               </label>
-              {filtered && <button type="button" className="text-sm font-semibold text-green-700 hover:underline" onClick={reset}>Filtrni tozalash</button>}
+              {filtered && <button type="button" className="text-sm font-semibold text-green-700 hover:underline" onClick={reset}>Filtrni tozalaş</button>}
             </div>
 
             {visible.length === 0 ? (
               <div className="rounded-2xl border border-gray-200 bg-white">
-                <EmptyState icon={<Search size={36} />} title="Bu filtr bo‘yicha vazifa yo‘q" text="Boshqa holat tanlang yoki filtrni tozalang." />
+                <EmptyState icon={<Search size={36} />} title="Bu filtr böyiça vazifa yöq" text="Boşqa holat tanlang yoki filtrni tozalang." />
               </div>
             ) : (
               <div className="space-y-3">
@@ -715,14 +715,14 @@ export default function TasksPage() {
                 ))}
                 {isAdmin && (
                   <button type="button" onClick={() => setDialog("new")} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 px-5 py-5 text-sm font-semibold text-gray-500 transition hover:border-gray-400 hover:bg-white/60 hover:text-gray-800">
-                    <Plus size={18} /> Yangi vazifa qo‘shish
+                    <Plus size={18} /> Yangi vazifa qöşiş
                   </button>
                 )}
               </div>
             )}
           </div>
 
-          <aside className="grid items-start gap-5 md:grid-cols-2 2xl:grid-cols-1" aria-label="Qo‘shimcha ma‘lumot">
+          <aside className="grid items-start gap-5 md:grid-cols-2 2xl:grid-cols-1" aria-label="Qöşimça ma‘lumot">
             <UpcomingDeadlines tasks={tasks} onOpen={setOpenId} />
             {stats && <StaffSummary stats={stats} selectedId={assigneeId} onSelect={setAssigneeId} />}
           </aside>

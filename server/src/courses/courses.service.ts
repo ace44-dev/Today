@@ -35,7 +35,7 @@ export class CoursesService {
     });
 
     if (!course) {
-      throw new NotFoundException(`ID ${id} bo'yicha kurs topilmadi`);
+      throw new NotFoundException(`ID ${id} böyiça kurs topilmadi`);
     }
 
     return course;
@@ -96,7 +96,7 @@ export class CoursesService {
     await this.courseRepository.save(course);
 
     return {
-      message: "Kurs faol bo'lmagan holatga o'tkazildi",
+      message: "Kurs faol bölmagan holatga ötkazildi",
     };
   }
 }

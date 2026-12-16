@@ -14,7 +14,7 @@ if (!email || !password || !fullName) {
 }
 
 if (password.length < 12) {
-  throw new Error('Admin paroli kamida 12 ta belgidan iborat bo‘lishi kerak.');
+  throw new Error('Admin paroli kamida 12 ta belgidan iborat bölişi kerak.');
 }
 
 const client = new Client({

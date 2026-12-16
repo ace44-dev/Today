@@ -69,10 +69,10 @@ export default function MobileLogin({ role, title, subtitle, identifier, passwor
           <div>
             <Lock size={20} />
             <input type={show ? 'text' : 'password'} autoComplete="current-password" enterKeyHint="go" placeholder="Parolingiz" value={password} onChange={(event) => onPassword(event.target.value)} disabled={busy} />
-            <button type="button" className="m-eye" onClick={() => setShow((value) => !value)} aria-label={show ? 'Parolni yashirish' : 'Parolni ko‘rsatish'} aria-pressed={show}>{show ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+            <button type="button" className="m-eye" onClick={() => setShow((value) => !value)} aria-label={show ? 'Parolni yaşiriş' : 'Parolni körsatiş'} aria-pressed={show}>{show ? <EyeOff size={20} /> : <Eye size={20} />}</button>
           </div>
         </label>
-        <button className="m-login-btn" type="submit" disabled={busy}>{busy ? <><RotateCw size={20} className="m-spin" /> Kirilmoqda…</> : 'Kirish'}</button>
+        <button className="m-login-btn" type="submit" disabled={busy}>{busy ? <><RotateCw size={20} className="m-spin" /> Kirilmoqda…</> : 'Kiriş'}</button>
       </form>
       <p className="m-login-foot"><ShieldCheck size={16} /> {hint}</p>
     </section>

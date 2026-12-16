@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ROLE_TARGETS, TRANSITIONS } from './books.service.js';
 
-describe('buyurtma holatini kim o‘zgartiradi', () => {
-  it('nashriyot "yetkazildi"ni o‘zi belgilay olmaydi', () => {
+describe('buyurtma holatini kim özgartiradi', () => {
+  it('naşriyot "yetkazildi"ni özi belgilay olmaydi', () => {
     expect(ROLE_TARGETS.publisher).not.toContain('delivered');
     expect(ROLE_TARGETS.publisher).toContain('delivering');
   });
@@ -13,7 +13,7 @@ describe('buyurtma holatini kim o‘zgartiradi', () => {
     }
   });
 
-  it('yetkazilgandan keyin holat o‘zgarmaydi', () => {
+  it('yetkazilgandan keyin holat özgarmaydi', () => {
     expect(TRANSITIONS.delivered).toEqual([]);
   });
 });

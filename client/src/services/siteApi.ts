@@ -41,7 +41,7 @@ export interface GalleryItem {
 
 async function publicGet<T>(path: string): Promise<T> {
   const response = await fetch(`${API_URL}${path}`);
-  if (!response.ok) throw new Error("Ma’lumotni yuklab bo‘lmadi.");
+  if (!response.ok) throw new Error("Ma’lumotni yuklab bölmadi.");
   return response.json() as Promise<T>;
 }
 

@@ -23,7 +23,7 @@ import { teacherRoute } from './teacherRoutes';
 import './teacher-dashboard.css';
 
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
-const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+const WEEKDAYS = ['Yakşanba', 'Duşanba', 'Seşanba', 'Çorşanba', 'Payşanba', 'Juma', 'Şanba'];
 
 type TaskStatus = 'pending' | 'progress' | 'done';
 type TaskPriority = 'high' | 'mid' | 'low';
@@ -39,15 +39,15 @@ type TodayTask = {
 };
 
 const MOCK_TASKS: TodayTask[] = [
-  { id: 't1', title: '7-sinf jurnalini to‘ldirish', detail: 'Ingliz tili · 16:00 gacha', time: '09:30', status: 'progress', priority: 'high', tag: 'Jurnal' },
-  { id: 't2', title: 'Uy vazifasini baholash', detail: '8-sinf · 14 ta ish', time: '11:00', status: 'pending', priority: 'mid', tag: 'Baho' },
-  { id: 't3', title: 'Dars rejasi tasdiqlash', detail: 'Hafta 12 · menejer kutmoqda', time: '12:15', status: 'pending', priority: 'high', tag: 'Reja' },
-  { id: 't4', title: 'Ota-onalar bilan bog‘lanish', detail: 'Kam qatnagan o‘quvchi · 3 ta', time: '14:00', status: 'pending', priority: 'mid', tag: 'Aloqa' },
-  { id: 't5', title: 'Bugungi dars mavzusini yozish', detail: 'Present Perfect · 9-sinf', time: '08:40', status: 'done', priority: 'low', tag: 'Dars' },
-  { id: 't6', title: 'Davomatni belgilash', detail: 'Barcha guruhlar · 08:00', time: '08:00', status: 'done', priority: 'low', tag: 'Davomat' },
+  { id: 't1', title: '7-sinf jurnalini töldiriş', detail: 'Ingliz tili · 16:00 gaça', time: '09:30', status: 'progress', priority: 'high', tag: 'Jurnal' },
+  { id: 't2', title: 'Uy vazifasini baholaş', detail: '8-sinf · 14 ta iş', time: '11:00', status: 'pending', priority: 'mid', tag: 'Baho' },
+  { id: 't3', title: 'Dars rejasi tasdiqlaş', detail: 'Hafta 12 · menejer kutmoqda', time: '12:15', status: 'pending', priority: 'high', tag: 'Reja' },
+  { id: 't4', title: 'Ota-onalar bilan boğlaniş', detail: 'Kam qatnagan öquvçi · 3 ta', time: '14:00', status: 'pending', priority: 'mid', tag: 'Aloqa' },
+  { id: 't5', title: 'Bugungi dars mavzusini yoziş', detail: 'Present Perfect · 9-sinf', time: '08:40', status: 'done', priority: 'low', tag: 'Dars' },
+  { id: 't6', title: 'Davomatni belgilaş', detail: 'Barça guruhlar · 08:00', time: '08:00', status: 'done', priority: 'low', tag: 'Davomat' },
 ];
 
-const PRIORITY_LABEL: Record<TaskPriority, string> = { high: 'Shoshilinch', mid: 'O‘rtacha', low: 'Oddiy' };
+const PRIORITY_LABEL: Record<TaskPriority, string> = { high: 'Şoşilinç', mid: 'Örtaça', low: 'Oddiy' };
 const STATUS_LABEL: Record<TaskStatus, string> = { pending: 'Kutilmoqda', progress: 'Jarayonda', done: 'Bajarildi' };
 
 function greetingByHour() {
@@ -55,7 +55,7 @@ function greetingByHour() {
   if (hour < 5) return 'Tungi soat';
   if (hour < 12) return 'Xayrli tong';
   if (hour < 17) return 'Xayrli kun';
-  if (hour < 21) return 'Xayrli kech';
+  if (hour < 21) return 'Xayrli keç';
   return 'Xayrli tun';
 }
 
@@ -67,11 +67,11 @@ export default function TeacherDashboardPage() {
   useEffect(() => {
     getTeacherDashboard()
       .then(setData)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Ma’lumotlarni yuklab bo‘lmadi.'));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Ma’lumotlarni yuklab bölmadi.'));
   }, []);
 
   const user = getAdminUser();
-  const firstName = (user?.fullName ?? 'O‘qituvchi').trim().split(/\s+/)[0];
+  const firstName = (user?.fullName ?? 'Öqituvçi').trim().split(/\s+/)[0];
   const now = new Date();
   const dateLabel = `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
   const dayIndex = now.getDay() === 0 ? 7 : now.getDay();
@@ -108,9 +108,9 @@ export default function TeacherDashboardPage() {
   return <div className="teacher-dash">
     <header className="teacher-dash-greeting">
       <div className="teacher-dash-greet-copy">
-        <span className="teacher-dash-eyebrow"><LayoutDashboard size={14} /> BUGUNGI ISH JOYI</span>
+        <span className="teacher-dash-eyebrow"><LayoutDashboard size={14} /> BUGUNGI IŞ JOYI</span>
         <h1>{greetingByHour()}, {firstName}</h1>
-        <p>{dateLabel} · Roziy maktabi o‘qituvchisi paneli</p>
+        <p>{dateLabel} · Roziy maktabi öqituvçisi paneli</p>
       </div>
       <div className="teacher-dash-date-card">
         <span className="teacher-dash-date-day">{now.getDate()}</span>
@@ -125,7 +125,7 @@ export default function TeacherDashboardPage() {
         <section className="teacher-dash-hero">
           <div className="teacher-dash-hero-top">
             <span className="teacher-dash-hero-badge"><Sparkles size={14} /> BUGUNIY FOKUS</span>
-            <Link to={teacherRoute('/teacher/schedule')} className="teacher-dash-hero-link">Jadvalni ochish <ArrowRight size={14} /></Link>
+            <Link to={teacherRoute('/teacher/schedule')} className="teacher-dash-hero-link">Jadvalni oçiş <ArrowRight size={14} /></Link>
           </div>
           {nextLesson ? <div className="teacher-dash-hero-body">
             <div className="teacher-dash-hero-time">
@@ -136,20 +136,20 @@ export default function TeacherDashboardPage() {
             <div className="teacher-dash-hero-info">
               <small key="nl-group">KEYINGI DARS</small>
               <h2>{nextLesson.group.name}</h2>
-              <p>{nextLesson.group.studentCount} nafar o‘quvchi · dars jadvali bo‘yicha</p>
+              <p>{nextLesson.group.studentCount} nafar öquvçi · dars jadvali böyiça</p>
             </div>
-            <Link className="teacher-dash-hero-cta" to={teacherRoute(`/teacher/groups/${nextLesson.group.id}`)}>Guruhni ochish <ArrowRight size={15} /></Link>
+            <Link className="teacher-dash-hero-cta" to={teacherRoute(`/teacher/groups/${nextLesson.group.id}`)}>Guruhni oçiş <ArrowRight size={15} /></Link>
           </div> : <div className="teacher-dash-hero-body">
-            <div className="teacher-dash-hero-time"><CalendarCheck size={18} /><b>Bo‘sh</b></div>
+            <div className="teacher-dash-hero-time"><CalendarCheck size={18} /><b>Böş</b></div>
             <div className="teacher-dash-hero-info">
               <small>BUGUN</small>
               <h2>Bugun dars belgilanmagan</h2>
-              <p>Jadval bo‘yicha bugun mashg‘ulot yo‘q — rejalashtirish va tayyorgarlikka vaqt.</p>
+              <p>Jadval böyiça bugun maşğulot yöq — rejalaştiriş va tayyorgarlikka vaqt.</p>
             </div>
             <Link className="teacher-dash-hero-cta" to={teacherRoute('/teacher/schedule')}>Haftalik jadval <ArrowRight size={15} /></Link>
           </div>}
           <div className="teacher-dash-hero-progress">
-            <div className="teacher-dash-progress-head"><span>Kunlik bajarilish</span><b>{completion}%</b></div>
+            <div className="teacher-dash-progress-head"><span>Kunlik bajariliş</span><b>{completion}%</b></div>
             <div className="teacher-dash-progress-track"><i style={{ width: `${completion}%` }} /></div>
             <div className="teacher-dash-progress-meta"><span>{doneCount} bajarildi</span><span>{progressCount} jarayonda</span><span>{pendingCount} kutilmoqda</span></div>
           </div>
@@ -163,8 +163,8 @@ export default function TeacherDashboardPage() {
           </article>
           <article className="teacher-dash-stat">
             <span className="teacher-dash-stat-icon mint"><GraduationCap size={18} /></span>
-            <div><small>O‘quvchilar</small><strong>{stats.students || '—'}</strong></div>
-            <Link to={teacherRoute('/teacher/groups')} aria-label="O‘quvchilar"><ArrowRight size={15} /></Link>
+            <div><small>Öquvçilar</small><strong>{stats.students || '—'}</strong></div>
+            <Link to={teacherRoute('/teacher/groups')} aria-label="Öquvçilar"><ArrowRight size={15} /></Link>
           </article>
           <article className="teacher-dash-stat">
             <span className="teacher-dash-stat-icon sky"><CalendarDays size={18} /></span>
@@ -182,7 +182,7 @@ export default function TeacherDashboardPage() {
           <header className="teacher-dash-section-head">
             <div>
               <span className="teacher-dash-eyebrow"><ListChecks size={14} /> BUGUNGI VAZIFALAR</span>
-              <h2>Kunlik ro‘yxat</h2>
+              <h2>Kunlik röyxat</h2>
             </div>
             <div className="teacher-dash-task-filters">
               <span className="is-done">{doneCount} bajarildi</span>
@@ -211,19 +211,19 @@ export default function TeacherDashboardPage() {
           <header className="teacher-dash-section-head">
             <div>
               <span className="teacher-dash-eyebrow"><CalendarDays size={14} /> BUGUNGI DARSLAR</span>
-              <h2>Jadval bo‘yicha</h2>
+              <h2>Jadval böyiça</h2>
             </div>
-            <Link to={teacherRoute('/teacher/schedule')}>To‘liq jadval <ArrowRight size={14} /></Link>
+            <Link to={teacherRoute('/teacher/schedule')}>Töliq jadval <ArrowRight size={14} /></Link>
           </header>
           {todayLessons.length ? <div className="teacher-dash-lesson-row">
             {todayLessons.map(({ group, slot }, index) => <Link key={`${group.id}-${slot.start_time}-${index}`} to={teacherRoute(`/teacher/groups/${group.id}`)} className="teacher-dash-lesson-card">
               <time><b>{slot.start_time.slice(0, 5)}</b><span>{slot.end_time.slice(0, 5)}</span></time>
-              <div><strong>{group.name}</strong><small>{group.studentCount} o‘quvchi</small></div>
+              <div><strong>{group.name}</strong><small>{group.studentCount} öquvçi</small></div>
               <ArrowRight size={15} />
             </Link>)}
           </div> : <div className="teacher-dash-lesson-empty">
             <CalendarCheck size={20} />
-            <div><strong>Bugun dars yo‘q</strong><span>Keyingi mashg‘ulotlar jadvalda ko‘rsatilgan.</span></div>
+            <div><strong>Bugun dars yöq</strong><span>Keyingi maşğulotlar jadvalda körsatilgan.</span></div>
           </div>}
         </section>
       </div>
@@ -234,7 +234,7 @@ export default function TeacherDashboardPage() {
           <div className="teacher-dash-quick-grid">
             <Link to={teacherRoute('/teacher/journal')}><span><ClipboardCheck size={17} /></span><b>Jurnal</b></Link>
             <Link to={teacherRoute('/teacher/groups')}><span><BookOpenCheck size={17} /></span><b>Guruhlar</b></Link>
-            <Link to={teacherRoute('/teacher/groups')}><span><GraduationCap size={17} /></span><b>O‘quvchilar</b></Link>
+            <Link to={teacherRoute('/teacher/groups')}><span><GraduationCap size={17} /></span><b>Öquvçilar</b></Link>
             <Link to={teacherRoute('/teacher/schedule')}><span><CalendarDays size={17} /></span><b>Jadval</b></Link>
           </div>
         </section>
@@ -250,7 +250,7 @@ export default function TeacherDashboardPage() {
                 <ArrowRight size={14} />
               </Link>;
             })}
-          </div> : <div className="teacher-dash-rail-empty">Menejer tomonidan mavzu rejalashtirilmagan.</div>}
+          </div> : <div className="teacher-dash-rail-empty">Menejer tomonidan mavzu rejalaştirilmagan.</div>}
         </section>
 
         <section className="teacher-dash-rail-card teacher-dash-workload">
@@ -258,17 +258,17 @@ export default function TeacherDashboardPage() {
           <div className="teacher-dash-workload-numbers">
             <div><small>Dars soati</small><b>{stats.weekLessons}</b></div>
             <div><small>Guruh</small><b>{stats.groups}</b></div>
-            <div><small>O‘quvchi</small><b>{stats.students}</b></div>
+            <div><small>Öquvçi</small><b>{stats.students}</b></div>
           </div>
           <div className="teacher-dash-workload-bar">
             <i style={{ width: `${Math.min(100, stats.weekLessons * 8)}%` }} />
           </div>
-          <p>Haftalik dars yuklamasi jadval bo‘yicha hisoblanadi.</p>
+          <p>Haftalik dars yuklamasi jadval böyiça hisoblanadi.</p>
         </section>
 
         <section className="teacher-dash-rail-card teacher-dash-tip">
           <span className="teacher-dash-eyebrow"><Sparkles size={14} /> MASLAHAT</span>
-          <p>Jurnalni dars tugagach darhol to‘ldirishingiz baholarni aniqroq saqlaydi va keyingi darsga tayyorgarlikni osonlashtiradi.</p>
+          <p>Jurnalni dars tugagaç darhol töldirişingiz baholarni aniqroq saqlaydi va keyingi darsga tayyorgarlikni osonlaştiradi.</p>
         </section>
       </aside>
     </div>

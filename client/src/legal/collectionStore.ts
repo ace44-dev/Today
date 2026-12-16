@@ -9,18 +9,18 @@ import { getLegalState, legalAction, subscribeLegal } from './legalStore';
 export type Stage = 'reminder' | 'notice' | 'claim' | 'court' | 'settled';
 export const STAGES: { id: Stage; label: string }[] = [
   { id: 'reminder', label: 'Eslatma' },
-  { id: 'notice', label: 'Ogohlantirish xati' },
+  { id: 'notice', label: 'Ogohlantiriş xati' },
   { id: 'claim', label: 'Da‘vo arizasi' },
   { id: 'court', label: 'Sud' },
-  { id: 'settled', label: 'Kelishuv' },
+  { id: 'settled', label: 'Kelişuv' },
 ];
 export const stageLabel = (id: Stage) => STAGES.find((item) => item.id === id)?.label ?? id;
 
 export type Channel = 'call' | 'sms' | 'visit' | 'letter';
 export const CHANNELS: { id: Channel; label: string }[] = [
-  { id: 'call', label: 'Qo‘ng‘iroq' },
+  { id: 'call', label: 'Qönğiroq' },
   { id: 'sms', label: 'SMS / Telegram' },
-  { id: 'visit', label: 'Uchrashuv' },
+  { id: 'visit', label: 'Uçraşuv' },
   { id: 'letter', label: 'Xat' },
 ];
 export const channelLabel = (id: Channel) => CHANNELS.find((item) => item.id === id)?.label ?? id;

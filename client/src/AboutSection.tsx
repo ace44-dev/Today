@@ -10,11 +10,11 @@ import {
 import Reveal from './components/Reveal'
 
 const facts: [string, string][] = [
-	['Tashkil topgan sana', '2019-yil 16-sentabr'],
-	['Ta’lim yo‘nalishi', 'Fanlar va xorijiy tillar'],
-	['Shiorimiz', 'Yurakdan o‘qitamiz!'],
-	['Ish tajribasi', '7 yil'],
-	['Ta’lim xizmatidan foydalanganlar', '9 000+ o‘quvchi'],
+	['Taşkil topgan sana', '2019-yil 16-sentabr'],
+	['Ta’lim yönalişi', 'Fanlar va xorijiy tillar'],
+	['Şiorimiz', 'Yurakdan öqitamiz!'],
+	['Iş tajribasi', '7 yil'],
+	['Ta’lim xizmatidan foydalanganlar', '9 000+ öquvçi'],
 	['Test va til sertifikatlari natijasi', '89,6%'],
 	['Ustozlar va servis xodimlari', '60 ga yaqin'],
 ]
@@ -60,8 +60,8 @@ export default function AboutSection() {
 						</h2>
 					</div>
 					<p className='max-w-md text-sm leading-7 text-ink/55 lg:justify-self-end'>
-						Today Ta’lim Markazi — Xorazmda faoliyat yurituvchi, o‘quvchilarning
-						bilim va salohiyatini rivojlantirishga intiluvchi ta’lim markazi.
+						Today Ta’lim Markazi — Xorazmda faoliyat yurituvçi, öquvçilarning
+						bilim va salohiyatini rivojlantirişga intiluvçi ta’lim markazi.
 					</p>
 				</Reveal>
 
@@ -76,9 +76,9 @@ export default function AboutSection() {
 								Ta’lim — kelajakka sarmoya
 							</h3>
 							<p className='mt-3 max-w-sm text-[13px] leading-7 text-ink/55'>
-								Biz fanlar va xorijiy tillarni o‘rganish, imtihonlarga
-								tayyorlanish hamda o‘quvchilarning maqsadlariga erishishiga
-								ko‘maklashamiz.
+								Biz fanlar va xorijiy tillarni örganiş, imtihonlarga
+								tayyorlaniş hamda öquvçilarning maqsadlariga erişişiga
+								kömaklaşamiz.
 							</p>
 							<span className='mt-7 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-moss'>
 								<BookOpen size={14} /> Fanlar va tillar
@@ -96,11 +96,11 @@ export default function AboutSection() {
 									Bilim va tajriba
 								</h3>
 								<p className='mt-3 max-w-sm text-[13px] leading-7 text-cream/75'>
-									Tajribali ustozlar, tizimli darslar va qulay o‘quv muhiti
-									orqali o‘quvchilarning rivojlanishini qo‘llab-quvvatlaymiz.
+									Tajribali ustozlar, tizimli darslar va qulay öquv muhiti
+									orqali öquvçilarning rivojlanişini qöllab-quvvatlaymiz.
 								</p>
 								<p className='mt-8 border-t border-cream/20 pt-5 font-serif text-2xl italic text-lime'>
-									“Yurakdan o‘qitamiz!”
+									“Yurakdan öqitamiz!”
 								</p>
 							</div>
 						</article>
@@ -120,7 +120,7 @@ export default function AboutSection() {
 
 								<dl className='mt-6 divide-y divide-line'>
 									{facts
-										.filter(([key]) => key !== 'Shiorimiz')
+										.filter(([key]) => key !== 'Şiorimiz')
 										.map(([key, value]) => (
 											<div
 												key={key}
@@ -145,9 +145,9 @@ export default function AboutSection() {
 									Birgalikda orzu qilamiz
 								</h3>
 								<p className='mt-4 text-[13px] leading-7 text-ink/55'>
-									Today Ta’lim Markazida o‘quvchilar o‘z maqsadlarini belgilab,
-									kelajak rejalari ustida birgalikda ishlaydilar. Har bir orzu —
-									yangi maqsad sari tashlangan qadam.
+									Today Ta’lim Markazida öquvçilar öz maqsadlarini belgilab,
+									kelajak rejalari ustida birgalikda işlaydilar. Har bir orzu —
+									yangi maqsad sari taşlangan qadam.
 								</p>
 
 								<div className='mt-5 overflow-hidden rounded-[1.35rem] bg-ink'>
@@ -159,7 +159,7 @@ export default function AboutSection() {
 										preload='metadata'
 										aria-label='Vision Board 2026 videosi'
 									>
-										Brauzeringiz videoni qo‘llab-quvvatlamaydi.
+										Brauzeringiz videoni qöllab-quvvatlamaydi.
 									</video>
 								</div>
 
@@ -169,7 +169,7 @@ export default function AboutSection() {
 									</p>
 									<p className='mt-2 text-[13px] leading-7 text-ink/55'>
 										Maqsadlar, orzular va yangi imkoniyatlar. Birgalikda
-										rejalashtiramiz, o‘rganamiz va kelajak sari intilamiz.
+										rejalaştiramiz, örganamiz va kelajak sari intilamiz.
 									</p>
 								</div>
 							</article>
@@ -182,16 +182,16 @@ export default function AboutSection() {
 										<span className='absolute inline-flex h-full w-full animate-ping rounded-full bg-moss opacity-60' />
 										<span className='relative inline-flex h-2 w-2 rounded-full bg-moss' />
 									</span>
-									Yangi guruhlarga qabul ochiq
+									Yangi guruhlarga qabul oçiq
 								</p>
 								<p className='mt-2 text-[13px] leading-6 text-forest/70'>
-									Mos kurs va darajani tanlashda bepul yordam beramiz.
+									Mos kurs va darajani tanlaşda bepul yordam beramiz.
 								</p>
 								<a
 									href='#application'
 									className='mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-forest underline underline-offset-4 transition-colors hover:text-moss'
 								>
-									Ariza qoldirish <ArrowUpRight size={14} />
+									Ariza qoldiriş <ArrowUpRight size={14} />
 								</a>
 							</div>
 						</Reveal>
@@ -229,7 +229,7 @@ export default function AboutSection() {
 												preload='metadata'
 												aria-label={`${title} loyihasi videosi`}
 											>
-												Brauzeringiz videoni qo‘llab-quvvatlamaydi.
+												Brauzeringiz videoni qöllab-quvvatlamaydi.
 											</video>
 										</div>
 

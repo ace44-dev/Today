@@ -21,14 +21,14 @@ const compact = (value: number) => {
 };
 const greeting = () => {
   const hour = new Date().getHours();
-  return hour < 5 ? "Xayrli tun" : hour < 12 ? "Xayrli tong" : hour < 18 ? "Xayrli kun" : "Xayrli kech";
+  return hour < 5 ? "Xayrli tun" : hour < 12 ? "Xayrli tong" : hour < 18 ? "Xayrli kun" : "Xayrli keç";
 };
 
 function Delta({ now, prev, unit = "%", invert = false, suffix = "oldingisiga nisbatan" }: { now: number | null; prev: number | null; unit?: "%" | "pp"; invert?: boolean; suffix?: string }) {
-  if (now === null || prev === null || (unit === "%" && prev === 0)) return <span className="cd-delta is-flat"><Minus size={13} />Taqqoslash yo‘q</span>;
+  if (now === null || prev === null || (unit === "%" && prev === 0)) return <span className="cd-delta is-flat"><Minus size={13} />Taqqoslaş yöq</span>;
   const diff = unit === "%" ? ((now - prev) / prev) * 100 : now - prev;
   const rounded = Math.round(diff * 10) / 10;
-  if (rounded === 0) return <span className="cd-delta is-flat"><Minus size={13} />O‘zgarmagan</span>;
+  if (rounded === 0) return <span className="cd-delta is-flat"><Minus size={13} />Özgarmagan</span>;
   const good = invert ? rounded < 0 : rounded > 0;
   const Icon = rounded > 0 ? ArrowUpRight : ArrowDownRight;
   return <span className={`cd-delta ${good ? "is-good" : "is-bad"}`}><Icon size={14} />{rounded > 0 ? "+" : ""}{rounded}{unit === "%" ? "%" : " pp"} <small>{suffix}</small></span>;
@@ -48,7 +48,7 @@ function Kpi({ icon, label, value, note, to, tone = "navy" }: { icon: ReactNode;
 function RevenueChart({ series }: { series: CeoOverview["series"] }) {
   const max = Math.max(1, ...series.flatMap((row) => [row.income, row.expenses + row.payroll + row.kpi]));
   return (
-    <div className="cd-chart" role="img" aria-label="Oxirgi 6 oy tushum va xarajat">
+    <div className="cd-chart" role="img" aria-label="Oxirgi 6 oy tuşum va xarajat">
       {series.map((row, index) => {
         const spend = row.expenses + row.payroll + row.kpi;
         const last = index === series.length - 1;
@@ -69,7 +69,7 @@ function RevenueChart({ series }: { series: CeoOverview["series"] }) {
 const FUNNEL: { status: string; label: string }[] = [
   { status: "waiting", label: "Imtihon kutmoqda" },
   { status: "testing", label: "Imtihonda" },
-  { status: "tested", label: "Test topshirgan" },
+  { status: "tested", label: "Test topşirgan" },
   { status: "grouped", label: "Guruhga biriktirilgan" },
 ];
 
@@ -83,7 +83,7 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getCeoOverview().then(setCeo).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bo‘lmadi."));
+    getCeoOverview().then(setCeo).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bölmadi."));
     getApplicationStats().then(setApps).catch(() => undefined);
     getStudentStats().then(setStudents).catch(() => undefined);
     getTaskStats().then(setTasks).catch(() => undefined);
@@ -97,12 +97,12 @@ export default function AdminDashboard() {
   const funnelCount = (status: string) => ceo?.students.funnel.find((row) => row.status === status)?.count ?? 0;
 
   const attention = [
-    tasks && tasks.totals.overdue > 0 && { icon: <ListChecks size={18} />, text: `${tasks.totals.overdue} ta vazifa muddatidan o‘tgan`, to: "/admin/tasks", tone: "red" },
+    tasks && tasks.totals.overdue > 0 && { icon: <ListChecks size={18} />, text: `${tasks.totals.overdue} ta vazifa muddatidan ötgan`, to: "/admin/tasks", tone: "red" },
     ceo && ceo.debt.debtors > 0 && { icon: <Wallet size={18} />, text: `${ceo.debt.debtors} ta qarzdor · ${money(ceo.debt.total)}`, to: "/admin/finance", tone: "amber" },
     apps && apps.new > 0 && { icon: <ClipboardList size={18} />, text: `${apps.new} ta yangi ariza javob kutmoqda`, to: "/admin/applications", tone: "amber" },
-    students && students.waiting + students.testing > 0 && { icon: <Users size={18} />, text: `${students.waiting + students.testing} ta o‘quvchi imtihon kutmoqda`, to: "/admin/exam", tone: "navy" },
-    openCases.length > 0 && { icon: <Gavel size={18} />, text: `${openCases.length} ta ochiq yuridik shikoyat · ${money(casesAmount)}`, to: "", href: moduleUrl("yurist", "/cases"), tone: "red" },
-    occupancy !== null && occupancy < 60 && { icon: <BookOpen size={18} />, text: `Guruhlar atigi ${occupancy}% to‘lgan`, to: "/admin/groups", tone: "amber" },
+    students && students.waiting + students.testing > 0 && { icon: <Users size={18} />, text: `${students.waiting + students.testing} ta öquvçi imtihon kutmoqda`, to: "/admin/exam", tone: "navy" },
+    openCases.length > 0 && { icon: <Gavel size={18} />, text: `${openCases.length} ta oçiq yuridik şikoyat · ${money(casesAmount)}`, to: "", href: moduleUrl("yurist", "/cases"), tone: "red" },
+    occupancy !== null && occupancy < 60 && { icon: <BookOpen size={18} />, text: `Guruhlar atigi ${occupancy}% tölgan`, to: "/admin/groups", tone: "amber" },
   ].filter(Boolean) as { icon: ReactNode; text: string; to: string; href?: string; tone: string }[];
 
   return (
@@ -111,54 +111,54 @@ export default function AdminDashboard() {
         <div>
           <span className="cd-eyebrow">RAHBAR PANELI</span>
           <h2>{greeting()}{user?.fullName ? `, ${user.fullName.split(" ")[0]}` : ""}</h2>
-          <p>Markazning bugungi holati: pul, o‘quvchilar va e’tibor talab qiladigan ishlar.</p>
+          <p>Markazning bugungi holati: pul, öquvçilar va e’tibor talab qiladigan işlar.</p>
         </div>
       </header>
 
       {error && <p role="alert" className="cd-error">{error}</p>}
 
-      <section className="cd-kpis" aria-label="Asosiy ko‘rsatkichlar">
-        <Kpi tone="green" to="/admin/finance" icon={<TrendingUp size={20} />} label="Shu oy tushum" value={current ? `${compact(current.income)} so‘m` : "—"} note={<Delta now={current?.income ?? null} prev={ceo?.prevSameDay.income ?? null} suffix="o‘tgan oyning shu kuniga nisbatan" />} />
-        <Kpi tone={ceo && ceo.debt.total > 0 ? "red" : "navy"} to="/admin/finance" icon={<Wallet size={20} />} label="Umumiy qarzdorlik" value={ceo ? `${compact(ceo.debt.total)} so‘m` : "—"} note={ceo ? `${ceo.debt.debtors} ta o‘quvchi qarzdor` : ""} />
-        <Kpi to="/admin/students" icon={<Users size={20} />} label="Faol o‘quvchilar" value={ceo ? ceo.students.active : "—"} note={current ? <>Shu oy yangi: <b>{current.students}</b> <Delta now={current.students} prev={ceo?.prevSameDay.students ?? null} suffix="o‘tgan oyga nisbatan" /></> : ""} />
+      <section className="cd-kpis" aria-label="Asosiy körsatkiçlar">
+        <Kpi tone="green" to="/admin/finance" icon={<TrendingUp size={20} />} label="Şu oy tuşum" value={current ? `${compact(current.income)} söm` : "—"} note={<Delta now={current?.income ?? null} prev={ceo?.prevSameDay.income ?? null} suffix="ötgan oyning şu kuniga nisbatan" />} />
+        <Kpi tone={ceo && ceo.debt.total > 0 ? "red" : "navy"} to="/admin/finance" icon={<Wallet size={20} />} label="Umumiy qarzdorlik" value={ceo ? `${compact(ceo.debt.total)} söm` : "—"} note={ceo ? `${ceo.debt.debtors} ta öquvçi qarzdor` : ""} />
+        <Kpi to="/admin/students" icon={<Users size={20} />} label="Faol öquvçilar" value={ceo ? ceo.students.active : "—"} note={current ? <>Şu oy yangi: <b>{current.students}</b> <Delta now={current.students} prev={ceo?.prevSameDay.students ?? null} suffix="ötgan oyga nisbatan" /></> : ""} />
         <Kpi tone="green" to="/admin/attendance" icon={<CalendarCheck size={20} />} label="Davomat · 30 kun" value={ceo?.attendance.rate != null ? `${ceo.attendance.rate}%` : "—"} note={<Delta unit="pp" now={ceo?.attendance.rate ?? null} prev={ceo?.attendance.prevRate ?? null} suffix="oldingi 30 kunga nisbatan" />} />
-        <Kpi tone={occupancy !== null && occupancy < 60 ? "amber" : "navy"} to="/admin/groups" icon={<BookOpen size={20} />} label="Guruhlar to‘ldirilishi" value={occupancy !== null ? `${occupancy}%` : "—"} note={ceo ? `${ceo.groups.filled} / ${ceo.groups.seats} o‘rin · ${ceo.groups.groups} guruh` : ""} />
+        <Kpi tone={occupancy !== null && occupancy < 60 ? "amber" : "navy"} to="/admin/groups" icon={<BookOpen size={20} />} label="Guruhlar töldirilişi" value={occupancy !== null ? `${occupancy}%` : "—"} note={ceo ? `${ceo.groups.filled} / ${ceo.groups.seats} örin · ${ceo.groups.groups} guruh` : ""} />
       </section>
 
       <div className="cd-grid">
         <section className="cd-card cd-span-2">
           <div className="cd-card-head">
-            <div><h3>Tushum va xarajat</h3><p>Oxirgi 6 oy · xarajat = xarajatlar + xodim oyligi + KPI</p></div>
-            <div className="cd-legend"><span><i className="is-income" />Tushum</span><span><i className="is-spend" />Xarajat</span></div>
+            <div><h3>Tuşum va xarajat</h3><p>Oxirgi 6 oy · xarajat = xarajatlar + xodim oyligi + KPI</p></div>
+            <div className="cd-legend"><span><i className="is-income" />Tuşum</span><span><i className="is-spend" />Xarajat</span></div>
           </div>
           {ceo ? <RevenueChart series={ceo.series} /> : <div className="cd-skeleton" />}
           {current && current.income > 0 && (
-            <div className="cd-split" aria-label="Shu oy tushum tarkibi">
+            <div className="cd-split" aria-label="Şu oy tuşum tarkibi">
               <div className="cd-split-bar">
                 <span style={{ width: `${(current.course / current.income) * 100}%` }} />
                 <span className="is-book" style={{ width: `${(current.book / current.income) * 100}%` }} />
               </div>
               <div className="cd-split-legend">
-                <span><i />Kurs <b>{Math.round((current.course / current.income) * 1000) / 10}%</b> · {compact(current.course)} so‘m</span>
-                <span><i className="is-book" />Kitob <b>{Math.round((current.book / current.income) * 1000) / 10}%</b> · {compact(current.book)} so‘m</span>
+                <span><i />Kurs <b>{Math.round((current.course / current.income) * 1000) / 10}%</b> · {compact(current.course)} söm</span>
+                <span><i className="is-book" />Kitob <b>{Math.round((current.book / current.income) * 1000) / 10}%</b> · {compact(current.book)} söm</span>
                 <Link to={panelPath("/admin/analytics")} className="cd-link">Batafsil analitika</Link>
               </div>
             </div>
           )}
           {current && (
             <dl className="cd-facts">
-              <div><dt>Shu oy xarajat (oyliksiz)</dt><dd>{money(current.expenses)}</dd></div>
-              <div><dt>Shu oy xodimlarga</dt><dd>{money(current.payroll + current.kpi)}</dd><small>oylik {money(current.payroll)} + KPI {money(current.kpi)}</small></div>
-              <div><dt>Shu oy qoldiq</dt><dd className={current.balance < 0 ? "is-bad" : "is-good"}>{money(current.balance)}</dd></div>
-              <div><dt>6 oy tushum</dt><dd>{money(ceo!.series.reduce((sum, row) => sum + row.income, 0))}</dd></div>
+              <div><dt>Şu oy xarajat (oyliksiz)</dt><dd>{money(current.expenses)}</dd></div>
+              <div><dt>Şu oy xodimlarga</dt><dd>{money(current.payroll + current.kpi)}</dd><small>oylik {money(current.payroll)} + KPI {money(current.kpi)}</small></div>
+              <div><dt>Şu oy qoldiq</dt><dd className={current.balance < 0 ? "is-bad" : "is-good"}>{money(current.balance)}</dd></div>
+              <div><dt>6 oy tuşum</dt><dd>{money(ceo!.series.reduce((sum, row) => sum + row.income, 0))}</dd></div>
             </dl>
           )}
         </section>
 
         <section className="cd-card">
-          <div className="cd-card-head"><div><h3>E’tibor talab qiladi</h3><p>Hozir hal qilinadigan ishlar</p></div></div>
+          <div className="cd-card-head"><div><h3>E’tibor talab qiladi</h3><p>Hozir hal qilinadigan işlar</p></div></div>
           {attention.length === 0 ? (
-            <p className="cd-empty">Hammasi joyida: shoshilinch ish yo‘q.</p>
+            <p className="cd-empty">Hammasi joyida: şoşilinç iş yöq.</p>
           ) : (
             <ul className="cd-attention">
               {attention.map((item) => {
@@ -170,7 +170,7 @@ export default function AdminDashboard() {
         </section>
 
         <section className="cd-card">
-          <div className="cd-card-head"><div><h3>O‘quvchilar oqimi</h3><p>Ro‘yxat → imtihon → guruh</p></div><Link to={panelPath("/admin/students")} className="cd-link">Qabul</Link></div>
+          <div className="cd-card-head"><div><h3>Öquvçilar oqimi</h3><p>Röyxat → imtihon → guruh</p></div><Link to={panelPath("/admin/students")} className="cd-link">Qabul</Link></div>
           <ul className="cd-funnel">
             {FUNNEL.map(({ status, label }) => (
               <li key={status}>
@@ -187,17 +187,17 @@ export default function AdminDashboard() {
             <div><b>{tasks?.totals.total ?? "—"}</b><span>Jami</span></div>
             <div><b>{tasks ? tasks.totals.inProgress + tasks.totals.pending : "—"}</b><span>Jarayonda</span></div>
             <div><b>{tasks ? `${tasks.totals.completionRate}%` : "—"}</b><span>Bajarilgan</span></div>
-            <div className={tasks && tasks.totals.overdue > 0 ? "is-bad" : ""}><b>{tasks?.totals.overdue ?? "—"}</b><span>Muddati o‘tgan</span></div>
+            <div className={tasks && tasks.totals.overdue > 0 ? "is-bad" : ""}><b>{tasks?.totals.overdue ?? "—"}</b><span>Muddati ötgan</span></div>
           </div>
         </section>
 
         <section className="cd-card">
-          <div className="cd-card-head"><div><h3>Yuridik bo‘lim</h3><p>Qarz undirish</p></div><a href={moduleUrl("yurist", "/")} className="cd-link">Ochish</a></div>
+          <div className="cd-card-head"><div><h3>Yuridik bölim</h3><p>Qarz undiriş</p></div><a href={moduleUrl("yurist", "/")} className="cd-link">Oçiş</a></div>
           <div className="cd-mini">
-            <div><b>{openCases.length}</b><span>Ochiq ish</span></div>
+            <div><b>{openCases.length}</b><span>Oçiq iş</span></div>
             <div><b>{compact(casesAmount)}</b><span>Qarz summasi</span></div>
             <div><b>{compact(legal.cases.reduce((sum, item) => sum + item.recoveredAmount, 0))}</b><span>Undirilgan</span></div>
-            <div><b>{legal.cases.filter((item) => item.status === "resolved").length}</b><span>Hal bo‘lgan</span></div>
+            <div><b>{legal.cases.filter((item) => item.status === "resolved").length}</b><span>Hal bölgan</span></div>
           </div>
         </section>
       </div>

@@ -23,7 +23,7 @@ export function absenceContacts(source: Source): AbsenceContact[] {
   const father = source.fatherName?.trim() ? `Ota (${source.fatherName.trim()})` : 'Ota';
   const mother = source.motherName?.trim() ? `Ona (${source.motherName.trim()})` : 'Ona';
   const candidates: Array<[string, Array<string | null | undefined>]> = [
-    ['O‘zi', [source.phone1, source.phone2, ...(source.extra?.student ?? [])]],
+    ['Özi', [source.phone1, source.phone2, ...(source.extra?.student ?? [])]],
     [father, [source.fatherPhone, ...(source.extra?.father ?? [])]],
     [mother, [source.motherPhone, ...(source.extra?.mother ?? [])]],
   ];

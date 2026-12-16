@@ -37,7 +37,7 @@ export class MakeupsService {
     const params: unknown[] = [];
     const where: string[] = [];
     if (status) {
-      if (!['open', 'assigned', 'done', 'cancelled'].includes(status)) throw new BadRequestException('Noto‘g‘ri holat.');
+      if (!['open', 'assigned', 'done', 'cancelled'].includes(status)) throw new BadRequestException('Notöğri holat.');
       params.push(status);
       where.push(`m.status = $${params.length}`);
     }
@@ -70,7 +70,7 @@ export class MakeupsService {
   async take(id: number, actor: Actor, scheduledDate?: string) {
     await this.dataSource.transaction(async (manager) => {
       const row = await this.lockMakeup(manager, id);
-      if (row.status !== 'open') throw new ConflictException('Bu dars allaqachon olingan yoki bekor qilingan.');
+      if (row.status !== 'open') throw new ConflictException('Bu dars allaqaçon olingan yoki bekor qilingan.');
       await manager.query(
         `UPDATE makeup_lessons SET status = 'assigned', support_teacher_id = $2, scheduled_date = $3, updated_at = now() WHERE id = $1`,
         [id, actor.sub, scheduledDate ?? null],
@@ -98,7 +98,7 @@ export class MakeupsService {
   async release(id: number, actor: Actor) {
     await this.dataSource.transaction(async (manager) => {
       const row = await this.lockMakeup(manager, id);
-      if (row.status !== 'assigned') throw new ConflictException('Faqat biriktirilgan, hali o‘tilmagan darsni qaytarish mumkin.');
+      if (row.status !== 'assigned') throw new ConflictException('Faqat biriktirilgan, hali ötilmagan darsni qaytariş mumkin.');
       if (!MANAGE_ROLES.includes(actor.role) && row.supportTeacherId !== actor.sub) throw new ForbiddenException('Bu dars sizga biriktirilmagan.');
       await manager.query(`UPDATE makeup_lessons SET status = 'open', support_teacher_id = NULL, scheduled_date = NULL, updated_at = now() WHERE id = $1`, [id]);
     });
@@ -111,7 +111,7 @@ export class MakeupsService {
     if (!topic) throw new BadRequestException('Dars mavzusini yozing.');
     await this.dataSource.transaction(async (manager) => {
       const row = await this.lockMakeup(manager, id);
-      if (row.status !== 'assigned') throw new ConflictException('Faqat o‘ziga biriktirilgan dars yakunlanadi.');
+      if (row.status !== 'assigned') throw new ConflictException('Faqat öziga biriktirilgan dars yakunlanadi.');
       if (actor.role !== 'superadmin' && row.supportTeacherId !== actor.sub) throw new ForbiddenException('Bu dars sizga biriktirilmagan.');
       await manager.query(
         `UPDATE makeup_lessons SET status = 'done', topic = $2, note = $3, completed_at = now(), updated_at = now() WHERE id = $1`,
@@ -124,7 +124,7 @@ export class MakeupsService {
   async cancel(id: number) {
     await this.dataSource.transaction(async (manager) => {
       const row = await this.lockMakeup(manager, id);
-      if (row.status === 'done') throw new ConflictException('O‘tilgan darsni bekor qilib bo‘lmaydi.');
+      if (row.status === 'done') throw new ConflictException('Ötilgan darsni bekor qilib bölmaydi.');
       await manager.query(
         `UPDATE makeup_lessons SET status = 'cancelled', support_teacher_id = NULL, note = 'Administrator tomonidan bekor qilindi', updated_at = now() WHERE id = $1`,
         [id],
@@ -160,7 +160,7 @@ export class MakeupsService {
    */
   async pay(actor: Actor, periodParam?: string) {
     const period = periodParam || (await this.currentPeriod());
-    if (!PERIOD.test(period)) throw new BadRequestException('Davr YYYY-OO ko‘rinishida bo‘lsin.');
+    if (!PERIOD.test(period)) throw new BadRequestException('Davr YYYY-OO körinişida bölsin.');
     const settings = await this.getSettings();
     const own = actor.role === 'teacher' || actor.role === 'support_teacher';
     const userFilter = own ? actor.sub : null;

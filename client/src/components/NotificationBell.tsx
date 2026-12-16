@@ -65,7 +65,7 @@ export default function NotificationBell({ tasksHref, spine = false }: { tasksHr
     <div ref={box} className="relative">
       <button
         type="button"
-        aria-label={unread ? `Bildirishnomalar: ${unread} ta yangi` : "Bildirishnomalar"}
+        aria-label={unread ? `Bildirishnomalar: ${unread} ta yangi` : "Bildirişnomalar"}
         aria-expanded={open}
         onClick={(event) => {
           if (spine && !open) {
@@ -79,7 +79,7 @@ export default function NotificationBell({ tasksHref, spine = false }: { tasksHr
         className={spine ? "bf-spine-link bf-bell" : "relative grid h-10 w-10 place-items-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}
       >
         <Bell size={19} strokeWidth={1.9} />
-        {spine && <span>Bildirishnomalar</span>}
+        {spine && <span>Bildirişnomalar</span>}
         {spine && unread > 0 && <b className="bf-badge">{unread > 99 ? "99+" : unread}</b>}
         {!spine && unread > 0 && (
           <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[11px] font-bold leading-5 text-white">
@@ -88,17 +88,17 @@ export default function NotificationBell({ tasksHref, spine = false }: { tasksHr
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Bildirishnomalar" style={spine ? place : undefined} className={`${spine ? "z-[200]" : "absolute right-0 z-50 mt-2"} w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-xl`}>
+        <div role="dialog" aria-label="Bildirişnomalar" style={spine ? place : undefined} className={`${spine ? "z-[200]" : "absolute right-0 z-50 mt-2"} w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-xl`}>
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-            <strong className="text-sm text-gray-900">Bildirishnomalar</strong>
+            <strong className="text-sm text-gray-900">Bildirişnomalar</strong>
             {unread > 0 && (
               <button type="button" onClick={() => void readAll()} className="inline-flex items-center gap-1 text-xs font-semibold text-green-700 hover:underline">
-                <CheckCheck size={14} /> Hammasini o‘qilgan qilish
+                <CheckCheck size={14} /> Hammasini öqilgan qiliş
               </button>
             )}
           </div>
           <ul className="max-h-96 overflow-y-auto">
-            {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">Bildirishnomalar yo‘q</li>}
+            {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">Bildirişnomalar yöq</li>}
             {items.map((item) => (
               <li key={item.id}>
                 <NotificationRow item={item} href={item.taskId && tasksHref ? tasksHref : null} onRead={() => { if (!item.readAt) void markNotificationRead(item.id).then(load); }}>
@@ -114,7 +114,7 @@ export default function NotificationBell({ tasksHref, spine = false }: { tasksHr
           </ul>
           {tasksHref && (
             <a href={tasksHref} className="block border-t border-gray-100 px-4 py-2.5 text-center text-sm font-semibold text-green-700 hover:bg-gray-50">
-              Barcha vazifalar
+              Barça vazifalar
             </a>
           )}
         </div>

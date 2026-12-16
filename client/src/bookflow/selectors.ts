@@ -19,16 +19,16 @@ export const REQUEST_STATE_LABEL: Record<RequestState, string> = {
 	new: 'Yangi',
 	ordered: 'Tipografiyada',
 	partial: 'Qisman yuborilgan',
-	shipped: 'Yo‘lda',
+	shipped: 'Yölda',
 	closed: 'Yopilgan',
 	cancelled: 'Bekor qilingan',
 }
 
 export const PAYMENT_STATE_LABEL: Record<PaymentState, string> = {
-	paid: 'To‘langan',
-	overdue: 'Muddati o‘tgan',
+	paid: 'Tölangan',
+	overdue: 'Muddati ötgan',
 	due_soon: 'Muddat yaqin',
-	open: 'To‘lov kutilmoqda',
+	open: 'Tölov kutilmoqda',
 }
 
 export const isoDate = (date: Date): string => {
@@ -78,10 +78,10 @@ export function paymentState(shipment: Shipment, now: Date): PaymentState {
 
 /** "3 kun qoldi" | "Bugun" | "5 kun kechikdi" */
 export function dueLabel(shipment: Shipment, now: Date): string {
-	if (shipment.paidAt) return 'To‘langan'
+	if (shipment.paidAt) return 'Tölangan'
 	const left = daysUntil(shipment.dueDate, now)
 	if (left === 0) return 'Bugun oxirgi kun'
-	return left > 0 ? `${left} kun qoldi` : `${-left} kun kechikdi`
+	return left > 0 ? `${left} kun qoldi` : `${-left} kun keçikdi`
 }
 
 export function shippedQuantity(request: BookRequest, shipments: Shipment[], bookId: string): number {

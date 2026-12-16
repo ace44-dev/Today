@@ -34,11 +34,11 @@ export const getBookflowError = () => loadError
 let loaded = false
 export const isBookflowLoaded = () => loaded
 
-const NO_RIGHTS = 'Bu amal uchun huquqingiz yetarli emas.'
+const NO_RIGHTS = 'Bu amal uçun huquqingiz yetarli emas.'
 function describeLoadError(cause: unknown): string {
-	if (!(cause instanceof Error) || cause instanceof TypeError) return 'Server bilan aloqa yo‘q.'
+	if (!(cause instanceof Error) || cause instanceof TypeError) return 'Server bilan aloqa yöq.'
 	// 403 — odatda filial xodimiga filial biriktirilmagan.
-	if (cause.message === NO_RIGHTS) return 'Hisobingizga filial biriktirilgan bo‘lmasligi yoki ruxsat yo‘q. Administratorga murojaat qiling.'
+	if (cause.message === NO_RIGHTS) return 'Hisobingizga filial biriktirilgan bölmasligi yoki ruxsat yöq. Administratorga murojaat qiling.'
 	return cause.message
 }
 
@@ -67,7 +67,7 @@ async function act(path: string, method: 'POST' | 'PUT', body?: unknown): Promis
 		await refreshBookflow()
 		return OK
 	} catch (cause) {
-		return fail(cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.')
+		return fail(cause instanceof Error ? cause.message : 'Amalni bajarib bölmadi.')
 	}
 }
 
@@ -89,7 +89,7 @@ export const bookflow = {
 
 	/** Ombor mudiri: omborda bor kitobni so'rovga yuboradi (tipografiyasiz). */
 	shipRequest(requestId: string, lines: Line[], dueDate: string): Promise<ActionResult> {
-		if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return Promise.resolve(fail('To‘lov muddatini kiriting.'))
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return Promise.resolve(fail('Tölov muddatini kiriting.'))
 		const cleaned = cleanQuantity(lines)
 		if (cleaned.length === 0) return Promise.resolve(fail('Kamida bitta kitob va soni kerak.'))
 		return act(`/requests/${requestId}/ship`, 'POST', { lines: lineBody(cleaned), dueDate })
@@ -133,9 +133,9 @@ export const bookflow = {
 	handOut(input: { branchId: string; bookId: string; quantity: number; studentId: number | null; studentName: string; paid: number; note: string }): Promise<ActionResult> {
 		const amount = Math.floor(Number(input.quantity))
 		if (!Number.isFinite(amount) || amount <= 0) return Promise.resolve(fail('Sonini kiriting.'))
-		if (input.studentName.trim().length < 2) return Promise.resolve(fail('O‘quvchi ismini kiriting.'))
+		if (input.studentName.trim().length < 2) return Promise.resolve(fail('Öquvçi ismini kiriting.'))
 		const paid = Number(input.paid)
-		if (!Number.isFinite(paid) || paid < 0) return Promise.resolve(fail('Olingan pul noto‘g‘ri.'))
+		if (!Number.isFinite(paid) || paid < 0) return Promise.resolve(fail('Olingan pul notöğri.'))
 		return act('/hand-out', 'POST', {
 			branchId: input.branchId, bookId: input.bookId, quantity: amount, studentName: input.studentName.trim(),
 			...(input.studentId === null ? {} : { studentId: input.studentId }), paid, note: input.note.trim(),
@@ -167,13 +167,13 @@ export const bookflow = {
 	/** Ombor mudiri: inventarizatsiya bo'yicha qoldiqni to'g'rilash. */
 	adjustStock(location: LocationId, bookId: string, newQuantity: number, note: string): Promise<ActionResult> {
 		const target = Math.floor(Number(newQuantity))
-		if (!Number.isFinite(target) || target < 0) return Promise.resolve(fail('Qoldiq manfiy bo‘lishi mumkin emas.'))
+		if (!Number.isFinite(target) || target < 0) return Promise.resolve(fail('Qoldiq manfiy bölişi mumkin emas.'))
 		return act('/stock/adjust', 'POST', { locationId: location, bookId, quantity: target, note: note.trim() })
 	},
 
 	setPaymentTermDays(days: number): Promise<ActionResult> {
 		const value = Math.floor(Number(days))
-		if (!Number.isFinite(value) || value < 1 || value > 120) return Promise.resolve(fail('Muddat 1–120 kun oralig‘ida bo‘lsin.'))
+		if (!Number.isFinite(value) || value < 1 || value > 120) return Promise.resolve(fail('Muddat 1–120 kun oraliğida bölsin.'))
 		return act('/payment-term', 'PUT', { days: value })
 	},
 }

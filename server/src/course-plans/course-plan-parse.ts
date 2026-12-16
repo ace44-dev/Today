@@ -16,17 +16,17 @@ function levelOf(value: unknown): number | null {
 
 /** Tahrirlagichdan yoki fayldan kelgan mavzularni tozalaydi: bo'shlarini tashlaydi, uzunligini cheklaydi. */
 export function normalizeUnits(raw: unknown): UnitInput[] {
-  if (!Array.isArray(raw)) throw new Error('Mavzular ro‘yxati noto‘g‘ri.');
+  if (!Array.isArray(raw)) throw new Error('Mavzular röyxati notöğri.');
   const units: UnitInput[] = [];
   for (const item of raw as { id?: unknown; title?: unknown; level?: unknown }[]) {
     const title = clean(item?.title);
     if (!title) continue;
-    if (title.length > MAX_TITLE) throw new Error(`Mavzu nomi ${MAX_TITLE} belgidan oshmasin.`);
+    if (title.length > MAX_TITLE) throw new Error(`Mavzu nomi ${MAX_TITLE} belgidan oşmasin.`);
     const id = Number.isInteger(item.id) && (item.id as number) > 0 ? (item.id as number) : undefined;
     units.push({ ...(id ? { id } : {}), title, level: levelOf(item.level) });
   }
   if (units.length === 0) throw new Error('Kamida bitta mavzu kerak.');
-  if (units.length > MAX_UNITS) throw new Error(`Mavzular ${MAX_UNITS} tadan oshmasin.`);
+  if (units.length > MAX_UNITS) throw new Error(`Mavzular ${MAX_UNITS} tadan oşmasin.`);
   return units;
 }
 

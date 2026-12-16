@@ -50,9 +50,9 @@ export function missingRequired(row: {
   const checks: Array<[string, boolean]> = [
     ['ism-familiya', has(row.fullName)],
     ['asosiy telefon', has(row.phone1)],
-    ['tug‘ilgan sana', has(row.birthDate)],
+    ['tuğilgan sana', has(row.birthDate)],
     ['sinf', has(row.grade)],
-    ['o‘qish joyi', has(row.school)],
+    ['öqiş joyi', has(row.school)],
   ];
   if (row.grade === STUDENT_GRADE) checks.push(['fakultet', has(row.faculty)]);
   checks.push(['ta’lim tili', has(row.medium)], ['kurs', (row.courses?.length ?? 0) > 0]);
@@ -63,23 +63,23 @@ export function intakeCompleteness(row: IntakeCompletenessInput): IntakeComplete
   const checks: Array<[string, boolean]> = [
     ['ism-familiya', has(row.fullName)],
     ['asosiy telefon', has(row.phone1)],
-    ['tug‘ilgan sana', has(row.birthDate)],
+    ['tuğilgan sana', has(row.birthDate)],
     ['sinf', has(row.grade)],
     ['tuman', has(row.district)],
     ['mahalla', has(row.mahalla)],
-    ['ko‘cha', has(row.street)],
+    ['köça', has(row.street)],
     ['uy raqami', has(row.houseNo)],
-    ['o‘qish joyi', has(row.school)],
+    ['öqiş joyi', has(row.school)],
   ];
   if (row.grade === STUDENT_GRADE) checks.push(['fakultet', has(row.faculty)]);
   checks.push(
     ['kurs', (row.courses?.length ?? 0) > 0 || (row.subjects?.length ?? 0) > 0],
     ['ta’lim tili', has(row.medium)],
     ['otaning ismi', has(row.fatherName)],
-    ['otaning ish joyi', has(row.fatherJob)],
+    ['otaning iş joyi', has(row.fatherJob)],
     ['ota telefoni', has(row.fatherPhone)],
     ['onaning ismi', has(row.motherName)],
-    ['onaning ish joyi', has(row.motherJob)],
+    ['onaning iş joyi', has(row.motherJob)],
     ['ona telefoni', has(row.motherPhone)],
     ['manba', has(row.source)],
   );

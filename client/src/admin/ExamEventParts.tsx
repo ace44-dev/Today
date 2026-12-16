@@ -10,12 +10,12 @@ export function EventProgress({ event }: { event: Pick<ExamEventSummary, 'total'
   const percent = (count: number) => (event.total ? `${(count / event.total) * 100}%` : '0%');
   return (
     <div className="exam-progress">
-      <div className="exam-progress-bar" role="img" aria-label={`${event.submitted} topshirdi, ${event.inProgress} testda, ${event.waiting} kutmoqda`}>
+      <div className="exam-progress-bar" role="img" aria-label={`${event.submitted} topşirdi, ${event.inProgress} testda, ${event.waiting} kutmoqda`}>
         <i className="is-submitted" style={{ width: percent(event.submitted) }} />
         <i className="is-in_progress" style={{ width: percent(event.inProgress) }} />
         <i className="is-absent" style={{ width: percent(event.absent) }} />
       </div>
-      <small>{event.total} kishi: {event.submitted} topshirdi · {event.inProgress} testda · {event.waiting} kutmoqda{event.absent ? ` · ${event.absent} kelmadi` : ''}</small>
+      <small>{event.total} kişi: {event.submitted} topşirdi · {event.inProgress} testda · {event.waiting} kutmoqda{event.absent ? ` · ${event.absent} kelmadi` : ''}</small>
     </div>
   );
 }

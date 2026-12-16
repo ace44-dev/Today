@@ -42,15 +42,15 @@ const ROLE_LABELS: Record<AppRole, string> = {
   superadmin: "Superadmin",
   manager: "Menejer",
   examiner: "Examiner",
-  teacher: "O‘qituvchi",
-  publisher: "Nashriyot (tipografiya)",
-  author: "Savol tuzuvchi",
+  teacher: "Öqituvçi",
+  publisher: "Naşriyot (tipografiya)",
+  author: "Savol tuzuvçi",
   yurist: "Yurist",
   accountant: "Buxgalter",
   support_teacher: "Support teacher",
   warehouse: "Ombor mudiri",
   branch: "Filial",
-  tablet: "Imtihon plansheti",
+  tablet: "Imtihon planşeti",
 };
 
 interface NavItem {
@@ -70,22 +70,22 @@ const EXAMINER: AppRole[] = ["examiner"];
  * Kundalik ishlar (qabul, guruh, davomat, imtihon, kitob buyurtmalari) o'z panellarida.
  */
 const navigation: NavItem[] = [
-  { section: "ASOSIY", label: "Boshqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: OWNER, end: true },
+  { section: "ASOSIY", label: "Boşqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: OWNER, end: true },
   { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: OWNER },
   { section: "ASOSIY", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: OWNER },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher"] },
   { section: "ODAMLAR", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: OWNER },
   { section: "ODAMLAR", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
   { section: "ODAMLAR", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: OWNER },
-  { section: "ODAMLAR", label: "O‘qituvchilar", path: "/admin/teachers", icon: Users, roles: OWNER },
-  { section: "O‘QUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: OWNER },
-  { section: "O‘QUV", label: "Natijalar (tekshiruv)", path: "/admin/results", icon: FileCheck2, roles: OWNER },
-  { section: "O‘QUV", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: OWNER },
-  { section: "O‘QUV", label: "Do‘kon", path: "/admin/shop", icon: Gift, roles: OWNER },
-  { section: "O‘QUV", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: OWNER },
+  { section: "ODAMLAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
+  { section: "ÖQUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: OWNER },
+  { section: "ÖQUV", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: OWNER },
+  { section: "ÖQUV", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: OWNER },
+  { section: "ÖQUV", label: "Dökon", path: "/admin/shop", icon: Gift, roles: OWNER },
+  { section: "ÖQUV", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: OWNER },
   { section: "IMTIHON", label: "Bugungi imtihonlar", path: "/admin/exam", icon: FileCheck2, roles: EXAMINER, end: true },
-  { section: "IMTIHON", label: "Imtihon tayinlash", path: "/admin/exam/events", icon: ClipboardList, roles: EXAMINER },
-  { section: "IMTIHON", label: "Planshetlar", path: "/admin/exam/tablets", icon: Tablet, roles: EXAMINER },
+  { section: "IMTIHON", label: "Imtihon tayinlaş", path: "/admin/exam/events", icon: ClipboardList, roles: EXAMINER },
+  { section: "IMTIHON", label: "Planşetlar", path: "/admin/exam/tablets", icon: Tablet, roles: EXAMINER },
   { section: "IMTIHON", label: "Natijalar", path: "/admin/exam/results", icon: CircleCheckBig, roles: EXAMINER },
   { section: "SAYT", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: OWNER },
   { section: "SAYT", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: OWNER },
@@ -149,21 +149,21 @@ export default function AdminLayout() {
           <UserBlock name={user?.fullName ?? ROLE_LABELS[role]} roleLabel={ROLE_LABELS[role]} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           <div className="mg-side-row">
           {role === 'superadmin' && (
-            <a className="mg-side-btn" href={moduleUrl('author', '/')} title="Savol tuzuvchi paneli">
+            <a className="mg-side-btn" href={moduleUrl('author', '/')} title="Savol tuzuvçi paneli">
               <CircleHelp size={18} />
-              <span>Savol tuzuvchi paneli</span>
+              <span>Savol tuzuvçi paneli</span>
             </a>
           )}
           {(role === 'publisher' || role === 'superadmin') && (
-            <a className="mg-side-btn" href={moduleUrl('publisher', '/')} title="Nashriyot portali">
+            <a className="mg-side-btn" href={moduleUrl('publisher', '/')} title="Naşriyot portali">
               <Printer size={18} />
-              <span>Nashriyot portali</span>
+              <span>Naşriyot portali</span>
             </a>
           )}
           {role !== 'superadmin' && (
-            <a className="mg-side-btn" href={publicSiteUrl} title="Asosiy saytga qaytish">
+            <a className="mg-side-btn" href={publicSiteUrl} title="Asosiy saytga qaytiş">
             <ExternalLink size={18} />
-            <span>Asosiy saytga qaytish</span>
+            <span>Asosiy saytga qaytiş</span>
           </a>
           )}
           </div>
@@ -176,16 +176,16 @@ export default function AdminLayout() {
             <button
               type="button"
               className="mg-collapse"
-              aria-label={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              aria-label={collapsed ? "Yon menyuni oçiş" : "Yon menyuni yopiş"}
               aria-expanded={!collapsed}
-              title={collapsed ? "Yon menyuni ochish" : "Yon menyuni yopish"}
+              title={collapsed ? "Yon menyuni oçiş" : "Yon menyuni yopiş"}
               onClick={() => setCollapsed((value) => { localStorage.setItem(COLLAPSE_KEY, value ? "0" : "1"); return !value; })}
             >
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
               <span className="mg-topbar-label">Today Ta’lim markazi</span>
-              <h1>{current?.label ?? "Ma’muriy boshqaruv"}</h1>
+              <h1>{current?.label ?? "Ma’muriy boşqaruv"}</h1>
             </div>
           </div>
           <div className="mg-topbar-right">

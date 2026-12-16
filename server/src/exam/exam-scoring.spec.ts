@@ -5,7 +5,7 @@ import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, scoreExamAnswers, 
 const questions: ExamQuestion[] = Array.from({ length: 45 }, (_, id) => ({
   id,
   prompt: `Savol ${id + 1}`,
-  choices: ['to‘g‘ri', 'a', 'b', 'c'],
+  choices: ['töğri', 'a', 'b', 'c'],
   answerIndex: 0,
 }));
 const correctAnswers = questions.map((question) => question.answerIndex);

@@ -77,8 +77,8 @@ export class ExamTabletsService {
     ));
     if (!claimed.length) {
       const [exists] = await this.dataSource.query(`SELECT id FROM exam_tablets WHERE id = $1`, [id]);
-      if (!exists) throw new NotFoundException('Planshet topilmadi.');
-      throw new ConflictException('Bu planshetni boshqa qurilma ishlatmoqda.');
+      if (!exists) throw new NotFoundException('Planşet topilmadi.');
+      throw new ConflictException('Bu planşetni boşqa qurilma işlatmoqda.');
     }
     const [row] = await this.dataSource.query(`${SELECT} WHERE id = $1`, [id]);
     return this.publicRow(row, dto.deviceId);
@@ -98,16 +98,16 @@ export class ExamTabletsService {
     if (dto.mode === 'cefr' && !dto.cefr) throw new BadRequestException('CEFR darajasi kiritilmagan.');
     return this.dataSource.transaction(async (manager) => {
       const [student] = await manager.query(`SELECT id, full_name AS "fullName" FROM student_intakes WHERE id = $1`, [dto.studentId]);
-      if (!student) throw new NotFoundException('O‘quvchi topilmadi.');
+      if (!student) throw new NotFoundException('Öquvçi topilmadi.');
       const [already] = await manager.query(`SELECT id FROM exam_tablets WHERE student_id = $1`, [dto.studentId]);
-      if (already) throw new ConflictException('Bu o‘quvchi allaqachon planshetda test topshiryapti.');
+      if (already) throw new ConflictException('Bu öquvçi allaqaçon planşetda test topşiryapti.');
       const free = await manager.query(
         `SELECT id FROM exam_tablets
          WHERE student_id IS NULL AND last_seen > now() - make_interval(secs => ${TABLET_ONLINE_SECONDS})
          ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED`,
       );
       if (!free[0]) {
-        throw new ConflictException('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
+        throw new ConflictException('Böş planşet yöq. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.');
       }
       await manager.query(
         `UPDATE exam_tablets
@@ -123,10 +123,10 @@ export class ExamTabletsService {
   async setPhase(id: number, dto: TabletPhaseDto) {
     const order = { test: 0, psych: 1, done: 2 } as const;
     const [row] = await this.dataSource.query(`SELECT phase, student_id FROM exam_tablets WHERE id = $1`, [id]);
-    if (!row) throw new NotFoundException('Planshet topilmadi.');
-    if (!row.student_id) throw new BadRequestException('Planshetga test biriktirilmagan.');
+    if (!row) throw new NotFoundException('Planşet topilmadi.');
+    if (!row.student_id) throw new BadRequestException('Planşetga test biriktirilmagan.');
     if (order[dto.phase as keyof typeof order] <= order[row.phase as keyof typeof order]) {
-      throw new BadRequestException('Bosqich orqaga qaytmaydi.');
+      throw new BadRequestException('Bosqiç orqaga qaytmaydi.');
     }
     await this.dataSource.query(`UPDATE exam_tablets SET phase = $2 WHERE id = $1`, [id, dto.phase]);
     const [updated] = await this.dataSource.query(`${SELECT} WHERE id = $1`, [id]);
@@ -141,7 +141,7 @@ export class ExamTabletsService {
        WHERE id = $1 RETURNING id`,
       [id],
     ));
-    if (!rows.length) throw new NotFoundException('Planshet topilmadi.');
+    if (!rows.length) throw new NotFoundException('Planşet topilmadi.');
     return { ok: true };
   }
 }

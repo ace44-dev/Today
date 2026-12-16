@@ -33,7 +33,7 @@ export function MultiSelect({ icon: Icon, label, options, selected, onChange, da
 			})}
 			<div className="bf-menu-foot">
 				<button type="button" onClick={() => onChange(options.map(option => option.value))} disabled={all}>Hammasi</button>
-				<button type="button" onClick={() => onChange([])} disabled={selected.length === 0}>Tozalash</button>
+				<button type="button" onClick={() => onChange([])} disabled={selected.length === 0}>Tozalaş</button>
 			</div>
 		</div>, host)}
 	</div>

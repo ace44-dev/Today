@@ -36,8 +36,8 @@ export async function issueStudentCredentials(db: Db, schoolStudentId: number): 
       [schoolStudentId, candidate, passwordHash],
     );
     const row = Array.isArray(rows[0]) ? rows[0][0] : rows[0];
-    if (!row) throw new Error('O‘quvchi jurnal yozuvi topilmadi.');
+    if (!row) throw new Error('Öquvçi jurnal yozuvi topilmadi.');
     return { accessCode: row.accessCode, password };
   }
-  throw new Error('Kirish kodini yaratib bo‘lmadi, qayta urinib ko‘ring.');
+  throw new Error('Kiriş kodini yaratib bölmadi, qayta urinib köring.');
 }

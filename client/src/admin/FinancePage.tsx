@@ -35,7 +35,7 @@ import MoneyInput from '../components/MoneyInput';
 
 type Tab = "payments" | "debts" | "expenses" | "summary";
 
-const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "O‘tkazma" };
+const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "Ötkazma" };
 
 export default function FinancePage() {
   const role = getUserRole();
@@ -96,7 +96,7 @@ export default function FinancePage() {
     try {
       setSummary(await getFinanceSummary(12));
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bölmadi.");
     } finally {
       setSummaryLoading(false);
     }
@@ -118,14 +118,14 @@ export default function FinancePage() {
   }, [tab, loadSummary, paymentsList.reload, expensesList.reload, debtsList.reload]);
 
   async function remove(kind: "payment" | "expense", id: number) {
-    if (!window.confirm("Yozuvni o‘chirishni tasdiqlaysizmi?")) return;
+    if (!window.confirm("Yozuvni öçirişni tasdiqlaysizmi?")) return;
     setActionError("");
     try {
       if (kind === "payment") await deletePayment(id);
       else await deleteExpense(id);
       await load();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "O‘chirib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Öçirib bölmadi.");
     }
   }
 
@@ -135,7 +135,7 @@ export default function FinancePage() {
     try {
       await downloadFinanceReport(from, to);
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Hisobotni tayyorlab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Hisobotni tayyorlab bölmadi.");
     } finally {
       setExporting(false);
     }
@@ -144,7 +144,7 @@ export default function FinancePage() {
   const busy = activeList ? activeList.loading && activeList.items.length === 0 : summaryLoading;
 
   const tabs: { value: Tab; label: string }[] = [
-    { value: "payments", label: "Tushumlar" },
+    { value: "payments", label: "Tuşumlar" },
     { value: "debts", label: "Qarzdorlar" },
     ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
   ];
@@ -158,7 +158,7 @@ export default function FinancePage() {
       setSelected(new Set());
       debtsList.reload();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Eslatma yuborib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Eslatma yuborib bölmadi.");
     } finally {
       setReminding(false);
     }
@@ -167,8 +167,8 @@ export default function FinancePage() {
   async function sendToLegal(item: DebtItem) {
     const result = await createCase({
       source: "finance", category: item.monthsBehind >= 2 ? "refusal" : "debt", priority: item.monthsBehind >= 3 ? "high" : "normal",
-      title: `Kurs puli to‘lanmagan (${item.monthsBehind} oy)`,
-      description: `Telefon: ${item.phone || "—"}${item.parentPhone ? `, ota-ona: ${item.parentPhone}` : ""}. Kutilgan ${money(item.expected)}, to‘langan ${money(item.paid)}.`,
+      title: `Kurs puli tölanmagan (${item.monthsBehind} oy)`,
+      description: `Telefon: ${item.phone || "—"}${item.parentPhone ? `, ota-ona: ${item.parentPhone}` : ""}. Kutilgan ${money(item.expected)}, tölangan ${money(item.paid)}.`,
       studentId: item.studentId, studentName: item.fullName, groupName: item.groups, amount: item.debt,
     });
     setActionError(result.ok ? "" : result.error);
@@ -194,11 +194,11 @@ export default function FinancePage() {
       );
       downloadCsv(
         `qarzdorlar-${todayIso()}.csv`,
-        ["O‘quvchi", "Telefon", "Ota-ona telefoni", "Guruh", "Kutilgan", "To‘langan", "Qarz", "Necha oy", "Oxirgi to‘lov"],
+        ["Öquvçi", "Telefon", "Ota-ona telefoni", "Guruh", "Kutilgan", "Tölangan", "Qarz", "Neça oy", "Oxirgi tölov"],
         rows.map((item) => [item.fullName, item.phone, item.parentPhone, item.groups, item.expected, item.paid, item.debt, item.monthsBehind, item.lastPaymentAt ?? ""]),
       );
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "CSV tayyorlab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "CSV tayyorlab bölmadi.");
     }
   }
 
@@ -208,13 +208,13 @@ export default function FinancePage() {
         <span className="admin-page-icon"><Wallet size={24} /></span>
         <div>
           <h2>Moliya</h2>
-          <p>O‘quvchilar to‘lovlari, xarajatlar va oylik xulosa.</p>
+          <p>Öquvçilar tölovlari, xarajatlar va oylik xulosa.</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={() => void load()} className={secondaryButton}><RefreshCw size={16} /> Yangilash</button>
+          <button type="button" onClick={() => void load()} className={secondaryButton}><RefreshCw size={16} /> Yangilaş</button>
           {canSeeAll && <button type="button" onClick={() => void exportExcel()} disabled={exporting} title={`Davr: ${from} — ${to}`} className={secondaryButton}><Download size={16} /> {exporting ? "Tayyorlanmoqda…" : "Excel hisobot"}</button>}
           {tab === "debts" && <button type="button" onClick={() => void exportDebts()} disabled={debtsList.total === 0} className={secondaryButton}><Download size={16} /> CSV</button>}
-          {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> To‘lov qabul qilish</button>}
+          {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> Tölov qabul qiliş</button>}
           {tab === "expenses" && <button type="button" onClick={() => setAdding("expense")} className={primaryButton}><Plus size={16} /> Xarajat</button>}
         </div>
       </div>
@@ -229,18 +229,18 @@ export default function FinancePage() {
         </div>
         {tab !== "summary" && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
-            {tab === "payments" && <SearchBox value={paymentQuery} onChange={setPaymentQuery} placeholder="O‘quvchi yoki izoh" label="To‘lovlarni qidirish" className="w-56" />}
+            {tab === "payments" && <SearchBox value={paymentQuery} onChange={setPaymentQuery} placeholder="Öquvçi yoki izoh" label="Tölovlarni qidiriş" className="w-56" />}
             {tab === "payments" && (
               <FilterSelect label="Usul" value={method} onChange={setMethod} options={Object.entries(METHOD_LABEL).map(([value, label]) => ({ value, label }))} />
             )}
-            {tab === "expenses" && <SearchBox value={expenseQuery} onChange={setExpenseQuery} placeholder="Tur yoki izoh" label="Xarajatlarni qidirish" className="w-56" />}
-            {tab === "debts" && <SearchBox value={debtQuery} onChange={setDebtQuery} placeholder="Ism, guruh yoki telefon" label="Qarzdorni qidirish" className="w-60" />}
+            {tab === "expenses" && <SearchBox value={expenseQuery} onChange={setExpenseQuery} placeholder="Tur yoki izoh" label="Xarajatlarni qidiriş" className="w-56" />}
+            {tab === "debts" && <SearchBox value={debtQuery} onChange={setDebtQuery} placeholder="Ism, guruh yoki telefon" label="Qarzdorni qidiriş" className="w-60" />}
             {tab === "debts" && (
               <FilterSelect label="Guruh" value={debtGroup} onChange={setDebtGroup} options={groups.map((group) => ({ value: String(group.id), label: group.name }))} />
             )}
-            {tab !== "debts" && <><input aria-label="Boshlanish sanasi" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
+            {tab !== "debts" && <><input aria-label="Boşlaniş sanasi" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
             <span>—</span>
-            <input aria-label="Tugash sanasi" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" /></>}
+            <input aria-label="Tugaş sanasi" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" /></>}
           </div>
         )}
       </div>
@@ -250,22 +250,22 @@ export default function FinancePage() {
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : tab === "payments" ? (
           paymentsList.total === 0 ? (
-            <EmptyState icon={<Wallet size={34} />} title="To‘lovlar yo‘q" text="Tanlangan davrda to‘lov qabul qilinmagan." />
+            <EmptyState icon={<Wallet size={34} />} title="Tölovlar yöq" text="Tanlangan davrda tölov qabul qilinmagan." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Usul</th><th className="px-5 py-4 text-right">Summa</th>{isAdmin && <th className="px-5 py-4" />}</tr>
+                  <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">Öquvçi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4">Usul</th><th className="px-5 py-4 text-right">Summa</th>{isAdmin && <th className="px-5 py-4" />}</tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {paymentsList.items.map((p) => (
                     <tr key={p.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(p.paidAt)}</td>
-                      <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}{p.receiptUrl && <a href={assetUrl(p.receiptUrl)} target="_blank" rel="noreferrer" className="block text-xs font-semibold text-green-700 hover:underline">Chek</a>}</td>
+                      <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}{p.receiptUrl && <a href={assetUrl(p.receiptUrl)} target="_blank" rel="noreferrer" className="block text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
                       <td className="px-5 py-4 text-gray-700">{p.groupName ?? "—"}</td>
                       <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{METHOD_LABEL[p.method]}</Badge></td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(p.amount)}</td>
-                      {isAdmin && <td className="px-5 py-4 text-right"><button type="button" aria-label="To‘lovni o‘chirish" onClick={() => void remove("payment", p.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>}
+                      {isAdmin && <td className="px-5 py-4 text-right"><button type="button" aria-label="Tölovni öçiriş" onClick={() => void remove("payment", p.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>}
                     </tr>
                   ))}
                 </tbody>
@@ -276,14 +276,14 @@ export default function FinancePage() {
           )
         ) : tab === "debts" ? (
           !debts || debtsList.total === 0 ? (
-            <EmptyState icon={<Wallet size={34} />} title="Qarzdorlar yo‘q" text="Faol guruhlardagi barcha o‘quvchilar to‘lovi joyida (yoki guruhlarga oylik narx belgilanmagan)." />
+            <EmptyState icon={<Wallet size={34} />} title="Qarzdorlar yöq" text="Faol guruhlardagi barça öquvçilar tölovi joyida (yoki guruhlarga oylik narx belgilanmagan)." />
           ) : (
             <div className="overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-                <p className="text-sm text-gray-600"><strong className="text-red-600">{money(debts.totals.debt)}</strong> umumiy qarz · {debts.totals.students} ta o‘quvchi</p>
+                <p className="text-sm text-gray-600"><strong className="text-red-600">{money(debts.totals.debt)}</strong> umumiy qarz · {debts.totals.students} ta öquvçi</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" disabled={reminding} onClick={() => void remind(selected.size > 0 ? [...selected] : undefined)} className={primaryButton}>
-                    <Send size={16} /> {reminding ? "Yuborilmoqda…" : selected.size > 0 ? `Eslatma yuborish (${selected.size})` : "Hammasiga eslatma"}
+                    <Send size={16} /> {reminding ? "Yuborilmoqda…" : selected.size > 0 ? `Eslatma yuboriş (${selected.size})` : "Hammasiga eslatma"}
                   </button>
                 </div>
               </div>
@@ -292,18 +292,18 @@ export default function FinancePage() {
                   {reminderReport.delivers
                     ? `Yuborildi: ${reminderReport.summary.sent}`
                     : `SMS provayder sozlanmagan, xabarlar faqat jurnalga yozildi: ${reminderReport.summary.logged}`}
-                  {reminderReport.summary.skipped > 0 && ` · o‘tkazib yuborildi: ${reminderReport.summary.skipped} (telefon yo‘q yoki yaqinda yuborilgan)`}
+                  {reminderReport.summary.skipped > 0 && ` · ötkazib yuborildi: ${reminderReport.summary.skipped} (telefon yöq yoki yaqinda yuborilgan)`}
                   {reminderReport.summary.failed > 0 && ` · xato: ${reminderReport.summary.failed}`}
                 </div>
               )}
               <table className="w-full min-w-[960px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr><th className="w-10 px-5 py-4"><input type="checkbox" aria-label="Hammasini tanlash" checked={visibleDebts.length > 0 && visibleDebts.every((d) => selected.has(d.studentId))} onChange={(e) => setSelected(e.target.checked ? new Set(visibleDebts.map((d) => d.studentId)) : new Set())} /></th><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">To‘langan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Kechikish</th><th className="px-5 py-4">Oxirgi to‘lov</th><th className="px-5 py-4">Eslatma</th><th className="px-5 py-4">Yuridik</th></tr>
+                  <tr><th className="w-10 px-5 py-4"><input type="checkbox" aria-label="Hammasini tanlaş" checked={visibleDebts.length > 0 && visibleDebts.every((d) => selected.has(d.studentId))} onChange={(e) => setSelected(e.target.checked ? new Set(visibleDebts.map((d) => d.studentId)) : new Set())} /></th><th className="px-5 py-4">Öquvçi</th><th className="px-5 py-4">Guruh</th><th className="px-5 py-4 text-right">Kutilgan</th><th className="px-5 py-4 text-right">Tölangan</th><th className="px-5 py-4 text-right">Qarz</th><th className="px-5 py-4">Keçikiş</th><th className="px-5 py-4">Oxirgi tölov</th><th className="px-5 py-4">Eslatma</th><th className="px-5 py-4">Yuridik</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {visibleDebts.map((item) => (
                     <tr key={item.studentId}>
-                      <td className="px-5 py-4"><input type="checkbox" aria-label={`${item.fullName} ni tanlash`} checked={selected.has(item.studentId)} onChange={() => toggle(item.studentId)} /></td>
+                      <td className="px-5 py-4"><input type="checkbox" aria-label={`${item.fullName} ni tanlaş`} checked={selected.has(item.studentId)} onChange={() => toggle(item.studentId)} /></td>
                       <td className="px-5 py-4"><strong className="text-gray-900">{item.fullName}</strong><span className="block text-xs text-gray-500">{item.phone}{item.parentPhone && ` · ota-ona: ${item.parentPhone}`}</span></td>
                       <td className="px-5 py-4 text-gray-700">{item.groups}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(item.expected)}</td>
@@ -318,12 +318,12 @@ export default function FinancePage() {
                 </tbody>
               </table>
               <Pagination page={debtsList.page} pageSize={debtsList.pageSize} total={debtsList.total} onPage={debtsList.setPage} onPageSize={debtsList.setPageSize} disabled={debtsList.loading} />
-              <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kutilgan = guruhning oylik narxi × guruhga qo‘shilgan oydan hozirgi oygacha oylar soni (joriy oy ham kiradi). Narx belgilanmagan guruhlar hisobga olinmaydi.</p>
+              <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kutilgan = guruhning oylik narxi × guruhga qöşilgan oydan hozirgi oygaça oylar soni (joriy oy ham kiradi). Narx belgilanmagan guruhlar hisobga olinmaydi.</p>
             </div>
           )
         ) : tab === "expenses" ? (
           expensesList.total === 0 ? (
-            <EmptyState icon={<Wallet size={34} />} title="Xarajatlar yo‘q" text="Tanlangan davrda xarajat kiritilmagan." />
+            <EmptyState icon={<Wallet size={34} />} title="Xarajatlar yöq" text="Tanlangan davrda xarajat kiritilmagan." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
@@ -335,9 +335,9 @@ export default function FinancePage() {
                     <tr key={e.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(e.spentAt)}</td>
                       <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
-                      <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Chek</a>}</td>
+                      <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
-                      <td className="px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni o‘chirish" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>
+                      <td className="px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni öçiriş" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -350,7 +350,7 @@ export default function FinancePage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Oy</th><th className="px-5 py-4 text-right">Tushum</th><th className="px-5 py-4 text-right">Xarajat</th><th className="px-5 py-4 text-right">Kitob buyurtmalari</th><th className="px-5 py-4 text-right">Qoldiq</th></tr>
+                <tr><th className="px-5 py-4">Oy</th><th className="px-5 py-4 text-right">Tuşum</th><th className="px-5 py-4 text-right">Xarajat</th><th className="px-5 py-4 text-right">Kitob buyurtmalari</th><th className="px-5 py-4 text-right">Qoldiq</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {[...summary.months].reverse().map((m) => (
@@ -373,7 +373,7 @@ export default function FinancePage() {
                 </tr>
               </tfoot>
             </table>
-            <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kitob buyurtmalariga to‘langan summa buyurtma berilgan oyga qo‘shiladi. Qoldiq = tushum − xarajat − kitob buyurtmalari.</p>
+            <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kitob buyurtmalariga tölangan summa buyurtma berilgan oyga qöşiladi. Qoldiq = tuşum − xarajat − kitob buyurtmalari.</p>
           </div>
         ) : null}
       </div>
@@ -399,7 +399,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   useEffect(() => {
     getStudents()
       .then(setStudents)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "O‘quvchilarni yuklab bo‘lmadi."));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Öquvçilarni yuklab bölmadi."));
   }, []);
 
   const student = students?.find((s) => s.id === studentId);
@@ -420,15 +420,15 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       });
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "To‘lovni saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Tölovni saqlab bölmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title="To‘lov qabul qilish" onClose={onClose} onSubmit={submit}>
+    <Dialog title="Tölov qabul qiliş" onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
-      <label className="block text-sm font-semibold text-gray-700">O‘quvchi
+      <label className="block text-sm font-semibold text-gray-700">Öquvçi
         <select required value={studentId} onChange={(e) => { setStudentId(e.target.value); setGroupId(""); }} className={`mt-1.5 ${inputClass}`}>
           <option value="">{students ? "Tanlang…" : "Yuklanmoqda…"}</option>
           {students?.map((s) => <option key={s.id} value={s.id}>{s.fullName} · {s.phone1}</option>)}
@@ -437,13 +437,13 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       {student && student.groups.length > 0 && (
         <label className="block text-sm font-semibold text-gray-700">Guruh (ixtiyoriy)
           <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
-            <option value="">Ko‘rsatilmagan</option>
+            <option value="">Körsatilmagan</option>
             {student.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </label>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm font-semibold text-gray-700">Summa (so‘m)
+        <label className="block text-sm font-semibold text-gray-700">Summa (söm)
           <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Usul
@@ -456,10 +456,10 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         <input type="date" required max={todayIso()} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Izoh
-        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan, dekabr oyi uchun" className={`mt-1.5 ${inputClass}`} />
+        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan, dekabr oyi uçun" className={`mt-1.5 ${inputClass}`} />
       </label>
-      <FileUpload kind="image" label="Chek rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
-      <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "To‘lovni saqlash"}</button>
+      <FileUpload kind="image" label="Çek rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
+      <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Tölovni saqlaş"}</button>
     </Dialog>
   );
 }
@@ -481,7 +481,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim() || undefined, receiptUrl: receiptUrl || undefined });
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bölmadi.");
       setSaving(false);
     }
   }
@@ -490,11 +490,11 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     <Dialog title="Yangi xarajat" onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
       <label className="block text-sm font-semibold text-gray-700">Turi
-        <input required list="expense-categories" minLength={2} maxLength={100} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Ijara, maosh, kommunal…" className={`mt-1.5 ${inputClass}`} />
-        <datalist id="expense-categories">{["Ijara", "Maosh", "Kommunal", "Reklama", "Jihoz", "Boshqa"].map((c) => <option key={c} value={c} />)}</datalist>
+        <input required list="expense-categories" minLength={2} maxLength={100} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Ijara, maoş, kommunal…" className={`mt-1.5 ${inputClass}`} />
+        <datalist id="expense-categories">{["Ijara", "Maoş", "Kommunal", "Reklama", "Jihoz", "Boşqa"].map((c) => <option key={c} value={c} />)}</datalist>
       </label>
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm font-semibold text-gray-700">Summa (so‘m)
+        <label className="block text-sm font-semibold text-gray-700">Summa (söm)
           <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Sana
@@ -504,8 +504,8 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       <label className="block text-sm font-semibold text-gray-700">Izoh
         <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />
       </label>
-      <FileUpload kind="image" label="Chek yoki hujjat rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
-      <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlash"}</button>
+      <FileUpload kind="image" label="Çek yoki hujjat rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
+      <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
     </Dialog>
   );
 }

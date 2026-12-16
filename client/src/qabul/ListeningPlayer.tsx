@@ -60,7 +60,7 @@ export default function ListeningPlayer({ sittingId, sectionId, src }: { sitting
 			await audio.play()
 			setPlaying(true)
 		} catch {
-			setError('Audio ochilmadi. Qayta bosing yoki examinerga ayting.')
+			setError('Audio oçilmadi. Qayta bosing yoki examinerga ayting.')
 		}
 	}
 
@@ -86,20 +86,20 @@ export default function ListeningPlayer({ sittingId, sectionId, src }: { sitting
 					<strong>Audio tugadi</strong>
 				) : playing ? (
 					<>
-						<strong>Audio eshittirilmoqda…</strong>
+						<strong>Audio eşittirilmoqda…</strong>
 						<div className="paper-audio-bar" aria-hidden="true"><i style={{ width: `${percent}%` }} /></div>
-						<small>{clock(position)}{duration ? ` / ${clock(duration)}` : ''} · to‘xtatib bo‘lmaydi</small>
+						<small>{clock(position)}{duration ? ` / ${clock(duration)}` : ''} · töxtatib bölmaydi</small>
 					</>
 				) : (
 					<>
-						<strong>{saved.t > 0 ? 'Audio to‘xtagan joydan davom etadi' : 'Audio bir marta eshittiriladi'}</strong>
-						<small>{saved.t > 0 ? `${clock(saved.t)} dan davom ettiriladi` : 'Tayyor bo‘lgach boshlang. To‘xtatib va qayta eshitib bo‘lmaydi.'}</small>
+						<strong>{saved.t > 0 ? 'Audio töxtagan joydan davom etadi' : 'Audio bir marta eşittiriladi'}</strong>
+						<small>{saved.t > 0 ? `${clock(saved.t)} dan davom ettiriladi` : 'Tayyor bölgaç boşlang. Töxtatib va qayta eşitib bölmaydi.'}</small>
 					</>
 				)}
 				{error && <span className="paper-audio-error" role="alert"><CircleAlert size={15} /> {error}</span>}
 			</div>
 			{!saved.done && !playing && (
-				<button type="button" className="paper-audio-start" onClick={() => void start()}><Play size={18} /> {saved.t > 0 ? 'Davom ettirish' : 'Boshlash'}</button>
+				<button type="button" className="paper-audio-start" onClick={() => void start()}><Play size={18} /> {saved.t > 0 ? 'Davom ettiriş' : 'Boşlaş'}</button>
 			)}
 		</div>
 	)

@@ -5,10 +5,10 @@ import type { Order } from './types'
 export type PayState = 'paid' | 'partial' | 'unpaid' | 'overdue'
 
 export const PAY_LABEL: Record<PayState, string> = {
-	paid: 'To‘langan',
+	paid: 'Tölangan',
 	partial: 'Qisman',
-	unpaid: 'To‘lanmagan',
-	overdue: 'Muddati o‘tgan',
+	unpaid: 'Tölanmagan',
+	overdue: 'Muddati ötgan',
 }
 
 export const DEFAULT_TERM_DAYS = 14
@@ -46,9 +46,9 @@ export const PAY_TONE: Record<PayState, 'ok' | 'warn' | 'neutral' | 'danger'> = 
 
 export const AGING = [
 	{ key: 'current', label: 'Muddati kelmagan', match: (late: number) => late <= 0 },
-	{ key: 'd15', label: '1–15 kun kechikkan', match: (late: number) => late >= 1 && late <= 15 },
-	{ key: 'd30', label: '16–30 kun kechikkan', match: (late: number) => late >= 16 && late <= 30 },
-	{ key: 'd30p', label: '30 kundan ko‘p', match: (late: number) => late > 30 },
+	{ key: 'd15', label: '1–15 kun keçikkan', match: (late: number) => late >= 1 && late <= 15 },
+	{ key: 'd30', label: '16–30 kun keçikkan', match: (late: number) => late >= 16 && late <= 30 },
+	{ key: 'd30p', label: '30 kundan köp', match: (late: number) => late > 30 },
 ] as const
 
 /** Qarz yoshi: qoldiq summalar muddat bo'yicha guruhlanadi. */
@@ -65,7 +65,7 @@ export interface StatementRow { date: string; kind: 'order' | 'payment'; doc: st
 export function statement(branch: string, orders: Order[], payments: PublisherPayment[]): StatementRow[] {
 	const items = [
 		...orders.filter(order => order.branch === branch && orderTotal(order) > 0).map(order => ({ date: order.createdAt.slice(0, 10), sort: order.createdAt, kind: 'order' as const, doc: order.number, note: order.studentName, debit: orderTotal(order), credit: 0 })),
-		...payments.filter(payment => payment.branch === branch).map(payment => ({ date: payment.date, sort: `${payment.date}T23:59:59`, kind: 'payment' as const, doc: `To‘lov #${payment.id}`, note: payment.note, debit: 0, credit: payment.amount })),
+		...payments.filter(payment => payment.branch === branch).map(payment => ({ date: payment.date, sort: `${payment.date}T23:59:59`, kind: 'payment' as const, doc: `Tölov #${payment.id}`, note: payment.note, debit: 0, credit: payment.amount })),
 	].sort((a, b) => a.sort.localeCompare(b.sort))
 	let balance = 0
 	return items.map(item => {
@@ -113,10 +113,10 @@ export function printStatement(branch: string, rows: StatementRow[], debt: numbe
 	const esc = (value: string) => value.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char] ?? char)
 	win.document.write(`<!doctype html><html lang="uz"><head><meta charset="utf-8"><title>Akt sverka — ${esc(branch)}</title>
 <style>body{font:13px Inter,Arial,sans-serif;color:#14161c;padding:28px}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#6a6f7b}table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1px solid #e3e5ea;text-align:left}th{font-size:11px;text-transform:uppercase;color:#6a6f7b}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tfoot td{font-weight:700;border-top:2px solid #14161c}</style></head><body>
-<h1>Akt sverka: ${esc(branch)}</h1><p>Today Press bilan o‘zaro hisob-kitob · ${new Date().toLocaleDateString('uz-UZ')}</p>
-<table><thead><tr><th>Sana</th><th>Hujjat</th><th>Izoh</th><th class="n">Hisob</th><th class="n">To‘lov</th><th class="n">Qoldiq</th></tr></thead><tbody>
+<h1>Akt sverka: ${esc(branch)}</h1><p>Today Press bilan özaro hisob-kitob · ${new Date().toLocaleDateString('uz-UZ')}</p>
+<table><thead><tr><th>Sana</th><th>Hujjat</th><th>Izoh</th><th class="n">Hisob</th><th class="n">Tölov</th><th class="n">Qoldiq</th></tr></thead><tbody>
 ${rows.map(row => `<tr><td>${row.date}</td><td>${esc(row.doc)}</td><td>${esc(row.note)}</td><td class="n">${row.debit ? formatSum(row.debit) : ''}</td><td class="n">${row.credit ? formatSum(row.credit) : ''}</td><td class="n">${formatSum(row.balance)}</td></tr>`).join('')}
-</tbody><tfoot><tr><td colspan="5">${debt > 0 ? 'Qarz (Today → Press)' : debt < 0 ? 'Avans' : 'Qoldiq'}</td><td class="n">${formatSum(Math.abs(debt))} so‘m</td></tr></tfoot></table>
+</tbody><tfoot><tr><td colspan="5">${debt > 0 ? 'Qarz (Today → Press)' : debt < 0 ? 'Avans' : 'Qoldiq'}</td><td class="n">${formatSum(Math.abs(debt))} söm</td></tr></tfoot></table>
 <script>window.onload=()=>window.print()</script></body></html>`)
 	win.document.close()
 }

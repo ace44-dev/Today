@@ -15,7 +15,7 @@ import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
-const LEVEL_NAMES = ["1-bosqich (oson)", "2-bosqich (o‘rta)", "3-bosqich (murakkab)"];
+const LEVEL_NAMES = ["1-bosqich (oson)", "2-bosqiç (örta)", "3-bosqich (murakkab)"];
 const REQUIRED_PER_LEVEL = 15; // server ham shuni talab qiladi (3 bosqich × 15 savol)
 
 export default function QuestionsPage() {
@@ -47,7 +47,7 @@ export default function QuestionsPage() {
       setSubjects(names);
       setSubject((current) => current || names[0]?.subject || "");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Fanlarni yuklab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Fanlarni yuklab bölmadi.");
     }
   }, []);
 
@@ -70,18 +70,18 @@ export default function QuestionsPage() {
       await updateExamQuestion(question.id, { isActive: !question.isActive });
       await refresh();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Savolni yangilab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Savolni yangilab bölmadi.");
     }
   }
 
   async function removeQuestion(question: ExamQuestion) {
-    if (!window.confirm(`“${question.prompt.slice(0, 80)}” savolini o‘chirasizmi?`)) return;
+    if (!window.confirm(`“${question.prompt.slice(0, 80)}” savolini öçirasizmi?`)) return;
     setActionError("");
     try {
       await deleteExamQuestion(question.id);
       await refresh();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Savolni o‘chirib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Savolni öçirib bölmadi.");
     }
   }
 
@@ -112,7 +112,7 @@ export default function QuestionsPage() {
       <PageHeader
         icon={<CircleHelp size={24} />}
         title="Qabul testi savollari"
-        description={`Daraja aniqlash testi: 3 bosqich. Har fan uchun har bosqichda kamida ${REQUIRED_PER_LEVEL} ta faol savol bo‘lishi shart.`}
+        description={`Daraja aniqlaş testi: 3 bosqiç. Har fan uçun har bosqiçda kamida ${REQUIRED_PER_LEVEL} ta faol savol bölişi şart.`}
         actions={<>
           <input
             ref={fileInput}
@@ -122,9 +122,9 @@ export default function QuestionsPage() {
             onChange={(e) => void onImportFile(e)}
           />
           <button type="button" disabled={importing} onClick={() => fileInput.current?.click()} className={secondaryButton}>
-            <Upload size={16} /> {importing ? "Yuklanmoqda…" : "Fayldan yuklash"}
+            <Upload size={16} /> {importing ? "Yuklanmoqda…" : "Fayldan yuklaş"}
           </button>
-          <button type="button" onClick={() => void refresh()} className={secondaryButton}><RefreshCw size={16} /> Yangilash</button>
+          <button type="button" onClick={() => void refresh()} className={secondaryButton}><RefreshCw size={16} /> Yangilaş</button>
           <button type="button" onClick={() => setEditing("new")} disabled={!subject} className={primaryButton}><Plus size={16} /> Yangi savol</button>
                 </>}
       />
@@ -163,17 +163,17 @@ export default function QuestionsPage() {
               </button>
             );
           })}
-          <SearchBox value={query} onChange={setQuery} placeholder="Savol yoki javob" label="Savollarni qidirish" className="ml-auto w-56" />
+          <SearchBox value={query} onChange={setQuery} placeholder="Savol yoki javob" label="Savollarni qidiriş" className="ml-auto w-56" />
           <label className="flex items-center gap-2 text-sm text-gray-600">
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-            Arxivdagilarni ham ko‘rsatish
+            Arxivdagilarni ham körsatiş
           </label>
         </div>
       )}
 
       {current && !current.ready && (
         <p className="mb-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
-          Bu fan bo‘yicha test o‘tkazib bo‘lmaydi: to‘rt darajaning har birida ham kamida {REQUIRED_PER_LEVEL} ta faol savol kerak.
+          Bu fan böyiça test ötkazib bölmaydi: tört darajaning har birida ham kamida {REQUIRED_PER_LEVEL} ta faol savol kerak.
         </p>
       )}
 
@@ -181,7 +181,7 @@ export default function QuestionsPage() {
         {loading && visible.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : visible.length === 0 ? (
-          <EmptyState icon={<CircleHelp size={34} />} title={search ? "Hech narsa topilmadi" : "Savollar yo‘q"} text={search ? "Qidiruvni o‘zgartirib ko‘ring." : "Bu daraja uchun savol qo‘shing yoki fayldan import qiling."} />
+          <EmptyState icon={<CircleHelp size={34} />} title={search ? "Heç narsa topilmadi" : "Savollar yöq"} text={search ? "Qidiruvni özgartirib köring." : "Bu daraja uçun savol qöşing yoki fayldan import qiling."} />
         ) : (
           <ul className="divide-y divide-gray-100">
             {visible.map((question, index) => (
@@ -197,15 +197,15 @@ export default function QuestionsPage() {
                       ))}
                     </ul>
                   ) : (
-                    <p className="mt-1 text-sm text-green-700">To‘g‘ri javob: {question.answer}</p>
+                    <p className="mt-1 text-sm text-green-700">Töğri javob: {question.answer}</p>
                   )}
                   {question.topic && <p className="mt-1 text-xs text-gray-500">Mavzu: {question.topic}</p>}
                 </div>
                 <div className="flex flex-none items-center gap-2">
                   {!question.isActive && <Badge className="bg-gray-100 text-gray-600">Arxivda</Badge>}
-                  <button type="button" onClick={() => setEditing(question)} aria-label="Tahrirlash" className="rounded-lg border border-gray-200 bg-white p-2 text-gray-700 hover:bg-green-50"><Pencil size={14} /></button>
-                  <button type="button" onClick={() => void toggleActive(question)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">{question.isActive ? "Arxivlash" : "Faollashtirish"}</button>
-                  <button type="button" onClick={() => void removeQuestion(question)} aria-label="O‘chirish" className="rounded-lg border border-red-200 bg-white p-2 text-red-600 hover:bg-red-50"><Trash2 size={14} /></button>
+                  <button type="button" onClick={() => setEditing(question)} aria-label="Tahrirlaş" className="rounded-lg border border-gray-200 bg-white p-2 text-gray-700 hover:bg-green-50"><Pencil size={14} /></button>
+                  <button type="button" onClick={() => void toggleActive(question)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">{question.isActive ? "Arxivlaş" : "Faollaştiriş"}</button>
+                  <button type="button" onClick={() => void removeQuestion(question)} aria-label="Öçiriş" className="rounded-lg border border-red-200 bg-white p-2 text-red-600 hover:bg-red-50"><Trash2 size={14} /></button>
                 </div>
               </li>
             ))}
@@ -260,11 +260,11 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
     event.preventDefault();
     const trimmed = options.map((item) => item.trim());
     if (trimmed.some((item) => !item)) {
-      setError("4 ta javob variantining barchasini to‘ldiring.");
+      setError("4 ta javob variantining barçasini töldiring.");
       return;
     }
     if (new Set(trimmed).size !== 4) {
-      setError("Javob variantlari bir-biridan farq qilishi kerak.");
+      setError("Javob variantlari bir-biridan farq qilişi kerak.");
       return;
     }
     setSaving(true);
@@ -282,20 +282,20 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
       else await createExamQuestion(input);
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Savolni saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Savolni saqlab bölmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={question ? "Savolni tahrirlash" : "Yangi savol"} onClose={onClose} onSubmit={submit}>
+    <Dialog title={question ? "Savolni tahrirlaş" : "Yangi savol"} onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm font-semibold text-gray-700">Fan
           <input required list="exam-subjects" minLength={2} maxLength={100} value={subjectValue} onChange={(e) => setSubjectValue(e.target.value)} className={`mt-1.5 ${inputClass}`} />
           <datalist id="exam-subjects">{subjectNames.map((name) => <option key={name} value={name} />)}</datalist>
         </label>
-        <label className="block text-sm font-semibold text-gray-700">Bosqich
+        <label className="block text-sm font-semibold text-gray-700">Bosqiç
           <select value={levelValue} onChange={(e) => setLevelValue(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
             {LEVEL_NAMES.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
           </select>
@@ -305,7 +305,7 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
         <textarea required rows={3} minLength={3} maxLength={500} value={prompt} onChange={(e) => setPrompt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
       </label>
       <fieldset>
-        <legend className="text-sm font-semibold text-gray-700">Javob variantlari — to‘g‘risini belgilang</legend>
+        <legend className="text-sm font-semibold text-gray-700">Javob variantlari — töğrisini belgilang</legend>
         <div className="mt-1.5 space-y-2">
           {options.map((option, index) => (
             <div key={index} className="flex items-center gap-2">
@@ -314,7 +314,7 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
                 name="correct-option"
                 checked={correctIndex === index}
                 onChange={() => setCorrectIndex(index)}
-                aria-label={`${OPTION_LABELS[index]} to‘g‘ri javob`}
+                aria-label={`${OPTION_LABELS[index]} töğri javob`}
                 className="h-4 w-4 accent-green-600"
               />
               <span className="w-5 text-sm font-bold text-gray-500">{OPTION_LABELS[index]}</span>
@@ -332,9 +332,9 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
       </fieldset>
       <label className="block text-sm font-semibold text-gray-700">Mavzu (ixtiyoriy)
         <input maxLength={120} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Kasrlar" className={`mt-1.5 ${inputClass}`} />
-        <span className="mt-1 block text-xs font-normal text-gray-500">O‘quvchi guruhga qo‘shilganda o‘qituvchiga qaysi mavzularda bilimi kamligi shu bo‘yicha yuboriladi.</span>
+        <span className="mt-1 block text-xs font-normal text-gray-500">Öquvçi guruhga qöşilganda öqituvçiga qaysi mavzularda bilimi kamligi şu böyiça yuboriladi.</span>
       </label>
-      <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlash"}</button>
+      <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
     </Dialog>
   );
 }

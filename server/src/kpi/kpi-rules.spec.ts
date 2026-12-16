@@ -9,7 +9,7 @@ function fakeDb() {
 }
 
 describe('awardKpi', () => {
-  it('uuid raqamli ishni matn sifatida yozadi va faqat qoidadagi rolga beradi', async () => {
+  it('uuid raqamli işni matn sifatida yozadi va faqat qoidadagi rolga beradi', async () => {
     const { db, calls } = fakeDb();
     await awardKpi(db, { userId: 4, ruleKey: 'deal_agreed', refType: 'deal', refId: '3f2c0a1e-1111-4222-8333-444455556666', label: 'Rahimov Jasur' });
     expect(calls).toHaveLength(1);
@@ -23,10 +23,10 @@ describe('recordKpi', () => {
   it('vazifa KPI\'sini musbat, jarimani manfiy summa bilan yozadi', async () => {
     const { db, calls } = fakeDb();
     await recordKpi(db, { userId: 7, ruleKey: 'task', amount: 50000, refType: 'task', refId: 3, label: 'Hisobot' });
-    await recordKpi(db, { userId: 7, ruleKey: 'penalty', amount: -20000, refType: 'penalty', refId: 9, label: 'Kechikdi' });
+    await recordKpi(db, { userId: 7, ruleKey: 'penalty', amount: -20000, refType: 'penalty', refId: 9, label: 'Keçikdi' });
     expect(calls).toHaveLength(2);
     expect(calls[0].params).toEqual([7, 'task', 50000, 'task', 3, 'Hisobot']);
-    expect(calls[1].params).toEqual([7, 'penalty', -20000, 'penalty', 9, 'Kechikdi']);
+    expect(calls[1].params).toEqual([7, 'penalty', -20000, 'penalty', 9, 'Keçikdi']);
     expect(calls[0].sql).toContain('ON CONFLICT (rule_key, ref_type, ref_id) DO NOTHING');
   });
   it('0 yoki kasr summa yozilmaydi', async () => {
@@ -35,7 +35,7 @@ describe('recordKpi', () => {
     await recordKpi(db, { userId: 1, ruleKey: 'task', amount: 10.5, refType: 'task', refId: 2, label: 'x' });
     expect(calls).toHaveLength(0);
   });
-  it('izoh 300 belgidan oshmaydi', async () => {
+  it('izoh 300 belgidan oşmaydi', async () => {
     const { db, calls } = fakeDb();
     await recordKpi(db, { userId: 1, ruleKey: 'task', amount: 1000, refType: 'task', refId: 1, label: 'a'.repeat(500) });
     expect((calls[0].params[5] as string).length).toBe(300);
@@ -43,12 +43,12 @@ describe('recordKpi', () => {
 });
 
 describe('resultKpiThousands', () => {
-  it('so‘mni ming so‘mga yaxlitlaydi', () => {
+  it('sömni ming sömga yaxlitlaydi', () => {
     expect(resultKpiThousands(10000)).toBe(10);
     expect(resultKpiThousands(12500)).toBe(13);
     expect(resultKpiThousands(3000)).toBe(3);
   });
-  it('0 yoki manfiy bo‘lsa 0', () => {
+  it('0 yoki manfiy bölsa 0', () => {
     expect(resultKpiThousands(0)).toBe(0);
     expect(resultKpiThousands(-5000)).toBe(0);
   });
@@ -60,7 +60,7 @@ describe('levelAmount', () => {
     expect(levelAmount(levels, ' b1 ')).toBe(8000);
     expect(levelAmount(levels, '6.5')).toBe(14000);
   });
-  it('ro‘yxatda bo‘lmasa null', () => {
+  it('röyxatda bölmasa null', () => {
     expect(levelAmount(levels, 'C2')).toBeNull();
     expect(levelAmount([], 'B1')).toBeNull();
   });

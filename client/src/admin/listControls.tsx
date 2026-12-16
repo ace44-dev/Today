@@ -4,7 +4,7 @@ import { PAGE_SIZES } from "./usePagedList";
 export function SearchBox({
   value,
   onChange,
-  placeholder = "Qidirish",
+  placeholder = "Qidiriş",
   label,
   className = "md:w-72",
 }: {
@@ -28,7 +28,7 @@ export function SearchBox({
       {value && (
         <button
           type="button"
-          aria-label="Qidiruvni tozalash"
+          aria-label="Qidiruvni tozalaş"
           onClick={() => onChange("")}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
         >
@@ -107,7 +107,7 @@ export function Pagination({
     "inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
-    <nav aria-label="Sahifalash" className="flex flex-col items-center justify-between gap-3 border-t border-gray-100 px-4 py-3 text-sm text-gray-600 sm:flex-row">
+    <nav aria-label="Sahifalaş" className="flex flex-col items-center justify-between gap-3 border-t border-gray-100 px-4 py-3 text-sm text-gray-600 sm:flex-row">
       <div className="flex items-center gap-3">
         <span>
           <strong className="text-gray-900">{from}–{to}</strong> / {total}

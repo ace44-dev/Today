@@ -35,7 +35,7 @@ export class AuthController {
   @RateLimit(20, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Admin yoki modul xodimi tizimga kirishi',
+    summary: 'Admin yoki modul xodimi tizimga kirişi',
   })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
@@ -46,7 +46,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, RateLimitGuard)
   @RateLimit(5, 60)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'O‘z parolini almashtirish' })
+  @ApiOperation({ summary: 'Öz parolini almaştiriş' })
   changePassword(
     @Body() dto: ChangePasswordDto,
     @Req() request: AuthenticatedRequest,

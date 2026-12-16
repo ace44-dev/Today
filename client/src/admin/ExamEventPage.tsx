@@ -24,7 +24,7 @@ export default function ExamEventPage() {
     try {
       setEvent(await getExamEvent(id));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Imtihonni yuklab bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Imtihonni yuklab bölmadi.');
     }
   }, [id]);
 
@@ -42,7 +42,7 @@ export default function ExamEventPage() {
     try {
       setNotice(await action());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Amalni bajarib bölmadi.');
     } finally {
       setBusyId(null);
       await load();
@@ -54,9 +54,9 @@ export default function ExamEventPage() {
     return `${sitting.fullName} ${tabletId}-planshetda boshladi.`;
   });
   const cancel = (sitting: ExamSitting) => window.confirm(`${sitting.fullName} testini bekor qilasizmi? Belgilangan javoblar saqlanmaydi.`)
-    ? run(sitting.id, async () => { await cancelSitting(sitting.id); return 'Test bekor qilindi, o‘quvchi navbatga qaytdi.'; }) : undefined;
+    ? run(sitting.id, async () => { await cancelSitting(sitting.id); return 'Test bekor qilindi, öquvçi navbatga qaytdi.'; }) : undefined;
   const absent = (sitting: ExamSitting) => run(sitting.id, async () => { await markSittingAbsent(sitting.id); return `${sitting.fullName} «kelmadi» deb belgilandi.`; });
-  const close = () => window.confirm('Imtihonni yopasizmi? Boshlamaganlar «kelmadi» bo‘ladi.')
+  const close = () => window.confirm('Imtihonni yopasizmi? Boşlamaganlar «kelmadi» böladi.')
     ? run(0, async () => { await closeExamEvent(id); return 'Imtihon yopildi.'; }) : undefined;
 
   if (!event) {
@@ -83,30 +83,30 @@ export default function ExamEventPage() {
       <PageHeader
         icon={<ClipboardList size={24} />}
         title={`${event.title} · ${event.groupName}`}
-        description={`${KIND_LABELS[event.kind] ?? event.kind} · ${event.subject} · ${dateLabel(event.examDate)} · ${event.timeLimitMin ? `${event.timeLimitMin} daqiqa` : 'vaqt cheklanmagan'} · jami ${event.maxScore} ball${open ? '' : ' · yopilgan'}`}
-        actions={open ? <button className="examiner-refresh" type="button" onClick={() => void close()} disabled={busyId !== null}><Lock size={16} /> Yopish</button> : undefined}
+        description={`${KIND_LABELS[event.kind] ?? event.kind} · ${event.subject} · ${dateLabel(event.examDate)} · ${event.timeLimitMin ? `${event.timeLimitMin} daqiqa` : 'vaqt çeklanmagan'} · jami ${event.maxScore} ball${open ? '' : ' · yopilgan'}`}
+        actions={open ? <button className="examiner-refresh" type="button" onClick={() => void close()} disabled={busyId !== null}><Lock size={16} /> Yopiş</button> : undefined}
       />
       {(error || notice) && <div className={`examiner-message ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{error ? <CircleAlert size={17} /> : <CheckCircle2 size={17} />}{error || notice}</div>}
 
       <section className="examiner-queue">
         <div className="examiner-section-heading">
-          <div><h3>O‘quvchilar</h3><p>{freeTablets ? `${freeTablets} ta planshet bo‘sh.` : 'Bo‘sh planshet yo‘q.'} Planshetga qo‘yilganda test o‘zi ochiladi.</p></div>
-          {open && next && <button type="button" className="exam-start-button" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Bo‘sh planshet yo‘q' : undefined} onClick={() => void start(next)}><Play size={16} fill="currentColor" /> Keyingisini qo‘yish</button>}
+          <div><h3>Öquvçilar</h3><p>{freeTablets ? `${freeTablets} ta planşet böş.` : 'Böş planşet yöq.'} Planşetga qöyilganda test özi oçiladi.</p></div>
+          {open && next && <button type="button" className="exam-start-button" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined} onClick={() => void start(next)}><Play size={16} fill="currentColor" /> Keyingisini qöyiş</button>}
         </div>
         <EventProgress event={counts} />
-        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Holat</th><th>Planshet</th><th>Boshladi</th><th>Natija</th><th /></tr></thead><tbody>
+        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Holat</th><th>Planşet</th><th>Boşladi</th><th>Natija</th><th /></tr></thead><tbody>
           {event.sittings.map((sitting) => <tr key={sitting.id}>
             <td><strong>{sitting.fullName}</strong>{sitting.phone && <small>{displayPhone(sitting.phone)}</small>}</td>
             <td><SittingChip status={sitting.status} />{sitting.ended === 'time' && <small>vaqt tugadi</small>}</td>
-            <td>{sitting.status === 'in_progress' && sitting.tabletId ? `Planshet ${sitting.tabletId}` : '—'}</td>
+            <td>{sitting.status === 'in_progress' && sitting.tabletId ? `Planşet ${sitting.tabletId}` : '—'}</td>
             <td>{clock(sitting.startedAt)}</td>
             <td>{sitting.score !== null && sitting.maxScore ? <div className="exam-score"><strong>{sitting.score} / {sitting.maxScore}</strong><small>{Math.round((sitting.score / sitting.maxScore) * 100)}%</small></div> : '—'}</td>
             <td><div className="exam-row-actions">
               {open && sitting.status === 'waiting' && <>
-                <button type="button" className="exam-start-button is-small" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Bo‘sh planshet yo‘q' : undefined} onClick={() => void start(sitting)}><Play size={14} fill="currentColor" /> Planshetga qo‘yish</button>
+                <button type="button" className="exam-start-button is-small" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined} onClick={() => void start(sitting)}><Play size={14} fill="currentColor" /> Planşetga qöyiş</button>
                 <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void absent(sitting)}><UserX size={14} /> Kelmadi</button>
               </>}
-              {sitting.status === 'in_progress' && <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void cancel(sitting)}><X size={14} /> Bekor qilish</button>}
+              {sitting.status === 'in_progress' && <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void cancel(sitting)}><X size={14} /> Bekor qiliş</button>}
             </div></td>
           </tr>)}
         </tbody></table></div>

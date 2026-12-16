@@ -27,21 +27,21 @@ export default function TabletsStrip() {
   const free = tablets.filter((tablet) => stateOf(tablet) === "free").length;
 
   return (
-    <section aria-label="Imtihon planshetlari" className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white/70 px-4 py-3">
-      <span className="flex items-center gap-2 pr-2 text-sm font-bold text-gray-900"><Tablet size={16} /> Planshetlar</span>
+    <section aria-label="Imtihon planşetlari" className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white/70 px-4 py-3">
+      <span className="flex items-center gap-2 pr-2 text-sm font-bold text-gray-900"><Tablet size={16} /> Planşetlar</span>
       {tablets.map((tablet) => {
         const state = stateOf(tablet);
-        const label = state === "free" ? "bo‘sh" : state === "busy" ? "band" : "o‘chiq";
+        const label = state === "free" ? "böş" : state === "busy" ? "band" : "öçiq";
         const title = tablet.assignment ? `${tablet.assignment.studentName} · ${tablet.assignment.subject}` : label;
         return (
           <span key={tablet.id} title={title} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STYLE[state]}`}>
-            {tablet.id}-planshet · {label}
+            {tablet.id}-planşet · {label}
             {tablet.assignment && <span className="max-w-[9rem] truncate font-normal">· {tablet.assignment.studentName}</span>}
           </span>
         );
       })}
       <span className={`ml-auto text-sm font-semibold ${free === 0 ? "text-amber-700" : "text-green-700"}`}>
-        {free === 0 ? "Hammasi band: imtihonchiga yubormang" : `Bo‘sh: ${free} ta`}
+        {free === 0 ? "Hammasi band: imtihonçiga yubormang" : `Böş: ${free} ta`}
       </span>
     </section>
   );

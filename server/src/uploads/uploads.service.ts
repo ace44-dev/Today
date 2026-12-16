@@ -31,11 +31,11 @@ export class UploadsService {
     const found = sniff(file.buffer);
     if (!found || found.kind !== kind) {
       throw new BadRequestException(
-        kind === 'image' ? 'Faqat JPG, PNG yoki WEBP rasm yuklash mumkin.' : kind === 'audio' ? 'Faqat MP3, M4A, OGG yoki WAV audio yuklash mumkin.' : 'Faqat PDF fayl yuklash mumkin.',
+        kind === 'image' ? 'Faqat JPG, PNG yoki WEBP rasm yuklaş mumkin.' : kind === 'audio' ? 'Faqat MP3, M4A, OGG yoki WAV audio yuklaş mumkin.' : 'Faqat PDF fayl yuklaş mumkin.',
       );
     }
     const limit = kind === 'image' ? IMAGE_MAX_BYTES : kind === 'audio' ? AUDIO_MAX_BYTES : DOCUMENT_MAX_BYTES;
-    if (file.size > limit) throw new BadRequestException(`Fayl hajmi ${limit / 1024 / 1024} MB dan oshmasligi kerak.`);
+    if (file.size > limit) throw new BadRequestException(`Fayl hajmi ${limit / 1024 / 1024} MB dan oşmasligi kerak.`);
 
     await mkdir(UPLOAD_DIR, { recursive: true });
     const name = `${Date.now().toString(36)}-${randomBytes(8).toString('hex')}.${found.ext}`;

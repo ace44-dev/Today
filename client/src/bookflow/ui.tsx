@@ -10,7 +10,7 @@ export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: Re
 }
 
 export function Money({ value }: { value: number }) {
-	return <span className="bf-amount">{formatSum(value)}<small>so‘m</small></span>
+	return <span className="bf-amount">{formatSum(value)}<small>söm</small></span>
 }
 
 export function BookCover({ book }: { book?: CatalogBook }) {
@@ -33,7 +33,7 @@ export function Modal({ kicker, title, onClose, wide, children }: { kicker: stri
 		<section className={`bf-modal${wide ? ' bf-modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
 			<header className="bf-modal-head">
 				<div><span className="bf-card-kicker">{kicker}</span><h2 className="bf-modal-title">{title}</h2></div>
-				<button type="button" className="bf-icon-btn" onClick={onClose} aria-label="Yopish"><X size={16} /></button>
+				<button type="button" className="bf-icon-btn" onClick={onClose} aria-label="Yopiş"><X size={16} /></button>
 			</header>
 			{children}
 		</section>
@@ -48,13 +48,13 @@ export function LinesEditor({ state, values, onChange, hint, maxFor }: {
 	hint?: (bookId: string) => { text: string; low?: boolean } | null
 	maxFor?: (bookId: string) => number | undefined
 }) {
-	if (state.books.length === 0) return <div className="bf-empty">Kitoblar ro‘yxati yuklanmadi. Sahifani yangilang (Ctrl+F5) yoki katalogda kitob borligini tekshiring.</div>
+	if (state.books.length === 0) return <div className="bf-empty">Kitoblar röyxati yuklanmadi. Sahifani yangilang (Ctrl+F5) yoki katalogda kitob borligini tekşiring.</div>
 	return <div className="bf-lines bf-lines-scroll">
 		{state.books.map(book => {
 			const note = hint?.(book.id)
 			const max = maxFor?.(book.id)
 			return <label key={book.id} className={`bf-line${Number(values[book.id]) > 0 ? ' is-set' : ''}`}>
-				<BookCell state={state} bookId={book.id} extra={`${book.category} · ${formatSum(book.price)} so‘m`} />
+				<BookCell state={state} bookId={book.id} extra={`${book.category} · ${formatSum(book.price)} söm`} />
 				<span className={`bf-hint${note?.low ? ' is-low' : ''}`}>{note?.text ?? ''}</span>
 				<input type="number" min={0} max={max} inputMode="numeric" placeholder="0" value={values[book.id] ?? ''} onChange={event => onChange({ ...values, [book.id]: event.target.value })} aria-label={`${book.title} soni`} />
 			</label>

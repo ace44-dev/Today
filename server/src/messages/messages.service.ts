@@ -5,7 +5,7 @@ import type { CreateThreadDto, PostDto } from './messages.dto.js';
 type Actor = { sub: number; role: string };
 type Kind = 'general' | 'appeal' | 'legal';
 
-const ROLE_LABEL: Record<string, string> = { superadmin: 'Superadmin', manager: 'Menejer', yurist: 'Yurist', teacher: 'O‘qituvchi' };
+const ROLE_LABEL: Record<string, string> = { superadmin: 'Superadmin', manager: 'Menejer', yurist: 'Yurist', teacher: 'Öqituvçi' };
 /** Xodim qaysi suhbat turlarini ko'radi: admin — hammasi, menejer — umumiy va apellyatsiya, yurist — yuridik. */
 const STAFF_KINDS: Record<string, Kind[]> = { superadmin: ['general', 'appeal', 'legal'], manager: ['general', 'appeal'], yurist: ['legal'] };
 
@@ -25,7 +25,7 @@ export class MessagesService {
 
   private kindsOf(actor: Actor): Kind[] {
     const kinds = STAFF_KINDS[actor.role];
-    if (!kinds) throw new ForbiddenException('Bu bo‘limga ruxsat yo‘q.');
+    if (!kinds) throw new ForbiddenException('Bu bölimga ruxsat yöq.');
     return kinds;
   }
 

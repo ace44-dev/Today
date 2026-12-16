@@ -59,7 +59,7 @@ export class RateLimitGuard implements CanActivate {
     if (bucket.count > options.limit) {
       const retryAfter = Math.ceil((bucket.resetAt - now) / 1000);
       throw new HttpException(
-        `Juda ko‘p urinish. ${retryAfter} soniyadan keyin qayta urinib ko‘ring.`,
+        `Juda köp uriniş. ${retryAfter} soniyadan keyin qayta urinib köring.`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }

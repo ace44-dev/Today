@@ -14,7 +14,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const message = Array.isArray(payload?.message)
       ? payload.message.join(" ")
       : payload?.message;
-    throw new Error(message || `So‘rov bajarilmadi (${response.status})`);
+    throw new Error(message || `Sörov bajarilmadi (${response.status})`);
   }
   return response.json() as Promise<T>;
 }
@@ -418,11 +418,11 @@ export const resetStudentAccount = (id: string) => adminApi<StudentCredentials>(
 export const DEPARTURE_REASONS = [
   { value: "price", label: "Narx qimmat" },
   { value: "schedule", label: "Vaqt mos kelmadi" },
-  { value: "other_center", label: "Boshqa markazga ketdi" },
-  { value: "finished", label: "Maqsadiga erishdi" },
-  { value: "no_interest", label: "Qiziqishi yo‘qoldi" },
-  { value: "moved_group", label: "Boshqa guruhga o‘tadi" },
-  { value: "other", label: "Boshqa sabab" },
+  { value: "other_center", label: "Boşqa markazga ketdi" },
+  { value: "finished", label: "Maqsadiga erişdi" },
+  { value: "no_interest", label: "Qiziqişi yöqoldi" },
+  { value: "moved_group", label: "Boşqa guruhga ötadi" },
+  { value: "other", label: "Boşqa sabab" },
 ] as const;
 export type DepartureReason = (typeof DEPARTURE_REASONS)[number]["value"];
 

@@ -16,23 +16,23 @@ export function formCompleteness(form: StudentForm): Completeness {
 	const checks: Array<[string, boolean]> = [
 		['ism-familiya', has(form.full_name)],
 		['asosiy telefon', has(form.phone1)],
-		['tug‘ilgan sana', has(form.birth_date)],
+		['tuğilgan sana', has(form.birth_date)],
 		['sinf', has(form.grade)],
 		['tuman', has(form.district)],
 		['mahalla', has(form.mahalla)],
-		['ko‘cha', has(form.street)],
+		['köça', has(form.street)],
 		['uy raqami', has(form.house_no)],
-		['o‘qish joyi', has(form.school)],
+		['öqiş joyi', has(form.school)],
 	]
 	if (form.grade === STUDENT_GRADE) checks.push(['fakultet', has(form.faculty)])
 	checks.push(
 		['kurs', form.courses.length > 0],
 		['ta’lim tili', has(form.medium)],
 		['otaning ismi', has(form.father_name)],
-		['otaning ish joyi', has(form.father_job)],
+		['otaning iş joyi', has(form.father_job)],
 		['ota telefoni', has(form.father_phone)],
 		['onaning ismi', has(form.mother_name)],
-		['onaning ish joyi', has(form.mother_job)],
+		['onaning iş joyi', has(form.mother_job)],
 		['ona telefoni', has(form.mother_phone)],
 		['manba', has(form.source)],
 	)
@@ -54,16 +54,16 @@ export function requiredMissing(form: StudentForm): string[] {
 	const checks: Array<[string, boolean]> = [
 		['ism-familiya', has(form.full_name)],
 		['asosiy telefon', has(form.phone1)],
-		['tug‘ilgan sana', has(form.birth_date)],
+		['tuğilgan sana', has(form.birth_date)],
 		['sinf', has(form.grade)],
-		['o‘qish joyi', has(form.school)],
+		['öqiş joyi', has(form.school)],
 	]
 	if (form.grade === STUDENT_GRADE) checks.push(['fakultet', has(form.faculty)])
 	checks.push(['ta’lim tili', has(form.medium)], ['kurs', form.courses.length > 0])
 	return checks.filter(([, ok]) => !ok).map(([label]) => label)
 }
 
-export const LEVEL_LABEL: Record<CompletenessLevel, string> = { complete: 'To‘liq', partial: 'Deyarli to‘liq', poor: 'Chala' }
+export const LEVEL_LABEL: Record<CompletenessLevel, string> = { complete: 'Töliq', partial: 'Deyarli töliq', poor: 'Çala' }
 
 /** Daraja ranglari (Tailwind): matn/fon/ramka/progress. */
 export const LEVEL_STYLE: Record<CompletenessLevel, { chip: string; bar: string; text: string }> = {

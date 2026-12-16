@@ -46,7 +46,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
       const list = await listCoursePlans();
       setSubjects(list);
       setSelected((current) => (current && list.some((item) => item.subject === current) ? current : list[0]?.subject ?? ''));
-    } catch (cause) { setError(fail(cause, 'Fanlar ro‘yxatini yuklab bo‘lmadi.')); setSubjects([]); }
+    } catch (cause) { setError(fail(cause, 'Fanlar röyxatini yuklab bölmadi.')); setSubjects([]); }
   }, []);
   useEffect(() => { void loadList(); }, [loadList]);
 
@@ -56,7 +56,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
     setBusy('load'); setError(''); setNotice(''); setReplaceFile(null);
     getCoursePlan(selected)
       .then((next) => { if (!cancelled) { setPlan(next); setRows(toRows(next.units)); } })
-      .catch((cause) => { if (!cancelled) setError(fail(cause, 'Rejani yuklab bo‘lmadi.')); })
+      .catch((cause) => { if (!cancelled) setError(fail(cause, 'Rejani yuklab bölmadi.')); })
       .finally(() => { if (!cancelled) setBusy(''); });
     return () => { cancelled = true; };
   }, [selected]);
@@ -69,7 +69,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
 
   function pickSubject(subject: string) {
     if (subject === selected) return;
-    if (dirty && !window.confirm('Saqlanmagan o‘zgarishlar bor. Baribir boshqa faniga o‘tilsinmi?')) return;
+    if (dirty && !window.confirm('Saqlanmagan özgarişlar bor. Baribir boşqa faniga ötilsinmi?')) return;
     setSelected(subject);
   }
 
@@ -89,8 +89,8 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
     if (fileInput.current) fileInput.current.value = '';
     if (!file) return;
     setError(''); setNotice('');
-    if (file.size > MAX_FILE_MB * 1024 * 1024) { setError(`Fayl ${MAX_FILE_MB} MB dan oshmasligi kerak.`); return; }
-    if (!/\.(xlsx|pdf)$/i.test(file.name)) { setError('Faqat Excel (.xlsx) yoki PDF fayl yuklash mumkin.'); return; }
+    if (file.size > MAX_FILE_MB * 1024 * 1024) { setError(`Fayl ${MAX_FILE_MB} MB dan oşmasligi kerak.`); return; }
+    if (!/\.(xlsx|pdf)$/i.test(file.name)) { setError('Faqat Excel (.xlsx) yoki PDF fayl yuklaş mumkin.'); return; }
     if (rows.length > 0 || dirty) setReplaceFile(file); else void runImport(file);
   }
 
@@ -99,8 +99,8 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
     try {
       const next = await importCoursePlan(selected, file);
       apply(next);
-      setNotice(`${next.units.length} ta mavzu o‘qildi. Tekshirib, kerak bo‘lsa tuzating va tasdiqlang.${/\.pdf$/i.test(file.name) ? ' PDF dan o‘qishda AI adashishi mumkin.' : ''}`);
-    } catch (cause) { setError(fail(cause, 'Faylni o‘qib bo‘lmadi.')); }
+      setNotice(`${next.units.length} ta mavzu öqildi. Tekşirib, kerak bölsa tuzating va tasdiqlang.${/\.pdf$/i.test(file.name) ? ' PDF dan öqişda AI adaşişi mumkin.' : ''}`);
+    } catch (cause) { setError(fail(cause, 'Faylni öqib bölmadi.')); }
     finally { setBusy(''); }
   }
 
@@ -111,7 +111,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
       if (thenConfirm) next = await confirmCoursePlan(selected);
       apply(next);
       setNotice(thenConfirm ? 'Reja tasdiqlandi.' : 'Saqlandi.');
-    } catch (cause) { setError(fail(cause, 'Saqlab bo‘lmadi.')); }
+    } catch (cause) { setError(fail(cause, 'Saqlab bölmadi.')); }
     finally { setBusy(''); }
   }
 
@@ -122,22 +122,22 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
     <header className="cp-head">
       <div>
         <h1><BookOpenCheck size={22} /> Kurs rejasi</h1>
-        <p>{readOnly ? 'Fanlar bo‘yicha o‘qituvchilar tasdiqlagan mavzular ro‘yxati.' : 'Fan uchun butun reja bitta ro‘yxat. Guruhlar shu rejadan boradi.'}</p>
+        <p>{readOnly ? 'Fanlar böyiça öqituvçilar tasdiqlagan mavzular röyxati.' : 'Fan uçun butun reja bitta röyxat. Guruhlar şu rejadan boradi.'}</p>
       </div>
-      <button type="button" className="cp-icon" onClick={() => void loadList()} aria-label="Yangilash" title="Yangilash"><RefreshCw size={16} /></button>
+      <button type="button" className="cp-icon" onClick={() => void loadList()} aria-label="Yangilaş" title="Yangilaş"><RefreshCw size={16} /></button>
     </header>
 
     {error && <p className="cp-alert" role="alert">{error}</p>}
 
     {subjects === null && !error && <div className="cp-skeleton" aria-busy="true"><i /><i /><i /></div>}
-    {subjects && subjects.length === 0 && !error && <div className="cp-empty"><b>Fanlar yo‘q</b><span>{readOnly ? 'Hali hech bir fan uchun guruh ochilmagan.' : 'Sizga biriktirilgan guruh bo‘lmagani uchun fan ko‘rinmaydi.'}</span></div>}
+    {subjects && subjects.length === 0 && !error && <div className="cp-empty"><b>Fanlar yöq</b><span>{readOnly ? 'Hali heç bir fan uçun guruh oçilmagan.' : 'Sizga biriktirilgan guruh bölmagani uçun fan körinmaydi.'}</span></div>}
 
     {subjects && subjects.length > 0 && <div className="cp-layout">
       <nav className="cp-subjects" aria-label="Fanlar">
         {subjects.map((item) => <button key={item.subject} type="button" className={`cp-subject${item.subject === selected ? ' is-on' : ''}`} onClick={() => pickSubject(item.subject)} aria-current={item.subject === selected}>
           <b>{item.subject}</b>
           <span className={`cp-badge is-${item.status}`}>{STATUS_TEXT[item.status]}</span>
-          <small>{item.unitCount ? `${item.unitCount} ta mavzu` : 'Reja yo‘q'}</small>
+          <small>{item.unitCount ? `${item.unitCount} ta mavzu` : 'Reja yöq'}</small>
         </button>)}
       </nav>
 
@@ -150,28 +150,28 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
                 <span className={`cp-badge is-${status}`}>{STATUS_TEXT[status]}</span>
                 {plan.sourceName && <span className="cp-meta">{plan.sourceName}</span>}
                 {plan.updatedAt && <span className="cp-meta">{dateText(plan.updatedAt)}</span>}
-                {dirty && <span className="cp-meta is-warn">Saqlanmagan o‘zgarish bor</span>}
+                {dirty && <span className="cp-meta is-warn">Saqlanmagan özgariş bor</span>}
               </p>
             </div>
             {!readOnly && <div className="cp-actions">
-              <a className="cp-btn" href={sampleUrl} download title="Excel namuna: ustunlar va yozilish tartibi"><Download size={16} />Namuna fayl</a>
+              <a className="cp-btn" href={sampleUrl} download title="Excel namuna: ustunlar va yoziliş tartibi"><Download size={16} />Namuna fayl</a>
               <input ref={fileInput} type="file" accept=".xlsx,.pdf" hidden onChange={(event) => chooseFile(event.target.files?.[0])} />
-              <button type="button" className="cp-btn" disabled={working} onClick={() => fileInput.current?.click()}><FileUp size={16} />{busy === 'import' ? 'O‘qilmoqda…' : rows.length ? 'Qayta yuklash' : 'Reja yuklash'}</button>
-              <button type="button" className="cp-btn" disabled={working || !dirty} onClick={() => void save(false)}><Save size={16} />{busy === 'save' ? 'Saqlanmoqda…' : 'Saqlash'}</button>
-              <button type="button" className="cp-btn is-primary" disabled={working || cleanCount === 0 || (status === 'active' && !dirty)} onClick={() => void save(true)}><Check size={16} />{busy === 'confirm' ? 'Tasdiqlanmoqda…' : status === 'active' ? 'Saqlash' : 'Tasdiqlash'}</button>
+              <button type="button" className="cp-btn" disabled={working} onClick={() => fileInput.current?.click()}><FileUp size={16} />{busy === 'import' ? 'Öqilmoqda…' : rows.length ? 'Qayta yuklaş' : 'Reja yuklaş'}</button>
+              <button type="button" className="cp-btn" disabled={working || !dirty} onClick={() => void save(false)}><Save size={16} />{busy === 'save' ? 'Saqlanmoqda…' : 'Saqlaş'}</button>
+              <button type="button" className="cp-btn is-primary" disabled={working || cleanCount === 0 || (status === 'active' && !dirty)} onClick={() => void save(true)}><Check size={16} />{busy === 'confirm' ? 'Tasdiqlanmoqda…' : status === 'active' ? 'Saqlaş' : 'Tasdiqlaş'}</button>
             </div>}
           </div>
 
           {notice && <p className="cp-notice" role="status">{notice}</p>}
-          {replaceFile && <div className="cp-confirm" role="alertdialog" aria-label="Rejani almashtirish">
-            <span>Hozirgi {rows.length} ta mavzu «{replaceFile.name}» dagi mavzular bilan almashtiriladi. Jurnalga ulangan mavzular nomi bo‘yicha saqlanadi. Davom etamizmi?</span>
-            <div><button type="button" className="cp-btn" onClick={() => setReplaceFile(null)}>Bekor qilish</button><button type="button" className="cp-btn is-primary" onClick={() => void runImport(replaceFile)}>Almashtirish</button></div>
+          {replaceFile && <div className="cp-confirm" role="alertdialog" aria-label="Rejani almaştiriş">
+            <span>Hozirgi {rows.length} ta mavzu «{replaceFile.name}» dagi mavzular bilan almaştiriladi. Jurnalga ulangan mavzular nomi böyiça saqlanadi. Davom etamizmi?</span>
+            <div><button type="button" className="cp-btn" onClick={() => setReplaceFile(null)}>Bekor qiliş</button><button type="button" className="cp-btn is-primary" onClick={() => void runImport(replaceFile)}>Almaştiriş</button></div>
           </div>}
 
           {rows.length === 0 ? <div className="cp-empty">
-            <b>{readOnly ? 'Bu fan uchun reja hali yuklanmagan' : 'Reja hali yuklanmagan'}</b>
-            <span>{readOnly ? 'O‘qituvchi yuklagach, mavzular shu yerda chiqadi.' : 'Excel (.xlsx) yoki PDF yuklang: har mavzu alohida qatorda bo‘lsin. Excel da birinchi qatorga «Mavzu» (ixtiyoriy «Daraja») deb yozing. Yoki mavzularni qo‘lda qo‘shing.'}</span>
-            {!readOnly && <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qo‘shish</button>}
+            <b>{readOnly ? 'Bu fan uçun reja hali yuklanmagan' : 'Reja hali yuklanmagan'}</b>
+            <span>{readOnly ? 'Öqituvçi yuklagaç, mavzular şu yerda çiqadi.' : 'Excel (.xlsx) yoki PDF yuklang: har mavzu alohida qatorda bölsin. Excel da birinçi qatorga «Mavzu» (ixtiyoriy «Daraja») deb yozing. Yoki mavzularni qölda qöşing.'}</span>
+            {!readOnly && <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qöşiş</button>}
           </div> : readOnly ? <ol className="cp-readlist">
             {rows.map((row, index) => <li key={row.key}><i>{index + 1}</i><span>{row.title}</span>{row.level !== null && <em>{row.level}-daraja</em>}</li>)}
           </ol> : <>
@@ -186,13 +186,13 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
                 <span className="cp-row-actions">
                   <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Yuqoriga" title="Yuqoriga"><ArrowUp size={15} /></button>
                   <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label="Pastga" title="Pastga"><ArrowDown size={15} /></button>
-                  <button type="button" className="is-danger" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="O‘chirish" title="O‘chirish"><Trash2 size={15} /></button>
+                  <button type="button" className="is-danger" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="Öçiriş" title="Öçiriş"><Trash2 size={15} /></button>
                 </span>
               </li>)}
             </ol>
             <div className="cp-foot">
-              <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qo‘shish</button>
-              <span>{cleanCount} ta mavzu{rows.length !== cleanCount ? ` · ${rows.length - cleanCount} ta bo‘sh qator saqlanmaydi` : ''}</span>
+              <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qöşiş</button>
+              <span>{cleanCount} ta mavzu{rows.length !== cleanCount ? ` · ${rows.length - cleanCount} ta böş qator saqlanmaydi` : ''}</span>
             </div>
           </>}
         </>}

@@ -27,7 +27,7 @@ export class CoursesController {
   constructor(private readonly coursesService: CoursesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Faol kurslar ro‘yxati' })
+  @ApiOperation({ summary: 'Faol kurslar röyxati' })
   findAll() {
     return this.coursesService.findAll();
   }
@@ -40,7 +40,7 @@ export class CoursesController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'ID orqali kursni olish' })
+  @ApiOperation({ summary: 'ID orqali kursni oliş' })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.coursesService.findOne(id);
   }

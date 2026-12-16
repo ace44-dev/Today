@@ -105,7 +105,7 @@ export class FinanceController {
     const groupId = Number(body?.groupId);
     const amount = Number(body?.amount);
     if (typeof body?.studentId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.studentId) || !Number.isInteger(groupId)) {
-      throw new BadRequestException('O‘quvchi va guruh noto‘g‘ri.');
+      throw new BadRequestException('Öquvçi va guruh notöğri.');
     }
     return this.financeService.setFirstMonthFee(body.studentId, groupId, amount, request.user!.sub);
   }

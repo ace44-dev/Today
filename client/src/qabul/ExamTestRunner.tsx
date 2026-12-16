@@ -15,7 +15,7 @@ type Finished = { score: number; total: number; level: number; ended: 'completed
 
 /** Oddiy test: 3 bosqich × 15 savol (server `exam-scoring.ts` bilan bir xil). */
 const QUESTIONS_PER_LEVEL = 15;
-const LEVEL_LABELS = ['Oson', 'O‘rta', 'Murakkab'];
+const LEVEL_LABELS = ['Oson', 'Örta', 'Murakkab'];
 
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -70,7 +70,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
         }
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Test savollarini yuklab bo‘lmadi.');
+        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Test savollarini yuklab bölmadi.');
       });
     return () => {
       cancelled = true;
@@ -116,7 +116,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       }
       setResult({ score: response.score, total: response.total, level: response.reached_level, ended: response.ended });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Test natijasini saqlab bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Test natijasini saqlab bölmadi.');
     } finally {
       submittingRef.current = false;
       setSaving(false);
@@ -141,7 +141,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       }
       setResult({ score: response.score, total: response.total, level: response.reached_level, ended: response.ended });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Test natijasini saqlab bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Test natijasini saqlab bölmadi.');
       submittingRef.current = false;
     } finally {
       setSaving(false);
@@ -156,7 +156,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       if (began.remainingSec !== null) setDeadline(Date.now() + began.remainingSec * 1000);
       setSession({ ...session, started: true });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Testni boshlab bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Testni boşlab bölmadi.');
     }
   }
 
@@ -180,7 +180,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
         setSession(nextSession);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Darajani tekshirib bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Darajani tekşirib bölmadi.');
     } finally {
       submittingRef.current = false;
       setSaving(false);
@@ -221,24 +221,24 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       <div className="exam-run-orbit" aria-hidden="true" />
       <header className="exam-run-header">
         <div className="exam-run-brand"><span><FileCheck2 size={19} /></span><div><small>TODAY TA’LIM · QABUL</small><strong>Daraja testi</strong></div></div>
-        {!result && <button type="button" className="exam-run-close" onClick={() => onClose(false)}><X size={15} /> Yopish</button>}
+        {!result && <button type="button" className="exam-run-close" onClick={() => onClose(false)}><X size={15} /> Yopiş</button>}
       </header>
 
       {result && test ? (
         <section className="exam-run-result-card">
           <span className="exam-run-result-icon"><CheckCircle2 size={30} /></span>
-          <span className="exam-run-kicker">{result.ended === 'completed' ? 'TEST YAKUNLANDI' : result.ended === 'time' ? 'VAQT TUGADI' : 'TEST TO‘XTATILDI'}</span>
+          <span className="exam-run-kicker">{result.ended === 'completed' ? 'TEST YAKUNLANDI' : result.ended === 'time' ? 'VAQT TUGADI' : 'TEST TÖXTATILDI'}</span>
           <h1>{test.fullName}</h1>
-          <p>{test.subject} · {result.level}-darajagacha yetdi</p>
-          {result.ended === 'stopped' && <p className="exam-run-ready-instruction">Daraja uchun yetarli to‘g‘ri javob berilmadi, shu sababli test to‘xtatildi.</p>}
+          <p>{test.subject} · {result.level}-darajagaça yetdi</p>
+          {result.ended === 'stopped' && <p className="exam-run-ready-instruction">Daraja uçun yetarli töğri javob berilmadi, şu sababli test töxtatildi.</p>}
           {result.ended === 'time' && <p className="exam-run-ready-instruction">Vaqt tugadi. Belgilangan javoblar hisoblandi.</p>}
           <strong className="exam-run-final-score">{result.score}<i> / {result.total}</i></strong>
-          <button type="button" onClick={() => onClose(true)}>Natijani saqlab yopish</button>
+          <button type="button" onClick={() => onClose(true)}>Natijani saqlab yopiş</button>
         </section>
       ) : error && !test ? (
         <section className="exam-run-ready-card">
           <span className="exam-run-setup-icon"><CircleAlert size={28} /></span>
-          <h1>Testni ochib bo‘lmadi</h1>
+          <h1>Testni oçib bölmadi</h1>
           <p>{error}</p>
           <div className="exam-run-ready-actions"><button type="button" onClick={() => onClose(false)}>Orqaga</button></div>
         </section>
@@ -246,7 +246,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
         <section className="exam-run-ready-card">
           <span className="exam-run-setup-icon"><LoaderCircle size={28} className="is-spinning" /></span>
           <h1>Test yuklanmoqda</h1>
-          <p>Savollar serverdan olinmoqda. Bir necha soniya kuting.</p>
+          <p>Savollar serverdan olinmoqda. Bir neça soniya kuting.</p>
         </section>
       ) : !session.started ? (
         <section className="exam-run-ready-card">
@@ -254,10 +254,10 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
           <span className="exam-run-kicker">TEST TAYYOR</span>
           <h1>{test.fullName}</h1>
           <p>{test.subject}{test.grade ? ` · ${test.grade}` : ''} · {test.questions.length} ta savol{test.timeLimitMin ? ` · ${test.timeLimitMin} daqiqa` : ''}</p>
-          {test.minCorrect ? <p className="exam-run-ready-instruction">Har {QUESTIONS_PER_LEVEL} ta savolda kamida {test.minCorrect} tasiga to‘g‘ri javob bering, aks holda test shu yerda to‘xtaydi.</p> : null}
-          <p className="exam-run-ready-instruction">Qurilmani o‘quvchiga bering. Tayyor bo‘lsa, tugmani bosib testni boshlang.</p>
+          {test.minCorrect ? <p className="exam-run-ready-instruction">Har {QUESTIONS_PER_LEVEL} ta savolda kamida {test.minCorrect} tasiga töğri javob bering, aks holda test şu yerda töxtaydi.</p> : null}
+          <p className="exam-run-ready-instruction">Qurilmani öquvçiga bering. Tayyor bölsa, tugmani bosib testni boşlang.</p>
           <div className="exam-run-ready-actions">
-            <button type="button" onClick={() => void startTest()}>Testni boshlash <span>→</span></button>
+            <button type="button" onClick={() => void startTest()}>Testni boşlaş <span>→</span></button>
           </div>
         </section>
       ) : question ? (
@@ -285,7 +285,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
             <span>{answered} javob belgilandi</span>
             <button type="button" onClick={next} disabled={session.answers[session.questionIndex] === undefined || saving}>
               {saving ? <LoaderCircle size={17} className="is-spinning" /> : null}
-              {session.questionIndex === test.questions.length - 1 ? 'Yakunlash' : 'Keyingi savol'} <span>→</span>
+              {session.questionIndex === test.questions.length - 1 ? 'Yakunlaş' : 'Keyingi savol'} <span>→</span>
             </button>
           </footer>
           {error && <p className="exam-run-error" role="alert"><CircleAlert size={16} />{error}</p>}

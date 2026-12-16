@@ -20,6 +20,6 @@ export function PayBar({ order, now, term }: { order: Order; now: Date; term: nu
 	return <div className={`pp-paybar${late > 0 ? ' is-late' : ''}`}>
 		<b>{formatSum(paid)} <small>/ {formatSum(total)}</small></b>
 		<span><i style={{ width: `${total ? (paid / total) * 100 : 0}%` }} /></span>
-		{late > 0 && <small>{late} kun kechikkan</small>}
+		{late > 0 && <small>{late} kun keçikkan</small>}
 	</div>
 }

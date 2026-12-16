@@ -55,7 +55,7 @@ export class PromiseStatusDto {
 }
 
 export class AttachmentDto {
-  @Matches(/^\/uploads\/[\w.-]+$/, { message: 'Fayl manzili noto‘g‘ri. Avval faylni yuklang.' })
+  @Matches(/^\/uploads\/[\w.-]+$/, { message: 'Fayl manzili notöğri. Avval faylni yuklang.' })
   url: string;
   @IsOptional() @IsString() @MaxLength(200) name?: string;
 }

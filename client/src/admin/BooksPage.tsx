@@ -33,7 +33,7 @@ export default function BooksPage() {
       await updateBook(book.id, { isActive: !book.isActive });
       await load();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Kitobni yangilab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Kitobni yangilab bölmadi.");
     }
   }
 
@@ -43,11 +43,11 @@ export default function BooksPage() {
         <span className="admin-page-icon"><BookMarked size={24} /></span>
         <div>
           <h2>Kitoblar</h2>
-          <p>Tipografiyaga buyurtma berish mumkin bo‘lgan kitoblar katalogi.</p>
+          <p>Tipografiyaga buyurtma beriş mumkin bölgan kitoblar katalogi.</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-            <RefreshCw size={16} /> Yangilash
+            <RefreshCw size={16} /> Yangilaş
           </button>
           <button type="button" onClick={() => setEditing("new")} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
             <Plus size={16} /> Yangi kitob
@@ -58,7 +58,7 @@ export default function BooksPage() {
       <ErrorNote message={error} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={query} onChange={setQuery} placeholder="Nomi yoki fan" label="Kitoblarni qidirish" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Nomi yoki fan" label="Kitoblarni qidiriş" />
         <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Arxivda" }]} />
       </div>
 
@@ -68,8 +68,8 @@ export default function BooksPage() {
         ) : books.length === 0 ? (
           <div className="p-10 text-center">
             <BookMarked className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Hech narsa topilmadi" : "Kitoblar hozircha yo‘q"}</h3>
-            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni o‘zgartirib ko‘ring." : "Buyurtma berish uchun avval kitobni katalogga qo‘shing."}</p>
+            <h3 className="mt-4 font-bold text-gray-900">{hasFilters ? "Heç narsa topilmadi" : "Kitoblar hozirça yöq"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{hasFilters ? "Filtr yoki qidiruvni özgartirib köring." : "Buyurtma beriş uçun avval kitobni katalogga qöşing."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -94,14 +94,14 @@ export default function BooksPage() {
                       </div>
                     </td>
                     <td className="px-5 py-4 text-gray-700">{book.subject || "—"}</td>
-                    <td className="whitespace-nowrap px-5 py-4 text-gray-700">{book.price === null ? "—" : `${new Intl.NumberFormat("uz-UZ").format(book.price)} so‘m`}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-gray-700">{book.price === null ? "—" : `${new Intl.NumberFormat("uz-UZ").format(book.price)} söm`}</td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${book.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{book.isActive ? "Faol" : "Arxivda"}</span>
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => setEditing(book)} aria-label={`${book.title} ni tahrirlash`} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50"><Pencil size={13} /> Tahrirlash</button>
-                        <button type="button" onClick={() => void toggleActive(book)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">{book.isActive ? "Arxivlash" : "Faollashtirish"}</button>
+                        <button type="button" onClick={() => setEditing(book)} aria-label={`${book.title} ni tahrirlaş`} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50"><Pencil size={13} /> Tahrirlaş</button>
+                        <button type="button" onClick={() => void toggleActive(book)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">{book.isActive ? "Arxivlaş" : "Faollaştiriş"}</button>
                       </div>
                     </td>
                   </tr>
@@ -153,13 +153,13 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
       else await createBook(input);
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Kitobni saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Kitobni saqlab bölmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={book ? "Kitobni tahrirlash" : "Yangi kitob"} onClose={onClose} onSubmit={submit}>
+    <Dialog title={book ? "Kitobni tahrirlaş" : "Yangi kitob"} onClose={onClose} onSubmit={submit}>
         <ErrorNote message={error} />
         <FileUpload kind="image" label="Muqova rasmi" value={coverImage} onChange={setCoverImage} aspect="aspect-[3/4]" />
         <label className="block text-sm font-semibold text-gray-700">Nomi
@@ -169,13 +169,13 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
           <label className="block text-sm font-semibold text-gray-700">Fan
             <input maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} className={`mt-1.5 ${inputClass}`} />
           </label>
-          <label className="block text-sm font-semibold text-gray-700">Narxi (so‘m)
+          <label className="block text-sm font-semibold text-gray-700">Narxi (söm)
             <MoneyInput decimals min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Katalog narxi" className={`mt-1.5 ${inputClass}`} />
           </label>
         </div>
         <FileUpload kind="document" label="Kitob fayli (PDF)" value={fileUrl} onChange={setFileUrl} />
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-          {saving ? "Saqlanmoqda…" : "Saqlash"}
+          {saving ? "Saqlanmoqda…" : "Saqlaş"}
         </button>
     </Dialog>
   );

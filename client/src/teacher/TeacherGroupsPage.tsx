@@ -17,7 +17,7 @@ export default function TeacherGroupsPage() {
   useEffect(() => {
     getTeacherDashboard()
       .then(setData)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Guruhlarni yuklab bo‘lmadi.'));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Guruhlarni yuklab bölmadi.'));
   }, []);
 
   const totalStudents = useMemo(() => data?.groups.reduce((sum, group) => sum + group.studentCount, 0) ?? 0, [data]);
@@ -25,7 +25,7 @@ export default function TeacherGroupsPage() {
   return <div className="tp-page">
     <header className="tp-head">
       <h1>Guruhlarim</h1>
-      <p>{data ? `${data.groups.length} guruh · ${totalStudents} o‘quvchi` : 'Sizga biriktirilgan guruhlar'}</p>
+      <p>{data ? `${data.groups.length} guruh · ${totalStudents} öquvçi` : 'Sizga biriktirilgan guruhlar'}</p>
     </header>
 
     {error && <p className="tp-alert" role="alert">{error}</p>}
@@ -43,21 +43,21 @@ export default function TeacherGroupsPage() {
               </div>
               <div className={`tp-gcard-grade ${low ? 'is-low' : ''}`}>
                 <b>{avg != null ? avg.toFixed(1) : '—'}</b>
-                <span>{low ? <><TriangleAlert size={11} /> Diqqat</> : 'o‘rtacha baho'}</span>
+                <span>{low ? <><TriangleAlert size={11} /> Diqqat</> : 'örtaça baho'}</span>
               </div>
             </div>
             <dl className="tp-gcard-facts">
-              <div><dt>O‘quvchilar</dt><dd>{group.studentCount} ta</dd></div>
-              <div><dt>Keyingi dars</dt><dd className={next?.soon ? 'tp-soon' : ''}>{next ? next.label : 'Jadval yo‘q'}</dd></div>
+              <div><dt>Öquvçilar</dt><dd>{group.studentCount} ta</dd></div>
+              <div><dt>Keyingi dars</dt><dd className={next?.soon ? 'tp-soon' : ''}>{next ? next.label : 'Jadval yöq'}</dd></div>
               <div><dt>Dars / hafta</dt><dd>{group.schedule.length} ta</dd></div>
             </dl>
             <div className="tp-group-actions">
-              <Link className="tp-btn is-primary" to={teacherRoute(`/teacher/groups/${group.id}`)}>Jurnalni ochish</Link>
+              <Link className="tp-btn is-primary" to={teacherRoute(`/teacher/groups/${group.id}`)}>Jurnalni oçiş</Link>
             </div>
           </article>;
         })}
       </div>
-      : <EmptyState title="Sizga guruh biriktirilmagan" description="Menejer guruhni biriktirgach, o‘quvchilar, jadval va jurnal shu sahifada ko‘rinadi." />}
+      : <EmptyState title="Sizga guruh biriktirilmagan" description="Menejer guruhni biriktirgaç, öquvçilar, jadval va jurnal şu sahifada körinadi." />}
   </div>;
 }
 

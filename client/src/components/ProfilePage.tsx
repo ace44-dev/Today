@@ -5,8 +5,8 @@ import { PageHeader } from '../admin/ui';
 import { ProfileView } from './ProfileView';
 
 const ROLE_LABEL: Record<string, string> = {
-  superadmin: 'Superadmin', manager: 'Menejer', accountant: 'Moliyachi', examiner: 'Imtihonchi', teacher: 'O‘qituvchi',
-  support_teacher: 'Support o‘qituvchi', author: 'Savol tuzuvchi', yurist: 'Yurist', publisher: 'Nashriyot',
+  superadmin: 'Superadmin', manager: 'Menejer', accountant: 'Moliyaçi', examiner: 'Imtihonçi', teacher: 'Öqituvçi',
+  support_teacher: 'Support öqituvçi', author: 'Savol tuzuvçi', yurist: 'Yurist', publisher: 'Naşriyot',
   branch: 'Filial', warehouse: 'Ombor',
 };
 
@@ -16,7 +16,7 @@ export default function ProfilePage() {
   const user = getAdminUser();
   return (
     <div className="space-y-5">
-      <PageHeader icon={<UserRound size={24} />} title="Profil" description="Shaxsiy ma’lumotlar va KPI." />
+      <PageHeader icon={<UserRound size={24} />} title="Profil" description="Şaxsiy ma’lumotlar va KPI." />
       <ProfileView roleLabel={ROLE_LABEL[user?.role ?? ''] ?? (user?.role ?? '')} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
     </div>
   );

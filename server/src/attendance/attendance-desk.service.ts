@@ -79,7 +79,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
          SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true`,
         [
           `Davomat olinmadi: ${row.groupName}`,
-          `${row.teacherName} ning soat ${row.start} dagi darsi boshlanganiga ${graceMinutes} daqiqadan oshdi, davomat hali olinmagan. “Davomat” bo‘limidan davomatni oling.`,
+          `${row.teacherName} ning soat ${row.start} dagi darsi boşlanganiga ${graceMinutes} daqiqadan oşdi, davomat hali olinmagan. “Davomat” bölimidan davomatni oling.`,
         ],
       );
     }
@@ -93,7 +93,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
   private async checkDate(date: string) {
     const today = await this.today();
     const [{ ok }] = await this.dataSource.query(`SELECT ($1::date <= $2::date AND $1::date >= $2::date - $3::int) AS ok`, [date, today, MAX_BACK_DAYS]);
-    if (!ok) throw new BadRequestException(`Davomat faqat bugun yoki oxirgi ${MAX_BACK_DAYS} kun uchun olinadi.`);
+    if (!ok) throw new BadRequestException(`Davomat faqat bugun yoki oxirgi ${MAX_BACK_DAYS} kun uçun olinadi.`);
   }
 
   /** Berilgan kundagi jadvalli darslar: kim va qachon davomat olgani yoki kechikayotgani. */
@@ -134,7 +134,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
     await this.checkDate(date);
     await generateLessonPlans(this.dataSource, groupId, date, 0);
     const [lesson] = await this.dataSource.query(`SELECT id, topic FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2::date`, [groupId, date]);
-    if (!lesson) throw new NotFoundException('Bu sana uchun dars topilmadi.');
+    if (!lesson) throw new NotFoundException('Bu sana uçun dars topilmadi.');
     const students = await this.dataSource.query(
       `SELECT s.id, s.full_name AS "fullName", COALESCE(e.attendance, 'present') AS attendance, (e.id IS NOT NULL) AS "marked"
        FROM school_students s LEFT JOIN lesson_journal_entries e ON e.lesson_id = $1 AND e.student_id = s.id
@@ -149,13 +149,13 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
     await this.checkDate(dto.date);
     await generateLessonPlans(this.dataSource, dto.groupId, dto.date, 0);
     const [lesson] = await this.dataSource.query(`SELECT id FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2::date`, [dto.groupId, dto.date]);
-    if (!lesson) throw new NotFoundException('Bu sana uchun dars topilmadi.');
+    if (!lesson) throw new NotFoundException('Bu sana uçun dars topilmadi.');
     const ids = new Set(dto.entries.map((entry) => entry.studentId));
-    if (ids.size !== dto.entries.length) throw new BadRequestException('O‘quvchi takrorlangan.');
+    if (ids.size !== dto.entries.length) throw new BadRequestException('Öquvçi takrorlangan.');
     const roster: { id: number }[] = await this.dataSource.query(`SELECT id FROM school_students WHERE group_id = $1 AND is_active = true`, [dto.groupId]);
     const rosterIds = new Set(roster.map((row) => Number(row.id)));
-    if (dto.entries.some((entry) => !rosterIds.has(entry.studentId))) throw new BadRequestException('O‘quvchi bu guruhga biriktirilmagan.');
-    if (rosterIds.size !== ids.size) throw new BadRequestException('Guruhning barcha o‘quvchisi uchun davomat belgilang.');
+    if (dto.entries.some((entry) => !rosterIds.has(entry.studentId))) throw new BadRequestException('Öquvçi bu guruhga biriktirilmagan.');
+    if (rosterIds.size !== ids.size) throw new BadRequestException('Guruhning barça öquvçisi uçun davomat belgilang.');
 
     await this.dataSource.transaction(async (manager) => {
       for (const entry of dto.entries) {
@@ -174,7 +174,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
       await manager.query(
         `INSERT INTO user_notifications (user_id, kind, title, body)
          SELECT tc.user_id, 'attendance_taken', $2, $3 FROM lesson_plans l JOIN school_groups g ON g.id = l.group_id JOIN teachers tc ON tc.id = g.teacher_id WHERE l.id = $1`,
-        [lesson.id, 'Davomat sizning o‘rningizga olindi', `${dto.date} dagi darsingiz davomati olindi. Jurnalda baholarni to‘ldirishingiz mumkin.`],
+        [lesson.id, 'Davomat sizning örningizga olindi', `${dto.date} dagi darsingiz davomati olindi. Jurnalda baholarni töldirişingiz mumkin.`],
       );
     });
     return { saved: true };

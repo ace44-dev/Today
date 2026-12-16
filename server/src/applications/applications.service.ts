@@ -70,7 +70,7 @@ export class ApplicationsService {
 
     if (courses.length === 0) {
       throw new NotFoundException(
-        'Tanlangan kurs topilmadi. Kurslar jadvalini tekshiring.',
+        'Tanlangan kurs topilmadi. Kurslar jadvalini tekşiring.',
       );
     }
 

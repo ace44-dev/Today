@@ -38,7 +38,7 @@ export class TelegramTeacherAuthService {
 
     const user = rows[0];
     if (!user) {
-      return { linked: false, message: 'Botga telefon raqamingizni yuboring, keyin shu sahifani qayta oching.' };
+      return { linked: false, message: 'Botga telefon raqamingizni yuboring, keyin şu sahifani qayta oçing.' };
     }
 
     const accessToken = await this.jwt.signAsync({

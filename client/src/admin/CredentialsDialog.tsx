@@ -16,8 +16,8 @@ function CopyRow({ label, value }: { label: string; value: string }) {
         <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</div>
         <div className="select-all font-mono text-lg font-bold tracking-wider text-gray-900">{value}</div>
       </div>
-      <button type="button" onClick={copy} className={secondaryButton} aria-label={`${label}ni nusxalash`}>
-        {state === "ok" ? <><Check size={15} /> Nusxalandi</> : state === "failed" ? "Qo‘lda belgilang" : <><Copy size={15} /> Nusxa</>}
+      <button type="button" onClick={copy} className={secondaryButton} aria-label={`${label}ni nusxalaş`}>
+        {state === "ok" ? <><Check size={15} /> Nusxalandi</> : state === "failed" ? "Qölda belgilang" : <><Copy size={15} /> Nusxa</>}
       </button>
     </div>
   );
@@ -25,19 +25,19 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 
 /** O'quvchi paneliga kirish kodi va paroli. Parol faqat shu oynada, bir marta ko'rsatiladi. */
 export default function CredentialsDialog({ credentials, onClose }: { credentials: StudentCredentials; onClose: () => void }) {
-  const both = `Today Ta’lim o‘quvchi paneli\nKod: ${credentials.accessCode}\nParol: ${credentials.password}`;
+  const both = `Today Ta’lim öquvçi paneli\nKod: ${credentials.accessCode}\nParol: ${credentials.password}`;
   const [state, setState] = useState<"idle" | "ok" | "failed">("idle");
   return (
-    <Dialog title={credentials.fullName} description="O‘quvchi paneliga kirish ma’lumotlari" onClose={onClose}>
+    <Dialog title={credentials.fullName} description="Öquvçi paneliga kiriş ma’lumotlari" onClose={onClose}>
       <div className="space-y-3">
-        <CopyRow label="Kirish kodi" value={credentials.accessCode} />
+        <CopyRow label="Kiriş kodi" value={credentials.accessCode} />
         <CopyRow label="Parol" value={credentials.password} />
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Parol <b>faqat hozir</b> ko‘rinadi. O‘quvchiga hozir bering. Yo‘qotilsa, o‘quvchi kartasidan yangi parol yarating (eskisi ishlamaydi).
+          Parol <b>faqat hozir</b> körinadi. Öquvçiga hozir bering. Yöqotilsa, öquvçi kartasidan yangi parol yarating (eskisi işlamaydi).
         </p>
         <div className="flex justify-end gap-2">
           <button type="button" className={secondaryButton} onClick={() => { void copyText(both).then((ok) => { setState(ok ? "ok" : "failed"); window.setTimeout(() => setState("idle"), 2000); }); }}>
-            {state === "ok" ? "Nusxalandi" : state === "failed" ? "Qo‘lda belgilang" : "Ikkalasini nusxalash"}
+            {state === "ok" ? "Nusxalandi" : state === "failed" ? "Qölda belgilang" : "Ikkalasini nusxalaş"}
           </button>
           <button type="button" className={primaryButton} onClick={onClose}>Tayyor</button>
         </div>

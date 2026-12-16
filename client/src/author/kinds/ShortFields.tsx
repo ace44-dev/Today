@@ -5,8 +5,8 @@ import type { KindFieldsProps } from "./types";
 export default function ShortFields({ question, set }: KindFieldsProps) {
   return (
     <>
-      <input className={inputClass} maxLength={400} value={question.answer ?? ""} onChange={(e) => set({ answer: e.target.value })} placeholder="To‘g‘ri javob (aniq matn)" aria-label="To‘g‘ri javob" />
-      <p className="au-hint">Bir nechta to‘g‘ri yozilish bo‘lsa, <code>|</code> bilan ajrating: <code>color|colour</code>. Savol matnida <code>___</code> yozsangiz, bo‘sh joy chiqadi.</p>
+      <input className={inputClass} maxLength={400} value={question.answer ?? ""} onChange={(e) => set({ answer: e.target.value })} placeholder="Töğri javob (aniq matn)" aria-label="Töğri javob" />
+      <p className="au-hint">Bir neçta töğri yoziliş bölsa, <code>|</code> bilan ajrating: <code>color|colour</code>. Savol matnida <code>___</code> yozsangiz, böş joy çiqadi.</p>
     </>
   );
 }

@@ -47,7 +47,7 @@ const dayHeading = (value: string) => {
   const diff = Math.round((parseLocalDate(value).getTime() - parseLocalDate(apiDate()).getTime()) / 86400000);
   return diff === 0 ? 'Bugun' : diff === 1 ? 'Ertaga' : formatLessonDate(value);
 };
-const DAY_SHORT = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
+const DAY_SHORT = ['Du', 'Se', 'Ç', 'Pa', 'Ju', 'Ş', 'Ya'];
 const scheduleText = (group: TeacherGroup) => {
   const slots = [...group.schedule].sort((a, b) => a.day_of_week - b.day_of_week);
   if (!slots.length) return 'Jadval belgilanmagan';
@@ -58,7 +58,7 @@ const nowMinutes = () => { const date = new Date(); return date.getHours() * 60 
 const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 type TodayStatus = 'live' | 'next' | 'done' | 'later';
 type TodayItem = { group: TeacherGroup; lesson?: TeacherDashboardLesson; start: string; end: string; status: TodayStatus };
-const ATTENDANCE_LABEL = { present: 'Keldi', absent: 'Kelmadi', late: 'Kechikdi' } as const;
+const ATTENDANCE_LABEL = { present: 'Keldi', absent: 'Kelmadi', late: 'Keçikdi' } as const;
 const initialsOf = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 const snapshot = (rows: JournalRosterEntry[], homework: string) => JSON.stringify([rows.map((row) => [row.studentId, row.attendance, row.lessonGrade, row.homeworkGrade, row.conductGrade]), homework]);
 
@@ -101,7 +101,7 @@ export default function TelegramTeacherApp() {
     setLoading(true);
     setError('');
     try { setDashboard(await getTeacherDashboard()); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Ma’lumotlarni yuklab bo‘lmadi.'); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Ma’lumotlarni yuklab bölmadi.'); }
     finally { setLoading(false); }
   }, []);
 
@@ -181,9 +181,9 @@ export default function TelegramTeacherApp() {
       setSaved(snapshot(journal.students, journal.lesson?.homework ?? ''));
       setLessonExists(Boolean(journal.lesson));
       setAttWin(journal.lesson?.attendance ?? null);
-      if (!journal.lesson) setNotice(`${formatLessonDate(date)} uchun dars rejasi yo‘q. Jurnalni saqlashdan oldin menejer dars rejasini kiritishi kerak.`);
+      if (!journal.lesson) setNotice(`${formatLessonDate(date)} uçun dars rejasi yöq. Jurnalni saqlaşdan oldin menejer dars rejasini kiritişi kerak.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Guruh ma’lumotlarini ochib bo‘lmadi.');
+      setError(cause instanceof Error ? cause.message : 'Guruh ma’lumotlarini oçib bölmadi.');
     } finally { setLoading(false); }
   }
 
@@ -220,12 +220,12 @@ export default function TelegramTeacherApp() {
       setHwMaterial({ url: result.url, name: result.name });
       if (result.homework) {
         setHomework((current) => (current.trim() ? `${current.trim()}\n\n${result.homework}` : result.homework));
-        setHwNote('PDF biriktirildi, vazifa matni tayyorlandi. Tekshirib, jurnalni saqlang.');
+        setHwNote('PDF biriktirildi, vazifa matni tayyorlandi. Tekşirib, jurnalni saqlang.');
       } else {
         setHwNote(`PDF biriktirildi. ${result.aiError || 'AI matn tayyorlay olmadi.'}`);
       }
       haptic.success();
-    } catch (cause) { setHwNote(cause instanceof Error ? cause.message : 'PDF ni yuklab bo‘lmadi.'); haptic.error(); }
+    } catch (cause) { setHwNote(cause instanceof Error ? cause.message : 'PDF ni yuklab bölmadi.'); haptic.error(); }
     finally { setHwBusy(false); }
   }
 
@@ -249,7 +249,7 @@ export default function TelegramTeacherApp() {
       setHwMaterial(null);
       setToast('Jurnal saqlandi');
       haptic.success();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bo‘lmadi.'); haptic.error(); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bölmadi.'); haptic.error(); }
     finally { setSaving(false); }
   }
 
@@ -278,7 +278,7 @@ export default function TelegramTeacherApp() {
   const dirty = view === 'journal' && saved !== '' && (saved !== snapshot(rows, homework) || hwMaterial !== null);
 
   const leaveJournal = useCallback(() => {
-    if (dirty && !window.confirm('Saqlanmagan o‘zgarishlar bor. Chiqsangiz, ular o‘chadi.')) return;
+    if (dirty && !window.confirm('Saqlanmagan özgarişlar bor. Çiqsangiz, ular öçadi.')) return;
     setView(journalReturn); setSelectedGroup(null); setError(''); setNotice('');
   }, [dirty, journalReturn]);
   const leaveEvents = useCallback(() => setView(eventsFrom), [eventsFrom]);
@@ -313,7 +313,7 @@ export default function TelegramTeacherApp() {
       <ScreenHeader eyebrow={capitalize(uzDate.format(new Date()))} title="Darslar" />
       {openEventList[0] && <button type="button" className="m-banner" onClick={() => openEvents('today')}>
         <span className="m-banner-dot" aria-hidden />
-        <span className="m-card-body"><b>{openEventList[0].event.title}</b><small>{formatLessonDate(openEventList[0].event.date)} · {openEventList[0].free} ta bo‘sh rol{openEventList.length > 1 ? ` · yana ${openEventList.length - 1} ta tadbir` : ''}</small></span>
+        <span className="m-card-body"><b>{openEventList[0].event.title}</b><small>{formatLessonDate(openEventList[0].event.date)} · {openEventList[0].free} ta böş rol{openEventList.length > 1 ? ` · yana ${openEventList.length - 1} ta tadbir` : ''}</small></span>
         <ChevronRight size={18} className="m-chev" />
       </button>}
       <Segmented value={mode} onChange={setMode} options={[{ id: 'schedule', label: 'Jadval' }, { id: 'groups', label: 'Guruhlar' }]} />
@@ -322,9 +322,9 @@ export default function TelegramTeacherApp() {
         <Section title={todayItems.length ? `Bugun · ${todayItems.length} ta dars` : 'Bugun'}>
           {todayItems.length ? <ul className="m-cards">{todayItems.map((item) => <li key={item.group.id}><button type="button" onClick={() => void openJournal(item.group, item.lesson?.lessonDate ?? today, 'today')}>
             <span className="m-card-time"><b>{item.start || '—'}</b><small>{item.end}</small></span>
-            <span className="m-card-body"><b>{item.group.name}</b><small>{[item.lesson?.topic, `${item.group.studentCount} o‘quvchi`].filter(Boolean).join(' · ')}</small></span>
+            <span className="m-card-body"><b>{item.group.name}</b><small>{[item.lesson?.topic, `${item.group.studentCount} öquvçi`].filter(Boolean).join(' · ')}</small></span>
             <ChevronRight size={18} className="m-chev" />
-          </button></li>)}</ul> : <p className="m-daysum">Bugun dars yo‘q.</p>}
+          </button></li>)}</ul> : <p className="m-daysum">Bugun dars yöq.</p>}
         </Section>
         {planDays.filter(([date]) => date !== today).map(([date, lessons]) => <Section key={date} title={dayHeading(date)}>
           <ul className="m-cards">{lessons.map((lesson) => {
@@ -337,21 +337,21 @@ export default function TelegramTeacherApp() {
             </button></li>;
           })}</ul>
         </Section>)}
-        {!todayItems.length && !planDays.some(([date]) => date !== today) && <Empty title="Yaqin darslar yo‘q" text="Menejer dars rejasini kiritgach, shu yerda ko‘rinadi." />}
-      </> : orderedGroups.length ? <Section title={`${orderedGroups.length} ta guruh · ${orderedGroups.reduce((sum, group) => sum + group.studentCount, 0)} o‘quvchi`}>
+        {!todayItems.length && !planDays.some(([date]) => date !== today) && <Empty title="Yaqin darslar yöq" text="Menejer dars rejasini kiritgaç, şu yerda körinadi." />}
+      </> : orderedGroups.length ? <Section title={`${orderedGroups.length} ta guruh · ${orderedGroups.reduce((sum, group) => sum + group.studentCount, 0)} öquvçi`}>
         <ul className="m-cards">{orderedGroups.map((group) => <li key={group.id}><button type="button" onClick={() => void openJournal(group, group.nextLessonDate ?? today, 'today')}>
           <span className="m-card-body"><b>{group.name}</b><small>{scheduleText(group)}</small></span>
-          <span className="m-card-side"><b>{group.studentCount}</b><small>o‘quvchi</small></span>
+          <span className="m-card-side"><b>{group.studentCount}</b><small>öquvçi</small></span>
           <ChevronRight size={18} className="m-chev" />
         </button></li>)}</ul>
-      </Section> : <Empty title="Guruh yo‘q" text="Administrator guruhni biriktirgach, shu yerda ko‘rinadi." />}
+      </Section> : <Empty title="Guruh yöq" text="Administrator guruhni biriktirgaç, şu yerda körinadi." />}
     </>}
 
     {view === 'journal' && <>
       {backButton(leaveJournal)}
       <div className="m-jhead">
         <div className="m-jtitle"><h1>{selectedGroup?.name ?? 'Guruh'}</h1><p>{journalWhen}</p></div>
-        {rows.length > 0 && <button type="button" className={`m-jsave ${dirty ? 'is-dirty' : ''}`} disabled={saving || !lessonExists || !dirty || lock === 'all'} onClick={() => void saveJournal()}>{saving ? 'Saqlanmoqda…' : dirty ? 'Saqlash' : 'Saqlandi'}</button>}
+        {rows.length > 0 && <button type="button" className={`m-jsave ${dirty ? 'is-dirty' : ''}`} disabled={saving || !lessonExists || !dirty || lock === 'all'} onClick={() => void saveJournal()}>{saving ? 'Saqlanmoqda…' : dirty ? 'Saqlaş' : 'Saqlandi'}</button>}
       </div>
       {notice && <Notice>{notice}</Notice>}{error && <Notice tone="error">{error}</Notice>}
       {!loading && journalDate <= today && <AttendanceNote window={attWin} />}
@@ -362,15 +362,15 @@ export default function TelegramTeacherApp() {
           <ul className="m-roster is-att">{rows.map((row) => <li key={row.studentId} className={row.attendance}>
             <span className="m-rname">{row.fullName}<small>{ATTENDANCE_LABEL[row.attendance]}</small></span>
             <span className="m-att3" role="group" aria-label={`${row.fullName}: davomat`}>
-              {([['present', Check, 'Keldi'], ['late', Clock, 'Kechikdi'], ['absent', X, 'Kelmadi']] as const).map(([value, Icon, label]) => <button key={value} type="button" className={`${value} ${row.attendance === value ? 'is-on' : ''}`} aria-label={label} aria-pressed={row.attendance === value} disabled={lock !== null} onClick={() => setAtt(row.studentId, value)}><Icon size={20} strokeWidth={2.6} /></button>)}
+              {([['present', Check, 'Keldi'], ['late', Clock, 'Keçikdi'], ['absent', X, 'Kelmadi']] as const).map(([value, Icon, label]) => <button key={value} type="button" className={`${value} ${row.attendance === value ? 'is-on' : ''}`} aria-label={label} aria-pressed={row.attendance === value} disabled={lock !== null} onClick={() => setAtt(row.studentId, value)}><Icon size={20} strokeWidth={2.6} /></button>)}
             </span>
           </li>)}</ul>
-          <div className="m-cta"><button type="button" className="m-btn is-block" onClick={startGrades} disabled={presentCount === 0 || lock === 'all'}>{presentCount ? `Davomat tayyor · ${presentCount} ta o‘quvchini baholash` : 'Hech kim kelmagan'}</button></div>
+          <div className="m-cta"><button type="button" className="m-btn is-block" onClick={startGrades} disabled={presentCount === 0 || lock === 'all'}>{presentCount ? `Davomat tayyor · ${presentCount} ta öquvçini baholaş` : 'Heç kim kelmagan'}</button></div>
         </> : <>
           <div className="m-jstat"><span><b>{graded}</b>/{presentCount} baholandi</span><button type="button" className="m-link" onClick={() => setHwOpen(true)}>Uyga vazifa</button></div>
           <ul className="m-roster">{gradeRows.map((row, index) => <li key={row.studentId} ref={index === currentIndex ? selRef : undefined} className={`${index === currentIndex ? 'is-sel' : ''} ${row.attendance}`}>
             <button type="button" onClick={() => { setSel(index); haptic.tap(); }} aria-current={index === currentIndex}>
-              <span className="m-rname">{row.fullName}{row.attendance === 'late' && <small>Kechikdi</small>}</span>
+              <span className="m-rname">{row.fullName}{row.attendance === 'late' && <small>Keçikdi</small>}</span>
               <span className={`m-rgrade ${row.lessonGrade ? `is-set g${row.lessonGrade}` : ''}`}>{row.lessonGrade ?? ''}</span>
             </button>
           </li>)}</ul>
@@ -380,11 +380,11 @@ export default function TelegramTeacherApp() {
           </div>}
         </>}
         {toast && <div className="m-toast" role="status">{toast}</div>}
-      </> : <Empty title="O‘quvchilar yo‘q" text="Guruhga o‘quvchilar biriktirilgach, jurnal shu yerda ochiladi." />}
+      </> : <Empty title="Öquvçilar yöq" text="Guruhga öquvçilar biriktirilgaç, jurnal şu yerda oçiladi." />}
       {hwOpen && <Sheet title="Uyga vazifa" subtitle={journalWhen} onClose={() => setHwOpen(false)} footer={<button type="button" className="m-btn" onClick={() => setHwOpen(false)}>Tayyor</button>}>
-        <textarea className="m-field" value={homework} onChange={(event) => setHomework(event.target.value)} placeholder="Vazifani yozing yoki PDF dan AI bilan to‘ldiring…" rows={6} aria-label="Uyga vazifa" autoFocus />
+        <textarea className="m-field" value={homework} onChange={(event) => setHomework(event.target.value)} placeholder="Vazifani yozing yoki PDF dan AI bilan töldiring…" rows={6} aria-label="Uyga vazifa" autoFocus />
         <input ref={hwFile} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onHomeworkPdf(file); }} />
-        <button type="button" className="m-btn is-soft is-block" style={{ marginTop: 10 }} disabled={hwBusy} onClick={() => hwFile.current?.click()}><Sparkles size={18} /> {hwBusy ? 'AI o‘qimoqda…' : 'Vazifa PDF dan AI bilan to‘ldirish'}</button>
+        <button type="button" className="m-btn is-soft is-block" style={{ marginTop: 10 }} disabled={hwBusy} onClick={() => hwFile.current?.click()}><Sparkles size={18} /> {hwBusy ? 'AI öqimoqda…' : 'Vazifa PDF dan AI bilan töldiriş'}</button>
         {hwMaterial && <p style={{ marginTop: 8, fontSize: 13, color: 'var(--m-sub)' }}>Biriktirilgan PDF: {hwMaterial.name}</p>}
         {hwNote && <p role="status" style={{ marginTop: 8, fontSize: 13, color: 'var(--m-sub)' }}>{hwNote}</p>}
       </Sheet>}
@@ -399,17 +399,17 @@ export default function TelegramTeacherApp() {
     </>}
 
     {view === 'profile' && <div className="m-profile">
-      <header className="m-me"><span className="m-me-avatar">{initials}</span><h1>{user?.fullName ?? 'O‘qituvchi'}</h1><p>O‘qituvchi</p></header>
+      <header className="m-me"><span className="m-me-avatar">{initials}</span><h1>{user?.fullName ?? 'Öqituvçi'}</h1><p>Öqituvçi</p></header>
       <button type="button" className="m-kpi" onClick={() => setView('kpi')}>
         <span className="m-kpi-top"><TrendingUp size={16} /> KPI · {capitalize(new Intl.DateTimeFormat('uz-UZ', { month: 'long' }).format(new Date()))}<ChevronRight size={18} className="m-chev" /></span>
-        <b>{monthPoints.total}<i>ming so‘m</i></b>
-        <small>+{monthPoints.earned} olingan · {monthPoints.revoked} bekor qilingan (ming so‘m)</small>
+        <b>{monthPoints.total}<i>ming söm</i></b>
+        <small>+{monthPoints.earned} olingan · {monthPoints.revoked} bekor qilingan (ming söm)</small>
       </button>
       <ul className="m-menu">
         <li><button type="button" onClick={() => openEvents('profile')}>
           <span className="m-ico"><CalendarDays size={18} /></span>
           <span className="m-menu-t">Tadbirlar</span>
-          <span className="m-menu-v">{activeEvents ? `${activeEvents} ta faol` : 'Yo‘q'}</span>
+          <span className="m-menu-v">{activeEvents ? `${activeEvents} ta faol` : 'Yöq'}</span>
           <ChevronRight size={18} className="m-chev" />
         </button></li>
       </ul>
@@ -419,10 +419,10 @@ export default function TelegramTeacherApp() {
         <li><span className="m-ico"><MapPin size={18} /></span><span className="m-menu-t">Filial</span><span className="m-menu-v">Asosiy filial</span></li>
       </ul>
       {notice && <Notice tone="success">{notice}</Notice>}
-      <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => setConfirmOut(true)}><LogOut size={18} /> Hisobdan chiqish</button></li></ul>
+      <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => setConfirmOut(true)}><LogOut size={18} /> Hisobdan çiqiş</button></li></ul>
     </div>}
 
     {view !== 'journal' && <TabBar tabs={tabs} active={activeTab} onChange={(id) => goTab(id as TabView)} />}
-    {confirmOut && <ConfirmSheet title="Hisobdan chiqasizmi?" text="Qayta kirish uchun parol yoki kod kerak bo‘ladi." confirmLabel="Chiqish" danger onConfirm={signOut} onCancel={() => setConfirmOut(false)} />}
+    {confirmOut && <ConfirmSheet title="Hisobdan çiqasizmi?" text="Qayta kiriş uçun parol yoki kod kerak böladi." confirmLabel="Çiqiş" danger onConfirm={signOut} onCancel={() => setConfirmOut(false)} />}
   </main>;
 }

@@ -57,7 +57,7 @@ export function BookflowProvider({ children }: { children: ReactNode }) {
 		{children}
 		{message && <div className={`bf-toast${message.error ? ' is-error' : ''}`} role="status" aria-live="polite">
 			<span>{message.message}</span>
-			<button type="button" onClick={() => setMessage(null)} aria-label="Yopish"><X size={14} /></button>
+			<button type="button" onClick={() => setMessage(null)} aria-label="Yopiş"><X size={14} /></button>
 		</div>}
 	</BookflowContext.Provider>
 }

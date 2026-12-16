@@ -18,7 +18,7 @@ class StudentLoginDto {
 
 class ChangePasswordDto {
   @IsString() @IsNotEmpty() @MaxLength(100) currentPassword!: string;
-  @IsString() @MinLength(6, { message: 'Yangi parol kamida 6 belgidan iborat bo‘lishi kerak.' }) @MaxLength(100) newPassword!: string;
+  @IsString() @MinLength(6, { message: 'Yangi parol kamida 6 belgidan iborat bölişi kerak.' }) @MaxLength(100) newPassword!: string;
 }
 
 class NotificationsDto {
@@ -45,7 +45,7 @@ export class StudentController {
   @Post('login')
   @UseGuards(RateLimitGuard)
   @RateLimit(10, 60)
-  @ApiOperation({ summary: 'O‘quvchi kodi + parol bilan kirish' })
+  @ApiOperation({ summary: 'Öquvçi kodi + parol bilan kiriş' })
   login(@Body() dto: StudentLoginDto) {
     return this.studentService.login(dto.accessCode, dto.password, dto.initData);
   }
@@ -53,7 +53,7 @@ export class StudentController {
   @Post('password')
   @UseGuards(StudentAuthGuard, RateLimitGuard)
   @RateLimit(5, 60)
-  @ApiOperation({ summary: 'O‘quvchi parolini o‘zgartirish' })
+  @ApiOperation({ summary: 'Öquvçi parolini özgartiriş' })
   changePassword(@Req() request: StudentRequest, @Body() dto: ChangePasswordDto) {
     return this.studentService.changePassword(request.user!.sub, dto.currentPassword, dto.newPassword);
   }

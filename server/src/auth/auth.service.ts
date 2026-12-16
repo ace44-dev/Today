@@ -30,16 +30,16 @@ export class AuthService {
   async changePassword(userId: number, dto: ChangePasswordDto) {
     const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user || !user.isActive) {
-      throw new UnauthorizedException('Foydalanuvchi topilmadi.');
+      throw new UnauthorizedException('Foydalanuvçi topilmadi.');
     }
     const matches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
     if (!matches) {
-      throw new BadRequestException('Joriy parol noto‘g‘ri.');
+      throw new BadRequestException('Joriy parol notöğri.');
     }
     user.passwordHash = await bcrypt.hash(dto.newPassword, 12);
     user.passwordChangedAt = new Date();
     await this.userRepository.save(user);
-    return { message: 'Parol almashtirildi.' };
+    return { message: 'Parol almaştirildi.' };
   }
 
   /**
@@ -63,8 +63,8 @@ export class AuthService {
   async login(dto: LoginDto) {
     const byPhone = Boolean(dto.phone?.trim());
     const wrongCredentials = byPhone
-      ? 'Telefon raqam yoki parol noto‘g‘ri.'
-      : 'Email yoki parol noto‘g‘ri.';
+      ? 'Telefon raqam yoki parol notöğri.'
+      : 'Email yoki parol notöğri.';
 
     const user = byPhone
       ? await this.findTeacherByPhone(dto.phone as string)
@@ -82,7 +82,7 @@ export class AuthService {
 
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
       throw new UnauthorizedException(
-        `Ko‘p marta xato urinish. Hisob vaqtincha bloklangan, ${LOCK_MINUTES} daqiqadan so‘ng qayta urinib ko‘ring yoki administratorga murojaat qiling.`,
+        `Köp marta xato uriniş. Hisob vaqtinça bloklangan, ${LOCK_MINUTES} daqiqadan söng qayta urinib köring yoki administratorga murojaat qiling.`,
       );
     }
 

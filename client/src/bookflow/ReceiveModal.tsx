@@ -42,13 +42,13 @@ export default function ReceiveModal({ kind, source, onClose }: { kind: 'shipmen
 				</tr>)}</tbody>
 			</table>
 			{shortage > 0 && <>
-				<div className="bf-alert" role="alert"><TriangleAlert size={15} /><span>Kamomad: <b>{shortage} dona</b>. {kind === 'shipment' ? 'Kam kelgan qism filial qarziga hisoblanmaydi, ombor uni qaytadan yuborishi mumkin.' : 'Kam kelgan qism omborga qo‘shilmaydi, tipografiya bilan hal qiling.'}</span></div>
-				<label className="bf-field"><span className="bf-field-label">Sababi</span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan: quti yirtilgan, 2 ta kitob yo‘q" autoFocus /></label>
+				<div className="bf-alert" role="alert"><TriangleAlert size={15} /><span>Kamomad: <b>{shortage} dona</b>. {kind === 'shipment' ? 'Kam kelgan qism filial qarziga hisoblanmaydi, ombor uni qaytadan yuborişi mumkin.' : 'Kam kelgan qism omborga qöşilmaydi, tipografiya bilan hal qiling.'}</span></div>
+				<label className="bf-field"><span className="bf-field-label">Sababi</span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan: quti yirtilgan, 2 ta kitob yöq" autoFocus /></label>
 			</>}
 			<footer className="bf-modal-foot">
-				<span className="bf-note">{shortage > 0 ? 'Kam keldi' : 'Hammasi to‘liq keldi'}</span>
-				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Bekor qilish</button>
-				<button type="submit" className="bf-btn" disabled={invalid || needsNote || busy}><PackageCheck size={14} /> Qabul qilish</button>
+				<span className="bf-note">{shortage > 0 ? 'Kam keldi' : 'Hammasi töliq keldi'}</span>
+				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Bekor qiliş</button>
+				<button type="submit" className="bf-btn" disabled={invalid || needsNote || busy}><PackageCheck size={14} /> Qabul qiliş</button>
 			</footer>
 		</form>
 	</Modal>

@@ -15,7 +15,7 @@ import { formatDate } from "./studentUi";
 
 const statuses: { value: ApplicationStatus; label: string; badge: string }[] = [
   { value: "new", label: "Yangi", badge: "bg-orange-50 text-orange-700" },
-  { value: "contacted", label: "Bog‘lanildi", badge: "bg-blue-50 text-blue-700" },
+  { value: "contacted", label: "Boğlanildi", badge: "bg-blue-50 text-blue-700" },
   { value: "accepted", label: "Qabul qilindi", badge: "bg-green-50 text-green-700" },
   { value: "rejected", label: "Rad etildi", badge: "bg-gray-100 text-gray-600" },
 ];
@@ -87,7 +87,7 @@ export default function ApplicationsPage() {
       await setApplicationStatus(application.id, status);
       refreshAll();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Ariza holatini yangilab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Ariza holatini yangilab bölmadi.");
     } finally {
       setUpdatingId(null);
     }
@@ -98,7 +98,7 @@ export default function ApplicationsPage() {
     try {
       exportCsv(await getApplicationsFiltered({ q: search, status: filter === "all" ? "" : filter }));
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "CSV tayyorlab bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "CSV tayyorlab bölmadi.");
     }
   }
 
@@ -110,13 +110,13 @@ export default function ApplicationsPage() {
     <div className="admin-page">
       <div className="admin-page-title">
         <span className="admin-page-icon"><ClipboardList size={24} /></span>
-        <div><h2>Arizalar</h2><p>Arizalarni ko‘ring, qidiring va holatini yangilang.</p></div>
+        <div><h2>Arizalar</h2><p>Arizalarni köring, qidiring va holatini yangilang.</p></div>
         <div className="ml-auto flex gap-2">
           <button type="button" disabled={total === 0} onClick={() => void exportFiltered()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
             <Download size={16} /> CSV
           </button>
           <button type="button" onClick={refreshAll} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-            <RefreshCw size={16} /> Yangilash
+            <RefreshCw size={16} /> Yangilaş
           </button>
         </div>
       </div>
@@ -137,7 +137,7 @@ export default function ApplicationsPage() {
             </button>
           ))}
         </div>
-        <SearchBox value={query} onChange={setQuery} placeholder="Ism, telefon yoki kurs" label="Ism, telefon yoki kurs bo‘yicha qidirish" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Ism, telefon yoki kurs" label="Ism, telefon yoki kurs böyiça qidiriş" />
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -146,14 +146,14 @@ export default function ApplicationsPage() {
         ) : visible.length === 0 ? (
           <div className="p-10 text-center">
             <ClipboardList className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">{!hasFilters ? "Arizalar hozircha yo‘q" : "Hech narsa topilmadi"}</h3>
-            <p className="mt-2 text-sm text-gray-500">{!hasFilters ? "Saytdan yuborilgan arizalar shu yerda ko‘rinadi." : "Filtr yoki qidiruvni o‘zgartirib ko‘ring."}</p>
+            <h3 className="mt-4 font-bold text-gray-900">{!hasFilters ? "Arizalar hozirça yöq" : "Heç narsa topilmadi"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{!hasFilters ? "Saytdan yuborilgan arizalar şu yerda körinadi." : "Filtr yoki qidiruvni özgartirib köring."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">O‘quvchi</th><th className="px-5 py-4">Kurs</th><th className="px-5 py-4">Yuborilgan vaqt</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Öquvçi</th><th className="px-5 py-4">Kurs</th><th className="px-5 py-4">Yuborilgan vaqt</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {visible.map((application) => {

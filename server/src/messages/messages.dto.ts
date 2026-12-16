@@ -7,7 +7,7 @@ export class CreateThreadDto {
 }
 
 export class PostDto {
-  @IsString() @MinLength(1, { message: 'Xabar bo‘sh bo‘lmasligi kerak.' }) @MaxLength(5000) text: string;
+  @IsString() @MinLength(1, { message: 'Xabar böş bölmasligi kerak.' }) @MaxLength(5000) text: string;
 }
 
 export class ThreadStatusDto {

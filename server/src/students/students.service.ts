@@ -137,7 +137,7 @@ export class StudentsService {
 
   async findOne(id: string) {
     const rows = await this.dataSource.query(`${SELECT} WHERE s.id = $1`, [id]);
-    if (!rows[0]) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!rows[0]) throw new NotFoundException('Öquvçi topilmadi.');
     return this.withCompleteness(rows[0]);
   }
 
@@ -237,9 +237,9 @@ export class StudentsService {
   /** Chala anketani to'ldirish/tahrirlash. KPI faqat yaratilganda to'liq anketa uchun yoziladi, bu yerda yozilmaydi. */
   async updateIntake(id: string, dto: CreateStudentIntakeDto) {
     const intake = await this.studentIntakes.findOne({ where: { id } });
-    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
     if (intakeCompleteness(intake).level === 'complete') {
-      throw new BadRequestException('To‘liq anketa o‘zgartirilmaydi.');
+      throw new BadRequestException('Töliq anketa özgartirilmaydi.');
     }
     const fields = this.intakeFields(dto);
     this.assertRequired(fields);
@@ -251,7 +251,7 @@ export class StudentsService {
   /** Tahrirlash oynasi uchun: saqlangan anketa forma shaklida. */
   async intakeForm(id: string) {
     const row = await this.studentIntakes.findOne({ where: { id } });
-    if (!row) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!row) throw new NotFoundException('Öquvçi topilmadi.');
     return {
       completeness: intakeCompleteness(row),
       form: {
@@ -283,7 +283,7 @@ export class StudentsService {
   /** Majburiy bo'limlar (asosiy ma'lumotlar, o'qish va kurslar) to'ldirilmasa, saqlanmaydi. */
   private assertRequired(fields: ReturnType<StudentsService['intakeFields']>) {
     const missing = missingRequired(fields);
-    if (missing.length > 0) throw new BadRequestException(`Majburiy maydonlar to‘ldirilmagan: ${missing.join(', ')}.`);
+    if (missing.length > 0) throw new BadRequestException(`Majburiy maydonlar töldirilmagan: ${missing.join(', ')}.`);
   }
 
   /** Anketa maydonlari (yaratish va tahrirlashda bir xil). */
@@ -402,18 +402,18 @@ export class StudentsService {
   private async assertTabletAccess(id: string, role: string) {
     if (role !== 'tablet') return;
     const [row] = await this.dataSource.query(`SELECT 1 FROM exam_tablets WHERE student_id = $1`, [id]);
-    if (!row) throw new ForbiddenException('Bu o‘quvchi hech bir planshetga biriktirilmagan.');
+    if (!row) throw new ForbiddenException('Bu öquvçi heç bir planşetga biriktirilmagan.');
   }
 
   /** CEFR skill testi natijasi: tasdiqlanganlik (ikkala skill 60%+) serverda hisoblanadi. */
   async saveCefrResult(id: string, dto: CefrResultDto, role: string) {
     await this.assertTabletAccess(id, role);
     const intake = await this.studentIntakes.findOneBy({ id });
-    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
-    if (!intake.claimedCefr) throw new BadRequestException('Bu o‘quvchi uchun CEFR darajasi kiritilmagan.');
+    if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
+    if (!intake.claimedCefr) throw new BadRequestException('Bu öquvçi uçun CEFR darajasi kiritilmagan.');
     const skills = dto.skills;
     if (new Set(skills.map((skill) => skill.skill)).size !== skills.length || skills.some((skill) => skill.correct > skill.total)) {
-      throw new BadRequestException('CEFR natijasi noto‘g‘ri.');
+      throw new BadRequestException('CEFR natijasi notöğri.');
     }
     const outcome = {
       claimed: intake.claimedCefr,
@@ -424,7 +424,7 @@ export class StudentsService {
     // Test qaysi fandan ekani planshet biriktirilishidan olinadi (bo'lmasa — anketadagi CEFR fani).
     const [tablet] = await this.dataSource.query(`SELECT subject FROM exam_tablets WHERE student_id = $1`, [id]);
     const subject: string | undefined = tablet?.subject ?? intake.subjects.find((name) => CEFR_SUBJECT_NAMES.includes(name));
-    if (!subject) throw new BadRequestException('CEFR testi uchun fan aniqlanmadi.');
+    if (!subject) throw new BadRequestException('CEFR testi uçun fan aniqlanmadi.');
 
     // Natija oddiy test natijasi kabi hisobga olinadi: o'quvchi navbatdan chiqadi va guruhga biriktirilishi mumkin.
     // Daraja: cefrToGroupLevel (A1–A2 → 1, B1 → 2, B2 → 3, C1–C2 → 4; tasdiqlanmasa bir daraja past).
@@ -477,7 +477,7 @@ export class StudentsService {
       [id],
     );
     if (rows.length === 0) {
-      throw new BadRequestException('O‘quvchi paneli hali ochilmagan: o‘quvchi guruhga qo‘shilib, guruhga o‘qituvchi biriktirilgan bo‘lishi kerak.');
+      throw new BadRequestException('Öquvçi paneli hali oçilmagan: öquvçi guruhga qöşilib, guruhga öqituvçi biriktirilgan bölişi kerak.');
     }
     const target = rows.find((row) => row.accessCode) ?? rows[0];
     const credentials = await issueStudentCredentials(this.dataSource, target.id);
@@ -529,14 +529,14 @@ export class StudentsService {
       `INSERT INTO user_notifications (user_id, kind, title, body)
        SELECT id, 'deal_pending', 'Yangi o‘quvchi suhbat kutmoqda', $1 FROM users
        WHERE role = 'accountant' AND is_active`,
-      [`${row.fullName} imtihondan o‘tdi. Kurs narxlari haqida kelishing.`],
+      [`${row.fullName} imtihondan ötdi. Kurs narxlari haqida kelişing.`],
     );
   }
 
   /** Suhbat ro'yxati: `pending` (suhbat kutmoqda), `agreed` (guruh kutmoqda), `declined` (rad etilgan). */
   async dealList(filters: { deal: string; q?: string; paging?: PageParams | null }) {
     if (!['pending', 'agreed', 'declined'].includes(filters.deal)) {
-      throw new BadRequestException('Noto‘g‘ri kelishuv holati.');
+      throw new BadRequestException('Notöğri kelişuv holati.');
     }
     const term = likeTerm(filters.q);
     const where = new WhereBuilder()
@@ -573,16 +573,16 @@ export class StudentsService {
     try {
       value = validateDeal(input.decision, input.note);
     } catch (cause) {
-      throw new BadRequestException(cause instanceof Error ? cause.message : 'Noto‘g‘ri qaror.');
+      throw new BadRequestException(cause instanceof Error ? cause.message : 'Notöğri qaror.');
     }
     await this.dataSource.transaction(async (manager) => {
       const [student] = await manager.query(
         `SELECT full_name AS "fullName", status FROM student_intakes WHERE id = $1 FOR UPDATE`,
         [id],
       );
-      if (!student) throw new NotFoundException('O‘quvchi topilmadi.');
-      if (student.status === 'grouped') throw new ConflictException('O‘quvchi allaqachon guruhga qo‘yilgan.');
-      if (student.status !== 'tested') throw new ConflictException('O‘quvchi hali imtihonni tugatmagan.');
+      if (!student) throw new NotFoundException('Öquvçi topilmadi.');
+      if (student.status === 'grouped') throw new ConflictException('Öquvçi allaqaçon guruhga qöyilgan.');
+      if (student.status !== 'tested') throw new ConflictException('Öquvçi hali imtihonni tugatmagan.');
       await manager.query(
         `UPDATE student_intakes SET deal_status = $2, deal_note = $3, deal_by = $4, deal_at = now() WHERE id = $1`,
         [id, value.decision, value.note, userId],
@@ -592,7 +592,7 @@ export class StudentsService {
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body)
            SELECT id, 'deal_agreed', 'O‘quvchi guruh kutmoqda', $1 FROM users WHERE role = 'manager' AND is_active`,
-          [`${student.fullName} bilan kelishildi${value.note ? ` (${value.note})` : ''}. Guruhga qo‘ying.`],
+          [`${student.fullName} bilan kelişildi${value.note ? ` (${value.note})` : ''}. Guruhga qo‘ying.`],
         );
       }
     });
@@ -604,7 +604,7 @@ export class StudentsService {
     await this.assertTabletAccess(id, role);
     const entries = Object.entries(dto.answers);
     if (entries.length === 0 || entries.length > 50 || entries.some(([key, value]) => key.length > 40 || !Number.isInteger(value) || value < 0 || value > 9)) {
-      throw new BadRequestException('So‘rovnoma javoblari noto‘g‘ri.');
+      throw new BadRequestException('Sörovnoma javoblari notöğri.');
     }
     const questions: { key: string; category: string; prompt: string; options: { text: string; flag?: boolean }[] }[] = await this.dataSource.query(
       `SELECT key, category, prompt, options FROM psych_questions WHERE is_active ORDER BY position, id`,
@@ -618,12 +618,12 @@ export class StudentsService {
       kept[question.key] = index;
       snapshot.push({ key: question.key, category: question.category, prompt: question.prompt, answer: option.text, index, flag: option.flag === true });
     }
-    if (snapshot.length === 0) throw new BadRequestException('So‘rovnoma javoblari noto‘g‘ri.');
+    if (snapshot.length === 0) throw new BadRequestException('Sörovnoma javoblari notöğri.');
     const rows = await this.dataSource.query(
       `UPDATE student_intakes SET psych_answers = $2::jsonb, psych_snapshot = $3::jsonb, psych_finished_at = now() WHERE id = $1 RETURNING id`,
       [id, JSON.stringify(kept), JSON.stringify(snapshot)],
     );
-    if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('Öquvçi topilmadi.');
     return { saved: true };
   }
 
@@ -636,21 +636,21 @@ export class StudentsService {
    */
   async startExam(id: string, subject: string, timeLimitMin?: number, minCorrect?: number) {
     const intake = await this.studentIntakes.findOneBy({ id });
-    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
     if (!intake.subjects.includes(subject)) {
-      throw new BadRequestException('Tanlangan fan o‘quvchi anketasida yo‘q.');
+      throw new BadRequestException('Tanlangan fan öquvçi anketasida yöq.');
     }
     if (intake.examStatus === 'in_progress') {
       if (intake.testSubject !== subject) {
         throw new ConflictException(
-          `Bu o‘quvchida ${intake.testSubject} testi davom etmoqda. Avval uni yakunlang yoki bekor qiling.`,
+          `Bu öquvçida ${intake.testSubject} testi davom etmoqda. Avval uni yakunlang yoki bekor qiling.`,
         );
       }
       return { id, subject, examStatus: 'in_progress' as const };
     }
     if (!(await this.examService.isSubjectReady(subject))) {
       throw new BadRequestException(
-        'Bu fan uchun test savollari yetarli emas (har darajada kamida 10 ta faol savol kerak).',
+        'Bu fan uçun test savollari yetarli emas (har darajada kamida 10 ta faol savol kerak).',
       );
     }
 
@@ -670,7 +670,7 @@ export class StudentsService {
       .where("id = :id AND exam_status IN ('waiting', 'completed')", { id })
       .execute();
     if (!result.affected) {
-      throw new ConflictException('O‘quvchi testi boshqa foydalanuvchi tomonidan boshlangan.');
+      throw new ConflictException('Öquvçi testi boşqa foydalanuvçi tomonidan boşlangan.');
     }
     return { id, subject, examStatus: 'in_progress' as const };
   }
@@ -678,9 +678,9 @@ export class StudentsService {
   /** Ochilgan test savollari — to'g'ri javoblarsiz. */
   async getTest(id: string) {
     const intake = await this.studentIntakes.findOneBy({ id });
-    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
     if (intake.examStatus !== 'in_progress' || !intake.testSubject || !intake.testQuestions?.length) {
-      throw new ConflictException('Bu o‘quvchi uchun ochilgan test yo‘q.');
+      throw new ConflictException('Bu öquvçi uçun oçilgan test yöq.');
     }
     return {
       studentId: intake.id,
@@ -707,7 +707,7 @@ export class StudentsService {
       [id],
     );
     if (!(Array.isArray(result[0]) ? result[0].length : result.length)) {
-      throw new ConflictException('Bu o‘quvchi uchun ochilgan test yo‘q.');
+      throw new ConflictException('Bu öquvçi uçun oçilgan test yöq.');
     }
     const intake = await this.studentIntakes.findOneByOrFail({ id });
     return { remainingSec: remainingSeconds(intake) };
@@ -720,7 +720,7 @@ export class StudentsService {
    */
   async checkLevel(id: string, dto: CreateStudentTestResultDto) {
     const intake = await this.studentIntakes.findOneBy({ id });
-    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
     if (intake.examStatus !== 'in_progress' || intake.testSubject !== dto.subject.trim()) {
       throw new ConflictException('Bu test hozir faol emas.');
     }
@@ -736,9 +736,9 @@ export class StudentsService {
   /** Davom etayotgan testni bekor qiladi (natija saqlanmaydi); o'quvchi navbatga qaytadi. */
   async cancelExam(id: string) {
     const intake = await this.studentIntakes.findOneBy({ id });
-    if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+    if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
     if (intake.examStatus !== 'in_progress') {
-      throw new ConflictException('Bu o‘quvchida davom etayotgan test yo‘q.');
+      throw new ConflictException('Bu öquvçida davom etayotgan test yöq.');
     }
     const hasResults = (intake.testResults ?? []).length > 0;
     intake.examStatus = hasResults ? 'completed' : 'waiting';
@@ -770,15 +770,15 @@ export class StudentsService {
         where: { id },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!intake) throw new NotFoundException('O‘quvchi topilmadi.');
+      if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
       if (intake.examStatus !== 'in_progress' || intake.testSubject !== subject) {
         throw new ConflictException('Bu test hozir faol emas.');
       }
 
       const questions = intake.testQuestions ?? [];
-      if (!questions.length) throw new BadRequestException('Bu test uchun savollar topilmadi.');
+      if (!questions.length) throw new BadRequestException('Bu test uçun savollar topilmadi.');
       if (dto.answers.length > questions.length) {
-        throw new BadRequestException('Javoblar soni savollar sonidan ko‘p.');
+        throw new BadRequestException('Javoblar soni savollar sonidan köp.');
       }
       let answers = questions.map((_, index) => dto.answers[index] ?? -1);
       let ended: 'completed' | 'stopped' | 'time' = 'completed';
@@ -791,7 +791,7 @@ export class StudentsService {
         } else if (timeExpired(intake)) {
           ended = 'time';
         } else {
-          throw new BadRequestException('Barcha savollarga javob bering.');
+          throw new BadRequestException('Barça savollarga javob bering.');
         }
       }
 

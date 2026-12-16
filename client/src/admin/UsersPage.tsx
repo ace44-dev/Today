@@ -55,7 +55,7 @@ export default function UsersPage() {
       await updateStaffUser(user.id, { role });
       await load();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Rolni o‘zgartirib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Rolni özgartirib bölmadi.");
     }
   }
 
@@ -65,7 +65,7 @@ export default function UsersPage() {
       await updateStaffUser(user.id, { unlock: true });
       await load();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Qulfni olib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Qulfni olib bölmadi.");
     }
   }
 
@@ -75,7 +75,7 @@ export default function UsersPage() {
       await updateStaffUser(user.id, { isActive: !user.isActive });
       await load();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Holatni o‘zgartirib bo‘lmadi.");
+      setActionError(cause instanceof Error ? cause.message : "Holatni özgartirib bölmadi.");
     }
   }
 
@@ -85,11 +85,11 @@ export default function UsersPage() {
         <span className="admin-page-icon"><ShieldCheck size={24} /></span>
         <div>
           <h2>Xodimlar</h2>
-          <p>Xodimlar, ularning rollari va kirish huquqlari.</p>
+          <p>Xodimlar, ularning rollari va kiriş huquqlari.</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-            <RefreshCw size={16} /> Yangilash
+            <RefreshCw size={16} /> Yangilaş
           </button>
           <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
             <Plus size={16} /> Yangi xodim
@@ -100,21 +100,21 @@ export default function UsersPage() {
       <ErrorNote message={error} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={query} onChange={setQuery} placeholder="Ism, email yoki telefon" label="Xodimlarni qidirish" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Ism, email yoki telefon" label="Xodimlarni qidiriş" />
         <FilterSelect label="Rol" value={roleFilter} onChange={setRoleFilter} options={ROLE_OPTIONS} />
-        <FilterSelect label="Holati" value={activeFilter} onChange={setActiveFilter} options={[{ value: "true", label: "Faol" }, { value: "false", label: "O‘chirilgan" }]} />
+        <FilterSelect label="Holati" value={activeFilter} onChange={setActiveFilter} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Öçirilgan" }]} />
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {loading && users.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : users.length === 0 ? (
-          <p className="p-10 text-center text-sm text-gray-500">{hasFilters ? "Hech narsa topilmadi. Filtr yoki qidiruvni o‘zgartirib ko‘ring." : "Xodimlar hozircha yo‘q."}</p>
+          <p className="p-10 text-center text-sm text-gray-500">{hasFilters ? "Heç narsa topilmadi. Filtr yoki qidiruvni özgartirib köring." : "Xodimlar hozirça yöq."}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Oxirgi kirish</th><th className="px-5 py-4">Qo‘shilgan</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Oxirgi kiriş</th><th className="px-5 py-4">Qöşilgan</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {users.map((user) => {
@@ -129,7 +129,7 @@ export default function UsersPage() {
                         <span className="text-xs text-gray-500">{user.email}</span>
                         <span className="mt-1 block text-xs text-gray-600">{displayPhone(user.phone) || "Telefon kiritilmagan"}</span>
                         {profileLine(user) && <span className="mt-1 block text-xs text-gray-600">{profileLine(user)}</span>}
-                        <button type="button" onClick={() => setEditing(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Tahrirlash</button>
+                        <button type="button" onClick={() => setEditing(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Tahrirlaş</button>
                         </div>
                         </div>
                       </td>
@@ -139,9 +139,9 @@ export default function UsersPage() {
                         </select>
                       </td>
                       <td className="px-5 py-4">
-                        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${user.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{user.isActive ? "Faol" : "O‘chirilgan"}</span>
+                        <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${user.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{user.isActive ? "Faol" : "Öçirilgan"}</span>
                         {user.lockedUntil && (
-                          <button type="button" onClick={() => void unlock(user)} className="mt-2 block rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100" title={`${dateTime(user.lockedUntil)} gacha bloklangan`}>Bloklangan · qulfdan chiqarish</button>
+                          <button type="button" onClick={() => void unlock(user)} className="mt-2 block rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100" title={`${dateTime(user.lockedUntil)} gaça bloklangan`}>Bloklangan · qulfdan çiqariş</button>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-xs text-gray-600">{dateTime(user.lastLoginAt)}</td>
@@ -151,7 +151,7 @@ export default function UsersPage() {
                           <button type="button" onClick={() => setResetting(user)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Parol</button>
                           {!isMe && (
                             <button type="button" onClick={() => void toggleActive(user)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
-                              {user.isActive ? "O‘chirish" : "Yoqish"}
+                              {user.isActive ? "Öçiriş" : "Yoqiş"}
                             </button>
                           )}
                         </div>
@@ -192,8 +192,8 @@ function ProfileFields({ role, value, onChange }: { role: StaffUser["role"]; val
       </label>
       {role === "branch" && (
         <label className="block text-sm font-semibold text-gray-700">Filial nomi
-          <input required maxLength={120} value={value.branchName} onChange={(e) => set({ branchName: e.target.value })} placeholder="Masalan, Chilonzor filiali" className={`mt-1.5 ${inputClass}`} />
-          <span className="mt-1 block text-xs font-normal text-gray-500">Kitob buyurtmalarida shu filial nomi avtomatik yoziladi.</span>
+          <input required maxLength={120} value={value.branchName} onChange={(e) => set({ branchName: e.target.value })} placeholder="Masalan, Çilonzor filiali" className={`mt-1.5 ${inputClass}`} />
+          <span className="mt-1 block text-xs font-normal text-gray-500">Kitob buyurtmalarida şu filial nomi avtomatik yoziladi.</span>
         </label>
       )}
       {role === "teacher" && (
@@ -221,13 +221,13 @@ function CredentialsView({ email, password, onClose }: { email: string; password
   }
   return (
     <div className="space-y-4">
-      <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Parol faqat hozir ko‘rsatiladi. Nusxa olib xodimga bering; keyin ko‘rib bo‘lmaydi, faqat yangisini yaratish mumkin.</p>
+      <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Parol faqat hozir körsatiladi. Nusxa olib xodimga bering; keyin körib bölmaydi, faqat yangisini yaratiş mumkin.</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
         <dt className="text-gray-500">Login</dt><dd className="break-all font-semibold text-gray-900">{email}</dd>
         <dt className="text-gray-500">Parol</dt><dd className="select-all font-mono text-base font-bold tracking-wide text-gray-900">{password}</dd>
       </dl>
       <div className="flex gap-2">
-        <button type="button" onClick={() => void copy()} className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-green-500">{copied ? "Nusxa olindi" : "Nusxa olish"}</button>
+        <button type="button" onClick={() => void copy()} className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-green-500">{copied ? "Nusxa olindi" : "Nusxa oliş"}</button>
         <button type="button" onClick={onClose} className="flex-1 rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700">Tayyor</button>
       </div>
     </div>
@@ -254,7 +254,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       if (result.generatedPassword) { setCreated({ email: result.email, password: result.generatedPassword }); setSaving(false); }
       else onCreated();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Xodimni yaratib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Xodimni yaratib bölmadi.");
       setSaving(false);
     }
   }
@@ -263,13 +263,13 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     created ? <Dialog title="Xodim yaratildi" onClose={onCreated}><CredentialsView email={created.email} password={created.password} onClose={onCreated} /></Dialog> :
     <Dialog title="Yangi xodim" onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
-      <label className="block text-sm font-semibold text-gray-700">F.I.Sh
+      <label className="block text-sm font-semibold text-gray-700">F.I.Ş
         <input required minLength={3} maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Email (login)
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={`mt-1.5 ${inputClass}`} />
       </label>
-      <label className="block text-sm font-semibold text-gray-700">Telefon {role === "teacher" && <span className="font-normal text-gray-500">(Telegram kirishi uchun)</span>}
+      <label className="block text-sm font-semibold text-gray-700">Telefon {role === "teacher" && <span className="font-normal text-gray-500">(Telegram kirişi uçun)</span>}
         <PhoneInput required={role === "teacher"} value={phone} onChange={setPhone} className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Rol
@@ -278,11 +278,11 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         </select>
       </label>
       <ProfileFields role={role} value={profile} onChange={setProfile} />
-      <label className="block text-sm font-semibold text-gray-700">Parol <span className="font-normal text-gray-500">(bo‘sh qoldirsangiz, tizim o‘zi yaratadi)</span>
+      <label className="block text-sm font-semibold text-gray-700">Parol <span className="font-normal text-gray-500">(böş qoldirsangiz, tizim özi yaratadi)</span>
         <input type="password" minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Avtomatik" className={`mt-1.5 ${inputClass}`} />
       </label>
       <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-        {saving ? "Saqlanmoqda…" : "Xodim qo‘shish"}
+        {saving ? "Saqlanmoqda…" : "Xodim qöşiş"}
       </button>
     </Dialog>
   );
@@ -303,25 +303,25 @@ function EditUserDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: 
       await updateStaffUser(user.id, { fullName: fullName.trim(), phone: phone.trim(), ...profilePayload(user.role, profile) });
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title={`Tahrirlash — ${user.email}`} onClose={onClose} onSubmit={submit}>
+    <Dialog title={`Tahrirlaş — ${user.email}`} onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
-      <label className="block text-sm font-semibold text-gray-700">F.I.Sh
+      <label className="block text-sm font-semibold text-gray-700">F.I.Ş
         <input required minLength={3} maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Telefon raqami
         <PhoneInput required={user.role === "teacher"} value={phone} onChange={setPhone} className={`mt-1.5 ${inputClass}`} />
       </label>
-      {user.role === "teacher" && <p className="text-xs leading-5 text-gray-500">O‘qituvchi Telegram botga shu raqamni yuborib profilini tasdiqlaydi.</p>}
+      {user.role === "teacher" && <p className="text-xs leading-5 text-gray-500">Öqituvçi Telegram botga şu raqamni yuborib profilini tasdiqlaydi.</p>}
       <ProfileFields role={user.role} value={profile} onChange={setProfile} />
-      <p className="text-xs text-gray-500">Parol oxirgi marta almashtirilgan: {dateTime(user.passwordChangedAt)}</p>
+      <p className="text-xs text-gray-500">Parol oxirgi marta almaştirilgan: {dateTime(user.passwordChangedAt)}</p>
       <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
-        {saving ? "Saqlanmoqda…" : "Saqlash"}
+        {saving ? "Saqlanmoqda…" : "Saqlaş"}
       </button>
     </Dialog>
   );
@@ -342,7 +342,7 @@ function PasswordDialog({ user, onClose }: { user: StaffUser; onClose: () => voi
       await updateStaffUser(user.id, { password });
       setDone(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Parolni almashtirib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Parolni almaştirib bölmadi.");
     } finally {
       setSaving(false);
     }
@@ -354,7 +354,7 @@ function PasswordDialog({ user, onClose }: { user: StaffUser; onClose: () => voi
     try {
       setGenerated((await resetStaffPassword(user.id)).password);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Parol yaratib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Parol yaratib bölmadi.");
     } finally {
       setSaving(false);
     }
@@ -366,18 +366,18 @@ function PasswordDialog({ user, onClose }: { user: StaffUser; onClose: () => voi
       {generated ? (
         <CredentialsView email={user.email} password={generated} onClose={onClose} />
       ) : done ? (
-        <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">Parol almashtirildi ({roleLabel(user.role)}).</p>
+        <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">Parol almaştirildi ({roleLabel(user.role)}).</p>
       ) : (
         <>
           <button type="button" disabled={saving} onClick={() => void generate()} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
             {saving ? "Yaratilmoqda…" : "Tizim yangi parol yaratsin"}
           </button>
-          <p className="text-center text-xs text-gray-500">yoki o‘zingiz yozing</p>
+          <p className="text-center text-xs text-gray-500">yoki özingiz yozing</p>
           <label className="block text-sm font-semibold text-gray-700">Yangi parol (kamida 8 belgi)
             <input type="password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={`mt-1.5 ${inputClass}`} />
           </label>
           <button type="submit" disabled={saving} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-green-500 disabled:opacity-60">
-            {saving ? "Saqlanmoqda…" : "Shu parolni o‘rnatish"}
+            {saving ? "Saqlanmoqda…" : "Şu parolni örnatiş"}
           </button>
         </>
       )}

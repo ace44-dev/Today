@@ -17,7 +17,7 @@ export interface DebtMessageInput {
 export function buildDebtMessage(input: DebtMessageInput): string {
   const amount = String(Math.round(input.debt)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return (
-    `Hurmatli ota-ona! ${input.studentName} uchun ${input.groups} bo'yicha ` +
-    `${amount} so'm to'lov qarzi bor. Iltimos, to'lovni amalga oshiring. ${input.centerName}`
+    `Hurmatli ota-ona! ${input.studentName} uchun ${input.groups} böyiça ` +
+    `${amount} söm tölov qarzi bor. Iltimos, tölovni amalga oşiring. ${input.centerName}`
   );
 }

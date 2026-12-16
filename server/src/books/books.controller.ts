@@ -84,10 +84,10 @@ export class BooksController {
     @Query('pageSize') pageSize?: string,
   ) {
     if (status && status !== 'active' && !(ORDER_STATUSES as readonly string[]).includes(status)) {
-      throw new BadRequestException('Noto‘g‘ri holat.');
+      throw new BadRequestException('Notöğri holat.');
     }
     if (payment && !['paid', 'partial', 'unpaid'].includes(payment)) {
-      throw new BadRequestException('Noto‘g‘ri to‘lov holati.');
+      throw new BadRequestException('Notöğri tölov holati.');
     }
     return this.booksService.listOrders(status, { q, payment, ownerId: ownerOf(request), paging: parsePage(page, pageSize) });
   }

@@ -50,8 +50,8 @@ export type EventAppeal = {
   resolvedBy: string | null;
 };
 export const APPEAL_KINDS: { id: AppealKind; label: string }[] = [
-  { id: 'attendance', label: 'Qatnashgan edim, lekin “kelmadi” deb belgilangan' },
-  { id: 'other', label: 'Boshqa nomuvofiqlik (rol, KPI miqdori va h.k.)' },
+  { id: 'attendance', label: 'Qatnaşgan edim, lekin “kelmadi” deb belgilangan' },
+  { id: 'other', label: 'Boşqa nomuvofiqlik (rol, KPI miqdori va h.k.)' },
 ];
 type State = { events: TeacherEvent[]; appeals: EventAppeal[]; loaded: boolean };
 
@@ -80,7 +80,7 @@ export async function refreshEvents(): Promise<void> {
   }
 }
 
-const failure = (cause: unknown): ActionResult => ({ ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bo‘lmadi.' });
+const failure = (cause: unknown): ActionResult => ({ ok: false, error: cause instanceof Error ? cause.message : 'Amalni bajarib bölmadi.' });
 
 /** Tadbir ustidagi amal: server yangilangan tadbirni qaytaradi va do'konda almashtiriladi. */
 async function eventAction(path: string, method: 'POST' | 'PATCH', body?: unknown): Promise<ActionResult> {
@@ -109,8 +109,8 @@ export function createEvent(input: NewEventInput): Promise<ActionResult> {
   if (title.length < 3) return Promise.resolve({ ok: false, error: 'Tadbir nomini kiriting.' });
   if (!input.date) return Promise.resolve({ ok: false, error: 'Tadbir sanasini kiriting.' });
   const roles = input.roles.filter((role) => role.name.trim());
-  if (roles.length === 0) return Promise.resolve({ ok: false, error: 'Kamida bitta rol qo‘shing.' });
-  if (roles.some((role) => !(role.kpi > 0) || !(role.slots >= 1))) return Promise.resolve({ ok: false, error: 'Har bir rol uchun KPI va o‘rinlar soni 0 dan katta bo‘lishi kerak.' });
+  if (roles.length === 0) return Promise.resolve({ ok: false, error: 'Kamida bitta rol qöşing.' });
+  if (roles.some((role) => !(role.kpi > 0) || !(role.slots >= 1))) return Promise.resolve({ ok: false, error: 'Har bir rol uçun KPI va örinlar soni 0 dan katta bölişi kerak.' });
   const names = roles.map((role) => role.name.trim().toLowerCase());
   if (new Set(names).size !== names.length) return Promise.resolve({ ok: false, error: 'Rol nomlari takrorlanmasligi kerak.' });
   return eventAction('', 'POST', {
@@ -150,7 +150,7 @@ export async function fileAppeal(eventId: string, kind: AppealKind, reason: stri
 /** Admin apellyatsiyani ko'rib chiqadi. Qabul qilinsa va sabab "kelmadi" bo'lsa, qatnashish tiklanadi (KPI beriladi). */
 export async function resolveAppeal(appealId: string, decision: 'accepted' | 'rejected', response: string): Promise<ActionResult> {
   const text = response.trim();
-  if (decision === 'rejected' && text.length < 5) return { ok: false, error: 'Rad etish sababini yozing.' };
+  if (decision === 'rejected' && text.length < 5) return { ok: false, error: 'Rad etiş sababini yozing.' };
   try {
     const appeal = await adminApi<EventAppeal>(`/events/appeals/${appealId}/resolve`, { method: 'POST', body: JSON.stringify({ decision, response: text }) });
     setState(state.events, state.appeals.map((item) => item.id === appeal.id ? appeal : item));

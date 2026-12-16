@@ -32,7 +32,7 @@ function minutesOf(time: string) {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
 }
-const WEEK_DAYS = ['Du', 'Se', 'Cho', 'Pay', 'Ju', 'Sha', 'Ya'];
+const WEEK_DAYS = ['Du', 'Se', 'Ço', 'Pay', 'Ju', 'Şa', 'Ya'];
 function capitalize(text: string) { return text.charAt(0).toUpperCase() + text.slice(1); }
 function clock(minutes: number) { return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`; }
 function duration(minutes: number) { const h = Math.floor(minutes / 60); const m = minutes % 60; return h ? `${h} soat${m ? ` ${m} daq` : ''}` : `${m} daq`; }
@@ -47,7 +47,7 @@ export default function TeacherSchedulePage() {
   useEffect(() => {
     getTeacherDashboard()
       .then(setData)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Dars jadvalini yuklab bo‘lmadi.'));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Dars jadvalini yuklab bölmadi.'));
   }, []);
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export default function TeacherSchedulePage() {
         <button type="button" className="tp-icon-btn is-bordered" aria-label="Oldingi kun" onClick={() => shiftDay(-1)}><ChevronLeft size={18} /></button>
         <button type="button" className="tp-btn" disabled={isToday} onClick={() => setSelectedDate(today)}>Bugun</button>
         <button type="button" className="tp-icon-btn is-bordered" aria-label="Keyingi kun" onClick={() => shiftDay(1)}><ChevronRight size={18} /></button>
-        <button type="button" className="tp-icon-btn is-bordered" aria-label="Sana tanlash" onClick={() => dateInput.current?.showPicker?.()}><CalendarDays size={17} /></button>
+        <button type="button" className="tp-icon-btn is-bordered" aria-label="Sana tanlaş" onClick={() => dateInput.current?.showPicker?.()}><CalendarDays size={17} /></button>
         <input ref={dateInput} type="date" className="tp-sr-date" tabIndex={-1} aria-hidden="true" value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} />
       </div>
     </header>
@@ -116,10 +116,10 @@ export default function TeacherSchedulePage() {
 
       {lessons.length === 0 ? <div className="tp-card"><div className="tp-empty">
         <CalendarDays size={22} />
-        <b>{data.groups.length ? 'Bu kunga dars belgilanmagan' : 'Hozircha guruh biriktirilmagan'}</b>
-        <span>{data.groups.length ? 'Yuqoridan boshqa kunni tanlang.' : 'Menejer guruh biriktirgach, darslar shu yerda ko‘rinadi.'}</span>
+        <b>{data.groups.length ? 'Bu kunga dars belgilanmagan' : 'Hozirça guruh biriktirilmagan'}</b>
+        <span>{data.groups.length ? 'Yuqoridan boşqa kunni tanlang.' : 'Menejer guruh biriktirgaç, darslar şu yerda körinadi.'}</span>
       </div></div> : <>
-        <p className="tp-day-total"><b>{lessons.length}</b> dars · <b>{duration(totalMinutes)}</b> · <b>{totalStudents}</b> o‘quvchi</p>
+        <p className="tp-day-total"><b>{lessons.length}</b> dars · <b>{duration(totalMinutes)}</b> · <b>{totalStudents}</b> öquvçi</p>
         <ul className="tp-sched">
           {lessons.map((lesson, index) => {
             const previous = lessons[index - 1];
@@ -135,7 +135,7 @@ export default function TeacherSchedulePage() {
                   <div className="tp-sched-main">
                     <strong>{name}</strong>
                     <span className={detail ? 'tp-sched-topic' : 'tp-sched-topic is-empty'}>{detail ?? 'Mavzu kiritilmagan'}</span>
-                    <small><span><DoorOpen size={13} /> {lesson.group.roomName || 'Xona belgilanmagan'}</span><span><Users size={13} /> {lesson.group.studentCount} o‘quvchi</span></small>
+                    <small><span><DoorOpen size={13} /> {lesson.group.roomName || 'Xona belgilanmagan'}</span><span><Users size={13} /> {lesson.group.studentCount} öquvçi</span></small>
                   </div>
                   <span className={`tp-chip ${CHIP[lesson.status]}`}>{lesson.status === 'done' && <Check size={12} />}{STATUS_LABEL[lesson.status]}</span>
                   {lesson.status === 'ongoing' && <div className="tp-sched-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>}
@@ -144,7 +144,7 @@ export default function TeacherSchedulePage() {
             </Fragment>;
           })}
         </ul>
-        <p className="tp-hint">Darsni bossangiz, guruh jurnali ochiladi.</p>
+        <p className="tp-hint">Darsni bossangiz, guruh jurnali oçiladi.</p>
       </>}
     </>}
   </div>;

@@ -25,7 +25,7 @@ export function PageHeader({ icon, title, description, actions }: { icon: ReactN
   );
 }
 
-export const money = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} so‘m`;
+export const money = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} söm`;
 
 export const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -108,7 +108,7 @@ export function Dialog({
           <h3 id={titleId} className="text-lg font-bold leading-7 text-gray-900">{title}</h3>
           {description && <p className="mt-0.5 text-sm text-gray-500">{description}</p>}
         </div>
-        <button type="button" onClick={onClose} aria-label="Yopish" className="-mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"><X size={18} /></button>
+        <button type="button" onClick={onClose} aria-label="Yopiş" className="-mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"><X size={18} /></button>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">{children}</div>
     </>
@@ -157,7 +157,7 @@ export function Drawer({ title, subtitle, actions, footer, onClose, children }: 
     <div className="mg-overlay fixed inset-0 z-[60] flex justify-end bg-black/40" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <aside role="dialog" aria-modal="true" aria-labelledby={titleId} className="mg-modal mg-drawer flex h-full w-full max-w-[520px] flex-col bg-white shadow-2xl sm:rounded-l-3xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-6 py-4">
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Yopish" className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"><X size={18} /></button>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Yopiş" className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"><X size={18} /></button>
           <div className="flex items-center gap-1">{actions}</div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">

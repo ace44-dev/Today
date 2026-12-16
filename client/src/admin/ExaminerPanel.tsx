@@ -38,7 +38,7 @@ function DeskPage({ desk, icon: Icon, title, description, children }: { desk: De
         icon={<Icon size={24} />}
         title={title}
         description={description}
-        actions={<button className="examiner-refresh" type="button" onClick={() => void desk.refresh(true)} disabled={desk.refreshing}><RefreshCw size={16} className={desk.refreshing ? 'is-spinning' : ''} /> Yangilash</button>}
+        actions={<button className="examiner-refresh" type="button" onClick={() => void desk.refresh(true)} disabled={desk.refreshing}><RefreshCw size={16} className={desk.refreshing ? 'is-spinning' : ''} /> Yangilaş</button>}
       />
       {(desk.error || desk.notice) && <div className={`examiner-message ${desk.error ? 'error' : 'success'}`} role={desk.error ? 'alert' : 'status'}>{desk.error ? <CircleAlert size={17} /> : <CheckCircle2 size={17} />}{desk.error || desk.notice}</div>}
       {children}
@@ -53,7 +53,7 @@ export default function ExaminerPanel() {
   const today = useExamEvents(todayIso());
 
   return (
-    <DeskPage desk={desk} icon={FileCheck2} title="Bugungi imtihonlar" description="O‘quvchini tanlab «Testni boshlash» ni bosing. Test bo‘sh planshetda o‘zi ochiladi.">
+    <DeskPage desk={desk} icon={FileCheck2} title="Bugungi imtihonlar" description="Öquvçini tanlab «Testni boşlaş» ni bosing. Test böş planşetda özi oçiladi.">
       <section className="examiner-stats" aria-label="Imtihon holati">
         <article><span className="examiner-stat-icon"><Users size={19} /></span><div><small>Navbatda</small><strong>{waiting.length}</strong></div></article>
         <article><span className="examiner-stat-icon active"><Activity size={19} /></span><div><small>Jarayonda</small><strong>{desk.inProgress}</strong></div></article>
@@ -61,34 +61,34 @@ export default function ExaminerPanel() {
       </section>
 
       {today && today.length > 0 && <section className="examiner-queue">
-        <div className="examiner-section-heading"><div><h3>Bugungi guruh imtihonlari</h3><p>Oraliq va yakuniy imtihonlar. O‘quvchilarni planshetga imtihon sahifasidan qo‘yasiz.</p></div><Link className="exam-link" to={panelPath('/admin/exam/events')}>Hammasi</Link></div>
+        <div className="examiner-section-heading"><div><h3>Bugungi guruh imtihonlari</h3><p>Oraliq va yakuniy imtihonlar. Öquvçilarni planşetga imtihon sahifasidan qöyasiz.</p></div><Link className="exam-link" to={panelPath('/admin/exam/events')}>Hammasi</Link></div>
         <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Imtihon</th><th>Guruh</th><th>Jarayon</th><th /></tr></thead><tbody>
-          {today.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.subject}{item.status === 'closed' ? ' · yopilgan' : ''}</small></td><td>{item.groupName}</td><td><EventProgress event={item} /></td><td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Ochish</Link></td></tr>)}
+          {today.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.subject}{item.status === 'closed' ? ' · yopilgan' : ''}</small></td><td>{item.groupName}</td><td><EventProgress event={item} /></td><td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Oçiş</Link></td></tr>)}
         </tbody></table></div>
       </section>}
 
       {stuck.length > 0 && <section className="examiner-active-list">
-        <div className="examiner-section-heading"><div><h3>Planshetsiz davom etayotgan testlar</h3><p>Serverda «jarayonda» turib qolgan testlarni bekor qilib, o‘quvchini navbatga qaytaring.</p></div></div>
-        <div className="active-exam-list">{stuck.map((student) => <article key={student.id}><span className="active-exam-icon"><FileCheck2 size={18} /></span><div><strong>{student.fullName}</strong><small>{student.testSubject}</small></div><div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student)} disabled={busyId === student.id}><X size={14} /> Bekor qilish</button></div></article>)}</div>
+        <div className="examiner-section-heading"><div><h3>Planşetsiz davom etayotgan testlar</h3><p>Serverda «jarayonda» turib qolgan testlarni bekor qilib, öquvçini navbatga qaytaring.</p></div></div>
+        <div className="active-exam-list">{stuck.map((student) => <article key={student.id}><span className="active-exam-icon"><FileCheck2 size={18} /></span><div><strong>{student.fullName}</strong><small>{student.testSubject}</small></div><div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student)} disabled={busyId === student.id}><X size={14} /> Bekor qiliş</button></div></article>)}</div>
       </section>}
 
       <section className="examiner-queue">
-        <div className="examiner-section-heading"><div><h3>Test navbati</h3><p>{freeTablets ? `${freeTablets} ta planshet bo‘sh.` : 'Bo‘sh planshet yo‘q.'} Ro‘yxatdan o‘tgan o‘quvchilar shu yerda paydo bo‘ladi.</p></div><span className="queue-count">{waiting.length} o‘quvchi</span></div>
+        <div className="examiner-section-heading"><div><h3>Test navbati</h3><p>{freeTablets ? `${freeTablets} ta planşet böş.` : 'Böş planşet yöq.'} Röyxatdan ötgan öquvçilar şu yerda paydo böladi.</p></div><span className="queue-count">{waiting.length} öquvçi</span></div>
         {desk.loading ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Navbat yuklanmoqda…</span></div> : waiting.length === 0 ? (
-          <div className="examiner-empty"><Clock3 size={23} /><strong>Navbat bo‘sh</strong><span>Bugun yangi ro‘yxatdan o‘tgan o‘quvchilar shu yerda ko‘rinadi.</span></div>
+          <div className="examiner-empty"><Clock3 size={23} /><strong>Navbat böş</strong><span>Bugun yangi röyxatdan ötgan öquvçilar şu yerda körinadi.</span></div>
         ) : (
-          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Test fani</th><th>Vaqt va shart</th><th>Ro‘yxatdan o‘tdi</th><th /></tr></thead><tbody>
+          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Sinf</th><th>Test fani</th><th>Vaqt va şart</th><th>Röyxatdan ötdi</th><th /></tr></thead><tbody>
             {waiting.map((student) => {
               const options = untestedSubjects(student).length ? untestedSubjects(student) : student.subjects;
               const subject = desk.subjectFor(student);
               const skills = Boolean(student.claimedCefr && CEFR_SUBJECTS.includes(subject));
               return <tr key={student.id}>
-                <td><strong>{student.fullName}</strong><small>{displayPhone(student.phone)}</small>{student.examKind === 'skills' && <small title="CEFR/IELTS kursi: listening, reading, writing skill testi nazarda tutilgan. U tayyor bo‘lgunicha oddiy test ochiladi.">CEFR/IELTS · skill testi (tayyorlanmoqda)</small>}</td>
+                <td><strong>{student.fullName}</strong><small>{displayPhone(student.phone)}</small>{student.examKind === 'skills' && <small title="CEFR/IELTS kursi: listening, reading, writing skill testi nazarda tutilgan. U tayyor bölguniça oddiy test oçiladi.">CEFR/IELTS · skill testi (tayyorlanmoqda)</small>}</td>
                 <td>{student.grade}</td>
-                <td><select value={subject} onChange={(event) => desk.setSubject(student.id, event.target.value)} aria-label={`${student.fullName} uchun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{skills && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
+                <td><select value={subject} onChange={(event) => desk.setSubject(student.id, event.target.value)} aria-label={`${student.fullName} uçun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{skills && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
                 <td>{skills ? <small>—</small> : <ExamOptionSelects value={desk.optionsFor(student)} name={student.fullName} onChange={(patch) => desk.setOptions(student.id, patch)} />}</td>
                 <td>{new Date(student.createdAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}</td>
-                <td><button type="button" className="exam-start-button" onClick={() => void desk.begin(student.id)} disabled={busyId === student.id || !subject || freeTablets === 0} title={freeTablets === 0 ? 'Bo‘sh planshet yo‘q' : undefined}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boshlash <ArrowUpRight size={15} /></button></td>
+                <td><button type="button" className="exam-start-button" onClick={() => void desk.begin(student.id)} disabled={busyId === student.id || !subject || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boşlaş <ArrowUpRight size={15} /></button></td>
               </tr>;
             })}
           </tbody></table></div>
@@ -104,9 +104,9 @@ export function ExamTabletsPage() {
   const { tablets, students, busyId, freeTablets } = desk;
 
   return (
-    <DeskPage desk={desk} icon={TabletIcon} title="Planshetlar" description="Har planshetda bir vaqtda bitta imtihon ketadi. Tugagach uni bo‘shating.">
+    <DeskPage desk={desk} icon={TabletIcon} title="Planşetlar" description="Har planşetda bir vaqtda bitta imtihon ketadi. Tugagaç uni böşating.">
       <section className="examiner-active-list">
-        <div className="examiner-section-heading"><div><h3>{freeTablets ? `${freeTablets} ta bo‘sh` : 'Bo‘sh planshet yo‘q'}</h3><p>Planshet sahifasi: <code>/tablet/1</code> … <code>/tablet/5</code></p></div><span className="queue-count">{desk.inProgress} jarayonda</span></div>
+        <div className="examiner-section-heading"><div><h3>{freeTablets ? `${freeTablets} ta böş` : 'Böş planşet yöq'}</h3><p>Planşet sahifasi: <code>/tablet/1</code> … <code>/tablet/5</code></p></div><span className="queue-count">{desk.inProgress} jarayonda</span></div>
         <div className="active-exam-list">
           {tablets.map((tablet) => {
             const job = tablet.assignment;
@@ -114,13 +114,13 @@ export function ExamTabletsPage() {
             return <article key={tablet.id}>
               <span className="active-exam-icon"><TabletIcon size={18} /></span>
               <div>
-                <strong>Planshet {tablet.id} · {job ? job.studentName : tablet.online ? 'kutmoqda' : 'o‘chiq'}</strong>
-                <small>{job ? `${job.subject} · ${jobLabel(job)} · ${job.phase === 'test' ? 'test' : job.phase === 'psych' ? 'so‘rovnoma' : 'tugadi'}` : tablet.online ? 'Bo‘sh' : 'Planshet sahifasi ochilmagan'}</small>
+                <strong>Planşet {tablet.id} · {job ? job.studentName : tablet.online ? 'kutmoqda' : 'öçiq'}</strong>
+                <small>{job ? `${job.subject} · ${jobLabel(job)} · ${job.phase === 'test' ? 'test' : job.phase === 'psych' ? 'sörovnoma' : 'tugadi'}` : tablet.online ? 'Böş' : 'Planşet sahifasi oçilmagan'}</small>
               </div>
-              {job && <div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student ?? { id: job.studentId, fullName: job.studentName })} disabled={busyId === job.studentId}><X size={14} /> {job.phase === 'done' ? 'Bo‘shatish' : 'Bekor qilish'}</button></div>}
+              {job && <div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student ?? { id: job.studentId, fullName: job.studentName })} disabled={busyId === job.studentId}><X size={14} /> {job.phase === 'done' ? 'Böşatiş' : 'Bekor qiliş'}</button></div>}
             </article>;
           })}
-          {tablets.length === 0 && <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Planshetlar yuklanmoqda…</span></div>}
+          {tablets.length === 0 && <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Planşetlar yuklanmoqda…</span></div>}
         </div>
       </section>
     </DeskPage>
@@ -134,25 +134,25 @@ export function ExamResultsPage() {
   const events = useExamEvents();
 
   return (
-    <DeskPage desk={desk} icon={CheckCircle2} title="Natijalar" description="Qabul testi va guruh imtihonlari natijalari. Guruhga biriktirishni menejer «Qabul» bo‘limida bajaradi.">
+    <DeskPage desk={desk} icon={CheckCircle2} title="Natijalar" description="Qabul testi va guruh imtihonlari natijalari. Guruhga biriktirişni menejer «Qabul» bölimida bajaradi.">
       <section className="examiner-queue">
-        <div className="examiner-section-heading"><div><h3>Guruh imtihonlari</h3><p>Topshirganlar soni va o‘rtacha natija.</p></div><span className="queue-count">{events?.length ?? 0} ta</span></div>
+        <div className="examiner-section-heading"><div><h3>Guruh imtihonlari</h3><p>Topşirganlar soni va örtaça natija.</p></div><span className="queue-count">{events?.length ?? 0} ta</span></div>
         {events === null ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Yuklanmoqda…</span></div> : events.length === 0 ? (
-          <div className="examiner-empty"><Clock3 size={23} /><strong>Guruh imtihoni yo‘q</strong><span>«Imtihon tayinlash» bo‘limida birinchisini tayinlang.</span></div>
+          <div className="examiner-empty"><Clock3 size={23} /><strong>Guruh imtihoni yöq</strong><span>«Imtihon tayinlaş» bölimida birinçisini tayinlang.</span></div>
         ) : (
-          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Imtihon</th><th>Guruh</th><th>Sana</th><th>Topshirdi</th><th>O‘rtacha</th><th /></tr></thead><tbody>
+          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Imtihon</th><th>Guruh</th><th>Sana</th><th>Topşirdi</th><th>Örtaça</th><th /></tr></thead><tbody>
             {events.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.subject}{item.status === 'closed' ? ' · yopilgan' : ''}</small></td><td>{item.groupName}</td><td>{dateLabel(item.examDate)}</td><td>{item.submitted} / {item.total}</td><td>{item.avgPercent === null ? '—' : `${item.avgPercent}%`}</td><td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Natijalar</Link></td></tr>)}
           </tbody></table></div>
         )}
       </section>
 
       <section className="examiner-queue">
-        <div className="examiner-section-heading"><div><h3>Bugungi natijalar</h3><p>Erishilgan daraja va to‘g‘ri javoblar soni.</p></div><span className="queue-count">{completed.length} o‘quvchi</span></div>
+        <div className="examiner-section-heading"><div><h3>Bugungi natijalar</h3><p>Erişilgan daraja va töğri javoblar soni.</p></div><span className="queue-count">{completed.length} öquvçi</span></div>
         {desk.loading ? <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Natijalar yuklanmoqda…</span></div> : completed.length === 0 ? (
-          <div className="examiner-empty"><Clock3 size={23} /><strong>Hali natija yo‘q</strong><span>Bugun test topshirgan o‘quvchilar shu yerda ko‘rinadi.</span></div>
+          <div className="examiner-empty"><Clock3 size={23} /><strong>Hali natija yöq</strong><span>Bugun test topşirgan öquvçilar şu yerda körinadi.</span></div>
         ) : (
-          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>O‘quvchi</th><th>Sinf</th><th>Natijalar</th></tr></thead><tbody>
-            {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{displayPhone(student.phone)}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{student.psychSubmitted && <small>So‘rovnoma topshirgan</small>}{student.cefrOutcome && <small>CEFR {student.cefrOutcome.claimed}: {student.cefrOutcome.confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({student.cefrOutcome.skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
+          <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Sinf</th><th>Natijalar</th></tr></thead><tbody>
+            {completed.map((student) => <tr key={student.id}><td><strong>{student.fullName}</strong><small>{displayPhone(student.phone)}</small></td><td>{student.grade}</td><td><ResultChips results={student.testResults} />{student.psychSubmitted && <small>Sörovnoma topşirgan</small>}{student.cefrOutcome && <small>CEFR {student.cefrOutcome.claimed}: {student.cefrOutcome.confirmed ? 'tasdiqlandi' : 'tasdiqlanmadi'} ({student.cefrOutcome.skills.map((skill) => `${skill.skill} ${skill.correct}/${skill.total}`).join(', ')})</small>}</td></tr>)}
           </tbody></table></div>
         )}
       </section>

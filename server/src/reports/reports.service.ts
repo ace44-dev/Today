@@ -113,9 +113,9 @@ export class ReportsService {
   async analytics(fromInput?: string, toInput?: string) {
     const to = parseDate(toInput, isoDate(new Date()));
     const from = parseDate(fromInput, daysAgo(29));
-    if (from > to) throw new BadRequestException('Boshlanish sanasi tugash sanasidan keyin bo‘lishi mumkin emas.');
+    if (from > to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
     const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-    if (days > 800) throw new BadRequestException('Davr 800 kundan oshmasligi kerak.');
+    if (days > 800) throw new BadRequestException('Davr 800 kundan oşmasligi kerak.');
     const prevTo = isoDate(new Date(Date.parse(from) - 86_400_000));
     const prevFrom = isoDate(new Date(Date.parse(from) - days * 86_400_000));
     const grain = days <= 45 ? 'day' : days <= 200 ? 'week' : 'month';

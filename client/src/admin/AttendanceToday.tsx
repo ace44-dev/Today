@@ -11,14 +11,14 @@ import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton, 
 
 const STATE: Record<DeskLesson["state"], { label: string; badge: string }> = {
   taken: { label: "Davomat olingan", badge: "bg-green-100 text-green-700" },
-  overdue: { label: "Muddat o‘tdi: davomat olinmagan", badge: "bg-red-100 text-red-700" },
-  started: { label: "Dars boshlangan", badge: "bg-amber-100 text-amber-800" },
-  upcoming: { label: "Hali boshlanmagan", badge: "bg-gray-100 text-gray-600" },
+  overdue: { label: "Muddat ötdi: davomat olinmagan", badge: "bg-red-100 text-red-700" },
+  started: { label: "Dars boşlangan", badge: "bg-amber-100 text-amber-800" },
+  upcoming: { label: "Hali boşlanmagan", badge: "bg-gray-100 text-gray-600" },
 };
-const ROLE: Record<string, string> = { teacher: "O‘qituvchi", manager: "Menejer", superadmin: "Superadmin" };
+const ROLE: Record<string, string> = { teacher: "Öqituvçi", manager: "Menejer", superadmin: "Superadmin" };
 const MARKS: { value: DeskMark; label: string; active: string }[] = [
   { value: "present", label: "Keldi", active: "border-green-600 bg-green-600 text-white" },
-  { value: "late", label: "Kechikdi", active: "border-amber-500 bg-amber-500 text-white" },
+  { value: "late", label: "Keçikdi", active: "border-amber-500 bg-amber-500 text-white" },
   { value: "absent", label: "Kelmadi", active: "border-red-600 bg-red-600 text-white" },
 ];
 
@@ -80,8 +80,8 @@ export default function AttendanceToday() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <input type="date" value={date} max={todayIso()} onChange={(event) => event.target.value && setDate(event.target.value)} className={inputClass} style={{ width: "11rem" }} aria-label="Sana" />
-        {!isToday && <button type="button" className={secondaryButton} onClick={() => setDate(todayIso())}>Bugunga qaytish</button>}
-        <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilash"><RefreshCw size={16} /></button>
+        {!isToday && <button type="button" className={secondaryButton} onClick={() => setDate(todayIso())}>Bugunga qaytiş</button>}
+        <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilaş"><RefreshCw size={16} /></button>
         {isAdmin && <button type="button" className={`${secondaryButton} ml-auto`} onClick={() => setEditSettings(true)}>Muddat sozlamasi</button>}
       </div>
       {error && <ErrorNote message={error} />}
@@ -89,25 +89,25 @@ export default function AttendanceToday() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Chip label={`${when}gi darslar`} value={lessons.length} />
         <Chip label="Davomat olingan" value={taken} tone="text-green-700" />
-        <Chip label="Olinmagan, muddat o‘tgan" value={overdue} tone={overdue ? "text-red-600" : "text-gray-900"} />
+        <Chip label="Olinmagan, muddat ötgan" value={overdue} tone={overdue ? "text-red-600" : "text-gray-900"} />
         <Chip label={`${when} kelmaganlar`} value={absent.length} tone={absent.length ? "text-amber-700" : "text-gray-900"} />
       </div>
 
       {overdue > 0 && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert">
-          {overdue} ta darsda o‘qituvchi muddatda davomat olmadi. Davomatni siz oling, KPI sizga yoziladi.
+          {overdue} ta darsda öqituvçi muddatda davomat olmadi. Davomatni siz oling, KPI sizga yoziladi.
         </p>
       )}
 
       <section className="space-y-2" aria-label="Darslar">
         <h3 className="text-base font-bold text-gray-900">{when}gi darslar</h3>
         {lessons.length === 0 && !loading ? (
-          <EmptyState icon={<ClipboardCheck size={22} />} title="Bu kunda dars yo‘q" text="Jadvalda shu kun uchun faol o‘quvchisi bor dars topilmadi." />
+          <EmptyState icon={<ClipboardCheck size={22} />} title="Bu kunda dars yöq" text="Jadvalda şu kun uçun faol öquvçisi bor dars topilmadi." />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-4 py-3">Vaqt</th><th className="px-4 py-3">Xona</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3">O‘qituvchi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3 text-right">Amal</th></tr>
+                <tr><th className="px-4 py-3">Vaqt</th><th className="px-4 py-3">Xona</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3">Öqituvçi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3 text-right">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {lessons.map((lesson) => {
@@ -116,19 +116,19 @@ export default function AttendanceToday() {
                     <tr key={`${lesson.groupId}-${lesson.start}`} className={lesson.state === "overdue" ? "bg-red-50/60" : undefined}>
                       <td className="whitespace-nowrap px-4 py-3 font-semibold text-gray-900">{lesson.start}–{lesson.end}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-gray-700">{lesson.roomName ?? <span className="text-gray-400">—</span>}</td>
-                      <td className="px-4 py-3 text-gray-900">{lesson.groupName}<div className="text-xs text-gray-400">{lesson.studentCount} ta o‘quvchi</div></td>
+                      <td className="px-4 py-3 text-gray-900">{lesson.groupName}<div className="text-xs text-gray-400">{lesson.studentCount} ta öquvçi</div></td>
                       <td className="px-4 py-3 text-gray-600">{lesson.teacherName}</td>
                       <td className="px-4 py-3">
                         <Badge className={STATE[lesson.state].badge}>{STATE[lesson.state].label}</Badge>
                         {lesson.state === "taken" && lesson.takenByName && <div className="mt-1 text-xs text-gray-500">{lesson.takenByName} ({ROLE[lesson.takenByRole ?? ""] ?? lesson.takenByRole})</div>}
-                        {isToday && settings && (lesson.state === "started" || lesson.state === "upcoming") && <div className="mt-1 text-xs text-gray-500">O‘qituvchi {deadlineText(lesson.start, settings.graceMinutes)} gacha oladi</div>}
+                        {isToday && settings && (lesson.state === "started" || lesson.state === "upcoming") && <div className="mt-1 text-xs text-gray-500">Öqituvçi {deadlineText(lesson.start, settings.graceMinutes)} gaça oladi</div>}
                       </td>
                       <td className="px-4 py-3 text-right">
                         {canTake ? (
                           <button type="button" className={lesson.state === "overdue" ? primaryButton : secondaryButton} onClick={() => setTarget(lesson)}>
-                            {lesson.state === "taken" ? "Ko‘rish / tuzatish" : "Davomat olish"}
+                            {lesson.state === "taken" ? "Köriş / tuzatiş" : "Davomat oliş"}
                           </button>
-                        ) : <span className="text-xs text-gray-400">Muddat o‘tgach</span>}
+                        ) : <span className="text-xs text-gray-400">Muddat ötgaç</span>}
                       </td>
                     </tr>
                   );
@@ -141,14 +141,14 @@ export default function AttendanceToday() {
 
       <section className="space-y-2" aria-label="Kelmaganlar">
         <h3 className="text-base font-bold text-gray-900">{when} kelmaganlar</h3>
-        <p className="text-sm text-gray-500">Qo‘ng‘iroq qilib sababini bilib oling. Raqamlar anketada yozilgan: avval o‘zi, keyin ota va ona.</p>
+        <p className="text-sm text-gray-500">Qönğiroq qilib sababini bilib oling. Raqamlar anketada yozilgan: avval özi, keyin ota va ona.</p>
         {absent.length === 0 && !loading ? (
-          <EmptyState icon={<UserX size={40} />} title="Kelmaganlar yo‘q" text="Davomati olingan darslarda kelmagan deb belgilangan o‘quvchi topilmadi." />
+          <EmptyState icon={<UserX size={40} />} title="Kelmaganlar yöq" text="Davomati olingan darslarda kelmagan deb belgilangan öquvçi topilmadi." />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-4 py-3">O‘quvchi</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3">Qo‘ng‘iroq uchun raqamlar</th></tr>
+                <tr><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3">Qönğiroq uçun raqamlar</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {absent.map((student) => (
@@ -156,7 +156,7 @@ export default function AttendanceToday() {
                     <td className="px-4 py-3 align-top font-semibold text-gray-900">{student.fullName}{student.note && <div className="text-xs font-normal text-gray-500">{student.note}</div>}</td>
                     <td className="px-4 py-3 align-top text-gray-700">{student.groupName}<div className="text-xs text-gray-400">{[student.start, student.roomName].filter(Boolean).join(" · ")}</div></td>
                     <td className="px-4 py-3">
-                      {student.contacts.length === 0 ? <span className="text-gray-400">Anketada telefon yo‘q</span> : (
+                      {student.contacts.length === 0 ? <span className="text-gray-400">Anketada telefon yöq</span> : (
                         <ul className="space-y-1">
                           {student.contacts.map((contact) => (
                             <li key={`${contact.label}-${contact.phone}`} className="flex items-center gap-2">
@@ -225,11 +225,11 @@ function SheetDialog({ lesson, date, onClose, onSaved }: { lesson: DeskLesson; d
               </li>
             ))}
           </ul>
-          {absent > 0 && <p className="text-sm text-gray-600">{absent} ta o‘quvchi kelmadi — ularning darsi support teacherning “Qoldirilgan darslar” bo‘limiga tushadi.</p>}
+          {absent > 0 && <p className="text-sm text-gray-600">{absent} ta öquvçi kelmadi — ularning darsi support teacherning “Qoldirilgan darslar” bölimiga tuşadi.</p>}
         </>
       )}
       {error && <ErrorNote message={error} />}
-      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy || !sheet} className={primaryButton}>Davomatni saqlash</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy || !sheet} className={primaryButton}>Davomatni saqlaş</button></div>
     </Dialog>
   );
 }
@@ -244,15 +244,15 @@ function SettingsDialog({ settings, onClose, onSaved }: { settings: AttendanceSe
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const graceMinutes = Number(grace);
-    if (!Number.isInteger(graceMinutes) || graceMinutes < 1 || graceMinutes > 180) return setError("Daqiqa 1–180 oralig‘ida butun son bo‘lsin.");
+    if (!Number.isInteger(graceMinutes) || graceMinutes < 1 || graceMinutes > 180) return setError("Daqiqa 1–180 oraliğida butun son bölsin.");
     setBusy(true); setError("");
     try { await saveDeskSettings({ graceMinutes }); onSaved(); } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); setBusy(false); }
   };
   return (
-    <Dialog title="Davomat sozlamalari" description="Davomat uchun KPI summasi “KPI → Qoidalar” bo‘limida belgilanadi." onClose={onClose} onSubmit={submit}>
-      {field("Xabar berish muddati (daqiqa)", grace, setGrace, "Dars boshlanganidan keyin shuncha daqiqada davomat olinmasa menejerga xabar boradi.")}
+    <Dialog title="Davomat sozlamalari" description="Davomat uçun KPI summasi “KPI → Qoidalar” bölimida belgilanadi." onClose={onClose} onSubmit={submit}>
+      {field("Xabar beriş muddati (daqiqa)", grace, setGrace, "Dars boşlanganidan keyin şunça daqiqada davomat olinmasa menejerga xabar boradi.")}
       {error && <ErrorNote message={error} />}
-      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlash</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
     </Dialog>
   );
 }

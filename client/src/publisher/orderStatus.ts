@@ -18,7 +18,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 }
 
 export const STATUS_FILTER_LABEL: Record<OrderStatusFilter, string> = {
-	all: 'Barchasi',
+	all: 'Barçasi',
 	...STATUS_LABEL,
 }
 
@@ -33,24 +33,24 @@ export const NEXT_ACTION_LABEL: Record<
 	Exclude<OrderStatus, 'delivered'>,
 	string
 > = {
-	new: 'Tayyorlashni boshlash',
-	preparing: 'Tayyor deb belgilash',
-	ready: 'Yetkazishga berish',
-	delivering: 'Yetkazildi deb belgilash',
+	new: 'Tayyorlaşni boşlaş',
+	preparing: 'Tayyor deb belgilaş',
+	ready: 'Yetkazişga beriş',
+	delivering: 'Yetkazildi deb belgilaş',
 }
 
 /** Jadval qatori uchun qisqa yozuv. */
 export const NEXT_SHORT_LABEL: Record<Exclude<OrderStatus, 'delivered'>, string> = {
-	new: 'Boshlash',
+	new: 'Boşlaş',
 	preparing: 'Tayyor',
-	ready: 'Yetkazishga',
+	ready: 'Yetkazişga',
 	delivering: 'Yetkazildi',
 }
 
 export const SORT_LABEL: Record<SortKey, string> = {
-	newest: 'Eng yangi birinchi',
-	oldest: 'Eng eski birinchi',
-	amount: 'Summa bo‘yicha',
+	newest: 'Eng yangi birinçi',
+	oldest: 'Eng eski birinçi',
+	amount: 'Summa böyiça',
 }
 
 const MONTHS_SHORT = [
@@ -115,7 +115,7 @@ export function formatOrderDate(iso: string, now: Date): string {
 
 	const yesterday = new Date(now)
 	yesterday.setDate(now.getDate() - 1)
-	if (isSameDay(date, yesterday)) return `Kecha, ${time}`
+	if (isSameDay(date, yesterday)) return `Keça, ${time}`
 
 	return `${date.getDate()}-${MONTHS_SHORT[date.getMonth()]}, ${time}`
 }

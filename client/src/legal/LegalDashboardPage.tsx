@@ -77,7 +77,7 @@ export default function LegalDashboardPage() {
 
   function exportReport() {
     downloadCsv(`yuridik-hisobot-${today}.csv`,
-      ["Oy", "Kelgan", "Hal qilingan", "Hal bo‘lmagan", "Undirilgan", "Bonus", "To‘langan bonus"],
+      ["Oy", "Kelgan", "Hal qilingan", "Hal bölmagan", "Undirilgan", "Bonus", "Tölangan bonus"],
       data.report.map(([key, m]) => [monthLabel(key), m.received, m.resolved, m.failed, m.recovered, m.bonus, m.bonusPaid]));
   }
 
@@ -91,7 +91,7 @@ export default function LegalDashboardPage() {
               <span><b>{row.name}</b><small>{formatIsoDate(row.date)}</small></span>
               <span className="ly-row-end">
                 <b>{money(row.amount)}</b>
-                <small className={late ? "is-bad" : undefined}>{late ? `${diff} kun kechikdi` : diff === 0 ? "Bugun" : `${-diff} kundan keyin`}</small>
+                <small className={late ? "is-bad" : undefined}>{late ? `${diff} kun keçikdi` : diff === 0 ? "Bugun" : `${-diff} kundan keyin`}</small>
               </span>
             </Link>
           </li>
@@ -109,55 +109,55 @@ export default function LegalDashboardPage() {
             <span className="ly-eyebrow">Bugungi holat · {formatIsoDate(today)}</span>
             <h2>
               {data.overdue.length > 0
-                ? <><mark>{data.overdue.length} ta</mark> to‘lov va‘dasi muddatida bajarilmagan</>
-                : <>Muddati o‘tgan va‘da yo‘q</>}
+                ? <><mark>{data.overdue.length} ta</mark> tölov va‘dasi muddatida bajarilmagan</>
+                : <>Muddati ötgan va‘da yöq</>}
             </h2>
-            <p className="lead">{data.open.length} ta ochiq ish · yaqin 7 kunda {data.upcoming.length} ta va‘da kutilmoqda.</p>
+            <p className="lead">{data.open.length} ta oçiq iş · yaqin 7 kunda {data.upcoming.length} ta va‘da kutilmoqda.</p>
           </div>
-          <Link to={`${base}/debtors`} className="ly-btn ly-btn--brass">Qarzdorlar bilan ishlash <ArrowRight size={18} strokeWidth={1.75} /></Link>
+          <Link to={`${base}/debtors`} className="ly-btn ly-btn--brass">Qarzdorlar bilan işlaş <ArrowRight size={18} strokeWidth={1.75} /></Link>
         </div>
         <div className="ly-hero-stats">
           <div className="ly-stat">
-            <small>Ochiq ishlar</small>
+            <small>Oçiq işlar</small>
             <strong>{data.open.length}</strong>
-            <p>{data.overdue.length > 0 ? <span className="is-bad">{data.overdue.length} ta kechikkan</span> : "Kechikish yo‘q"}</p>
+            <p>{data.overdue.length > 0 ? <span className="is-bad">{data.overdue.length} ta keçikkan</span> : "Keçikiş yöq"}</p>
           </div>
           <div className="ly-stat">
-            <small>Ochiq qarz</small>
-            <strong>{nf.format(data.openDebt)}<span>so‘m</span></strong>
-            <p>{data.open.length} ta qarzdor bo‘yicha</p>
+            <small>Oçiq qarz</small>
+            <strong>{nf.format(data.openDebt)}<span>söm</span></strong>
+            <p>{data.open.length} ta qarzdor böyiça</p>
           </div>
           <div className="ly-stat">
             <small>Undirilgan jami</small>
-            <strong>{nf.format(data.recovered)}<span>so‘m</span></strong>
-            <p>To‘lanmagan bonus: {money(data.bonusUnpaid)}</p>
+            <strong>{nf.format(data.recovered)}<span>söm</span></strong>
+            <p>Tölanmagan bonus: {money(data.bonusUnpaid)}</p>
           </div>
           <div className="ly-stat">
             <small>Muvaffaqiyat darajasi</small>
             <strong>{data.successRate === null ? "—" : `${data.successRate}%`}</strong>
-            <p>{data.closed} ta yopilgan ish asosida</p>
+            <p>{data.closed} ta yopilgan iş asosida</p>
           </div>
         </div>
       </section>
 
       <div className="ly-grid-2">
         <section className="ly-panel">
-          <div className="ly-panel-head"><h2>Muddati o‘tgan va‘dalar <em>{data.overdue.length}</em></h2></div>
-          {data.overdue.length === 0 ? <p className="ly-none">Muddati o‘tgan va‘da yo‘q.</p> : promiseRows(data.overdue, true)}
+          <div className="ly-panel-head"><h2>Muddati ötgan va‘dalar <em>{data.overdue.length}</em></h2></div>
+          {data.overdue.length === 0 ? <p className="ly-none">Muddati ötgan va‘da yöq.</p> : promiseRows(data.overdue, true)}
         </section>
         <section className="ly-panel">
           <div className="ly-panel-head"><h2>Yaqin 7 kundagi va‘dalar <em>{data.upcoming.length}</em></h2></div>
-          {data.upcoming.length === 0 ? <p className="ly-none">Yaqin 7 kunda va‘da yo‘q.</p> : promiseRows(data.upcoming, false)}
+          {data.upcoming.length === 0 ? <p className="ly-none">Yaqin 7 kunda va‘da yöq.</p> : promiseRows(data.upcoming, false)}
         </section>
       </div>
 
       <section className="ly-panel">
         <div className="ly-panel-head">
-          <h2>Undirish bosqichlari</h2>
-          <Link to={`${base}/debtors`}>Qarzdorlarga o‘tish</Link>
+          <h2>Undiriş bosqiçlari</h2>
+          <Link to={`${base}/debtors`}>Qarzdorlarga ötiş</Link>
         </div>
         <div className="ly-panel-body">
-          <div className="ly-seg-bar" role="img" aria-label="Ochiq ishlarning bosqichlar bo‘yicha taqsimoti">
+          <div className="ly-seg-bar" role="img" aria-label="Oçiq işlarning bosqiçlar böyiça taqsimoti">
             {STAGES.filter((s) => data.stageCount[s.id] > 0).map((s) => (
               <span key={s.id} className={`ly-seg ly-seg--${s.id}`} style={{ flex: data.stageCount[s.id] }} title={`${s.label}: ${data.stageCount[s.id]}`} />
             ))}
@@ -172,22 +172,22 @@ export default function LegalDashboardPage() {
               </div>
             ))}
           </div>
-          {stageTotal === 0 && <p className="ly-none" style={{ padding: "12px 0 0" }}>Ochiq ish yo‘q.</p>}
+          {stageTotal === 0 && <p className="ly-none" style={{ padding: "12px 0 0" }}>Oçiq iş yöq.</p>}
         </div>
       </section>
 
       <section className="ly-panel">
         <div className="ly-panel-head">
-          <h2>Oylik hisobot {data.bonusUnpaid > 0 && <LyBadge tone="warn">To‘lanmagan bonus: {money(data.bonusUnpaid)}</LyBadge>}</h2>
+          <h2>Oylik hisobot {data.bonusUnpaid > 0 && <LyBadge tone="warn">Tölanmagan bonus: {money(data.bonusUnpaid)}</LyBadge>}</h2>
           <button type="button" className="ly-btn ly-btn--sm" onClick={exportReport} disabled={data.report.length === 0}><Download size={16} strokeWidth={1.75} /> CSV</button>
         </div>
         {data.report.length === 0 ? (
-          <LyEmpty icon={<Download size={24} strokeWidth={1.5} />} title="Hisobot bo‘sh" text="Birinchi shikoyat kelib tushgach, oylik natijalar shu yerda ko‘rinadi." />
+          <LyEmpty icon={<Download size={24} strokeWidth={1.5} />} title="Hisobot böş" text="Birinçi şikoyat kelib tuşgaç, oylik natijalar şu yerda körinadi." />
         ) : (
           <div className="ly-table-wrap">
             <table className="ly-table">
               <thead>
-                <tr><th>Oy</th><th className="num">Kelgan</th><th className="num">Hal qilingan</th><th className="num">Hal bo‘lmagan</th><th className="num">Undirilgan</th><th className="num">Bonus</th><th className="num">To‘langan</th></tr>
+                <tr><th>Oy</th><th className="num">Kelgan</th><th className="num">Hal qilingan</th><th className="num">Hal bölmagan</th><th className="num">Undirilgan</th><th className="num">Bonus</th><th className="num">Tölangan</th></tr>
               </thead>
               <tbody>
                 {data.report.map(([key, m]) => (

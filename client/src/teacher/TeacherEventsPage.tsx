@@ -51,7 +51,7 @@ export default function TeacherEventsPage() {
     if (!user) { setError('Qayta kiring.'); return; }
     void takeRole(eventId, roleId).then((result) => {
       if (!result.ok) { setError(result.error); return; }
-      setNotice(`“${roleName}” roli band qilindi. KPI tadbir yakunlangach beriladi.`);
+      setNotice(`“${roleName}” roli band qilindi. KPI tadbir yakunlangaç beriladi.`);
     });
   }
 
@@ -76,22 +76,22 @@ export default function TeacherEventsPage() {
     void fileAppeal(appealFor.id, appealKind, appealReason).then((result) => {
       if (!result.ok) { setAppealError(result.error); return; }
       setAppealFor(null);
-      setNotice('Apellyatsiya yuborildi. Natijasi shu sahifada ko‘rinadi.');
+      setNotice('Apellyatsiya yuborildi. Natijasi şu sahifada körinadi.');
     });
   }
 
   return <div className="tp-page tp-narrow">
     <header className="tp-head">
       <h1>Tadbirlar</h1>
-      <p>{active.length ? `${active.length} ta faol tadbir${upcomingMine ? ` · ${upcomingMine} tasida siz qatnashasiz` : ''}` : 'Faol tadbir yo‘q'}. Rol band qiling, tadbir yakunlangach KPI beriladi.</p>
+      <p>{active.length ? `${active.length} ta faol tadbir${upcomingMine ? ` · ${upcomingMine} tasida siz qatnaşasiz` : ''}` : 'Faol tadbir yöq'}. Rol band qiling, tadbir yakunlangaç KPI beriladi.</p>
     </header>
 
     {error && <p className="tp-alert" role="alert">{error}</p>}
-    {notice && <p className="tp-notice" role="status"><Check size={15} /> {notice}<button type="button" aria-label="Yopish" onClick={() => setNotice('')}><X size={14} /></button></p>}
+    {notice && <p className="tp-notice" role="status"><Check size={15} /> {notice}<button type="button" aria-label="Yopiş" onClick={() => setNotice('')}><X size={14} /></button></p>}
 
     <section className="tp-section" aria-labelledby="tp-ev-active">
       <h2 id="tp-ev-active">Faol tadbirlar</h2>
-      {active.length === 0 ? <div className="tp-card"><div className="tp-empty"><CalendarCheck size={24} /><b>Hozircha faol tadbir yo‘q</b><span>Menejer yangi tadbir qo‘shganda shu yerda paydo bo‘ladi.</span></div></div> : <div className="tp-evgrid">
+      {active.length === 0 ? <div className="tp-card"><div className="tp-empty"><CalendarCheck size={24} /><b>Hozirça faol tadbir yöq</b><span>Menejer yangi tadbir qöşganda şu yerda paydo böladi.</span></div></div> : <div className="tp-evgrid">
         {active.map((event) => {
           const taken = myRoleIn(event);
           return <article key={event.id} className={`tp-card tp-event ${taken ? 'is-mine' : ''}`}>
@@ -114,10 +114,10 @@ export default function TeacherEventsPage() {
                 const mineHere = taken?.id === role.id;
                 const full = role.assignments.length >= role.slots;
                 return <li key={role.id} className={`tp-role ${mineHere ? 'is-mine' : ''}`}>
-                  <span className="tp-role-info"><b>{role.name}</b><small><Users size={12} /> {role.assignments.length}/{role.slots} o‘rin · +{role.kpi} ming so‘m</small></span>
+                  <span className="tp-role-info"><b>{role.name}</b><small><Users size={12} /> {role.assignments.length}/{role.slots} örin · +{role.kpi} ming söm</small></span>
                   {mineHere
-                    ? <button type="button" className="tp-btn" onClick={() => release(event.id)}>Bekor qilish</button>
-                    : <button type="button" className="tp-btn is-primary" disabled={Boolean(taken) || full} title={taken ? 'Bu tadbirda siz allaqachon rol band qilgansiz' : full ? 'Barcha o‘rinlar band' : undefined} onClick={() => take(event.id, role.id, role.name)}>{full ? 'Band' : 'Band qilish'}</button>}
+                    ? <button type="button" className="tp-btn" onClick={() => release(event.id)}>Bekor qiliş</button>
+                    : <button type="button" className="tp-btn is-primary" disabled={Boolean(taken) || full} title={taken ? 'Bu tadbirda siz allaqaçon rol band qilgansiz' : full ? 'Barça örinlar band' : undefined} onClick={() => take(event.id, role.id, role.name)}>{full ? 'Band' : 'Band qiliş'}</button>}
                 </li>;
               })}
             </ul>
@@ -127,8 +127,8 @@ export default function TeacherEventsPage() {
     </section>
 
     <section className="tp-section" aria-labelledby="tp-ev-mine">
-      <h2 id="tp-ev-mine">Mening ishtirokim {mine.length > 0 && <i>{mine.length}</i>}</h2>
-      {mine.length === 0 ? <div className="tp-card"><div className="tp-empty"><b>Hali hech qaysi tadbirda rol band qilmagansiz</b><span>Yuqoridagi faol tadbirdan rol tanlang.</span></div></div> : <div className="tp-card tp-mylist">
+      <h2 id="tp-ev-mine">Mening iştirokim {mine.length > 0 && <i>{mine.length}</i>}</h2>
+      {mine.length === 0 ? <div className="tp-card"><div className="tp-empty"><b>Hali heç qaysi tadbirda rol band qilmagansiz</b><span>Yuqoridagi faol tadbirdan rol tanlang.</span></div></div> : <div className="tp-card tp-mylist">
         {mine.map((event) => {
           const role = myRoleIn(event);
           const assignment = role?.assignments.find((item) => item.teacherId === teacherId);
@@ -140,12 +140,12 @@ export default function TeacherEventsPage() {
             <DateBadge iso={event.date} />
             <div className="tp-my-info">
               <strong>{event.title}</strong>
-              <small>Rol: {role?.name} · {STATUS_LABEL[event.status]}{missed ? ' · qatnashmagan deb belgilangan' : ''}</small>
+              <small>Rol: {role?.name} · {STATUS_LABEL[event.status]}{missed ? ' · qatnaşmagan deb belgilangan' : ''}</small>
             </div>
-            <span className={`tp-chip ${earned ? 'is-live' : missed ? 'is-missing' : 'is-next'}`}>{earned ? `+${role?.kpi} ming so‘m` : missed ? '0 so‘m' : event.status === 'active' ? `${role?.kpi} ming so‘m kutilmoqda` : '0 so‘m'}</span>
-            {event.status !== 'cancelled' && <button type="button" className="tp-btn" disabled={hasPending} onClick={() => openAppeal(event)}><Scale size={14} /> {hasPending ? 'Ko‘rib chiqilmoqda' : 'Apellyatsiya'}</button>}
+            <span className={`tp-chip ${earned ? 'is-live' : missed ? 'is-missing' : 'is-next'}`}>{earned ? `+${role?.kpi} ming söm` : missed ? '0 söm' : event.status === 'active' ? `${role?.kpi} ming söm kutilmoqda` : '0 söm'}</span>
+            {event.status !== 'cancelled' && <button type="button" className="tp-btn" disabled={hasPending} onClick={() => openAppeal(event)}><Scale size={14} /> {hasPending ? 'Körib çiqilmoqda' : 'Apellyatsiya'}</button>}
             {eventAppeals.length > 0 && <div className="tp-appeals">{eventAppeals.map((item) => <div key={item.id} className={`tp-appeal is-${item.status}`}>
-              <b>Apellyatsiya: {item.status === 'pending' ? 'ko‘rib chiqilmoqda' : item.status === 'accepted' ? 'qabul qilindi' : 'rad etildi'}</b>
+              <b>Apellyatsiya: {item.status === 'pending' ? 'körib çiqilmoqda' : item.status === 'accepted' ? 'qabul qilindi' : 'rad etildi'}</b>
               <span>{item.reason}</span>
               {item.response && <span>Javob ({item.resolvedBy}): {item.response}</span>}
             </div>)}</div>}
@@ -163,12 +163,12 @@ export default function TeacherEventsPage() {
             {APPEAL_KINDS.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
           </select>
         </label>
-        <label className="tp-field">Nima noto‘g‘ri?
+        <label className="tp-field">Nima notöğri?
           <textarea rows={4} value={appealReason} onChange={(event) => setAppealReason(event.target.value)} required />
         </label>
         <footer className="tp-modal-foot">
-          <button type="button" className="tp-btn" onClick={() => setAppealFor(null)}>Bekor qilish</button>
-          <button type="submit" className="tp-btn is-primary">Yuborish</button>
+          <button type="button" className="tp-btn" onClick={() => setAppealFor(null)}>Bekor qiliş</button>
+          <button type="submit" className="tp-btn is-primary">Yuboriş</button>
         </footer>
       </form>
     </TpModal>}

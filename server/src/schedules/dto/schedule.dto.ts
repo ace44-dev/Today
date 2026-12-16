@@ -26,11 +26,11 @@ export class CreateScheduleDto {
   dayOfWeek: number;
 
   @IsString()
-  @Matches(TIME, { message: 'Boshlanish vaqti HH:MM formatida bo‘lishi kerak.' })
+  @Matches(TIME, { message: 'Boşlaniş vaqti HH:MM formatida bölişi kerak.' })
   startTime: string;
 
   @IsString()
-  @Matches(TIME, { message: 'Tugash vaqti HH:MM formatida bo‘lishi kerak.' })
+  @Matches(TIME, { message: 'Tugaş vaqti HH:MM formatida bölişi kerak.' })
   endTime: string;
 
   @IsOptional()

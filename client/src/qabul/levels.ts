@@ -3,7 +3,7 @@
  * va guruh darajasi shu bo'yicha solishtiriladi), nomi faqat ko'rsatish uchun.
  */
 const LANGUAGE = ['Beginner', 'Elementary', 'Pre-Intermediate', 'Intermediate']
-const GENERAL = ['Boshlang‘ich', 'Asosiy', 'O‘rta', 'Yuqori']
+const GENERAL = ['Boşlanğiç', 'Asosiy', 'Örta', 'Yuqori']
 
 const NAMES: Record<string, string[]> = {
 	'Ingliz tili': LANGUAGE,

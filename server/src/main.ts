@@ -72,7 +72,7 @@ async function bootstrap() {
   if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle("Today Ta'lim Markazi API")
-      .setDescription("O‘quv markaziga ariza yuborish API")
+      .setDescription("Öquv markaziga ariza yuboriş API")
       .setVersion("1.0")
       .addBearerAuth(
         {

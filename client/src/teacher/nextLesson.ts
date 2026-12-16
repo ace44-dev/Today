@@ -1,6 +1,6 @@
 import type { TeacherGroup } from '../services/teacherApi';
 
-const DAY_LABELS = ['Du', 'Se', 'Cho', 'Pay', 'Ju', 'Sha', 'Ya'];
+const DAY_LABELS = ['Du', 'Se', 'Ço', 'Pay', 'Ju', 'Şa', 'Ya'];
 
 /** Guruhning eng yaqin darsi: "Bugun 17:01", "Ertaga 09:00", "Du 16:00". */
 export function nextLessonText(schedule: TeacherGroup['schedule'], now = new Date()) {

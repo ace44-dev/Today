@@ -18,7 +18,7 @@ export default function McqFields({ question, set, group, onApplyOptions }: Kind
           <button key={preset.label} type="button" className={same(options, preset.options) ? "is-on" : ""} onClick={() => set({ options: preset.options, correctIndex: correct !== null && correct < preset.options.length ? correct : null })}>{preset.label}</button>
         ))}
         {onApplyOptions && options.every((o) => o.trim()) && options.length >= 2 && (
-          <button type="button" title="Moslashtirish (matching): bir xil ro‘yxatdan har savolga to‘g‘risini tanlash" onClick={() => onApplyOptions(options)}>Bu variantlarni bo‘limdagi hamma savolga qo‘llash</button>
+          <button type="button" title="Moslaştiriş (matching): bir xil röyxatdan har savolga töğrisini tanlaş" onClick={() => onApplyOptions(options)}>Bu variantlarni bölimdagi hamma savolga qöllaş</button>
         )}
       </div>
       <OptionList options={options} mode="radio" group={group} isCorrect={(i) => correct === i} onPick={(i) => set({ correctIndex: i })}

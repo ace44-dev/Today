@@ -13,7 +13,7 @@ export function useSupplier() {
 			setData(await adminApi<SupplierLedgerData>('/bookflow/supplier'))
 			setError('')
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : 'Hisobni yuklab bo‘lmadi.')
+			setError(cause instanceof Error ? cause.message : 'Hisobni yuklab bölmadi.')
 		}
 	}, [])
 

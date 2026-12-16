@@ -33,7 +33,7 @@ export default function ReportsPage() {
 
 	function downloadCsv() {
 		const rows = [
-			['Buyurtma raqami', 'O‘quvchi', 'Filial', 'Sana', 'Holat', 'Nusxa', 'Summa', 'To‘langan', 'Qoldiq'],
+			['Buyurtma raqami', 'Öquvçi', 'Filial', 'Sana', 'Holat', 'Nusxa', 'Summa', 'Tölangan', 'Qoldiq'],
 			...filtered.map(order => [order.number, order.studentName, order.branch, order.createdAt, STATUS_LABEL[order.status], String(orderCopies(order)), String(orderTotal(order)), String(order.paid ?? 0), String(Math.max(orderTotal(order) - (order.paid ?? 0), 0))]),
 		]
 		const csv = `\uFEFF${rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(';')).join('\r\n')}`
@@ -51,15 +51,15 @@ export default function ReportsPage() {
 			<button type="button" className="bf-btn" onClick={downloadCsv}><ArrowDownToLine size={14} /> Excel</button>
 		</PageHead>
 
-		<section className="bf-kpis" aria-label="Davr ko‘rsatkichlari">
-			<Kpi hero label="BUYURTMA QIYMATI" value={formatSum(total)} unit="so‘m" icon={<ReceiptText size={14} />} foot={<>{filtered.length} ta buyurtma</>} />
-			<Kpi label="JAMI NUSXA" value={copies} unit="dona" icon={<BookCopy size={14} />} foot={<>Kitoblar bo‘yicha umumiy</>} />
-			<Kpi label="QABUL QILINGAN TO‘LOV" value={formatSum(paid)} unit="so‘m" icon={<Banknote size={14} />} foot={<>Shu davrda kiritilgan</>} />
+		<section className="bf-kpis" aria-label="Davr körsatkiçlari">
+			<Kpi hero label="BUYURTMA QIYMATI" value={formatSum(total)} unit="söm" icon={<ReceiptText size={14} />} foot={<>{filtered.length} ta buyurtma</>} />
+			<Kpi label="JAMI NUSXA" value={copies} unit="dona" icon={<BookCopy size={14} />} foot={<>Kitoblar böyiça umumiy</>} />
+			<Kpi label="QABUL QILINGAN TÖLOV" value={formatSum(paid)} unit="söm" icon={<Banknote size={14} />} foot={<>Şu davrda kiritilgan</>} />
 		</section>
 
 		<div className="bf-two is-even">
 			<section className="bf-panel">
-				<header className="bf-panel-head"><h2>Bajarilish bosqichlari</h2><span className="bf-faint">tanlangan davr</span></header>
+				<header className="bf-panel-head"><h2>Bajariliş bosqiçlari</h2><span className="bf-faint">tanlangan davr</span></header>
 				<div className="pp-rows">{statusRows.map(({ status, count }) => {
 					const Icon = STATUS_ICON[status]
 					return <div className="pp-row-line" key={status}>
@@ -72,13 +72,13 @@ export default function ReportsPage() {
 			</section>
 
 			<section className="bf-panel">
-				<header className="bf-panel-head"><h2>Talab reytingi</h2><span className="bf-faint">nusxalar bo‘yicha</span></header>
+				<header className="bf-panel-head"><h2>Talab reytingi</h2><span className="bf-faint">nusxalar böyiça</span></header>
 				<div className="pp-rows">{topBooks.slice(0, 6).map((item, index) => <div className="pp-rank" key={item.book.id}>
 					<em>{index + 1}</em>
 					<span className="bf-book"><span className="bf-cover" style={{ background: item.book.coverColor }} aria-hidden="true">{item.book.cover.split('\n')[0].slice(0, 8)}</span><span><strong>{item.book.title}</strong><small>{item.book.category}</small></span></span>
 					<span className="pp-bar"><i style={{ width: `${(item.quantity / topMax) * 100}%` }} /></span>
 					<b>{item.quantity}<small> nusxa</small></b>
-				</div>)}{topBooks.length === 0 && <div className="bf-empty">Bu davrda kitob buyurtmasi yo‘q.</div>}</div>
+				</div>)}{topBooks.length === 0 && <div className="bf-empty">Bu davrda kitob buyurtmasi yöq.</div>}</div>
 			</section>
 		</div>
 
@@ -88,8 +88,8 @@ export default function ReportsPage() {
 				<em>{item.branch.slice(0, 1)}</em>
 				<span className="bf-book"><span><strong>{item.branch}</strong><small>{item.count} ta buyurtma</small></span></span>
 				<span className="pp-bar"><i style={{ width: `${(item.total / branchMax) * 100}%` }} /></span>
-				<b>{formatSum(item.total)}<small> so‘m</small></b>
-			</div>)}{byBranch.length === 0 && <div className="bf-empty">Bu davrda buyurtma yo‘q.</div>}</div>
+				<b>{formatSum(item.total)}<small> söm</small></b>
+			</div>)}{byBranch.length === 0 && <div className="bf-empty">Bu davrda buyurtma yöq.</div>}</div>
 		</section>
 	</div>
 }

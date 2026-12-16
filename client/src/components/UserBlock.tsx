@@ -16,7 +16,7 @@ export default function UserBlock({ name, roleLabel, onLogout }: { name: string;
           <small>{roleLabel}</small>
         </div>
       </Link>
-      <button type="button" title="Chiqish" aria-label="Chiqish" className="mg-user-exit" onClick={onLogout}>
+      <button type="button" title="Çiqiş" aria-label="Çiqiş" className="mg-user-exit" onClick={onLogout}>
         <LogOut size={18} />
       </button>
     </div>

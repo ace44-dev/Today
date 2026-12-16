@@ -28,7 +28,7 @@ export class SchedulesController {
   @Get('admin')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Barcha kurslar dars jadvali (admin)' })
+  @ApiOperation({ summary: 'Barça kurslar dars jadvali (admin)' })
   findAll() {
     return this.schedulesService.findAll();
   }

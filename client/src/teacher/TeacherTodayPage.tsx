@@ -19,11 +19,11 @@ type LessonStatus = 'done' | 'live' | 'next';
 type TodayLesson = { key: string; group: TeacherGroup; slot: TeacherScheduleSlot; status: LessonStatus };
 
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
-const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+const WEEKDAYS = ['Yakşanba', 'Duşanba', 'Seşanba', 'Çorşanba', 'Payşanba', 'Juma', 'Şanba'];
 const STATUS_LABEL: Record<LessonStatus, string> = { done: 'Tugadi', live: 'Davom etmoqda', next: 'Kutilmoqda' };
 const ATTENDANCE: Array<{ value: Attendance; label: string }> = [
   { value: 'present', label: 'Keldi' },
-  { value: 'late', label: 'Kechikdi' },
+  { value: 'late', label: 'Keçikdi' },
   { value: 'absent', label: 'Kelmadi' },
 ];
 const GRADES = [1, 2, 3, 4, 5];
@@ -38,7 +38,7 @@ function readMarked(dateISO: string): string[] {
     return stored.date === dateISO ? stored.keys ?? [] : [];
   } catch { return []; }
 }
-const greeting = (hour: number) => (hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli kech');
+const greeting = (hour: number) => (hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli keç');
 
 export default function TeacherTodayPage() {
   const [data, setData] = useState<TeacherDashboardData | null>(null);
@@ -49,13 +49,13 @@ export default function TeacherTodayPage() {
   const [marked, setMarked] = useState<string[]>(() => readMarked(isoOf(new Date())));
 
   useEffect(() => {
-    getTeacherDashboard().then(setData).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Ma’lumotlarni yuklab bo‘lmadi.'));
+    getTeacherDashboard().then(setData).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Ma’lumotlarni yuklab bölmadi.'));
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
   const user = getAdminUser();
-  const firstName = (user?.fullName ?? data?.teacher.fullName ?? 'O‘qituvchi').trim().split(/\s+/)[0];
+  const firstName = (user?.fullName ?? data?.teacher.fullName ?? 'Öqituvçi').trim().split(/\s+/)[0];
   const dayNumber = now.getDay() === 0 ? 7 : now.getDay();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
@@ -99,8 +99,8 @@ export default function TeacherTodayPage() {
 
       {data && !lessons.length && <div className="tp-empty">
         <ClipboardCheck size={22} />
-        <b>Bugun dars yo‘q</b>
-        <span>Dam oling yoki jurnal va reja ustida ishlang.</span>
+        <b>Bugun dars yöq</b>
+        <span>Dam oling yoki jurnal va reja ustida işlang.</span>
       </div>}
 
       <ul className="tp-lessons">
@@ -148,7 +148,7 @@ function QuickJournal({ groupId, dateISO, onSaved }: { groupId: number; dateISO:
     let alive = true;
     getTeacherJournal(groupId, dateISO)
       .then((journal) => { if (alive) { setRows(journal.students); setLesson(journal.lesson); } })
-      .catch((cause: unknown) => { if (alive) setError(cause instanceof Error ? cause.message : 'Jurnalni yuklab bo‘lmadi.'); });
+      .catch((cause: unknown) => { if (alive) setError(cause instanceof Error ? cause.message : 'Jurnalni yuklab bölmadi.'); });
     return () => { alive = false; };
   }, [groupId, dateISO]);
 
@@ -182,7 +182,7 @@ function QuickJournal({ groupId, dateISO, onSaved }: { groupId: number; dateISO:
       });
       setSaved(true);
       onSaved();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Saqlab bo‘lmadi.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Saqlab bölmadi.'); }
     finally { setSaving(false); }
   }
 
@@ -193,15 +193,15 @@ function QuickJournal({ groupId, dateISO, onSaved }: { groupId: number; dateISO:
   const late = rows.filter((row) => row.attendance === 'late').length;
 
   return <div className="tp-journal">
-    {!lesson ? <p className="tp-note">Bu kun uchun dars rejasi yo‘q. Menejer mavzu qo‘shgach davomat va baho kiritish mumkin bo‘ladi.</p> : <>
+    {!lesson ? <p className="tp-note">Bu kun uçun dars rejasi yöq. Menejer mavzu qöşgaç davomat va baho kiritiş mumkin böladi.</p> : <>
       <div className="tp-journal-bar">
         <div className="tp-topic"><small>Mavzu</small><b>{lesson.topic}</b></div>
-        <div className="tp-journal-sum"><span>{rows.length - absent - late} keldi</span><span>{late} kechikdi</span><span>{absent} yo‘q</span></div>
+        <div className="tp-journal-sum"><span>{rows.length - absent - late} keldi</span><span>{late} keçikdi</span><span>{absent} yöq</span></div>
         <button type="button" className="tp-btn" onClick={markAllPresent}><Check size={15} /> Hammasi keldi</button>
       </div>
 
-      <div className="tp-roster" role="table" aria-label="O‘quvchilar ro‘yxati">
-        <div className="tp-roster-head" role="row"><span role="columnheader">№</span><span role="columnheader">O‘quvchi</span><span role="columnheader">Davomat</span><span role="columnheader">Uyga vazifa bahosi</span></div>
+      <div className="tp-roster" role="table" aria-label="Öquvçilar röyxati">
+        <div className="tp-roster-head" role="row"><span role="columnheader">№</span><span role="columnheader">Öquvçi</span><span role="columnheader">Davomat</span><span role="columnheader">Uyga vazifa bahosi</span></div>
         {rows.map((row, index) => <div key={row.studentId} role="row" className={`tp-student is-${row.attendance}`}>
           <span className="tp-student-no">{index + 1}</span>
           <span className="tp-student-name">{row.fullName}</span>
@@ -215,9 +215,9 @@ function QuickJournal({ groupId, dateISO, onSaved }: { groupId: number; dateISO:
       </div>
 
       <div className="tp-journal-foot">
-        <span className={saved ? 'tp-saved' : 'tp-hint'}>{error || (saved ? 'Saqlandi' : 'Baho faqat uyga vazifa uchun beriladi.')}</span>
+        <span className={saved ? 'tp-saved' : 'tp-hint'}>{error || (saved ? 'Saqlandi' : 'Baho faqat uyga vazifa uçun beriladi.')}</span>
         <button type="button" className="tp-btn is-primary" disabled={saving} onClick={() => void save()}>
-          {saving ? <Loader2 size={15} className="tp-spin" /> : <Check size={15} />} Saqlash
+          {saving ? <Loader2 size={15} className="tp-spin" /> : <Check size={15} />} Saqlaş
         </button>
       </div>
     </>}

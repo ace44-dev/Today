@@ -57,7 +57,7 @@ export type SittingPaper = {
 };
 
 export const KIND_LABELS: Record<string, string> = { midterm: 'Oraliq', final: 'Yakuniy', mock: 'Mock', other: 'Imtihon' };
-export const STATUS_LABELS: Record<SittingStatus, string> = { waiting: 'Kutmoqda', in_progress: 'Testda', submitted: 'Topshirdi', absent: 'Kelmadi' };
+export const STATUS_LABELS: Record<SittingStatus, string> = { waiting: 'Kutmoqda', in_progress: 'Testda', submitted: 'Topşirdi', absent: 'Kelmadi' };
 
 const post = <T>(path: string, body?: unknown) => adminApi<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 

@@ -10,7 +10,7 @@ export function ConfirmHost() {
 	return <Modal kicker="TASDIQLASH" title={ask.title} onClose={() => closeConfirm(false)}>
 		<p className="bf-confirm-text">{ask.message}</p>
 		<footer className="bf-modal-foot">
-			<button type="button" className="bf-btn is-ghost" onClick={() => closeConfirm(false)}>Yo‘q</button>
+			<button type="button" className="bf-btn is-ghost" onClick={() => closeConfirm(false)}>Yöq</button>
 			<button type="button" className={`bf-btn${ask.danger ? ' is-danger' : ''}`} autoFocus onClick={() => closeConfirm(true)}>{ask.confirmLabel}</button>
 		</footer>
 	</Modal>

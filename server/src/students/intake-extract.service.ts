@@ -10,12 +10,12 @@ const GRADES = [
   'Tayyorlov sinfi', 'Maktabni tamomlagan', 'Talaba',
 ];
 const DISTRICTS = [
-  'Urganch shahri', 'Xiva shahri', 'Bog‘ot tumani', 'Gurlan tumani', 'Qo‘shko‘pir tumani',
-  'Urganch tumani', 'Xazorasp tumani', 'Tuproqqal’a tumani', 'Xonqa tumani', 'Xiva tumani',
-  'Shovot tumani', 'Yangiariq tumani', 'Yangibozor tumani',
+  'Urganç şahri', 'Xiva şahri', 'Boğot tumani', 'Gurlan tumani', 'Qöşköpir tumani',
+  'Urganç tumani', 'Xazorasp tumani', 'Tuproqqal’a tumani', 'Xonqa tumani', 'Xiva tumani',
+  'Şovot tumani', 'Yangiariq tumani', 'Yangibozor tumani',
 ];
-const MEDIUMS = ["O'zbek", 'Rus'];
-const SOURCES = ['Telegram', 'Instagram', 'Televidenie', "Do'stimdan"];
+const MEDIUMS = ["Özbek", 'Rus'];
+const SOURCES = ['Telegram', 'Instagram', 'Televidenie', "Döstimdan"];
 
 const TEXT_FIELDS = [
   'full_name', 'birth_date', 'mahalla', 'street', 'house_no', 'school',
@@ -40,7 +40,7 @@ Return one JSON object with exactly these keys:
 - father_phone, mother_phone: only if the text clearly says whose number it is.
   Phones: digits only with country code, e.g. "998901234567". Numbers spoken in words (Uzbek/Russian) must be converted to digits.
 - birth_date: "YYYY-MM-DD" or "".
-- district: exactly one of ${JSON.stringify(DISTRICTS)} or "". If the text only says a name like "Urganch" or "Xiva" without shahar/tuman, return "".
+- district: exactly one of ${JSON.stringify(DISTRICTS)} or "". If the text only says a name like "Urganç" or "Xiva" without şahar/tuman, return "".
 - mahalla, street, house_no: as spoken.
 - school: school or study place, e.g. "12-maktab".
 - grade: exactly one of ${JSON.stringify(GRADES)} or "".
@@ -70,7 +70,7 @@ export class IntakeExtractService {
 
   async extract(transcript: string): Promise<ExtractResult> {
     const key = this.config.get<string>('DEEPSEEK_API_KEY');
-    if (!key) throw new ServiceUnavailableException('AI yordamchi sozlanmagan. Anketani qo‘lda to‘ldiring.');
+    if (!key) throw new ServiceUnavailableException('AI yordamçi sozlanmagan. Anketani qölda töldiring.');
 
     let content = '';
     try {
@@ -96,15 +96,15 @@ export class IntakeExtractService {
       const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
       content = payload.choices?.[0]?.message?.content ?? '';
     } catch (error) {
-      if (!(error instanceof Error && error.message === 'bad status')) this.logger.warn('DeepSeek so‘rovi bajarilmadi.');
-      throw new ServiceUnavailableException('AI xizmati javob bermadi. Oddiy tahlil ishlatiladi yoki anketani qo‘lda to‘ldiring.');
+      if (!(error instanceof Error && error.message === 'bad status')) this.logger.warn('DeepSeek sörovi bajarilmadi.');
+      throw new ServiceUnavailableException('AI xizmati javob bermadi. Oddiy tahlil işlatiladi yoki anketani qölda töldiring.');
     }
 
     let raw: Record<string, unknown>;
     try {
       raw = JSON.parse(content) as Record<string, unknown>;
     } catch {
-      throw new ServiceUnavailableException('AI javobi tushunarsiz chiqdi. Qayta urinib ko‘ring.');
+      throw new ServiceUnavailableException('AI javobi tuşunarsiz çiqdi. Qayta urinib köring.');
     }
     return this.normalize(raw);
   }

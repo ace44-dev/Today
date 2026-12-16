@@ -14,7 +14,7 @@ export class CreateExamEventDto {
   @Type(() => Number) @IsInt() @Min(1)
   groupId: number;
 
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana YYYY-MM-DD ko‘rinishida bo‘lishi kerak.' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana YYYY-MM-DD körinişida bölişi kerak.' })
   examDate: string;
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(600)
@@ -39,24 +39,24 @@ export class ExamEventsService {
   constructor(private readonly dataSource: DataSource, private readonly papers: ExamPapersService) {}
 
   async createEvent(dto: CreateExamEventDto, userId: number) {
-    if (Number.isNaN(Date.parse(`${dto.examDate}T00:00:00Z`))) throw new BadRequestException('Sana noto‘g‘ri.');
+    if (Number.isNaN(Date.parse(`${dto.examDate}T00:00:00Z`))) throw new BadRequestException('Sana notöğri.');
     const paper = (await this.papers.get(dto.paperId)) as SourcePaper & { status: string };
-    if (paper.status !== 'published') throw new BadRequestException('Varaq nashr qilinmagan. Avval muallif uni nashr qilsin.');
+    if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan. Avval muallif uni naşr qilsin.');
     const reason = unsupportedReason(paper);
     if (reason) throw new BadRequestException(reason);
     const [group] = await this.dataSource.query(`SELECT id, name, subject FROM groups WHERE id = $1`, [dto.groupId]);
     if (!group) throw new NotFoundException('Guruh topilmadi.');
     if (!dto.force && !sameSubject(paper.subject, group.subject)) {
-      throw new ConflictException(`Varaq fani (${paper.subject}) guruh fani (${group.subject}) bilan mos emas. Baribir tayinlash uchun tasdiqlang.`);
+      throw new ConflictException(`Varaq fani (${paper.subject}) guruh fani (${group.subject}) bilan mos emas. Baribir tayinlaş uçun tasdiqlang.`);
     }
     const [{ count }] = await this.dataSource.query(`SELECT count(*)::int AS count FROM group_members WHERE group_id = $1`, [dto.groupId]);
-    if (!count) throw new BadRequestException('Guruhda o‘quvchi yo‘q.');
+    if (!count) throw new BadRequestException('Guruhda öquvçi yöq.');
     const snapshot = buildSnapshot(paper);
     const timeLimit = dto.timeLimitMin ?? paper.durationMin ?? null;
     const id = await this.dataSource.transaction(async (manager) => {
       const existing = await manager.query(
         `SELECT 1 FROM exam_events WHERE paper_id = $1 AND group_id = $2 AND exam_date = $3`, [paper.id, dto.groupId, dto.examDate]);
-      if (existing.length) throw new ConflictException('Bu guruhga shu varaq shu sanaga allaqachon tayinlangan.');
+      if (existing.length) throw new ConflictException('Bu guruhga şu varaq şu sanaga allaqaçon tayinlangan.');
       const [event] = await manager.query(
         `INSERT INTO exam_events (paper_id, group_id, title, kind, subject, exam_date, time_limit_min, paper_snapshot, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
@@ -90,7 +90,7 @@ export class ExamEventsService {
     const params: unknown[] = [];
     let where = '';
     if (date) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('Sana YYYY-MM-DD ko‘rinishida bo‘lishi kerak.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölişi kerak.');
       params.push(date);
       where = 'WHERE e.exam_date = $1';
     }
@@ -126,7 +126,7 @@ export class ExamEventsService {
       const [event] = await manager.query(`SELECT status FROM exam_events WHERE id = $1 FOR UPDATE`, [id]);
       if (!event) throw new NotFoundException('Imtihon topilmadi.');
       const [busy] = await manager.query(`SELECT 1 FROM exam_sittings WHERE event_id = $1 AND status = 'in_progress' LIMIT 1`, [id]);
-      if (busy) throw new ConflictException('Testda o‘tirgan o‘quvchilar bor. Avval ular topshirsin yoki bekor qiling.');
+      if (busy) throw new ConflictException('Testda ötirgan öquvçilar bor. Avval ular topşirsin yoki bekor qiling.');
       await manager.query(`UPDATE exam_sittings SET status = 'absent' WHERE event_id = $1 AND status = 'waiting'`, [id]);
       await manager.query(`UPDATE exam_events SET status = 'closed' WHERE id = $1`, [id]);
       return { ok: true };
@@ -141,15 +141,15 @@ export class ExamEventsService {
                 e.time_limit_min AS "timeLimitMin", e.paper_snapshot AS snapshot
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id
          WHERE s.id = $1 FOR UPDATE OF s`, [id]);
-      if (!sitting) throw new NotFoundException('Topshirish yozuvi topilmadi.');
+      if (!sitting) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
       if (sitting.eventStatus !== 'open') throw new ConflictException('Imtihon yopilgan.');
-      if (sitting.status !== 'waiting') throw new ConflictException('Bu o‘quvchi allaqachon boshlagan yoki topshirgan.');
+      if (sitting.status !== 'waiting') throw new ConflictException('Bu öquvçi allaqaçon boşlagan yoki topşirgan.');
       const [onTablet] = await manager.query(`SELECT id FROM exam_tablets WHERE student_id = $1`, [sitting.studentId]);
-      if (onTablet) throw new ConflictException('Bu o‘quvchi allaqachon planshetda test topshiryapti.');
+      if (onTablet) throw new ConflictException('Bu öquvçi allaqaçon planşetda test topşiryapti.');
       const free = await manager.query(
         `SELECT id FROM exam_tablets WHERE student_id IS NULL AND last_seen > now() - make_interval(secs => ${TABLET_ONLINE_SECONDS})
          ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED`);
-      if (!free[0]) throw new ConflictException('Bo‘sh planshet yo‘q. Planshet sahifasi ochiq va kutish rejimida ekanini tekshiring.');
+      if (!free[0]) throw new ConflictException('Böş planşet yöq. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.');
       const snapshot = sitting.snapshot as PaperSnapshot;
       const order = snapshot.sections.flatMap((section) => shuffleOrder(section.questions.map((q) => q.id), id * 7919 + section.id));
       await manager.query(
@@ -168,8 +168,8 @@ export class ExamEventsService {
   async cancelSitting(id: number) {
     return this.dataSource.transaction(async (manager) => {
       const [sitting] = await manager.query(`SELECT status FROM exam_sittings WHERE id = $1 FOR UPDATE`, [id]);
-      if (!sitting) throw new NotFoundException('Topshirish yozuvi topilmadi.');
-      if (sitting.status !== 'in_progress') throw new ConflictException('Faqat testdagi o‘quvchini bekor qilish mumkin.');
+      if (!sitting) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
+      if (sitting.status !== 'in_progress') throw new ConflictException('Faqat testdagi öquvçini bekor qiliş mumkin.');
       await manager.query(
         `UPDATE exam_sittings SET status = 'waiting', question_order = NULL, answers = NULL, started_at = NULL, deadline_at = NULL, tablet_id = NULL WHERE id = $1`, [id]);
       await this.releaseTablet(manager, id);
@@ -179,7 +179,7 @@ export class ExamEventsService {
 
   async markAbsent(id: number) {
     const rows = returnedRows(await this.dataSource.query(`UPDATE exam_sittings SET status = 'absent' WHERE id = $1 AND status = 'waiting' RETURNING id`, [id]));
-    if (!rows.length) throw new ConflictException('Faqat kutayotgan o‘quvchini "kelmadi" deb belgilash mumkin.');
+    if (!rows.length) throw new ConflictException('Faqat kutayotgan öquvçini "kelmadi" deb belgilaş mumkin.');
     return { ok: true };
   }
 
@@ -190,8 +190,8 @@ export class ExamEventsService {
               e.title, e.subject, e.time_limit_min AS "timeLimitMin", e.paper_snapshot AS snapshot,
               CASE WHEN s.deadline_at IS NULL THEN NULL ELSE GREATEST(0, EXTRACT(EPOCH FROM (s.deadline_at - now())))::int END AS "remainingSec"
        FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id WHERE s.id = $1`, [id]);
-    if (!row) throw new NotFoundException('Topshirish yozuvi topilmadi.');
-    if (row.status !== 'in_progress') throw new ConflictException('Imtihon boshlanmagan yoki tugagan.');
+    if (!row) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
+    if (row.status !== 'in_progress') throw new ConflictException('Imtihon boşlanmagan yoki tugagan.');
     const snapshot = row.snapshot as PaperSnapshot;
     const rank = new Map<number, number>((row.order as number[]).map((qid, index) => [qid, index]));
     const sections = snapshot.sections.map((section) => ({
@@ -208,9 +208,9 @@ export class ExamEventsService {
       const [sitting] = await manager.query(
         `SELECT s.status, (s.deadline_at IS NOT NULL AND now() > s.deadline_at) AS late, e.paper_snapshot AS snapshot
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1 FOR UPDATE OF s`, [id]);
-      if (!sitting) throw new NotFoundException('Topshirish yozuvi topilmadi.');
-      if (sitting.status === 'submitted') throw new ConflictException('Bu imtihon allaqachon topshirilgan.');
-      if (sitting.status !== 'in_progress') throw new ConflictException('Imtihon boshlanmagan.');
+      if (!sitting) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
+      if (sitting.status === 'submitted') throw new ConflictException('Bu imtihon allaqaçon topşirilgan.');
+      if (sitting.status !== 'in_progress') throw new ConflictException('Imtihon boşlanmagan.');
       const snapshot = sitting.snapshot as PaperSnapshot;
       const known = new Set(snapshot.sections.flatMap((section) => section.questions.map((q) => String(q.id))));
       const answers: SittingAnswers = {};

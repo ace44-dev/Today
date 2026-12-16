@@ -44,7 +44,7 @@ export class LegalService {
 
   private async get(id: number) {
     const [item] = await this.dataSource.query(`${CASE_SELECT} WHERE c.id = $1`, [id]);
-    if (!item) throw new NotFoundException('Shikoyat topilmadi.');
+    if (!item) throw new NotFoundException('Şikoyat topilmadi.');
     return item;
   }
 
@@ -61,7 +61,7 @@ export class LegalService {
         `SELECT 1 FROM legal_cases WHERE student_id = $1 AND category = $2 AND status IN ('new', 'in_progress')`,
         [dto.studentId, dto.category],
       );
-      if (open) throw new ConflictException('Bu o‘quvchi bo‘yicha ochiq shikoyat allaqachon yuborilgan.');
+      if (open) throw new ConflictException('Bu öquvçi böyiça oçiq şikoyat allaqaçon yuborilgan.');
     }
     const rows = await this.dataSource.query(
       `INSERT INTO legal_cases (source, category, priority, title, description, student_id, student_name, group_name, amount, created_by, created_by_name)
@@ -81,7 +81,7 @@ export class LegalService {
       `UPDATE legal_cases SET status = 'in_progress', assignee_name = COALESCE(assignee_name, $2), ${this.touch}
        WHERE id = $1 AND status IN ('new', 'in_progress') RETURNING id`,
       [id, name],
-      'Shikoyat topilmadi yoki allaqachon yopilgan.',
+      'Şikoyat topilmadi yoki allaqaçon yopilgan.',
     );
     return this.get(id);
   }
@@ -97,9 +97,9 @@ export class LegalService {
 
   async resolve(id: number, dto: ResolveCaseDto, userId: number) {
     const current = await this.get(id);
-    if (current.status === 'resolved' || current.status === 'failed') throw new BadRequestException('Shikoyat allaqachon yopilgan.');
+    if (current.status === 'resolved' || current.status === 'failed') throw new BadRequestException('Şikoyat allaqaçon yopilgan.');
     if (dto.outcome !== 'withdrawn' && dto.recoveredAmount <= 0) {
-      throw new BadRequestException('Undirilgan yoki kelishilgan summani kiriting.');
+      throw new BadRequestException('Undirilgan yoki kelişilgan summani kiriting.');
     }
     const name = await this.nameOf(userId);
     const note = dto.note?.trim();
@@ -119,21 +119,21 @@ export class LegalService {
 
   async fail(id: number, dto: FailCaseDto, userId: number) {
     const current = await this.get(id);
-    if (current.status === 'resolved' || current.status === 'failed') throw new BadRequestException('Shikoyat allaqachon yopilgan.');
+    if (current.status === 'resolved' || current.status === 'failed') throw new BadRequestException('Şikoyat allaqaçon yopilgan.');
     const name = await this.nameOf(userId);
     await this.dataSource.transaction(async (manager) => {
       await manager.query(
         `UPDATE legal_cases SET status = 'failed', assignee_name = COALESCE(assignee_name, $2), resolved_at = now(), bonus = 0, ${this.touch} WHERE id = $1`,
         [id, name],
       );
-      await manager.query(`INSERT INTO legal_case_notes (case_id, author_name, text) VALUES ($1, $2, $3)`, [id, name, `Hal bo‘lmadi: ${dto.reason.trim()}`]);
+      await manager.query(`INSERT INTO legal_case_notes (case_id, author_name, text) VALUES ($1, $2, $3)`, [id, name, `Hal bölmadi: ${dto.reason.trim()}`]);
     });
     return this.get(id);
   }
 
   async reopen(id: number) {
     const current = await this.get(id);
-    if (current.bonusPaidAt) throw new BadRequestException('Bonusi to‘langan shikoyatni qayta ochib bo‘lmaydi.');
+    if (current.bonusPaidAt) throw new BadRequestException('Bonusi tölangan şikoyatni qayta oçib bölmaydi.');
     await this.dataSource.query(
       `UPDATE legal_cases SET status = 'in_progress', outcome = NULL, recovered_amount = 0, resolved_at = NULL, bonus = 0, ${this.touch} WHERE id = $1`,
       [id],
@@ -146,7 +146,7 @@ export class LegalService {
       `UPDATE legal_cases SET bonus_paid_at = COALESCE(bonus_paid_at, now()), ${this.touch}
        WHERE id = $1 AND status = 'resolved' AND bonus > 0 RETURNING id`,
       [id],
-      'Bonus to‘lash uchun hal qilingan shikoyat topilmadi.',
+      'Bonus tölaş uçun hal qilingan şikoyat topilmadi.',
     );
     return this.get(id);
   }
@@ -157,7 +157,7 @@ export class LegalService {
     await this.mustUpdate(
       `UPDATE legal_cases SET stage = $2::varchar, stage_at = CASE WHEN stage = $2::varchar THEN stage_at ELSE now() END, ${this.touch} WHERE id = $1 RETURNING id`,
       [id, stage],
-      'Shikoyat topilmadi.',
+      'Şikoyat topilmadi.',
     );
     return this.get(id);
   }

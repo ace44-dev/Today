@@ -22,7 +22,7 @@ const navigation = [
     { label: 'Guruhlarim', path: '/teacher/groups', Icon: Users },
     { label: 'Jurnal', path: '/teacher/journal', Icon: ClipboardCheck },
   ] },
-  { title: 'Ish', items: [
+  { title: 'Iş', items: [
     { label: 'Vazifalar', path: '/teacher/tasks', Icon: ListChecks },
     { label: 'Kurs rejasi', path: '/teacher/course-plan', Icon: BookOpenCheck },
     { label: 'Natijalar', path: '/teacher/results', Icon: Upload },
@@ -52,7 +52,7 @@ export default function TeacherLayout() {
   function signOut() { logoutAdmin(true); navigate('/login', { replace: true }); }
 
   const flat = navigation.flatMap((section) => section.items);
-  const extra = [{ label: 'Profil', path: '/teacher/profile' }, { label: 'O‘quvchi', path: '/teacher/students' }, { label: 'KPI', path: '/teacher/kpi' }];
+  const extra = [{ label: 'Profil', path: '/teacher/profile' }, { label: 'Öquvçi', path: '/teacher/students' }, { label: 'KPI', path: '/teacher/kpi' }];
   const here = location.pathname.replace(/^\/teacher/, '') || '/';
   const currentLabel = [...flat, ...extra].find((item) => here.startsWith(item.path.replace(/^\/teacher/, '')))?.label ?? 'Bugun';
 
@@ -60,9 +60,9 @@ export default function TeacherLayout() {
     <aside className="mg-sidebar">
       <NavLink to={teacherRoute('/teacher/today')} className="mg-brand" title="Today Ta’lim">
         <span className="mg-brand-mark"><GraduationCap size={22} /></span>
-        <span><b>Today Ta’lim</b><small>O‘QITUVCHI PANELI</small></span>
+        <span><b>Today Ta’lim</b><small>ÖQITUVÇI PANELI</small></span>
       </NavLink>
-      <nav className="mg-nav" aria-label="O‘qituvchi bo‘limlari">
+      <nav className="mg-nav" aria-label="Öqituvçi bölimlari">
         {navigation.map((section) => <div key={section.title} className="mg-nav-group">
           <div className="mg-nav-title">{section.title.toUpperCase()}</div>
           {section.items.map(({ label, path, Icon }) => <NavLink key={path} to={teacherRoute(path)} title={label} className={({ isActive }) => `mg-nav-link${(sectionPath ? sectionPath === path : isActive) ? ' is-active' : ''}`}>
@@ -71,22 +71,22 @@ export default function TeacherLayout() {
         </div>)}
       </nav>
       <div className="mg-side-foot">
-        <UserBlock name={user?.fullName ?? 'O‘qituvchi'} roleLabel="O‘qituvchi" onLogout={signOut} />
+        <UserBlock name={user?.fullName ?? 'Öqituvçi'} roleLabel="Öqituvçi" onLogout={signOut} />
       </div>
     </aside>
 
     <main className="mg-main">
       <header className="mg-topbar">
         <div className="mg-topbar-left">
-          <button type="button" className="mg-collapse" aria-label={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'} aria-expanded={!collapsed} title={collapsed ? 'Yon menyuni ochish' : 'Yon menyuni yopish'} onClick={toggleCollapsed}>
+          <button type="button" className="mg-collapse" aria-label={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'} aria-expanded={!collapsed} title={collapsed ? 'Yon menyuni oçiş' : 'Yon menyuni yopiş'} onClick={toggleCollapsed}>
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
           </button>
-          <div><span className="mg-topbar-label">O‘qituvchi paneli</span><h1>{currentLabel}</h1></div>
+          <div><span className="mg-topbar-label">Öqituvçi paneli</span><h1>{currentLabel}</h1></div>
         </div>
         <div className="mg-topbar-right">
           <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
           <NotificationBell tasksHref={teacherRoute('/teacher/tasks')} />
-          <span className="mg-role"><i />O‘qituvchi</span>
+          <span className="mg-role"><i />Öqituvçi</span>
         </div>
       </header>
       <section className="mg-content"><Outlet /></section>

@@ -18,11 +18,11 @@ export async function downloadFinanceReport(from: string, to: string): Promise<v
     redirectToLogin();
     throw new Error('Sessiya tugagan. Qayta tizimga kiring.');
   }
-  if (response.status === 403) throw new Error('Bu amal uchun huquqingiz yetarli emas.');
-  if (response.status === 429) throw new Error('Juda ko‘p so‘rov. Bir daqiqadan keyin urinib ko‘ring.');
+  if (response.status === 403) throw new Error('Bu amal uçun huquqingiz yetarli emas.');
+  if (response.status === 429) throw new Error('Juda köp sörov. Bir daqiqadan keyin urinib köring.');
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error((Array.isArray(data.message) ? data.message.join(' ') : data.message) || 'Hisobotni tayyorlab bo‘lmadi.');
+    throw new Error((Array.isArray(data.message) ? data.message.join(' ') : data.message) || 'Hisobotni tayyorlab bölmadi.');
   }
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');

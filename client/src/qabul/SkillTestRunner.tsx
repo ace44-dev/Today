@@ -75,9 +75,9 @@ export default function SkillTestRunner({ studentName, level, onDone }: { studen
 					<span className="exam-run-kicker">{skillIndex + 1} / {SKILLS.length} · {SKILL_LABEL[skill].toUpperCase()}</span>
 					<h1>{studentName}</h1>
 					<p className="exam-run-ready-instruction">
-						{skill === 'listening' ? `Matn ${MAX_PLAYS} marta eshittiriladi. Quloqchin taqing.` : 'Matnni o‘qib, savollarga javob bering.'}
+						{skill === 'listening' ? `Matn ${MAX_PLAYS} marta eşittiriladi. Quloqçin taqing.` : 'Matnni öqib, savollarga javob bering.'}
 					</p>
-					<div className="exam-run-ready-actions"><button type="button" onClick={() => setStarted(true)}>{SKILL_LABEL[skill]} boshlash <span>→</span></button></div>
+					<div className="exam-run-ready-actions"><button type="button" onClick={() => setStarted(true)}>{SKILL_LABEL[skill]} boşlaş <span>→</span></button></div>
 				</section>
 			) : (
 				<section className="exam-run-quiz-card">
@@ -87,7 +87,7 @@ export default function SkillTestRunner({ studentName, level, onDone }: { studen
 					</div>
 					{skill === 'listening' ? (
 						<div className="exam-run-ready-actions">
-							<button type="button" onClick={play} disabled={plays >= MAX_PLAYS}><Volume2 size={17} /> Eshitish ({MAX_PLAYS - plays} marta qoldi)</button>
+							<button type="button" onClick={play} disabled={plays >= MAX_PLAYS}><Volume2 size={17} /> Eşitiş ({MAX_PLAYS - plays} marta qoldi)</button>
 						</div>
 					) : (
 						<p className="exam-run-ready-instruction">{passage.text}</p>
@@ -103,7 +103,7 @@ export default function SkillTestRunner({ studentName, level, onDone }: { studen
 					<footer className="exam-run-quiz-footer">
 						<span />
 						<button type="button" onClick={next} disabled={picked === undefined}>
-							{isLast ? (skillIndex === SKILLS.length - 1 ? 'Yakunlash' : 'Keyingi bo‘lim') : 'Keyingi savol'} <span>→</span>
+							{isLast ? (skillIndex === SKILLS.length - 1 ? 'Yakunlaş' : 'Keyingi bölim') : 'Keyingi savol'} <span>→</span>
 						</button>
 					</footer>
 				</section>

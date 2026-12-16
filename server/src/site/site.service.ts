@@ -104,7 +104,7 @@ export class SiteService {
 
   async updateTeacher(id: number, dto: UpdateSiteTeacherDto) {
     const [current] = await this.dataSource.query(`SELECT * FROM site_teachers WHERE id = $1`, [id]);
-    if (!current) throw new NotFoundException('O‘qituvchi topilmadi.');
+    if (!current) throw new NotFoundException('Öqituvçi topilmadi.');
     const imageUrl = dto.imageUrl === undefined ? current.image_url : dto.imageUrl || null;
     await this.dataSource.query(
       `UPDATE site_teachers SET name = $2, subject = $3, experience = $4, tag = $5,
@@ -129,7 +129,7 @@ export class SiteService {
     const rows = returnedRows<{ image_url: string | null }>(
       await this.dataSource.query(`DELETE FROM site_teachers WHERE id = $1 RETURNING image_url`, [id]),
     );
-    if (!rows.length) throw new NotFoundException('O‘qituvchi topilmadi.');
+    if (!rows.length) throw new NotFoundException('Öqituvçi topilmadi.');
     await this.uploads.remove(rows[0].image_url);
     return { deleted: true };
   }

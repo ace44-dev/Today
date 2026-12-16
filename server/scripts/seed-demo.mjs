@@ -71,12 +71,12 @@ const STUDENTS = [
   ['Aziza Ismoilova', 8, ['Kimyo', 'Biologiya'], 'waiting'],
   ['Bobur Tursunov', 11, ['Fizika', 'Matematika'], 'waiting'],
 
-  ['Shahzod Nazarov', 9, ['Matematika', 'Fizika'], 'partial', { Matematika: 21 }],
+  ['Şahzod Nazarov', 9, ['Matematika', 'Fizika'], 'partial', { Matematika: 21 }],
   ['Zilola Abdullayeva', 6, ['Ingliz tili', 'Ona tili va adabiyoti'], 'partial', { 'Ingliz tili': 14 }],
   ['Otabek Xolmatov', 10, ['IELTS', 'Ingliz tili'], 'partial', { IELTS: 27 }],
   ['Nigora Sobirova', 7, ['Matematika', 'Biologiya'], 'partial', { Matematika: 12 }],
 
-  ['Feruza Ergasheva', 8, ['Matematika'], 'tested', { Matematika: 24 }],
+  ['Feruza Ergaşeva', 8, ['Matematika'], 'tested', { Matematika: 24 }],
   ['Mirzo Aliyev', 9, ['Fizika'], 'tested', { Fizika: 16 }],
   ['Sevara Hamidova', 11, ['IELTS'], 'tested', { IELTS: 28 }],
   ['Behruz Normatov', 6, ['Ingliz tili'], 'tested', { 'Ingliz tili': 18 }],
@@ -88,25 +88,25 @@ const STUDENTS = [
   ['Hilola Qosimova', 6, ['Matematika'], 'grouped', { Matematika: 17 }],
   ['Javohir Tojiboyev', 9, ['Matematika'], 'grouped', { Matematika: 23 }],
   ['Munisa Ortiqova', 10, ['Matematika'], 'grouped', { Matematika: 25 }],
-  ['Ulug‘bek Sodiqov', 8, ['Ingliz tili'], 'grouped', { 'Ingliz tili': 13 }],
-  ['Shaxnoza Zokirova', 9, ['Ingliz tili'], 'grouped', { 'Ingliz tili': 22 }],
+  ['Uluğbek Sodiqov', 8, ['Ingliz tili'], 'grouped', { 'Ingliz tili': 13 }],
+  ['Şaxnoza Zokirova', 9, ['Ingliz tili'], 'grouped', { 'Ingliz tili': 22 }],
   ['Akmal Boboqulov', 11, ['Fizika'], 'grouped', { Fizika: 12 }],
   ['Laylo Mamatqulova', 11, ['IELTS'], 'grouped', { IELTS: 29 }],
 ];
 
-const DISTRICTS = ['Urganch shahri', 'Xiva shahri', 'Bog‘ot tumani', 'Gurlan tumani', 'Shovot tumani', 'Xonqa tumani', 'Yangiariq tumani'];
-const MAHALLAS = ['Navoiy', 'Mustaqillik', 'Gulshan', 'Bahor', 'Do‘stlik', 'Sharq'];
-const STREETS = ['A. Navoiy ko‘chasi', 'Mustaqillik ko‘chasi', 'Al-Xorazmiy ko‘chasi', 'Bog‘ishamol ko‘chasi'];
+const DISTRICTS = ['Urganç şahri', 'Xiva şahri', 'Boğot tumani', 'Gurlan tumani', 'Şovot tumani', 'Xonqa tumani', 'Yangiariq tumani'];
+const MAHALLAS = ['Navoiy', 'Mustaqillik', 'Gulşan', 'Bahor', 'Döstlik', 'Şarq'];
+const STREETS = ['A. Navoiy köçasi', 'Mustaqillik köçasi', 'Al-Xorazmiy köçasi', 'Boğişamol köçasi'];
 const SCHOOLS = ['3-maktab', '12-maktab', '7-maktab', '21-maktab', '1-sonli ixtisoslashtirilgan maktab'];
-const JOBS = ['Shifokor', 'O‘qituvchi', 'Muhandis', 'Tadbirkor', 'Haydovchi', 'Hamshira', 'Savdogar', 'Buxgalter'];
-const FATHERS = ['Rustam', 'Bahodir', 'Alisher', 'Farhod', 'Sherzod', 'Ulug‘bek', 'Anvar'];
+const JOBS = ['Şifokor', 'Öqituvçi', 'Muhandis', 'Tadbirkor', 'Haydovçi', 'Hamşira', 'Savdogar', 'Buxgalter'];
+const FATHERS = ['Rustam', 'Bahodir', 'Alişer', 'Farhod', 'Şerzod', 'Uluğbek', 'Anvar'];
 const MOTHERS = ['Malika', 'Gulnora', 'Dilfuza', 'Nodira', 'Sevara', 'Zulfiya', 'Mohira'];
-const SOURCES = ['Telegram', 'Instagram', 'Do‘stimdan', 'Televidenie'];
+const SOURCES = ['Telegram', 'Instagram', 'Döstimdan', 'Televidenie'];
 const GOALS = [
-  'Imtihonga tayyorlanish',
-  'Fan bo‘yicha bilimni chuqurlashtirish',
-  'Xalqaro sertifikat olish',
-  'Maktab dasturidan oldinga o‘tish',
+  'Imtihonga tayyorlaniş',
+  'Fan böyiça bilimni çuqurlaştiriş',
+  'Xalqaro sertifikat oliş',
+  'Maktab dasturidan oldinga ötiş',
 ];
 
 // ---------- Moliya: o'quvchi to'lovlari ----------
@@ -117,18 +117,18 @@ const METHODS = ['cash', 'card', 'transfer'];
 const BOOKS = [
   { title: 'Matematika 7-sinf', category: 'Darslik', subject: 'Matematika', grade: '7-sinf', price: 68_000, pages: 224, color: '#315b52' },
   { title: 'Ona tili 5-sinf', category: 'Darslik', subject: 'Ona tili va adabiyoti', grade: '5-sinf', price: 54_000, pages: 180, color: '#bd623f' },
-  { title: 'IELTS Practice Tests', category: 'Chet tili', subject: 'IELTS', grade: '', price: 145_000, pages: 320, color: '#536b8c' },
-  { title: 'English File Elementary', category: 'Chet tili', subject: 'Ingliz tili', grade: '', price: 120_000, pages: 168, color: '#b58a40' },
+  { title: 'IELTS Practice Tests', category: 'Çet tili', subject: 'IELTS', grade: '', price: 145_000, pages: 320, color: '#536b8c' },
+  { title: 'English File Elementary', category: 'Çet tili', subject: 'Ingliz tili', grade: '', price: 120_000, pages: 168, color: '#b58a40' },
   { title: 'Biologiya atlas', category: 'Atlas', subject: 'Biologiya', grade: '', price: 98_000, pages: 96, color: '#59734e' },
   { title: 'Kimyo 8-sinf', category: 'Darslik', subject: 'Kimyo', grade: '8-sinf', price: 72_000, pages: 200, color: '#657997' },
   { title: 'Fizika 9-sinf', category: 'Darslik', subject: 'Fizika', grade: '9-sinf', price: 65_000, pages: 208, color: '#8c5e61' },
-  { title: 'Rus tili 6-sinf', category: 'Chet tili', subject: 'Rus tili va adabiyoti', grade: '6-sinf', price: 58_000, pages: 176, color: '#63848a' },
+  { title: 'Rus tili 6-sinf', category: 'Çet tili', subject: 'Rus tili va adabiyoti', grade: '6-sinf', price: 58_000, pages: 176, color: '#63848a' },
   { title: 'Tarix 8-sinf', category: 'Darslik', subject: 'Tarix', grade: '8-sinf', price: 62_000, pages: 190, color: '#8a5a44' },
   { title: 'Geografiya atlas', category: 'Atlas', subject: 'Geografiya', grade: '', price: 110_000, pages: 104, color: '#4f7a6e' },
-  { title: 'Ingliz tili grammatikasi', category: 'Chet tili', subject: 'Ingliz tili', grade: '', price: 85_000, pages: 240, color: '#7a6b9a' },
+  { title: 'Ingliz tili grammatikasi', category: 'Çet tili', subject: 'Ingliz tili', grade: '', price: 85_000, pages: 240, color: '#7a6b9a' },
   { title: 'Huquq asoslari', category: 'Darslik', subject: 'Huquq', grade: '10-sinf', price: 70_000, pages: 160, color: '#9a6b4f' },
   // Narxi hali belgilanmagan maxsus nashr: buyurtmada narxni nashriyot kiritadi.
-  { title: 'Maktab yilnomasi (maxsus nashr)', category: 'Maxsus', subject: '', grade: '', price: null, pages: 120, color: '#6b7a4f' },
+  { title: 'Maktab yilnomasi (maxsus naşr)', category: 'Maxsus', subject: '', grade: '', price: null, pages: 120, color: '#6b7a4f' },
 ];
 
 // Buyurtma holati yo'li va har bosqich boshlanadigan vaqt (buyurtma berilgandan soat o'tib)
@@ -137,9 +137,9 @@ const STEP_HOURS = { new: 0, accepted: 3, printing: 26, ready: 74, delivering: 9
 const STEP_NOTES = {
   new: 'Buyurtma berildi',
   accepted: 'Buyurtma qabul qilindi',
-  printing: 'Bosishga yuborildi',
-  ready: 'Tayyor, olib ketish mumkin',
-  delivering: 'Kuryerga topshirildi',
+  printing: 'Bosişga yuborildi',
+  ready: 'Tayyor, olib ketiş mumkin',
+  delivering: 'Kuryerga topşirildi',
   delivered: 'Yetkazib berildi',
 };
 
@@ -147,34 +147,34 @@ const STEP_NOTES = {
 const ORDERS = [
   // Yangi
   ['Roziy', 'Dilnoza Rahimova', [['Matematika 7-sinf', 2], ['Ona tili 5-sinf', 1]], 'new', 0, 0, {}],
-  ['Yunusobod', 'Sardor Qodirov', [['IELTS Practice Tests', 1]], 'new', 0, 0, { extra: 'Muqova yumshoq bo‘lsin.' }],
-  ['Chilonzor', 'Madina Yusupova', [['Ona tili 5-sinf', 3], ['Rus tili 6-sinf', 1]], 'new', 1, 0, {}],
+  ['Yunusobod', 'Sardor Qodirov', [['IELTS Practice Tests', 1]], 'new', 0, 0, { extra: 'Muqova yumşoq bölsin.' }],
+  ['Çilonzor', 'Madina Yusupova', [['Ona tili 5-sinf', 3], ['Rus tili 6-sinf', 1]], 'new', 1, 0, {}],
   ['Sergeli', 'Aziza Ismoilova', [['Kimyo 8-sinf', 1], ['Biologiya atlas', 1]], 'new', 1, 0, {}],
   // Qabul qilingan
   ['Roziy', 'Jasur Karimov', [['English File Elementary', 2]], 'accepted', 2, 0, { due: 6 }],
-  ['Markaz', '', [['Maktab yilnomasi (maxsus nashr)', 30]], 'accepted', 2, 0, { extra: 'Narx hali kelishilmagan', due: 14 }],
-  ['Chilonzor', 'Behruz Normatov', [['Tarix 8-sinf', 2]], 'accepted', 3, 0, {}],
+  ['Markaz', '', [['Maktab yilnomasi (maxsus naşr)', 30]], 'accepted', 2, 0, { extra: 'Narx hali kelişilmagan', due: 14 }],
+  ['Çilonzor', 'Behruz Normatov', [['Tarix 8-sinf', 2]], 'accepted', 3, 0, {}],
   // Bosilmoqda
-  ['Markaz', '', [['Matematika 7-sinf', 20], ['Fizika 9-sinf', 15]], 'printing', 4, 0.3, { due: 5, extra: 'Yangi o‘quv yili uchun' }],
+  ['Markaz', '', [['Matematika 7-sinf', 20], ['Fizika 9-sinf', 15]], 'printing', 4, 0.3, { due: 5, extra: 'Yangi öquv yili uçun' }],
   ['Yunusobod', 'Mirzo Aliyev', [['Fizika 9-sinf', 1]], 'printing', 4, 0, {}],
   ['Sergeli', 'Gulnora Saidova', [['Kimyo 8-sinf', 2], ['Huquq asoslari', 1]], 'printing', 5, 0.5, { due: 3 }],
   // Tayyor
-  ['Yunusobod', 'Feruza Ergasheva', [['Matematika 7-sinf', 1], ['Fizika 9-sinf', 1]], 'ready', 6, 0.5, {}],
-  ['Roziy', 'Shahzod Nazarov', [['Geografiya atlas', 2]], 'ready', 7, 1, {}],
+  ['Yunusobod', 'Feruza Ergaşeva', [['Matematika 7-sinf', 1], ['Fizika 9-sinf', 1]], 'ready', 6, 0.5, {}],
+  ['Roziy', 'Şahzod Nazarov', [['Geografiya atlas', 2]], 'ready', 7, 1, {}],
   // Yetkazilmoqda (bittasining muddati o'tib ketgan)
-  ['Chilonzor', 'Bobur Tursunov', [['Fizika 9-sinf', 2], ['Matematika 7-sinf', 1]], 'delivering', 8, 0.4, { due: 1 }],
-  ['Markaz', '', [['IELTS Practice Tests', 6], ['Ingliz tili grammatikasi', 6]], 'delivering', 9, 0.5, { due: -2, extra: 'Muddat o‘tib ketgan, nashriyotga eslatilsin' }],
+  ['Çilonzor', 'Bobur Tursunov', [['Fizika 9-sinf', 2], ['Matematika 7-sinf', 1]], 'delivering', 8, 0.4, { due: 1 }],
+  ['Markaz', '', [['IELTS Practice Tests', 6], ['Ingliz tili grammatikasi', 6]], 'delivering', 9, 0.5, { due: -2, extra: 'Muddat ötib ketgan, naşriyotga eslatilsin' }],
   ['Yunusobod', 'Otabek Xolmatov', [['IELTS Practice Tests', 1], ['Ingliz tili grammatikasi', 1]], 'delivering', 10, 0, {}],
   // Yetkazilgan
   ['Roziy', 'Kamola Davronova', [['Matematika 7-sinf', 1]], 'delivered', 12, 1, {}],
-  ['Markaz', '', [['IELTS Practice Tests', 10], ['English File Elementary', 10]], 'delivered', 15, 0.7, { extra: 'Qolgan qismi keyingi oy to‘lanadi' }],
-  ['Chilonzor', 'Anvar Mirzayev', [['Matematika 7-sinf', 1], ['Ona tili 5-sinf', 1]], 'delivered', 18, 1, {}],
+  ['Markaz', '', [['IELTS Practice Tests', 10], ['English File Elementary', 10]], 'delivered', 15, 0.7, { extra: 'Qolgan qismi keyingi oy tölanadi' }],
+  ['Çilonzor', 'Anvar Mirzayev', [['Matematika 7-sinf', 1], ['Ona tili 5-sinf', 1]], 'delivered', 18, 1, {}],
   ['Roziy', 'Hilola Qosimova', [['Rus tili 6-sinf', 2]], 'delivered', 22, 1, {}],
   ['Yunusobod', 'Javohir Tojiboyev', [['Fizika 9-sinf', 1], ['Kimyo 8-sinf', 1]], 'delivered', 27, 1, {}],
   ['Sergeli', 'Munisa Ortiqova', [['Tarix 8-sinf', 1], ['Geografiya atlas', 1]], 'delivered', 33, 1, {}],
-  ['Markaz', '', [['Matematika 7-sinf', 30], ['Ona tili 5-sinf', 30], ['Rus tili 6-sinf', 15]], 'delivered', 41, 1, { extra: 'Sentabr o‘quv yili partiyasi' }],
-  ['Chilonzor', 'Ulug‘bek Sodiqov', [['English File Elementary', 1], ['Ingliz tili grammatikasi', 1]], 'delivered', 49, 1, {}],
-  ['Roziy', 'Shaxnoza Zokirova', [['Ingliz tili grammatikasi', 2]], 'delivered', 58, 1, {}],
+  ['Markaz', '', [['Matematika 7-sinf', 30], ['Ona tili 5-sinf', 30], ['Rus tili 6-sinf', 15]], 'delivered', 41, 1, { extra: 'Sentabr öquv yili partiyasi' }],
+  ['Çilonzor', 'Uluğbek Sodiqov', [['English File Elementary', 1], ['Ingliz tili grammatikasi', 1]], 'delivered', 49, 1, {}],
+  ['Roziy', 'Şaxnoza Zokirova', [['Ingliz tili grammatikasi', 2]], 'delivered', 58, 1, {}],
   ['Markaz', '', [['Biologiya atlas', 12], ['Kimyo 8-sinf', 12]], 'delivered', 67, 1, {}],
   // Bekor qilingan
   ['Yunusobod', 'Doston Rustamov', [['Biologiya atlas', 2]], 'cancelled', 6, 0, { reason: 'Mijoz rad etdi' }],
@@ -194,38 +194,38 @@ const TEACHERS = [
 const SCHOOL_GROUPS = [
   {
     name: '7-A sinf · Matematika · demo', teacher: 0, days: [1, 3, 5], today: true, start: '15:00', end: '16:30', subject: 'Matematika',
-    topics: ['Oddiy kasrlar', 'O‘nli kasrlar', 'Nisbat va proporsiya', 'Foizlar', 'Tenglamalar', 'Koordinata tekisligi', 'Burchaklar', 'Uchburchaklar'],
+    topics: ['Oddiy kasrlar', 'Önli kasrlar', 'Nisbat va proporsiya', 'Foizlar', 'Tenglamalar', 'Koordinata tekisligi', 'Burçaklar', 'Uçburçaklar'],
     students: [
       ['Kamola Davronova', '7-sinf', 'Kamola Davronova', { b: 3.4, t: 0.9 }],
       ['Doston Rustamov', '7-sinf', 'Doston Rustamov', { b: 4.3, t: -0.4 }],
       ['Nigora Sobirova', '7-sinf', 'Nigora Sobirova', { b: 3.0, t: 1.1 }],
       ['Dilnoza Rahimova', '7-sinf', null, { b: 4.6, t: 0 }],
-      ['Asadbek Yo‘ldoshev', '7-sinf', null, { b: 2.6, t: 0.6 }],
+      ['Asadbek Yöldoşev', '7-sinf', null, { b: 2.6, t: 0.6 }],
       ['Muhlisa Egamberdiyeva', '7-sinf', null, { b: 3.8, t: 0 }],
-      ['Sherzod Bekmurodov', '7-sinf', null, { b: 2.2, t: 1.3, rowdy: true }],
-      ['Charos Nurmatova', '7-sinf', null, { b: 4.5, t: -0.7 }],
+      ['Şerzod Bekmurodov', '7-sinf', null, { b: 2.2, t: 1.3, rowdy: true }],
+      ['Çaros Nurmatova', '7-sinf', null, { b: 4.5, t: -0.7 }],
     ],
   },
   {
     name: '9-B sinf · Ingliz tili · demo', teacher: 1, days: [2, 4], start: '16:00', end: '17:30', subject: 'Ingliz tili',
     topics: ['Present Perfect', 'Past Simple vs Continuous', 'Conditionals (Type 1)', 'Modal verbs', 'Passive voice', 'Reported speech', 'Vocabulary: travel', 'Reading practice'],
     students: [
-      ['Shaxnoza Zokirova', '9-sinf', 'Shaxnoza Zokirova', { b: 3.9, t: 0.3 }],
-      ['Shahzod Nazarov', '9-sinf', 'Shahzod Nazarov', { b: 3.1, t: 0.8 }],
+      ['Şaxnoza Zokirova', '9-sinf', 'Şaxnoza Zokirova', { b: 3.9, t: 0.3 }],
+      ['Şahzod Nazarov', '9-sinf', 'Şahzod Nazarov', { b: 3.1, t: 0.8 }],
       ['Mirzo Aliyev', '9-sinf', 'Mirzo Aliyev', { b: 2.8, t: 0.5, rowdy: true }],
       ['Sardor Qodirov', '9-sinf', null, { b: 4.2, t: 0 }],
       ['Ziyoda Hasanova', '9-sinf', null, { b: 4.8, t: -0.2 }],
       ['Bekzod Ismoilov', '9-sinf', null, { b: 3.3, t: -0.9 }],
-      ['Ro‘za Karimova', '9-sinf', null, { b: 3.6, t: 0.4 }],
+      ['Röza Karimova', '9-sinf', null, { b: 3.6, t: 0.4 }],
     ],
   },
   {
     name: '5-A sinf · Ona tili · demo', teacher: 2, days: [1, 3], start: '14:00', end: '15:00', subject: 'Ona tili va adabiyoti',
-    topics: ['Ot so‘z turkumi', 'Sifat', 'Fe’l zamonlari', 'Gap bo‘laklari', 'Imlo qoidalari', 'Ertak tahlili', 'Matn ustida ishlash', 'Diktant'],
+    topics: ['Ot söz turkumi', 'Sifat', 'Fe’l zamonlari', 'Gap bölaklari', 'Imlo qoidalari', 'Ertak tahlili', 'Matn ustida işlaş', 'Diktant'],
     students: [
       ['Madina Yusupova', '5-sinf', null, { b: 4.1, t: 0.2 }],
       ['Anora Sultonova', '5-sinf', null, { b: 3.5, t: 0.6 }],
-      ['Jahongir Shodiyev', '5-sinf', null, { b: 2.9, t: 0.9 }],
+      ['Jahongir Şodiyev', '5-sinf', null, { b: 2.9, t: 0.9 }],
       ['Mohinur Rasulova', '5-sinf', null, { b: 4.7, t: -0.1 }],
       ['Abbos Tillayev', '5-sinf', null, { b: 3.2, t: -0.6, rowdy: true }],
       ['Zarina Olimova', '5-sinf', null, { b: 4.0, t: 0.1 }],
@@ -245,12 +245,12 @@ const SCHOOL_GROUPS = [
 ];
 
 const HOMEWORKS = [
-  'Darslikdagi mashqlarni bajarish (1–5)',
-  'Yangi so‘zlarni yodlash va gap tuzish',
-  'Mavzu bo‘yicha qisqa konspekt yozish',
-  'Test savollarini yechish',
-  'Tushunmagan joylarni belgilab kelish',
-  'Mustaqil ish: 3 ta misol yechish',
+  'Darslikdagi maşqlarni bajariş (1–5)',
+  'Yangi sözlarni yodlaş va gap tuziş',
+  'Mavzu böyiça qisqa konspekt yoziş',
+  'Test savollarini yeçiş',
+  'Tuşunmagan joylarni belgilab keliş',
+  'Mustaqil iş: 3 ta misol yeçiş',
 ];
 
 // Tasodifiy emas, deterministik (har ishga tushirishda bir xil natija beradi).
@@ -369,8 +369,8 @@ async function seedSchool(adminId) {
         if (attendance === 'absent') note = r2 < 0.5 ? 'Kasallik sababli kelmadi' : '';
         else if (discipline === 'issue') note = 'Darsda xalaqit berdi, ota-onasiga xabar berildi';
         else if (discipline === 'warning') note = 'Eslatma berildi';
-        else if (lessonGrade === 5 && r2 > 0.6) note = 'Darsda faol qatnashdi';
-        else if (attendance === 'late') note = '10 daqiqa kechikdi';
+        else if (lessonGrade === 5 && r2 > 0.6) note = 'Darsda faol qatnaşdi';
+        else if (attendance === 'late') note = '10 daqiqa keçikdi';
 
         await client.query(
           `INSERT INTO lesson_journal_entries (lesson_id, student_id, lesson_grade, homework_grade, conduct_grade, attendance, note)
@@ -386,9 +386,9 @@ async function seedSchool(adminId) {
 
 // ---------- O'tgan 12 oylik tarix ----------
 const MONTHS_UZ = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
-const FIRST_MALE = ['Sardor', 'Jasur', 'Bobur', 'Otabek', 'Doston', 'Anvar', 'Javohir', 'Akmal', 'Behruz', 'Shahzod', 'Mirzo', 'Ulug‘bek', 'Asadbek', 'Sherzod', 'Bekzod', 'Jahongir', 'Abbos', 'Rustam', 'Farhod', 'Timur'];
-const FIRST_FEMALE = ['Dilnoza', 'Madina', 'Aziza', 'Zilola', 'Nigora', 'Feruza', 'Sevara', 'Gulnora', 'Kamola', 'Hilola', 'Munisa', 'Shaxnoza', 'Laylo', 'Charos', 'Muhlisa', 'Ziyoda', 'Anora', 'Mohinur', 'Zarina', 'Malika'];
-const SURNAMES = ['Karimov', 'Rahimov', 'Yusupov', 'Qodirov', 'Tursunov', 'Abdullayev', 'Ismoilov', 'Nazarov', 'Xolmatov', 'Sobirov', 'Ergashev', 'Hamidov', 'Normatov', 'Saidov', 'Rustamov', 'Aliyev', 'Mirzayev', 'Davronov', 'Qosimov', 'Tojiboyev'];
+const FIRST_MALE = ['Sardor', 'Jasur', 'Bobur', 'Otabek', 'Doston', 'Anvar', 'Javohir', 'Akmal', 'Behruz', 'Şahzod', 'Mirzo', 'Uluğbek', 'Asadbek', 'Şerzod', 'Bekzod', 'Jahongir', 'Abbos', 'Rustam', 'Farhod', 'Timur'];
+const FIRST_FEMALE = ['Dilnoza', 'Madina', 'Aziza', 'Zilola', 'Nigora', 'Feruza', 'Sevara', 'Gulnora', 'Kamola', 'Hilola', 'Munisa', 'Şaxnoza', 'Laylo', 'Çaros', 'Muhlisa', 'Ziyoda', 'Anora', 'Mohinur', 'Zarina', 'Malika'];
+const SURNAMES = ['Karimov', 'Rahimov', 'Yusupov', 'Qodirov', 'Tursunov', 'Abdullayev', 'Ismoilov', 'Nazarov', 'Xolmatov', 'Sobirov', 'Ergaşev', 'Hamidov', 'Normatov', 'Saidov', 'Rustamov', 'Aliyev', 'Mirzayev', 'Davronov', 'Qosimov', 'Tojiboyev'];
 
 // Tugagan (arxiv) guruhlar: `start` — necha oy oldin boshlangan, `months` — davomiyligi,
 // `size` — guruhda o'qiganlar, `drop` — test topshirib, guruhga qo'shilmaganlar.
@@ -404,7 +404,7 @@ const COHORTS = [
 
 // Eski buyurtmalar (3–11 oy oldin): asosan yetkazilgan va to'langan.
 (function addHistoricOrders() {
-  const branches = ['Markaz', 'Roziy', 'Chilonzor', 'Yunusobod', 'Sergeli'];
+  const branches = ['Markaz', 'Roziy', 'Çilonzor', 'Yunusobod', 'Sergeli'];
   for (let i = 0; i < 18; i += 1) {
     const branch = branches[i % branches.length];
     const bulk = branch === 'Markaz';
@@ -418,7 +418,7 @@ const COHORTS = [
       cancelled ? 'cancelled' : 'delivered',
       80 + i * 15,
       cancelled ? 0 : i % 5 === 3 ? 0.8 : 1,
-      cancelled ? { reason: 'Buyurtma bekor qilindi' } : bulk ? { extra: 'Choraklik partiya' } : {},
+      cancelled ? { reason: 'Buyurtma bekor qilindi' } : bulk ? { extra: 'Çoraklik partiya' } : {},
     ]);
   }
 })();
@@ -477,7 +477,7 @@ async function seedHistory(adminId, roomIds) {
           SCHOOLS[n % SCHOOLS.length], `${grade}-sinf`,
           `${FATHERS[n % FATHERS.length]} ${person.surname}`, JOBS[n % JOBS.length], phone('93', n),
           `${MOTHERS[n % MOTHERS.length]} ${person.surname}a`, JOBS[(n + 3) % JOBS.length], phone('94', n),
-          [cohort.subject], n % 9 === 0 ? 'Rus' : 'O‘zbek', GOALS[n % GOALS.length], SOURCES[n % SOURCES.length],
+          [cohort.subject], n % 9 === 0 ? 'Rus' : 'Özbek', GOALS[n % GOALS.length], SOURCES[n % SOURCES.length],
           JSON.stringify([{ subject: cohort.subject, score, total: 30, reached_level: cohort.level, completed_at: new Date(createdAt.getTime() + 3_600_000).toISOString() }]),
           enrolled ? 'grouped' : 'tested', adminId, createdAt,
         ],
@@ -498,7 +498,7 @@ async function seedHistory(adminId, roomIds) {
           await client.query(
             `INSERT INTO payments (student_id, group_id, amount, method, paid_at, note, created_by)
              VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [student.id, group.id, amount, METHODS[(ci + k + m + part) % METHODS.length], localIso(date), `Demo: ${cohort.subject} oylik to‘lovi${split ? ` (${part + 1}/2)` : ''}`, adminId],
+            [student.id, group.id, amount, METHODS[(ci + k + m + part) % METHODS.length], localIso(date), `Demo: ${cohort.subject} oylik tölovi${split ? ` (${part + 1}/2)` : ''}`, adminId],
           );
           counts.payments += 1;
         }
@@ -512,7 +512,7 @@ async function seedHistory(adminId, roomIds) {
 async function seedApplications() {
   const courses = (await client.query(`SELECT id FROM courses WHERE is_active = true ORDER BY id`)).rows;
   if (!courses.length) return 0;
-  const MESSAGES = ['Kurs haqida batafsil ma‘lumot kerak.', 'Dars vaqtlari qanday?', 'Sinov darsi bormi?', 'Farzandim uchun qiziqyapman.', null, null, null];
+  const MESSAGES = ['Kurs haqida batafsil ma‘lumot kerak.', 'Dars vaqtlari qanday?', 'Sinov darsi bormi?', 'Farzandim uçun qiziqyapman.', null, null, null];
   const total = 48;
   for (let i = 0; i < total; i += 1) {
     const ago = Math.floor(rand(i, 3) ** 1.4 * 360) + (i < 5 ? 0 : 1); // yaqin oylarda ko'proq
@@ -550,7 +550,7 @@ async function clean() {
   );
   if (foreign.rows[0].n > 0) {
     throw new Error(
-      `Demo o'quvchilarga ${foreign.rows[0].n} ta demo bo'lmagan to'lov bog'langan; moliya yozuvlari o'chirilmaydi. Avval ularni o'zingiz hal qiling.`,
+      `Demo öquvçilarga ${foreign.rows[0].n} ta demo bölmagan tölov boğlangan; moliya yozuvlari öçirilmaydi. Avval ularni özingiz hal qiling.`,
     );
   }
 
@@ -594,7 +594,7 @@ async function clean() {
 async function seed() {
   const existing = await client.query(`SELECT COUNT(*)::int AS n FROM student_intakes WHERE phone1 LIKE $1`, [DEMO_PHONE]);
   if (existing.rows[0].n > 0) {
-    throw new Error('Demo ma‘lumotlar allaqachon bor. Qayta yaratish uchun: node scripts/seed-demo.mjs --reset');
+    throw new Error('Demo ma‘lumotlar allaqaçon bor. Qayta yaratiş uçun: node scripts/seed-demo.mjs --reset');
   }
 
   const admin = await client.query(`SELECT id FROM users WHERE role = 'superadmin' ORDER BY id LIMIT 1`);
@@ -684,7 +684,7 @@ async function seed() {
         JOBS[(n + 3) % JOBS.length],
         phone('94', n),
         subjects,
-        n % 9 === 0 ? 'Rus' : 'O‘zbek',
+        n % 9 === 0 ? 'Rus' : 'Özbek',
         GOALS[n % GOALS.length],
         SOURCES[n % SOURCES.length],
         JSON.stringify(testResults),
@@ -701,7 +701,7 @@ async function seed() {
         const group = groupFor(subject, levelOf(scores[subject]));
         if (!group) continue;
         memberCounts[group.key] = (memberCounts[group.key] ?? 0) + 1;
-        if (memberCounts[group.key] > group.capacity) throw new Error(`${group.name} sig'imi yetmadi`);
+        if (memberCounts[group.key] > group.capacity) throw new Error(`${group.name} siğimi yetmadi`);
         await client.query(`INSERT INTO group_members (group_id, student_id, joined_at) VALUES ($1, $2, $3)`, [groupIds[group.key], studentId, createdAt]);
         enrolled.push({ id: studentId, createdAt, subject, groupId: groupIds[group.key] });
       }
@@ -745,7 +745,7 @@ async function seed() {
           amount,
           date,
           METHODS[(index + month + partIndex) % METHODS.length],
-          `Demo: ${member.subject} oylik to‘lovi${split ? ` (${partIndex + 1}/2)` : ''}`,
+          `Demo: ${member.subject} oylik tölovi${split ? ` (${partIndex + 1}/2)` : ''}`,
           member.groupId,
         );
       }
@@ -754,13 +754,13 @@ async function seed() {
   // Test topshirgan, hali guruhga biriktirilmagan ba'zi o'quvchilar oldindan (avans) to'lagan
   for (const [i, member] of tested.slice(0, 3).entries()) {
     const date = new Date(Math.min(Date.now(), member.createdAt.getTime() + 86_400_000));
-    await addPayment(member, [200_000, 300_000, 350_000][i], date, METHODS[i % METHODS.length], 'Demo: oldindan to‘lov (avans)');
+    await addPayment(member, [200_000, 300_000, 350_000][i], date, METHODS[i % METHODS.length], 'Demo: oldindan tölov (avans)');
   }
 
   // Xarajatlar: oxirgi 12 oy. Doimiy (ijara, maosh, kommunal) har oy, qolganlari vaqti-vaqti bilan.
   const FIXED_EXPENSES = [
     ['Ijara', 1_500_000, 3],
-    ['Maosh', 2_000_000, 10],
+    ['Maoş', 2_000_000, 10],
     ['Kommunal', 320_000, 15],
   ];
   const EXTRA_EXPENSES = [
@@ -769,15 +769,15 @@ async function seed() {
     ['Reklama', 650_000, 3, 8],
     ['Jihoz', 900_000, 2, 12],
     ['Jihoz', 1_300_000, 5, 6],
-    ['Boshqa', 150_000, 0, 2],
-    ['Boshqa', 220_000, 4, 18],
-    ['Boshqa', 180_000, 6, 11],
+    ['Boşqa', 150_000, 0, 2],
+    ['Boşqa', 220_000, 4, 18],
+    ['Boşqa', 180_000, 6, 11],
     ['Reklama', 500_000, 7, 9],
     ['Jihoz', 1_100_000, 8, 5],
-    ['Boshqa', 260_000, 9, 7],
+    ['Boşqa', 260_000, 9, 7],
     ['Reklama', 450_000, 10, 14],
     ['Jihoz', 800_000, 11, 20],
-    ['Boshqa', 140_000, 11, 3],
+    ['Boşqa', 140_000, 11, 3],
   ];
   let expenseCount = 0;
   const addExpense = async (category, amount, back, day) => {
@@ -794,7 +794,7 @@ async function seed() {
     const activeCohorts = COHORTS.filter((c) => back <= c.start && back > c.start - c.months).length;
     const activeGroups = activeCohorts + (back <= 5 ? GROUPS.length : 0);
     for (const [category, amount, day] of FIXED_EXPENSES) {
-      await addExpense(category, category === 'Maosh' ? 400_000 + 600_000 * activeGroups : amount, back, day);
+      await addExpense(category, category === 'Maoş' ? 400_000 + 600_000 * activeGroups : amount, back, day);
     }
   }
   for (const [category, amount, back, day] of EXTRA_EXPENSES) await addExpense(category, amount, back, day);
@@ -869,14 +869,14 @@ async function seed() {
         const date = new Date(Math.min(nowMs, created.getTime() + (1 + partIndex * 5) * 86_400_000));
         await client.query(
           `INSERT INTO book_payments (branch, amount, paid_at, note, order_id, created_by) VALUES ($1, $2, $3, $4, $5, $6)`,
-          [branch, amount, localIso(date), `Demo: #${orderId} buyurtma uchun`, orderId, adminId],
+          [branch, amount, localIso(date), `Demo: #${orderId} buyurtma uçun`, orderId, adminId],
         );
         bookPaymentCount += 1;
       }
     }
   }
   // Filiallarning buyurtmaga biriktirilmagan oldindan to'lovlari (nashriyot hisob-kitobida "avans")
-  for (const [branch, amount, ago] of [['Chilonzor', 300_000, 2], ['Sergeli', 150_000, 20], ['Roziy', 200_000, 40]]) {
+  for (const [branch, amount, ago] of [['Çilonzor', 300_000, 2], ['Sergeli', 150_000, 20], ['Roziy', 200_000, 40]]) {
     await client.query(
       `INSERT INTO book_payments (branch, amount, paid_at, note, created_by) VALUES ($1, $2, $3, 'Demo: avans', $4)`,
       [branch, amount, localIso(daysAgo(ago)), adminId],
@@ -909,9 +909,9 @@ try {
   await client.connect();
   await client.query('BEGIN');
   if (args.has('--clean')) {
-    console.log('O‘chirildi:', await clean());
+    console.log('Öçirildi:', await clean());
   } else {
-    if (args.has('--reset')) console.log('Eski demo o‘chirildi:', await clean());
+    if (args.has('--reset')) console.log('Eski demo öçirildi:', await clean());
     console.log('Yaratildi:', await seed());
   }
   await client.query('COMMIT');

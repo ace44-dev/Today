@@ -47,7 +47,7 @@ export async function syncMakeups(db: EntityManager | DataSource, lessonId?: num
     for (const support of supports) {
       await db.query(
         `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'makeup_open', $2, $3)`,
-        [support.id, `Yangi qoldirilgan dars: ${item.studentName}`, `${item.groupName} · ${day}.${month}.${year} darsiga kelmadi. Darsni o‘zingizga oling.`],
+        [support.id, `Yangi qoldirilgan dars: ${item.studentName}`, `${item.groupName} · ${day}.${month}.${year} darsiga kelmadi. Darsni özingizga oling.`],
       );
     }
   }

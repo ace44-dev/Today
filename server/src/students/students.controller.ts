@@ -44,7 +44,7 @@ export class StudentsController {
 
   @Get()
   @Roles('superadmin', 'manager', 'examiner', 'accountant')
-  @ApiOperation({ summary: 'O‘quvchilar ro‘yxati (holat va qidiruv bilan)' })
+  @ApiOperation({ summary: 'Öquvçilar röyxati (holat va qidiruv bilan)' })
   list(
     @Query('status') status?: string,
     @Query('q') q?: string,
@@ -55,7 +55,7 @@ export class StudentsController {
     @Query('pageSize') pageSize?: string,
   ) {
     if (status && !(STUDENT_STATUSES as string[]).includes(status)) {
-      throw new BadRequestException('Noto‘g‘ri holat.');
+      throw new BadRequestException('Notöğri holat.');
     }
     return this.studentsService.list({ status, q, grade, subject, psych, paging: parsePage(page, pageSize) });
   }
@@ -78,7 +78,7 @@ export class StudentsController {
 
   @Get('intake/duplicates')
   @Roles('superadmin', 'manager')
-  @ApiOperation({ summary: 'Shu telefon bilan oldin yozilgan o‘quvchilar' })
+  @ApiOperation({ summary: 'Şu telefon bilan oldin yozilgan öquvçilar' })
   duplicates(@Query('phone') phone?: string) {
     return this.studentsService.findByPhone(phone ?? '');
   }
@@ -88,7 +88,7 @@ export class StudentsController {
   @UseGuards(RateLimitGuard)
   @RateLimit(20, 60)
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Menejer o‘quvchini ro‘yxatdan o‘tkazadi' })
+  @ApiOperation({ summary: 'Menejer öquvçini röyxatdan ötkazadi' })
   create(
     @Body() dto: CreateStudentIntakeDto,
     @Req() request: AuthenticatedRequest,
@@ -98,14 +98,14 @@ export class StudentsController {
 
   @Get(':id/intake-form')
   @Roles('superadmin', 'manager')
-  @ApiOperation({ summary: 'Anketani tahrirlash uchun forma ma‘lumoti' })
+  @ApiOperation({ summary: 'Anketani tahrirlaş uçun forma ma‘lumoti' })
   intakeForm(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.intakeForm(id);
   }
 
   @Patch(':id/intake')
   @Roles('superadmin', 'manager')
-  @ApiOperation({ summary: 'Chala anketani to‘ldirish (KPI yozilmaydi)' })
+  @ApiOperation({ summary: 'Çala anketani töldiriş (KPI yozilmaydi)' })
   updateIntake(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateStudentIntakeDto) {
     return this.studentsService.updateIntake(id, dto);
   }
@@ -114,7 +114,7 @@ export class StudentsController {
 
   @Get('exam/queue')
   @Roles('superadmin', 'manager', 'examiner')
-  @ApiOperation({ summary: 'Test navbati: bugungi va davom etayotgan o‘quvchilar' })
+  @ApiOperation({ summary: 'Test navbati: bugungi va davom etayotgan öquvçilar' })
   examQueue() {
     return this.studentsService.getExamQueue();
   }
@@ -123,7 +123,7 @@ export class StudentsController {
 
   @Get('deals')
   @Roles('superadmin', 'manager', 'accountant')
-  @ApiOperation({ summary: 'Kelishuv ro‘yxati: suhbat kutayotganlar, guruh kutayotganlar, rad etilganlar' })
+  @ApiOperation({ summary: 'Kelişuv röyxati: suhbat kutayotganlar, guruh kutayotganlar, rad etilganlar' })
   dealList(
     @Query('deal') deal?: string,
     @Query('q') q?: string,
@@ -141,7 +141,7 @@ export class StudentsController {
 
   @Post(':id/deal')
   @Roles('superadmin', 'accountant')
-  @ApiOperation({ summary: 'Moliyachi o‘quvchi bilan kelishdi yoki rad etdi' })
+  @ApiOperation({ summary: 'Moliyaçi öquvçi bilan kelişdi yoki rad etdi' })
   decideDeal(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DealDecisionDto,
@@ -160,7 +160,7 @@ export class StudentsController {
 
   @Get(':id/account')
   @Roles('manager')
-  @ApiOperation({ summary: 'O‘quvchi paneli hisobi: kirish kodi bor-yo‘qligi (faqat menejer)' })
+  @ApiOperation({ summary: 'Öquvçi paneli hisobi: kiriş kodi bor-yöqligi (faqat menejer)' })
   studentAccount(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.studentAccount(id);
   }
@@ -168,28 +168,28 @@ export class StudentsController {
   @Post(':id/account/reset')
   @Roles('manager')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'O‘quvchiga yangi parol yaratish; parol javobda bir marta qaytadi (faqat menejer)' })
+  @ApiOperation({ summary: 'Öquvçiga yangi parol yaratiş; parol javobda bir marta qaytadi (faqat menejer)' })
   resetStudentAccount(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.resetStudentAccount(id);
   }
 
   @Get(':id/journey')
   @Roles('superadmin', 'manager', 'accountant')
-  @ApiOperation({ summary: 'O‘quvchi yo‘li: anketadan birinchi to‘lovgacha qadamlar' })
+  @ApiOperation({ summary: 'Öquvçi yöli: anketadan birinçi tölovgaça qadamlar' })
   journey(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.journey(id);
   }
 
   @Get(':id/profile')
   @Roles('superadmin', 'manager')
-  @ApiOperation({ summary: 'O‘quvchi kartasi: ma’lumot, natijalar, jurnal, to‘lovlar' })
+  @ApiOperation({ summary: 'Öquvçi kartasi: ma’lumot, natijalar, jurnal, tölovlar' })
   profile(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.profile(id);
   }
 
   @Get(':id/group-suggestions')
   @Roles('superadmin', 'manager')
-  @ApiOperation({ summary: 'Daraja bo‘yicha mos guruhlar' })
+  @ApiOperation({ summary: 'Daraja böyiça mos guruhlar' })
   groupSuggestions(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.groupSuggestions(id);
   }
@@ -197,7 +197,7 @@ export class StudentsController {
   @Post(':id/start')
   @Roles('superadmin', 'examiner')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'O‘quvchi uchun testni ochish (savollar tuziladi)' })
+  @ApiOperation({ summary: 'Öquvçi uçun testni oçiş (savollar tuziladi)' })
   startExam(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: StartStudentTestDto,
@@ -208,7 +208,7 @@ export class StudentsController {
   @Post(':id/test-begin')
   @Roles('superadmin', 'manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'O‘quvchi testni boshladi: taymer ishga tushadi' })
+  @ApiOperation({ summary: 'Öquvçi testni boşladi: taymer işga tuşadi' })
   beginTest(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.beginTest(id);
   }
@@ -216,7 +216,7 @@ export class StudentsController {
   @Post(':id/test-level')
   @Roles('superadmin', 'manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Daraja tugadi: yetarli to‘g‘ri javob bo‘lmasa test to‘xtatiladi' })
+  @ApiOperation({ summary: 'Daraja tugadi: yetarli töğri javob bölmasa test töxtatiladi' })
   checkLevel(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateStudentTestResultDto,
@@ -226,7 +226,7 @@ export class StudentsController {
 
   @Get(':id/test')
   @Roles('superadmin', 'manager', 'examiner', 'tablet')
-  @ApiOperation({ summary: 'Ochilgan test savollari (to‘g‘ri javoblarsiz)' })
+  @ApiOperation({ summary: 'Oçilgan test savollari (töğri javoblarsiz)' })
   getTest(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.getTest(id);
   }
@@ -234,14 +234,14 @@ export class StudentsController {
   @Post(':id/cancel-test')
   @Roles('superadmin', 'examiner')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Davom etayotgan testni bekor qilish' })
+  @ApiOperation({ summary: 'Davom etayotgan testni bekor qiliş' })
   cancelTest(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.cancelExam(id);
   }
 
   @Post(':id/tests')
   @Roles('superadmin', 'manager', 'examiner', 'tablet')
-  @ApiOperation({ summary: 'Javoblarni yuborish (server tekshiradi)' })
+  @ApiOperation({ summary: 'Javoblarni yuboriş (server tekşiradi)' })
   saveTestResult(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateStudentTestResultDto,
@@ -264,7 +264,7 @@ export class StudentsController {
   @Post(':id/survey')
   @Roles('superadmin', 'manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Psixologik so‘rovnoma javoblari' })
+  @ApiOperation({ summary: 'Psixologik sörovnoma javoblari' })
   saveSurvey(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SurveyDto,

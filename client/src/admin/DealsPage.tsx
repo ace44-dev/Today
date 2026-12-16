@@ -22,7 +22,7 @@ type Mode = "accountant" | "manager";
 const TABS: Record<Mode, { value: DealStatus; label: string }[]> = {
   accountant: [
     { value: "pending", label: "Suhbat kutmoqda" },
-    { value: "agreed", label: "Kelishilgan" },
+    { value: "agreed", label: "Kelişilgan" },
     { value: "declined", label: "Rad etilgan" },
   ],
   manager: [
@@ -33,13 +33,13 @@ const TABS: Record<Mode, { value: DealStatus; label: string }[]> = {
 };
 
 const EMPTY: Record<DealStatus, string> = {
-  pending: "Suhbat kutayotgan o‘quvchi yo‘q. Imtihondan o‘tganlar shu yerda paydo bo‘ladi.",
-  agreed: "Guruh kutayotgan o‘quvchi yo‘q.",
-  declined: "Rad etilgan o‘quvchi yo‘q.",
+  pending: "Suhbat kutayotgan öquvçi yöq. Imtihondan ötganlar şu yerda paydo böladi.",
+  agreed: "Guruh kutayotgan öquvçi yöq.",
+  declined: "Rad etilgan öquvçi yöq.",
 };
 
 function resultText(student: Student) {
-  if (student.testResults.length === 0) return "Natija yo‘q";
+  if (student.testResults.length === 0) return "Natija yöq";
   return student.testResults.map((item) => `${item.subject}: ${levelName(item.subject, item.reached_level)} (${item.score}/${item.total})`).join(" · ");
 }
 
@@ -79,11 +79,11 @@ export default function DealsPage({ mode }: { mode: Mode }) {
     <div className="admin-page">
       <PageHeader
         icon={<Handshake size={24} />}
-        title={mode === "accountant" ? "Suhbat" : "Guruhga qo‘yish"}
+        title={mode === "accountant" ? "Suhbat" : "Guruhga qöyiş"}
         description={
           mode === "accountant"
-            ? "Imtihondan o‘tgan o‘quvchilar bilan kurs narxlari haqida kelishing. Guruhga qo‘yishni menejer bajaradi."
-            : "Moliyachi kelishgan o‘quvchilarni guruhga qo‘ying."
+            ? "Imtihondan ötgan öquvçilar bilan kurs narxlari haqida kelişing. Guruhga qöyişni menejer bajaradi."
+            : "Moliyaçi kelişgan öquvçilarni guruhga qöying."
         }
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -102,7 +102,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
             </button>
           ))}
         </div>
-        <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon bo‘yicha qidirish" className="min-w-60 md:w-80" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon böyiça qidiriş" className="min-w-60 md:w-80" />
       </div>
       <ErrorNote message={error} />
 
@@ -110,7 +110,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
         {loading && items.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : items.length === 0 ? (
-          <EmptyState icon={<Handshake size={30} />} title={search ? "Hech narsa topilmadi" : "Ro‘yxat bo‘sh"} text={search ? "Qidiruvni o‘zgartirib ko‘ring." : EMPTY[tab]} />
+          <EmptyState icon={<Handshake size={30} />} title={search ? "Heç narsa topilmadi" : "Röyxat böş"} text={search ? "Qidiruvni özgartirib köring." : EMPTY[tab]} />
         ) : (
           <ul className="divide-y divide-gray-100">
             {items.map((student) => (
@@ -119,7 +119,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <b className="text-gray-900">{student.fullName}</b>
                     {student.grade && <Badge className="bg-gray-100 text-gray-600">{student.grade}</Badge>}
-                    {tab === "agreed" && <Badge className="bg-green-100 text-green-800">Kelishildi</Badge>}
+                    {tab === "agreed" && <Badge className="bg-green-100 text-green-800">Kelişildi</Badge>}
                     {tab === "declined" && <Badge className="bg-red-100 text-red-700">Rad etilgan</Badge>}
                   </div>
                   <p className="mt-1 text-sm text-gray-700">{resultText(student)}</p>
@@ -131,7 +131,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                   </p>
                   {tab !== "pending" && (student.dealNote || student.dealByName) && (
                     <p className="mt-1 text-xs text-gray-600">
-                      {student.dealByName ? `${student.dealByName}` : "Moliyachi"}
+                      {student.dealByName ? `${student.dealByName}` : "Moliyaçi"}
                       {student.dealAt ? `, ${formatIsoDate(student.dealAt.slice(0, 10))}` : ""}
                       {student.dealNote ? `: ${student.dealNote}` : ""}
                     </p>
@@ -139,13 +139,13 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {mode === "accountant" && tab !== "agreed" && (
-                    <button type="button" className={primaryButton} onClick={() => setDeciding({ student, decision: "agreed" })}><Check size={16} /> Kelishildi</button>
+                    <button type="button" className={primaryButton} onClick={() => setDeciding({ student, decision: "agreed" })}><Check size={16} /> Kelişildi</button>
                   )}
                   {mode === "accountant" && tab !== "declined" && (
                     <button type="button" className={secondaryButton} onClick={() => setDeciding({ student, decision: "declined" })}><X size={16} /> Rad etdi</button>
                   )}
                   {mode === "manager" && (
-                    <button type="button" className={tab === "agreed" ? primaryButton : secondaryButton} onClick={() => setAssigning(student)}><UsersRound size={16} /> Guruhga qo‘yish</button>
+                    <button type="button" className={tab === "agreed" ? primaryButton : secondaryButton} onClick={() => setAssigning(student)}><UsersRound size={16} /> Guruhga qöyiş</button>
                   )}
                 </div>
               </li>
@@ -185,21 +185,21 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (declined && note.trim().length < 3) return setError("Rad etish sababini yozing.");
+    if (declined && note.trim().length < 3) return setError("Rad etiş sababini yozing.");
     setSaving(true);
     setError("");
     try {
       await decideDeal(student.id, { decision, note: note.trim() });
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
       setSaving(false);
     }
   }
 
   return (
     <Dialog
-      title={declined ? "Rad etish" : "Kelishildi"}
+      title={declined ? "Rad etiş" : "Kelişildi"}
       description={student.fullName}
       onClose={onClose}
       onSubmit={(event) => void submit(event)}
@@ -211,15 +211,15 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
           className={`${inputClass} mt-1 h-24 py-2`}
           maxLength={300}
           autoFocus
-          placeholder={declined ? "Masalan: narx to‘g‘ri kelmadi" : "Masalan: oyiga 600 000 so‘mga kelishildi"}
+          placeholder={declined ? "Masalan: narx töğri kelmadi" : "Masalan: oyiga 600 000 sömga kelişildi"}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
       </label>
-      {!declined && <p className="text-xs text-gray-500">Menejerga xabar boradi, u o‘quvchini guruhga qo‘yadi.</p>}
+      {!declined && <p className="text-xs text-gray-500">Menejerga xabar boradi, u öquvçini guruhga qöyadi.</p>}
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" className={secondaryButton} onClick={onClose}>Bekor qilish</button>
-        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : declined ? "Rad etish" : "Kelishildi"}</button>
+        <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>
+        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : declined ? "Rad etiş" : "Kelişildi"}</button>
       </div>
     </Dialog>
   );

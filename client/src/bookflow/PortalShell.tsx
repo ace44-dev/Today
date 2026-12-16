@@ -14,20 +14,20 @@ interface NavItem { label: string; to: string; icon: LucideIcon; end: boolean; b
 
 const NAV: Record<PortalVariant, NavItem[]> = {
 	branch: [
-		{ label: 'Umumiy ko‘rinish', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
-		{ label: 'So‘rovlar', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'receive', section: 'ASOSIY', tone: '#ffb454' },
+		{ label: 'Umumiy köriniş', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
+		{ label: 'Sörovlar', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'receive', section: 'ASOSIY', tone: '#ffb454' },
 		{ label: 'Mavjud kitoblar', to: '/stock', icon: Boxes, end: false, section: 'KITOB VA PUL', tone: '#4fd1a1' },
-		{ label: 'O‘quvchilar', to: '/sales', icon: GraduationCap, end: false, section: 'KITOB VA PUL', tone: '#c79bff' },
-		{ label: 'To‘lovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
+		{ label: 'Öquvçilar', to: '/sales', icon: GraduationCap, end: false, section: 'KITOB VA PUL', tone: '#c79bff' },
+		{ label: 'Tölovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
 		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
 	],
 	warehouse: [
-		{ label: 'Umumiy ko‘rinish', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
-		{ label: 'Filial so‘rovlari', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'requests', section: 'ASOSIY', tone: '#ffb454' },
+		{ label: 'Umumiy köriniş', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
+		{ label: 'Filial sörovlari', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'requests', section: 'ASOSIY', tone: '#ffb454' },
 		{ label: 'Ombor va filiallar', to: '/stock', icon: Boxes, end: false, section: 'KITOB VA PUL', tone: '#4fd1a1' },
 		{ label: 'Tipografiya', to: '/print-orders', icon: Printer, end: false, badgeKey: 'print', section: 'KITOB VA PUL', tone: '#c79bff' },
-		{ label: 'To‘lovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
-		{ label: 'Nashriyot hisobi', to: '/supplier', icon: HandCoins, end: false, section: 'KITOB VA PUL', tone: '#f6c85f' },
+		{ label: 'Tölovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
+		{ label: 'Naşriyot hisobi', to: '/supplier', icon: HandCoins, end: false, section: 'KITOB VA PUL', tone: '#f6c85f' },
 		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
 	],
 }
@@ -44,8 +44,8 @@ function LoadError() {
 	if (!error) return loaded ? null : <div className="bf-alert is-info" role="status"><Loader2 size={15} className="bf-spin" aria-hidden="true" /><span>Ma‘lumot yuklanmoqda…</span></div>
 	return <div className="bf-alert" role="alert">
 		<AlertTriangle size={15} />
-		<span>Ma‘lumotni yuklab bo‘lmadi. {error}</span>
-		<button type="button" className="bf-link" onClick={() => void refreshBookflow()}>Qayta urinish</button>
+		<span>Ma‘lumotni yuklab bölmadi. {error}</span>
+		<button type="button" className="bf-link" onClick={() => void refreshBookflow()}>Qayta uriniş</button>
 	</div>
 }
 

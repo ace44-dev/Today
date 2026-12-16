@@ -40,7 +40,7 @@ export class SchedulesService {
   private assertTimes(start: string, end: string) {
     if (end <= start) {
       throw new BadRequestException(
-        'Tugash vaqti boshlanish vaqtidan keyin bo‘lishi kerak.',
+        'Tugaş vaqti boşlaniş vaqtidan keyin bölişi kerak.',
       );
     }
   }
@@ -92,6 +92,6 @@ export class SchedulesService {
       [id],
     ));
     if (!result[0]) throw new NotFoundException('Jadval yozuvi topilmadi.');
-    return { message: 'Jadval yozuvi o‘chirildi.' };
+    return { message: 'Jadval yozuvi öçirildi.' };
   }
 }

@@ -45,7 +45,7 @@ type ProfileInput = {
 function applyProfile(user: User, input: ProfileInput, roleChanged: boolean) {
   const text = (value: string) => value.trim() || null;
   const reject = (field: string) => {
-    throw new BadRequestException(`${field} bu rol uchun kiritilmaydi.`);
+    throw new BadRequestException(`${field} bu rol uçun kiritilmaydi.`);
   };
   if (roleChanged) {
     if (user.role !== 'branch') user.branchName = null;
@@ -67,7 +67,7 @@ function conflictMessage(error: unknown): string | null {
   if (!(error instanceof QueryFailedError)) return null;
   const driver = (error as QueryFailedError & { driverError?: { code?: string } }).driverError;
   if (driver?.code !== '23505') return null;
-  return 'Bu email bilan foydalanuvchi mavjud.';
+  return 'Bu email bilan foydalanuvçi mavjud.';
 }
 
 @Injectable()
@@ -120,7 +120,7 @@ export class UsersService {
     });
     applyProfile(user, dto, false);
     if (dto.role === 'branch' && !user.branchName) {
-      throw new BadRequestException('Filial xodimi uchun filial nomi kiritilishi shart.');
+      throw new BadRequestException('Filial xodimi uçun filial nomi kiritilişi şart.');
     }
 
     try {
@@ -157,11 +157,11 @@ export class UsersService {
 
   async update(id: number, dto: UpdateUserDto, actorId: number) {
     const user = await this.users.findOneBy({ id });
-    if (!user) throw new NotFoundException('Foydalanuvchi topilmadi.');
+    if (!user) throw new NotFoundException('Foydalanuvçi topilmadi.');
 
     if (id === actorId && (dto.isActive === false || (dto.role && dto.role !== 'superadmin'))) {
       throw new BadRequestException(
-        'O‘zingizning rolingizni o‘zgartirib yoki hisobingizni o‘chirib bo‘lmaydi.',
+        'Özingizning rolingizni özgartirib yoki hisobingizni öçirib bölmaydi.',
       );
     }
 
@@ -171,7 +171,7 @@ export class UsersService {
     const nextRole = dto.role ?? user.role;
     const nextBranch = dto.branchName !== undefined ? dto.branchName.trim() : nextRole === previousRole ? (user.branchName ?? '') : '';
     if (nextRole === 'branch' && !nextBranch) {
-      throw new BadRequestException('Filial xodimi uchun filial nomi kiritilishi shart.');
+      throw new BadRequestException('Filial xodimi uçun filial nomi kiritilişi şart.');
     }
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
@@ -194,7 +194,7 @@ export class UsersService {
           );
           if (assignment?.assigned) {
             throw new BadRequestException(
-              'Bu o‘qituvchiga guruh biriktirilgan. Avval guruhni boshqa o‘qituvchiga o‘tkazing.',
+              'Bu öqituvçiga guruh biriktirilgan. Avval guruhni boşqa öqituvçiga ötkazing.',
             );
           }
           await this.dataSource.query(`DELETE FROM teachers WHERE id = $1`, [teacher.id]);
@@ -229,7 +229,7 @@ export class UsersService {
   /** Xodim o'z profil rasmini almashtiradi (bo'sh qator — olib tashlaydi). */
   async setAvatar(userId: number, avatarUrl: string) {
     const user = await this.users.findOneBy({ id: userId });
-    if (!user) throw new NotFoundException('Foydalanuvchi topilmadi.');
+    if (!user) throw new NotFoundException('Foydalanuvçi topilmadi.');
     const previous = user.avatarUrl;
     user.avatarUrl = avatarUrl.trim() || null;
     const saved = await this.users.save(user);

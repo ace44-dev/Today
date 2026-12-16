@@ -34,19 +34,19 @@ export default function WarehouseDashboard() {
 		<MyKpiCard />
 		<PageHead icon={Warehouse} title="Markaziy ombor" />
 
-		<section className="bf-kpis" aria-label="Ombor ko‘rsatkichlari">
-			<Kpi hero label="FILIALLARDAN QARZ" value={formatSum(debt)} unit="so‘m" icon={<Landmark size={14} />} foot={<>{overdue.length} ta yuborma muddatidan o‘tgan</>} />
-			<Kpi label="KUTAYOTGAN SO‘ROV" value={needsAction.length} unit="ta" icon={<ClipboardList size={14} />} foot={<>{shortRequests.length} tasida kitob yetmaydi</>} />
+		<section className="bf-kpis" aria-label="Ombor körsatkiçlari">
+			<Kpi hero label="FILIALLARDAN QARZ" value={formatSum(debt)} unit="söm" icon={<Landmark size={14} />} foot={<>{overdue.length} ta yuborma muddatidan ötgan</>} />
+			<Kpi label="KUTAYOTGAN SÖROV" value={needsAction.length} unit="ta" icon={<ClipboardList size={14} />} foot={<>{shortRequests.length} tasida kitob yetmaydi</>} />
 			<Kpi label="TIPOGRAFIYADA" value={openPrintOrders(state.printOrders).length} unit="ta" icon={<Printer size={14} />} foot={<Link to={base('/print-orders')}>{toReceive.length} ta qabulga tayyor <ArrowRight size={11} /></Link>} />
 			<Kpi label="OMBORDAGI KITOB" value={totalStock(state, WAREHOUSE)} unit="dona" icon={<Boxes size={14} />} foot={<Link to={base('/stock')}>Ombor va filiallar <ArrowRight size={11} /></Link>} />
 		</section>
 
 		<div className="bf-two">
 			<section className="bf-panel">
-				<header className="bf-panel-head"><h2>Filial so‘rovlari</h2><Link className="bf-link" to={base('/requests')}>Hammasi <ArrowRight size={11} /></Link></header>
+				<header className="bf-panel-head"><h2>Filial sörovlari</h2><Link className="bf-link" to={base('/requests')}>Hammasi <ArrowRight size={11} /></Link></header>
 				<div className="bf-table-wrap">
 					<table className="bf-data-table is-flush">
-						<thead><tr><th>Filial</th><th>So‘rov</th><th>Holat</th><th>Sana</th></tr></thead>
+						<thead><tr><th>Filial</th><th>Sörov</th><th>Holat</th><th>Sana</th></tr></thead>
 						<tbody>{state.requests.filter(item => requestState(item, state) !== 'cancelled').slice(0, 6).map(item => {
 							const status = requestState(item, state)
 							return <tr key={item.id}>
@@ -57,7 +57,7 @@ export default function WarehouseDashboard() {
 							</tr>
 						})}</tbody>
 					</table>
-					{state.requests.length === 0 && <div className="bf-empty">So‘rovlar hali yo‘q.</div>}
+					{state.requests.length === 0 && <div className="bf-empty">Sörovlar hali yöq.</div>}
 				</div>
 			</section>
 
@@ -72,33 +72,33 @@ export default function WarehouseDashboard() {
 					{shorted.map(ship => <div key={ship.id} className="bf-todo-item is-danger">
 						<i><AlertTriangle size={13} /></i>
 						<p><strong>{branchName(state, ship.branchId)}</strong> · {ship.number}: {shortageOf(ship)} dona kam keldi<small>{ship.receiveNote || 'Sabab yozilmagan'}</small></p>
-						<Link className="bf-btn is-ghost is-quiet" to={base('/requests')}>So‘rovlar</Link>
+						<Link className="bf-btn is-ghost is-quiet" to={base('/requests')}>Sörovlar</Link>
 					</div>)}
 					{overdue.map(item => <div key={item.id} className="bf-todo-item is-danger">
 						<i><AlertTriangle size={13} /></i>
-						<p><strong>{branchName(state, item.branchId)}</strong> · {item.number} to‘lovi kechikkan<small>{formatSum(shipmentDue(item))} so‘m · {dueLabel(item, now)}</small></p>
-						<Link className="bf-btn is-ghost is-quiet" to={base('/payments')}>To‘lovlar</Link>
+						<p><strong>{branchName(state, item.branchId)}</strong> · {item.number} tölovi keçikkan<small>{formatSum(shipmentDue(item))} söm · {dueLabel(item, now)}</small></p>
+						<Link className="bf-btn is-ghost is-quiet" to={base('/payments')}>Tölovlar</Link>
 					</div>)}
 					{needsAction.map(item => <div key={item.id} className="bf-todo-item">
 						<i><ClipboardList size={13} /></i>
-						<p><strong>{branchName(state, item.branchId)}</strong> · {item.number} ko‘rib chiqilmagan<small>{summarize(state, item.lines, 2)}</small></p>
-						<Link className="bf-btn is-ghost is-quiet" to={base('/requests')}>Ko‘rish</Link>
+						<p><strong>{branchName(state, item.branchId)}</strong> · {item.number} körib çiqilmagan<small>{summarize(state, item.lines, 2)}</small></p>
+						<Link className="bf-btn is-ghost is-quiet" to={base('/requests')}>Köriş</Link>
 					</div>)}
-					{todo === 0 && <div className="bf-empty is-ok"><CheckCircle2 size={18} />Hammasi joyida: kutilayotgan ish yo‘q.</div>}
+					{todo === 0 && <div className="bf-empty is-ok"><CheckCircle2 size={18} />Hammasi joyida: kutilayotgan iş yöq.</div>}
 				</div>
 			</section>
 		</div>
 
 		<section className="bf-panel">
-			<header className="bf-panel-head"><h2>Filiallar kesimida</h2><Link className="bf-link" to={base('/payments')}>To‘lovlar <ArrowRight size={11} /></Link></header>
+			<header className="bf-panel-head"><h2>Filiallar kesimida</h2><Link className="bf-link" to={base('/payments')}>Tölovlar <ArrowRight size={11} /></Link></header>
 			<div className="bf-table-wrap">
 				<table className="bf-data-table is-flush">
 					<thead><tr><th>Filial</th><th className="is-num">Filialda kitob</th><th className="is-num">Qarz</th><th>Holat</th></tr></thead>
 					<tbody>{perBranch.map(item => <tr key={item.branch.id}>
 						<td><span className="bf-strong">{item.branch.name}</span></td>
 						<td className="is-num"><b>{item.stock}</b> <small className="bf-faint">dona</small></td>
-						<td className="is-num bf-nowrap"><b>{formatSum(item.debt)}</b> <small className="bf-faint">so‘m</small></td>
-						<td>{item.overdue.length ? <span className="bf-tag is-danger"><AlertTriangle size={10} />{item.overdue.length} ta kechikkan</span> : <span className="bf-faint">Kechikish yo‘q</span>}</td>
+						<td className="is-num bf-nowrap"><b>{formatSum(item.debt)}</b> <small className="bf-faint">söm</small></td>
+						<td>{item.overdue.length ? <span className="bf-tag is-danger"><AlertTriangle size={10} />{item.overdue.length} ta keçikkan</span> : <span className="bf-faint">Keçikiş yöq</span>}</td>
 					</tr>)}</tbody>
 				</table>
 			</div>

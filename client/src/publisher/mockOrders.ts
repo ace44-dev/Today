@@ -44,13 +44,13 @@ export const MOCK_ORDERS: Order[] = [
 				quantity: 1,
 			},
 		],
-		note: 'Muqova yumshoq bo‘lsin.',
+		note: 'Muqova yumşoq bölsin.',
 	},
 	{
 		number: 'ORD-2026-0140',
-		studentName: 'Malika Tosheva',
+		studentName: 'Malika Toşeva',
 		phone: '+998 97 308 91 55',
-		branch: 'Chilonzor',
+		branch: 'Çilonzor',
 		createdAt: '2026-11-30T17:20:00',
 		status: 'new',
 		lines: [
@@ -70,7 +70,7 @@ export const MOCK_ORDERS: Order[] = [
 	},
 	{
 		number: 'ORD-2026-0139',
-		studentName: 'Javohir Ergashev',
+		studentName: 'Javohir Ergaşev',
 		phone: '+998 90 647 13 02',
 		branch: 'Roziy',
 		createdAt: '2026-11-30T15:02:00',
@@ -86,7 +86,7 @@ export const MOCK_ORDERS: Order[] = [
 	},
 	{
 		number: 'ORD-2026-0138',
-		studentName: 'Nilufar Yo‘ldosheva',
+		studentName: 'Nilufar Yöldoşeva',
 		phone: '+998 88 902 34 71',
 		branch: 'Sergeli',
 		createdAt: '2026-11-30T11:35:00',
@@ -104,7 +104,7 @@ export const MOCK_ORDERS: Order[] = [
 		number: 'ORD-2026-0137',
 		studentName: 'Bekzod Ismoilov',
 		phone: '+998 91 230 56 08',
-		branch: 'Chilonzor',
+		branch: 'Çilonzor',
 		createdAt: '2026-11-29T16:40:00',
 		status: 'preparing',
 		lines: [
@@ -159,7 +159,7 @@ export const MOCK_ORDERS: Order[] = [
 		number: 'ORD-2026-0134',
 		studentName: 'Feruza Nazarova',
 		phone: '+998 90 355 08 46',
-		branch: 'Chilonzor',
+		branch: 'Çilonzor',
 		createdAt: '2026-11-28T14:30:00',
 		status: 'ready',
 		lines: [
@@ -195,7 +195,7 @@ export const MOCK_ORDERS: Order[] = [
 	},
 	{
 		number: 'ORD-2026-0132',
-		studentName: 'Sevinch Qobilova',
+		studentName: 'Sevinç Qobilova',
 		phone: '+998 87 664 19 37',
 		branch: 'Sergeli',
 		createdAt: '2026-11-27T09:25:00',
@@ -227,9 +227,9 @@ export const MOCK_ORDERS: Order[] = [
 	},
 	{
 		number: 'ORD-2026-0130',
-		studentName: 'Madina Sharipova',
+		studentName: 'Madina Şaripova',
 		phone: '+998 90 233 74 65',
-		branch: 'Chilonzor',
+		branch: 'Çilonzor',
 		createdAt: '2026-11-26T13:45:00',
 		status: 'delivering',
 		lines: [
@@ -281,7 +281,7 @@ export const MOCK_ORDERS: Order[] = [
 	},
 	{
 		number: 'ORD-2026-0127',
-		studentName: 'Shohruh Xolmatov',
+		studentName: 'Şohruh Xolmatov',
 		phone: '+998 88 141 93 20',
 		branch: 'Yunusobod',
 		createdAt: '2026-11-25T11:30:00',

@@ -8,9 +8,9 @@ const ROLES = ['manager', 'examiner', 'publisher', 'author', 'warehouse', 'branc
 const email = emailRaw?.trim().toLowerCase();
 
 if (!ROLES.includes(role) || !email || !password || !fullName) {
-  throw new Error(`Foydalanish: create-user.mjs <${ROLES.join('|')}> <email> <parol> "<ism>"`);
+  throw new Error(`Foydalaniş: create-user.mjs <${ROLES.join('|')}> <email> <parol> "<ism>"`);
 }
-if (password.length < 12) throw new Error('Parol kamida 12 ta belgidan iborat bo‘lishi kerak.');
+if (password.length < 12) throw new Error('Parol kamida 12 ta belgidan iborat bölişi kerak.');
 
 const client = new pg.Client({
   host: process.env.DB_HOST,

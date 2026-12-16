@@ -8,7 +8,7 @@ describe('examKindOf', () => {
     expect(examKindOf(['Beginner', 'IELTS', 'SAT Math'])).toBe('skills');
   });
 
-  it('boshqa kurslar oddiy test beradi', () => {
+  it('boşqa kurslar oddiy test beradi', () => {
     expect(examKindOf(['Beginner'])).toBe('standard');
     expect(examKindOf(['Pre CEFR/IELTS', 'Turk tili'])).toBe('standard');
     expect(examKindOf(['Matematika — Oddiy kurs'])).toBe('standard');

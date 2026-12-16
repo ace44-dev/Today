@@ -60,7 +60,7 @@ export function usePagedList<T, Extra = unknown>(
       })
       .catch((cause: unknown) => {
         if (id !== requestRef.current) return;
-        setError(cause instanceof Error ? cause.message : "Ro‘yxatni yuklab bo‘lmadi.");
+        setError(cause instanceof Error ? cause.message : "Röyxatni yuklab bölmadi.");
         setLoading(false);
       });
   }, [key, page, pageSize, tick, enabled]);

@@ -25,16 +25,16 @@ export function RemoveMemberDialog({ studentName, groupName, onClose, onConfirm 
     try {
       await onConfirm({ reason, note: note.trim() });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "O‘quvchini guruhdan chiqarib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Öquvçini guruhdan çiqarib bölmadi.");
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title="Guruhdan chiqarish" description={`${studentName} · ${groupName}`} onClose={onClose} onSubmit={(event) => void submit(event)}>
+    <Dialog title="Guruhdan çiqariş" description={`${studentName} · ${groupName}`} onClose={onClose} onSubmit={(event) => void submit(event)}>
       <ErrorNote message={error} />
       <fieldset>
-        <legend className="mb-2 block text-sm font-semibold text-gray-700">Nega chiqarilyapti?</legend>
+        <legend className="mb-2 block text-sm font-semibold text-gray-700">Nega çiqarilyapti?</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {DEPARTURE_REASONS.map((item) => (
             <label key={item.value} className={`flex cursor-pointer items-center gap-2 rounded-[10px] border px-3 py-2.5 text-sm transition ${reason === item.value ? "border-green-600 bg-green-50 font-semibold text-green-800" : "border-gray-200 text-gray-700 hover:border-green-400"}`}>
@@ -49,7 +49,7 @@ export function RemoveMemberDialog({ studentName, groupName, onClose, onConfirm 
         <input className={`${inputClass} mt-1 font-normal`} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Masalan: oyligi yetmayapti, kelasi oy qaytishi mumkin" />
       </label>
       <button type="submit" disabled={saving || !reason} className={`${primaryButton} w-full`}>
-        {saving ? "Chiqarilmoqda…" : "Guruhdan chiqarish"}
+        {saving ? "Çiqarilmoqda…" : "Guruhdan çiqariş"}
       </button>
     </Dialog>
   );
@@ -65,12 +65,12 @@ export function DeparturesDialog({ onClose }: { onClose: () => void }) {
     let alive = true;
     getGroupDepartures(days)
       .then((result) => { if (alive) { setData(result); setError(""); } })
-      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "Ro‘yxatni yuklab bo‘lmadi."); });
+      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : "Röyxatni yuklab bölmadi."); });
     return () => { alive = false; };
   }, [days]);
 
   return (
-    <Dialog title="Ketgan o‘quvchilar" description="Guruhdan chiqarilganda yozilgan sabablar" onClose={onClose} wide>
+    <Dialog title="Ketgan öquvçilar" description="Guruhdan çiqarilganda yozilgan sabablar" onClose={onClose} wide>
       <div className="flex items-center gap-2">
         <label className="text-sm text-gray-600" htmlFor="departures-days">Davr</label>
         <select id="departures-days" className={inputClass} style={{ width: "12rem" }} value={days} onChange={(event) => { setData(null); setDays(Number(event.target.value)); }}>
@@ -82,7 +82,7 @@ export function DeparturesDialog({ onClose }: { onClose: () => void }) {
       </div>
       <ErrorNote message={error} />
       {!data && !error && <p className="py-6 text-center text-sm text-gray-500">Yuklanmoqda…</p>}
-      {data && data.total === 0 && <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">Bu davrda guruhdan chiqarilgan o‘quvchi yo‘q.</p>}
+      {data && data.total === 0 && <p className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">Bu davrda guruhdan çiqarilgan öquvçi yöq.</p>}
       {data && data.total > 0 && (
         <>
           <p className="flex flex-wrap gap-2 text-xs">
@@ -91,7 +91,7 @@ export function DeparturesDialog({ onClose }: { onClose: () => void }) {
           <div className="overflow-x-auto rounded-xl border border-gray-100">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-3 py-2">O‘quvchi</th><th className="px-3 py-2">Guruh</th><th className="px-3 py-2">Sabab</th><th className="px-3 py-2">Sana</th></tr>
+                <tr><th className="px-3 py-2">Öquvçi</th><th className="px-3 py-2">Guruh</th><th className="px-3 py-2">Sabab</th><th className="px-3 py-2">Sana</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {data.items.map((item) => (

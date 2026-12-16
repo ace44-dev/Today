@@ -83,7 +83,7 @@ export class FinanceService {
       `SELECT id, full_name AS "fullName" FROM student_intakes WHERE id = $1`,
       [dto.studentId],
     );
-    if (!student) throw new BadRequestException('O‘quvchi topilmadi.');
+    if (!student) throw new BadRequestException('Öquvçi topilmadi.');
 
     if (dto.groupId !== undefined) {
       const [member] = await this.dataSource.query(
@@ -91,7 +91,7 @@ export class FinanceService {
         [dto.groupId, dto.studentId],
       );
       if (!member) {
-        throw new BadRequestException('O‘quvchi bu guruh a’zosi emas.');
+        throw new BadRequestException('Öquvçi bu guruh a’zosi emas.');
       }
     }
 
@@ -110,7 +110,7 @@ export class FinanceService {
         dto.receiptUrl || null,
       ],
     );
-    await awardKpi(this.dataSource, { userId, ruleKey: 'payment_recorded', refType: 'payment', refId: rows[0].id, label: `To‘lov: ${student.fullName}` });
+    await awardKpi(this.dataSource, { userId, ruleKey: 'payment_recorded', refType: 'payment', refId: rows[0].id, label: `Tölov: ${student.fullName}` });
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
     return payment;
   }
@@ -119,10 +119,10 @@ export class FinanceService {
     const deleted = returnedRows(
       await this.dataSource.query(`DELETE FROM payments WHERE id = $1 RETURNING id, receipt_url`, [id]),
     );
-    if (!deleted[0]) throw new NotFoundException('To‘lov topilmadi.');
+    if (!deleted[0]) throw new NotFoundException('Tölov topilmadi.');
     await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'payment_recorded' AND ref_type = 'payment' AND ref_id = $1`, [String(id)]);
     await this.uploads.remove((deleted[0] as { receipt_url?: string }).receipt_url);
-    return { message: 'To‘lov o‘chirildi.' };
+    return { message: 'Tölov öçirildi.' };
   }
 
   // ---- Xarajatlar ----
@@ -170,7 +170,7 @@ export class FinanceService {
     );
     if (!deleted[0]) throw new NotFoundException('Xarajat topilmadi.');
     await this.uploads.remove((deleted[0] as { receipt_url?: string }).receipt_url);
-    return { message: 'Xarajat o‘chirildi.' };
+    return { message: 'Xarajat öçirildi.' };
   }
 
   // ---- Qarzdorlar ----
@@ -214,15 +214,15 @@ export class FinanceService {
       `SELECT g.monthly_fee::float8 AS "monthlyFee" FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.group_id = $1 AND m.student_id = $2`,
       [groupId, studentId],
     );
-    if (!member) throw new NotFoundException('O‘quvchi bu guruhda topilmadi.');
+    if (!member) throw new NotFoundException('Öquvçi bu guruhda topilmadi.');
     if (!Number.isFinite(amount) || amount < 0 || amount > member.monthlyFee) {
-      throw new BadRequestException(`Birinchi oy summasi 0 dan oylik narxgacha (${member.monthlyFee}) bo‘lishi kerak.`);
+      throw new BadRequestException(`Birinçi oy summasi 0 dan oylik narxgaça (${member.monthlyFee}) bölişi kerak.`);
     }
     await this.dataSource.query(
       `UPDATE group_members SET first_month_fee = $3, first_month_by = $4, first_month_at = now() WHERE group_id = $1 AND student_id = $2`,
       [groupId, studentId, amount, userId],
     );
-    await awardKpi(this.dataSource, { userId, ruleKey: 'first_month_set', refType: 'first_month', refId: `${groupId}:${studentId}`, label: `Birinchi oy: ${amount}` });
+    await awardKpi(this.dataSource, { userId, ruleKey: 'first_month_set', refType: 'first_month', refId: `${groupId}:${studentId}`, label: `Birinçi oy: ${amount}` });
     return { studentId, groupId, firstMonthFee: amount };
   }
 
@@ -314,7 +314,7 @@ export class FinanceService {
   /** Davr bo'yicha barcha to'lov va xarajatlar (sahifalashsiz, har biri 20 000 tagacha), joriy qarzlar va 12 oylik xulosa. */
   async reportData(from?: string, to?: string) {
     const range = this.range(from, to);
-    if (range.from > range.to) throw new BadRequestException('Boshlanish sanasi tugash sanasidan keyin bo‘lishi mumkin emas.');
+    if (range.from > range.to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
     const MAX_ROWS = 20_000;
     const payments: ReportPayment[] = await this.dataSource.query(
       `${PAYMENT_SELECT} WHERE p.paid_at >= $1::date AND p.paid_at <= $2::date ORDER BY p.paid_at, p.id LIMIT ${MAX_ROWS + 1}`,

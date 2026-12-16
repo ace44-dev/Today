@@ -18,10 +18,10 @@ const pct = (correct: number, total: number) => (total ? Math.round((correct / t
 export function buildTeacherNotice(input: TeacherNoticeInput): { title: string; body: string } {
   const relevant = input.results.filter((result) => result.subject === input.subject);
   const results = relevant.length ? relevant : input.results;
-  const lines = [`Guruh: ${input.groupName} (${input.subject}, ${input.level}-daraja)`, `O‘quvchi: ${input.studentName}${input.grade ? `, ${input.grade}` : ''}`];
+  const lines = [`Guruh: ${input.groupName} (${input.subject}, ${input.level}-daraja)`, `Öquvçi: ${input.studentName}${input.grade ? `, ${input.grade}` : ''}`];
 
   if (!results.length) {
-    lines.push('Test natijasi yo‘q.');
+    lines.push('Test natijasi yöq.');
   }
   for (const result of results) {
     lines.push(
@@ -30,7 +30,7 @@ export function buildTeacherNotice(input: TeacherNoticeInput): { title: string; 
     );
     const analysis = result.analysis;
     if (!analysis) {
-      lines.push('Mavzu bo‘yicha tafsilot yo‘q (test eski tizimda topshirilgan).');
+      lines.push('Mavzu böyiça tafsilot yöq (test eski tizimda topşirilgan).');
       continue;
     }
     lines.push(`Darajalar: ${analysis.levels.map((l) => `${l.level}-daraja ${l.correct}/${l.total}`).join(', ')}`);
@@ -38,11 +38,11 @@ export function buildTeacherNotice(input: TeacherNoticeInput): { title: string; 
     if (weak.length) {
       lines.push(`Zaif mavzular: ${weak.map((t) => `${t.topic} (${t.correct}/${t.total})`).join(', ')}`);
     } else if (analysis.topics.length) {
-      lines.push('Barcha mavzularda xatosiz.');
+      lines.push('Barça mavzularda xatosiz.');
     }
     if (analysis.wrong.length) {
       lines.push(`Xato qilingan savollar: ${analysis.wrong.map((prompt) => `«${prompt}»`).join('; ')}`);
     }
   }
-  return { title: `Guruhingizga yangi o‘quvchi: ${input.studentName}`, body: lines.join('\n') };
+  return { title: `Guruhingizga yangi öquvçi: ${input.studentName}`, body: lines.join('\n') };
 }

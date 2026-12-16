@@ -26,7 +26,7 @@ const fallbackTeachers: Teacher[] = [
 		experience: '8 yil',
 		tag: 'IELTS 8.5',
 		image: '/teachers/aziza.png',
-		alt: 'Aziza Karimova — ingliz tili o‘qituvchisi',
+		alt: 'Aziza Karimova — ingliz tili öqituvçisi',
 	},
 	{
 		name: 'Sardor Matyoqubov',
@@ -34,7 +34,7 @@ const fallbackTeachers: Teacher[] = [
 		experience: '6 yil',
 		tag: 'Prezident maktabi tayyorlovi',
 		image: '/teachers/sardor.png',
-		alt: 'Sardor Matyoqubov — matematika o‘qituvchisi',
+		alt: 'Sardor Matyoqubov — matematika öqituvçisi',
 	},
 	{
 		name: 'Madina Yusupova',
@@ -42,7 +42,7 @@ const fallbackTeachers: Teacher[] = [
 		experience: '7 yil',
 		tag: 'Milliy sertifikat',
 		image: '/teachers/madina.png',
-		alt: 'Madina Yusupova — kimyo va biologiya o‘qituvchisi',
+		alt: 'Madina Yusupova — kimyo va biologiya öqituvçisi',
 	},
 	{
 		name: 'Bekzod Ollaberganov',
@@ -50,7 +50,7 @@ const fallbackTeachers: Teacher[] = [
 		experience: '5 yil',
 		tag: 'C1 daraja',
 		image: '/teachers/bekzod.png',
-		alt: 'Bekzod Ollaberganov — rus tili o‘qituvchisi',
+		alt: 'Bekzod Ollaberganov — rus tili öqituvçisi',
 	},
 ]
 
@@ -82,18 +82,18 @@ export default function TeachersSection() {
 			<div className='mx-auto max-w-[1400px]'>
 				<Reveal className='grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-end'>
 					<div>
-						<p className={label}>O‘qituvchilar</p>
+						<p className={label}>Öqituvçilar</p>
 						<h2 className='mt-4 font-display break-words text-[clamp(1.75rem,4.4vw,3.5rem)] font-bold leading-[1.08] tracking-tight'>
 							Ustozlar bilan{' '}
 							<span className='font-serif font-normal italic text-moss'>
-								tanishing
+								tanişing
 							</span>
 						</h2>
 					</div>
 					<p className='max-w-md text-sm leading-7 text-ink/55 lg:justify-self-end'>
-						Har bir dars ortida o‘z fanining ustasi turadi. Tajribali
-						o‘qituvchilar bilan bilim olish yanada ishonchli va samarali
-						kechadi.
+						Har bir dars ortida öz fanining ustasi turadi. Tajribali
+						öqituvçilar bilan bilim oliş yanada işonçli va samarali
+						keçadi.
 					</p>
 				</Reveal>
 
@@ -137,7 +137,7 @@ export default function TeachersSection() {
 										</span>
 										<a
 											href='#application'
-											aria-label={`${teacher.name} bilan bog‘lanish`}
+											aria-label={`${teacher.name} bilan boğlaniş`}
 											className='grid h-9 w-9 shrink-0 place-items-center rounded-full bg-moss text-cream transition-colors group-hover:bg-forest'
 										>
 											<ArrowUpRight size={16} />
@@ -157,11 +157,11 @@ export default function TeachersSection() {
 							</span>
 							<div>
 								<p className='font-display text-lg font-semibold leading-snug'>
-									60 ga yaqin ustoz va xodim — bitta maqsad yo‘lida
+									60 ga yaqin ustoz va xodim — bitta maqsad yölida
 								</p>
 								<p className='mt-1.5 max-w-xl text-[13px] leading-6 text-forest/70'>
-									Darslar tushunarli, amaliy va natijaga yo‘naltirilgan. Har bir
-									o‘quvchiga alohida e’tibor qaratiladi.
+									Darslar tuşunarli, amaliy va natijaga yönaltirilgan. Har bir
+									öquvçiga alohida e’tibor qaratiladi.
 								</p>
 							</div>
 						</div>

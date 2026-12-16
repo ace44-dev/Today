@@ -16,7 +16,7 @@ export type PaperInput = { kind?: string; format?: string | null; title?: string
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown, label: string): T => {
   if (typeof value === 'string' && (list as readonly string[]).includes(value)) return value as T;
-  throw new BadRequestException(`${label} noto‘g‘ri.`);
+  throw new BadRequestException(`${label} notöğri.`);
 };
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
@@ -28,7 +28,7 @@ function field(value: unknown, max: number, label: string, lenient: boolean): st
   const clean = typeof value === 'string' ? value.trim() : '';
   if (clean.length <= max) return clean;
   if (lenient) return clean.slice(0, max);
-  throw new BadRequestException(`${label} ${max} belgidan oshmasligi kerak (hozir ${clean.length} ta).`);
+  throw new BadRequestException(`${label} ${max} belgidan oşmasligi kerak (hozir ${clean.length} ta).`);
 }
 
 /** Audio faqat o'zimiz yuklagan fayl: `/uploads/<nom>.mp3|m4a|ogg|wav`. */
@@ -38,7 +38,7 @@ export function safeAudioUrl(value: unknown): string | null {
 const minutes = (value: unknown) => {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
-  if (!Number.isInteger(n) || n < 1 || n > 600) throw new BadRequestException('Davomiylik 1–600 daqiqa bo‘lishi kerak.');
+  if (!Number.isInteger(n) || n < 1 || n > 600) throw new BadRequestException('Davomiylik 1–600 daqiqa bölişi kerak.');
   return n;
 };
 
@@ -65,16 +65,16 @@ function normalizeCore(raw: PaperQuestionInput, where: string, lenient: boolean,
   const prompt = field(raw.prompt, 2000, `${where}: savol matni`, lenient);
   if (prompt.length < 2 && !draft) throw new BadRequestException(`${where}: savol matni kerak.`);
   const points = raw.points === undefined ? 1 : Number(raw.points);
-  if (!Number.isInteger(points) || points < 1 || points > 100) throw new BadRequestException(`${where}: ball 1–100 bo‘lishi kerak.`);
+  if (!Number.isInteger(points) || points < 1 || points > 100) throw new BadRequestException(`${where}: ball 1–100 bölişi kerak.`);
   if (kind === 'mcq' || kind === 'multi') {
     const options = (Array.isArray(raw.options) ? raw.options : []).map((o) => field(o, 400, `${where}: javob varianti`, lenient));
-    if (options.length > 6 || (!draft && (options.length < 2 || options.some((o) => !o)))) throw new BadRequestException(`${where}: 2–6 ta bo‘sh bo‘lmagan javob varianti kerak.`);
+    if (options.length > 6 || (!draft && (options.length < 2 || options.some((o) => !o)))) throw new BadRequestException(`${where}: 2–6 ta böş bölmagan javob varianti kerak.`);
     if (kind === 'multi') {
       // Bir nechta to'g'ri variant: indekslar `answer` da "0,2" ko'rinishida saqlanadi (DB o'zgarmaydi).
       const list = parseIndexList(raw.answer) ?? [];
       const inRange = list.filter((i) => i < options.length);
       if (inRange.length !== list.length || inRange.length < 2) {
-        if (!draft) throw new BadRequestException(`${where}: kamida 2 ta to‘g‘ri variantni belgilang.`);
+        if (!draft) throw new BadRequestException(`${where}: kamida 2 ta töğri variantni belgilang.`);
         return { kind, prompt, options, correctIndex: null, answer: inRange.length ? formatIndexList(inRange) : null, points };
       }
       return { kind, prompt, options, correctIndex: null, answer: formatIndexList(inRange), points };
@@ -82,14 +82,14 @@ function normalizeCore(raw: PaperQuestionInput, where: string, lenient: boolean,
     const unset = raw.correctIndex === null || raw.correctIndex === undefined || (raw.correctIndex as unknown) === '';
     const correct = unset ? NaN : Number(raw.correctIndex);
     if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) {
-      if (!draft) throw new BadRequestException(`${where}: to‘g‘ri javobni belgilang.`);
+      if (!draft) throw new BadRequestException(`${where}: töğri javobni belgilang.`);
       return { kind, prompt, options, correctIndex: null, answer: null, points };
     }
     return { kind, prompt, options, correctIndex: correct, answer: null, points };
   }
   if (kind === 'short') {
-    const answer = field(raw.answer, 400, `${where}: to‘g‘ri javob`, lenient);
-    if (!answer && !draft) throw new BadRequestException(`${where}: to‘g‘ri javob matni kerak.`);
+    const answer = field(raw.answer, 400, `${where}: töğri javob`, lenient);
+    if (!answer && !draft) throw new BadRequestException(`${where}: töğri javob matni kerak.`);
     return { kind, prompt, options: null, correctIndex: null, answer, points };
   }
   return { kind, prompt, options: null, correctIndex: null, answer: null, points };
@@ -132,7 +132,7 @@ export class ExamPapersService {
               import_status AS "importStatus", import_progress AS "importProgress", import_error AS "importError", source_name AS "sourceName",
               created_at AS "createdAt", updated_at AS "updatedAt"
        FROM exam_papers WHERE id = $1`, [id]);
-    if (!paper) throw new NotFoundException('Imtihon varag‘i topilmadi.');
+    if (!paper) throw new NotFoundException('Imtihon varaği topilmadi.');
     const sections = await this.dataSource.query(
       `SELECT id, position, skill, title, instructions, passage, audio_url AS "audioUrl", duration_min AS "durationMin"
        FROM exam_sections WHERE paper_id = $1 ORDER BY position`, [id]);
@@ -155,7 +155,7 @@ export class ExamPapersService {
     const [state] = await this.dataSource.query(`SELECT import_status AS s, status FROM exam_papers WHERE id = $1`, [id]);
     // Nashr qilingan varaq to'liq bo'lishi shart; qoralama va arxivdagi varaq yarim yozilgan holda ham saqlanadi.
     const draft = state?.status !== 'published';
-    if (state?.s === 'processing') throw new BadRequestException('PDF hali qayta ishlanmoqda. Tugashini kuting.');
+    if (state?.s === 'processing') throw new BadRequestException('PDF hali qayta işlanmoqda. Tugaşini kuting.');
     await this.dataSource.transaction(async (m) => {
       const meta = this.meta(input);
       await m.query(
@@ -172,18 +172,18 @@ export class ExamPapersService {
     const next = oneOf(STATUSES, status, 'Holat');
     const paper = await this.get(id);
     if (next === 'published') {
-      if (!paper.sections.length) throw new BadRequestException('Nashr qilish uchun kamida bitta bo‘lim kerak.');
+      if (!paper.sections.length) throw new BadRequestException('Naşr qiliş uçun kamida bitta bölim kerak.');
       const empty = paper.sections.find((s: { questions: unknown[] }) => s.questions.length === 0);
-      if (empty) throw new BadRequestException(`“${empty.title || empty.skill}” bo‘limida savol yo‘q.`);
-      if (paper.importStatus === 'processing') throw new BadRequestException('PDF hali qayta ishlanmoqda. Tugashini kuting.');
+      if (empty) throw new BadRequestException(`“${empty.title || empty.skill}” bölimida savol yöq.`);
+      if (paper.importStatus === 'processing') throw new BadRequestException('PDF hali qayta işlanmoqda. Tugaşini kuting.');
       const unchecked = paper.sections.reduce((n: number, s: { questions: { needsReview?: boolean }[] }) => n + s.questions.filter((q) => q.needsReview).length, 0);
-      if (unchecked > 0) throw new BadRequestException(`${unchecked} ta savol tekshirilmagan (sariq belgili). Har birini ko‘rib chiqib «Tasdiqlash» ni bosing.`);
+      if (unchecked > 0) throw new BadRequestException(`${unchecked} ta savol tekşirilmagan (sariq belgili). Har birini körib çiqib «Tasdiqlaş» ni bosing.`);
       // Qoralama yarim yozilgan bo'lishi mumkin: nashr qilishdan oldin har savolni to'liq qoida bo'yicha tekshiramiz.
       for (const [si, section] of paper.sections.entries()) {
-        for (const [qi, question] of section.questions.entries()) normalizeQuestion(question, `${si + 1}-bo‘lim, ${qi + 1}-savol`);
+        for (const [qi, question] of section.questions.entries()) normalizeQuestion(question, `${si + 1}-bölim, ${qi + 1}-savol`);
       }
       const noAudio = paper.sections.find((s: { skill: string; audioUrl: string | null }) => s.skill === 'listening' && !s.audioUrl);
-      if (noAudio) throw new BadRequestException('Listening bo‘limiga audio fayl yuklang.');
+      if (noAudio) throw new BadRequestException('Listening bölimiga audio fayl yuklang.');
     }
     await this.dataSource.query(`UPDATE exam_papers SET status = $2, updated_at = now() WHERE id = $1`, [id, next]);
     if (next === 'published') {
@@ -206,14 +206,14 @@ export class ExamPapersService {
     // TypeORM (pg) DELETE ... RETURNING uchun [qatorlar, soni] qaytaradi.
     const result = await this.dataSource.query(`DELETE FROM exam_papers WHERE id = $1 RETURNING id`, [id]);
     const rows: unknown[] = Array.isArray(result[0]) ? result[0] : result;
-    if (!rows.length) throw new NotFoundException('Imtihon varag‘i topilmadi.');
+    if (!rows.length) throw new NotFoundException('Imtihon varaği topilmadi.');
     return { ok: true };
   }
 
   /** JSON: bitta varaq yoki `{ papers: [...] }` / massiv. Har biri alohida qoralama sifatida saqlanadi. */
   async importJson(buffer: Buffer, userId: number) {
     let data: unknown;
-    try { data = JSON.parse(buffer.toString('utf8').replace(/^﻿/, '')); } catch { throw new BadRequestException('JSON fayl noto‘g‘ri formatda.'); }
+    try { data = JSON.parse(buffer.toString('utf8').replace(/^﻿/, '')); } catch { throw new BadRequestException('JSON fayl notöğri formatda.'); }
     const list = Array.isArray(data) ? data : Array.isArray((data as { papers?: unknown[] })?.papers) ? (data as { papers: unknown[] }).papers : [data];
     const created: number[] = [];
     const errors: string[] = [];
@@ -252,7 +252,7 @@ export class ExamPapersService {
 
   private async mustExist(id: number) {
     const rows = await this.dataSource.query(`SELECT 1 FROM exam_papers WHERE id = $1`, [id]);
-    if (!rows.length) throw new NotFoundException('Imtihon varag‘i topilmadi.');
+    if (!rows.length) throw new NotFoundException('Imtihon varaği topilmadi.');
   }
 
   private meta(input: PaperInput, lenient = false) {
@@ -261,10 +261,10 @@ export class ExamPapersService {
     if (title.length < 2) throw new BadRequestException('Imtihon nomini kiriting.');
     if (subject.length < 2) throw new BadRequestException('Fanni kiriting.');
     if (input.format !== undefined && input.format !== null && input.format !== '' && !isPaperFormat(input.format)) {
-      throw new BadRequestException(`Varaq formati noto‘g‘ri. Mumkin: ${PAPER_FORMATS.join(', ')}.`);
+      throw new BadRequestException(`Varaq formati notöğri. Mumkin: ${PAPER_FORMATS.join(', ')}.`);
     }
     const format = isPaperFormat(input.format) ? input.format : null;
-    if (format && !formatAllowsSubject(format, subject)) throw new BadRequestException(`“${subject}” fani uchun bu imtihon formati yo‘q.`);
+    if (format && !formatAllowsSubject(format, subject)) throw new BadRequestException(`“${subject}” fani uçun bu imtihon formati yöq.`);
     return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: field(input.description, 2000, 'Tavsif', lenient), durationMin: minutes(input.durationMin) };
   }
 
@@ -287,20 +287,20 @@ export class ExamPapersService {
   }
 
   private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[], offset = 0, lenient = false, draft = false) {
-    if (offset + sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bo‘lim bo‘lmaydi.');
+    if (offset + sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bölim bölmaydi.');
     for (const [si, section] of sections.entries()) {
-      const where = `${si + 1}-bo‘lim`;
+      const where = `${si + 1}-bölim`;
       const skill = oneOf(SKILLS, section.skill ?? 'general', `${where}: skill`);
       const questions = (section.questions ?? []).map((q, qi) => normalizeQuestion(q, `${where}, ${qi + 1}-savol`, lenient, draft));
-      if (questions.length > 150) throw new BadRequestException(`${where}: 150 tadan ortiq savol bo‘lmaydi.`);
+      if (questions.length > 150) throw new BadRequestException(`${where}: 150 tadan ortiq savol bölmaydi.`);
       if ((skill === 'writing' || skill === 'speaking') && questions.some((q) => q.kind !== 'open')) {
-        throw new BadRequestException(`${where}: ${skill} bo‘limida faqat ochiq topshiriq bo‘ladi (examiner qo‘lda baholaydi).`);
+        throw new BadRequestException(`${where}: ${skill} bölimida faqat oçiq topşiriq böladi (examiner qölda baholaydi).`);
       }
       const audio = safeAudioUrl(section.audioUrl);
       const [row] = await m.query(
         `INSERT INTO exam_sections (paper_id, position, skill, title, instructions, passage, audio_url, duration_min)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [paperId, offset + si, skill, field(section.title, 160, `${where}: bo‘lim nomi`, lenient), field(section.instructions, 2000, `${where}: ko‘rsatma`, lenient), field(section.passage, 20000, `${where}: matn`, lenient), audio, minutes(section.durationMin)]);
+        [paperId, offset + si, skill, field(section.title, 160, `${where}: bölim nomi`, lenient), field(section.instructions, 2000, `${where}: körsatma`, lenient), field(section.passage, 20000, `${where}: matn`, lenient), audio, minutes(section.durationMin)]);
       for (const [qi, q] of questions.entries()) {
         await m.query(
           `INSERT INTO exam_section_questions (section_id, position, kind, prompt, options, correct_index, answer, points, needs_review, confidence, source_page, image_url)

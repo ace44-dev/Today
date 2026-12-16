@@ -27,7 +27,7 @@ export default function PrintOrdersPage() {
 			await adminApi(`/bookflow/print-orders/${order.id}/advance`, { method: 'POST' })
 			await load()
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : 'Bosqichni o‘zgartirib bo‘lmadi.')
+			setError(cause instanceof Error ? cause.message : 'Bosqiçni özgartirib bölmadi.')
 		} finally {
 			setBusy(null)
 		}
@@ -44,24 +44,24 @@ export default function PrintOrdersPage() {
 		&& (!needle || order.number.toLowerCase().includes(needle) || order.note.toLowerCase().includes(needle) || order.lines.some(line => line.title.toLowerCase().includes(needle)))), [orders, tab, needle])
 
 	return <div className="bf-view">
-		<PageHead icon={PackageOpen} title="Buyurtmalar" sub={counts.new > 0 ? `${counts.new} ta yangi buyurtma bosib chiqarishni kutmoqda` : undefined} />
+		<PageHead icon={PackageOpen} title="Buyurtmalar" sub={counts.new > 0 ? `${counts.new} ta yangi buyurtma bosib çiqarişni kutmoqda` : undefined} />
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
-			{ key: 'all' as OrderStatusFilter, label: 'Barchasi', icon: Layers, count: counts.all },
+			{ key: 'all' as OrderStatusFilter, label: 'Barçasi', icon: Layers, count: counts.all },
 			...ORDER_STAGES.map(status => ({ key: status as OrderStatusFilter, label: STATUS_LABEL[status], icon: STATUS_ICON[status], count: counts[status] })),
 		]} />
 
 		<div className="bf-toolbar">
-			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Buyurtma, kitob yoki izoh" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidirish" /></label>
+			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Buyurtma, kitob yoki izoh" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidiriş" /></label>
 		</div>
 
-		{error && <div className="pp-alert" role="alert"><p><strong>Xatolik</strong> · {error}</p><button type="button" className="bf-btn is-ghost is-quiet" onClick={() => void load()}>Qayta urinish</button></div>}
+		{error && <div className="pp-alert" role="alert"><p><strong>Xatolik</strong> · {error}</p><button type="button" className="bf-btn is-ghost is-quiet" onClick={() => void load()}>Qayta uriniş</button></div>}
 
 		<div className="bf-table-wrap">
 			<table className="bf-data-table is-dense">
 				<thead><tr><th>Buyurtma</th><th>Holat</th><th>Kitoblar</th><th className="is-num">Nusxa</th><th className="is-num">Summa</th><th className="bf-col-act"><span className="bf-sr">Amallar</span></th></tr></thead>
 				<tbody>{shown.map(order => <tr key={order.id}>
-					<td><span className="bf-id">{order.number}</span><small className="pp-sub">{dateLabel(order.createdAt)}{order.forBranches.length > 0 ? ` · ${[...new Set(order.forBranches)].join(', ')} so‘rovi uchun` : ''}{order.note ? ` · ${order.note}` : ''}</small></td>
+					<td><span className="bf-id">{order.number}</span><small className="pp-sub">{dateLabel(order.createdAt)}{order.forBranches.length > 0 ? ` · ${[...new Set(order.forBranches)].join(', ')} sörovi uçun` : ''}{order.note ? ` · ${order.note}` : ''}</small></td>
 					<td><Status tone={STATUS_TONE[order.status]} icon={STATUS_ICON[order.status]}>{STATUS_LABEL[order.status]}</Status></td>
 					<td className="bf-cell-books" title={order.lines.map(line => `${line.title} × ${line.quantity}`).join(', ')}>{order.lines[0]?.title}{order.lines.length > 1 && <span className="bf-tag">+{order.lines.length - 1}</span>}</td>
 					<td className="is-num">{printCopies(order)}</td>
@@ -73,7 +73,7 @@ export default function PrintOrdersPage() {
 					</div></td>
 				</tr>)}</tbody>
 			</table>
-			{shown.length === 0 && <div className="bf-empty">{!loaded ? 'Yuklanmoqda…' : orders.length === 0 ? 'Hali ombor buyurtmasi yo‘q.' : 'Qidiruv yoki holat bo‘yicha buyurtma topilmadi.'}</div>}
+			{shown.length === 0 && <div className="bf-empty">{!loaded ? 'Yuklanmoqda…' : orders.length === 0 ? 'Hali ombor buyurtmasi yöq.' : 'Qidiruv yoki holat böyiça buyurtma topilmadi.'}</div>}
 		</div>
 		<footer className="bf-tablefoot"><span>{shown.length} ta buyurtma</span><span>{shown.reduce((sum, order) => sum + printCopies(order), 0)} nusxa</span></footer>
 	</div>

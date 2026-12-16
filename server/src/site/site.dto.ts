@@ -22,7 +22,7 @@ export class CreateSiteTeacherDto {
   tag?: string;
 
   @IsOptional()
-  @Matches(IMAGE_PATH, { message: 'Rasm manzili noto‘g‘ri. Avval rasmni yuklang.' })
+  @Matches(IMAGE_PATH, { message: 'Rasm manzili notöğri. Avval rasmni yuklang.' })
   imageUrl?: string;
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000)
@@ -35,7 +35,7 @@ export class UpdateSiteTeacherDto extends PartialType(CreateSiteTeacherDto) {
 }
 
 export class CreateGalleryItemDto {
-  @Matches(/^\/uploads\/[\w.-]+$/, { message: 'Rasm manzili noto‘g‘ri. Avval rasmni yuklang.' })
+  @Matches(/^\/uploads\/[\w.-]+$/, { message: 'Rasm manzili notöğri. Avval rasmni yuklang.' })
   imageUrl: string;
 
   @IsOptional() @IsString() @MaxLength(160)

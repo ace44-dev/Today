@@ -18,7 +18,7 @@ export class StudentAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<StudentRequest>();
     const token = request.headers.authorization?.replace(/^Bearer\s+/i, '');
-    if (!token) throw new UnauthorizedException('O‘quvchi hisobi bilan tizimga kiring.');
+    if (!token) throw new UnauthorizedException('Öquvçi hisobi bilan tizimga kiring.');
 
     try {
       const payload = await this.jwt.verifyAsync<{ sub: number; email: string; role: string }>(token);
@@ -26,7 +26,7 @@ export class StudentAuthGuard implements CanActivate {
       request.user = { sub: payload.sub, email: payload.email, role: 'student' };
       return true;
     } catch {
-      throw new UnauthorizedException('O‘quvchi sessiyasi yaroqsiz yoki tugagan.');
+      throw new UnauthorizedException('Öquvçi sessiyasi yaroqsiz yoki tugagan.');
     }
   }
 }

@@ -13,13 +13,13 @@ export default function OptionList({ options, mode, group, isCorrect, onPick, on
     <div className="au-options">
       {options.map((option, i) => (
         <div key={i} className={`au-option${isCorrect(i) ? " is-correct" : ""}`}>
-          <input type={mode} name={mode === "radio" ? `correct-${group}` : undefined} checked={isCorrect(i)} onChange={() => onPick(i)} aria-label={`${letter(i)} to‘g‘ri javob`} title="To‘g‘ri javob" />
+          <input type={mode} name={mode === "radio" ? `correct-${group}` : undefined} checked={isCorrect(i)} onChange={() => onPick(i)} aria-label={`${letter(i)} töğri javob`} title="Töğri javob" />
           <span>{letter(i)}</span>
           <input className={inputClass} maxLength={400} value={option} onChange={(e) => onChange(options.map((o, j) => (j === i ? e.target.value : o)))} placeholder={`${letter(i)} variant`} aria-label={`${letter(i)} variant`} />
-          {options.length > 2 && <button type="button" className="au-icon-btn" aria-label="Variantni olib tashlash" onClick={() => onRemove(i)}><Trash2 size={14} /></button>}
+          {options.length > 2 && <button type="button" className="au-icon-btn" aria-label="Variantni olib taşlaş" onClick={() => onRemove(i)}><Trash2 size={14} /></button>}
         </div>
       ))}
-      {options.length < 6 && <button type="button" className="au-add-option" onClick={() => onChange([...options, ""])}><Plus size={14} /> Variant qo‘shish</button>}
+      {options.length < 6 && <button type="button" className="au-add-option" onClick={() => onChange([...options, ""])}><Plus size={14} /> Variant qöşiş</button>}
     </div>
   );
 }

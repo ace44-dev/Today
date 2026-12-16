@@ -63,16 +63,16 @@ export default function LegalCasesPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<Gavel size={24} />}
-        title="Yuridik shikoyatlar"
-        description={`Moliya va boshqa bo‘limlardan kelgan shikoyatlar. Hal qilinsa — bonus: undirilgan summaning ${BONUS_PERCENT}% (kamida ${money(BONUS_MIN)}).`}
-        actions={!isYurist ? <button type="button" className={primaryButton} onClick={() => setDialog("create")}><Plus size={16} /> Yangi shikoyat</button> : undefined}
+        title="Yuridik şikoyatlar"
+        description={`Moliya va boşqa bölimlardan kelgan şikoyatlar. Hal qilinsa — bonus: undirilgan summaning ${BONUS_PERCENT}% (kamida ${money(BONUS_MIN)}).`}
+        actions={!isYurist ? <button type="button" className={primaryButton} onClick={() => setDialog("create")}><Plus size={16} /> Yangi şikoyat</button> : undefined}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Ochiq shikoyatlar" value={String(stats.open)} />
-        <Stat label="Shu oy hal qilingan" value={String(stats.resolvedMonth)} />
+        <Stat label="Oçiq şikoyatlar" value={String(stats.open)} />
+        <Stat label="Şu oy hal qilingan" value={String(stats.resolvedMonth)} />
         <Stat label="Undirilgan jami" value={money(stats.recovered)} />
-        <Stat label={isAdmin ? "To‘lanmagan bonus" : "Shu oy bonusi"} value={money(isAdmin ? stats.bonusUnpaid : stats.bonusMonth)} icon={<Award size={16} />} accent />
+        <Stat label={isAdmin ? "Tölanmagan bonus" : "Şu oy bonusi"} value={money(isAdmin ? stats.bonusUnpaid : stats.bonusMonth)} icon={<Award size={16} />} accent />
       </div>
 
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
@@ -88,14 +88,14 @@ export default function LegalCasesPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
           {visible.length === 0 ? (
-            <EmptyState icon={<Gavel size={34} />} title="Shikoyatlar yo‘q" text={isYurist ? "Moliya bo‘limi shikoyat yuborganda shu yerda ko‘rinadi." : "“Yangi shikoyat” tugmasi yoki Moliya → Qarzdorlar orqali yuboring."} />
+            <EmptyState icon={<Gavel size={34} />} title="Şikoyatlar yöq" text={isYurist ? "Moliya bölimi şikoyat yuborganda şu yerda körinadi." : "“Yangi şikoyat” tugmasi yoki Moliya → Qarzdorlar orqali yuboring."} />
           ) : (
             <ul className="divide-y divide-gray-100">
               {visible.map((item) => (
                 <li key={item.id}>
                   <button type="button" onClick={() => { setActiveId(item.id); setError(""); }} className={`flex w-full items-start justify-between gap-3 px-5 py-4 text-left hover:bg-gray-50 ${item.id === activeId ? "bg-green-50" : ""}`}>
                     <span>
-                      <strong className="block text-gray-900">{item.studentName}{item.priority === "high" && <em className="ml-2 text-xs font-semibold not-italic text-red-600">shoshilinch</em>}</strong>
+                      <strong className="block text-gray-900">{item.studentName}{item.priority === "high" && <em className="ml-2 text-xs font-semibold not-italic text-red-600">şoşilinç</em>}</strong>
                       <span className="block text-sm text-gray-600">{item.title}</span>
                       <span className="block text-xs text-gray-500">{sourceLabel(item.source)} · {formatIsoDate(item.createdAt.slice(0, 10))}</span>
                     </span>
@@ -112,7 +112,7 @@ export default function LegalCasesPage() {
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5">
           {!active ? (
-            <p className="py-10 text-center text-sm text-gray-500">Shikoyatni tanlang.</p>
+            <p className="py-10 text-center text-sm text-gray-500">Şikoyatni tanlang.</p>
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -123,7 +123,7 @@ export default function LegalCasesPage() {
                 <Badge className={STATUS_STYLE[active.status]}>{statusLabel(active.status)}</Badge>
               </div>
               <dl className="grid grid-cols-2 gap-3 text-sm">
-                <Info label="O‘quvchi" value={active.studentName} />
+                <Info label="Öquvçi" value={active.studentName} />
                 <Info label="Guruh" value={active.groupName || "—"} />
                 <Info label="Qarz summasi" value={active.amount ? money(active.amount) : "—"} />
                 <Info label="Mas’ul yurist" value={active.assigneeName ?? "—"} />
@@ -133,23 +133,23 @@ export default function LegalCasesPage() {
               {active.status === "resolved" && (
                 <div className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">
                   <strong>{outcomeLabel(active.outcome)}</strong> · undirildi: {money(active.recoveredAmount)}<br />
-                  Bonus: <strong>{money(active.bonus)}</strong> {active.bonusPaidAt ? `· to‘landi (${formatIsoDate(active.bonusPaidAt.slice(0, 10))})` : "· to‘lanmagan"}
+                  Bonus: <strong>{money(active.bonus)}</strong> {active.bonusPaidAt ? `· tölandi (${formatIsoDate(active.bonusPaidAt.slice(0, 10))})` : "· tölanmagan"}
                 </div>
               )}
 
               <div className="flex flex-wrap gap-2">
-                {active.status === "new" && <button type="button" className={primaryButton} onClick={() => void run(takeCase(active.id))}>Ishga olish</button>}
+                {active.status === "new" && <button type="button" className={primaryButton} onClick={() => void run(takeCase(active.id))}>Işga oliş</button>}
                 {(active.status === "new" || active.status === "in_progress") && (
                   <>
                     <button type="button" className={primaryButton} onClick={() => setDialog("resolve")}>Hal qilindi</button>
-                    <button type="button" className={secondaryButton} onClick={() => setDialog("fail")}>Hal bo‘lmadi</button>
+                    <button type="button" className={secondaryButton} onClick={() => setDialog("fail")}>Hal bölmadi</button>
                   </>
                 )}
                 {(active.status === "resolved" || active.status === "failed") && !active.bonusPaidAt && (
-                  <button type="button" className={secondaryButton} onClick={() => void run(reopenCase(active.id))}><RotateCcw size={15} /> Qayta ochish</button>
+                  <button type="button" className={secondaryButton} onClick={() => void run(reopenCase(active.id))}><RotateCcw size={15} /> Qayta oçiş</button>
                 )}
                 {isAdmin && active.status === "resolved" && active.bonus > 0 && !active.bonusPaidAt && (
-                  <button type="button" className={secondaryButton} onClick={() => void run(markBonusPaid(active.id))}><Award size={15} /> Bonus to‘landi</button>
+                  <button type="button" className={secondaryButton} onClick={() => void run(markBonusPaid(active.id))}><Award size={15} /> Bonus tölandi</button>
                 )}
               </div>
 
@@ -161,27 +161,27 @@ export default function LegalCasesPage() {
                       <li key={file.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 px-3 py-2 text-sm">
                         <a href={assetUrl(file.url)} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-2 font-semibold text-green-700 hover:underline"><Paperclip size={14} /> <span className="truncate">{file.name || "Hujjat"}</span></a>
                         <span className="shrink-0 text-xs text-gray-500">{file.authorName}</span>
-                        {role !== "manager" && <button type="button" onClick={() => void run(removeAttachment(active.id, file.id))} aria-label="Hujjatni o‘chirish" className="text-xs font-semibold text-red-600 hover:underline">O‘chirish</button>}
+                        {role !== "manager" && <button type="button" onClick={() => void run(removeAttachment(active.id, file.id))} aria-label="Hujjatni öçiriş" className="text-xs font-semibold text-red-600 hover:underline">Öçiriş</button>}
                       </li>
                     ))}
                   </ul>
                 )}
                 <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
-                  <Paperclip size={14} /> PDF yoki rasm biriktirish
+                  <Paperclip size={14} /> PDF yoki rasm biriktiriş
                   <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => {
                     const file = event.target.files?.[0]; event.target.value = "";
                     if (!file || !active) return;
                     const kind = file.type === "application/pdf" ? "document" : "image";
                     uploadFile(kind, file)
                       .then((uploaded) => run(addAttachment(active.id, uploaded.url, file.name)))
-                      .catch((cause) => setError(cause instanceof Error ? cause.message : "Faylni yuklab bo‘lmadi."));
+                      .catch((cause) => setError(cause instanceof Error ? cause.message : "Faylni yuklab bölmadi."));
                   }} />
                 </label>
               </div>
 
               <div>
                 <h4 className="mb-2 text-sm font-bold text-gray-900">Yozuvlar</h4>
-                {active.notes.length === 0 ? <p className="text-sm text-gray-500">Hali yozuv yo‘q.</p> : (
+                {active.notes.length === 0 ? <p className="text-sm text-gray-500">Hali yozuv yöq.</p> : (
                   <ul className="space-y-2">
                     {active.notes.map((item) => (
                       <li key={item.id} className="rounded-xl border border-gray-100 px-3 py-2 text-sm">
@@ -192,8 +192,8 @@ export default function LegalCasesPage() {
                   </ul>
                 )}
                 <form onSubmit={submitNote} className="mt-3 flex gap-2">
-                  <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Qo‘ng‘iroq, kelishuv, hujjat haqida yozing…" aria-label="Yozuv" className={inputClass} />
-                  <button type="submit" className={primaryButton}>Qo‘shish</button>
+                  <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Qönğiroq, kelişuv, hujjat haqida yozing…" aria-label="Yozuv" className={inputClass} />
+                  <button type="submit" className={primaryButton}>Qöşiş</button>
                 </form>
               </div>
             </div>
@@ -226,20 +226,20 @@ function ResolveDialog({ item, onClose, onDone }: { item: LegalCase; onClose: ()
   const [amount, setAmount] = useState(String(item.amount || ""));
   const [note, setNote] = useState("");
   return (
-    <Dialog title="Shikoyatni hal qilish" onClose={onClose} onSubmit={(event) => { event.preventDefault(); onDone({ outcome, recoveredAmount: Number(amount) || 0, note }); }}>
+    <Dialog title="Şikoyatni hal qiliş" onClose={onClose} onSubmit={(event) => { event.preventDefault(); onDone({ outcome, recoveredAmount: Number(amount) || 0, note }); }}>
       <label className="block text-sm">Natija
         <select className={inputClass} value={outcome} onChange={(event) => setOutcome(event.target.value as CaseOutcome)}>
           {OUTCOMES.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
       </label>
-      <label className="block text-sm">Undirilgan / kelishilgan summa (so‘m)
+      <label className="block text-sm">Undirilgan / kelişilgan summa (söm)
         <MoneyInput min={0} className={inputClass} value={amount} onChange={(event) => setAmount(event.target.value)} />
       </label>
       <label className="block text-sm">Izoh
         <textarea className={inputClass} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
       </label>
       <p className="text-xs text-gray-500">Bonus: {money(Math.max(BONUS_MIN, Math.round(((Number(amount) || item.amount) * BONUS_PERCENT) / 100)))}</p>
-      <button type="submit" className={primaryButton}>Hal qilindi deb belgilash</button>
+      <button type="submit" className={primaryButton}>Hal qilindi deb belgilaş</button>
     </Dialog>
   );
 }
@@ -247,11 +247,11 @@ function ResolveDialog({ item, onClose, onDone }: { item: LegalCase; onClose: ()
 function FailDialog({ onClose, onDone }: { onClose: () => void; onDone: (reason: string) => void }) {
   const [reason, setReason] = useState("");
   return (
-    <Dialog title="Hal bo‘lmadi" onClose={onClose} onSubmit={(event) => { event.preventDefault(); onDone(reason); }}>
+    <Dialog title="Hal bölmadi" onClose={onClose} onSubmit={(event) => { event.preventDefault(); onDone(reason); }}>
       <label className="block text-sm">Sababi
         <textarea className={inputClass} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
       </label>
-      <button type="submit" className={primaryButton}>Saqlash</button>
+      <button type="submit" className={primaryButton}>Saqlaş</button>
     </Dialog>
   );
 }
@@ -261,7 +261,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((current) => ({ ...current, [key]: value }));
   return (
-    <Dialog title="Yangi shikoyat" onClose={onClose} wide onSubmit={(event) => {
+    <Dialog title="Yangi şikoyat" onClose={onClose} wide onSubmit={(event) => {
       event.preventDefault();
       void createCase({ ...form, amount: Number(form.amount) || 0 }).then((result) => {
         if (result.ok) onClose(); else setError(result.error);
@@ -274,27 +274,27 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <label className="block text-sm">Turi
           <select className={inputClass} value={form.category} onChange={(event) => set("category", event.target.value as CaseCategory)}>{CATEGORIES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
         </label>
-        <label className="block text-sm">O‘quvchi
+        <label className="block text-sm">Öquvçi
           <input className={inputClass} value={form.studentName} onChange={(event) => set("studentName", event.target.value)} />
         </label>
         <label className="block text-sm">Guruh
           <input className={inputClass} value={form.groupName} onChange={(event) => set("groupName", event.target.value)} />
         </label>
-        <label className="block text-sm">Qarz summasi (so‘m)
+        <label className="block text-sm">Qarz summasi (söm)
           <MoneyInput min={0} className={inputClass} value={form.amount} onChange={(event) => set("amount", event.target.value)} />
         </label>
         <label className="block text-sm">Muhimlik
-          <select className={inputClass} value={form.priority} onChange={(event) => set("priority", event.target.value as Priority)}><option value="normal">Oddiy</option><option value="high">Shoshilinch</option></select>
+          <select className={inputClass} value={form.priority} onChange={(event) => set("priority", event.target.value as Priority)}><option value="normal">Oddiy</option><option value="high">Şoşilinç</option></select>
         </label>
       </div>
       <label className="block text-sm">Sarlavha
-        <input className={inputClass} value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="Masalan: 2 oy kurs puli to‘lanmagan" />
+        <input className={inputClass} value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="Masalan: 2 oy kurs puli tölanmagan" />
       </label>
       <label className="block text-sm">Tafsilot
         <textarea className={inputClass} rows={3} value={form.description} onChange={(event) => set("description", event.target.value)} />
       </label>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <button type="submit" className={primaryButton}>Yuridik bo‘limga yuborish</button>
+      <button type="submit" className={primaryButton}>Yuridik bölimga yuboriş</button>
     </Dialog>
   );
 }

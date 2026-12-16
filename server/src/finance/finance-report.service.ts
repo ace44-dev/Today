@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import ExcelJS from 'exceljs';
 import { FinanceService } from './finance.service.js';
 
-const METHOD: Record<string, string> = { cash: 'Naqd', card: 'Karta', transfer: 'O‘tkazma' };
+const METHOD: Record<string, string> = { cash: 'Naqd', card: 'Karta', transfer: 'Ötkazma' };
 const MONEY = '#,##0';
 const HEAD_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
 const TOTAL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
@@ -37,20 +37,20 @@ export class FinanceReportService {
     sum.getCell('A3').value = `Tayyorlandi: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · ${user?.name ?? '—'}`;
     sum.getCell('A3').font = { color: { argb: 'FF64748B' } };
     if (data.truncated) {
-      sum.getCell('A4').value = 'Diqqat: yozuvlar 20 000 tadan oshdi, ro‘yxatlar qisqartirildi. Davrni kichraytiring.';
+      sum.getCell('A4').value = 'Diqqat: yozuvlar 20 000 tadan oşdi, röyxatlar qisqartirildi. Davrni kiçraytiring.';
       sum.getCell('A4').font = { bold: true, color: { argb: 'FFB91C1C' } };
     }
 
     const kpiHead = sum.getRow(6);
-    kpiHead.values = ['Ko‘rsatkich', 'Qiymat'];
+    kpiHead.values = ['Körsatkiç', 'Qiymat'];
     this.styleHead(kpiHead, 2);
     const kpis: [string, number | { formula: string; result: number }, string?][] = [
-      ['Tushum (davr)', incomeTotal],
+      ['Tuşum (davr)', incomeTotal],
       ['Xarajat (davr)', expenseTotal],
-      ['Balans (tushum − xarajat)', { formula: 'B7-B8', result: incomeTotal - expenseTotal }],
-      ['To‘lovlar soni', data.payments.length, '#,##0'],
+      ['Balans (tuşum − xarajat)', { formula: 'B7-B8', result: incomeTotal - expenseTotal }],
+      ['Tölovlar soni', data.payments.length, '#,##0'],
       ['Joriy jami qarz', data.debts.totals.debt],
-      ['Qarzdor o‘quvchilar soni', data.debts.totals.students, '#,##0'],
+      ['Qarzdor öquvçilar soni', data.debts.totals.students, '#,##0'],
     ];
     kpis.forEach(([label, value, format], index) => {
       const row = sum.getRow(7 + index);
@@ -64,7 +64,7 @@ export class FinanceReportService {
     sum.getCell(`A${monthsStart - 1}`).value = 'Oxirgi 12 oy';
     sum.getCell(`A${monthsStart - 1}`).font = { bold: true, size: 12 };
     const monthHead = sum.getRow(monthsStart);
-    monthHead.values = ['Oy', 'Tushum', 'Xarajat', 'Kitob buyurtmalari', 'Qoldiq'];
+    monthHead.values = ['Oy', 'Tuşum', 'Xarajat', 'Kitob buyurtmalari', 'Qoldiq'];
     this.styleHead(monthHead, 5);
     [...data.summary.months].reverse().forEach((month, index) => {
       const r = monthsStart + 1 + index;
@@ -74,10 +74,10 @@ export class FinanceReportService {
     });
 
     // ---- Tushumlar ----
-    const pay = wb.addWorksheet('Tushumlar', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const pay = wb.addWorksheet('Tuşumlar', { views: [{ state: 'frozen', ySplit: 1 }] });
     pay.columns = [
       { header: 'Sana', key: 'paidAt', width: 13 },
-      { header: 'O‘quvchi', key: 'studentName', width: 28 },
+      { header: 'Öquvçi', key: 'studentName', width: 28 },
       { header: 'Guruh', key: 'groupName', width: 26 },
       { header: 'Usul', key: 'method', width: 12 },
       { header: 'Summa', key: 'amount', width: 16, style: { numFmt: MONEY } },
@@ -108,15 +108,15 @@ export class FinanceReportService {
     // ---- Qarzdorlar ----
     const debt = wb.addWorksheet('Qarzdorlar', { views: [{ state: 'frozen', ySplit: 1 }] });
     debt.columns = [
-      { header: 'O‘quvchi', key: 'fullName', width: 28 },
+      { header: 'Öquvçi', key: 'fullName', width: 28 },
       { header: 'Telefon', key: 'phone', width: 18 },
       { header: 'Ota-ona telefoni', key: 'parentPhone', width: 18 },
       { header: 'Guruh', key: 'groups', width: 30 },
       { header: 'Kutilgan', key: 'expected', width: 15, style: { numFmt: MONEY } },
-      { header: 'To‘langan', key: 'paid', width: 15, style: { numFmt: MONEY } },
+      { header: 'Tölangan', key: 'paid', width: 15, style: { numFmt: MONEY } },
       { header: 'Qarz', key: 'debt', width: 15, style: { numFmt: MONEY } },
-      { header: 'Necha oy', key: 'monthsBehind', width: 11 },
-      { header: 'Oxirgi to‘lov', key: 'lastPaymentAt', width: 14 },
+      { header: 'Neça oy', key: 'monthsBehind', width: 11 },
+      { header: 'Oxirgi tölov', key: 'lastPaymentAt', width: 14 },
     ];
     this.styleHead(debt.getRow(1), 9);
     for (const row of data.debts.items) debt.addRow({ ...row, lastPaymentAt: row.lastPaymentAt?.slice(0, 10) ?? '' });

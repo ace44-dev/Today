@@ -58,7 +58,7 @@ export class NotificationsService {
       let reason = '';
       if (!phone) {
         status = 'skipped';
-        reason = 'Yaroqli telefon raqami yo‘q.';
+        reason = 'Yaroqli telefon raqami yöq.';
       } else if (await this.recentlyReminded(item.studentId)) {
         status = 'skipped';
         reason = `Oxirgi ${REMINDER_COOLDOWN_DAYS} kunda eslatma yuborilgan.`;

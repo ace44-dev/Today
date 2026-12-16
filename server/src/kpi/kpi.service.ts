@@ -63,7 +63,7 @@ export class KpiService {
   }
 
   private checkPeriod(period: string) {
-    if (!PERIOD_PATTERN.test(period)) throw new BadRequestException('Davr YYYY-OO ko‘rinishida bo‘lsin.');
+    if (!PERIOD_PATTERN.test(period)) throw new BadRequestException('Davr YYYY-OO körinişida bölsin.');
   }
 
   /** Xodimlar bo'yicha: oylik (Oyliklar bo'limida belgilanadi) va tanlangan oydagi KPI manbalari. */
@@ -130,9 +130,9 @@ export class KpiService {
 
   async updateRule(key: string, dto: UpdateKpiRuleDto) {
     const [rule] = await this.dataSource.query(`SELECT key FROM kpi_rules WHERE key = $1`, [key]);
-    if (!rule) throw new NotFoundException('Bunday KPI qoidasi yo‘q.');
+    if (!rule) throw new NotFoundException('Bunday KPI qoidasi yöq.');
     if (dto.levels !== undefined) {
-      if (!key.startsWith('result_')) throw new BadRequestException('Daraja jadvali faqat natija qoidalari uchun.');
+      if (!key.startsWith('result_')) throw new BadRequestException('Daraja jadvali faqat natija qoidalari uçun.');
       const labels = dto.levels.map((level) => level.label.trim().toLowerCase());
       if (new Set(labels).size !== labels.length) throw new BadRequestException('Darajalar nomi takrorlanmasin.');
     }
@@ -156,7 +156,7 @@ export class KpiService {
   /** Xato olib qo'yilgan KPI'ni qaytarish (faqat jarima yozuvi o'chadi, boshqa yozuvlar emas). */
   async removePenalty(entryId: number) {
     const rows = await this.dataSource.query(`DELETE FROM kpi_entries WHERE id = $1 AND ref_type = 'penalty' RETURNING id`, [entryId]);
-    if (!rows.length) throw new NotFoundException('Bunday olib qo‘yilgan KPI topilmadi.');
+    if (!rows.length) throw new NotFoundException('Bunday olib qöyilgan KPI topilmadi.');
     return { ok: true };
   }
 

@@ -3,7 +3,7 @@ import * as bcrypt from 'bcryptjs';
 import { ACCESS_CODE_LENGTH, ACCESS_CODE_PREFIX, generateAccessCode, issueStudentCredentials, STUDENT_PASSWORD_LENGTH } from './student-credentials.js';
 
 describe('generateAccessCode', () => {
-  it('TD- va 5 ta o‘xshash belgisiz harf yoki raqam', () => {
+  it('TD- va 5 ta öxşaş belgisiz harf yoki raqam', () => {
     for (let i = 0; i < 200; i += 1) {
       const code = generateAccessCode();
       expect(code.startsWith(ACCESS_CODE_PREFIX)).toBe(true);
@@ -19,7 +19,7 @@ describe('issueStudentCredentials', () => {
     return query;
   };
 
-  it('parol shifrlanib saqlanadi, ochiq ko‘rinishi faqat qaytadi', async () => {
+  it('parol şifrlanib saqlanadi, oçiq körinişi faqat qaytadi', async () => {
     const query = db([[]]);
     const result = await issueStudentCredentials({ query }, 7);
     expect(result.accessCode).toBe('TD-AAAAA');
@@ -30,7 +30,7 @@ describe('issueStudentCredentials', () => {
     expect(await bcrypt.compare(result.password, update[1]![2] as string)).toBe(true);
   });
 
-  it('kod band bo‘lsa boshqa kod tanlanadi (yozishgacha tekshiriladi)', async () => {
+  it('kod band bölsa boşqa kod tanlanadi (yozişgaça tekşiriladi)', async () => {
     const query = db([[{ '?column?': 1 }], []]);
     await issueStudentCredentials({ query }, 1);
     expect(query.mock.calls.filter(([sql]) => sql.startsWith('SELECT'))).toHaveLength(2);

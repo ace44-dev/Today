@@ -21,7 +21,7 @@ describe('buildDebtMessage', () => {
     const text = buildDebtMessage({ centerName: 'Today', studentName: 'Ali Valiyev', groups: 'Matematika A1', debt: 1250000 });
     expect(text).toContain('Ali Valiyev');
     expect(text).toContain('Matematika A1');
-    expect(text).toContain('1 250 000 so');
+    expect(text).toContain('1 250 000 söm');
     expect(text.endsWith('Today')).toBe(true);
   });
 });

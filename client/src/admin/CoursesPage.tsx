@@ -55,7 +55,7 @@ export default function CoursesPage() {
 			setCourses(await getAdminCourses())
 		} catch (cause) {
 			setError(
-				cause instanceof Error ? cause.message : 'Kurslarni yuklab bo‘lmadi.',
+				cause instanceof Error ? cause.message : 'Kurslarni yuklab bölmadi.',
 			)
 		} finally {
 			setLoading(false)
@@ -105,7 +105,7 @@ export default function CoursesPage() {
 			await loadCourses()
 		} catch (cause) {
 			setError(
-				cause instanceof Error ? cause.message : 'Kursni saqlab bo‘lmadi.',
+				cause instanceof Error ? cause.message : 'Kursni saqlab bölmadi.',
 			)
 		} finally {
 			setSaving(false)
@@ -120,7 +120,7 @@ export default function CoursesPage() {
 			await loadCourses()
 		} catch (cause) {
 			setError(
-				cause instanceof Error ? cause.message : 'Kursni o‘chirib bo‘lmadi.',
+				cause instanceof Error ? cause.message : 'Kursni öçirib bölmadi.',
 			)
 		}
 	}
@@ -143,7 +143,7 @@ export default function CoursesPage() {
 				</span>
 				<div>
 					<h2>Kurslar</h2>
-					<p>Kurslarni qo‘shing va ma’lumotlarini boshqaring.</p>
+					<p>Kurslarni qöşing va ma’lumotlarini boşqaring.</p>
 				</div>
 				<div className='ml-auto flex gap-2'>
 					<button
@@ -152,14 +152,14 @@ export default function CoursesPage() {
 						disabled={loading}
 						className='inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50'
 					>
-						<RefreshCw size={16} /> Yangilash
+						<RefreshCw size={16} /> Yangilaş
 					</button>
 					<button
 						type='button'
 						onClick={openCreate}
 						className='inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700'
 					>
-						<Plus size={17} /> Kurs qo‘shish
+						<Plus size={17} /> Kurs qöşiş
 					</button>
 				</div>
 			</div>
@@ -180,11 +180,11 @@ export default function CoursesPage() {
 				>
 					<div className='mb-5 flex items-center justify-between'>
 						<h3 className='text-lg font-bold'>
-							{editingId === null ? 'Yangi kurs' : 'Kursni tahrirlash'}
+							{editingId === null ? 'Yangi kurs' : 'Kursni tahrirlaş'}
 						</h3>
 						<button
 							type='button'
-							aria-label='Formani yopish'
+							aria-label='Formani yopiş'
 							onClick={() => setFormOpen(false)}
 							className='rounded-lg p-2 text-gray-500 hover:bg-gray-100'
 						>
@@ -219,7 +219,7 @@ export default function CoursesPage() {
 							/>
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
-							Yo‘nalish
+							Yönaliş
 							<input
 								required
 								maxLength={100}
@@ -230,7 +230,7 @@ export default function CoursesPage() {
 							/>
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
-							Narxi (so‘m)
+							Narxi (söm)
 							<MoneyInput decimals
 								required
 								min='0'
@@ -263,7 +263,7 @@ export default function CoursesPage() {
 							Faol kurs
 						</label>
 						<div className='sm:col-span-2'>
-							<FileUpload kind='image' label='Kurs rasmi (saytda ko‘rinadi)' value={form.imageUrl ?? ''} onChange={url => setField('imageUrl', url)} aspect='aspect-[16/9]' />
+							<FileUpload kind='image' label='Kurs rasmi (saytda körinadi)' value={form.imageUrl ?? ''} onChange={url => setField('imageUrl', url)} aspect='aspect-[16/9]' />
 						</div>
 						<label className='text-sm font-semibold text-gray-700 sm:col-span-2'>
 							Tavsif
@@ -275,7 +275,7 @@ export default function CoursesPage() {
 								className={inputClass}
 								value={form.description}
 								onChange={e => setField('description', e.target.value)}
-								placeholder='Kurs haqida qisqacha ma’lumot'
+								placeholder='Kurs haqida qisqaça ma’lumot'
 							/>
 						</label>
 					</div>
@@ -285,13 +285,13 @@ export default function CoursesPage() {
 							onClick={() => setFormOpen(false)}
 							className='rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50'
 						>
-							Bekor qilish
+							Bekor qiliş
 						</button>
 						<button
 							disabled={saving}
 							className='rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50'
 						>
-							{saving ? 'Saqlanmoqda…' : 'Saqlash'}
+							{saving ? 'Saqlanmoqda…' : 'Saqlaş'}
 						</button>
 					</div>
 				</form>
@@ -306,10 +306,10 @@ export default function CoursesPage() {
 					<div className='p-10 text-center'>
 						<BookOpen className='mx-auto text-gray-400' size={34} />
 						<h3 className='mt-4 font-bold text-gray-900'>
-							Kurslar hali qo‘shilmagan
+							Kurslar hali qöşilmagan
 						</h3>
 						<p className='mt-2 text-sm text-gray-500'>
-							“Kurs qo‘shish” tugmasi orqali birinchi kursni yarating.
+							“Kurs qöşiş” tugmasi orqali birinçi kursni yarating.
 						</p>
 					</div>
 				) : (
@@ -318,7 +318,7 @@ export default function CoursesPage() {
 							<thead className='bg-gray-50 text-xs uppercase tracking-wide text-gray-500'>
 								<tr>
 									<th className='px-5 py-4'>Kurs</th>
-									<th className='px-5 py-4'>Yo‘nalish</th>
+									<th className='px-5 py-4'>Yönaliş</th>
 									<th className='px-5 py-4'>Narxi</th>
 									<th className='px-5 py-4'>Davomiyligi</th>
 									<th className='px-5 py-4'>Holati</th>
@@ -340,7 +340,7 @@ export default function CoursesPage() {
 											{course.category}
 										</td>
 										<td className='whitespace-nowrap px-5 py-4 text-gray-700'>
-											{Number(course.price).toLocaleString('uz-UZ')} so‘m
+											{Number(course.price).toLocaleString('uz-UZ')} söm
 										</td>
 										<td className='whitespace-nowrap px-5 py-4 text-gray-700'>
 											{course.durationWeeks} hafta
@@ -357,7 +357,7 @@ export default function CoursesPage() {
 												<button
 													type='button'
 													onClick={() => openEdit(course)}
-													aria-label={`${course.title} kursini tahrirlash`}
+													aria-label={`${course.title} kursini tahrirlaş`}
 													className='rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50'
 												>
 													<Pencil size={15} />
@@ -366,7 +366,7 @@ export default function CoursesPage() {
 													<button
 														type='button'
 														onClick={() => void removeCourse(course)}
-														aria-label={`${course.title} kursini faolsizlantirish`}
+														aria-label={`${course.title} kursini faolsizlantiriş`}
 														className='rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50'
 													>
 														<Trash2 size={15} />

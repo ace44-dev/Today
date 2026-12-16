@@ -29,14 +29,14 @@ export default function FileUpload({ kind, value, onChange, label, aspect = "asp
     if (!file) return;
     setError("");
     if (file.size > UPLOAD_LIMIT_MB[kind] * 1024 * 1024) {
-      setError(`Fayl hajmi ${UPLOAD_LIMIT_MB[kind]} MB dan oshmasligi kerak.`);
+      setError(`Fayl hajmi ${UPLOAD_LIMIT_MB[kind]} MB dan oşmasligi kerak.`);
       return;
     }
     setBusy(true);
     try {
       onChange((await uploadFile(kind, file)).url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Faylni yuklab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Faylni yuklab bölmadi.");
     } finally {
       setBusy(false);
     }
@@ -53,14 +53,14 @@ export default function FileUpload({ kind, value, onChange, label, aspect = "asp
         ) : (
           value && (
             <a href={assetUrl(value)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">
-              <FileText size={14} /> PDF ni ochish
+              <FileText size={14} /> PDF ni oçiş
             </a>
           )
         )}
         <div className="flex flex-col items-start gap-2">
           <label htmlFor={inputId} className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
             {busy ? <LoaderCircle size={14} className="animate-spin" /> : <ImagePlus size={14} />}
-            {busy ? "Yuklanmoqda…" : value ? "Almashtirish" : kind === "image" ? "Rasm tanlash" : "PDF tanlash"}
+            {busy ? "Yuklanmoqda…" : value ? "Almaştiriş" : kind === "image" ? "Rasm tanlaş" : "PDF tanlaş"}
           </label>
           <input
             id={inputId}
@@ -75,12 +75,12 @@ export default function FileUpload({ kind, value, onChange, label, aspect = "asp
           />
           {value && (
             <button type="button" onClick={() => onChange("")} className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline">
-              <Trash2 size={12} /> Olib tashlash
+              <Trash2 size={12} /> Olib taşlaş
             </button>
           )}
         </div>
       </div>
-      <p className="mt-1 text-xs text-gray-500">{kind === "image" ? "JPG, PNG yoki WEBP" : "PDF"}, {UPLOAD_LIMIT_MB[kind]} MB gacha.</p>
+      <p className="mt-1 text-xs text-gray-500">{kind === "image" ? "JPG, PNG yoki WEBP" : "PDF"}, {UPLOAD_LIMIT_MB[kind]} MB gaça.</p>
       {error && <p role="alert" className="mt-1 text-xs font-semibold text-red-600">{error}</p>}
     </div>
   );
@@ -104,7 +104,7 @@ export function MyAvatar() {
               setValue(result.avatarUrl ?? "");
               setStoredAvatar(result.avatarUrl);
             })
-            .catch((cause) => setError(cause instanceof Error ? cause.message : "Rasmni saqlab bo‘lmadi."));
+            .catch((cause) => setError(cause instanceof Error ? cause.message : "Rasmni saqlab bölmadi."));
         }}
       />
       {error && <p role="alert" className="mt-1 text-xs font-semibold text-red-600">{error}</p>}

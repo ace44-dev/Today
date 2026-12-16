@@ -16,17 +16,17 @@ export default function PsychTest({ studentName, onDone }: { studentName: string
 		let cancelled = false
 		getPsychQuestions()
 			.then(list => { if (!cancelled) { setQuestions(list); setLoadError('') } })
-			.catch(cause => { if (!cancelled) setLoadError(cause instanceof Error ? cause.message : 'Savollarni yuklab bo‘lmadi.') })
+			.catch(cause => { if (!cancelled) setLoadError(cause instanceof Error ? cause.message : 'Savollarni yuklab bölmadi.') })
 		return () => { cancelled = true }
 	}, [attempt])
 
 	if (!questions || questions.length === 0) {
 		return (
-			<main className="exam-run-shell" aria-label="So‘rovnoma">
+			<main className="exam-run-shell" aria-label="Sörovnoma">
 				<section className="exam-run-quiz-card">
-					<h1>{loadError || (questions ? 'So‘rovnoma savollari yo‘q.' : 'Yuklanmoqda…')}</h1>
-					{loadError && <button type="button" onClick={() => setAttempt(current => current + 1)}>Qayta urinish</button>}
-					{questions && questions.length === 0 && <button type="button" onClick={() => onDone({})}>Davom etish</button>}
+					<h1>{loadError || (questions ? 'Sörovnoma savollari yöq.' : 'Yuklanmoqda…')}</h1>
+					{loadError && <button type="button" onClick={() => setAttempt(current => current + 1)}>Qayta uriniş</button>}
+					{questions && questions.length === 0 && <button type="button" onClick={() => onDone({})}>Davom etiş</button>}
 				</section>
 			</main>
 		)
@@ -37,14 +37,14 @@ export default function PsychTest({ studentName, onDone }: { studentName: string
 	const isLast = index === questions.length - 1
 
 	return (
-		<main className="exam-run-shell" aria-label="So‘rovnoma">
+		<main className="exam-run-shell" aria-label="Sörovnoma">
 			<div className="exam-run-orbit" aria-hidden="true" />
 			<header className="exam-run-header">
-				<div className="exam-run-brand"><span><ClipboardList size={19} /></span><div><small>TODAY TA’LIM · QABUL</small><strong>Qisqa so‘rovnoma</strong></div></div>
+				<div className="exam-run-brand"><span><ClipboardList size={19} /></span><div><small>TODAY TA’LIM · QABUL</small><strong>Qisqa sörovnoma</strong></div></div>
 			</header>
 			<section className="exam-run-quiz-card">
 				<div className="exam-run-quiz-top">
-					<div><span className="exam-run-kicker">To‘g‘ri yoki noto‘g‘ri javob yo‘q</span><strong>{studentName}</strong></div>
+					<div><span className="exam-run-kicker">Töğri yoki notöğri javob yöq</span><strong>{studentName}</strong></div>
 					<span className="exam-run-quiz-count">{index + 1}<i> / {questions.length}</i></span>
 				</div>
 				<div className="exam-run-quiz-progress"><span style={{ width: `${((index + 1) / questions.length) * 100}%` }} /></div>
@@ -59,7 +59,7 @@ export default function PsychTest({ studentName, onDone }: { studentName: string
 				<footer className="exam-run-quiz-footer">
 					<span />
 					<button type="button" disabled={picked === undefined} onClick={() => (isLast ? onDone(answers) : setIndex(current => current + 1))}>
-						{isLast ? 'Yakunlash' : 'Keyingi savol'} <span>→</span>
+						{isLast ? 'Yakunlaş' : 'Keyingi savol'} <span>→</span>
 					</button>
 				</footer>
 			</section>

@@ -50,7 +50,7 @@ export async function loginAdmin(
       body: JSON.stringify({ ...(identifier.includes('@') ? { email: identifier.trim() } : { phone: identifier.trim() }), password }),
     });
   } catch {
-    throw new Error('Serverga ulanib bo‘lmadi. Backend ishga tushganini tekshiring.');
+    throw new Error('Serverga ulanib bölmadi. Backend işga tuşganini tekşiring.');
   }
 
   const responseText = await response.text();
@@ -69,19 +69,19 @@ export async function loginAdmin(
     const error = new Error(
       serverMessage ||
         (response.status >= 500
-          ? 'Serverda xatolik. Backend va ma’lumotlar bazasini tekshiring.'
-          : 'Login yoki parol noto‘g‘ri.'),
+          ? 'Serverda xatolik. Backend va ma’lumotlar bazasini tekşiring.'
+          : 'Login yoki parol notöğri.'),
     );
     Object.assign(error, { status: response.status });
     throw error;
   }
 
   if (!responseText.trim()) {
-    throw new Error('Server bo‘sh javob qaytardi. Backend sozlamalarini tekshiring.');
+    throw new Error('Server böş javob qaytardi. Backend sozlamalarini tekşiring.');
   }
 
   if (!data.accessToken || !data.user || !LOGIN_ROLES.includes(data.user.role)) {
-    throw new Error('Bu hisob turi bilan tizimga kirib bo‘lmadi.');
+    throw new Error('Bu hisob turi bilan tizimga kirib bölmadi.');
   }
 
   storeLoginSession(data.accessToken, data.user);

@@ -58,14 +58,14 @@ export default function TelegramEntry() {
         const result = await loginAdmin(identity, password);
         if (result.user.role !== 'teacher') {
           logoutAdmin();
-          setError('Bu ilova o‘qituvchi va o‘quvchilar uchun. Boshqa hisoblar veb-panel orqali kiradi.');
+          setError('Bu ilova öqituvçi va öquvçilar uçun. Boşqa hisoblar veb-panel orqali kiradi.');
           return;
         }
         clearSignedOut();
         navigate(TEACHER_PATH, { replace: true });
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Kirishda xatolik.');
+      setError(cause instanceof Error ? cause.message : 'Kirişda xatolik.');
     } finally { setBusy(false); }
   }
 
@@ -74,11 +74,11 @@ export default function TelegramEntry() {
   const kind = classifyIdentity(identity);
   const Icon = ICONS[kind];
   return <MobileLogin
-    title="Xush kelibsiz" subtitle="O‘qituvchi va o‘quvchilar uchun bitta kirish."
+    title="Xuş kelibsiz" subtitle="Öqituvçi va öquvçilar uçun bitta kiriş."
     identifier={{
       label: 'Email, telefon yoki kod', placeholder: 'ism@today.uz', icon: <Icon size={20} />,
       value: identity, onChange: setIdentity, inputMode: 'text', autoComplete: 'username',
     }}
     password={password} onPassword={setPassword} busy={busy} error={error} onSubmit={() => void submit()}
-    hint="O‘quvchi kodi va parolini o‘qituvchingizdan oling" restoreChrome="#f4f5f8" />;
+    hint="Öquvçi kodi va parolini öqituvçingizdan oling" restoreChrome="#f4f5f8" />;
 }

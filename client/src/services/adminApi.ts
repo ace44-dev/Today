@@ -32,14 +32,14 @@ export async function adminApi<T>(
   }
 
   if (response.status === 403) {
-    throw new Error('Bu amal uchun huquqingiz yetarli emas.');
+    throw new Error('Bu amal uçun huquqingiz yetarli emas.');
   }
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(
       (Array.isArray(data.message) ? data.message.join(' ') : data.message) ||
-        'API so‘rovida xatolik.',
+        'API sörovida xatolik.',
     );
   }
 

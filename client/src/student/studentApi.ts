@@ -113,7 +113,7 @@ async function request<T>(path: string, init: RequestInit = {}, auth = true): Pr
   const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(init.headers as Record<string, string> | undefined) };
   if (auth) {
     const token = getStudentToken();
-    if (!token) throw new Error('O‘quvchi hisobi bilan kiring.');
+    if (!token) throw new Error('Öquvçi hisobi bilan kiring.');
     headers.Authorization = `Bearer ${token}`;
   }
   const response = await fetch(`${API_URL}${path}`, { ...init, headers });
@@ -123,7 +123,7 @@ async function request<T>(path: string, init: RequestInit = {}, auth = true): Pr
       ? (payload as { message: string[] }).message.join(' ')
       : (payload as { message?: string }).message;
     if (response.status === 401) logoutStudent();
-    throw new Error(message || 'So‘rovni bajarib bo‘lmadi.');
+    throw new Error(message || 'Sörovni bajarib bölmadi.');
   }
   return payload as T;
 }
@@ -158,14 +158,14 @@ export const submitHomework = (lessonId: number, answer: string, fileUrl?: strin
 /** Uy vazifasi uchun rasm yoki PDF yuklaydi; saqlangan fayl yo'lini qaytaradi. */
 export async function uploadStudentFile(file: File): Promise<string> {
   const token = getStudentToken();
-  if (!token) throw new Error('O‘quvchi hisobi bilan kiring.');
+  if (!token) throw new Error('Öquvçi hisobi bilan kiring.');
   const isPdf = file.type === 'application/pdf';
-  if (file.size > (isPdf ? 20 : 5) * 1024 * 1024) throw new Error(`Fayl hajmi ${isPdf ? 20 : 5} MB dan oshmasligi kerak.`);
+  if (file.size > (isPdf ? 20 : 5) * 1024 * 1024) throw new Error(`Fayl hajmi ${isPdf ? 20 : 5} MB dan oşmasligi kerak.`);
   const body = new FormData();
   body.append('file', file);
   const response = await fetch(`${API_URL}/uploads/${isPdf ? 'document' : 'image'}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
   const payload = await response.json().catch(() => ({})) as { url?: string; message?: string | string[] };
-  if (!response.ok || !payload.url) throw new Error((Array.isArray(payload.message) ? payload.message.join(' ') : payload.message) || 'Faylni yuklab bo‘lmadi.');
+  if (!response.ok || !payload.url) throw new Error((Array.isArray(payload.message) ? payload.message.join(' ') : payload.message) || 'Faylni yuklab bölmadi.');
   return payload.url;
 }
 export const getStudentShop = () => request<ShopData>('/student/shop');

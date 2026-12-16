@@ -131,7 +131,7 @@ export class PublisherService {
       const current = order.status as OrderStatus;
       const currentStage = stageOf(current);
       if (!currentStage) {
-        throw new BadRequestException('Bekor qilingan buyurtma bosqichini o‘zgartirib bo‘lmaydi.');
+        throw new BadRequestException('Bekor qilingan buyurtma bosqiçini özgartirib bölmaydi.');
       }
       if (currentStage === target) return;
 
@@ -142,7 +142,7 @@ export class PublisherService {
 
       const diff = PORTAL_STAGES.indexOf(target) - PORTAL_STAGES.indexOf(currentStage);
       if (Math.abs(diff) !== 1) {
-        throw new BadRequestException('Buyurtma bosqichini faqat bir pog‘ona o‘zgartirish mumkin.');
+        throw new BadRequestException('Buyurtma bosqiçini faqat bir poğona özgartiriş mumkin.');
       }
 
       // Tayyorlash boshlanganda katalog narxi qayd etilmagan qatorlarga yoziladi.
@@ -156,7 +156,7 @@ export class PublisherService {
         );
       }
 
-      const note = diff > 0 ? 'Nashriyot portali' : 'Bosqich qaytarildi (nashriyot portali)';
+      const note = diff > 0 ? 'Naşriyot portali' : 'Bosqiç qaytarildi (naşriyot portali)';
       for (const status of pathFor(current, target)) {
         await manager.query(
           `UPDATE book_orders SET status = $2, updated_at = now() WHERE id = $1`,
@@ -298,7 +298,7 @@ export class PublisherService {
       [branch, centerName, orderId ?? 0],
     );
     if (orderId && !open.some((order) => order.id === orderId)) {
-      throw new BadRequestException('Bu buyurtma bo‘yicha qarz yo‘q yoki u boshqa filialga tegishli.');
+      throw new BadRequestException('Bu buyurtma böyiça qarz yöq yoki u boşqa filialga tegişli.');
     }
 
     let remaining = amount;
@@ -348,7 +348,7 @@ export class PublisherService {
       const [payment] = await manager.query(
         `INSERT INTO book_payments (branch, amount, paid_at, note, order_id, created_by)
          VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5, $6) RETURNING id`,
-        [branch, dto.amount, dto.date ?? null, dto.note?.trim() || 'Qo‘lda kiritilgan to‘lov', dto.orderId ?? null, userId],
+        [branch, dto.amount, dto.date ?? null, dto.note?.trim() || 'Qölda kiritilgan tölov', dto.orderId ?? null, userId],
       );
       await this.allocate(manager, payment.id, branch, dto.amount, dto.orderId);
       return payment.id as number;
@@ -359,7 +359,7 @@ export class PublisherService {
   async updatePayment(id: number, dto: PortalPaymentUpdateDto) {
     await this.dataSource.transaction(async (manager) => {
       const [payment] = await manager.query(`SELECT id, branch, amount::float8 AS amount FROM book_payments WHERE id = $1 FOR UPDATE`, [id]);
-      if (!payment) throw new NotFoundException('To‘lov topilmadi.');
+      if (!payment) throw new NotFoundException('Tölov topilmadi.');
       await this.release(manager, id, payment.branch, payment.amount);
       await manager.query(
         `UPDATE book_payments
@@ -375,7 +375,7 @@ export class PublisherService {
   async removePayment(id: number) {
     await this.dataSource.transaction(async (manager) => {
       const [payment] = await manager.query(`SELECT id, branch, amount::float8 AS amount FROM book_payments WHERE id = $1 FOR UPDATE`, [id]);
-      if (!payment) throw new NotFoundException('To‘lov topilmadi.');
+      if (!payment) throw new NotFoundException('Tölov topilmadi.');
       await this.release(manager, id, payment.branch, payment.amount);
       await manager.query(`DELETE FROM book_payments WHERE id = $1`, [id]);
     });
@@ -384,7 +384,7 @@ export class PublisherService {
 
   private async findPayment(id: number) {
     const [row] = await this.dataSource.query(`${this.PAYMENT_SQL} WHERE id = $1`, [id]);
-    if (!row) throw new NotFoundException('To‘lov topilmadi.');
+    if (!row) throw new NotFoundException('Tölov topilmadi.');
     return row;
   }
 }

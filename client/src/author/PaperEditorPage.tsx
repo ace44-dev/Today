@@ -22,7 +22,7 @@ function AudioField({ value, onChange, onApplyAll }: { value: string | null; onC
   const [error, setError] = useState("");
   async function pick(file: File | undefined) {
     if (!file) return;
-    if (file.size > UPLOAD_LIMIT_MB.audio * 1024 * 1024) { setError(`Fayl ${UPLOAD_LIMIT_MB.audio} MB dan oshmasligi kerak.`); return; }
+    if (file.size > UPLOAD_LIMIT_MB.audio * 1024 * 1024) { setError(`Fayl ${UPLOAD_LIMIT_MB.audio} MB dan oşmasligi kerak.`); return; }
     setBusy(true); setError("");
     try { onChange((await uploadFile("audio", file)).url); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Audio yuklanmadi."); }
@@ -30,16 +30,16 @@ function AudioField({ value, onChange, onApplyAll }: { value: string | null; onC
   }
   return (
     <div className="au-audio">
-      <span className="au-label">Audio fayl (MP3, M4A, OGG, WAV — {UPLOAD_LIMIT_MB.audio} MB gacha)</span>
+      <span className="au-label">Audio fayl (MP3, M4A, OGG, WAV — {UPLOAD_LIMIT_MB.audio} MB gaça)</span>
       {value && <audio controls src={assetUrl(value)} preload="metadata" />}
       <div className="au-audio-row">
         <label className={secondaryButton}>
           {busy ? <LoaderCircle size={16} className="au-spin" /> : <FileAudio size={16} />}
-          {value ? "Almashtirish" : "Audio yuklash"}
+          {value ? "Almaştiriş" : "Audio yuklaş"}
           <input type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" hidden disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
-        {value && onApplyAll && <button type="button" className={secondaryButton} onClick={() => onApplyAll(value)} title="Shu audioni boshqa Listening bo‘limlariga ham qo‘yadi">Barcha Listening bo‘limlariga</button>}
-        {value && <button type="button" className="au-icon-btn is-danger" title="Audioni olib tashlash" aria-label="Audioni olib tashlash" onClick={() => onChange(null)}><Trash2 size={16} /></button>}
+        {value && onApplyAll && <button type="button" className={secondaryButton} onClick={() => onApplyAll(value)} title="Şu audioni boşqa Listening bölimlariga ham qöyadi">Barça Listening bölimlariga</button>}
+        {value && <button type="button" className="au-icon-btn is-danger" title="Audioni olib taşlaş" aria-label="Audioni olib taşlaş" onClick={() => onChange(null)}><Trash2 size={16} /></button>}
       </div>
       {error && <p className="au-field-error" role="alert">{error}</p>}
     </div>
@@ -51,7 +51,7 @@ const FORMULA_SNIPPETS: { label: string; title: string; text: string }[] = [
   { label: "a/b", title: "Kasr", text: "$\\frac{a}{b}$" },
   { label: "√", title: "Ildiz", text: "$\\sqrt{x}$" },
   { label: "x₁", title: "Indeks", text: "$x_1$" },
-  { label: "≤", title: "Kichik yoki teng", text: "$\\leq$" },
+  { label: "≤", title: "Kiçik yoki teng", text: "$\\leq$" },
   { label: "π", title: "Pi", text: "$\\pi$" },
 ];
 
@@ -61,7 +61,7 @@ function ImageField({ value, onChange }: { value: string | null | undefined; onC
   const [error, setError] = useState("");
   async function pick(file: File | undefined) {
     if (!file) return;
-    if (file.size > UPLOAD_LIMIT_MB.image * 1024 * 1024) { setError(`Rasm ${UPLOAD_LIMIT_MB.image} MB dan oshmasligi kerak.`); return; }
+    if (file.size > UPLOAD_LIMIT_MB.image * 1024 * 1024) { setError(`Rasm ${UPLOAD_LIMIT_MB.image} MB dan oşmasligi kerak.`); return; }
     setBusy(true); setError("");
     try { onChange((await uploadFile("image", file)).url); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Rasm yuklanmadi."); }
@@ -72,11 +72,11 @@ function ImageField({ value, onChange }: { value: string | null | undefined; onC
       {value && <img src={assetUrl(value)} alt="Savol rasmi" />}
       <div className="au-audio-row">
         <label className={secondaryButton} aria-disabled={busy}>
-          {busy ? <LoaderCircle size={16} className="spin" /> : <ImagePlus size={16} />} {value ? "Rasmni almashtirish" : "Rasm qo‘shish"}
+          {busy ? <LoaderCircle size={16} className="spin" /> : <ImagePlus size={16} />} {value ? "Rasmni almaştiriş" : "Rasm qöşiş"}
           <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
-        {value && <button type="button" className="au-icon-btn is-danger" title="Rasmni olib tashlash" aria-label="Rasmni olib tashlash" onClick={() => onChange(null)}><Trash2 size={16} /></button>}
-        {!value && <span className="au-hint">JPG, PNG yoki WEBP, {UPLOAD_LIMIT_MB.image} MB gacha</span>}
+        {value && <button type="button" className="au-icon-btn is-danger" title="Rasmni olib taşlaş" aria-label="Rasmni olib taşlaş" onClick={() => onChange(null)}><Trash2 size={16} /></button>}
+        {!value && <span className="au-hint">JPG, PNG yoki WEBP, {UPLOAD_LIMIT_MB.image} MB gaça</span>}
       </div>
       {error && <p className="au-field-error" role="alert">{error}</p>}
     </div>
@@ -85,21 +85,21 @@ function ImageField({ value, onChange }: { value: string | null | undefined; onC
 
 /** Savolda nima yetishmaydi (null: hammasi joyida). Ochiq topshiriq faqat matn talab qiladi. */
 const OPEN_PLACEHOLDER: Record<PaperSkill, string> = {
-  general: "Topshiriq matni",
-  listening: "Topshiriq matni",
-  reading: "Topshiriq matni",
-  writing: "Yozma topshiriq mavzusi (masalan: Some people think… Discuss both views and give your opinion.)",
-  speaking: "Gapirish mavzusi yoki savoli (masalan: Describe a place you like to visit.)",
+  general: "Topşiriq matni",
+  listening: "Topşiriq matni",
+  reading: "Topşiriq matni",
+  writing: "Yozma topşiriq mavzusi (masalan: Some people think… Discuss both views and give your opinion.)",
+  speaking: "Gapiriş mavzusi yoki savoli (masalan: Describe a place you like to visit.)",
 };
 const OPEN_HINT: Record<PaperSkill, string> = {
-  general: "Ochiq javobni examiner qo‘lda baholaydi.",
-  listening: "Ochiq javobni examiner qo‘lda baholaydi.",
-  reading: "Ochiq javobni examiner qo‘lda baholaydi.",
-  writing: "O‘quvchi shu mavzu bo‘yicha matn yozadi. Hozircha examiner qo‘lda baholaydi.",
-  speaking: "O‘quvchi javobini og‘zaki beradi. AI baholashi hali ulanmagan, hozircha examiner baholaydi.",
+  general: "Oçiq javobni examiner qölda baholaydi.",
+  listening: "Oçiq javobni examiner qölda baholaydi.",
+  reading: "Oçiq javobni examiner qölda baholaydi.",
+  writing: "Öquvçi şu mavzu böyiça matn yozadi. Hozirça examiner qölda baholaydi.",
+  speaking: "Öquvçi javobini oğzaki beradi. AI baholaşi hali ulanmagan, hozirça examiner baholaydi.",
 };
 
-const previewText = (q: PaperQuestion) => q.prompt.replace(/\s+/g, " ").trim().slice(0, 160) || "(savol matni bo‘sh)";
+const previewText = (q: PaperQuestion) => q.prompt.replace(/\s+/g, " ").trim().slice(0, 160) || "(savol matni böş)";
 
 function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, onRemove, onMove, onApplyOptions }: { id: string; index: number; question: PaperQuestion; skill: PaperSkill; onApplyOptions?: (options: string[]) => void; open: boolean; onToggle: () => void; onChange: (q: PaperQuestion) => void; onRemove: () => void; onMove: (dir: -1 | 1) => void }) {
   const kinds = kindsFor(skill);
@@ -124,22 +124,22 @@ function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, 
   if (!open) {
     return (
       <div id={id} className={`au-qrow${question.needsReview ? " is-review" : ""}${problem ? " is-bad" : ""}`}>
-        <button type="button" className="au-qrow-main" aria-expanded="false" onClick={onToggle} title="Ochib tahrirlash">
+        <button type="button" className="au-qrow-main" aria-expanded="false" onClick={onToggle} title="Oçib tahrirlaş">
           <span className="au-q-num">{index + 1}</span>
           <span className="au-qrow-text">{previewText(question)}</span>
           <span className="au-qrow-badges">
             {question.imageUrl && <i className="is-img" title="Rasm bor"><ImagePlus size={13} /></i>}
             {hasMath(question.prompt) && <i title="Formula bor">∑</i>}
-            {question.needsReview && <i className="is-review" title="Tekshirilishi kerak"><TriangleAlert size={13} /></i>}
+            {question.needsReview && <i className="is-review" title="Tekşirilişi kerak"><TriangleAlert size={13} /></i>}
             {problem && <i className="is-bad" title={problem}>!</i>}
           </span>
           <span className="au-chip">{KIND_NAME[question.kind]}</span>
-          <span className={`au-qrow-ans${problem ? " is-bad" : ""}`} title="To‘g‘ri javob">{answerText(question)}</span>
+          <span className={`au-qrow-ans${problem ? " is-bad" : ""}`} title="Töğri javob">{answerText(question)}</span>
         </button>
         <div className="au-q-tools">
           <button type="button" className="au-icon-btn" aria-label="Yuqoriga" onClick={() => onMove(-1)}><ChevronUp size={15} /></button>
           <button type="button" className="au-icon-btn" aria-label="Pastga" onClick={() => onMove(1)}><ChevronDown size={15} /></button>
-          <button type="button" className="au-icon-btn is-danger" aria-label="Savolni o‘chirish" onClick={onRemove}><Trash2 size={15} /></button>
+          <button type="button" className="au-icon-btn is-danger" aria-label="Savolni öçiriş" onClick={onRemove}><Trash2 size={15} /></button>
         </div>
       </div>
     );
@@ -150,12 +150,12 @@ function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, 
       {question.needsReview && (
         <div className="au-review">
           <TriangleAlert size={16} />
-          <span>AI tekshirishni so‘raydi{question.sourcePage ? ` · PDF ${question.sourcePage}-sahifa` : ""}{typeof question.confidence === "number" ? ` · ishonch ${Math.round(question.confidence * 100)}%` : ""}. Savol va to‘g‘ri javobni PDF bilan solishtiring.</span>
-          <button type="button" className="au-review-ok" onClick={() => set({ needsReview: false })}><CircleCheck size={15} /> Tasdiqlash</button>
+          <span>AI tekşirişni söraydi{question.sourcePage ? ` · PDF ${question.sourcePage}-sahifa` : ""}{typeof question.confidence === "number" ? ` · işonç ${Math.round(question.confidence * 100)}%` : ""}. Savol va töğri javobni PDF bilan soliştiring.</span>
+          <button type="button" className="au-review-ok" onClick={() => set({ needsReview: false })}><CircleCheck size={15} /> Tasdiqlaş</button>
         </div>
       )}
       <div className="au-q-head">
-        <button type="button" className="au-q-num is-btn" aria-expanded="true" aria-label={`${index + 1}-savolni yig‘ish`} title="Yig‘ish" onClick={onToggle}>{index + 1}</button>
+        <button type="button" className="au-q-num is-btn" aria-expanded="true" aria-label={`${index + 1}-savolni yiğiş`} title="Yiğiş" onClick={onToggle}>{index + 1}</button>
         {kinds.length > 1 ? (
           <select className="au-select" value={question.kind} onChange={(e) => setKind(e.target.value as PaperQuestionKind)} aria-label="Savol turi">{kinds.map((k) => <option key={k} value={k}>{KIND_NAME[k]}</option>)}</select>
         ) : <span className="au-chip">{KIND_NAME[question.kind]}</span>}
@@ -163,18 +163,18 @@ function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, 
         <div className="au-q-tools">
           <button type="button" className="au-icon-btn" aria-label="Yuqoriga" onClick={() => onMove(-1)}><ChevronUp size={16} /></button>
           <button type="button" className="au-icon-btn" aria-label="Pastga" onClick={() => onMove(1)}><ChevronDown size={16} /></button>
-          <button type="button" className="au-icon-btn is-danger" aria-label="Savolni o‘chirish" onClick={onRemove}><Trash2 size={16} /></button>
+          <button type="button" className="au-icon-btn is-danger" aria-label="Savolni öçiriş" onClick={onRemove}><Trash2 size={16} /></button>
         </div>
       </div>
-      {skill !== "writing" && skill !== "speaking" && <div className="au-formula-bar" role="group" aria-label="Formula qo‘shish">
+      {skill !== "writing" && skill !== "speaking" && <div className="au-formula-bar" role="group" aria-label="Formula qöşiş">
         {FORMULA_SNIPPETS.map((f) => <button key={f.label} type="button" title={`${f.title}: ${f.text}`} onClick={() => insertFormula(f.text)}>{f.label}</button>)}
         <span className="au-hint">Formula <code>$...$</code> orasiga yoziladi</span>
       </div>}
       <textarea ref={promptRef} maxLength={2000} className={`${inputClass} au-textarea`} rows={question.kind === "open" ? 3 : 2} value={question.prompt} onChange={(e) => set({ prompt: e.target.value })} placeholder={question.kind === "open" ? OPEN_PLACEHOLDER[skill] : "Savol matni"} aria-label="Savol matni" />
       <ImageField value={question.imageUrl} onChange={(imageUrl) => set({ imageUrl })} />
       {showPreview && (
-        <div className="au-preview" aria-label="Savol ko‘rinishi">
-          <span className="au-label">Ko‘rinishi</span>
+        <div className="au-preview" aria-label="Savol körinişi">
+          <span className="au-label">Körinişi</span>
           <p><RichText text={question.prompt} /></p>
           {question.kind === "mcq" && options.map((o, i) => <p key={i} className="au-preview-opt"><b>{String.fromCharCode(65 + i)}.</b> <RichText text={o} /></p>)}
         </div>
@@ -221,7 +221,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
   const points = section.questions.reduce((sum, q) => sum + q.points, 0);
   const canPaste = auto;
   /** Raqam tugmalari faqat uzun bo'limda yoki muammoli savol bo'lsa kerak: qisqa ro'yxatda pastdagi qatorlarning o'zi yetadi. */
-  const expandLink = section.questions.length > 1 ? <button type="button" className="au-link" onClick={() => { setExpandAll(!expandAll); setOpenQ(null); }}>{expandAll ? "Hammasini yig‘ish" : "Hammasini ochish"}</button> : null;
+  const expandLink = section.questions.length > 1 ? <button type="button" className="au-link" onClick={() => { setExpandAll(!expandAll); setOpenQ(null); }}>{expandAll ? "Hammasini yiğiş" : "Hammasini oçiş"}</button> : null;
   const showNav = section.questions.length > 12 || (section.questions.length > 1 && section.questions.some((q) => questionProblem(q) || q.needsReview));
   const showQuestion = (i: number) => {
     setOpen(true); setOpenQ(i);
@@ -237,14 +237,14 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
   return (
     <section id={`sec-${index}`} className={`au-section is-${section.skill}`}>
       <header className="au-section-head">
-        <button type="button" className="au-collapse" aria-expanded={open} aria-label={open ? "Yig‘ish" : "Ochish"} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
+        <button type="button" className="au-collapse" aria-expanded={open} aria-label={open ? "Yiğiş" : "Oçiş"} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
         {section.skill !== "general" && <span className={`au-skill is-${section.skill}`}>{SKILL_LABEL[section.skill]}</span>}
-        <input className="au-title-input" maxLength={160} value={section.title} onChange={(e) => set({ title: e.target.value })} placeholder="Bo‘lim nomi" aria-label="Bo‘lim nomi" />
+        <input className="au-title-input" maxLength={160} value={section.title} onChange={(e) => set({ title: e.target.value })} placeholder="Bölim nomi" aria-label="Bölim nomi" />
         <span className="au-section-meta">{section.questions.length} savol · {points} ball</span>
         <div className="au-q-tools">
-          <button type="button" className="au-icon-btn" aria-label="Bo‘limni yuqoriga" disabled={index === 0} onClick={() => onMove(-1)}><ChevronUp size={16} /></button>
-          <button type="button" className="au-icon-btn" aria-label="Bo‘limni pastga" disabled={index === total - 1} onClick={() => onMove(1)}><ChevronDown size={16} /></button>
-          <button type="button" className="au-icon-btn is-danger" aria-label="Bo‘limni o‘chirish" onClick={() => { if (section.questions.length === 0 || window.confirm(`“${section.title || SKILL_LABEL[section.skill]}” bo‘limi va ${section.questions.length} ta savolni o‘chirasizmi?`)) onRemove(); }}><Trash2 size={16} /></button>
+          <button type="button" className="au-icon-btn" aria-label="Bölimni yuqoriga" disabled={index === 0} onClick={() => onMove(-1)}><ChevronUp size={16} /></button>
+          <button type="button" className="au-icon-btn" aria-label="Bölimni pastga" disabled={index === total - 1} onClick={() => onMove(1)}><ChevronDown size={16} /></button>
+          <button type="button" className="au-icon-btn is-danger" aria-label="Bölimni öçiriş" onClick={() => { if (section.questions.length === 0 || window.confirm(`“${section.title || SKILL_LABEL[section.skill]}” bölimi va ${section.questions.length} ta savolni öçirasizmi?`)) onRemove(); }}><Trash2 size={16} /></button>
         </div>
       </header>
 
@@ -253,20 +253,20 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
           {section.skill !== "general" && <p className="au-hint">{SKILL_HINT[section.skill]}</p>}
           <div className="au-grid-2">
             <label>Davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={section.durationMin ?? ""} onChange={(e) => set({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
-            <label>Ko‘rsatma (o‘quvchiga)<input className={inputClass} maxLength={2000} value={section.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Masalan: Barcha savollarga javob bering" /></label>
+            <label>Körsatma (öquvçiga)<input className={inputClass} maxLength={2000} value={section.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Masalan: Barça savollarga javob bering" /></label>
           </div>
           {section.skill === "listening" && <AudioField value={section.audioUrl} onChange={(audioUrl) => set({ audioUrl })} onApplyAll={listeningCount > 1 ? onApplyAudio : undefined} />}
           {(section.skill === "reading" || section.skill === "listening") && (
-            <label>{section.skill === "reading" ? "Matn (passage)" : "Transkript (ixtiyoriy, o‘quvchiga ko‘rsatilmaydi)"}
+            <label>{section.skill === "reading" ? "Matn (passage)" : "Transkript (ixtiyoriy, öquvçiga körsatilmaydi)"}
               <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={section.skill === "reading" ? 8 : 3} value={section.passage} onChange={(e) => set({ passage: e.target.value })} />
             </label>
           )}
           {section.skill === "general" && (section.passage || addPassage ? (
-            <label>Matn (ixtiyoriy, savollar ustida ko‘rinadi)
-              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={6} value={section.passage} onChange={(e) => set({ passage: e.target.value })} placeholder="Masalan: Tarix yoki ona tili savollari uchun o‘qish matni" />
+            <label>Matn (ixtiyoriy, savollar ustida körinadi)
+              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={6} value={section.passage} onChange={(e) => set({ passage: e.target.value })} placeholder="Masalan: Tarix yoki ona tili savollari uçun öqiş matni" />
             </label>
           ) : (
-            <button type="button" className="au-link" onClick={() => setAddPassage(true)}>+ Matn qo‘shish (savollar shu matnga bo‘lsa)</button>
+            <button type="button" className="au-link" onClick={() => setAddPassage(true)}>+ Matn qöşiş (savollar şu matnga bölsa)</button>
           ))}
 
           {showNav && (
@@ -274,7 +274,7 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
               <div className="au-qnav" role="group" aria-label="Savollar navigatori">
                 {section.questions.map((q, i) => {
                   const bad = questionProblem(q);
-                  return <button key={i} type="button" className={`${openQ === i ? "is-on " : ""}${bad ? "is-bad " : q.needsReview ? "is-review " : ""}`.trim()} title={bad ?? (q.needsReview ? "Tekshirilishi kerak" : previewText(q))} onClick={() => showQuestion(i)}>{i + 1}</button>;
+                  return <button key={i} type="button" className={`${openQ === i ? "is-on " : ""}${bad ? "is-bad " : q.needsReview ? "is-review " : ""}`.trim()} title={bad ?? (q.needsReview ? "Tekşirilişi kerak" : previewText(q))} onClick={() => showQuestion(i)}>{i + 1}</button>;
                 })}
               </div>
               {expandLink}
@@ -289,26 +289,26 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
                 onMove={(dir) => moveQuestion(i, dir)}
                 onApplyOptions={section.questions.length > 1 ? applyOptionsToAll : undefined} />
             ))}
-            {section.questions.length === 0 && <p className="au-empty">Bu bo‘limda hali savol yo‘q.</p>}
+            {section.questions.length === 0 && <p className="au-empty">Bu bölimda hali savol yöq.</p>}
           </div>
           <div className="au-add-row">
-            <button type="button" className={secondaryButton} onClick={addQuestion}><Plus size={16} /> {auto ? "Savol qo‘shish" : "Topshiriq qo‘shish"}</button>
-            {canPaste && <button type="button" className={secondaryButton} onClick={() => { setPasteText(""); setPasting(true); }}><ClipboardPaste size={16} /> Matndan qo‘shish</button>}
+            <button type="button" className={secondaryButton} onClick={addQuestion}><Plus size={16} /> {auto ? "Savol qöşiş" : "Topşiriq qöşiş"}</button>
+            {canPaste && <button type="button" className={secondaryButton} onClick={() => { setPasteText(""); setPasting(true); }}><ClipboardPaste size={16} /> Matndan qöşiş</button>}
             {!showNav && expandLink}
           </div>
         </div>
       )}
 
       {pasting && (
-        <Dialog wide title="Matndan savol qo‘shish" description="Savollarni bo‘sh qator bilan ajrating. Har birida variantlar (A, B, C…) va «Javob: B» qatori bo‘lsin."
+        <Dialog wide title="Matndan savol qöşiş" description="Savollarni böş qator bilan ajrating. Har birida variantlar (A, B, C…) va «Javob: B» qatori bölsin."
           onClose={() => setPasting(false)}
           onSubmit={(event) => { event.preventDefault(); if (parsed?.questions.length) { setQuestions([...section.questions.filter((q) => q.prompt.trim() || q.options?.some((o) => o.trim())), ...parsed.questions]); setPasting(false); } }}>
           <textarea className={`${inputClass} au-textarea au-mono`} rows={12} value={pasteText} onChange={(e) => setPasteText(e.target.value)} autoFocus
             placeholder={"1. Where does Anna live?\nA) London\nB) Paris\nC) Rome\nJavob: A\n\n2. How old is she?\nA) Nine\nB) Ten\nC) Eleven\nJavob: B"} />
           <p className={`au-hint${parsed && parsed.questions.length === 0 ? " is-bad" : ""}`}>
-            {!parsed ? "Savollarni shu yerga joylang (Word yoki Telegramdan nusxa)." : `${parsed.questions.length} ta savol tanildi${parsed.skipped ? `, ${parsed.skipped} ta blok o‘qilmadi (variant yoki «Javob:» qatori yo‘q)` : ""}.`}
+            {!parsed ? "Savollarni şu yerga joylang (Word yoki Telegramdan nusxa)." : `${parsed.questions.length} ta savol tanildi${parsed.skipped ? `, ${parsed.skipped} ta blok öqilmadi (variant yoki «Javob:» qatori yöq)` : ""}.`}
           </p>
-          <div className="au-dialog-actions"><button type="button" className={secondaryButton} onClick={() => setPasting(false)}>Bekor qilish</button><button type="submit" className={primaryButton} disabled={!parsed?.questions.length}>{parsed?.questions.length ?? 0} ta savolni qo‘shish</button></div>
+          <div className="au-dialog-actions"><button type="button" className={secondaryButton} onClick={() => setPasting(false)}>Bekor qiliş</button><button type="submit" className={primaryButton} disabled={!parsed?.questions.length}>{parsed?.questions.length ?? 0} ta savolni qöşiş</button></div>
         </Dialog>
       )}
     </section>
@@ -320,11 +320,11 @@ function TemplatePicker({ subject, onPick }: { subject: string; onPick: (id: str
   const chosen = templateById(value);
   return (
     <div className="au-template-picker">
-      <select className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Shablon">
-        <option value="">Shablon tanlang…</option>
+      <select className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Şablon">
+        <option value="">Şablon tanlang…</option>
         {PAPER_TEMPLATES.filter((item) => item.subjects.includes(subject)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
-      <button type="button" className={primaryButton} disabled={!chosen} onClick={() => onPick(value)}><Wand2 size={16} /> Qo‘llash</button>
+      <button type="button" className={primaryButton} disabled={!chosen} onClick={() => onPick(value)}><Wand2 size={16} /> Qöllaş</button>
       {chosen && <p className="au-hint">{chosen.hint}</p>}
     </div>
   );
@@ -344,7 +344,7 @@ export default function PaperEditorPage() {
   const [jump, setJump] = useState<Jump | null>(null);
 
   useEffect(() => {
-    getPaper(Number(id)).then((p) => { setPaper(p); draft.current = p; }).catch((cause) => setError(cause instanceof Error ? cause.message : "Varaqni yuklab bo‘lmadi."));
+    getPaper(Number(id)).then((p) => { setPaper(p); draft.current = p; }).catch((cause) => setError(cause instanceof Error ? cause.message : "Varaqni yuklab bölmadi."));
   }, [id]);
 
   // PDF AI tomonidan qayta ishlanayotgan bo'lsa, tugaguncha holatni so'rab turamiz.
@@ -369,7 +369,7 @@ export default function PaperEditorPage() {
       draft.current = saved; setPaper(saved); setDirty(false); setNotice("Saqlandi.");
       return saved;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
       return null;
     } finally { setSaving(false); }
   }, []);
@@ -380,8 +380,8 @@ export default function PaperEditorPage() {
     setSaving(true); setError("");
     try {
       const next = await setPaperStatus(saved.id, saved.status === "published" ? "draft" : "published");
-      draft.current = next; setPaper(next); setNotice(next.status === "published" ? "Nashr qilindi." : "Qoralamaga qaytarildi.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Holatni o‘zgartirib bo‘lmadi."); }
+      draft.current = next; setPaper(next); setNotice(next.status === "published" ? "Naşr qilindi." : "Qoralamaga qaytarildi.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Holatni özgartirib bölmadi."); }
     finally { setSaving(false); }
   }
 
@@ -399,7 +399,7 @@ export default function PaperEditorPage() {
     if (!slug && paper && ownPage && !dirty) navigate(paperPath(base, paper), { replace: true });
   }, [slug, paper, ownPage, dirty, base, navigate]);
 
-  if (!paper) return <div className="au-page">{error ? <ErrorNote message={error} /> : <p className="au-empty">Yuklanmoqda…</p>}<Link to={slug ? `${base}/exams/${slug}` : `${base}/exams`} className="au-link"><ArrowLeft size={16} /> Ro‘yxatga qaytish</Link></div>;
+  if (!paper) return <div className="au-page">{error ? <ErrorNote message={error} /> : <p className="au-empty">Yuklanmoqda…</p>}<Link to={slug ? `${base}/exams/${slug}` : `${base}/exams`} className="au-link"><ArrowLeft size={16} /> Röyxatga qaytiş</Link></div>;
 
   const backPage = pageOfPaper(paper);
   const addSection = (skill: PaperSkill) => {
@@ -440,37 +440,37 @@ export default function PaperEditorPage() {
       <div className="au-editor-bar">
         <Link to={backPage ? `${base}/exams/${backPage.slug}` : `${base}/exams`} className="au-back"><ArrowLeft size={16} /> {backPage?.label ?? "Varaqlar"}</Link>
         <span className={`au-status is-${paper.status}`}>{STATUS_LABEL[paper.status]}</span>
-        <span className="au-dirty" aria-live="polite">{saving ? "Saqlanmoqda…" : dirty ? "Saqlanmagan o‘zgarishlar" : notice}</span>
+        <span className="au-dirty" aria-live="polite">{saving ? "Saqlanmoqda…" : dirty ? "Saqlanmagan özgarişlar" : notice}</span>
         <div className="au-bar-actions">
-          <button type="button" className={secondaryButton} onClick={() => void save()} disabled={saving || !dirty || importing}><Save size={16} /> Saqlash</button>
-          <button type="button" className={primaryButton} onClick={() => void publish()} disabled={saving || importing}><Send size={16} /> {paper.status === "published" ? "Qoralamaga qaytarish" : "Nashr qilish"}</button>
+          <button type="button" className={secondaryButton} onClick={() => void save()} disabled={saving || !dirty || importing}><Save size={16} /> Saqlaş</button>
+          <button type="button" className={primaryButton} onClick={() => void publish()} disabled={saving || importing}><Send size={16} /> {paper.status === "published" ? "Qoralamaga qaytariş" : "Naşr qiliş"}</button>
         </div>
       </div>
       <ErrorNote message={error} />
-      {importing && <p className="au-import-banner is-processing" role="status"><LoaderCircle size={16} className="au-spin" /> PDF ni AI o‘qimoqda… {paper.importProgress} Tugagach savollar shu yerda paydo bo‘ladi (tahrirlash vaqtincha yopiq).</p>}
-      {paper.importStatus === "failed" && <p className="au-import-banner is-failed" role="alert"><TriangleAlert size={16} /> {paper.importError ?? "PDF o‘qilmadi."}</p>}
+      {importing && <p className="au-import-banner is-processing" role="status"><LoaderCircle size={16} className="au-spin" /> PDF ni AI öqimoqda… {paper.importProgress} Tugagaç savollar şu yerda paydo böladi (tahrirlaş vaqtinça yopiq).</p>}
+      {paper.importStatus === "failed" && <p className="au-import-banner is-failed" role="alert"><TriangleAlert size={16} /> {paper.importError ?? "PDF öqilmadi."}</p>}
       {paper.importStatus === "done" && paper.importError && <p className="au-import-banner is-failed" role="status"><TriangleAlert size={16} /> {paper.importError}</p>}
-      {!importing && reviewCount > 0 && <p className="au-import-banner is-review" role="status"><TriangleAlert size={16} /> {reviewCount} ta savol AI tomonidan yuklangan va tekshirilmagan (sariq). Hammasini tasdiqlamaguncha nashr qilib bo‘lmaydi.</p>}
+      {!importing && reviewCount > 0 && <p className="au-import-banner is-review" role="status"><TriangleAlert size={16} /> {reviewCount} ta savol AI tomonidan yuklangan va tekşirilmagan (sariq). Hammasini tasdiqlamagunça naşr qilib bölmaydi.</p>}
 
       <section className="au-card">
         <div className="au-grid-meta">
           <label className="is-wide">Imtihon nomi<input className={inputClass} maxLength={160} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
           <label>Turi<select className={inputClass} value={paper.kind} onChange={(e) => touch({ kind: e.target.value as PaperKind })}>{(Object.keys(KIND_LABEL) as PaperKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
-          <div className="au-fixed" title="Fan sahifadan olinadi va o‘zgarmaydi"><span className="au-label">Fan</span><b>{paper.subject}</b>{templateById(paper.format) && <small>{templateById(paper.format)?.label}</small>}</div>
+          <div className="au-fixed" title="Fan sahifadan olinadi va özgarmaydi"><span className="au-label">Fan</span><b>{paper.subject}</b>{templateById(paper.format) && <small>{templateById(paper.format)?.label}</small>}</div>
           <label>Umumiy davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
-          <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} maxLength={2000} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uchun, qanday o‘tkaziladi" /></label>
+          <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} maxLength={2000} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uçun, qanday ötkaziladi" /></label>
         </div>
-        <p className="au-summary">{paper.sections.length} bo‘lim · {totalQuestions} savol · {totalPoints} ball</p>
+        <p className="au-summary">{paper.sections.length} bölim · {totalQuestions} savol · {totalPoints} ball</p>
       </section>
 
       {hasProblems && (
-        <section className="au-check" aria-label="Nashr qilishdan oldin">
-          <b>Nashr qilishdan oldin</b>
+        <section className="au-check" aria-label="Naşr qilişdan oldin">
+          <b>Naşr qilişdan oldin</b>
           <ul>
-            {noAudioSection >= 0 && <li><span>Listening bo‘limiga audio yuklanmagan{listeningCount > 1 ? ` (${paper.sections.filter((sec) => sec.skill === "listening" && !sec.audioUrl).length} ta bo‘lim)` : ""}</span><button type="button" onClick={() => go(noAudioSection, null)}>Ko‘rsatish</button></li>}
-            {emptySection >= 0 && <li><span>Savolsiz bo‘lim bor: «{paper.sections[emptySection].title || SKILL_LABEL[paper.sections[emptySection].skill]}»</span><button type="button" onClick={() => go(emptySection, null)}>Ko‘rsatish</button></li>}
-            {incompleteCount > 0 && firstIncomplete && <li><span>{incompleteCount} ta savol to‘liq emas (matn, variant yoki to‘g‘ri javob yo‘q)</span><button type="button" onClick={() => go(firstIncomplete.si, firstIncomplete.qi)}>Birinchisiga o‘tish</button></li>}
-            {reviewCount > 0 && firstReview && <li><span>{reviewCount} ta savol AI tomonidan tekshirishga qo‘yilgan</span><button type="button" onClick={() => go(firstReview.si, firstReview.qi)}>Birinchisiga o‘tish</button><button type="button" onClick={() => { if (window.confirm(`${reviewCount} ta savolni tekshirmasdan tasdiqlaysizmi? Avval ko‘rib chiqish tavsiya etiladi.`)) confirmAllReview(); }}>Hammasini tasdiqlash</button></li>}
+            {noAudioSection >= 0 && <li><span>Listening bölimiga audio yuklanmagan{listeningCount > 1 ? ` (${paper.sections.filter((sec) => sec.skill === "listening" && !sec.audioUrl).length} ta bölim)` : ""}</span><button type="button" onClick={() => go(noAudioSection, null)}>Körsatiş</button></li>}
+            {emptySection >= 0 && <li><span>Savolsiz bölim bor: «{paper.sections[emptySection].title || SKILL_LABEL[paper.sections[emptySection].skill]}»</span><button type="button" onClick={() => go(emptySection, null)}>Körsatiş</button></li>}
+            {incompleteCount > 0 && firstIncomplete && <li><span>{incompleteCount} ta savol töliq emas (matn, variant yoki töğri javob yöq)</span><button type="button" onClick={() => go(firstIncomplete.si, firstIncomplete.qi)}>Birinçisiga ötiş</button></li>}
+            {reviewCount > 0 && firstReview && <li><span>{reviewCount} ta savol AI tomonidan tekşirişga qöyilgan</span><button type="button" onClick={() => go(firstReview.si, firstReview.qi)}>Birinçisiga ötiş</button><button type="button" onClick={() => { if (window.confirm(`${reviewCount} ta savolni tekşirmasdan tasdiqlaysizmi? Avval körib çiqiş tavsiya etiladi.`)) confirmAllReview(); }}>Hammasini tasdiqlaş</button></li>}
           </ul>
         </section>
       )}
@@ -485,18 +485,18 @@ export default function PaperEditorPage() {
       <section className="au-card au-add-sections">
         {english ? (
           <>
-            <div><h3>Qism qo‘shish</h3><p>Har bir Part, Passage yoki Task alohida qism: o‘z audiosi, matni va savollari bor.</p></div>
+            <div><h3>Qism qöşiş</h3><p>Har bir Part, Passage yoki Task alohida qism: öz audiosi, matni va savollari bor.</p></div>
             <div className="au-skill-buttons">
-              {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {skill === "general" ? "Test bo‘limi" : `${SKILL_LABEL[skill]} ${skill === "writing" ? "Task" : skill === "reading" ? "Passage" : "Part"}`}</button>)}
+              {SKILLS.map((skill) => <button key={skill} type="button" className={secondaryButton} onClick={() => addSection(skill)}><Plus size={16} /> {skill === "general" ? "Test bölimi" : `${SKILL_LABEL[skill]} ${skill === "writing" ? "Task" : skill === "reading" ? "Passage" : "Part"}`}</button>)}
               {paper.sections.length === 0 && <TemplatePicker subject={paper.subject} onPick={applyTemplate} />}
             </div>
           </>
         ) : (
           <>
-            <div><h3>Bo‘lim qo‘shish</h3><p>Bo‘limga variantli, qisqa javobli yoki ochiq savollarni qo‘shasiz.</p></div>
+            <div><h3>Bölim qöşiş</h3><p>Bölimga variantli, qisqa javobli yoki oçiq savollarni qöşasiz.</p></div>
             <div className="au-skill-buttons">
               {paper.sections.length === 0 && <TemplatePicker subject={paper.subject} onPick={applyTemplate} />}
-              <button type="button" className={secondaryButton} onClick={() => addSection("general")}><Plus size={16} /> Bo‘lim qo‘shish</button>
+              <button type="button" className={secondaryButton} onClick={() => addSection("general")}><Plus size={16} /> Bölim qöşiş</button>
             </div>
           </>
         )}

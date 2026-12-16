@@ -6,7 +6,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function parseDate(value: string | undefined, fallback: string): string {
   if (value === undefined || value === '') return fallback;
   if (!ISO_DATE.test(value) || Number.isNaN(Date.parse(value))) {
-    throw new BadRequestException('Sana YYYY-MM-DD formatida bo‘lishi kerak.');
+    throw new BadRequestException('Sana YYYY-MM-DD formatida bölişi kerak.');
   }
   return value;
 }

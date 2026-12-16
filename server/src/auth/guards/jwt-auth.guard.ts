@@ -51,7 +51,7 @@ export class JwtAuthGuard implements CanActivate {
       ]) ?? ['superadmin'];
 
     if (!allowed.includes(payload.role)) {
-      throw new ForbiddenException('Bu amal uchun huquqingiz yetarli emas.');
+      throw new ForbiddenException('Bu amal uçun huquqingiz yetarli emas.');
     }
 
     request.user = payload;

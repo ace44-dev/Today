@@ -67,18 +67,18 @@ type PublisherData = {
 const MOCK_BOOKS: PublisherBook[] = [
 	{ id: 'math-7', title: 'Matematika 7-sinf', category: 'Darslik', price: 68000, active: true, cover: 'MATEMATIKA', coverColor: '#315b52' },
 	{ id: 'uzbek-5', title: 'Ona tili 5-sinf', category: 'Darslik', price: 54000, active: true, cover: 'ONA TILI', coverColor: '#bd623f' },
-	{ id: 'ielts', title: 'IELTS Practice Tests', category: 'Chet tili', price: 145000, active: true, cover: 'IELTS\nPRACTICE', coverColor: '#536b8c' },
-	{ id: 'english-file', title: 'English File Elementary', category: 'Chet tili', price: 120000, active: true, cover: 'ENGLISH\nFILE', coverColor: '#b58a40' },
+	{ id: 'ielts', title: 'IELTS Practice Tests', category: 'Çet tili', price: 145000, active: true, cover: 'IELTS\nPRACTICE', coverColor: '#536b8c' },
+	{ id: 'english-file', title: 'English File Elementary', category: 'Çet tili', price: 120000, active: true, cover: 'ENGLISH\nFILE', coverColor: '#b58a40' },
 	{ id: 'bio-atlas', title: 'Biologiya atlas', category: 'Atlas', price: 98000, active: true, cover: 'BIOLOGIYA', coverColor: '#59734e' },
 	{ id: 'chem-8', title: 'Kimyo 8-sinf', category: 'Darslik', price: 72000, active: true, cover: 'KIMYO', coverColor: '#657997' },
 	{ id: 'phys-9', title: 'Fizika 9-sinf', category: 'Darslik', price: 65000, active: true, cover: 'FIZIKA', coverColor: '#8c5e61' },
-	{ id: 'rus-6', title: 'Rus tili 6-sinf', category: 'Chet tili', price: 58000, active: true, cover: 'РУССКИЙ\nЯЗЫК', coverColor: '#63848a' },
+	{ id: 'rus-6', title: 'Rus tili 6-sinf', category: 'Çet tili', price: 58000, active: true, cover: 'РУССКИЙ\nЯЗЫК', coverColor: '#63848a' },
 ]
 
 const MOCK_PAYMENTS: PublisherPayment[] = [
 	{ id: 'pay-1', branch: 'Roziy', date: '2026-12-01', amount: 250000, note: 'Noyabr hisob-kitobi' },
-	{ id: 'pay-2', branch: 'Chilonzor', date: '2026-11-29', amount: 180000, note: 'Qisman to‘lov' },
-	{ id: 'pay-3', branch: 'Yunusobod', date: '2026-11-27', amount: 200000, note: 'Buyurtmalar uchun' },
+	{ id: 'pay-2', branch: 'Çilonzor', date: '2026-11-29', amount: 180000, note: 'Qisman tölov' },
+	{ id: 'pay-3', branch: 'Yunusobod', date: '2026-11-27', amount: 200000, note: 'Buyurtmalar uçun' },
 ]
 
 const REFRESH_MS = 30_000
@@ -123,7 +123,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 			setPayments(nextPayments)
 			setError('')
 		} catch (cause) {
-			setError(messageOf(cause, 'Ma’lumotlarni yuklab bo‘lmadi.'))
+			setError(messageOf(cause, 'Ma’lumotlarni yuklab bölmadi.'))
 		} finally {
 			setLoading(false)
 		}
@@ -161,7 +161,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 			return true
 		} catch (cause) {
 			apply({ status: previous.status })
-			setError(messageOf(cause, 'Bosqichni o‘zgartirib bo‘lmadi.'))
+			setError(messageOf(cause, 'Bosqiçni özgartirib bölmadi.'))
 			return false
 		} finally {
 			busy.current -= 1
@@ -182,7 +182,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 			setError('')
 			return true
 		} catch (cause) {
-			setError(messageOf(cause, 'Kitobni saqlab bo‘lmadi.'))
+			setError(messageOf(cause, 'Kitobni saqlab bölmadi.'))
 			return false
 		} finally {
 			busy.current -= 1
@@ -209,7 +209,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 			setError('')
 			return true
 		} catch (cause) {
-			setError(messageOf(cause, 'To‘lovni saqlab bo‘lmadi.'))
+			setError(messageOf(cause, 'Tölovni saqlab bölmadi.'))
 			return false
 		} finally {
 			busy.current -= 1
@@ -230,7 +230,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 			setError('')
 			return true
 		} catch (cause) {
-			setError(messageOf(cause, 'To‘lovni o‘zgartirib bo‘lmadi.'))
+			setError(messageOf(cause, 'Tölovni özgartirib bölmadi.'))
 			return false
 		} finally {
 			busy.current -= 1
@@ -251,7 +251,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 			setError('')
 			return true
 		} catch (cause) {
-			setError(messageOf(cause, 'To‘lovni o‘chirib bo‘lmadi.'))
+			setError(messageOf(cause, 'Tölovni öçirib bölmadi.'))
 			return false
 		} finally {
 			busy.current -= 1
@@ -280,6 +280,6 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 
 export function usePublisherData(): PublisherData {
 	const value = useContext(Context)
-	if (!value) throw new Error('PublisherDataProvider ilova qobig‘ida bo‘lishi kerak.')
+	if (!value) throw new Error('PublisherDataProvider ilova qobiğida bölişi kerak.')
 	return value
 }

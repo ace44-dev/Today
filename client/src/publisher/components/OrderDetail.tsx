@@ -31,22 +31,22 @@ export default function OrderDetail({ order, now, term, onClose, onAdvance, onPa
 						<td className="is-num">{line.quantity}</td>
 						<td className="is-num"><b>{formatSum(line.unitPrice * line.quantity)}</b></td>
 					</tr>)}</tbody>
-					<tfoot><tr><td colSpan={2}>Jami</td><td className="is-num">{orderCopies(order)}</td><td className="is-num">{formatSum(orderTotal(order))} so‘m</td></tr></tfoot>
+					<tfoot><tr><td colSpan={2}>Jami</td><td className="is-num">{orderCopies(order)}</td><td className="is-num">{formatSum(orderTotal(order))} söm</td></tr></tfoot>
 				</table>
 			</div>
 
 			<div className="pp-paybox">
-				<div><small>To‘lov</small><PayBar order={order} now={now} term={term} /></div>
-				<div><small>Qoldiq</small><b className={orderDue(order) > 0 ? 'pp-due' : 'pp-plus'}>{orderDue(order) > 0 ? `${formatSum(orderDue(order))} so‘m` : 'Qarz yo‘q'}</b></div>
+				<div><small>Tölov</small><PayBar order={order} now={now} term={term} /></div>
+				<div><small>Qoldiq</small><b className={orderDue(order) > 0 ? 'pp-due' : 'pp-plus'}>{orderDue(order) > 0 ? `${formatSum(orderDue(order))} söm` : 'Qarz yöq'}</b></div>
 				<PayStatus order={order} now={now} term={term} />
-				{canPay && orderDue(order) > 0 && <button type="button" className="bf-btn is-dark is-quiet" onClick={onPay}><Plus size={12} /> To‘lov kiritish</button>}
+				{canPay && orderDue(order) > 0 && <button type="button" className="bf-btn is-dark is-quiet" onClick={onPay}><Plus size={12} /> Tölov kiritiş</button>}
 			</div>
 
 			{order.note && <p className="pp-note"><small>Izoh</small>{order.note}</p>}
 
 			<footer className="bf-modal-foot">
 				{isTerminal(order.status) ? <span className="bf-note pp-done"><Check size={14} /> Buyurtma yetkazib berilgan</span> : order.status === 'delivering' && !canConfirm ? <span className="bf-note pp-wait"><Clock size={14} /> Markaz qabul qilganda yetkazilgan deb belgilanadi</span> : <button type="button" className="bf-btn" onClick={() => onAdvance(order.number)}>{NEXT_ACTION_LABEL[order.status]} <ArrowRight size={14} /></button>}
-				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Yopish</button>
+				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Yopiş</button>
 			</footer>
 		</div>
 	</Modal>

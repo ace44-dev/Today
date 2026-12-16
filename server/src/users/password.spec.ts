@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generatePassword } from './password.js';
 
 describe('generatePassword', () => {
-  it('uzunligi, belgilar turi va o‘xshash belgilarsiz', () => {
+  it('uzunligi, belgilar turi va öxşaş belgilarsiz', () => {
     for (let i = 0; i < 200; i += 1) {
       const password = generatePassword();
       expect(password).toHaveLength(12);

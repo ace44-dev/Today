@@ -17,7 +17,7 @@ export class CoursePlansController {
 
   @Get()
   @Roles('superadmin', 'manager', 'teacher', 'author')
-  @ApiOperation({ summary: 'Fanlar bo‘yicha kurs rejalari holati' })
+  @ApiOperation({ summary: 'Fanlar böyiça kurs rejalari holati' })
   list(@Req() request: AuthenticatedRequest) {
     return this.service.list(actorOf(request));
   }
@@ -27,7 +27,7 @@ export class CoursePlansController {
   @UseGuards(RateLimitGuard)
   @RateLimit(8, 600)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PLAN_FILE_MAX_BYTES, files: 1 } }))
-  @ApiOperation({ summary: 'Excel yoki PDF dan reja mavzularini qoralama sifatida yuklash' })
+  @ApiOperation({ summary: 'Excel yoki PDF dan reja mavzularini qoralama sifatida yuklaş' })
   importFile(
     @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined,
     @Body() body: { subject?: string },
@@ -39,17 +39,17 @@ export class CoursePlansController {
 
   @Get('group/:groupId')
   @Roles('superadmin', 'manager', 'teacher')
-  @ApiOperation({ summary: 'Guruh fani rejasi va o‘tilgan mavzular jarayoni' })
+  @ApiOperation({ summary: 'Guruh fani rejasi va ötilgan mavzular jarayoni' })
   groupPlan(@Param('groupId', ParseIntPipe) groupId: number, @Req() request: AuthenticatedRequest) {
     return this.service.groupPlan(groupId, actorOf(request));
   }
 
   @Put('lessons/:lessonId/unit')
   @Roles('superadmin', 'teacher')
-  @ApiOperation({ summary: 'Darsni reja mavzusiga bog‘lash' })
+  @ApiOperation({ summary: 'Darsni reja mavzusiga boğlaş' })
   setLessonUnit(@Param('lessonId', ParseIntPipe) lessonId: number, @Body() body: { unitId?: number | null }, @Req() request: AuthenticatedRequest) {
     const unitId = body?.unitId == null ? null : Number(body.unitId);
-    if (unitId !== null && !Number.isInteger(unitId)) throw new BadRequestException('Mavzu noto‘g‘ri.');
+    if (unitId !== null && !Number.isInteger(unitId)) throw new BadRequestException('Mavzu notöğri.');
     return this.service.setLessonUnit(lessonId, unitId, actorOf(request));
   }
 
@@ -61,7 +61,7 @@ export class CoursePlansController {
 
   @Put(':subject/units')
   @Roles('superadmin', 'teacher', 'author')
-  @ApiOperation({ summary: 'Mavzular ro‘yxatini tahrirlash (tartib, nom, daraja)' })
+  @ApiOperation({ summary: 'Mavzular röyxatini tahrirlaş (tartib, nom, daraja)' })
   saveUnits(@Param('subject') subject: string, @Body() body: { units?: unknown }, @Req() request: AuthenticatedRequest) {
     return this.service.saveUnits(subject, body?.units, actorOf(request));
   }

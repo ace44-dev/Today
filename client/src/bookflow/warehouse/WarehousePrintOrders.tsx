@@ -57,14 +57,14 @@ export default function WarehousePrintOrders() {
 	const waiting = state.printOrders.filter(isReady).length
 
 	return <div className="bf-view">
-		<PageHead icon={Printer} title="Tipografiya buyurtmalari" sub={waiting > 0 ? `${waiting} ta buyurtma yetkazildi: omborga qabul qiling` : 'Omborda yetmagan kitoblar shu yerdan tipografiyaga beriladi'}>
-			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Zaxira uchun buyurtma</button>
+		<PageHead icon={Printer} title="Tipografiya buyurtmalari" sub={waiting > 0 ? `${waiting} ta buyurtma yetkazildi: omborga qabul qiling` : 'Omborda yetmagan kitoblar şu yerdan tipografiyaga beriladi'}>
+			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Zaxira uçun buyurtma</button>
 		</PageHead>
 
 		<LineTabs value={tab} onChange={setTab} tabs={TABS.map(entry => ({ key: entry.key, label: entry.label, icon: entry.icon, count: state.printOrders.filter(entry.match).length }))} />
 
 		<div className="bf-toolbar">
-			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Raqam yoki kitob" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidirish" /></label>
+			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Raqam yoki kitob" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidiriş" /></label>
 		</div>
 
 		<div className="bf-table-wrap">
@@ -96,18 +96,18 @@ export default function WarehousePrintOrders() {
 					</tr>
 				})}</tbody>
 			</table>
-			{shown.length === 0 && <div className="bf-empty">{state.printOrders.length === 0 ? 'Hali tipografiyaga buyurtma berilmagan.' : 'Bu bo‘limda buyurtma yo‘q.'}</div>}
+			{shown.length === 0 && <div className="bf-empty">{state.printOrders.length === 0 ? 'Hali tipografiyaga buyurtma berilmagan.' : 'Bu bölimda buyurtma yöq.'}</div>}
 		</div>
 		<footer className="bf-tablefoot"><span>{shown.length} ta buyurtma</span><span>{shown.reduce((sum, order) => sum + countCopies(order.lines), 0)} dona kitob</span></footer>
 
-		{creating && <Modal wide kicker="TIPOGRAFIYAGA" title="Zaxira uchun buyurtma" onClose={() => setCreating(false)}>
+		{creating && <Modal wide kicker="TIPOGRAFIYAGA" title="Zaxira uçun buyurtma" onClose={() => setCreating(false)}>
 			<form onSubmit={submit}>
 				<LinesEditor state={state} values={values} onChange={setValues} hint={bookId => { const have = stockOf(state, WAREHOUSE, bookId); return { text: `Omborda: ${have} ta`, low: have < 10 } }} />
 				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={120} /></label>
 				<footer className="bf-modal-foot">
-					<span className="bf-note">{countCopies(lines)} dona · taxminan {formatSum(estimate)} so‘m</span>
-					<button type="button" className="bf-btn is-ghost" onClick={() => setCreating(false)}>Bekor qilish</button>
-					<button type="submit" className="bf-btn" disabled={lines.length === 0}><Send size={14} /> Buyurtma berish</button>
+					<span className="bf-note">{countCopies(lines)} dona · taxminan {formatSum(estimate)} söm</span>
+					<button type="button" className="bf-btn is-ghost" onClick={() => setCreating(false)}>Bekor qiliş</button>
+					<button type="submit" className="bf-btn" disabled={lines.length === 0}><Send size={14} /> Buyurtma beriş</button>
 				</footer>
 			</form>
 		</Modal>}

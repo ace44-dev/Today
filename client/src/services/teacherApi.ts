@@ -88,7 +88,7 @@ async function teacherRequest<T>(path: string, init: RequestInit = {}): Promise<
   const token = getAdminToken();
   if (!token) {
     redirectToLogin();
-    throw new Error('O‘qituvchi hisobi bilan kiring.');
+    throw new Error('Öqituvçi hisobi bilan kiring.');
   }
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
@@ -97,12 +97,12 @@ async function teacherRequest<T>(path: string, init: RequestInit = {}): Promise<
   if (response.status === 401 || response.status === 403) {
     logoutAdmin();
     redirectToLogin();
-    throw new Error('O‘qituvchi sessiyasi tugagan. Qayta kiring.');
+    throw new Error('Öqituvçi sessiyasi tugagan. Qayta kiring.');
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
-    throw new Error(message || 'So‘rovni bajarib bo‘lmadi.');
+    throw new Error(message || 'Sörovni bajarib bölmadi.');
   }
   return payload as T;
 }
@@ -138,7 +138,7 @@ export const getTeacherStudent = (id: number): Promise<ReturnType<typeof demoStu
 
 /** Uyga vazifa PDF idan AI vazifa matnini tayyorlaydi (hech narsa saqlanmaydi). */
 export function analyzeHomeworkPdf(file: File, topic?: string): Promise<{ homework: string; pages: number; truncated: boolean }> {
-  if (isTeacherDemo()) return Promise.reject(new Error('Demo rejimda PDF tahlili ishlamaydi.'));
+  if (isTeacherDemo()) return Promise.reject(new Error('Demo rejimda PDF tahlili işlamaydi.'));
   const body = new FormData();
   body.append('file', file);
   if (topic) body.append('topic', topic);

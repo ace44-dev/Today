@@ -20,7 +20,7 @@ type Period = 'week' | 'month';
 type Cell = { lessonId: number; studentId: number };
 type LessonDetail = { lessonId: number; material: string; materialName: string; submissions: Record<number, { answer: string | null; fileUrl: string | null }> };
 
-const WEEKDAYS = ['Ya', 'Du', 'Se', 'Cho', 'Pay', 'Ju', 'Sha'];
+const WEEKDAYS = ['Ya', 'Du', 'Se', 'Ço', 'Pay', 'Ju', 'Şa'];
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
 const MONTHS_GEN = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
@@ -74,7 +74,7 @@ export default function TeacherGroupPage() {
   const students = useMemo(() => data?.students ?? [], [data]);
 
   const load = useCallback(async () => {
-    if (!Number.isInteger(groupId) || groupId < 1) { setError('Guruh raqami noto‘g‘ri.'); setLoading(false); return; }
+    if (!Number.isInteger(groupId) || groupId < 1) { setError('Guruh raqami notöğri.'); setLoading(false); return; }
     setLoading(true); setError('');
     try {
       const [group, journal] = await Promise.all([getTeacherGroup(groupId), getTeacherJournalRange(groupId, range.from, range.to)]);
@@ -87,7 +87,7 @@ export default function TeacherGroupPage() {
       setDirty([]); setActive(null); setMaterialEdits({}); setMaterialNames({}); setDetail(null);
       setSelectedId((current) => (sorted.some((lesson) => lesson.id === current) ? current
         : (sorted.find((lesson) => lesson.lessonDate === today) ?? [...sorted].reverse().find((lesson) => lesson.lessonDate <= today) ?? sorted[0])?.id ?? null));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni yuklab bo‘lmadi.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni yuklab bölmadi.'); }
     finally { setLoading(false); }
   }, [groupId, range.from, range.to, today]);
 
@@ -104,7 +104,7 @@ export default function TeacherGroupPage() {
       const result = await setLessonUnit(lessonId, value ? Number(value) : null);
       setLessons((current) => current.map((lesson) => (lesson.id === lessonId ? { ...lesson, unitId: result.unitId, topic: result.topic } : lesson)));
       reloadPlan();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Mavzuni biriktirib bo‘lmadi.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Mavzuni biriktirib bölmadi.'); }
     finally { setUnitBusy(false); }
   }
 
@@ -178,13 +178,13 @@ export default function TeacherGroupPage() {
       const result = await attachHomeworkPdf(file, lesson.topic);
       setMaterial(lesson.id, result.url, result.name);
       if (result.homework) {
-        if (!lesson.homework.trim() || window.confirm('Mavjud vazifa matni AI tayyorlagan matn bilan almashtirilsinmi?')) setHomework(lesson.id, result.homework);
-        setNotice('PDF biriktirildi va vazifa matni tayyorlandi. Matnni tekshirib, «Saqlash» ni bosing.');
+        if (!lesson.homework.trim() || window.confirm('Mavjud vazifa matni AI tayyorlagan matn bilan almaştirilsinmi?')) setHomework(lesson.id, result.homework);
+        setNotice('PDF biriktirildi va vazifa matni tayyorlandi. Matnni tekşirib, «Saqlaş» ni bosing.');
       } else {
         setNotice('PDF biriktirildi.');
         setError(result.aiError || 'AI vazifa matnini tayyorlay olmadi.');
       }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'PDF ni yuklab bo‘lmadi.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'PDF ni yuklab bölmadi.'); }
     finally { setPdfBusy(false); }
   }
   function allPresent(lessonId: number) {
@@ -213,11 +213,11 @@ export default function TeacherGroupPage() {
         });
       }
       setDirty([]); setMaterialEdits({}); setMaterialNames({}); setNotice('Saqlandi');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bo‘lmadi.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Jurnalni saqlab bölmadi.'); }
     finally { setSaving(false); }
   }
 
-  function confirmLeave() { return !dirty.length || window.confirm('Saqlanmagan o‘zgarishlar o‘chib ketadi. Davom etasizmi?'); }
+  function confirmLeave() { return !dirty.length || window.confirm('Saqlanmagan özgarişlar öçib ketadi. Davom etasizmi?'); }
   function shift(amount: number) {
     if (!confirmLeave()) return;
     const next = dateOf(anchor);
@@ -256,8 +256,8 @@ export default function TeacherGroupPage() {
     <header className="tp-jr-head">
       <Link to={teacherRoute('/teacher/groups')} className="tp-icon-btn is-bordered" aria-label="Guruhlarim" title="Guruhlarim"><ArrowLeft size={17} /></Link>
       <div className="tp-ghead-title">{groups.length > 1
-          ? <select className="tp-gswitch" aria-label="Guruhni almashtirish" value={groupId} onChange={(event) => switchGroup(Number(event.target.value))}>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select>
-          : <h1>{data?.group.name ?? 'Jurnal'}</h1>}<p>{data ? `${students.length} o‘quvchi${meta ? ` · ${meta}` : ''}` : 'Yuklanmoqda…'}</p></div>
+          ? <select className="tp-gswitch" aria-label="Guruhni almaştiriş" value={groupId} onChange={(event) => switchGroup(Number(event.target.value))}>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select>
+          : <h1>{data?.group.name ?? 'Jurnal'}</h1>}<p>{data ? `${students.length} öquvçi${meta ? ` · ${meta}` : ''}` : 'Yuklanmoqda…'}</p></div>
       <div className="tp-jr-nav">
         <div className="tp-seg" role="group" aria-label="Davr">
           {(['week', 'month'] as const).map((item) => <button type="button" key={item} className={period === item ? 'is-on is-present' : ''} aria-pressed={period === item} onClick={() => changePeriod(item)}>{item === 'week' ? 'Hafta' : 'Oy'}</button>)}
@@ -272,7 +272,7 @@ export default function TeacherGroupPage() {
     {error && <p className="tp-alert" role="alert">{error}</p>}
 
     {loading ? <div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /><i /></div>
-      : !lessons.length ? <div className="tp-card"><div className="tp-empty"><b>Bu davrda dars yo‘q</b><span>Boshqa oyni tanlang yoki menejer dars rejasini kiritishini kuting.</span></div></div>
+      : !lessons.length ? <div className="tp-card"><div className="tp-empty"><b>Bu davrda dars yöq</b><span>Boşqa oyni tanlang yoki menejer dars rejasini kiritişini kuting.</span></div></div>
       : <>
         {selected && selected.lessonDate <= today && <AttendanceNote window={selected.attendance} />}
         {selected && <div className="tp-jr-lesson">
@@ -280,18 +280,18 @@ export default function TeacherGroupPage() {
           <div className="tp-topic"><small>Mavzu</small><b>{selected.topic}</b>
             {plan?.status === 'active' && plan.units.length > 0 && <div className="tp-unitpick">
               <select aria-label="Rejadagi mavzu" value={selected.unitId ?? ''} disabled={unitBusy} onChange={(event) => void pickUnit(selected.id, event.target.value)}>
-                <option value="">Rejadan mavzu tanlash…</option>
+                <option value="">Rejadan mavzu tanlaş…</option>
                 {plan.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.position}. {unit.title}</option>)}
               </select>
-              <small>{plan.done}/{plan.total} mavzu o‘tilgan{plan.lastTitle ? ` · oxirgisi: ${plan.lastTitle}` : ''}</small>
+              <small>{plan.done}/{plan.total} mavzu ötilgan{plan.lastTitle ? ` · oxirgisi: ${plan.lastTitle}` : ''}</small>
             </div>}
           </div>
-          <label className="tp-hw"><small>Uyga vazifa</small><textarea value={selected.homework} maxLength={2000} rows={3} placeholder="Vazifani yozing yoki PDF dan AI bilan to‘ldiring…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today || lockFor(selected.id) === 'all'} /></label>
+          <label className="tp-hw"><small>Uyga vazifa</small><textarea value={selected.homework} maxLength={2000} rows={3} placeholder="Vazifani yozing yoki PDF dan AI bilan töldiring…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today || lockFor(selected.id) === 'all'} /></label>
           <button type="button" className="tp-btn" disabled={selected.lessonDate > today || lockFor(selected.id) !== null} onClick={() => allPresent(selected.id)}><Check size={15} /> Hammasi keldi</button>
           {selected.lessonDate <= today && lockFor(selected.id) !== 'all' && <div className="tp-jr-material">
             <input ref={pdfInput} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onHomeworkPdf(file, selected); }} />
-            <button type="button" className="tp-btn" disabled={pdfBusy} onClick={() => pdfInput.current?.click()} title="PDF material sifatida biriktiriladi, AI undan vazifa matnini yozadi">{pdfBusy ? <LoaderCircle size={15} className="tp-spin" /> : <Sparkles size={15} />} {pdfBusy ? 'AI o‘qimoqda…' : 'Vazifa PDF dan AI bilan to‘ldirish'}</button><FileUpload kind="document" label="Dars materiali (PDF, o‘quvchilar ilovasida ko‘rinadi)" value={materialValue} onChange={(url) => setMaterial(selected.id, url)} /></div>}
-          {Object.keys(subs).length > 0 && <p className="tp-jr-subs"><Paperclip size={13} /> {Object.keys(subs).length} ta o‘quvchi javob topshirgan</p>}
+            <button type="button" className="tp-btn" disabled={pdfBusy} onClick={() => pdfInput.current?.click()} title="PDF material sifatida biriktiriladi, AI undan vazifa matnini yozadi">{pdfBusy ? <LoaderCircle size={15} className="tp-spin" /> : <Sparkles size={15} />} {pdfBusy ? 'AI öqimoqda…' : 'Vazifa PDF dan AI bilan töldiriş'}</button><FileUpload kind="document" label="Dars materiali (PDF, öquvçilar ilovasida körinadi)" value={materialValue} onChange={(url) => setMaterial(selected.id, url)} /></div>}
+          {Object.keys(subs).length > 0 && <p className="tp-jr-subs"><Paperclip size={13} /> {Object.keys(subs).length} ta öquvçi javob topşirgan</p>}
         </div>}
 
         <div className="tp-jr-sheet" ref={tableRef}>
@@ -299,7 +299,7 @@ export default function TeacherGroupPage() {
             <thead>
               <tr>
                 <th className="tp-jr-no">№</th>
-                <th className="tp-jr-name">O‘quvchi</th>
+                <th className="tp-jr-name">Öquvçi</th>
                 {lessons.map((lesson) => {
                   const day = dateOf(lesson.lessonDate);
                   return <th key={lesson.id} className={`tp-jr-col ${lesson.id === selectedId ? 'is-selected' : ''} ${lesson.lessonDate === today ? 'is-today' : ''} ${lesson.lessonDate > today ? 'is-future' : ''}`}>
@@ -308,7 +308,7 @@ export default function TeacherGroupPage() {
                     </button>
                   </th>;
                 })}
-                <th className="tp-jr-sum">O‘rt.</th>
+                <th className="tp-jr-sum">Ört.</th>
                 <th className="tp-jr-sum">Kelmagan</th>
               </tr>
             </thead>
@@ -338,16 +338,16 @@ export default function TeacherGroupPage() {
                       </button>
                       {open && <div className={`tp-jr-pop ${lessonIndex > lessons.length - 3 && lessons.length > 3 ? 'is-right' : ''}`} role="dialog" aria-label="Davomat va baho">
                         <div className="tp-seg">
-                          {([['present', 'Keldi'], ['late', 'Kechikdi'], ['absent', 'Kelmadi']] as const).map(([value, text]) => <button type="button" key={value} className={`is-${value} ${entry.attendance === value ? 'is-on' : ''}`} disabled={lockFor(lesson.id) === 'attendance'} onClick={() => setAttendance(cell, value)}>{text}</button>)}
+                          {([['present', 'Keldi'], ['late', 'Keçikdi'], ['absent', 'Kelmadi']] as const).map(([value, text]) => <button type="button" key={value} className={`is-${value} ${entry.attendance === value ? 'is-on' : ''}`} disabled={lockFor(lesson.id) === 'attendance'} onClick={() => setAttendance(cell, value)}>{text}</button>)}
                         </div>
                         <div className="tp-grades">
                           {[1, 2, 3, 4, 5].map((grade) => <button type="button" key={grade} className={entry.homeworkGrade === grade ? 'is-on' : ''} onClick={() => setGrade(cell, entry.homeworkGrade === grade ? null : grade)}>{grade}</button>)}
                         </div>
                         <small>Uyga vazifa bahosi</small>
                         {lesson.id === selectedId && subs[student.id] && <div className="tp-jr-sub">
-                          <b><Paperclip size={12} /> Topshirgan javob</b>
+                          <b><Paperclip size={12} /> Topşirgan javob</b>
                           {subs[student.id].answer && <p>{subs[student.id].answer}</p>}
-                          {subs[student.id].fileUrl && <a href={assetUrl(subs[student.id].fileUrl as string)} target="_blank" rel="noreferrer">Faylni ochish</a>}
+                          {subs[student.id].fileUrl && <a href={assetUrl(subs[student.id].fileUrl as string)} target="_blank" rel="noreferrer">Faylni oçiş</a>}
                         </div>}
                       </div>}
                     </td>;
@@ -361,10 +361,10 @@ export default function TeacherGroupPage() {
         </div>
 
         <div className="tp-jr-foot">
-          <p className="tp-jr-legend"><span><b>N</b> kelmadi</span><span><b>5<sup>K</sup></b> kechikdi</span><span><b>1–5</b> uyga vazifa bahosi</span><span>Klaviatura: <kbd>1–5</kbd> baho, <kbd>N</kbd> kelmadi, <kbd>K</kbd> kechikdi, <kbd>⌫</kbd> tozalash, <kbd>←↑↓→</kbd> yurish</span></p>
+          <p className="tp-jr-legend"><span><b>N</b> kelmadi</span><span><b>5<sup>K</sup></b> keçikdi</span><span><b>1–5</b> uyga vazifa bahosi</span><span>Klaviatura: <kbd>1–5</kbd> baho, <kbd>N</kbd> kelmadi, <kbd>K</kbd> keçikdi, <kbd>⌫</kbd> tozalaş, <kbd>←↑↓→</kbd> yuriş</span></p>
           <div className="tp-jr-save">
-            <span className={notice ? 'tp-saved' : dirty.length ? 'tp-unsaved' : 'tp-hint'}>{notice ? <><Check size={14} /> {notice}</> : dirty.length ? `${dirty.length} ta darsda saqlanmagan o‘zgarish` : ''}</span>
-            <button type="button" className="tp-btn is-primary" onClick={() => void save()} disabled={saving || !dirty.length}>{saving ? <LoaderCircle size={15} className="tp-spin" /> : <Save size={15} />} {saving ? 'Saqlanmoqda…' : 'Saqlash'}</button>
+            <span className={notice ? 'tp-saved' : dirty.length ? 'tp-unsaved' : 'tp-hint'}>{notice ? <><Check size={14} /> {notice}</> : dirty.length ? `${dirty.length} ta darsda saqlanmagan özgariş` : ''}</span>
+            <button type="button" className="tp-btn is-primary" onClick={() => void save()} disabled={saving || !dirty.length}>{saving ? <LoaderCircle size={15} className="tp-spin" /> : <Save size={15} />} {saving ? 'Saqlanmoqda…' : 'Saqlaş'}</button>
           </div>
         </div>
       </>}

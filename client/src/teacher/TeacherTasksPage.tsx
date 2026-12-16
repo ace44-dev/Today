@@ -4,7 +4,7 @@ import { completeTaskStep, getTasks, type Task, type TaskStatus } from '../servi
 import { demoCompleteStep, demoTasks, isTeacherDemo } from '../services/teacherDemo';
 import './tp.css';
 
-const STATUS_LABEL: Record<TaskStatus, string> = { pending: 'Boshlanmagan', in_progress: 'Jarayonda', completed: 'Bajarilgan' };
+const STATUS_LABEL: Record<TaskStatus, string> = { pending: 'Boşlanmagan', in_progress: 'Jarayonda', completed: 'Bajarilgan' };
 const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -19,7 +19,7 @@ function dueInfo(task: Task): { text: string; tone: 'late' | 'soon' | 'ok' } | n
   const days = Math.round((due.getTime() - now.getTime()) / 86_400_000);
   const date = `${due.getDate()} ${MONTHS[due.getMonth()]}`;
   if (task.status === 'completed') return { text: date, tone: 'ok' };
-  if (days < 0) return { text: `${-days} kun kechikdi`, tone: 'late' };
+  if (days < 0) return { text: `${-days} kun keçikdi`, tone: 'late' };
   if (days === 0) return { text: 'Bugun', tone: 'soon' };
   if (days === 1) return { text: 'Ertaga', tone: 'soon' };
   return { text: `${days} kun · ${date}`, tone: 'ok' };
@@ -36,7 +36,7 @@ export default function TeacherTasksPage() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try { setTasks(demo ? demoTasks() : await getTasks()); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Vazifalarni yuklab bo‘lmadi.'); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Vazifalarni yuklab bölmadi.'); }
     finally { setLoading(false); }
   }, [demo]);
   useEffect(() => { void load(); }, [load]);
@@ -51,15 +51,15 @@ export default function TeacherTasksPage() {
     <header className="tp-head tp-head-row">
       <div>
         <h1>Vazifalar</h1>
-        <p>{tasks ? (active.length ? `${active.length} ta faol vazifa${late ? ` · ${late} tasi muddatidan o‘tgan` : ''}` : 'Faol vazifalar yo‘q') : 'Menejer bergan vazifalar'}</p>
+        <p>{tasks ? (active.length ? `${active.length} ta faol vazifa${late ? ` · ${late} tasi muddatidan ötgan` : ''}` : 'Faol vazifalar yöq') : 'Menejer bergan vazifalar'}</p>
       </div>
-      <button type="button" className="tp-icon-btn is-bordered" onClick={() => void load()} aria-label="Yangilash" disabled={loading}><RefreshCw size={16} className={loading ? 'tp-spin' : ''} /></button>
+      <button type="button" className="tp-icon-btn is-bordered" onClick={() => void load()} aria-label="Yangilaş" disabled={loading}><RefreshCw size={16} className={loading ? 'tp-spin' : ''} /></button>
     </header>
 
     {error && <p className="tp-alert" role="alert">{error}</p>}
     {!tasks && !error ? <div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /></div> : tasks && <>
       {active.length ? <div className="tp-tasks">{active.map((task) => <TaskCard key={task.id} task={task} demo={demo} onChanged={replaceTask} />)}</div>
-        : <div className="tp-card"><div className="tp-empty"><Check size={22} /><b>{tasks.length ? 'Hamma vazifa bajarilgan' : 'Vazifalar yo‘q'}</b><span>{tasks.length ? 'Yangi vazifa kelganda shu yerda paydo bo‘ladi.' : 'Menejer vazifa bergach, u shu yerda paydo bo‘ladi.'}</span></div></div>}
+        : <div className="tp-card"><div className="tp-empty"><Check size={22} /><b>{tasks.length ? 'Hamma vazifa bajarilgan' : 'Vazifalar yöq'}</b><span>{tasks.length ? 'Yangi vazifa kelganda şu yerda paydo böladi.' : 'Menejer vazifa bergaç, u şu yerda paydo böladi.'}</span></div></div>}
 
       {done.length > 0 && <section className="tp-donegroup">
         <button type="button" className="tp-donegroup-toggle" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}><ChevronDown size={16} className="tp-caret" /> Bajarilgan vazifalar <i>{done.length}</i></button>
@@ -80,7 +80,7 @@ function TaskCard({ task, demo, onChanged }: { task: Task; demo: boolean; onChan
   async function complete(stepId: number) {
     setBusy(true); setError('');
     try { onChanged(demo ? demoCompleteStep(task, stepId) : await completeTaskStep(task.id, stepId)); setConfirmId(null); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Bosqichni belgilab bo‘lmadi.'); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Bosqiçni belgilab bölmadi.'); }
     finally { setBusy(false); }
   }
 
@@ -96,7 +96,7 @@ function TaskCard({ task, demo, onChanged }: { task: Task; demo: boolean; onChan
       </span>
       <span className="tp-task-prog">
         <b>{task.doneSteps}<i>/{task.totalSteps}</i></b>
-        <span className="tp-task-bar" role="progressbar" aria-valuenow={task.progress} aria-valuemin={0} aria-valuemax={100} aria-label="Bajarilish"><i style={{ width: `${task.progress}%` }} /></span>
+        <span className="tp-task-bar" role="progressbar" aria-valuenow={task.progress} aria-valuemin={0} aria-valuemax={100} aria-label="Bajariliş"><i style={{ width: `${task.progress}%` }} /></span>
       </span>
       <ChevronDown size={18} className="tp-caret" />
     </button>
@@ -112,7 +112,7 @@ function TaskCard({ task, demo, onChanged }: { task: Task; demo: boolean; onChan
             <span className="tp-step-title">{step.title}</span>
             {done && step.completedAt && <time className="tp-step-time">{stamp(step.completedAt)}</time>}
             {isNext && (confirmId === step.id
-              ? <span className="tp-step-confirm"><span>Bajarildimi?</span><button type="button" className="tp-btn is-primary" disabled={busy} onClick={() => void complete(step.id)}>Ha, bajarildi</button><button type="button" className="tp-btn" disabled={busy} onClick={() => setConfirmId(null)}>Yo‘q</button></span>
+              ? <span className="tp-step-confirm"><span>Bajarildimi?</span><button type="button" className="tp-btn is-primary" disabled={busy} onClick={() => void complete(step.id)}>Ha, bajarildi</button><button type="button" className="tp-btn" disabled={busy} onClick={() => setConfirmId(null)}>Yöq</button></span>
               : <button type="button" className="tp-btn is-primary" onClick={() => setConfirmId(step.id)}><Check size={15} /> Bajarildi</button>)}
           </li>;
         })}

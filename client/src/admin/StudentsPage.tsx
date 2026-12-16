@@ -85,15 +85,15 @@ export default function StudentsPage() {
         <span className="admin-page-icon"><UserPlus size={24} /></span>
         <div>
           <h2>Qabul</h2>
-          <p>Ro‘yxatdan o‘tgan o‘quvchilar, imtihon natijalari va guruhlari.</p>
+          <p>Röyxatdan ötgan öquvçilar, imtihon natijalari va guruhlari.</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={refreshAll} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
-            <RefreshCw size={16} /> Yangilash
+            <RefreshCw size={16} /> Yangilaş
           </button>
           {canManage && (
             <Link to={panelPath("/admin/students/new")} className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-green-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700">
-              <UserPlus size={16} /> Yangi o‘quvchi
+              <UserPlus size={16} /> Yangi öquvçi
             </Link>
           )}
         </div>
@@ -119,33 +119,33 @@ export default function StudentsPage() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon bo‘yicha qidirish" className="min-w-60 flex-1 md:max-w-md" />
+          <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon böyiça qidiriş" className="min-w-60 flex-1 md:max-w-md" />
           <FilterSelect label="Sinf" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
           <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECT_OPTIONS} />
-          <FilterSelect label="So‘rovnoma" value={psych} onChange={setPsych} allLabel="So‘rovnoma: hammasi" options={[{ value: "flagged", label: "E’tibor talab qiladi" }, { value: "done", label: "Topshirgan" }, { value: "missing", label: "Topshirmagan" }]} />
+          <FilterSelect label="Sörovnoma" value={psych} onChange={setPsych} allLabel="Sörovnoma: hammasi" options={[{ value: "flagged", label: "E’tibor talab qiladi" }, { value: "done", label: "Topşirgan" }, { value: "missing", label: "Topşirmagan" }]} />
         </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {loading && students.length === 0 ? (
-          <p className="p-8 text-center text-sm text-gray-500">O‘quvchilar yuklanmoqda…</p>
+          <p className="p-8 text-center text-sm text-gray-500">Öquvçilar yuklanmoqda…</p>
         ) : students.length === 0 ? (
           <div className="p-10 text-center">
             <UserPlus className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">{!hasFilters ? "O‘quvchilar hozircha yo‘q" : "Hech narsa topilmadi"}</h3>
-            <p className="mt-2 text-sm text-gray-500">{!hasFilters ? "Yangi o‘quvchini ro‘yxatdan o‘tkazing." : "Filtr yoki qidiruvni o‘zgartirib ko‘ring."}</p>
+            <h3 className="mt-4 font-bold text-gray-900">{!hasFilters ? "Öquvçilar hozirça yöq" : "Heç narsa topilmadi"}</h3>
+            <p className="mt-2 text-sm text-gray-500">{!hasFilters ? "Yangi öquvçini röyxatdan ötkazing." : "Filtr yoki qidiruvni özgartirib köring."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[950px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr>
-                  <th className="px-5 py-4">O‘quvchi</th>
+                  <th className="px-5 py-4">Öquvçi</th>
                   <th className="px-5 py-4">Anketa</th>
                   <th className="px-5 py-4">Fanlar va natijalar</th>
                   <th className="px-5 py-4">Holati</th>
                   <th className="px-5 py-4">Guruh</th>
-                  <th className="whitespace-nowrap px-5 py-4">Ro‘yxatdan o‘tgan</th>
+                  <th className="whitespace-nowrap px-5 py-4">Röyxatdan ötgan</th>
                   {canManage && <th className="px-5 py-4">Amal</th>}
                 </tr>
               </thead>
@@ -158,7 +158,7 @@ export default function StudentsPage() {
                         <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline">{student.fullName}</Link>
                         <a className="mt-1 inline-block text-green-700 hover:underline" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
                         <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${student.school}` : ""}</p>
-                        {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik so‘rovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
+                        {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik sörovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
                       <td className="px-5 py-4"><CompletenessBadge value={student.completeness} /></td>
                       <td className="px-5 py-4">
@@ -171,7 +171,7 @@ export default function StudentsPage() {
                         <StatusBadge status={student.status} />
                         {student.status === "tested" && (
                           <p className={`mt-1 text-xs font-semibold ${student.dealStatus === "agreed" ? "text-green-700" : student.dealStatus === "declined" ? "text-red-600" : "text-amber-700"}`}>
-                            {student.dealStatus === "agreed" ? "Kelishildi" : student.dealStatus === "declined" ? "Rad etilgan" : "Suhbat kutmoqda"}
+                            {student.dealStatus === "agreed" ? "Kelişildi" : student.dealStatus === "declined" ? "Rad etilgan" : "Suhbat kutmoqda"}
                           </p>
                         )}
                       </td>
@@ -194,9 +194,9 @@ export default function StudentsPage() {
                             <Link
                               to={panelPath(`/admin/students/${student.id}/edit`)}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
-                              title="Anketa chala: yetishmayotgan maydonlarni to‘ldirish"
+                              title="Anketa çala: yetişmayotgan maydonlarni töldiriş"
                             >
-                              <PencilLine size={14} /> To‘ldirish
+                              <PencilLine size={14} /> Töldiriş
                             </Link>
                           )}
                           <button
@@ -242,7 +242,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
     try {
       setSuggestions(await getGroupSuggestions(student.id));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Guruhlarni yuklab bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Guruhlarni yuklab bölmadi.");
     }
   }, [student.id]);
 
@@ -260,7 +260,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
       onChanged();
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Guruhga qo‘shib bo‘lmadi.");
+      setError(cause instanceof Error ? cause.message : "Guruhga qöşib bölmadi.");
     } finally {
       setBusyGroup(null);
     }
@@ -273,14 +273,14 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
       {student.dealStatus !== "agreed" && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {student.dealStatus === "declined"
-            ? "Moliyachi bu o‘quvchi bilan kelisha olmagan (rad etilgan)."
-            : "Moliyachi hali bu o‘quvchi bilan kelishmagan."}{" "}
-          Guruhga qo‘shish mumkin, lekin avval kelishuvni tekshirib ko‘ring.
+            ? "Moliyaçi bu öquvçi bilan kelişa olmagan (rad etilgan)."
+            : "Moliyaçi hali bu öquvçi bilan kelişmagan."}{" "}
+          Guruhga qöşiş mumkin, lekin avval kelişuvni tekşirib köring.
         </p>
       )}
       {(student.psychFlags ?? 0) > 0 && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          ⚑ So‘rovnomada {student.psychFlags} ta javob e’tibor talab qiladi — guruhga qo‘shishdan oldin o‘quvchi kartasini ko‘rib chiqing.
+          ⚑ Sörovnomada {student.psychFlags} ta javob e’tibor talab qiladi — guruhga qöşişdan oldin öquvçi kartasini körib çiqing.
         </p>
       )}
       <ErrorNote message={error} />
@@ -296,7 +296,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
               </h4>
               {item.groups.length === 0 ? (
                 <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-500">
-                  Bu daraja uchun bo‘sh joyli guruh yo‘q. “Guruhlar” bo‘limida yangi guruh oching.
+                  Bu daraja uçun böş joyli guruh yöq. “Guruhlar” bölimida yangi guruh oçing.
                 </p>
               ) : (
                 <ul className="space-y-2">
@@ -308,8 +308,8 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
                           {group.nearest && <Badge className="bg-blue-100 text-blue-800">Yaqin daraja: {levelName(group.subject, group.level)}</Badge>}
                         </strong>
                         <small className="block text-gray-500">
-                          {group.memberCount} / {group.capacity} o‘quvchi
-                          {group.progress !== null && ` · reja ${group.unitsDone}/${group.unitsTotal} mavzu o‘tilgan`}
+                          {group.memberCount} / {group.capacity} öquvçi
+                          {group.progress !== null && ` · reja ${group.unitsDone}/${group.unitsTotal} mavzu ötilgan`}
                         </small>
                         {group.warning && <small className="mt-1 block text-amber-700">⚠ {group.warning}</small>}
                       </div>
@@ -319,7 +319,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
                         onClick={() => void add(group.id)}
                         className={primaryButton}
                       >
-                        {added.includes(group.id) ? "Qo‘shildi" : "Qo‘shish"}
+                        {added.includes(group.id) ? "Qöşildi" : "Qöşiş"}
                       </button>
                     </li>
                   ))}

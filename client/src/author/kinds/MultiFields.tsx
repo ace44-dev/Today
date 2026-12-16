@@ -12,7 +12,7 @@ export default function MultiFields({ question, set, group }: KindFieldsProps) {
         onPick={(i) => set({ answer: formatMulti(correct.includes(i) ? correct.filter((x) => x !== i) : [...correct, i]) })}
         onChange={(next) => set({ options: next })}
         onRemove={(i) => set({ options: options.filter((_, j) => j !== i), answer: formatMulti(correct.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x))) })} />
-      <p className="au-hint">Kamida 2 ta to‘g‘ri variantni belgilang. O‘quvchi hammasini topsagina ball oladi.</p>
+      <p className="au-hint">Kamida 2 ta töğri variantni belgilang. Öquvçi hammasini topsagina ball oladi.</p>
     </>
   );
 }

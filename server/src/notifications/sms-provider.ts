@@ -61,7 +61,7 @@ export class EskizSmsProvider implements SmsProvider {
     };
     let response = await attempt(this.token ?? (await this.login()));
     if (response.status === 401) response = await attempt(await this.login());
-    if (!response.ok) throw new Error(`Eskiz jo'natish xatosi (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(`Eskiz jönatiş xatosi (HTTP ${response.status})`);
   }
 }
 
@@ -69,7 +69,7 @@ export class EskizSmsProvider implements SmsProvider {
 export function createSmsProvider(env: NodeJS.ProcessEnv = process.env): SmsProvider {
   if (env.SMS_PROVIDER === 'eskiz') {
     if (!env.ESKIZ_EMAIL || !env.ESKIZ_PASSWORD) {
-      throw new Error('SMS_PROVIDER=eskiz uchun ESKIZ_EMAIL va ESKIZ_PASSWORD kerak.');
+      throw new Error('SMS_PROVIDER=eskiz uçun ESKIZ_EMAIL va ESKIZ_PASSWORD kerak.');
     }
     return new EskizSmsProvider(env.ESKIZ_EMAIL, env.ESKIZ_PASSWORD, env.ESKIZ_FROM || '4546');
   }

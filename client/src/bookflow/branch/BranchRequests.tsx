@@ -67,7 +67,7 @@ export default function BranchRequests() {
 
 	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (await report(actions.createRequest(branchId, lines, note), 'So‘rov ombor mudiriga yuborildi.')) {
+		if (await report(actions.createRequest(branchId, lines, note), 'Sörov ombor mudiriga yuborildi.')) {
 			setCreating(false)
 			setValues({})
 			setNote('')
@@ -83,8 +83,8 @@ export default function BranchRequests() {
 	const filtering = query !== '' || period !== 'all' || statuses.length !== STATUSES.length
 
 	return <div className="bf-view">
-		<PageHead icon={ClipboardList} title="Kitob so‘rovlari" sub={lateCount > 0 ? `${lateCount} ta so‘rov ${LATE_DAYS} kundan beri javob kutmoqda` : undefined}>
-			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Yangi so‘rov</button>
+		<PageHead icon={ClipboardList} title="Kitob sörovlari" sub={lateCount > 0 ? `${lateCount} ta sörov ${LATE_DAYS} kundan beri javob kutmoqda` : undefined}>
+			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Yangi sörov</button>
 		</PageHead>
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
@@ -94,14 +94,14 @@ export default function BranchRequests() {
 		]} />
 
 		<div className="bf-toolbar">
-			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Raqam yoki kitob" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidirish" /></label>
+			<label className="bf-search"><Search size={13} /><input type="search" placeholder="Raqam yoki kitob" value={query} onChange={event => setQuery(event.target.value)} aria-label="Qidiriş" /></label>
 			<label className="bf-ctl is-dark"><CalendarDays size={13} />
 				<select value={period} onChange={event => setPeriod(event.target.value as Period)} aria-label="Davr">
-					<option value="all">Barcha vaqt</option><option value="7">So‘nggi 7 kun</option><option value="30">So‘nggi 30 kun</option><option value="90">So‘nggi 90 kun</option>
+					<option value="all">Barça vaqt</option><option value="7">Sönggi 7 kun</option><option value="30">Sönggi 30 kun</option><option value="90">Sönggi 90 kun</option>
 				</select><ChevronDown size={13} />
 			</label>
-			<MultiSelect label={statuses.length === STATUSES.length ? 'Barcha holatlar' : `${statuses.length} ta holat`} options={statusOptions} selected={statuses} onChange={setStatuses} />
-			{filtering && <button type="button" className="bf-link" onClick={resetFilters}>Tozalash</button>}
+			<MultiSelect label={statuses.length === STATUSES.length ? 'Barça holatlar' : `${statuses.length} ta holat`} options={statusOptions} selected={statuses} onChange={setStatuses} />
+			{filtering && <button type="button" className="bf-link" onClick={resetFilters}>Tozalaş</button>}
 			<span className="bf-grow" />
 			<MultiSelect icon={Columns3} label="Ustunlar" options={COLUMNS} selected={columns} onChange={setColumns} />
 		</div>
@@ -109,7 +109,7 @@ export default function BranchRequests() {
 		<div className="bf-table-wrap">
 			<table className="bf-data-table">
 				<thead><tr>
-					<SortTh id="number" label="So‘rov" sort={sort} onSort={toggle} />
+					<SortTh id="number" label="Sörov" sort={sort} onSort={toggle} />
 					{show('track') && <th>Jarayon</th>}
 					{show('status') && <SortTh id="status" label="Holat" sort={sort} onSort={toggle} />}
 					{show('books') && <th>Kitoblar</th>}
@@ -129,30 +129,30 @@ export default function BranchRequests() {
 						{show('status') && <td><StatusPill status={status} /></td>}
 						{show('books') && <td className="bf-cell-books" title={summarize(state, item.lines, 10)}>{summarize(state, item.lines, 2)}</td>}
 						{show('progress') && <td><div className="bf-progress" title={`${sent} / ${requested} dona yuborilgan`}><span><i style={{ width: `${Math.min(100, (sent / Math.max(requested, 1)) * 100)}%` }} /></span><small>{sent}/{requested}</small></div></td>}
-						{show('date') && <td className="bf-nowrap">{fmtDate(item.createdAt)}{isLate(item) && <span className="bf-tag is-warn"><AlertTriangle size={10} />Kechikdi</span>}</td>}
+						{show('date') && <td className="bf-nowrap">{fmtDate(item.createdAt)}{isLate(item) && <span className="bf-tag is-warn"><AlertTriangle size={10} />Keçikdi</span>}</td>}
 						<td className="bf-col-act"><div className="bf-row-actions">
 							{incoming.length > 0 && <button type="button" className="bf-btn is-dark is-quiet" onClick={() => receive(incoming[0].id)}><PackageCheck size={12} /> Qabul qildim</button>}
 							<RowMenu items={[
 								{ label: 'Batafsil', icon: Eye, onClick: () => setDetail(item) },
 								...incoming.slice(1).map(ship => ({ label: `${ship.number} qabul`, icon: PackageCheck, onClick: () => receive(ship.id) })),
-								...(status === 'new' ? [{ label: 'Bekor qilish', icon: XCircle, danger: true, onClick: () => report(actions.cancelRequest(item.id), 'So‘rov bekor qilindi.') }] : []),
+								...(status === 'new' ? [{ label: 'Bekor qiliş', icon: XCircle, danger: true, onClick: () => report(actions.cancelRequest(item.id), 'Sörov bekor qilindi.') }] : []),
 							]} />
 						</div></td>
 					</tr>
 				})}</tbody>
 			</table>
-			{shown.length === 0 && <div className="bf-empty">{filtering || tab !== 'all' ? 'Bu filtr bo‘yicha so‘rov topilmadi.' : 'Hali so‘rov yuborilmagan.'}{filtering && <button type="button" className="bf-link" onClick={resetFilters}>Filtrni tozalash</button>}</div>}
+			{shown.length === 0 && <div className="bf-empty">{filtering || tab !== 'all' ? 'Bu filtr böyiça sörov topilmadi.' : 'Hali sörov yuborilmagan.'}{filtering && <button type="button" className="bf-link" onClick={resetFilters}>Filtrni tozalaş</button>}</div>}
 		</div>
-		<footer className="bf-tablefoot"><span>{shown.length} ta so‘rov</span><span>{shown.reduce((sum, item) => sum + countCopies(item.lines), 0)} dona kitob so‘ralgan</span></footer>
+		<footer className="bf-tablefoot"><span>{shown.length} ta sörov</span><span>{shown.reduce((sum, item) => sum + countCopies(item.lines), 0)} dona kitob söralgan</span></footer>
 
-		{creating && <Modal wide kicker="OMBOR MUDIRIGA" title="Yangi kitob so‘rovi" onClose={() => setCreating(false)}>
+		{creating && <Modal wide kicker="OMBOR MUDIRIGA" title="Yangi kitob sörovi" onClose={() => setCreating(false)}>
 			<form onSubmit={submit}>
 				<LinesEditor state={state} values={values} onChange={setValues} hint={bookId => ({ text: `Filialda: ${stockOf(state, branchId, bookId)} ta` })} />
-				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><textarea value={note} onChange={event => setNote(event.target.value)} maxLength={160} placeholder="Masalan, yangi guruhlar uchun" /></label>
+				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><textarea value={note} onChange={event => setNote(event.target.value)} maxLength={160} placeholder="Masalan, yangi guruhlar uçun" /></label>
 				<footer className="bf-modal-foot">
 					<span className="bf-note">{lines.length === 0 ? 'Kamida bitta kitob tanlab, sonini kiriting' : `${lines.length} xil kitob · ${countCopies(lines)} dona`}</span>
-					<button type="button" className="bf-btn is-ghost" onClick={() => setCreating(false)}>Bekor qilish</button>
-					<button type="submit" className="bf-btn" disabled={lines.length === 0}><Send size={14} /> So‘rovni yuborish</button>
+					<button type="button" className="bf-btn is-ghost" onClick={() => setCreating(false)}>Bekor qiliş</button>
+					<button type="submit" className="bf-btn" disabled={lines.length === 0}><Send size={14} /> Sörovni yuboriş</button>
 				</footer>
 			</form>
 		</Modal>}
@@ -160,18 +160,18 @@ export default function BranchRequests() {
 		{detail && <Modal wide kicker={fmtDate(detail.createdAt).toUpperCase()} title={detail.number} onClose={() => setDetail(null)}>
 			<div className="bf-detail">
 				<RequestTrack steps={trackSteps(detail, state, stateOf(detail))} />
-				<table className="bf-data-table"><thead><tr><th>Kitob</th><th>So‘raldi</th><th>Yuborildi</th><th>Qoldi</th></tr></thead><tbody>
+				<table className="bf-data-table"><thead><tr><th>Kitob</th><th>Söraldi</th><th>Yuborildi</th><th>Qoldi</th></tr></thead><tbody>
 					{detail.lines.map(line => {
 						const sent = shippedQuantity(detail, state.shipments, line.bookId)
 						return <tr key={line.bookId}><td><BookCell state={state} bookId={line.bookId} /></td><td>{line.quantity}</td><td>{sent}</td><td>{Math.max(line.quantity - sent, 0)}</td></tr>
 					})}
 				</tbody></table>
 				<ul className="bf-timeline">
-					<li><strong>So‘rov yuborildi</strong><small>{fmtDateTime(detail.createdAt)}</small></li>
+					<li><strong>Sörov yuborildi</strong><small>{fmtDateTime(detail.createdAt)}</small></li>
 					{state.printOrders.filter(order => detail.printOrderIds.includes(order.id)).map(order => <li key={order.id}><strong>Tipografiyaga buyurtma: {order.number}</strong><small>{summarize(state, order.lines)}{order.receivedAt ? ' · omborga keldi' : ''}</small></li>)}
 					{state.shipments.filter(ship => ship.requestId === detail.id).map(ship => <li key={ship.id}><strong>{ship.number} yuborildi</strong><small>{summarize(state, ship.lines)} · {fmtDateTime(ship.shippedAt)}{ship.receivedAt ? ` · qabul qilindi ${fmtDateTime(ship.receivedAt)}` : ' · qabul kutilmoqda'}{shortageOf(ship) > 0 ? ` · kamomad ${shortageOf(ship)} dona${ship.receiveNote ? ` (${ship.receiveNote})` : ''}` : ''}</small></li>)}
 				</ul>
-				{outstandingLines(detail, state.shipments).length > 0 && !detail.cancelled && <p className="bf-note">Yuborilmagan qism ombor mudirida: kitob kelishi bilan yuboriladi.</p>}
+				{outstandingLines(detail, state.shipments).length > 0 && !detail.cancelled && <p className="bf-note">Yuborilmagan qism ombor mudirida: kitob kelişi bilan yuboriladi.</p>}
 			</div>
 		</Modal>}
 		{receiving && <ReceiveModal kind="shipment" source={receiving} onClose={() => setReceiving(null)} />}

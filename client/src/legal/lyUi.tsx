@@ -55,7 +55,7 @@ export function LyDrawer({ title, subtitle, onClose, children }: { title: string
             <h2>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button ref={closeRef} type="button" className="ly-icon-btn" aria-label="Yopish" onClick={onClose}><X size={18} strokeWidth={1.75} /></button>
+          <button ref={closeRef} type="button" className="ly-icon-btn" aria-label="Yopiş" onClick={onClose}><X size={18} strokeWidth={1.75} /></button>
         </div>
         <div className="ly-drawer-body">{children}</div>
       </aside>

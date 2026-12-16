@@ -14,11 +14,11 @@ export class CreateTeacherResultDto {
   @IsDateString({ strict: true }) examDate: string;
   @IsString() @MaxLength(2000) note: string;
   /** Yuklangan sertifikat fayli (majburiy). */
-  @Matches(UPLOAD_PATH, { message: 'Fayl manzili noto‘g‘ri. Avval faylni yuklang.' }) @MinLength(1, { message: 'Natija faylini yuklang.' })
+  @Matches(UPLOAD_PATH, { message: 'Fayl manzili notöğri. Avval faylni yuklang.' }) @MinLength(1, { message: 'Natija faylini yuklang.' })
   fileUrl: string;
   @IsString() @MaxLength(200) fileName: string;
 }
 
 export class FlagResultDto {
-  @IsString() @MinLength(5, { message: 'Sababni kamida bir necha so‘z bilan yozing.' }) @MaxLength(500) reason: string;
+  @IsString() @MinLength(5, { message: 'Sababni kamida bir neça söz bilan yozing.' }) @MaxLength(500) reason: string;
 }
