@@ -162,7 +162,8 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await status('publisher', 'accepted')).status).toBe(201);
     expect((await status('publisher', 'printing')).status).toBe(201);
     expect((await status('publisher', 'ready')).status).toBe(201);
-    expect((await status('publisher', 'delivered')).status).toBe(201);
+    expect((await status('publisher', 'delivered')).status, 'publisher cannot mark delivered').toBe(403);
+    expect((await status('manager', 'delivered')).status, 'the receiving side confirms delivery').toBe(201);
     expect((await status('publisher', 'cancelled')).status, 'delivered is final').toBeGreaterThanOrEqual(400);
   });
 
@@ -170,17 +171,17 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const paid = async () => Number((await db.query(`SELECT paid_amount FROM book_orders WHERE id = $1`, [orderId])).rows[0].paid_amount);
     const before = await paid();
     expect((await call('POST', '/publisher/payments', 'manager', { branch: 'E2E filial', amount: 1000 })).status).toBe(403);
-    const added = await call('POST', '/publisher/payments', 'publisher', { branch: 'E2E filial', amount: 5000, orderId });
+    const added = await call('POST', '/publisher/payments', 'warehouse', { branch: 'E2E filial', amount: 5000, orderId });
     expect(added.status).toBe(201);
     expect(await paid(), 'payment goes to the chosen order').toBe(before + 5000);
     const payId = added.data.id;
-    expect((await call('PATCH', `/publisher/payments/${payId}`, 'publisher', { amount: 8000 })).status).toBe(200);
+    expect((await call('PATCH', `/publisher/payments/${payId}`, 'warehouse', { amount: 8000 })).status).toBe(200);
     expect(await paid(), 'edit reverses the old amount first').toBe(before + 8000);
-    expect((await call('PATCH', `/publisher/payments/${payId}`, 'publisher', { amount: 0 })).status).toBe(400);
-    expect((await call('DELETE', `/publisher/payments/${payId}`, 'publisher')).status).toBe(200);
+    expect((await call('PATCH', `/publisher/payments/${payId}`, 'warehouse', { amount: 0 })).status).toBe(400);
+    expect((await call('DELETE', `/publisher/payments/${payId}`, 'warehouse')).status).toBe(200);
     expect(await paid(), 'delete restores the order').toBe(before);
-    expect((await call('DELETE', `/publisher/payments/${payId}`, 'publisher')).status).toBe(404);
-    expect((await call('POST', '/publisher/payments', 'publisher', { branch: 'Boşqa filial', amount: 1000, orderId })).status, 'order of another branch').toBe(400);
+    expect((await call('DELETE', `/publisher/payments/${payId}`, 'warehouse')).status).toBe(404);
+    expect((await call('POST', '/publisher/payments', 'warehouse', { branch: 'Boşqa filial', amount: 1000, orderId })).status, 'order of another branch').toBe(400);
   });
 
   it('lets a branch see only its own orders, and the warehouse cancel/deliver', async () => {
@@ -207,8 +208,8 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   });
 
   it('runs the exam flow in the examiner/manager cabinet (examiner opens, the tablet account only solves)', async () => {
-    for (const level of [1, 2, 3, 4]) {
-      for (let n = 0; n < 12; n += 1) {
+    for (const level of [1, 2, 3]) {
+      for (let n = 0; n < 15; n += 1) {
         await db.query(
           'INSERT INTO exam_questions (subject, level, position, prompt, answer, topic) VALUES ($1, $2, $3, $4, $5, $6)',
           ['E2E Fan', level, n, `E2E savol ${level}-${n}`, `javob ${level}-${n}`, 'E2E Mavzu'],
@@ -230,16 +231,17 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     expect((await call('GET', `/students/${id}/test`, 'examiner')).status, 'no test before start').toBe(409);
     expect((await call('POST', `/students/${id}/start`, 'publisher', { subject: 'E2E Fan' })).status).toBe(403);
-    expect((await call('POST', `/students/${id}/start`, 'manager', { subject: 'Yöq fan' })).status).toBe(400);
+    expect((await call('POST', `/students/${id}/start`, 'manager', { subject: 'E2E Fan' })).status, 'only the examiner starts tests').toBe(403);
+    expect((await call('POST', `/students/${id}/start`, 'examiner', { subject: 'Yöq fan' })).status).toBe(400);
 
-    const started = await call('POST', `/students/${id}/start`, 'manager', { subject: 'E2E Fan' });
+    const started = await call('POST', `/students/${id}/start`, 'examiner', { subject: 'E2E Fan' });
     expect(started.status).toBe(200);
     expect(started.data.examStatus).toBe('in_progress');
 
     expect((await call('GET', `/students/${id}/test`, 'tablet')).status, 'tablet gets the opened test').toBe(200);
     const test = await call('GET', `/students/${id}/test`, 'examiner');
     expect(test.status).toBe(200);
-    expect(test.data.questions).toHaveLength(40);
+    expect(test.data.questions).toHaveLength(45);
     expect(JSON.stringify(test.data)).not.toMatch(/answerIndex|"answer"/);
 
     const cancelled = await call('POST', `/students/${id}/cancel-test`, 'examiner');
@@ -255,39 +257,39 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const answers = correct.map((answer, index) => (index < 2 ? (answer + 1) % 4 : answer));
     const done = await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers });
     expect(done.status).toBe(201);
-    expect(done.data).toMatchObject({ score: 38, total: 40, reached_level: 4, status: 'tested' });
+    expect(done.data).toMatchObject({ score: 43, total: 45, reached_level: 4, status: 'tested' });
     expect((await call('POST', `/students/${id}/tests`, 'manager', { subject: 'E2E Fan', answers: correct })).status, 'cannot submit twice').toBe(409);
 
     const student = await call('GET', `/students/${id}`, 'manager');
-    expect(student.data.testResults[0]).toMatchObject({ subject: 'E2E Fan', score: 38, reached_level: 4 });
-    expect(student.data.testResults[0].analysis.topics[0]).toMatchObject({ topic: 'E2E Mavzu', correct: 38, total: 40 });
-    expect(student.data.testResults[0].analysis.levels[0]).toMatchObject({ level: 1, correct: 8, total: 10 });
+    expect(student.data.testResults[0]).toMatchObject({ subject: 'E2E Fan', score: 43, reached_level: 4 });
+    expect(student.data.testResults[0].analysis.topics[0]).toMatchObject({ topic: 'E2E Mavzu', correct: 43, total: 45 });
+    expect(student.data.testResults[0].analysis.levels[0]).toMatchObject({ level: 1, correct: 13, total: 15 });
     expect(student.data.examStatus).toBe('completed');
     expect((await call('GET', `/students/${id}/group-suggestions`, 'manager')).status).toBe(200);
 
-    // vaqt chegarasi va daraja sharti: 1-darajada kamida 4 ta to'g'ri bo'lmasa test to'xtaydi
+    // vaqt chegarasi va daraja sharti: 1-bosqichda kamida 5 ta to'g'ri bo'lmasa test to'xtaydi
     const limited = (await db.query(
       `INSERT INTO student_intakes (full_name, phone1, subjects, consent)
        VALUES ('E2E Vaqtli', '901112244', ARRAY['E2E Fan'], true) RETURNING id`,
     )).rows[0].id as string;
     expect((await call('POST', `/students/${limited}/start`, 'examiner', { subject: 'E2E Fan', timeLimitMin: 2 })).status, 'time limit below 5 min').toBe(400);
-    expect((await call('POST', `/students/${limited}/start`, 'examiner', { subject: 'E2E Fan', timeLimitMin: 30, minCorrect: 4 })).status).toBe(200);
+    expect((await call('POST', `/students/${limited}/start`, 'examiner', { subject: 'E2E Fan', timeLimitMin: 30, minCorrect: 5 })).status).toBe(200);
     const limitedTest = await call('GET', `/students/${limited}/test`, 'tablet');
-    expect(limitedTest.data).toMatchObject({ timeLimitMin: 30, minCorrect: 4, remainingSec: null });
+    expect(limitedTest.data).toMatchObject({ timeLimitMin: 30, minCorrect: 5, remainingSec: null });
     const begun = await call('POST', `/students/${limited}/test-begin`, 'tablet');
     expect(begun.status).toBe(200);
     expect(begun.data.remainingSec).toBeGreaterThan(1700);
     const limitedKey: number[] = (await db.query('SELECT test_questions FROM student_intakes WHERE id = $1', [limited])).rows[0]
       .test_questions.map((q: { answerIndex: number }) => q.answerIndex);
-    const firstLevel = limitedKey.slice(0, 10).map((answer, index) => (index < 3 ? answer : (answer + 1) % 4));
+    const firstLevel = limitedKey.slice(0, 15).map((answer, index) => (index < 4 ? answer : (answer + 1) % 4));
     expect((await call('POST', `/students/${limited}/tests`, 'tablet', { subject: 'E2E Fan', answers: firstLevel.slice(0, 5) })).status, 'incomplete answers before the stop rule').toBe(400);
-    const goodLevel = limitedKey.slice(0, 10);
+    const goodLevel = limitedKey.slice(0, 15);
     const passed = await call('POST', `/students/${limited}/test-level`, 'tablet', { subject: 'E2E Fan', answers: goodLevel });
     expect(passed.data).toEqual({ stopped: false });
     const stopped = await call('POST', `/students/${limited}/test-level`, 'tablet', { subject: 'E2E Fan', answers: firstLevel });
     expect(stopped.status).toBe(200);
     expect(stopped.data.stopped).toBe(true);
-    expect(stopped.data.result).toMatchObject({ score: 3, total: 40, reached_level: 1, ended: 'stopped' });
+    expect(stopped.data.result).toMatchObject({ score: 4, total: 45, reached_level: 1, ended: 'stopped' });
     expect((await call('GET', `/students/${limited}`, 'manager')).data.testResults[0]).toMatchObject({ ended: 'stopped' });
 
     // vaqt tugasa, to'liq bo'lmagan javoblar ham qabul qilinadi
@@ -301,7 +303,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     await db.query(`UPDATE student_intakes SET test_started_at = now() - interval '6 minutes' WHERE id = $1`, [timed]);
     const late = await call('POST', `/students/${timed}/tests`, 'tablet', { subject: 'E2E Fan', answers: [0, 0] });
     expect(late.status).toBe(201);
-    expect(late.data).toMatchObject({ total: 40, ended: 'time' });
+    expect(late.data).toMatchObject({ total: 45, ended: 'time' });
 
     // guruhga qo'shilganda o'qituvchiga natija va zaif mavzular bildirishnomasi boradi
     const teacher = (await db.query(
@@ -317,10 +319,10 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id })).status).toBe(201);
     const notice = await db.query(`SELECT title, body FROM user_notifications WHERE user_id = $1 AND kind = 'student_added'`, [teacher]);
     expect(notice.rows).toHaveLength(1);
-    expect(notice.rows[0].title).toContain('E2E Öquvçi');
-    expect(notice.rows[0].body).toContain('E2E Fan: 38/40');
-    expect(notice.rows[0].body).toContain('1-daraja 8/10');
-    expect(notice.rows[0].body).toContain('Zaif mavzular: E2E Mavzu (38/40)');
+    expect(notice.rows[0].title).toContain('E2E O‘quvchi');
+    expect(notice.rows[0].body).toContain('E2E Fan: 43/45');
+    expect(notice.rows[0].body).toContain('1-daraja 13/15');
+    expect(notice.rows[0].body).toContain('Zaif mavzular: E2E Mavzu (43/45)');
     await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id });
     expect((await db.query(`SELECT 1 FROM user_notifications WHERE user_id = $1`, [teacher])).rowCount, 'no duplicate notice').toBe(1);
     // o'qituvchi jurnali: guruh va o'quvchi avtomatik paydo bo'ladi
@@ -362,7 +364,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(await planDays()).toEqual([1, 3]);
     const stillIn = await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id]);
     expect(stillIn.rows[0].n).toBe(1);
-    expect((await call('DELETE', `/groups/${group.data.id}/members/${id}`, 'manager')).status).toBe(200);
+    expect((await call('DELETE', `/groups/${group.data.id}/members/${id}`, 'manager', { reason: 'finished' })).status).toBe(200);
     expect((await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id])).rows[0].n).toBe(0);
     expect((await call('POST', `/groups/${group.data.id}/members`, 'manager', { studentId: id })).status).toBe(201);
     expect((await db.query(`SELECT count(*)::int AS n FROM school_students WHERE intake_id = $1 AND is_active`, [id])).rows[0].n, 're-add reactivates').toBe(1);
@@ -458,23 +460,24 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
       steps: [{ title: 'Birinçi' }, { title: 'Ikkinçi' }],
     });
     expect(created.status).toBe(201);
-    expect(created.data).toMatchObject({ status: 'pending', totalSteps: 2, progress: 0 });
-    const [first, second] = created.data.steps;
+    const task = Array.isArray(created.data) ? created.data[0] : created.data;
+    expect(task).toMatchObject({ status: 'pending', totalSteps: 2, progress: 0 });
+    const [first, second] = task.steps;
 
     const inbox = await call('GET', '/my-notifications?unread=true', 'manager');
     expect(inbox.data.unread).toBeGreaterThanOrEqual(1);
     expect(inbox.data.items.some((n: { title: string }) => n.title.includes('E2E vazifa'))).toBe(true);
 
     expect((await call('GET', '/tasks', 'examiner')).data.some((t: { title: string }) => t.title === 'E2E vazifa')).toBe(false);
-    expect((await call('GET', `/tasks/${created.data.id}`, 'examiner')).status).toBe(403);
-    expect((await call('PATCH', `/tasks/${created.data.id}/steps/${first.id}/complete`, 'examiner')).status).toBe(403);
-    expect((await call('PATCH', `/tasks/${created.data.id}/steps/${second.id}/complete`, 'manager')).status, 'order enforced').toBe(400);
+    expect((await call('GET', `/tasks/${task.id}`, 'examiner')).status).toBe(403);
+    expect((await call('PATCH', `/tasks/${task.id}/steps/${first.id}/complete`, 'examiner')).status).toBe(403);
+    expect((await call('PATCH', `/tasks/${task.id}/steps/${second.id}/complete`, 'manager')).status, 'order enforced').toBe(400);
 
-    const half = await call('PATCH', `/tasks/${created.data.id}/steps/${first.id}/complete`, 'manager');
+    const half = await call('PATCH', `/tasks/${task.id}/steps/${first.id}/complete`, 'manager');
     expect(half.data).toMatchObject({ status: 'in_progress', doneSteps: 1, progress: 50 });
-    const done = await call('PATCH', `/tasks/${created.data.id}/steps/${second.id}/complete`, 'manager');
+    const done = await call('PATCH', `/tasks/${task.id}/steps/${second.id}/complete`, 'manager');
     expect(done.data).toMatchObject({ status: 'completed', progress: 100 });
-    expect((await call('PATCH', `/tasks/${created.data.id}/steps/${second.id}/complete`, 'manager')).status).toBe(400);
+    expect((await call('PATCH', `/tasks/${task.id}/steps/${second.id}/complete`, 'manager')).status).toBe(400);
 
     const directorInbox = await call('GET', '/my-notifications', 'superadmin');
     expect(directorInbox.data.items.some((n: { kind: string }) => n.kind === 'task_completed')).toBe(true);
@@ -483,7 +486,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('GET', '/my-notifications', 'manager')).data.unread).toBe(0);
     // tahrirlash, qayta tayinlash va muddat eslatmasi
     const second2 = await call('POST', '/tasks', 'superadmin', { title: 'E2E tahrir', assigneeId: manager.id, dueDate: '2000-01-01', steps: [{ title: 'Bir' }] });
-    const tid = second2.data.id;
+    const tid = (Array.isArray(second2.data) ? second2.data[0] : second2.data).id;
     expect((await call('PATCH', `/tasks/${tid}`, 'manager', { title: 'nope nope' })).status).toBe(403);
     const edited = await call('PATCH', `/tasks/${tid}`, 'superadmin', { title: 'E2E tahrir 2', dueDate: '', addSteps: [{ title: 'Ikki' }] });
     expect(edited.data).toMatchObject({ title: 'E2E tahrir 2', dueDate: null, totalSteps: 2 });
@@ -506,7 +509,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(mine).toMatchObject({ total: 1, completed: 1, completionRate: 100, overdue: 0 });
     expect(stats.data.totals.completed).toBeGreaterThanOrEqual(1);
     expect((await call('GET', '/tasks/stats', 'manager')).status).toBe(403);
-    expect((await call('DELETE', `/tasks/${created.data.id}`, 'superadmin')).status).toBe(200);
+    expect((await call('DELETE', `/tasks/${task.id}`, 'superadmin')).status).toBe(200);
   });
 
   it('reports attendance and notifies parents about absences', async () => {
@@ -634,7 +637,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('PATCH', '/exam-tablets/3/phase', 'tablet', { phase: 'psych' })).status, 'no going back').toBe(400);
     const state = await call('GET', '/exam-tablets', 'examiner');
     expect(state.data.find((tablet: { id: number }) => tablet.id === 3).assignment).toMatchObject({
-      studentName: 'E2E Planşet öquvçi', phase: 'psych', mode: 'placement',
+      studentName: 'E2E Planshet o‘quvchi', phase: 'psych', mode: 'placement',
     });
 
     expect((await call('POST', '/exam-tablets/3/leave', 'tablet', { deviceId: 'e2e-device-bbbb' })).status).toBe(200);
@@ -653,7 +656,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
       father_name: 'Ota', father_job: 'Iş', father_phone: '+998 90 111 22 35',
       mother_name: 'Ona', mother_job: 'Iş', mother_phone: '+998 90 111 22 36',
       subjects: ['Ingliz tili'], medium: 'Özbek', goal: 'Til örganiş', source: 'Instagram', consent: true,
-      claimed_cefr: 'B1', preferred_times: ['Ertalab (08:00–12:00)', 'Dam oliş kunlari'],
+      claimed_cefr: 'B1', preferred_times: ['07:00–09:00', '16:00–18:00'],
     };
     expect((await call('POST', '/students', 'manager', { ...intake, claimed_cefr: 'Z9' })).status).toBe(400);
     expect((await call('POST', '/students', 'manager', { ...intake, preferred_times: ['Yarim tunda'] })).status).toBe(400);
@@ -664,7 +667,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('GET', `/students/${other.data.id}`, 'manager')).data.claimedCefr, 'claim is ignored without an English subject').toBeNull();
 
     const row = async () => (await call('GET', '/students/exam/queue', 'examiner')).data.students.find((student: { id: string }) => student.id === id);
-    expect(await row()).toMatchObject({ claimedCefr: 'B1', preferredTimes: ['Ertalab (08:00–12:00)', 'Dam oliş kunlari'], cefrOutcome: null, psychSubmitted: false });
+    expect(await row()).toMatchObject({ claimedCefr: 'B1', preferredTimes: ['07:00–09:00', '16:00–18:00'], cefrOutcome: null, psychSubmitted: false });
 
     const skills = [{ skill: 'listening', correct: 8, total: 10 }, { skill: 'reading', correct: 5, total: 10 }];
     expect((await call('POST', `/students/${id}/cefr-result`, 'tablet', { skills })).status, 'tablet only for its own student').toBe(403);

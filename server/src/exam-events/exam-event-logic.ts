@@ -58,8 +58,20 @@ export function shuffleOrder(ids: number[], seed: number): number[] {
   return out;
 }
 
-/** Qisqa javobni solishtirish uchun: kichik harf, ortiqcha bo'sh joylar birlashtiriladi. */
-export const normalizeShort = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+/**
+ * Qisqa javobni solishtirish uchun: kichik harf, ortiqcha bo'sh joylar birlashtiriladi.
+ * Alifbo-befarq: eski (sh, ch, o‘, g‘) va yangi (ş, ç, ö, ğ) imlo bir xil hisoblanadi.
+ */
+export const normalizeShort = (value: string) =>
+  value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .replace(/ş/g, 'sh')
+    .replace(/ç/g, 'ch')
+    .replace(/ö/g, 'o')
+    .replace(/ğ/g, 'g')
+    .replace(/['‘ʻ’`]/g, '');
 
 /** Bitta savol to'g'rimi: variantli (indeks), bir nechta variant (to'plam tengligi), qisqa javob (muqobillardan biri). */
 export function isCorrect(q: SnapshotQuestion, given: number | string | undefined): boolean {

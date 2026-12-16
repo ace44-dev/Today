@@ -66,5 +66,10 @@ describe('snapshot va aralaştiriş', () => {
     expect([...shuffleOrder(ids, 42)].sort((a, b) => a - b)).toEqual(ids);
     expect(ids).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
+  it('normalizeShort eski va yangi alifboni tenglashtiradi', () => {
+    expect(normalizeShort('Toshkent')).toBe(normalizeShort('Toşkent'));
+    expect(normalizeShort("O'zbek")).toBe(normalizeShort('Özbek'));
+    expect(normalizeShort('Bog‘ot')).toBe(normalizeShort('Boğot'));
+  });
   it('normalizeShort ortiqça böş joylarni birlaştiradi', () => expect(normalizeShort('  New   York ')).toBe('new york'));
 });
