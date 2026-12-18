@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FilePenLine,
   LayoutDashboard,
+  ListPlus,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -19,7 +20,7 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 import './author.css';
-import { PAPER_PAGES } from './paperPages';
+import { usePaperPages } from './paperPages';
 
 const ROLE_LABEL = { author: 'Savol tuzuvçi', superadmin: 'Superadmin' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
@@ -55,8 +56,10 @@ export default function AuthorShell() {
     { label: 'Qabul testi savollari', path: `${base}/placement`, icon: CircleHelp, end: false },
     { label: 'Psixologik sörovnoma', path: `${base}/psych`, icon: ClipboardList, end: false },
   ];
+  const { pages } = usePaperPages();
   const examItems = [
-    ...PAPER_PAGES.map((page) => ({ label: page.label, path: `${base}/exams/${page.slug}`, icon: page.icon, end: false })),
+    ...pages.map((page) => ({ label: page.label, path: `${base}/exams/${page.slug}`, icon: page.icon, end: false })),
+    { label: 'Fanlar', path: `${base}/subjects`, icon: ListPlus, end: false },
   ];
   const planItem = { label: 'Dars rejalari', path: `${base}/course-plans`, icon: BookOpenCheck, end: false };
   const items = [...bankItems, ...examItems, planItem];

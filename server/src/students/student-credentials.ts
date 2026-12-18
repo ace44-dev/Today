@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
-import { generatePassword } from '../users/password.js';
+import { generateNamedPassword, generatePassword } from '../users/password.js';
 import { encryptPassword } from './password-vault.js';
 
 /** Kirish kodi belgilari: o'xshash belgilarsiz (0/O, 1/I/L), katta harf va raqam. */
@@ -24,8 +24,8 @@ type Db = { query: (sql: string, params?: unknown[]) => Promise<any> };
  * Jurnal yozuviga (`school_students`) kirish kodi va yangi parol beradi. Kod allaqachon bor bo'lsa, o'zgarmaydi (faqat parol almashadi).
  * Parol bazada bcrypt xesh (kirish uchun) va AES shifrlangan nusxa (menejer ko'rishi uchun) ko'rinishida saqlanadi.
  */
-export async function issueStudentCredentials(db: Db, schoolStudentId: number): Promise<StudentCredentials> {
-  const password = generatePassword(STUDENT_PASSWORD_LENGTH);
+export async function issueStudentCredentials(db: Db, schoolStudentId: number, fullName?: string): Promise<StudentCredentials> {
+  const password = fullName ? generateNamedPassword(fullName, STUDENT_PASSWORD_LENGTH) : generatePassword(STUDENT_PASSWORD_LENGTH);
   const passwordHash = await bcrypt.hash(password, 10);
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const candidate = generateAccessCode();

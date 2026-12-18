@@ -280,3 +280,13 @@ button.au-link:hover { text-decoration: underline; }
 .au-audio > .au-label { flex: 0 0 100%; font-size: 12px; }
 .au-audio audio { flex: 1 1 260px; min-width: 0; max-width: 420px; height: 40px; }
 .au-audio .au-field-error { flex: 0 0 100%; }
+
+/* Imtihon fanlari ro'yxati */
+.au-subjects li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #eaeff6; }
+.au-subjects li:last-child { border-bottom: 0; }
+.au-subjects li.is-off b { color: #7a869b; }
+.au-subjects li > span { display: grid; flex: 1; min-width: 0; }
+.au-subjects .au-select { flex: 0 0 190px; }
+.au-switch { display: inline-flex; align-items: center; gap: 6px; min-width: 84px; font-size: 13px; color: #526079; cursor: pointer; }
+.au-switch span { display: inline; }
+@media (max-width: 760px) { .au-subjects li { flex-wrap: wrap; } .au-subjects .au-select { flex-basis: 100%; } }

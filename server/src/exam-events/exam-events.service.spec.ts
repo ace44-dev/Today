@@ -53,14 +53,14 @@ describe('studentLogin', () => {
 
   it('refuses an exam that closed after the right login', async () => {
     const passwordHash = await bcrypt.hash('togri', 4);
-    const { svc } = service([[{ id: 1, passwordHash }], [{ id: 1, studentId: null, sittingId: null, filialId: 1, kind: 'imtihon' }], []]);
+    const { svc } = service([[{ id: 1, passwordHash }], [{ id: 1, studentId: null, sittingId: null, filialId: 1, kind: 'imtihon' }], [], []]);
     await expect(svc.studentLogin(1, { accessCode: 'IM-ZZZ99', password: 'togri' })).rejects.toThrow('Bugun sizga imtihon tayinlanmagan');
   });
 
-  it('refuses a reception tablet for a group exam', async () => {
+  it('tells the student when the exam is in another filial', async () => {
     const passwordHash = await bcrypt.hash('togri', 4);
-    const { svc } = service([[{ id: 4, passwordHash }], [{ id: 2, studentId: null, sittingId: null, filialId: 1, kind: 'qabul' }]]);
-    await expect(svc.studentLogin(2, { accessCode: 'im-k7m2x', password: 'togri' })).rejects.toThrow('qabul uçun');
+    const { svc } = service([[{ id: 1, passwordHash }], [{ id: 1, studentId: null, sittingId: null, filialId: 1, kind: 'qabul' }], [], [{ name: 'Shovot' }]]);
+    await expect(svc.studentLogin(1, { accessCode: 'TD-ABCDE', password: 'togri' })).rejects.toThrow('Shovot filialida');
   });
 
   it('puts the student on the tablet from the exam login alone', async () => {

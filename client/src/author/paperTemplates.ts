@@ -62,6 +62,14 @@ const cefrParts = (): PaperSection[] => [
   ...[1, 2, 3].map((n) => part("speaking", `Speaking · Part ${n}`)),
 ];
 
+/** Ingliz tilidan boşqa tillar (Turk, Koreys, Nemis...): har skill ikki-uç qismdan, qismlarni qöşiş yoki olib taşlaş mumkin. */
+const languageParts = (): PaperSection[] => [
+  ...[1, 2].map((n) => part("listening", `Listening · Part ${n}`, "Audio bir marta qöyiladi.")),
+  ...[1, 2].map((n) => part("reading", `Reading · Part ${n}`)),
+  part("writing", "Writing · Task 1"),
+  ...[1, 2].map((n) => part("speaking", `Speaking · Part ${n}`)),
+];
+
 export const PAPER_TEMPLATES: PaperTemplate[] = [
   template("school-test", "Oddiy kurs testi", "Variantli va qisqa javobli savollar. Hammasi avtomatik tekşiriladi.", SCHOOL_SUBJECTS, () => [
     section("general", "A bölim. Variantli savollar", 30, "Bitta töğri javobni tanlang."),
@@ -76,8 +84,8 @@ export const PAPER_TEMPLATES: PaperTemplate[] = [
     section("general", "B bölim. Qisqa javobli savollar", 30, "Javobni yozing."),
     section("general", "C bölim. Oçiq topşiriqlar", 60),
   ]),
-  template("cefr-ielts", "CEFR / IELTS (4 skill)", "IELTS fanida: Listening 4, Reading 3, Writing 2, Speaking 3 qism. Ingliz tilida (CEFR): 6, 5, 2, 3 qism. Qismlarni qöşiş yoki olib taşlaş mumkin.", ["Ingliz tili", "IELTS"],
-    (subject) => (subject === "IELTS" ? ieltsParts() : cefrParts()), 165),
+  template("cefr-ielts", "CEFR / IELTS (4 skill)", "IELTS fanida: Listening 4, Reading 3, Writing 2, Speaking 3 qism. Ingliz tilida (CEFR): 6, 5, 2, 3 qism. Boşqa tillarda: 2, 2, 1, 2 qism. Qismlarni qöşiş yoki olib taşlaş mumkin.", ["Ingliz tili", "IELTS"],
+    (subject) => (subject === "IELTS" ? ieltsParts() : subject === "Ingliz tili" ? cefrParts() : languageParts()), 165),
   template("entrance", "Qabul varağı (skill testi)", "Abituriyent darajasini aniqlaş: Listening, Reading va Writing. Imtihonçi uni guruhsiz, bevosita abituriyentga beradi.", ["Ingliz tili", "IELTS"], () => [
     part("listening", "Listening", "Audio bir marta qöyiladi."),
     part("reading", "Reading"),

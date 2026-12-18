@@ -14,7 +14,7 @@ import { KIND_NAME, answerText, kindsFor, questionProblem } from "./kinds";
 import McqFields from "./kinds/McqFields";
 import MultiFields from "./kinds/MultiFields";
 import ShortFields from "./kinds/ShortFields";
-import { pageOfPaper, paperPath } from "./paperPages";
+import { pageOfPaper, pageOfSubject, paperPath, usePaperPages } from "./paperPages";
 
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
 function AudioField({ value, onChange, onApplyAll }: { value: string | null; onChange: (url: string | null) => void; onApplyAll?: (url: string) => void }) {
@@ -322,7 +322,7 @@ function TemplatePicker({ subject, onPick }: { subject: string; onPick: (id: str
     <div className="au-template-picker">
       <select className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Şablon">
         <option value="">Şablon tanlang…</option>
-        {PAPER_TEMPLATES.filter((item) => item.subjects.includes(subject)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        {PAPER_TEMPLATES.filter((item) => (pageOfSubject(subject)?.formats ?? []).includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
       <button type="button" className={primaryButton} disabled={!chosen} onClick={() => onPick(value)}><Wand2 size={16} /> Qöllaş</button>
       {chosen && <p className="au-hint">{chosen.hint}</p>}
@@ -334,6 +334,7 @@ export default function PaperEditorPage() {
   const { id, slug } = useParams();
   const navigate = useNavigate();
   const base = isModuleSubdomain("author") ? "" : "/author";
+  usePaperPages();
   const [paper, setPaper] = useState<Paper | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);

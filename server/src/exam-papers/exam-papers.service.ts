@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { DataSource, type EntityManager } from 'typeorm';
-import { canonicalSubject } from './exam-subjects.js';
+import { cleanSubjectName } from './exam-subjects.js';
+import { ExamSubjectsService } from './exam-subjects.service.js';
 import { PAPER_FORMATS, isPaperFormat, formatAllowsSubject } from './exam-formats.js';
 import { formatIndexList, parseIndexList } from './answer-rules.js';
 
@@ -97,7 +98,7 @@ function normalizeCore(raw: PaperQuestionInput, where: string, lenient: boolean,
 
 @Injectable()
 export class ExamPapersService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource, private readonly subjects: ExamSubjectsService) {}
 
   async list(filter: { kind?: string; subject?: string; status?: string; format?: string }) {
     const where: string[] = [];
@@ -157,7 +158,7 @@ export class ExamPapersService {
     const draft = state?.status !== 'published';
     if (state?.s === 'processing') throw new BadRequestException('PDF hali qayta işlanmoqda. Tugaşini kuting.');
     await this.dataSource.transaction(async (m) => {
-      const meta = this.meta(input);
+      const meta = await this.meta(input);
       await m.query(
         `UPDATE exam_papers SET kind = $2, title = $3, subject = $4, description = $5, duration_min = $6,
                 format = CASE WHEN $7::boolean THEN $8 ELSE format END, updated_at = now() WHERE id = $1`,
@@ -230,7 +231,7 @@ export class ExamPapersService {
 
   /** PDF import uchun bo'sh qoralama varaq (holat: processing). */
   async createImportShell(input: PaperInput, userId: number, sourceName: string): Promise<number> {
-    const meta = this.meta(input, true);
+    const meta = await this.meta(input, true);
     const [row] = await this.dataSource.query(
       `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name, format)
        VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7, $8) RETURNING id`,
@@ -255,21 +256,22 @@ export class ExamPapersService {
     if (!rows.length) throw new NotFoundException('Imtihon varaği topilmadi.');
   }
 
-  private meta(input: PaperInput, lenient = false) {
+  private async meta(input: PaperInput, lenient = false) {
     const title = field(input.title, 160, 'Imtihon nomi', lenient);
-    const subject = canonicalSubject(text(input.subject, 100));
+    const known = await this.subjects.find(text(input.subject, 100));
+    const subject = known?.name ?? cleanSubjectName(text(input.subject, 100));
     if (title.length < 2) throw new BadRequestException('Imtihon nomini kiriting.');
     if (subject.length < 2) throw new BadRequestException('Fanni kiriting.');
     if (input.format !== undefined && input.format !== null && input.format !== '' && !isPaperFormat(input.format)) {
       throw new BadRequestException(`Varaq formati notöğri. Mumkin: ${PAPER_FORMATS.join(', ')}.`);
     }
     const format = isPaperFormat(input.format) ? input.format : null;
-    if (format && !formatAllowsSubject(format, subject)) throw new BadRequestException(`“${subject}” fani uçun bu imtihon formati yöq.`);
+    if (format && (!known || !formatAllowsSubject(format, known))) throw new BadRequestException(`“${subject}” fani uçun bu imtihon formati yöq.`);
     return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: field(input.description, 2000, 'Tavsif', lenient), durationMin: minutes(input.durationMin) };
   }
 
   private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string, draft = false): Promise<number> {
-    const meta = this.meta(input);
+    const meta = await this.meta(input);
     const [row] = await m.query(
       `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
@@ -287,7 +289,7 @@ export class ExamPapersService {
   }
 
   private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[], offset = 0, lenient = false, draft = false) {
-    if (offset + sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bölim bölmaydi.');
+    if (offset + sections.length > 20) throw new BadRequestException('Bir varaqda 20 tadan ortiq bölim bölmaydi.');
     for (const [si, section] of sections.entries()) {
       const where = `${si + 1}-bölim`;
       const skill = oneOf(SKILLS, section.skill ?? 'general', `${where}: skill`);

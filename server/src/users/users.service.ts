@@ -12,7 +12,7 @@ import { STAFF_ROLES } from '../auth/roles.js';
 import { likeTerm, toPaged, type PageParams } from '../common/pagination.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
-import { generatePassword } from './password.js';
+import { generateNamedPassword } from './password.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { FilialScopeService } from '../filials/filial-scope.service.js';
 import { isCentralRole, isMultiFilialRole } from '../filials/filial-scope.js';
@@ -121,7 +121,7 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto) {
-    const generated = dto.password ? null : generatePassword();
+    const generated = dto.password ? null : generateNamedPassword(dto.fullName);
     const plain = dto.password ?? generated!;
     const user = this.users.create({
       monthlySalary: dto.monthlySalary ?? null,
@@ -163,7 +163,7 @@ export class UsersService {
   async resetPassword(id: number) {
     const user = await this.users.findOneBy({ id });
     if (!user || !(STAFF_ROLES as readonly string[]).includes(user.role)) throw new NotFoundException('Xodim topilmadi.');
-    const password = generatePassword();
+    const password = generateNamedPassword(user.fullName);
     user.passwordHash = await bcrypt.hash(password, 12);
     user.passwordChangedAt = new Date();
     user.failedLogins = 0;
@@ -188,7 +188,18 @@ export class UsersService {
     const nextRole = dto.role ?? user.role;
     const current = { filialId: user.filialId, filialIds: await this.filialIdsOf(user.id) };
     const placement = await this.resolveFilials(nextRole, dto, current);
+    // Filial almashsa, o'qituvchining guruhlari eski filialda qolib, ma'lumot aralashib ketmasligi uchun avval guruhlarni o'tkazish kerak.
+    if (previousRole === 'teacher' && nextRole === 'teacher' && placement.filialId !== user.filialId) {
+      const [assignment] = await this.dataSource.query(
+        `SELECT EXISTS (SELECT 1 FROM school_groups g JOIN teachers t ON t.id = g.teacher_id WHERE t.user_id = $1) AS assigned`,
+        [user.id],
+      );
+      if (assignment?.assigned) {
+        throw new BadRequestException('Bu öqituvçiga guruh biriktirilgan. Filialini özgartirişdan oldin guruhni boşqa öqituvçiga ötkazing.');
+      }
+    }
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
+    if (dto.email !== undefined) user.email = dto.email.trim().toLowerCase();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
     if (dto.role !== undefined && dto.role !== user.role) {
       if (dto.role === 'teacher') {

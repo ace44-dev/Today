@@ -253,7 +253,7 @@ export class GroupsService {
       [intakeId],
     );
     if (rows.length === 0 || rows.some((row) => row.accessCode)) return null;
-    const credentials = await issueStudentCredentials(manager, rows[0].id);
+    const credentials = await issueStudentCredentials(manager, rows[0].id, rows[0].fullName);
     return { ...credentials, fullName: rows[0].fullName };
   }
 

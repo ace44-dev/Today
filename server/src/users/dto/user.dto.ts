@@ -15,6 +15,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { IsUploadPath } from '../../uploads/upload-path.js';
 import { STAFF_ROLES, type StaffRole } from '../../auth/roles.js';
@@ -99,6 +100,15 @@ export class UpdateUserDto {
   @MaxLength(150)
   fullName?: string;
 
+  /** Login (email) xatosini tuzatish uchun. */
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(150)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  email?: string;
+
+  /** Bo'sh qator — telefon o'chiriladi. */
+  @ValidateIf((_, value) => value !== '')
   @IsOptional()
   @IsString()
   @Matches(/^\+?[0-9][0-9\s()-]{6,28}$/, {

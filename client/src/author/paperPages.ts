@@ -1,44 +1,94 @@
-import { BookOpenText, Calculator, Dna, FlaskConical, GraduationCap, Headphones, Landmark, Languages, Scale, type LucideIcon } from "lucide-react";
+import { useEffect, useSyncExternalStore } from "react";
+import { BookOpenText, Calculator, Dna, FlaskConical, GraduationCap, Headphones, Landmark, Languages, Scale, Shapes, type LucideIcon } from "lucide-react";
+import { getPaperSubjects, type PaperSubject, type PaperSubjectKind } from "../services/academicApi";
 
 /**
  * Muallif panelidagi imtihon sahifalari: har fan uchun bitta sahifa. Sahifada faqat shu fan varaqlari bo'ladi
- * va faqat shu fanda o'tkaziladigan formatlar (shablonlar) tanlanadi.
+ * va faqat shu fanda o'tkaziladigan formatlar (shablonlar) tanlanadi. Fanlar bazadan keladi (server `exam_subjects`),
+ * yangi fan qo'shilsa menyuga o'zi chiqadi.
  */
 export type PaperPage = {
   slug: string;
   /** Chap menyudagi nom. */
   label: string;
-  /** Varaqlarda saqlanadigan fan nomi (server `exam-papers/exam-subjects.ts` bilan bir xil). */
+  /** Varaqlarda saqlanadigan fan nomi. */
   subject: string;
   description: string;
   icon: LucideIcon;
+  kind: PaperSubjectKind;
   /** Shu fanda o'tkaziladigan varaq formatlari (shablon id lari). */
   formats: string[];
 };
 
-const school = (slug: string, label: string, subject: string, icon: LucideIcon, extra: string[] = []): PaperPage => ({
-  slug, label, subject, icon,
-  description: `${label}: oddiy kurs testi va milliy sertifikat imtihoni${extra.length ? ", SAT" : ""}.`,
-  formats: ["school-test", "national-certificate", ...extra],
-});
+export const KIND_LABEL_OF_SUBJECT: Record<PaperSubjectKind, string> = {
+  school: "Maktab fani (test)",
+  humanities: "Test + yozma iş",
+  language: "Til (4 skill)",
+  any: "Hamma formatlar",
+};
 
-export const PAPER_PAGES: PaperPage[] = [
-  school("matematika", "Matematika", "Matematika", Calculator, ["sat-math"]),
-  school("kimyo", "Kimyo", "Kimyo", FlaskConical),
-  school("biologiya", "Biologiya", "Biologiya", Dna),
-  school("tarix", "Tarix", "Tarix", Landmark),
-  school("huquq", "Huquq", "Huquq", Scale),
-  { slug: "ona-tili", label: "Ona tili va adabiyoti", subject: "Ona tili va adabiyoti", icon: BookOpenText, description: "Test va yozma iş (yozma iş AI bilan baholanadi), milliy sertifikat.", formats: ["humanities", "national-certificate"] },
-  { slug: "rus-tili", label: "Rus tili va adabiyoti", subject: "Rus tili va adabiyoti", icon: Languages, description: "Test va yozma iş (yozma iş AI bilan baholanadi), milliy sertifikat.", formats: ["humanities", "national-certificate"] },
-  { slug: "ingliz-tili", label: "Ingliz tili", subject: "Ingliz tili", icon: Headphones, description: "CEFR (Listening, Reading, Writing, Speaking) va SAT English (Reading and Writing).", formats: ["cefr-ielts", "entrance", "sat-english"] },
-  { slug: "ielts", label: "IELTS", subject: "IELTS", icon: GraduationCap, description: "Listening, Reading, Writing va Speaking bölimlari.", formats: ["cefr-ielts", "entrance"] },
-];
+/** Server `exam-papers/exam-subjects.ts` `formatsForSubject` bilan bir xil qoida. */
+export function formatsForSubject(name: string, kind: PaperSubjectKind): string[] {
+  if (kind === "school") return ["school-test", "national-certificate", ...(name === "Matematika" ? ["sat-math"] : [])];
+  if (kind === "humanities") return ["humanities", "national-certificate"];
+  if (kind === "any") return ["school-test", "humanities", "cefr-ielts", "entrance", "national-certificate"];
+  return ["cefr-ielts", "entrance", ...(name === "Ingliz tili" ? ["sat-english"] : [])];
+}
 
-export const pageBySlug = (slug: string | null | undefined) => PAPER_PAGES.find((page) => page.slug === slug) ?? null;
+const ICONS: Record<string, LucideIcon> = {
+  matematika: Calculator, kimyo: FlaskConical, biologiya: Dna, tarix: Landmark, huquq: Scale,
+  "ona-tili": BookOpenText, "rus-tili": Languages, "ingliz-tili": Headphones, ielts: GraduationCap,
+};
+const KIND_ICON: Record<PaperSubjectKind, LucideIcon> = { school: Shapes, humanities: BookOpenText, language: Languages, any: Shapes };
+
+const DESCRIPTIONS: Record<PaperSubjectKind, (label: string, formats: string[]) => string> = {
+  school: (label, formats) => `${label}: oddiy kurs testi va milliy sertifikat imtihoni${formats.includes("sat-math") ? ", SAT" : ""}.`,
+  humanities: () => "Test va yozma iş (yozma iş AI bilan baholanadi), milliy sertifikat.",
+  language: (_label, formats) => `Listening, Reading, Writing va Speaking bölimlari${formats.includes("sat-english") ? " va SAT English" : ""}.`,
+  any: (label) => `${label}: test, yozma iş, 4 skill va milliy sertifikat shablonlari.`,
+};
+
+export function pageFromSubject(row: PaperSubject): PaperPage {
+  const formats = formatsForSubject(row.name, row.kind);
+  return {
+    slug: row.slug, label: row.name, subject: row.name, kind: row.kind, formats,
+    icon: ICONS[row.slug] ?? KIND_ICON[row.kind],
+    description: DESCRIPTIONS[row.kind](row.name, formats),
+  };
+}
+
+type Store = { rows: PaperSubject[]; pages: PaperPage[]; ready: boolean; error: string };
+
+let store: Store = { rows: [], pages: [], ready: false, error: "" };
+const listeners = new Set<() => void>();
+let inflight: Promise<void> | null = null;
+
+const publish = (next: Store) => { store = next; listeners.forEach((fn) => fn()); };
+
+/** Fanlarni serverdan qayta o'qiydi (yangi fan qo'shilgandan keyin ham chaqiriladi). */
+export function reloadPaperPages(): Promise<void> {
+  inflight ??= getPaperSubjects()
+    .then((rows) => publish({ rows, pages: rows.filter((row) => row.isActive).map(pageFromSubject), ready: true, error: "" }))
+    .catch((e) => publish({ ...store, ready: true, error: e instanceof Error ? e.message : "Fanlarni yuklab bö‘lmadi." }))
+    .finally(() => { inflight = null; });
+  return inflight;
+}
+
+/** Sahifalar ro'yxati va holati; birinchi chaqiruvda serverdan yuklaydi. */
+export function usePaperPages() {
+  const snap = useSyncExternalStore((fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => store);
+  useEffect(() => { if (!store.ready && !inflight) void reloadPaperPages(); }, []);
+  return snap;
+}
+
+export const pageBySlug = (slug: string | null | undefined) => store.pages.find((page) => page.slug === slug) ?? null;
 
 /** Varaq qaysi fan sahifasiga tegishli (fan va format bo'yicha; mos kelmasa null). */
 export const pageOfPaper = (paper: { subject: string; format?: string | null }) =>
-  PAPER_PAGES.find((page) => page.subject === paper.subject && !!paper.format && page.formats.includes(paper.format)) ?? null;
+  store.pages.find((page) => page.subject === paper.subject && !!paper.format && page.formats.includes(paper.format)) ?? null;
+
+/** Fan nomi bo'yicha sahifa (shablon tanlash uchun). */
+export const pageOfSubject = (subject: string) => store.pages.find((page) => page.subject === subject) ?? null;
 
 /** Varaqni tahrirlash manzili: o'z fan sahifasi ichida, shunda chap menyuda shu sahifa faol qoladi. */
 export const paperPath = (base: string, paper: { id: number; subject: string; format?: string | null }) => {

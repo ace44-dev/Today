@@ -523,7 +523,7 @@ export class StudentsService {
       throw new BadRequestException('Öquvçi paneli hali oçilmagan: öquvçi guruhga qöşilib, guruhga öqituvçi biriktirilgan bölişi kerak.');
     }
     const target = rows.find((row) => row.accessCode) ?? rows[0];
-    const credentials = await issueStudentCredentials(this.dataSource, target.id);
+    const credentials = await issueStudentCredentials(this.dataSource, target.id, student.fullName);
     return { ...credentials, fullName: student.fullName };
   }
 

@@ -111,15 +111,15 @@ export function ExamReadyCard({ studentName, title, sittingId, onStarted }: { st
 	}
 
 	return (
-		<section className="exam-run-ready-card">
-			<span className="exam-run-setup-icon"><UserRound size={28} /></span>
+		<section className="exam-run-ready-card exam-run-gate">
+			<span className="exam-run-setup-icon"><UserRound size={40} /></span>
 			<span className="exam-run-kicker">TAYYORMISIZ?</span>
 			<h1>{studentName}</h1>
-			<p>{title}</p>
-			<ul className="exam-run-facts">
-				<li><Expand size={20} /> Imtihon töliq ekranda ötadi.</li>
-				<li><ShieldAlert size={20} /> Oynadan çiqsangiz ogohlantirish beriladi. {MAX_VIOLATIONS} marta çiqsangiz, imtihondan çiqarilasiz.</li>
-				<li><Timer size={20} /> “Boşlaş” bosilgandan keyin vaqt hisoblanadi.</li>
+			<p className="exam-run-gate-title">{title}</p>
+			<ul className="exam-run-facts exam-run-gate-facts">
+				<li><span><Expand size={30} /></span><b>Töliq ekran</b>Imtihon töliq ekranda ötadi.</li>
+				<li><span><ShieldAlert size={30} /></span><b>Ogohlantirish</b>Oynadan çiqsangiz ogohlantirish beriladi. {MAX_VIOLATIONS} marta çiqsangiz, imtihondan çiqarilasiz.</li>
+				<li><span><Timer size={30} /></span><b>Vaqt</b>“Boşlaş” bosilgandan keyin vaqt hisoblanadi.</li>
 			</ul>
 			{error && <p className="exam-run-form-error" role="alert" style={{ marginTop: 18 }}>{error}</p>}
 			<div className="exam-run-ready-actions">

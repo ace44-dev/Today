@@ -405,10 +405,18 @@ export class ExamEventsService {
     if (lock && lock.until > Date.now() && lock.count >= LOGIN_MAX_FAILURES) {
       throw loginLocked(lock.until - Date.now());
     }
+    // Kirish ikki yo'ldan: imtihon kodi (IM-...) yoki o'quvchining o'z kabinet kodi (TD-...) va paroli.
     const [login] = await this.dataSource.query(
       `SELECT s.id, s.password_hash AS "passwordHash"
        FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id
-       WHERE upper(s.login_code) = $1 AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress')`, [code]);
+       WHERE upper(s.login_code) = $1 AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress')
+       UNION ALL
+       SELECT s.id, ss.password_hash AS "passwordHash"
+       FROM school_students ss
+       JOIN exam_sittings s ON s.student_id = ss.intake_id
+       JOIN exam_events e ON e.id = s.event_id
+       WHERE upper(ss.access_code) = $1 AND ss.is_active = true AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress')
+       LIMIT 1`, [code]);
     const ok = Boolean(login?.passwordHash) && (await bcrypt.compare(dto.password, login.passwordHash));
     if (!ok) {
       const previous = this.loginFailures.get(code);
@@ -423,12 +431,17 @@ export class ExamEventsService {
     return this.dataSource.transaction(async (manager) => {
       const [tablet] = await manager.query(`SELECT id, student_id AS "studentId", sitting_id AS "sittingId", filial_id AS "filialId", kind FROM exam_tablets WHERE id = $1 FOR UPDATE`, [tabletId]);
       if (!tablet) throw new NotFoundException('Planşet topilmadi.');
-      if (tablet.kind !== 'imtihon') throw new BadRequestException('Bu planşet qabul uçun. Imtihon planşetiga öting.');
       const [sitting] = await manager.query(
         `SELECT s.id, s.status, s.student_id AS "studentId", s.tablet_id AS "tabletId", e.title, i.full_name AS "fullName"
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id
          WHERE s.id = $1 AND e.filial_id = $2 AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress') FOR UPDATE OF s`, [login.id, tablet.filialId]);
-      if (!sitting) throw new NotFoundException('Bugun sizga imtihon tayinlanmagan yoki imtihon yopilgan.');
+      if (!sitting) {
+        const [other] = await manager.query(
+          `SELECT f.name FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN filials f ON f.id = e.filial_id
+           WHERE s.id = $1 AND e.filial_id <> $2 AND e.status = 'open' AND e.exam_date = current_date`, [login.id, tablet.filialId]);
+        if (other) throw new BadRequestException(`Sizning imtihoningiz ${other.name} filialida. Shu filialning planşetidan kiring.`);
+        throw new NotFoundException('Bugun sizga imtihon tayinlanmagan yoki imtihon yopilgan.');
+      }
       if (tablet.studentId && tablet.sittingId !== sitting.id) throw new ConflictException('Bu planşet band. Boşqa planşetga öting.');
       if (sitting.tabletId && sitting.tabletId !== tabletId && sitting.status === 'in_progress') {
         throw new ConflictException(`Siz ${sitting.tabletId}-planşetda testdasiz.`);

@@ -48,6 +48,7 @@ import TasksPage from './admin/TasksPage';
 import AttendancePage from './admin/AttendancePage';
 import AuthorShell from './author/AuthorShell';
 import AuthorProtectedRoute from './author/AuthorProtectedRoute';
+import SubjectsPage from './author/SubjectsPage';
 import AuthorDashboard from './author/AuthorDashboard';
 import PlacementBankPage from './author/PlacementBankPage';
 import PsychQuestionsPage from './author/PsychQuestionsPage'
@@ -261,6 +262,7 @@ function authorRoutes(prefix: string) {
         <Route index element={<AuthorDashboard />} />
         <Route path="placement" element={<PlacementBankPage />} />
         <Route path="psych" element={<PsychQuestionsPage />} />
+        <Route path="subjects" element={<SubjectsPage />} />
         <Route path="exams" element={<PapersPage />} />
         <Route path="exams/:slug" element={<PapersPage />} />
         <Route path="exams/:slug/:id" element={<PaperEditorPage />} />

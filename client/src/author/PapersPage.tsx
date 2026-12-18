@@ -8,7 +8,7 @@ import { Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryBut
 import { ErrorNote } from "../admin/studentUi";
 import { isEnglishSubject, KIND_LABEL, SKILL_LABEL, STATUS_LABEL } from "./authorUi";
 import { PAPER_TEMPLATES, templateById } from "./paperTemplates";
-import { PAPER_PAGES, pageBySlug, type PaperPage } from "./paperPages";
+import { pageBySlug, usePaperPages, type PaperPage } from "./paperPages";
 
 const KINDS = Object.keys(KIND_LABEL) as PaperKind[];
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
@@ -34,9 +34,11 @@ function withTemplate(templateId: string, durationMin: string) {
 /** `/exams/:slug`: har imtihon turi o'z sahifasiga ega. Noma'lum manzil birinchi sahifaga yo'naltiriladi. */
 export default function PapersPage() {
   const { slug } = useParams();
+  const { pages, ready } = usePaperPages();
   const page = pageBySlug(slug);
   const base = isModuleSubdomain("author") ? "" : "/author";
-  if (!page) return <Navigate to={`${base}/exams/${PAPER_PAGES[0].slug}`} replace />;
+  if (!ready) return <div className="au-page"><p className="au-empty">Yuklanmoqda…</p></div>;
+  if (!page) return pages[0] ? <Navigate to={`${base}/exams/${pages[0].slug}`} replace /> : <Navigate to={`${base}/subjects`} replace />;
   return <PapersList key={slug} page={page} />;
 }
 

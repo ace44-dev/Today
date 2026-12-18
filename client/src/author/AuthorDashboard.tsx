@@ -7,10 +7,11 @@ import { PageHeader } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
 import MyKpiCard from '../results/MyKpiCard';
 import { STATUS_LABEL, KIND_LABEL } from "./authorUi";
-import { PAPER_PAGES, pageOfPaper, paperPath } from "./paperPages";
+import { pageOfPaper, paperPath, usePaperPages } from "./paperPages";
 
 export default function AuthorDashboard() {
   const base = isModuleSubdomain("author") ? "" : "/author";
+  const { pages } = usePaperPages();
   const [subjects, setSubjects] = useState<ExamSubject[] | null>(null);
   const [papers, setPapers] = useState<PaperSummary[] | null>(null);
   const [error, setError] = useState("");
@@ -41,7 +42,7 @@ export default function AuthorDashboard() {
       <section className="au-card">
         <div className="au-card-head"><div><h3>Fanlar böyiça imtihon varaqlari</h3><p>{papers ? `Jami ${papers.length} ta varaq, şundan ${drafts.length} ta qoralama` : "Yuklanmoqda…"}</p></div></div>
         <div className="au-kinds">
-          {PAPER_PAGES.map((page) => {
+          {pages.map((page) => {
             const list = (papers ?? []).filter((p) => pageOfPaper(p)?.slug === page.slug);
             const Icon = page.icon;
             return (

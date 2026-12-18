@@ -483,7 +483,7 @@ export const createStaffUser = (input: { fullName: string; email: string; phone?
   adminApi<StaffUser & { generatedPassword?: string }>("/users", { method: "POST", body: JSON.stringify(input) });
 export const resetStaffPassword = (id: number) =>
   adminApi<{ id: number; email: string; password: string }>(`/users/${id}/reset-password`, { method: "POST" });
-export const updateStaffUser = (id: number, input: Partial<{ monthlySalary: number | null; fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
+export const updateStaffUser = (id: number, input: Partial<{ monthlySalary: number | null; fullName: string; email: string; filialId: number; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
   adminApi<StaffUser>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 
 /** O'quvchi kartasi (GET /students/:id/profile). */

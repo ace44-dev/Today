@@ -35,6 +35,16 @@ export type ExamQuestionInput = {
 };
 
 export const getExamSubjects = () => adminApi<ExamSubject[]>("/exam/subjects");
+
+export type PaperSubjectKind = "school" | "humanities" | "language" | "any";
+export type PaperSubject = { id: number; name: string; slug: string; kind: PaperSubjectKind; sort: number; isActive: boolean };
+/** Imtihon fanlari ro'yxati (savol tuzuvchi menyusi); nofaollar ham keladi. */
+export const getPaperSubjects = () => adminApi<PaperSubject[]>("/exam-subjects");
+export const createPaperSubject = (input: { name: string }) =>
+  adminApi<PaperSubject>("/exam-subjects", { method: "POST", body: JSON.stringify(input) });
+export const updatePaperSubject = (id: number, input: { kind?: PaperSubjectKind; isActive?: boolean }) =>
+  adminApi<PaperSubject>(`/exam-subjects/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export const deletePaperSubject = (id: number) => adminApi<{ ok: true }>(`/exam-subjects/${id}`, { method: "DELETE" });
 export const getExamQuestions = (subject?: string) =>
   adminApi<ExamQuestion[]>(`/exam/questions${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`);
 export const getExamQuestionsPage = (params: Record<string, QueryValue>) =>

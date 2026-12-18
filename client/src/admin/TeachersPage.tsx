@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, GraduationCap, KeyRound, Plus, Power } from "lucide-react";
+import { Check, Copy, GraduationCap, KeyRound, Pencil, Plus, Power } from "lucide-react";
 import FilialTag from "../components/FilialTag";
 import { copyText } from "../lib/copyText";
 import { createStaffUser, getStaffUsersPage, resetStaffPassword, updateStaffUser, type StaffUser } from "../services/api";
@@ -37,6 +37,9 @@ export default function TeachersPage() {
   const [busy, setBusy] = useState<number | "new" | null>(null);
   const [created, setCreated] = useState<Created | null>(null);
   const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "", filialId: "", avatarUrl: "" });
+  const [editing, setEditing] = useState<StaffUser | null>(null);
+  const [edit, setEdit] = useState({ fullName: "", email: "", phone: "", filialId: "" });
+  const [editError, setEditError] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -103,6 +106,34 @@ export default function TeachersPage() {
 
   const needFilial = filials.length > 1;
 
+  function startEdit(teacher: StaffUser) {
+    setEdit({ fullName: teacher.fullName, email: teacher.email, phone: teacher.phone ?? "", filialId: teacher.filialId ? String(teacher.filialId) : "" });
+    setEditError("");
+    setEditing(teacher);
+  }
+
+  async function saveEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!editing) return;
+    setBusy(editing.id);
+    setEditError("");
+    try {
+      // Faqat o'zgargan maydonlar yuboriladi: o'zgarmagan filial yoki email serverda tekshiruvga tushmaydi.
+      const changes: Parameters<typeof updateStaffUser>[1] = {};
+      if (edit.fullName.trim() !== editing.fullName) changes.fullName = edit.fullName.trim();
+      if (edit.email.trim().toLowerCase() !== editing.email) changes.email = edit.email.trim().toLowerCase();
+      if (edit.phone.trim() !== (editing.phone ?? "")) changes.phone = edit.phone.trim();
+      if (edit.filialId && Number(edit.filialId) !== editing.filialId) changes.filialId = Number(edit.filialId);
+      if (Object.keys(changes).length > 0) await updateStaffUser(editing.id, changes);
+      setEditing(null);
+      await load();
+    } catch (cause) {
+      setEditError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader icon={<GraduationCap className="h-5 w-5" />} title="Öqituvçilar" description="Öqituvçi hisobini oçing: login, parol va rasm. Guruh va öquvçilar öz bölimlarida." />
@@ -131,6 +162,9 @@ export default function TeachersPage() {
                     Rasm
                     <PhotoPicker onPick={(url) => void act(teacher, "photo", url)} />
                   </label>
+                  <button type="button" className={secondaryButton} disabled={busy === teacher.id} onClick={() => startEdit(teacher)} title="Ism, login, telefon va filialni tuzatish">
+                    <Pencil size={15} /> Tahrirlaş
+                  </button>
                   <button type="button" className={secondaryButton} disabled={busy === teacher.id} onClick={() => void act(teacher, "password")} title="Yangi parol yaratish">
                     <KeyRound size={15} /> Parol
                   </button>
@@ -161,6 +195,36 @@ export default function TeachersPage() {
           </button>
         </form>
       </div>
+
+      {editing && (
+        <Dialog title="Öqituvçini tahrirlaş" description={editing.fullName} onClose={() => setEditing(null)} onSubmit={(event) => void saveEdit(event)}>
+          <div className="space-y-3">
+            <ErrorNote message={editError} />
+            <label className="block text-sm font-semibold text-gray-700">Ism-familiya
+              <input className={`mt-1.5 ${inputClass}`} required minLength={3} maxLength={150} value={edit.fullName} onChange={(event) => setEdit({ ...edit, fullName: event.target.value })} />
+            </label>
+            <label className="block text-sm font-semibold text-gray-700">Login (email)
+              <input className={`mt-1.5 ${inputClass}`} required type="email" value={edit.email} onChange={(event) => setEdit({ ...edit, email: event.target.value })} autoComplete="off" />
+              <span className="mt-1 block text-xs font-normal text-gray-500">Login özgarsa, öqituvçi yangi login bilan kiradi; parol o‘zgarmaydi.</span>
+            </label>
+            <label className="block text-sm font-semibold text-gray-700">Telefon
+              <input className={`mt-1.5 ${inputClass}`} value={edit.phone} onChange={(event) => setEdit({ ...edit, phone: event.target.value })} placeholder="+998 90 123 45 67" />
+            </label>
+            {needFilial && (
+              <label className="block text-sm font-semibold text-gray-700">Filial
+                <select className={`mt-1.5 ${inputClass}`} required value={edit.filialId} onChange={(event) => setEdit({ ...edit, filialId: event.target.value })}>
+                  <option value="">Filialni tanlang</option>
+                  {filials.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+            )}
+            <div className="flex justify-end gap-2">
+              <button type="button" className={secondaryButton} onClick={() => setEditing(null)}>Bekor qilış</button>
+              <button type="submit" className={primaryButton} disabled={busy === editing.id || edit.fullName.trim().length < 3 || !edit.email.trim()}>{busy === editing.id ? "Saqlanmoqda…" : "Saqlaş"}</button>
+            </div>
+          </div>
+        </Dialog>
+      )}
 
       {created && (
         <Dialog title={created.fullName} description="Öqituvçi paneliga kiriş ma’lumotlari" onClose={() => setCreated(null)}>

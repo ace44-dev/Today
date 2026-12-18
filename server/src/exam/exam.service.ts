@@ -6,7 +6,7 @@ import {
 import { DataSource } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
-import { EXAM_SUBJECTS, canonicalSubject } from '../exam-papers/exam-subjects.js';
+import { ExamSubjectsService } from '../exam-papers/exam-subjects.service.js';
 import type { ExamQuestion } from './exam-scoring.js';
 import { looksLikeQuestionText, parseQuestionText } from './question-text-import.js';
 import { EXAM_LEVEL_COUNT, EXAM_MIN_QUESTIONS_PER_LEVEL, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
@@ -34,7 +34,7 @@ function shuffle<T>(items: T[]): T[] {
 
 @Injectable()
 export class ExamService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource, private readonly subjectList: ExamSubjectsService) {}
 
   /** Fanlar va har bir daraja bo'yicha faol savollar soni. */
   async subjects() {
@@ -48,7 +48,7 @@ export class ExamService {
 
     // Qabulda bor har bir fan savol bo'lmasa ham ro'yxatda turadi (muallif unga savol yuklaydi).
     const bySubject = new Map<string, number[]>(
-      EXAM_SUBJECTS.map((name) => [name as string, Array.from({ length: EXAM_LEVEL_COUNT }, () => 0)]),
+      (await this.subjectList.list()).map((row) => [row.name, Array.from({ length: EXAM_LEVEL_COUNT }, () => 0)]),
     );
     for (const row of rows) {
       const counts = bySubject.get(row.subject) ?? Array.from({ length: EXAM_LEVEL_COUNT }, () => 0);
@@ -66,9 +66,9 @@ export class ExamService {
   }
 
   /** Savol faqat kurslar katalogidagi (qabulda bor) fanga qo'shiladi; nom registrdan qat'i nazar to'g'rilanadi. */
-  private catalogSubject(value: string): string {
-    const subject = canonicalSubject(value);
-    if (!(EXAM_SUBJECTS as readonly string[]).includes(subject)) {
+  private async catalogSubject(value: string): Promise<string> {
+    const subject = await this.subjectList.canonical(value);
+    if (!(await this.subjectList.list()).some((row) => row.name === subject)) {
       throw new BadRequestException(`“${subject}” fani qabulda yöq. Faqat kurslardagi fanlarga savol qöşiladi.`);
     }
     return subject;
@@ -118,7 +118,7 @@ export class ExamService {
   }
 
   async createQuestion(dto: CreateExamQuestionDto) {
-    const subject = this.catalogSubject(dto.subject);
+    const subject = await this.catalogSubject(dto.subject);
     const { options, correctIndex, answer } = this.resolveAnswer(dto);
     const [{ position }] = await this.dataSource.query(
       `SELECT COALESCE(MAX(position), -1) + 1 AS position
@@ -157,7 +157,7 @@ export class ExamService {
          WHERE id = $1 RETURNING id`,
         [
           id,
-          dto.subject === undefined ? current.subject : this.catalogSubject(dto.subject),
+          dto.subject === undefined ? current.subject : await this.catalogSubject(dto.subject),
           dto.level ?? current.level,
           dto.prompt?.trim() ?? current.prompt,
           resolved.answer,
