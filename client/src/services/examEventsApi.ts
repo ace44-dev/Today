@@ -133,5 +133,9 @@ export type SittingAnswerItem = { questionId: number; sectionTitle: string; prom
 export type SittingAnswerSheet = { fullName: string; title: string; score: number | null; maxScore: number | null; needsGrading: boolean; items: SittingAnswerItem[] };
 
 export const getSittingAnswers = (id: number) => adminApi<SittingAnswerSheet>(`/exam-sittings/${id}/answers`);
+/** AI ball taklifi (saqlanmaydi): `score` null bo'lsa AI bu javobni baholay olmagan. */
+export type GradeSuggestion = { questionId: number; score: number | null; comment: string };
+export const suggestSittingGrades = (id: number) =>
+  adminApi<{ suggestions: GradeSuggestion[] }>(`/exam-sittings/${id}/ai-suggest`, { method: 'POST' });
 export const gradeSitting = (id: number, scores: Record<string, number>) =>
   adminApi<{ score: number; maxScore: number; needsGrading: boolean }>(`/exam-sittings/${id}/grade`, { method: 'POST', body: JSON.stringify({ scores }) });

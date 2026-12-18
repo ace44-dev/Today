@@ -95,6 +95,13 @@ export class ExamEventsController {
     return this.service.getSittingAnswers(id);
   }
 
+  @Post('exam-sittings/:id/ai-suggest')
+  @FilialOwned('exam_sittings')
+  @Roles('superadmin', 'examiner')
+  aiSuggest(@Param('id', ParseIntPipe) id: number) {
+    return this.service.suggestGrades(id);
+  }
+
   @Post('exam-sittings/:id/grade')
   @FilialOwned('exam_sittings')
   @Roles('superadmin', 'examiner')

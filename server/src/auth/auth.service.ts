@@ -11,8 +11,10 @@ import * as bcrypt from 'bcryptjs';
 
 import { User } from './entities/user.entity.js';
 import { LoginDto } from './dto/login.dto.js';
+import { PairTabletDto } from './dto/pair-tablet.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LOGIN_ROLES } from './roles.js';
+import { returnedRows } from '../common/returned-rows.js';
 
 /** Ketma-ket shuncha xato paroldan keyin akkaunt vaqtincha bloklanadi. */
 const MAX_FAILED_LOGINS = 5;
@@ -106,6 +108,33 @@ export class AuthService {
     user.lastLoginAt = new Date();
     await this.userRepository.save(user);
 
+    return this.buildSession(user);
+  }
+
+  /**
+   * Planshetni bir martalik kod bilan ulash. Kod faqat imtihonchi/superadmin tomonidan yaratiladi, 10 daqiqa
+   * amal qiladi va bir marta ishlaydi; qurilma shu filialning planshet hisobiga kiradi (parol yozilmaydi).
+   */
+  async pairTablet(dto: PairTabletDto) {
+    const code = dto.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const invalid = new UnauthorizedException('Kod notöğri yoki muddati ötgan. Imtihonchidan yangi kod sörang.');
+    if (code.length < 8) throw invalid;
+    const claimed = await this.userRepository.manager.query(
+      `UPDATE tablet_pair_codes SET used_at = now()
+       WHERE code = $1 AND used_at IS NULL AND expires_at > now()
+       RETURNING filial_id AS "filialId"`,
+      [code],
+    );
+    const filialId = returnedRows<{ filialId: number }>(claimed)[0]?.filialId;
+    if (typeof filialId !== 'number') throw invalid;
+    const user = await this.userRepository.findOne({ where: { role: 'tablet', filialId, isActive: true }, order: { id: 'ASC' } });
+    if (!user) throw new UnauthorizedException('Bu filialda planşet hisobi yöq. Administrator «tablet» rolida hisob yaratişi kerak.');
+    user.lastLoginAt = new Date();
+    await this.userRepository.save(user);
+    return this.buildSession(user);
+  }
+
+  private async buildSession(user: User) {
     const payload = {
       sub: user.id,
       email: user.email,

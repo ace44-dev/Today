@@ -95,6 +95,8 @@ export default function CoursesPage() {
 		setError('')
 		const payload = {
 			...form,
+			// Slug maydoni yo'q: nomdan o'zi hosil bo'ladi (nom lotincha harf/raqamsiz bo'lsa zaxira qiymat)
+			slug: form.slug.length >= 2 ? form.slug : `kurs-${Date.now().toString(36)}`,
 			price: String(form.price),
 			durationWeeks: Number(form.durationWeeks),
 		}
@@ -193,7 +195,7 @@ export default function CoursesPage() {
 					</div>
 					<div className='grid gap-4 sm:grid-cols-2'>
 						<label className='text-sm font-semibold text-gray-700'>
-							Kurs nomi
+							Kurs nomi (daraja yozilmaydi)
 							<input
 								required
 								maxLength={150}
@@ -204,18 +206,7 @@ export default function CoursesPage() {
 									if (editingId === null)
 										setField('slug', makeSlug(e.target.value))
 								}}
-								placeholder='Masalan, CEFR'
-							/>
-						</label>
-						<label className='text-sm font-semibold text-gray-700'>
-							Slug
-							<input
-								required
-								maxLength={180}
-								className={inputClass}
-								value={form.slug}
-								onChange={e => setField('slug', makeSlug(e.target.value))}
-								placeholder='cefr'
+								placeholder='Masalan, Turk tili'
 							/>
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
@@ -230,7 +221,7 @@ export default function CoursesPage() {
 							/>
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
-							Narxi (söm)
+							Narxi (söm, oyiga)
 							<MoneyInput decimals
 								required
 								min='0'
@@ -238,6 +229,7 @@ export default function CoursesPage() {
 								value={form.price}
 								onChange={e => setField('price', e.target.value)}
 							/>
+							<span className='mt-1 block text-xs font-normal text-gray-500'>Qabul katalogida (Röyxatlar) shu nomli kurs bo‘lsa, narx moliyaga ham yoziladi.</span>
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
 							Davomiyligi (hafta)
@@ -265,19 +257,6 @@ export default function CoursesPage() {
 						<div className='sm:col-span-2'>
 							<FileUpload kind='image' label='Kurs rasmi (saytda körinadi)' value={form.imageUrl ?? ''} onChange={url => setField('imageUrl', url)} aspect='aspect-[16/9]' />
 						</div>
-						<label className='text-sm font-semibold text-gray-700 sm:col-span-2'>
-							Tavsif
-							<textarea
-								required
-								minLength={5}
-								maxLength={5000}
-								rows={3}
-								className={inputClass}
-								value={form.description}
-								onChange={e => setField('description', e.target.value)}
-								placeholder='Kurs haqida qisqaça ma’lumot'
-							/>
-						</label>
 					</div>
 					<div className='mt-5 flex justify-end gap-2'>
 						<button

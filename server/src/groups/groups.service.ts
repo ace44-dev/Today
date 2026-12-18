@@ -323,8 +323,9 @@ export class GroupsService {
     // Moliyachi: birinchi oy summasini kiritishi kerak.
     await manager.query(
       `INSERT INTO user_notifications (user_id, kind, title, body)
-       SELECT u.id, 'first_month_pending', $1, $2 FROM users u WHERE u.role = 'accountant' AND u.is_active`,
-      [`Birinçi oy: ${student.fullName}`, `${student.fullName} «${group.name}» guruhiga qöşildi. “Birinçi oy” bölimida birinçi oy tölov summasini tasdiqlang.`],
+       SELECT u.id, 'first_month_pending', $1, $2 FROM users u WHERE u.role = 'accountant' AND u.is_active
+         AND u.filial_id = (SELECT filial_id FROM student_intakes WHERE id = $3)`,
+      [`Birinçi oy: ${student.fullName}`, `${student.fullName} «${group.name}» guruhiga qöşildi. “Birinçi oy” bölimida birinçi oy tölov summasini tasdiqlang.`, studentId],
     );
     if (!group.teacherId) return;
     const [progress] = await manager.query(

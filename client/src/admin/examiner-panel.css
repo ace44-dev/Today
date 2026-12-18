@@ -111,3 +111,19 @@
 .exam-tablet-add input, .exam-tablet-add select { height: 40px; min-width: 0; border: 1px solid rgba(15, 27, 51, 0.14); border-radius: 12px; background: #fff; padding: 0 12px; font-size: 13px; color: #0f1b33; }
 .exam-tablet-add input { flex: 1 1 220px; }
 .exam-tablet-add.is-inline input { height: 34px; flex: 0 1 220px; }
+
+.exam-pair-box { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.exam-pair-code { display: flex; flex-direction: column; gap: 2px; }
+.exam-pair-code strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 34px; letter-spacing: 0.16em; color: #14153a; line-height: 1.1; }
+.exam-pair-code span { font-size: 13px; color: #526079; }
+.exam-pair-code.is-expired span { color: #b42318; }
+
+.exam-count-rows { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+.exam-count-row { display: flex; align-items: center; gap: 12px; }
+.exam-count-row > span { font-size: 14px; font-weight: 700; color: #0f1b33; }
+.exam-count-row > small { color: #526079; font-size: 12px; }
+.exam-count-stepper { display: inline-flex; align-items: center; border: 1px solid rgba(15, 27, 51, 0.14); border-radius: 12px; background: #fff; overflow: hidden; }
+.exam-count-stepper button { width: 40px; height: 40px; border: 0; background: transparent; font-size: 20px; font-weight: 700; color: #0f1b33; cursor: pointer; }
+.exam-count-stepper button:hover:not(:disabled) { background: rgba(15, 27, 51, 0.06); }
+.exam-count-stepper button:disabled { opacity: 0.35; cursor: not-allowed; }
+.exam-count-stepper strong { min-width: 44px; text-align: center; font-size: 16px; color: #0f1b33; }

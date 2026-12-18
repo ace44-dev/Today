@@ -41,11 +41,30 @@ export class CoursesService {
     return course;
   }
 
+  /**
+   * Kurs narxi butun tizimga ta'sir qilishi uchun: qabul katalogida (Röyxatlar) shu nomli kurs bo'lsa,
+   * uning oylik narxi ham yangilanadi (moliyachi narxni shu yerdan oladi). Narx 0 bo'lsa tegilmaydi.
+   */
+  private async syncCatalogPrice(title: string, price: string | number): Promise<void> {
+    const amount = Math.round(Number(price));
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const rows: { name: string }[] = await this.courseRepository.manager.query(
+      `SELECT name FROM course_catalog WHERE lower(name) = lower($1) LIMIT 1`,
+      [title.trim()],
+    );
+    if (!rows.length) return;
+    await this.courseRepository.manager.query(
+      `INSERT INTO course_prices (course_name, monthly_price) VALUES ($1, $2)
+       ON CONFLICT (course_name) DO UPDATE SET monthly_price = EXCLUDED.monthly_price, updated_at = now()`,
+      [rows[0].name, amount],
+    );
+  }
+
   async create(dto: CreateCourseDto): Promise<Course> {
     const course = this.courseRepository.create({
       title: dto.title,
       slug: dto.slug,
-      description: dto.description,
+      description: dto.description ?? '',
       category: dto.category,
       price: String(dto.price),
       durationWeeks: dto.durationWeeks,
@@ -54,14 +73,16 @@ export class CoursesService {
     });
 
     try {
-      return await this.courseRepository.save(course);
+      const saved = await this.courseRepository.save(course);
+      await this.syncCatalogPrice(saved.title, saved.price);
+      return saved;
     } catch (error) {
       if (
         error instanceof QueryFailedError &&
         (error as QueryFailedError & { driverError?: { code?: string } })
           .driverError?.code === "23505"
       ) {
-        throw new ConflictException("Bu slug bilan kurs avvaldan mavjud");
+        throw new ConflictException("Bu nomli kurs avvaldan mavjud");
       }
       throw error;
     }
@@ -75,6 +96,7 @@ export class CoursesService {
     try {
       const saved = await this.courseRepository.save(course);
       if (previousImage !== saved.imageUrl) await this.uploads.remove(previousImage);
+      await this.syncCatalogPrice(saved.title, saved.price);
       return saved;
     } catch (error) {
       if (
@@ -82,7 +104,7 @@ export class CoursesService {
         (error as QueryFailedError & { driverError?: { code: string } })
           .driverError?.code === "23505"
       ) {
-        throw new ConflictException("Bu slug bilan kurs avvaldan mavjud");
+        throw new ConflictException("Bu nomli kurs avvaldan mavjud");
       }
       throw error;
     }

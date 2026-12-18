@@ -23,9 +23,11 @@ export class CreateCourseDto {
   @MaxLength(180)
   slug: string;
 
+  /** Ixtiyoriy: saytdagi kurs kartasida qisqa izoh. */
+  @IsOptional()
   @IsString()
-  @MinLength(5)
-  description: string;
+  @MaxLength(5000)
+  description?: string;
 
   @IsString()
   @MaxLength(100)

@@ -267,3 +267,7 @@
 .mg-t-glass .mg-nav-link { position: relative; }
 .mg-t-glass .mg-nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
 .mg-t-glass.is-collapsed .mg-nav-badge { position: absolute; top: 2px; right: 4px; margin: 0; min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
+
+/* Filialga bog'liq bo'lmagan (umumiy) bo'lim belgisi */
+.mg-t-glass .mg-global-pill { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgb(79 209 161 / 45%); background: rgb(79 209 161 / 14%); color: var(--mg-forest); font-size: 13px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) { .mg-t-glass .mg-global-pill { display: none; } }

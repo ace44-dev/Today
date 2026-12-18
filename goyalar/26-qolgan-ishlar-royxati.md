@@ -41,7 +41,7 @@ Loyiha to'liq ko'rib chiqildi: kod, baza, xavfsizlik, testlar, hujjatlar. Quyida
 
 ## 4. Filiallar bo'yicha qolgan ishlar
 
-- **Planshetga bir martalik ulash kodi.** Hozir planshet filial hisobi bilan kiradi. 20–30 planshet kelganda kodli ulash kerak bo'ladi (kirish tizimi o'zgaradi, alohida sinab quriladi).
+- **Planshetga bir martalik ulash kodi.** QILINDI (2026-12-18): imtihonchi «Planşetlar» sahifasida kod yaratadi (10 daqiqa, bir marta), planshet kirish sahifasida «Planşetni kod bilan ulaş» orqali ulanadi (`POST auth/tablet-pair`, migratsiya 1805100000000). Eslatma: Shovot filialida `tablet` rolli hisob yo'q, superadmin yaratishi kerak.
 - **"Urganch" standart qiymati** majburiy `filial_id` ustunlarida turibdi. Olib tashlash uchun seed-demo.mjs, test-scenarios.sql va test/api.e2e-spec.ts dagi ~35 INSERT tuzatilishi kerak. Ilova o'zi filialni aniq yozadi (buni `filial-insert-guard.spec.ts` kuzatadi), shuning uchun shoshilinch emas.
 - **Bazada qator himoyasi (RLS) yo'q.** Cheklash faqat server kodida, ikki filialli testlar bilan tekshirilgan. Istasangiz, keyinroq qo'shiladi.
 - **Kurs rejalari** (`course-plans.service.ts`): boshqaruvchi uchun fanlar ro'yxati hamma filial guruhlaridan olinadi. Kichik, katalog markaziy bo'lgani uchun xavfsizlikka tegmaydi.
@@ -75,7 +75,7 @@ Dev bazada sinov uchun qo'shilgan:
 ## 7. Filialdan tashqari, ilgari qolgan katta ishlar
 
 - **Speaking imtihoni** (mavzu yuklanadi, AI baholaydi). Hali yo'q.
-- **Qabulda yozma ishni AI baholashi.** Hozir imtihonchi qo'lda baholaydi.
+- **Yozma ishni AI baholashi.** QILINDI (2026-12-18): baholash oynasida «AI taklifi» tugmasi (`POST exam-sittings/:id/ai-suggest`, DeepSeek). AI faqat taklif beradi, ballni imtihonchi tasdiqlaydi. Brauzerda tekshirilmagan.
 - **Qabul savol banki:** test endi har bosqichda bankdagi savolni 15 tagacha oladi (kamida 5 ta faol savol kerak); 10 yoki 11 ta bo'lsa ham test ishlaydi, o'tish qoidasi 80% (15 dan 3 xato, 10 dan 2 xato). Savollar ko'p bo'lsa yaxshiroq (Huquq, Rus tili, IELTS'da hozir 10 tadan; muallif paneli orqali to'ldiriladi).
 - **SAT Math** (Desmos kabi chizma) va ona tilida yozma kabi maxsus savol turlari (`23-imtihon-qismlari-va-savol-turlari.md`).
 - **Support hisobi:** to'lov va KPI qoidasi (`18-support-qoldirilgan-dars.md`).
@@ -98,5 +98,5 @@ Dev bazada sinov uchun qo'shilgan:
 3. Sinov ma'lumotlarini tozalash, Azizbek migratsiyalarini qo'llash.
 4. Avtomatik zaxira nusxa (cron namunasi `docs/DEPLOY.md` da).
 5. Qabul savol bankini to'ldirish (ixtiyoriy: ko'proq savol, test aralash tushadi).
-6. Speaking va yozma ishni AI baholash.
-7. Planshet ulash kodi planshetlar kelgach.
+6. Speaking (yozma ishni AI baholash qilindi).
+7. (Planshet ulash kodi qilindi.)

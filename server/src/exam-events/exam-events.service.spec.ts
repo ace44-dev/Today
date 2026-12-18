@@ -6,7 +6,7 @@ import { ExamEventsService, MAX_VIOLATIONS } from './exam-events.service.js';
 function service(replies: unknown[]) {
   const query = vi.fn(async () => replies.shift());
   const dataSource = { query, transaction: async (run: (manager: { query: typeof query }) => unknown) => run({ query }) };
-  return { svc: new ExamEventsService(dataSource as never, {} as never), query };
+  return { svc: new ExamEventsService(dataSource as never, {} as never, {} as never), query };
 }
 
 describe('recordViolation', () => {
@@ -88,7 +88,7 @@ describe('startEntrance', () => {
   const build = (found: unknown, rows: unknown[] = []) => {
     const query = vi.fn(async () => rows.shift());
     const dataSource = { query, transaction: async (run: (manager: { query: typeof query }) => unknown) => run({ query }) };
-    return new ExamEventsService(dataSource as never, { get: vi.fn(async () => found) } as never);
+    return new ExamEventsService(dataSource as never, { get: vi.fn(async () => found) } as never, {} as never);
   };
 
   it('refuses a paper that is not an entrance paper', async () => {

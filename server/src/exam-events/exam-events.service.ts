@@ -1,3 +1,4 @@
+import { ExamAiGraderService } from './exam-ai-grader.service.js';
 import { writeFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
@@ -88,7 +89,7 @@ export class ExamEventsService {
   /** Noto'g'ri kod/parol urinishlari (xotirada): ketma-ket ko'p xatoda kod vaqtincha qulflanadi. */
   private readonly loginFailures = new Map<string, { count: number; until: number }>();
 
-  constructor(private readonly dataSource: DataSource, private readonly papers: ExamPapersService) {}
+  constructor(private readonly dataSource: DataSource, private readonly papers: ExamPapersService, private readonly aiGrader: ExamAiGraderService) {}
 
   async createEvent(dto: CreateExamEventDto, userId: number, scope: FilialScope) {
     // Imtihon o'tadigan filial: guruh boshqa filialniki bo'lishi mumkin (o'quvchilar imtihonga shu filialga keladi).
@@ -319,6 +320,15 @@ export class ExamEventsService {
       return { questionId: question.id, sectionTitle, prompt: question.prompt, imageUrl: question.imageUrl ?? null, points: question.points, answer: text, words: countWords(text), score: typeof manual[String(question.id)] === 'number' ? manual[String(question.id)] : null };
     });
     return { fullName: row.fullName, title: row.title, score: row.score, maxScore: row.maxScore, needsGrading: row.needsGrading, items };
+  }
+
+  /** AI yozma javoblarga ball taklif qiladi (saqlanmaydi): imtihonchi ko'rib chiqib o'zi tasdiqlaydi. */
+  async suggestGrades(id: number) {
+    const sheet = await this.getSittingAnswers(id);
+    const suggestions = await this.aiGrader.suggest(
+      sheet.items.map(({ questionId, sectionTitle, prompt, points, answer }) => ({ questionId, sectionTitle, prompt, points, answer })),
+    );
+    return { suggestions };
   }
 
   /** Imtihonchi yozma javoblarga ball qo'yadi; umumiy natija avtomatik qismi bilan qayta hisoblanadi. */

@@ -36,4 +36,16 @@ describe('filial INSERT guard', () => {
     const match = /INSERT INTO "?rooms"?\s*\(([^)]*)\)/.exec(sample);
     expect(/\bfilial_id\b/.test(match![1])).toBe(false);
   });
+
+  it('rolga qarab bildirishnoma yuboradigan har INSERT filialni cheklaydi (boshqa filial xodimiga xabar bormasin)', () => {
+    const leaks: string[] = [];
+    for (const file of sources(join(__dirname, '..'))) {
+      const text = readFileSync(file, 'utf8');
+      for (const match of text.matchAll(/INSERT INTO user_notifications[^`]*/g)) {
+        // Rol bo'yicha tanlansa (`role = 'manager'`), filial sharti bo'lishi shart; aniq foydalanuvchiga (user_id) yuborilsa shart emas.
+        if (/\brole\b\s*(=|IN|=\s*ANY)/.test(match[0]) && !/filial_id/.test(match[0])) leaks.push(file.split(/[\\/]src[\\/]/)[1]);
+      }
+    }
+    expect(leaks).toEqual([]);
+  });
 });

@@ -31,8 +31,8 @@ export class MakeupsController {
 
   @Get('pay')
   @Roles('superadmin', 'manager', 'teacher', 'support_teacher')
-  pay(@Req() request: AuthenticatedRequest, @Query('period') period?: string) {
-    return this.makeups.pay(request.user!, period);
+  pay(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
+    return this.makeups.pay(request.user!, scope, period);
   }
 
   @Get('settings')

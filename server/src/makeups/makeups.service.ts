@@ -160,7 +160,7 @@ export class MakeupsService {
    * - o'qituvchi: o'z guruhlarida o'quvchi QATNASHGAN (keldi/kechikdi) darslar × stavka — kelmagan o'quvchi darsi hisoblanmaydi.
    * Support teacher qoldirilgan darsni o'tgani uchun qo'shimcha pul olmaydi (u o'z ishini qiladi, oyligi alohida).
    */
-  async pay(actor: Actor, periodParam?: string) {
+  async pay(actor: Actor, scope: FilialScope, periodParam?: string) {
     const period = periodParam || (await this.currentPeriod());
     if (!PERIOD.test(period)) throw new BadRequestException('Davr YYYY-OO körinişida bölsin.');
     const settings = await this.getSettings();
@@ -176,9 +176,9 @@ export class MakeupsService {
        JOIN school_groups g ON g.id = l.group_id
        JOIN teachers tc ON tc.id = g.teacher_id
        JOIN users u ON u.id = tc.user_id
-       WHERE to_char(l.lesson_date, 'YYYY-MM') = $1 AND ($2::int IS NULL OR tc.user_id = $2)
+       WHERE to_char(l.lesson_date, 'YYYY-MM') = $1 AND ($2::int IS NULL OR tc.user_id = $2) AND g.filial_id = ANY($3::int[])
        GROUP BY tc.user_id, u.full_name ORDER BY u.full_name`,
-      [period, userFilter],
+      [period, userFilter, scope.ids],
     );
     const teachers = (actor.role === 'support_teacher' ? [] : taught).map((row: { userId: number; fullName: string; paid: number; unpaid: number }) => ({
       ...row, amount: row.paid * settings.teacherRate,

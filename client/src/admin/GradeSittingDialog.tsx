@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { CircleAlert, LoaderCircle, Sparkles } from 'lucide-react';
 import { assetUrl } from '../services/siteApi';
-import { getSittingAnswers, gradeSitting, type SittingAnswerSheet } from '../services/examEventsApi';
+import { getSittingAnswers, gradeSitting, suggestSittingGrades, type GradeSuggestion, type SittingAnswerSheet } from '../services/examEventsApi';
 import { Dialog, inputClass, primaryButton, secondaryButton } from './ui';
 
 /** Imtihonchi yozma (ochiq) javoblarni o'qib, har biriga ball qo'yadi. */
@@ -10,6 +10,8 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
   const [scores, setScores] = useState<Record<number, string>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestions, setSuggestions] = useState<Record<number, GradeSuggestion>>({});
 
   useEffect(() => {
     let active = true;
@@ -23,6 +25,24 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
     );
     return () => { active = false; };
   }, [sittingId]);
+
+  /** AI har bir javobga ball taklif qiladi: ballar maydonga yoziladi, lekin saqlanmaydi; imtihonchi o'zgartirishi mumkin. */
+  async function askAi() {
+    setSuggesting(true); setError('');
+    try {
+      const { suggestions: list } = await suggestSittingGrades(sittingId);
+      setSuggestions(Object.fromEntries(list.map((item) => [item.questionId, item])));
+      setScores((current) => {
+        const next = { ...current };
+        for (const item of list) if (item.score !== null) next[item.questionId] = String(item.score);
+        return next;
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'AI taklifini olib bölmadi.');
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -57,6 +77,9 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
           <p className="exam-grade-prompt">{item.prompt}</p>
           {item.imageUrl && <img className="exam-grade-figure" src={assetUrl(item.imageUrl)} alt="Topşiriq rasmi" />}
           <div className={`exam-grade-answer${item.answer.trim() ? '' : ' is-empty'}`}>{item.answer.trim() || 'Öquvçi javob yozmagan.'}</div>
+          {suggestions[item.questionId] && (
+            <p className="exam-grade-note"><Sparkles size={14} /> AI taklifi: {suggestions[item.questionId].score === null ? 'baholay olmadi' : `${suggestions[item.questionId].score} / ${item.points}`}{suggestions[item.questionId].comment ? `. ${suggestions[item.questionId].comment}` : ''}</p>
+          )}
           <label className="exam-grade-score">Ball
             <input className={inputClass} type="number" inputMode="numeric" min={0} max={item.points} step={1} value={scores[item.questionId] ?? ''} onChange={(e) => setScores({ ...scores, [item.questionId]: e.target.value })} aria-label={`${index + 1}-topşiriq balli`} />
             <span>/ {item.points}</span>
@@ -65,6 +88,9 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
       ))}
       {error && <p className="exam-grade-error" role="alert"><CircleAlert size={15} /> {error}</p>}
       <div className="exam-grade-actions">
+        <button type="button" className={secondaryButton} onClick={askAi} disabled={saving || suggesting || !sheet || sheet.items.length === 0} title="AI ballarni taklif qiladi, saqlashni siz tasdiqlaysiz">
+          {suggesting ? <><LoaderCircle size={15} className="is-spinning" /> AI baholamoqda…</> : <><Sparkles size={15} /> AI taklifi</>}
+        </button>
         <button type="button" className={secondaryButton} onClick={onClose} disabled={saving}>Bekor qiliş</button>
         <button type="submit" className={primaryButton} disabled={saving || !sheet || sheet.items.length === 0}>{saving ? 'Saqlanmoqda…' : 'Ballarni saqlaş'}</button>
       </div>

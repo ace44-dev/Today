@@ -1,11 +1,11 @@
 import { CurrentFilial } from '../filials/current-filial.js';
 import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { AssignTabletDto, CreateTabletDto, ExamTabletsService, PingTabletDto, RenameTabletDto, TabletPhaseDto } from './exam-tablets.service.js';
+import { AssignTabletDto, CreateTabletDto, ExamTabletsService, PingTabletDto, RenameTabletDto, SetTabletCountDto, TabletPhaseDto } from './exam-tablets.service.js';
 
 @ApiTags('Exam tablets')
 @ApiBearerAuth()
@@ -25,6 +25,20 @@ export class ExamTabletsController {
   @Roles('superadmin', 'examiner')
   create(@Body() dto: CreateTabletDto, @CurrentFilial() scope: FilialScope) {
     return this.service.create(dto, scope);
+  }
+
+  @Post('count')
+  @HttpCode(HttpStatus.OK)
+  @Roles('superadmin', 'examiner')
+  setCount(@Body() dto: SetTabletCountDto, @CurrentFilial() scope: FilialScope) {
+    return this.service.setCount(dto, scope);
+  }
+
+  @Post('pair-code')
+  @HttpCode(HttpStatus.OK)
+  @Roles('superadmin', 'examiner')
+  pairCode(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.service.createPairCode(scope, request.user!.sub);
   }
 
   @Patch(':id')

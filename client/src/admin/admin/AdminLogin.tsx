@@ -4,12 +4,13 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  KeyRound,
   LoaderCircle,
   LockKeyhole,
   Mail,
   ShieldCheck,
 } from 'lucide-react';
-import { consumeSignedOutFlag, homePathFor, loginAdmin } from '../../services/auth';
+import { consumeSignedOutFlag, freshSessionUrl, homePathFor, loginAdmin, pairTabletWithCode, type LoginResponse } from '../../services/auth';
 import { canEnterModule, isModuleName, isModuleSubdomain, moduleForRole, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
 
 export default function AdminLogin() {
@@ -21,19 +22,16 @@ export default function AdminLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pairMode, setPairMode] = useState(false);
+  const [pairCode, setPairCode] = useState('');
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-
-    try {
+  /** Kirish muvaffaqiyatli bo'lgach rolga mos modul va sahifaga o'tadi (parol va planshet kodi uchun umumiy). */
+  const finishLogin = (account: LoginResponse) => {
       const afterSignOut = consumeSignedOutFlag() || new URLSearchParams(location.search).get('signedOut') === '1';
       const originRoute = afterSignOut ? undefined : location.state?.from;
       const from = afterSignOut ? null : originRoute
         ? `${originRoute.pathname ?? '/'}${originRoute.search ?? ''}${originRoute.hash ?? ''}`
         : new URLSearchParams(location.search).get('returnTo');
-      const account = await loginAdmin(email.trim(), password);
       const params = new URLSearchParams(location.search);
       const requested = (afterSignOut ? null : params.get('returnModule')) ?? (from ? from.split(/[/?#]/)[1] : '');
       // So'ralgan modul faqat rol unga kira olsa hisobga olinadi; aks holda rolning o'z moduli (aylanib qolmaslik uchun).
@@ -46,16 +44,37 @@ export default function AdminLogin() {
         : from ?? (target === 'superadmin' || target === 'manager' || target === 'yurist' || target === 'accountant' || target === 'support' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);
       if (!isModuleSubdomain(target)) {
-        window.location.assign(moduleUrl(target, path));
+        window.location.assign(freshSessionUrl(moduleUrl(target, path)));
         return;
       }
       navigate(path, { replace: true });
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      finishLogin(await loginAdmin(email.trim(), password));
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : 'Tizimga kirişda xatolik yuz berdi.',
       );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePair = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      finishLogin(await pairTabletWithCode(pairCode));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Planşetni ulab bölmadi.');
     } finally {
       setLoading(false);
     }
@@ -106,6 +125,25 @@ export default function AdminLogin() {
               {!loading && <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />}
             </button>
           </form>
+
+          <div className="mt-5">
+            {!pairMode ? (
+              <button type="button" onClick={() => { setPairMode(true); setError(''); }} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/60 bg-white/40 px-4 py-3 text-sm font-semibold text-[#14153a] transition hover:bg-white/70">
+                <KeyRound size={16} /> Planşetni kod bilan ulaş
+              </button>
+            ) : (
+              <form onSubmit={handlePair} className="space-y-3">
+                <label htmlFor="pair-code" className="block text-sm font-semibold">Imtihonchi bergan kod</label>
+                <input id="pair-code" value={pairCode} onChange={(e) => setPairCode(e.target.value.toUpperCase())} placeholder="XXXX-XXXX" maxLength={9} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="h-14 w-full rounded-2xl border border-white/60 bg-white/55 px-4 text-center font-mono text-2xl font-bold tracking-[0.3em] text-[#14153a] outline-none focus:border-[#14153a]" />
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => { setPairMode(false); setPairCode(''); setError(''); }} className="h-12 flex-1 rounded-2xl border border-white/60 bg-white/40 text-sm font-semibold">Orqaga</button>
+                  <button type="submit" disabled={loading || pairCode.replace(/[^A-Za-z0-9]/g, '').length < 8} className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-2xl bg-[#14153a] text-sm font-bold text-white disabled:opacity-50">
+                    {loading ? <LoaderCircle size={17} className="animate-spin" /> : <KeyRound size={16} />} Ulaş
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
 
           <div className="mt-7 flex items-center justify-center gap-2 border-t border-white/60 pt-5 text-xs font-medium text-[#55577c]">
             <ShieldCheck size={15} /> Ma’lumotlaringiz himoyalangan

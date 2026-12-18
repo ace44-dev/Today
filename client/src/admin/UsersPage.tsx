@@ -217,9 +217,6 @@ function ProfileFields({ role, value, onChange, filials }: { role: StaffUser["ro
   return (
     <>
       <FileUpload kind="image" label="Profil rasmi (ixtiyoriy)" value={value.avatarUrl} onChange={(url) => set({ avatarUrl: url })} aspect="aspect-square" />
-      <label className="block text-sm font-semibold text-gray-700">Lavozim <span className="font-normal text-gray-500">(ixtiyoriy)</span>
-        <input maxLength={120} value={value.position} onChange={(e) => set({ position: e.target.value })} className={`mt-1.5 ${inputClass}`} />
-      </label>
       {isCentral(role) ? (
         <p className="rounded-xl bg-gray-50 px-4 py-3 text-xs leading-5 text-gray-600">Bu rol markaziy: hamma filialni ko‘radi, filialga biriktirilmaydi.</p>
       ) : role === "yurist" ? (
@@ -256,7 +253,6 @@ function ProfileFields({ role, value, onChange, filials }: { role: StaffUser["ro
 }
 
 const profilePayload = (role: StaffUser["role"], value: Profile) => ({
-  position: value.position.trim(),
   avatarUrl: value.avatarUrl,
   ...(isCentral(role) ? {} : role === "yurist" ? { filialIds: value.filialIds } : { filialId: Number(value.filialId) || undefined }),
   ...(role === "teacher" ? { subject: value.subject.trim() } : {}),

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Layers, Plus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { filialColor, filialInitials } from '../lib/filialBadge';
+import { isGlobalPage } from '../lib/globalPages';
 import { getAdminToken, getAdminUser } from '../services/auth';
 import { getMyFilials, type FilialLite } from '../services/filialApi';
 import { getActiveFilial, setActiveFilial } from '../services/filialStore';
@@ -61,7 +62,7 @@ export default function FilialRail() {
   };
 
   return (
-    <nav className="filial-rail" aria-label="Filiallar">
+    <nav className={`filial-rail${isGlobalPage(location.pathname) ? ' is-global' : ''}`} aria-label="Filiallar" title={isGlobalPage(location.pathname) ? 'Bu bo‘lim umumiy: filial tanlovi unga ta’sir qilmaydi' : undefined}>
       {role === 'superadmin' && (
         <button type="button" className={`filial-rail-item filial-rail-all${active === 'all' ? ' is-active' : ''}`} title="Barcha filiallar" aria-label="Barcha filiallar" aria-pressed={active === 'all'} onClick={() => choose('all')}>
           <Layers size={20} />

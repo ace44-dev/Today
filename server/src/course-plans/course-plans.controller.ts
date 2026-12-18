@@ -2,6 +2,8 @@ import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/roles.js';
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CoursePlansService, PLAN_FILE_MAX_BYTES } from './course-plans.service.js';
@@ -40,17 +42,17 @@ export class CoursePlansController {
   @Get('group/:groupId')
   @Roles('superadmin', 'manager', 'teacher')
   @ApiOperation({ summary: 'Guruh fani rejasi va ötilgan mavzular jarayoni' })
-  groupPlan(@Param('groupId', ParseIntPipe) groupId: number, @Req() request: AuthenticatedRequest) {
-    return this.service.groupPlan(groupId, actorOf(request));
+  groupPlan(@Param('groupId', ParseIntPipe) groupId: number, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.service.groupPlan(groupId, actorOf(request), scope);
   }
 
   @Put('lessons/:lessonId/unit')
   @Roles('superadmin', 'teacher')
   @ApiOperation({ summary: 'Darsni reja mavzusiga boğlaş' })
-  setLessonUnit(@Param('lessonId', ParseIntPipe) lessonId: number, @Body() body: { unitId?: number | null }, @Req() request: AuthenticatedRequest) {
+  setLessonUnit(@Param('lessonId', ParseIntPipe) lessonId: number, @Body() body: { unitId?: number | null }, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     const unitId = body?.unitId == null ? null : Number(body.unitId);
     if (unitId !== null && !Number.isInteger(unitId)) throw new BadRequestException('Mavzu notöğri.');
-    return this.service.setLessonUnit(lessonId, unitId, actorOf(request));
+    return this.service.setLessonUnit(lessonId, unitId, actorOf(request), scope);
   }
 
   @Get(':subject')

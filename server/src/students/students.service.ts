@@ -571,8 +571,8 @@ export class StudentsService {
     await db.query(
       `INSERT INTO user_notifications (user_id, kind, title, body)
        SELECT id, 'deal_pending', 'Yangi o‘quvchi suhbat kutmoqda', $1 FROM users
-       WHERE role = 'accountant' AND is_active`,
-      [`${row.fullName} imtihondan ötdi. Kurs narxlari haqida kelişing.`],
+       WHERE role = 'accountant' AND is_active AND filial_id = (SELECT filial_id FROM student_intakes WHERE id = $2)`,
+      [`${row.fullName} imtihondan ötdi. Kurs narxlari haqida kelişing.`, id],
     );
   }
 
