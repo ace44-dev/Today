@@ -17,15 +17,18 @@ import {
 } from "lucide-react";
 import JourneyTimeline from "./JourneyTimeline";
 import StudentAccountCard from "./StudentAccountCard";
+import TransferStudentButton from "./TransferStudentButton";
 import StudentExamResults from "./StudentExamResults";
 import { getUserRole } from "../services/auth";
-import { getStudentProfile, type GroupSlot, type ProfileLesson, type StudentProfile } from "../services/api";
+import { getStudentProfile, type GroupSlot, type ProfileLesson, type Student, type StudentProfile } from "../services/api";
+import { AssignGroupDialog } from "./StudentsPage";
 import { panelPath } from "../services/subdomains";
 import { ErrorNote, formatDate, schoolLabel, StatusBadge } from "./studentUi";
 import { printPsychReport } from "./psychPdf";
+import { printTestReport } from "./testPdf";
 import { usePaymentMethods } from "../lib/paymentMethods";
 import CompletenessBadge from "./CompletenessBadge";
-import { Badge, EmptyState, money, secondaryButton } from "./ui";
+import { Badge, EmptyState, money, primaryButton, secondaryButton } from "./ui";
 
 type Tab = "general" | "exams" | "journal" | "groups" | "payments";
 
@@ -206,7 +209,6 @@ function PsychSection({ report, student }: { report: NonNullable<StudentProfile[
       <p className="mb-4 text-xs text-gray-500">
         {formatDate(report.finishedAt)} · {report.answers.length} ta javob ·{" "}
         {flagged > 0 ? <strong className="text-amber-700">{flagged} ta javob e’tibor talab qiladi</strong> : "e’tibor talab qiladigan javob yöq"}.
-        Bu taşxis emas — suhbat uçun işora.
       </p>
       <div className="space-y-5">
         {(Object.keys(PSYCH_TITLES) as (keyof typeof PSYCH_TITLES)[]).map((category) => {
@@ -236,8 +238,34 @@ function Exams({ data }: { data: StudentProfile }) {
   if (!testResults.length && !cefrOutcome) {
     return <div className={card}><EmptyState icon={<ClipboardList size={40} />} title="Imtihon natijasi yöq" text="Öquvçi hali test topşirmagan." /></div>;
   }
+  const download = () => printTestReport({
+    fullName: data.student.fullName,
+    grade: data.student.grade,
+    school: schoolLabel(data.student.school, data.student.grade),
+    results: testResults.map((result) => ({
+      subject: result.subject,
+      levelLabel: levelName(result.subject, result.reached_level),
+      score: result.score,
+      total: result.total,
+      completedAt: result.completed_at,
+      levels: result.analysis?.levels ?? [],
+      topics: result.analysis?.topics ?? [],
+    })),
+    skills: cefrOutcome
+      ? {
+          claimed: cefrOutcome.claimed,
+          confirmed: cefrOutcome.confirmed,
+          rows: cefrOutcome.skills.map((skill) => ({ label: skill.skill === "listening" ? "Tinglab tuşuniş" : "Öqib tuşuniş", correct: skill.correct, total: skill.total })),
+        }
+      : undefined,
+  });
   return (
     <div className="space-y-4">
+      {(testResults.length > 0 || cefrOutcome) && (
+        <div className="flex justify-end">
+          <button type="button" onClick={download} className={secondaryButton}><Download size={15} /> Natijani PDF yuklaş</button>
+        </div>
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {testResults.map((result) => {
           const score = percent(result.score, result.total);
@@ -425,9 +453,21 @@ function Timetable({ groups }: { groups: StudentProfile["groups"] }) {
   );
 }
 
-function Groups({ data }: { data: StudentProfile }) {
+function Groups({ data, onChanged }: { data: StudentProfile; onChanged: () => void }) {
+  const [assigning, setAssigning] = useState(false);
   if (!data.groups.length) {
-    return <div className={card}><EmptyState icon={<UsersRound size={40} />} title="Guruhga biriktirilmagan" text="Qabul sahifasidan öquvçini mos guruhga qöşing." /></div>;
+    const canAssign = ["manager", "superadmin"].includes(getUserRole() ?? "");
+    return (
+      <div className={card}>
+        <EmptyState icon={<UsersRound size={40} />} title="Guruhga biriktirilmagan" text={canAssign ? "Daraja natijasiga mos guruhni tanlang." : "Menejer öquvçini mos guruhga qöyadi."} />
+        {canAssign && (
+          <div className="flex justify-center pb-6">
+            <button type="button" className={primaryButton} onClick={() => setAssigning(true)}>Guruhga qöyiş</button>
+          </div>
+        )}
+        {assigning && <AssignGroupDialog student={data.student as unknown as Student} onClose={() => setAssigning(false)} onChanged={onChanged} />}
+      </div>
+    );
   }
   return (
     <div className="space-y-4">
@@ -521,9 +561,11 @@ export default function StudentProfilePage() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("general");
 
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     let active = true;
-    setData(null);
+    if (reloadKey === 0) setData(null);
     setError("");
     getStudentProfile(id)
       .then((profile) => active && setData(profile))
@@ -531,11 +573,13 @@ export default function StudentProfilePage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
+  // Guruhga qo'yilgan yoki ko'chirib kelingan o'quvchi "O'quvchilar"dan, qolganlari "Qabul"dan ochiladi.
+  const enrolled = !!data && (data.student.status === "grouped" || data.groups.length > 0 || data.student.transferredIn === true);
   const back = (
-    <Link to={panelPath("/admin/students")} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 transition hover:text-green-700">
-      <ArrowLeft size={16} /> Öquvçilar
+    <Link to={panelPath(enrolled ? "/admin/roster" : "/admin/students")} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 transition hover:text-green-700">
+      <ArrowLeft size={16} /> {enrolled ? "Öquvçilar" : "Qabul"}
     </Link>
   );
 
@@ -572,6 +616,7 @@ export default function StudentProfilePage() {
         </div>
       </section>
 
+      <div className="flex flex-wrap justify-end gap-2"><TransferStudentButton studentId={student.id} /></div>
       <JourneyTimeline studentId={student.id} />
       <StudentExamResults studentId={student.id} />
       {getUserRole() === "manager" && <StudentAccountCard studentId={student.id} />}
@@ -603,7 +648,7 @@ export default function StudentProfilePage() {
         {tab === "general" && <General data={data} />}
         {tab === "exams" && <Exams data={data} />}
         {tab === "journal" && <Journal data={data} />}
-        {tab === "groups" && <Groups data={data} />}
+        {tab === "groups" && <Groups data={data} onChanged={() => setReloadKey((key) => key + 1)} />}
         {tab === "payments" && <Payments data={data} />}
       </div>
     </div>

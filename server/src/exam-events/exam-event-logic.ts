@@ -183,3 +183,11 @@ export function entranceLevel(percent: number): number {
   if (percent < 80) return 3;
   return 4;
 }
+
+/** Qolgan kutish vaqti o'qiladigan ko'rinishda: "4 daqiqa 20 soniya", "35 soniya". Kamida 1 soniya. */
+export function waitText(ms: number): string {
+  const total = Math.max(1, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return [minutes ? `${minutes} daqiqa` : '', seconds ? `${seconds} soniya` : ''].filter(Boolean).join(' ');
+}

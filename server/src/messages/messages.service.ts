@@ -1,5 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { FilialScope } from '../filials/filial-scope.js';
+import { userInScope } from '../filials/user-scope.js';
 import type { CreateThreadDto, PostDto } from './messages.dto.js';
 
 type Actor = { sub: number; role: string };
@@ -34,24 +36,33 @@ export class MessagesService {
     return row?.full_name ?? 'Xodim';
   }
 
-  /** O'qituvchi faqat o'z suhbatlarini, xodim o'z turidagilarni ko'radi. */
-  async list(actor: Actor) {
+  /** O'qituvchi faqat o'z suhbatlarini, xodim o'z turidagilarni ko'radi; faqat so'rov filialidagi o'qituvchilarning suhbatlari. */
+  async list(actor: Actor, scope: FilialScope) {
     const threads = actor.role === 'teacher'
       ? await this.dataSource.query(`${THREAD_SELECT} WHERE t.teacher_id = $1 ORDER BY t.updated_at DESC, t.id DESC`, [actor.sub])
-      : await this.dataSource.query(`${THREAD_SELECT} WHERE t.kind = ANY($1::text[]) ORDER BY t.updated_at DESC, t.id DESC`, [this.kindsOf(actor)]);
+      : await this.dataSource.query(
+        `${THREAD_SELECT} WHERE t.kind = ANY($1::text[])
+           AND t.teacher_id IN (SELECT u.id FROM users u WHERE ${userInScope('u', '$2', scope)})
+         ORDER BY t.updated_at DESC, t.id DESC`,
+        [this.kindsOf(actor), scope.ids]);
     return { threads };
   }
 
-  private async getFor(id: number, actor: Actor) {
+  private async getFor(id: number, actor: Actor, scope: FilialScope) {
     const [thread] = await this.dataSource.query(`${THREAD_SELECT} WHERE t.id = $1`, [id]);
     if (!thread) throw new NotFoundException('Suhbat topilmadi.');
     if (actor.role === 'teacher' ? thread.teacherId !== actor.sub : !this.kindsOf(actor).includes(thread.kind)) {
       throw new NotFoundException('Suhbat topilmadi.');
     }
+    if (actor.role !== 'teacher') {
+      const [visible] = await this.dataSource.query(
+        `SELECT 1 FROM users u WHERE u.id = $1 AND ${userInScope('u', '$2', scope)}`, [thread.teacherId, scope.ids]);
+      if (!visible) throw new NotFoundException('Suhbat topilmadi.');
+    }
     return thread;
   }
 
-  async createThread(dto: CreateThreadDto, actor: Actor) {
+  async createThread(dto: CreateThreadDto, actor: Actor, scope: FilialScope) {
     const name = await this.nameOf(actor.sub);
     const id = await this.dataSource.transaction(async (manager) => {
       const [thread] = await manager.query(
@@ -64,11 +75,11 @@ export class MessagesService {
       );
       return thread.id as number;
     });
-    return this.getFor(id, actor);
+    return this.getFor(id, actor, scope);
   }
 
-  async post(id: number, dto: PostDto, actor: Actor) {
-    await this.getFor(id, actor);
+  async post(id: number, dto: PostDto, actor: Actor, scope: FilialScope) {
+    await this.getFor(id, actor, scope);
     const side = actor.role === 'teacher' ? 'teacher' : 'staff';
     const name = await this.nameOf(actor.sub);
     await this.dataSource.transaction(async (manager) => {
@@ -81,17 +92,17 @@ export class MessagesService {
         [id],
       );
     });
-    return this.getFor(id, actor);
+    return this.getFor(id, actor, scope);
   }
 
-  async setStatus(id: number, status: 'open' | 'closed', actor: Actor) {
-    await this.getFor(id, actor);
+  async setStatus(id: number, status: 'open' | 'closed', actor: Actor, scope: FilialScope) {
+    await this.getFor(id, actor, scope);
     await this.dataSource.query(`UPDATE message_threads SET status = $2, updated_at = now() WHERE id = $1`, [id, status]);
-    return this.getFor(id, actor);
+    return this.getFor(id, actor, scope);
   }
 
-  async markSeen(id: number, actor: Actor) {
-    await this.getFor(id, actor);
+  async markSeen(id: number, actor: Actor, scope: FilialScope) {
+    await this.getFor(id, actor, scope);
     const column = actor.role === 'teacher' ? 'teacher_seen_at' : 'staff_seen_at';
     await this.dataSource.query(`UPDATE message_threads SET ${column} = now() WHERE id = $1`, [id]);
     return { ok: true };

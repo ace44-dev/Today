@@ -1,3 +1,4 @@
+import type { FilialScope } from '../filials/filial-scope.js';
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { generateLessonPlans } from '../school/lesson-plan-generator.js';
@@ -51,9 +52,9 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
   /** Bugungi jadval bo'yicha darsi bor va davomati olinmagan guruhlar uchun menejerlarga xabar (bir marta). */
   async alertMissing(): Promise<void> {
     const { graceMinutes } = await this.getSettings();
-    const rows: { groupId: number; groupName: string; teacherName: string; start: string; date: string }[] = await this.dataSource.query(
+    const rows: { groupId: number; groupName: string; teacherName: string; start: string; date: string; filialId: number }[] = await this.dataSource.query(
       `WITH t AS (SELECT now() AT TIME ZONE 'Asia/Tashkent' AS ts)
-       SELECT g.id AS "groupId", g.name AS "groupName", u.full_name AS "teacherName", t.ts::date::text AS date,
+       SELECT g.id AS "groupId", g.filial_id AS "filialId", g.name AS "groupName", u.full_name AS "teacherName", t.ts::date::text AS date,
               to_char((slot->>'start_time')::time, 'HH24:MI') AS start
        FROM school_groups g
        CROSS JOIN t
@@ -76,13 +77,20 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
       if (!claimed.length) continue;
       await this.dataSource.query(
         `INSERT INTO user_notifications (user_id, kind, title, body)
-         SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true`,
+         SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true AND u.filial_id = $3`,
         [
           `Davomat olinmadi: ${row.groupName}`,
           `${row.teacherName} ning soat ${row.start} dagi darsi boşlanganiga ${graceMinutes} daqiqadan oşdi, davomat hali olinmagan. “Davomat” bölimidan davomatni oling.`,
+          row.filialId,
         ],
       );
     }
+  }
+
+  /** Guruh foydalanuvchi ko'radigan filialda bo'lishi shart (aks holda 404). */
+  private async assertGroup(groupId: number, scope: FilialScope) {
+    const [row] = await this.dataSource.query(`SELECT 1 FROM school_groups WHERE id = $1 AND filial_id = ANY($2::int[])`, [groupId, scope.ids]);
+    if (!row) throw new NotFoundException('Guruh topilmadi.');
   }
 
   private async today(): Promise<string> {
@@ -97,7 +105,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Berilgan kundagi jadvalli darslar: kim va qachon davomat olgani yoki kechikayotgani. */
-  async pending(date?: string) {
+  async pending(date: string | undefined, scope: FilialScope) {
     const day = date ?? (await this.today());
     await this.checkDate(day);
     const { graceMinutes } = await this.getSettings();
@@ -123,15 +131,17 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
        LEFT JOIN lesson_plans l ON l.group_id = g.id AND l.lesson_date = $1::date
        LEFT JOIN users tb ON tb.id = l.attendance_by
        WHERE g.admin_group_id IS NOT NULL AND (slot->>'day_of_week')::int = extract(isodow FROM $1::date)::int
+         AND g.filial_id = ANY($3::int[])
          AND EXISTS (SELECT 1 FROM school_students s WHERE s.group_id = g.id AND s.is_active = true)
        ORDER BY (l.attendance_at IS NOT NULL), (slot->>'start_time')::time, g.name`,
-      [day, graceMinutes],
+      [day, graceMinutes, scope.ids],
     );
   }
 
   /** Davomat varag'i: guruh o'quvchilari va joriy belgilar (birinchi marta hamma "keldi"). */
-  async sheet(groupId: number, date: string) {
+  async sheet(groupId: number, date: string, scope: FilialScope) {
     await this.checkDate(date);
+    await this.assertGroup(groupId, scope);
     await generateLessonPlans(this.dataSource, groupId, date, 0);
     const [lesson] = await this.dataSource.query(`SELECT id, topic FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2::date`, [groupId, date]);
     if (!lesson) throw new NotFoundException('Bu sana uçun dars topilmadi.');
@@ -145,7 +155,8 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Menejer/superadmin davomatni oladi: faqat davomat belgilari yoziladi (baholarga tegmaydi). */
-  async save(dto: SaveSheetDto, actor: Actor) {
+  async save(dto: SaveSheetDto, actor: Actor, scope: FilialScope) {
+    await this.assertGroup(dto.groupId, scope);
     await this.checkDate(dto.date);
     await generateLessonPlans(this.dataSource, dto.groupId, dto.date, 0);
     const [lesson] = await this.dataSource.query(`SELECT id FROM lesson_plans WHERE group_id = $1 AND lesson_date = $2::date`, [dto.groupId, dto.date]);

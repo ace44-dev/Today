@@ -9,7 +9,7 @@ import { returnedRows } from '../common/returned-rows.js';
 import { EXAM_SUBJECTS, canonicalSubject } from '../exam-papers/exam-subjects.js';
 import type { ExamQuestion } from './exam-scoring.js';
 import { looksLikeQuestionText, parseQuestionText } from './question-text-import.js';
-import { EXAM_LEVEL_COUNT, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
+import { EXAM_LEVEL_COUNT, EXAM_MIN_QUESTIONS_PER_LEVEL, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
 import type {
   CreateExamQuestionDto,
   UpdateExamQuestionDto,
@@ -60,7 +60,7 @@ export class ExamService {
       .map(([subject, levels]) => ({
         subject,
         levels,
-        ready: levels.every((count) => count >= QUESTIONS_PER_LEVEL),
+        ready: levels.every((count) => count >= EXAM_MIN_QUESTIONS_PER_LEVEL),
       }))
       .sort((a, b) => a.subject.localeCompare(b.subject, 'uz'));
   }
@@ -107,7 +107,7 @@ export class ExamService {
       }
       const index = dto.correctIndex!;
       if (!Number.isInteger(index) || index < 0 || index >= options.length) {
-        throw new BadRequestException('Töğri javob raqami 1–4 oraliğida bölişi kerak.');
+        throw new BadRequestException('Töğri javob variantlar orasida bölişi kerak.');
       }
       return { options, correctIndex: index, answer: options[index] };
     }
@@ -214,15 +214,15 @@ export class ExamService {
 
     for (const level of Array.from({ length: EXAM_LEVEL_COUNT }, (_, index) => index + 1)) {
       const atLevel = rows.filter((row) => row.level === level);
-      if (atLevel.length < QUESTIONS_PER_LEVEL) {
+      if (atLevel.length < EXAM_MIN_QUESTIONS_PER_LEVEL) {
         throw new BadRequestException(
-          `${subject}: ${level}-darajada kamida ${QUESTIONS_PER_LEVEL} ta faol savol kerak (hozir ${atLevel.length} ta).`,
+          `${subject}: ${level}-darajada kamida ${EXAM_MIN_QUESTIONS_PER_LEVEL} ta faol savol kerak (hozir ${atLevel.length} ta).`,
         );
       }
       for (const row of shuffle(atLevel).slice(0, QUESTIONS_PER_LEVEL)) {
         let choices: string[];
         let answerIndex: number;
-        if (row.options?.length === 4 && row.correctIndex !== null) {
+        if (row.options && row.options.length >= 2 && row.correctIndex !== null) {
           const marked = row.options.map((text, index) => ({
             text,
             correct: index === row.correctIndex,
@@ -254,12 +254,13 @@ export class ExamService {
    */
   async buildSnapshot(subject: string): Promise<ExamQuestion[]> {
     const { questions } = await this.buildTest(subject);
-    return questions.map(({ prompt, choices, answerIndex, topic }, id) => ({
+    return questions.map(({ prompt, choices, answerIndex, topic, level }, id) => ({
       id,
       prompt,
       choices,
       answerIndex,
       topic,
+      level,
     }));
   }
 
@@ -272,7 +273,7 @@ export class ExamService {
   // ---- Fayldan savol import ----
 
   /**
-   * `.json` — [{subject, level, prompt, options:[4], correctIndex}]
+   * `.json` — [{subject, level, prompt, options:[2–8 ta], correctIndex}]
    * `.csv`/`.txt` — sarlavhali: subject;level;savol;v1;v2;v3;v4;to'gri(1-4)
    * vergul yoki nuqta-vergul ajratuvchi. Qator xatolari butun importni to'xtatmaydi.
    */

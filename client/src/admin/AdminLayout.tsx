@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
+  AlarmClockOff,
   LayoutDashboard,
   Gauge,
   BookOpen,
@@ -36,6 +37,7 @@ import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
 import NavGroup from '../components/NavGroup';
+import { useUntestedCount } from '../lib/useUntestedCount';
 import './manager-shell.css';
 import './manager-glass.css';
 
@@ -79,6 +81,8 @@ const navigation: NavItem[] = [
   { section: "ODAMLAR", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
   { section: "ODAMLAR", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: OWNER },
   { section: "ODAMLAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
+  { section: "ODAMLAR", label: "Öquvçilar", path: "/admin/roster", icon: GraduationCap, roles: OWNER },
+  { section: "ODAMLAR", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff, roles: OWNER },
   { section: "ÖQUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: OWNER },
   { section: "ÖQUV", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: OWNER },
   { section: "ÖQUV", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: OWNER },
@@ -115,6 +119,7 @@ export default function AdminLayout() {
     ? `${window.location.protocol}//${window.location.hostname.replace(/^(superadmin|manager|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
   const items = navigation.filter((item) => item.roles.includes(role));
+  const untested = useUntestedCount(role === "superadmin");
   const sections = Array.from(new Set(items.map((item) => item.section)));
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string, end?: boolean) => { const full = panelPath(path).replace(/\/$/, ''); return end ? plain === full : plain === full || plain.startsWith(`${full}/`); };
@@ -141,6 +146,7 @@ export default function AdminLayout() {
                 <NavLink key={path} to={panelPath(path)} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? " is-active" : ""}`}>
                   <Icon size={20} />
                   <span>{label}</span>
+                  {path === "/admin/untested" && untested > 0 && <b className="mg-nav-badge" aria-label={`${untested} ta imtihonsiz`}>{untested}</b>}
                 </NavLink>
               ))}
             </NavGroup>

@@ -20,6 +20,9 @@ export type ExamSitting = {
   submittedAt: string | null;
   /** Yozma (ochiq) javoblari baholanmagan. */
   needsGrading: boolean;
+  /** Shu imtihon uchun alohida login va parol (faqat guruh imtihonida; qabulda yo'q). */
+  loginCode?: string | null;
+  loginPassword?: string | null;
 };
 
 export type ExamEventSummary = {

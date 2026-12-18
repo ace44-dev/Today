@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post,
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { AdjustStockDto, CollectDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, PaymentTermDto, ReceiveDto, RecordPaymentDto, ShipRequestDto, SupplierPaymentDto } from './bookflow.dto.js';
 import { BookflowService } from './bookflow.service.js';
 
@@ -16,8 +18,8 @@ export class BookflowController {
 
   @Get('state')
   @Roles('superadmin', 'manager', 'warehouse', 'branch')
-  state(@Req() request: AuthenticatedRequest) {
-    return this.bookflow.state(request.user!);
+  state(@Req() request: AuthenticatedRequest, @CurrentFilial() filial: FilialScope) {
+    return this.bookflow.state(request.user!, filial);
   }
 
   @Get('print-orders')

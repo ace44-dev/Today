@@ -23,10 +23,14 @@ import {
   UpdateGroupDto,
 } from './dto/group.dto.js';
 import { GroupsService } from './groups.service.js';
+import { CurrentFilial } from '../filials/current-filial.js';
+import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 
 @ApiTags('Groups')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, FilialOwnedGuard)
+@FilialOwned('groups')
 @Controller('groups')
 export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
@@ -40,6 +44,7 @@ export class GroupsController {
     @Query('active') active?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @CurrentFilial() scope?: FilialScope,
   ) {
     const parsedLevel = Math.floor(Number(level));
     return this.groupsService.list({
@@ -48,20 +53,20 @@ export class GroupsController {
       level: parsedLevel >= 1 && parsedLevel <= 4 ? parsedLevel : undefined,
       active: active === 'true' ? true : active === 'false' ? false : undefined,
       paging: parsePage(page, pageSize),
-    });
+    }, scope!);
   }
 
   @Get('teachers')
   @Roles('superadmin', 'manager')
-  teachers() {
-    return this.groupsService.teachers();
+  teachers(@CurrentFilial() scope: FilialScope) {
+    return this.groupsService.teachers(scope);
   }
 
   @Get('departures')
   @Roles('superadmin', 'manager')
-  departures(@Query('days') days?: string) {
+  departures(@CurrentFilial() scope: FilialScope, @Query('days') days?: string) {
     const value = Math.floor(Number(days));
-    return this.groupsService.departures(Number.isFinite(value) ? Math.min(Math.max(value, 7), 365) : 90);
+    return this.groupsService.departures(Number.isFinite(value) ? Math.min(Math.max(value, 7), 365) : 90, scope);
   }
 
   @Get(':id')
@@ -72,8 +77,8 @@ export class GroupsController {
 
   @Post()
   @Roles('superadmin', 'manager')
-  create(@Body() dto: CreateGroupDto) {
-    return this.groupsService.create(dto);
+  create(@Body() dto: CreateGroupDto, @CurrentFilial() scope: FilialScope) {
+    return this.groupsService.create(dto, scope);
   }
 
   @Patch(':id')

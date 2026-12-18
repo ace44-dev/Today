@@ -1,3 +1,5 @@
+import type { FilialScope } from '../filials/filial-scope.js';
+import { userInScope } from '../filials/user-scope.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { levelAmount, resultKpiThousands, type KpiLevel } from '../kpi/kpi-rules.js';
@@ -27,14 +29,15 @@ export class TeacherResultsService {
   constructor(private readonly dataSource: DataSource) {}
 
   /** O'qituvchi faqat o'zining natija va ogohlantirishlarini ko'radi; admin/menejer — hammasini. */
-  async list(actor: { sub: number; role: string }) {
+  async list(actor: { sub: number; role: string }, scope: FilialScope) {
     if (actor.role === 'teacher') {
       const results = await this.dataSource.query(`${RESULT_SELECT} WHERE teacher_id = $1 ORDER BY created_at DESC, id DESC`, [actor.sub]);
       const warnings = await this.dataSource.query(`${WARNING_SELECT} WHERE teacher_id = $1 ORDER BY created_at DESC, id DESC`, [actor.sub]);
       return { results, warnings };
     }
-    const results = await this.dataSource.query(`${RESULT_SELECT} ORDER BY created_at DESC, id DESC`);
-    const warnings = await this.dataSource.query(`${WARNING_SELECT} ORDER BY created_at DESC, id DESC`);
+    const teachers = `teacher_id IN (SELECT u.id FROM users u WHERE ${userInScope('u', '$1', scope)})`;
+    const results = await this.dataSource.query(`${RESULT_SELECT} WHERE ${teachers} ORDER BY created_at DESC, id DESC`, [scope.ids]);
+    const warnings = await this.dataSource.query(`${WARNING_SELECT} WHERE ${teachers} ORDER BY created_at DESC, id DESC`, [scope.ids]);
     return { results, warnings };
   }
 

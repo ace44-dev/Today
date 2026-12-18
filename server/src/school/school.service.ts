@@ -1,3 +1,6 @@
+import { writeFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
+import { userInScope } from '../filials/user-scope.js';
 import {
   BadRequestException,
   ConflictException,
@@ -36,11 +39,14 @@ export class SchoolService {
     private readonly push: PushService,
   ) {}
 
-  async adminBootstrap() {
+  async adminBootstrap(scope: FilialScope) {
+    const ids = scope.ids;
     const [teachers, groups, lessonPlans, completedIntakes] = await Promise.all([
       this.dataSource.query(
         `SELECT t.id, u.full_name AS "fullName", u.email
-         FROM teachers t JOIN users u ON u.id = t.user_id ORDER BY u.full_name`,
+         FROM teachers t JOIN users u ON u.id = t.user_id
+         WHERE ${userInScope('u', '$1', scope)} ORDER BY u.full_name`,
+        [ids],
       ),
       this.dataSource.query(`
         SELECT g.id, g.name, s.name AS "schoolName", f.name AS "filialName",
@@ -51,36 +57,39 @@ export class SchoolService {
         JOIN users u ON u.id = t.user_id
         JOIN filials f ON f.id = g.filial_id
         JOIN schools s ON s.id = f.school_id
+        WHERE g.filial_id = ANY($1::int[])
         ORDER BY g.name
-      `),
+      `, [ids]),
       this.dataSource.query(`
         SELECT l.id, l.group_id AS "groupId", g.name AS "groupName", l.lesson_date AS "lessonDate", l.topic
         FROM lesson_plans l JOIN school_groups g ON g.id = l.group_id
         WHERE l.lesson_date >= CURRENT_DATE AND l.lesson_date < CURRENT_DATE + INTERVAL '30 days'
+          AND g.filial_id = ANY($1::int[])
         ORDER BY l.lesson_date, g.name LIMIT 50
-      `),
+      `, [ids]),
       this.dataSource.query(`
         SELECT i.id, i.full_name AS "fullName", i.grade,
                i.test_results AS "testResults", i.created_at AS "createdAt"
         FROM student_intakes i
-        WHERE i.exam_status = 'completed'
+        WHERE i.exam_status = 'completed' AND i.filial_id = ANY($1::int[])
           AND NOT EXISTS (SELECT 1 FROM school_students ss WHERE ss.intake_id = i.id)
         ORDER BY i.created_at DESC
-      `),
+      `, [ids]),
     ]);
     return { teachers, groups, lessonPlans, completedIntakes };
   }
 
-  async createTeacher(dto: CreateTeacherDto) {
+  async createTeacher(dto: CreateTeacherDto, scope: FilialScope) {
+    const filialId = writeFilial(scope);
     const email = dto.email.trim().toLowerCase();
     const passwordHash = await bcrypt.hash(dto.password, 12);
     try {
       return await this.dataSource.transaction(async (manager) => {
         const [user] = await manager.query(
-          `INSERT INTO users (full_name, email, password_hash, role)
-           VALUES ($1, $2, $3, 'teacher')
+          `INSERT INTO users (full_name, email, password_hash, role, filial_id)
+           VALUES ($1, $2, $3, 'teacher', $4)
            RETURNING id, full_name AS "fullName", email, role`,
-          [dto.full_name.trim(), email, passwordHash],
+          [dto.full_name.trim(), email, passwordHash, filialId],
         );
         const [teacher] = await manager.query(
           `INSERT INTO teachers (user_id) VALUES ($1) RETURNING id`,
@@ -96,10 +105,11 @@ export class SchoolService {
     }
   }
 
-  async createGroup(dto: CreateSchoolGroupDto) {
+  async createGroup(dto: CreateSchoolGroupDto, scope: FilialScope) {
+    const filialId = writeFilial(scope);
     const teachers = await this.dataSource.query(
-      `SELECT id FROM teachers WHERE id = $1`,
-      [dto.teacher_id],
+      `SELECT t.id FROM teachers t JOIN users u ON u.id = t.user_id WHERE t.id = $1 AND u.filial_id = $2`,
+      [dto.teacher_id, filialId],
     );
     if (!teachers.length) throw new BadRequestException('Tanlangan öqituvçi topilmadi.');
     for (const slot of dto.schedule) {
@@ -109,16 +119,15 @@ export class SchoolService {
     }
     const [group] = await this.dataSource.query(
       `INSERT INTO school_groups (name, teacher_id, filial_id, schedule)
-       VALUES ($1, $2, (SELECT f.id FROM filials f JOIN schools s ON s.id = f.school_id
-                        WHERE f.name = 'Asosiy filial' AND s.name = 'Roziy'), $3::jsonb)
+       VALUES ($1, $2, $3, $4::jsonb)
        RETURNING id, name, teacher_id AS "teacherId", schedule`,
-      [dto.name.trim(), dto.teacher_id, JSON.stringify(dto.schedule)],
+      [dto.name.trim(), dto.teacher_id, filialId, JSON.stringify(dto.schedule)],
     );
     return group;
   }
 
-  async createStudent(groupId: number, dto: CreateSchoolStudentDto) {
-    await this.assertGroupExists(groupId);
+  async createStudent(groupId: number, dto: CreateSchoolStudentDto, scope: FilialScope) {
+    const groupFilialId = await this.assertGroupInScope(groupId, scope);
     return this.dataSource.transaction(async (manager) => {
       let intake: { id: string; fullName: string; grade: string; testResults: Array<{ subject: string; score: number; total: number; reached_level: number }> } | undefined;
       if (dto.intake_id) {
@@ -126,26 +135,27 @@ export class SchoolService {
           SELECT i.id, i.full_name AS "fullName", i.grade, i.test_results AS "testResults"
           FROM student_intakes i
           WHERE i.id = $1 AND i.exam_status = 'completed'
+            AND i.filial_id = $2
             AND NOT EXISTS (SELECT 1 FROM school_students ss WHERE ss.intake_id = i.id)
           FOR UPDATE
-        `, [dto.intake_id]);
+        `, [dto.intake_id, groupFilialId]);
         if (!intake) throw new BadRequestException('Tanlangan qabul öquvçisi topilmadi yoki hali testi tugamagan.');
       }
       const testLevel = intake?.testResults?.length
         ? intake.testResults.map((result) => `${result.subject}: ${result.reached_level}-daraja`).join(' · ').slice(0, 120)
         : dto.admission_level?.trim() ?? '';
       const [student] = await manager.query(
-        `INSERT INTO school_students (group_id, full_name, grade, admission_level, intake_id)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO school_students (group_id, full_name, grade, admission_level, intake_id, filial_id)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id, group_id AS "groupId", full_name AS "fullName", grade, admission_level AS "admissionLevel", intake_id AS "intakeId"`,
-        [groupId, intake?.fullName ?? dto.full_name.trim(), intake?.grade ?? dto.grade.trim(), testLevel, intake?.id ?? null],
+        [groupId, intake?.fullName ?? dto.full_name.trim(), intake?.grade ?? dto.grade.trim(), testLevel, intake?.id ?? null, groupFilialId],
       );
       return student;
     });
   }
 
-  async createLessonPlan(dto: CreateLessonPlanDto, managerId: number) {
-    await this.assertGroupExists(dto.group_id);
+  async createLessonPlan(dto: CreateLessonPlanDto, managerId: number, scope: FilialScope) {
+    await this.assertGroupInScope(dto.group_id, scope);
     const [lesson] = await this.dataSource.query(
       `INSERT INTO lesson_plans (group_id, lesson_date, topic, created_by)
        VALUES ($1, $2, $3, $4)
@@ -419,9 +429,11 @@ export class SchoolService {
     return { student, history };
   }
 
-  private async assertGroupExists(groupId: number) {
-    const groups = await this.dataSource.query('SELECT id FROM school_groups WHERE id = $1', [groupId]);
+  /** Guruh ko'rinadigan filialda ekanini tekshiradi va uning filialini qaytaradi. */
+  private async assertGroupInScope(groupId: number, scope: FilialScope): Promise<number> {
+    const groups = await this.dataSource.query('SELECT filial_id AS "filialId" FROM school_groups WHERE id = $1 AND filial_id = ANY($2::int[])', [groupId, scope.ids]);
     if (!groups.length) throw new NotFoundException('Guruh topilmadi.');
+    return groups[0].filialId as number;
   }
 
   private async getTeacherGroup(teacherId: number, groupId: number) {

@@ -4,6 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { writeFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { CreateGroupDto, RemoveGroupMemberDto, UpdateGroupDto } from './dto/group.dto.js';
@@ -13,7 +15,7 @@ import { buildTeacherNotice } from './teacher-notice.js';
 import { issueStudentCredentials, type StudentCredentials } from '../students/student-credentials.js';
 
 const SELECT = `
-  SELECT g.id, g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
+  SELECT g.id, g.filial_id AS "filialId", g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
          g.room_id AS "roomId", r.name AS "roomName",
          g.teacher_user_id AS "teacherId", t.full_name AS "teacherName",
          g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt",
@@ -33,9 +35,11 @@ export class GroupsService {
       level?: number;
       active?: boolean;
       paging?: PageParams | null;
-    } = {},
+    },
+    scope: FilialScope,
   ) {
     const where = new WhereBuilder()
+      .add((p) => `g.filial_id = ANY(${p}::int[])`, scope.ids)
       .add((p) => `g.subject = ${p}`, filters.subject)
       .add((p) => `g.level = ${p}::int`, filters.level)
       .add((p) => `g.is_active = ${p}::boolean`, filters.active)
@@ -69,19 +73,27 @@ export class GroupsService {
   }
 
   /** Guruhga biriktirish mumkin bo'lgan faol o'qituvchilar. */
-  teachers() {
+  teachers(scope: FilialScope) {
     return this.dataSource.query(
-      `SELECT id, full_name AS "fullName" FROM users WHERE role = 'teacher' AND is_active = true ORDER BY full_name`,
+      `SELECT id, full_name AS "fullName" FROM users WHERE role = 'teacher' AND is_active = true AND filial_id = ANY($1::int[]) ORDER BY full_name`,
+      [scope.ids],
     );
   }
 
-  private async assertTeacher(teacherId: number | null | undefined) {
+  /** O'qituvchi va xona guruh bilan bir filialda bo'lishi shart. */
+  private async assertTeacher(teacherId: number | null | undefined, filialId: number) {
     if (teacherId === undefined || teacherId === null) return;
     const rows = await this.dataSource.query(
-      `SELECT 1 FROM users WHERE id = $1 AND role = 'teacher' AND is_active = true`,
-      [teacherId],
+      `SELECT 1 FROM users WHERE id = $1 AND role = 'teacher' AND is_active = true AND filial_id = $2`,
+      [teacherId, filialId],
     );
     if (!rows.length) throw new BadRequestException('Tanlangan öqituvçi topilmadi.');
+  }
+
+  private async assertRoom(roomId: number | null | undefined, filialId: number) {
+    if (roomId === undefined || roomId === null) return;
+    const rows = await this.dataSource.query(`SELECT 1 FROM rooms WHERE id = $1 AND filial_id = $2`, [roomId, filialId]);
+    if (!rows.length) throw new BadRequestException('Tanlangan sinf topilmadi.');
   }
 
   /** Kunlar takrorlanmasligi va tugash vaqti boshlanishdan keyin bo'lishi shart; kun/vaqt bo'yicha tartiblanadi. */
@@ -100,16 +112,18 @@ export class GroupsService {
       .map(({ day_of_week, start_time, end_time }) => ({ day_of_week, start_time, end_time }));
   }
 
-  async create(dto: CreateGroupDto) {
-    await this.assertTeacher(dto.teacherId);
+  async create(dto: CreateGroupDto, scope: FilialScope) {
+    const filialId = writeFilial(scope);
+    await this.assertTeacher(dto.teacherId, filialId);
+    await this.assertRoom(dto.roomId, filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? [];
     const [setting] = await this.dataSource.query(
       `SELECT value FROM settings WHERE key = 'defaultGroupCapacity'`,
     );
     const defaultCapacity = Number(setting?.value);
     const rows = await this.dataSource.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING id`,
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule, filial_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9) RETURNING id`,
       [
         dto.name.trim(),
         dto.subject.trim(),
@@ -119,6 +133,7 @@ export class GroupsService {
         dto.monthlyFee ?? 0,
         dto.teacherId ?? null,
         JSON.stringify(schedule),
+        filialId,
       ],
     );
     const id = rows[0].id as number;
@@ -128,7 +143,8 @@ export class GroupsService {
 
   async update(id: number, dto: UpdateGroupDto) {
     const current = await this.findOne(id);
-    await this.assertTeacher(dto.teacherId);
+    await this.assertTeacher(dto.teacherId, current.filialId);
+    await this.assertRoom(dto.roomId, current.filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? current.schedule ?? [];
     const capacity = dto.capacity ?? current.capacity;
     if (capacity < current.memberCount) {
@@ -187,7 +203,7 @@ export class GroupsService {
     await this.dataSource.transaction(async (manager) => {
       // Guruh qatorini qulflab, bir vaqtda sig'imdan oshib ketishining oldini olamiz.
       const [group] = await manager.query(
-        `SELECT id, capacity, is_active FROM groups WHERE id = $1 FOR UPDATE`,
+        `SELECT id, capacity, is_active, filial_id FROM groups WHERE id = $1 FOR UPDATE`,
         [groupId],
       );
       if (!group) throw new NotFoundException('Guruh topilmadi.');
@@ -196,8 +212,8 @@ export class GroupsService {
       }
 
       const [student] = await manager.query(
-        `SELECT id FROM student_intakes WHERE id = $1`,
-        [studentId],
+        `SELECT id FROM student_intakes WHERE id = $1 AND filial_id = $2`,
+        [studentId, group.filial_id],
       );
       if (!student) throw new NotFoundException('Öquvçi topilmadi.');
 
@@ -247,7 +263,7 @@ export class GroupsService {
    */
   private async syncJournalGroup(manager: EntityManager, groupId: number): Promise<number | null> {
     const [group] = await manager.query(
-      `SELECT name, schedule, teacher_user_id AS "teacherUserId" FROM groups WHERE id = $1`,
+      `SELECT name, schedule, teacher_user_id AS "teacherUserId", filial_id AS "filialId" FROM groups WHERE id = $1`,
       [groupId],
     );
     const [existing] = await manager.query(`SELECT id FROM school_groups WHERE admin_group_id = $1`, [groupId]);
@@ -258,16 +274,16 @@ export class GroupsService {
     await manager.query(`INSERT INTO teachers (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`, [group.teacherUserId]);
     const [teacher] = await manager.query(`SELECT id FROM teachers WHERE user_id = $1`, [group.teacherUserId]);
     if (existing) {
-      await manager.query(`UPDATE school_groups SET name = $2, teacher_id = $3, schedule = $4::jsonb WHERE id = $1`,
-        [existing.id, group.name, teacher.id, JSON.stringify(group.schedule ?? [])],
+      await manager.query(`UPDATE school_groups SET name = $2, teacher_id = $3, schedule = $4::jsonb, filial_id = $5 WHERE id = $1`,
+        [existing.id, group.name, teacher.id, JSON.stringify(group.schedule ?? []), group.filialId],
       );
       await refreshLessonPlans(manager, existing.id);
       return existing.id;
     }
     const [created] = await manager.query(
       `INSERT INTO school_groups (name, teacher_id, filial_id, schedule, admin_group_id)
-       VALUES ($1, $2, (SELECT id FROM filials ORDER BY id LIMIT 1), $4::jsonb, $3) RETURNING id`,
-      [group.name, teacher.id, groupId, JSON.stringify(group.schedule ?? [])],
+       VALUES ($1, $2, $5, $4::jsonb, $3) RETURNING id`,
+      [group.name, teacher.id, groupId, JSON.stringify(group.schedule ?? []), group.filialId],
     );
     await refreshLessonPlans(manager, created.id);
     return created.id;
@@ -278,12 +294,12 @@ export class GroupsService {
     const schoolGroupId = await this.syncJournalGroup(manager, groupId);
     if (!schoolGroupId) return;
     await manager.query(
-      `INSERT INTO school_students (group_id, full_name, grade, admission_level, intake_id)
+      `INSERT INTO school_students (group_id, full_name, grade, admission_level, intake_id, filial_id)
        SELECT $2, i.full_name, COALESCE(i.grade, ''),
               COALESCE((SELECT left(r.subject || ': ' || r.reached_level || '-daraja', 120)
                         FROM jsonb_to_recordset(i.test_results) AS r(subject text, reached_level int)
                         WHERE r.subject = g.subject LIMIT 1), ''),
-              i.id
+              i.id, g.filial_id
        FROM group_members m
        JOIN student_intakes i ON i.id = m.student_id
        JOIN groups g ON g.id = m.group_id
@@ -372,7 +388,7 @@ export class GroupsService {
   }
 
   /** Oxirgi `days` kunda guruhdan chiqarilganlar: sabab bo'yicha sonlar va ro'yxat. */
-  async departures(days: number) {
+  async departures(days: number, scope: FilialScope) {
     const items: Array<{
       id: number; studentId: string; fullName: string; groupId: number; groupName: string;
       reason: string; note: string; removedBy: string | null; at: string;
@@ -383,10 +399,10 @@ export class GroupsService {
        JOIN student_intakes i ON i.id = d.student_id
        JOIN groups g ON g.id = d.group_id
        LEFT JOIN users u ON u.id = d.removed_by
-       WHERE d.created_at >= now() - ($1::int * interval '1 day')
+       WHERE d.created_at >= now() - ($1::int * interval '1 day') AND g.filial_id = ANY($2::int[])
        ORDER BY d.created_at DESC
        LIMIT 500`,
-      [days],
+      [days, scope.ids],
     );
     const counts = new Map<string, number>();
     for (const item of items) counts.set(item.reason, (counts.get(item.reason) ?? 0) + 1);

@@ -1,3 +1,5 @@
+import { writeFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { Type } from 'class-transformer';
@@ -7,7 +9,9 @@ import { returnedRows } from '../common/returned-rows.js';
 import { ExamPapersService } from '../exam-papers/exam-papers.service.js';
 import { TABLET_ONLINE_SECONDS } from '../exam-tablets/exam-tablets.service.js';
 import { recordEntranceResult } from '../students/entrance-result.js';
-import { MAX_OPEN_ANSWER, buildSnapshot, countWords, entranceBreakdown, entranceLevel, openQuestions, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
+import { decryptPassword } from '../students/password-vault.js';
+import { issueSittingCredentials } from './sitting-credentials.js';
+import { MAX_OPEN_ANSWER, buildSnapshot, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
 
 export class CreateExamEventDto {
   @Type(() => Number) @IsInt() @Min(1)
@@ -65,9 +69,19 @@ export const MAX_VIOLATIONS = 3;
 const LOGIN_MAX_FAILURES = 6;
 const LOGIN_LOCK_MS = 5 * 60 * 1000;
 
+/** 429: klient `retryAfterSec` dan jonli taymer chizadi. */
+function loginLocked(ms: number) {
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  return new HttpException(
+    { statusCode: HttpStatus.TOO_MANY_REQUESTS, message: `Ko'p marta xato kiritildi. ${waitText(ms)}dan keyin urinib köring.`, retryAfterSec: seconds },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+}
+
 const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const SITTING_COLUMNS = `s.id, s.student_id AS "studentId", i.full_name AS "fullName", i.phone1 AS phone, s.status, s.score, s.max_score AS "maxScore",
-  s.ended, s.violations, s.tablet_id AS "tabletId", s.started_at AS "startedAt", s.deadline_at AS "deadlineAt", s.submitted_at AS "submittedAt", s.needs_grading AS "needsGrading"`;
+  s.ended, s.violations, s.tablet_id AS "tabletId", s.started_at AS "startedAt", s.deadline_at AS "deadlineAt", s.submitted_at AS "submittedAt", s.needs_grading AS "needsGrading",
+  s.login_code AS "loginCode", s.password_enc AS "passwordEnc"`;
 
 @Injectable()
 export class ExamEventsService {
@@ -76,7 +90,9 @@ export class ExamEventsService {
 
   constructor(private readonly dataSource: DataSource, private readonly papers: ExamPapersService) {}
 
-  async createEvent(dto: CreateExamEventDto, userId: number) {
+  async createEvent(dto: CreateExamEventDto, userId: number, scope: FilialScope) {
+    // Imtihon o'tadigan filial: guruh boshqa filialniki bo'lishi mumkin (o'quvchilar imtihonga shu filialga keladi).
+    const filialId = writeFilial(scope);
     if (Number.isNaN(Date.parse(`${dto.examDate}T00:00:00Z`))) throw new BadRequestException('Sana notöğri.');
     const paper = (await this.papers.get(dto.paperId)) as SourcePaper & { status: string };
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan. Avval muallif uni naşr qilsin.');
@@ -97,11 +113,13 @@ export class ExamEventsService {
         `SELECT 1 FROM exam_events WHERE paper_id = $1 AND group_id = $2 AND exam_date = $3`, [paper.id, dto.groupId, dto.examDate]);
       if (existing.length) throw new ConflictException('Bu guruhga şu varaq şu sanaga allaqaçon tayinlangan.');
       const [event] = await manager.query(
-        `INSERT INTO exam_events (paper_id, group_id, title, kind, subject, exam_date, time_limit_min, paper_snapshot, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-        [paper.id, dto.groupId, paper.title, paper.kind, paper.subject, dto.examDate, timeLimit, JSON.stringify(snapshot), userId]);
+        `INSERT INTO exam_events (paper_id, group_id, title, kind, subject, exam_date, time_limit_min, paper_snapshot, created_by, filial_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [paper.id, dto.groupId, paper.title, paper.kind, paper.subject, dto.examDate, timeLimit, JSON.stringify(snapshot), userId, filialId]);
       await manager.query(
         `INSERT INTO exam_sittings (event_id, student_id) SELECT $1, student_id FROM group_members WHERE group_id = $2`, [event.id, dto.groupId]);
+      const created = (await manager.query(`SELECT id FROM exam_sittings WHERE event_id = $1`, [event.id])) as { id: number }[];
+      await issueSittingCredentials(manager, created.map((row) => row.id));
       return event.id as number;
     });
     return this.getEvent(id);
@@ -126,13 +144,13 @@ export class ExamEventsService {
        FROM groups g LEFT JOIN group_members m ON m.group_id = g.id WHERE g.is_active GROUP BY g.id ORDER BY g.name`);
   }
 
-  async listEvents(date?: string) {
-    const params: unknown[] = [];
-    let where = '';
+  async listEvents(date: string | undefined, scope: FilialScope) {
+    const params: unknown[] = [scope.ids];
+    let where = 'WHERE e.filial_id = ANY($1::int[])';
     if (date) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölişi kerak.');
       params.push(date);
-      where = 'WHERE e.exam_date = $1';
+      where += ' AND e.exam_date = $2';
     }
     return this.dataSource.query(
       `SELECT e.id, e.title, e.kind, e.subject, e.exam_date::text AS "examDate", e.time_limit_min AS "timeLimitMin", e.status,
@@ -158,8 +176,14 @@ export class ExamEventsService {
                       WHERE q->>'kind' = 'open') AS "hasOpen"
        FROM exam_events e LEFT JOIN groups g ON g.id = e.group_id WHERE e.id = $1`, [id]);
     if (!event) throw new NotFoundException('Imtihon topilmadi.');
-    const sittings = await this.dataSource.query(
+    // Login-paroli yo'q ochiq guruh imtihoni (eski yozuvlar): yetishmaganlariga beriladi.
+    if (event.status === 'open' && !event.entrance) {
+      const missing = (await this.dataSource.query(`SELECT id FROM exam_sittings WHERE event_id = $1 AND login_code IS NULL`, [id])) as { id: number }[];
+      if (missing.length) await issueSittingCredentials(this.dataSource, missing.map((row) => row.id));
+    }
+    const rows = await this.dataSource.query(
       `SELECT ${SITTING_COLUMNS} FROM exam_sittings s JOIN student_intakes i ON i.id = s.student_id WHERE s.event_id = $1 ORDER BY i.full_name`, [id]);
+    const sittings = (rows as (Record<string, unknown> & { passwordEnc?: string | null })[]).map(({ passwordEnc, ...rest }) => ({ ...rest, loginPassword: decryptPassword(passwordEnc) }));
     return { ...event, sittings };
   }
 
@@ -185,7 +209,7 @@ export class ExamEventsService {
     return this.dataSource.transaction(async (manager) => {
       const [sitting] = await manager.query(
         `SELECT s.id, s.status, s.student_id AS "studentId", i.full_name AS "fullName", e.status AS "eventStatus", e.title,
-                e.time_limit_min AS "timeLimitMin", e.paper_snapshot AS snapshot
+                e.time_limit_min AS "timeLimitMin", e.paper_snapshot AS snapshot, e.filial_id AS "filialId", e.entrance
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id
          WHERE s.id = $1 FOR UPDATE OF s`, [id]);
       if (!sitting) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
@@ -194,9 +218,9 @@ export class ExamEventsService {
       const [onTablet] = await manager.query(`SELECT id FROM exam_tablets WHERE student_id = $1`, [sitting.studentId]);
       if (onTablet) throw new ConflictException('Bu öquvçi allaqaçon planşetda test topşiryapti.');
       const free = await manager.query(
-        `SELECT id FROM exam_tablets WHERE student_id IS NULL AND last_seen > now() - make_interval(secs => ${TABLET_ONLINE_SECONDS})
-         ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED`);
-      if (!free[0]) throw new ConflictException('Böş planşet yöq. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.');
+        `SELECT id FROM exam_tablets WHERE student_id IS NULL AND filial_id = $1 AND kind = $2 AND last_seen > now() - make_interval(secs => ${TABLET_ONLINE_SECONDS})
+         ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED`, [sitting.filialId, sitting.entrance ? 'qabul' : 'imtihon']);
+      if (!free[0]) throw new ConflictException(sitting.entrance ? 'Qabul planşeti böş emas. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.' : 'Imtihon planşeti böş emas. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.');
       const snapshot = sitting.snapshot as PaperSnapshot;
       const order = snapshot.sections.flatMap((section) => shuffleOrder(section.questions.map((q) => q.id), id * 7919 + section.id));
       await manager.query(
@@ -322,13 +346,13 @@ export class ExamEventsService {
    * IELTS/CEFR qabul imtihoni: abituriyent guruhsiz, shu kunning shu varaq uchun umumiy "qabul imtihoni"ga qo'shiladi
    * va darrov bo'sh planshetga qo'yiladi. Natija `student_intakes.test_results` ga yoziladi (yozma qism baholangach).
    */
-  async startEntrance(dto: StartEntranceDto, userId: number) {
+  async startEntrance(dto: StartEntranceDto, userId: number, scope: FilialScope) {
     const paper = (await this.papers.get(dto.paperId)) as SourcePaper & { status: string; format?: string | null };
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan.');
     if (paper.format !== 'entrance') throw new BadRequestException('Bu varaq qabul varağı emas.');
     const reason = unsupportedReason(paper);
     if (reason) throw new BadRequestException(reason);
-    const [intake] = await this.dataSource.query(`SELECT id, subjects FROM student_intakes WHERE id = $1`, [dto.studentId]);
+    const [intake] = await this.dataSource.query(`SELECT id, subjects, filial_id AS "filialId" FROM student_intakes WHERE id = $1 AND filial_id = ANY($2::int[])`, [dto.studentId, scope.ids]);
     if (!intake) throw new NotFoundException('Öquvçi topilmadi.');
     if (!(intake.subjects as string[]).includes(paper.subject)) {
       throw new BadRequestException(`Öquvçi ${paper.subject} fanidan qabulga yozilmagan.`);
@@ -336,12 +360,12 @@ export class ExamEventsService {
     const snapshot = buildSnapshot(paper);
     const sittingId = await this.dataSource.transaction(async (manager) => {
       await manager.query(
-        `INSERT INTO exam_events (paper_id, group_id, entrance, title, kind, subject, exam_date, time_limit_min, paper_snapshot, created_by)
-         VALUES ($1, NULL, true, $2, $3, $4, CURRENT_DATE, $5, $6, $7)
-         ON CONFLICT (paper_id, exam_date) WHERE entrance AND paper_id IS NOT NULL DO NOTHING`,
-        [paper.id, paper.title, paper.kind, paper.subject, paper.durationMin, JSON.stringify(snapshot), userId]);
+        `INSERT INTO exam_events (paper_id, group_id, entrance, title, kind, subject, exam_date, time_limit_min, paper_snapshot, created_by, filial_id)
+         VALUES ($1, NULL, true, $2, $3, $4, CURRENT_DATE, $5, $6, $7, $8)
+         ON CONFLICT (paper_id, exam_date, filial_id) WHERE entrance AND paper_id IS NOT NULL DO NOTHING`,
+        [paper.id, paper.title, paper.kind, paper.subject, paper.durationMin, JSON.stringify(snapshot), userId, intake.filialId]);
       const [event] = await manager.query(
-        `SELECT id, status FROM exam_events WHERE entrance AND paper_id = $1 AND exam_date = CURRENT_DATE`, [paper.id]);
+        `SELECT id, status FROM exam_events WHERE entrance AND paper_id = $1 AND exam_date = CURRENT_DATE AND filial_id = $2`, [paper.id, intake.filialId]);
       if (event.status !== 'open') throw new ConflictException('Bugungi qabul imtihoni yopilgan.');
       await manager.query(`INSERT INTO exam_sittings (event_id, student_id) VALUES ($1, $2) ON CONFLICT (event_id, student_id) DO NOTHING`, [event.id, dto.studentId]);
       const [sitting] = await manager.query(`SELECT id, status FROM exam_sittings WHERE event_id = $1 AND student_id = $2`, [event.id, dto.studentId]);
@@ -369,39 +393,42 @@ export class ExamEventsService {
     const code = dto.accessCode.trim().toUpperCase();
     const lock = this.loginFailures.get(code);
     if (lock && lock.until > Date.now() && lock.count >= LOGIN_MAX_FAILURES) {
-      throw new HttpException('Ko\'p marta xato kiritildi. Bir neçta daqiqadan keyin urinib köring.', HttpStatus.TOO_MANY_REQUESTS);
+      throw loginLocked(lock.until - Date.now());
     }
-    const [student] = await this.dataSource.query(
-      `SELECT id, intake_id AS "intakeId", password_hash AS "passwordHash" FROM school_students WHERE upper(access_code) = $1 AND is_active`, [code]);
-    const ok = Boolean(student?.passwordHash) && (await bcrypt.compare(dto.password, student.passwordHash));
+    const [login] = await this.dataSource.query(
+      `SELECT s.id, s.password_hash AS "passwordHash"
+       FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id
+       WHERE upper(s.login_code) = $1 AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress')`, [code]);
+    const ok = Boolean(login?.passwordHash) && (await bcrypt.compare(dto.password, login.passwordHash));
     if (!ok) {
       const previous = this.loginFailures.get(code);
       const count = (previous && previous.until > Date.now() ? previous.count : 0) + 1;
       this.loginFailures.set(code, { count, until: Date.now() + LOGIN_LOCK_MS });
+      // Oxirgi ruxsat etilgan urinish ham xato bo'lsa, qulf shu zahoti boshlanadi.
+      if (count >= LOGIN_MAX_FAILURES) throw loginLocked(LOGIN_LOCK_MS);
       throw new BadRequestException('Kod yoki parol notöğri.');
     }
     this.loginFailures.delete(code);
-    if (!student.intakeId) throw new NotFoundException('Bugun sizga imtihon tayinlanmagan.');
 
     return this.dataSource.transaction(async (manager) => {
-      const [tablet] = await manager.query(`SELECT id, student_id AS "studentId", sitting_id AS "sittingId" FROM exam_tablets WHERE id = $1 FOR UPDATE`, [tabletId]);
+      const [tablet] = await manager.query(`SELECT id, student_id AS "studentId", sitting_id AS "sittingId", filial_id AS "filialId", kind FROM exam_tablets WHERE id = $1 FOR UPDATE`, [tabletId]);
       if (!tablet) throw new NotFoundException('Planşet topilmadi.');
+      if (tablet.kind !== 'imtihon') throw new BadRequestException('Bu planşet qabul uçun. Imtihon planşetiga öting.');
       const [sitting] = await manager.query(
-        `SELECT s.id, s.status, s.tablet_id AS "tabletId", e.title, i.full_name AS "fullName"
+        `SELECT s.id, s.status, s.student_id AS "studentId", s.tablet_id AS "tabletId", e.title, i.full_name AS "fullName"
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id
-         WHERE s.student_id = $1 AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress')
-         ORDER BY e.id DESC LIMIT 1 FOR UPDATE OF s`, [student.intakeId]);
+         WHERE s.id = $1 AND e.filial_id = $2 AND e.status = 'open' AND e.exam_date = current_date AND s.status IN ('waiting', 'in_progress') FOR UPDATE OF s`, [login.id, tablet.filialId]);
       if (!sitting) throw new NotFoundException('Bugun sizga imtihon tayinlanmagan yoki imtihon yopilgan.');
       if (tablet.studentId && tablet.sittingId !== sitting.id) throw new ConflictException('Bu planşet band. Boşqa planşetga öting.');
       if (sitting.tabletId && sitting.tabletId !== tabletId && sitting.status === 'in_progress') {
         throw new ConflictException(`Siz ${sitting.tabletId}-planşetda testdasiz.`);
       }
-      const [elsewhere] = await manager.query(`SELECT id FROM exam_tablets WHERE student_id = $1 AND id <> $2`, [student.intakeId, tabletId]);
+      const [elsewhere] = await manager.query(`SELECT id FROM exam_tablets WHERE student_id = $1 AND id <> $2`, [sitting.studentId, tabletId]);
       if (elsewhere) throw new ConflictException(`Siz ${elsewhere.id}-planşetda testdasiz.`);
       await manager.query(
         `UPDATE exam_tablets SET student_id = $2, student_name = $3, subject = $4, mode = 'paper', cefr = NULL, phase = 'test',
                 started_at = now(), sitting_id = $5 WHERE id = $1`,
-        [tabletId, student.intakeId, sitting.fullName, String(sitting.title).slice(0, 100), sitting.id]);
+        [tabletId, sitting.studentId, sitting.fullName, String(sitting.title).slice(0, 100), sitting.id]);
       await manager.query(`UPDATE exam_sittings SET tablet_id = $2 WHERE id = $1`, [sitting.id, tabletId]);
       return { sittingId: sitting.id as number, studentName: sitting.fullName as string };
     });

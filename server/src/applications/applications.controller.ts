@@ -1,3 +1,7 @@
+import { CurrentFilial } from '../filials/current-filial.js';
+import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
+import type { FilialScope } from '../filials/filial-scope.js';
+import { AssignFilialDto } from './dto/assign-filial.dto.js';
 import {
   Body,
   Controller,
@@ -51,13 +55,14 @@ export class ApplicationsController {
     description: 'Admin avtorizatsiyasidan ötmagan.',
   })
   findAll(
+    @CurrentFilial() scope: FilialScope,
     @Query('q') q?: string,
     @Query('status') status?: string,
     @Query('type') type?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
-    return this.applicationsService.findAll({ q, status, type, paging: parsePage(page, pageSize) });
+    return this.applicationsService.findAll({ q, status, type, paging: parsePage(page, pageSize) }, scope);
   }
 
   /**
@@ -73,8 +78,8 @@ export class ApplicationsController {
   @ApiUnauthorizedResponse({
     description: 'Admin avtorizatsiyasidan ötmagan.',
   })
-  getStats() {
-    return this.applicationsService.getStats();
+  getStats(@CurrentFilial() scope: FilialScope) {
+    return this.applicationsService.getStats(scope);
   }
 
   /**
@@ -103,7 +108,8 @@ export class ApplicationsController {
    * Faqat admin foydalanishi mumkin.
    */
   @Patch(':id/status')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, FilialOwnedGuard)
+  @FilialOwned('applications')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Ariza holatini yangilaş',
@@ -119,5 +125,18 @@ export class ApplicationsController {
       id,
       dto.status,
     );
+  }
+
+  /** Saytdan kelgan arizani filialga biriktirish. */
+  @Patch(':id/filial')
+  @UseGuards(JwtAuthGuard, FilialOwnedGuard)
+  @FilialOwned('applications')
+  @ApiBearerAuth()
+  assignFilial(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AssignFilialDto,
+    @CurrentFilial() scope: FilialScope,
+  ) {
+    return this.applicationsService.assignFilial(id, dto.filialId, scope);
   }
 }

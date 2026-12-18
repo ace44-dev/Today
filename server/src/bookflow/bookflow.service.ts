@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { DataSource, type EntityManager } from 'typeorm';
 import { allocatePayments, branchDebtCents, cents } from './allocation.js';
 import { countReceived, ReceivingError, type SentLine } from './receiving.js';
@@ -31,25 +32,30 @@ export class BookflowService {
 
   // ---- Yordamchilar ----
 
-  private async branchNames(manager: EntityManager | DataSource = this.dataSource): Promise<{ id: string; name: string }[]> {
-    const rows: { name: string }[] = await manager.query(
-      `SELECT name FROM (
-         SELECT DISTINCT btrim(branch_name) AS name FROM users WHERE role = 'branch' AND branch_name IS NOT NULL AND btrim(branch_name) <> ''
-         UNION SELECT DISTINCT branch_name FROM bf_requests) t
-       ORDER BY name`,
+  /** Faol filiallar (barqaror `book_key` bilan) va eski yozuvlardagi nomlar. */
+  private async branchNames(manager: EntityManager | DataSource = this.dataSource): Promise<{ id: string; name: string; filialId: number | null }[]> {
+    const filials: { id: number; name: string; bookKey: string }[] = await manager.query(
+      `SELECT id, name || ' filiali' AS name, book_key AS "bookKey" FROM filials WHERE is_active = true ORDER BY id`,
     );
-    const seen = new Map<string, string>();
-    for (const row of rows) if (!seen.has(branchSlug(row.name))) seen.set(branchSlug(row.name), row.name);
-    return [...seen].map(([id, name]) => ({ id, name }));
+    const result = filials.map((filial) => ({ id: filial.bookKey, name: filial.name, filialId: filial.id as number | null }));
+    // Faol filialga tegishli bo'lmagan eski kalitlar (o'chirilgan filial yozuvlari) ko'rinib turishi uchun.
+    const legacy: { id: string; name: string }[] = await manager.query(
+      `SELECT DISTINCT ON (branch_id) branch_id AS id, branch_name AS name FROM bf_requests
+       WHERE branch_id NOT IN (SELECT book_key FROM filials) ORDER BY branch_id, created_at DESC`,
+    );
+    for (const row of legacy) result.push({ id: row.id, name: row.name, filialId: null });
+    return result;
   }
 
   /** Filial xodimi faqat o'z filiali bilan ishlaydi. */
   private async ownBranch(actor: Actor): Promise<string | null> {
     if (actor.role !== 'branch') return null;
-    const [user] = await this.dataSource.query(`SELECT branch_name FROM users WHERE id = $1`, [actor.sub]);
-    const name = (user?.branch_name ?? '').trim();
-    if (!name) throw new ForbiddenException('Hisobingizga filial biriktirilmagan.');
-    return branchSlug(name);
+    const [row] = await this.dataSource.query(
+      `SELECT f.book_key AS "bookKey" FROM users u JOIN filials f ON f.id = u.filial_id WHERE u.id = $1`,
+      [actor.sub],
+    );
+    if (!row) throw new ForbiddenException('Hisobingizga filial biriktirilmagan.');
+    return row.bookKey as string;
   }
 
   private async assertBranch(actor: Actor, branchId: string) {
@@ -93,8 +99,15 @@ export class BookflowService {
 
   // ---- Holat (o'qish) ----
 
-  async state(actor: Actor) {
-    const own = await this.ownBranch(actor);
+  /** Superadmin bitta filialni tanlagan bo'lsa, kitob oqimi ham faqat shu filial bo'yicha ko'rsatiladi. */
+  private async chosenBranch(actor: Actor, filial?: FilialScope): Promise<string | null> {
+    if (actor.role !== 'superadmin' || !filial || filial.ids.length !== 1 || filial.allowed.length < 2) return null;
+    const [row] = await this.dataSource.query(`SELECT book_key AS "bookKey" FROM filials WHERE id = $1`, [filial.ids[0]]);
+    return (row?.bookKey as string | undefined) ?? null;
+  }
+
+  async state(actor: Actor, filial?: FilialScope) {
+    const own = (await this.ownBranch(actor)) ?? (await this.chosenBranch(actor, filial));
     const scope = own !== null;
     const p = scope ? [own] : [];
     const branchFilter = (column: string) => (scope ? `WHERE ${column} = $1` : '');

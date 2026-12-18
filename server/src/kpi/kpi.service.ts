@@ -1,3 +1,5 @@
+import type { FilialScope } from '../filials/filial-scope.js';
+import { userInScope } from '../filials/user-scope.js';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { recordKpi } from './kpi-rules.js';
@@ -67,15 +69,15 @@ export class KpiService {
   }
 
   /** Xodimlar bo'yicha: oylik (Oyliklar bo'limida belgilanadi) va tanlangan oydagi KPI manbalari. */
-  async overview(periodParam?: string) {
+  async overview(periodParam: string | undefined, scope: FilialScope) {
     const period = periodParam || (await this.currentPeriod());
     this.checkPeriod(period);
     const employees = await this.dataSource.query(
       `SELECT u.id, u.full_name AS "fullName", u.role, COALESCE(u.monthly_salary, 0)::float8 AS "monthlySalary"
        FROM users u
-       WHERE u.is_active = true AND u.role = ANY($1)
+       WHERE u.is_active = true AND u.role = ANY($1) AND ${userInScope('u', '$2', scope)}
        ORDER BY array_position($1::text[], u.role), u.full_name`,
-      [KPI_ROLES],
+      [KPI_ROLES, scope.ids],
     );
     const auto: Auto[] = await this.dataSource.query(AUTO_KPI_SQL, [null, period]);
     const autoByUser = new Map(auto.map((row) => [row.userId, row]));
@@ -145,8 +147,8 @@ export class KpiService {
 
   // ---- KPI olib qo'yish (jarima) ----
 
-  async penalize(dto: PenalizeKpiDto) {
-    const [user] = await this.dataSource.query(`SELECT role FROM users WHERE id = $1 AND is_active = true`, [dto.userId]);
+  async penalize(dto: PenalizeKpiDto, scope: FilialScope) {
+    const [user] = await this.dataSource.query(`SELECT role FROM users u WHERE id = $1 AND is_active = true AND ${userInScope('u', '$2', scope)}`, [dto.userId, scope.ids]);
     if (!user || !(KPI_ROLES as readonly string[]).includes(user.role)) throw new NotFoundException('Xodim topilmadi yoki unga KPI berilmaydi.');
     const [{ id }] = await this.dataSource.query(`SELECT nextval('kpi_seq')::int AS id`);
     await recordKpi(this.dataSource, { userId: dto.userId, ruleKey: 'penalty', amount: -dto.amount, refType: 'penalty', refId: id, label: dto.reason.trim() });
@@ -154,8 +156,12 @@ export class KpiService {
   }
 
   /** Xato olib qo'yilgan KPI'ni qaytarish (faqat jarima yozuvi o'chadi, boshqa yozuvlar emas). */
-  async removePenalty(entryId: number) {
-    const rows = await this.dataSource.query(`DELETE FROM kpi_entries WHERE id = $1 AND ref_type = 'penalty' RETURNING id`, [entryId]);
+  async removePenalty(entryId: number, scope: FilialScope) {
+    const rows = await this.dataSource.query(
+      `DELETE FROM kpi_entries k WHERE k.id = $1 AND k.ref_type = 'penalty'
+         AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND ${userInScope('u', '$2', scope)}) RETURNING k.id`,
+      [entryId, scope.ids],
+    );
     if (!rows.length) throw new NotFoundException('Bunday olib qöyilgan KPI topilmadi.');
     return { ok: true };
   }
@@ -163,7 +169,7 @@ export class KpiService {
   /**
    * Tarix: KPI qayerdan kelgani (davomat, natija, tadbir, vazifa, yangi yozuvlar). Eng yangisi tepada, oxirgi 200 ta.
    */
-  async history(periodParam?: string, userId?: number) {
+  async history(periodParam: string | undefined, userId: number | undefined, scope: FilialScope) {
     const period = periodParam || (await this.currentPeriod());
     this.checkPeriod(period);
     return this.dataSource.query(
@@ -191,8 +197,9 @@ export class KpiService {
            WHERE e.status = 'completed' AND a.attended AND e.completed_at IS NOT NULL AND to_char(e.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1
        ) h
        WHERE ($2::int IS NULL OR h."userId" = $2)
+         AND h."userId" IN (SELECT u.id FROM users u WHERE ${userInScope('u', '$3', scope)})
        ORDER BY h."at" DESC NULLS LAST LIMIT 200`,
-      [period, userId ?? null],
+      [period, userId ?? null, scope.ids],
     );
   }
 }

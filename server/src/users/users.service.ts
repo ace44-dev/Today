@@ -13,8 +13,13 @@ import { likeTerm, toPaged, type PageParams } from '../common/pagination.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
 import { generatePassword } from './password.js';
+import type { FilialScope } from '../filials/filial-scope.js';
+import { FilialScopeService } from '../filials/filial-scope.service.js';
+import { isCentralRole, isMultiFilialRole } from '../filials/filial-scope.js';
 
-function publicUser(user: User) {
+type FilialInfo = { filialName: string | null; filialIds: number[] };
+
+function publicUser(user: User, extra: FilialInfo = { filialName: null, filialIds: [] }) {
   return {
     id: user.id,
     fullName: user.fullName,
@@ -24,7 +29,9 @@ function publicUser(user: User) {
     monthlySalary: user.monthlySalary,
     isActive: user.isActive,
     position: user.position,
-    branchName: user.branchName,
+    filialId: user.filialId,
+    filialName: extra.filialName,
+    filialIds: extra.filialIds,
     subject: user.subject,
     avatarUrl: user.avatarUrl,
     lastLoginAt: user.lastLoginAt,
@@ -36,7 +43,6 @@ function publicUser(user: User) {
 
 type ProfileInput = {
   position?: string;
-  branchName?: string;
   subject?: string;
   avatarUrl?: string;
 };
@@ -48,14 +54,9 @@ function applyProfile(user: User, input: ProfileInput, roleChanged: boolean) {
     throw new BadRequestException(`${field} bu rol uçun kiritilmaydi.`);
   };
   if (roleChanged) {
-    if (user.role !== 'branch') user.branchName = null;
     if (user.role !== 'teacher') user.subject = null;
   }
   if (input.position !== undefined) user.position = text(input.position);
-  if (input.branchName !== undefined) {
-    if (user.role !== 'branch' && text(input.branchName)) reject('Filial nomi');
-    user.branchName = text(input.branchName);
-  }
   if (input.avatarUrl !== undefined) user.avatarUrl = text(input.avatarUrl);
   if (input.subject !== undefined) {
     if (user.role !== 'teacher' && text(input.subject)) reject('Fan');
@@ -77,9 +78,10 @@ export class UsersService {
     private readonly users: Repository<User>,
     private readonly dataSource: DataSource,
     private readonly uploads: UploadsService,
+    private readonly scope: FilialScopeService,
   ) {}
 
-  async list(filters: { q?: string; role?: string; active?: boolean; paging?: PageParams | null } = {}) {
+  async list(filters: { q?: string; role?: string; active?: boolean; filialId?: number; scope?: FilialScope; paging?: PageParams | null } = {}) {
     const query = this.users
       .createQueryBuilder('u')
       .where('u.role IN (:...roles)', {
@@ -90,6 +92,19 @@ export class UsersService {
       .orderBy('u.createdAt', 'DESC')
       .addOrderBy('u.id', 'DESC');
     if (filters.active !== undefined) query.andWhere('u.isActive = :active', { active: filters.active });
+    if (filters.filialId) {
+      query.andWhere(
+        '(u.filialId = :filialId OR u.id IN (SELECT uf.user_id FROM user_filials uf WHERE uf.filial_id = :filialId))',
+        { filialId: filters.filialId },
+      );
+    }
+    // Yon paneldan bitta filial tanlangan bo'lsa, ro'yxat faqat shu filial xodimlari (markaziy rollar "Barchasi"da ko'rinadi).
+    if (filters.scope && !filters.scope.all) {
+      query.andWhere(
+        '(u.filialId IN (:...scopeIds) OR u.id IN (SELECT uf.user_id FROM user_filials uf WHERE uf.filial_id IN (:...scopeIds)))',
+        { scopeIds: filters.scope.ids },
+      );
+    }
     const term = likeTerm(filters.q);
     if (term) {
       query.andWhere(
@@ -97,12 +112,12 @@ export class UsersService {
         { term },
       );
     }
-    if (!filters.paging) return (await query.getMany()).map(publicUser);
+    if (!filters.paging) return this.present(await query.getMany());
     const [users, total] = await query
       .skip(filters.paging.offset)
       .take(filters.paging.pageSize)
       .getManyAndCount();
-    return toPaged(users.map(publicUser), total, filters.paging);
+    return toPaged(await this.present(users), total, filters.paging);
   }
 
   async create(dto: CreateUserDto) {
@@ -119,13 +134,14 @@ export class UsersService {
       passwordChangedAt: new Date(),
     });
     applyProfile(user, dto, false);
-    if (dto.role === 'branch' && !user.branchName) {
-      throw new BadRequestException('Filial xodimi uçun filial nomi kiritilişi şart.');
-    }
+    const placement = await this.resolveFilials(dto.role, dto, null);
+    user.filialId = placement.filialId;
+    user.branchName = placement.branchName;
 
     try {
       return await this.dataSource.transaction(async (manager) => {
         const saved = await manager.save(User, user);
+        await this.saveFilialIds(manager, saved.id, placement.filialIds);
         if (dto.role === 'teacher') {
           await manager.query(
             `INSERT INTO teachers (user_id) VALUES ($1)
@@ -133,7 +149,8 @@ export class UsersService {
             [saved.id],
           );
         }
-        return generated ? { ...publicUser(saved), generatedPassword: generated } : publicUser(saved);
+        const shown = publicUser(saved, { filialName: placement.filialName, filialIds: placement.filialIds });
+        return generated ? { ...shown, generatedPassword: generated } : shown;
       });
     } catch (error) {
       const message = conflictMessage(error);
@@ -167,12 +184,10 @@ export class UsersService {
 
     const previousRole = user.role;
     const previousAvatar = user.avatarUrl;
-    // Filial xodimida filial nomi bo'lishi shart: rol almashtirish yon ta'sirlaridan oldin tekshiriladi.
+    // Filial: rol almashtirish yon ta'sirlaridan oldin tekshiriladi (markaziy bo'lmagan rolda filial şart).
     const nextRole = dto.role ?? user.role;
-    const nextBranch = dto.branchName !== undefined ? dto.branchName.trim() : nextRole === previousRole ? (user.branchName ?? '') : '';
-    if (nextRole === 'branch' && !nextBranch) {
-      throw new BadRequestException('Filial xodimi uçun filial nomi kiritilişi şart.');
-    }
+    const current = { filialId: user.filialId, filialIds: await this.filialIdsOf(user.id) };
+    const placement = await this.resolveFilials(nextRole, dto, current);
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
     if (dto.role !== undefined && dto.role !== user.role) {
@@ -203,6 +218,8 @@ export class UsersService {
       user.role = dto.role;
     }
     applyProfile(user, dto, dto.role !== undefined && dto.role !== previousRole);
+    user.filialId = placement.filialId;
+    user.branchName = placement.branchName;
     if (dto.isActive !== undefined) user.isActive = dto.isActive;
     if (dto.monthlySalary !== undefined) user.monthlySalary = dto.monthlySalary;
     if (dto.password) {
@@ -216,14 +233,90 @@ export class UsersService {
     }
 
     try {
-      const saved = await this.users.save(user);
+      const saved = await this.dataSource.transaction(async (manager) => {
+        const row = await manager.save(User, user);
+        await this.saveFilialIds(manager, row.id, placement.filialIds);
+        return row;
+      });
+      this.scope.invalidate(saved.id);
       if (previousAvatar !== saved.avatarUrl) await this.uploads.remove(previousAvatar);
-      return publicUser(saved);
+      return publicUser(saved, { filialName: placement.filialName, filialIds: placement.filialIds });
     } catch (error) {
       const message = conflictMessage(error);
       if (message) throw new ConflictException(message);
       throw error;
     }
+  }
+
+  /** Ro'yxat uchun filial nomlari va yuristning filiallarini qo'shadi (bitta so'rovda). */
+  private async present(users: User[]) {
+    if (!users.length) return [];
+    const filials: { id: number; name: string }[] = await this.dataSource.query(`SELECT id, name FROM filials`);
+    const names = new Map(filials.map((row) => [Number(row.id), row.name]));
+    const links: { user_id: number; filial_id: number }[] = await this.dataSource.query(
+      `SELECT user_id, filial_id FROM user_filials WHERE user_id = ANY($1::int[]) ORDER BY filial_id`,
+      [users.map((user) => user.id)],
+    );
+    return users.map((user) => {
+      const own = links.filter((link) => link.user_id === user.id).map((link) => Number(link.filial_id));
+      const ids = isMultiFilialRole(user.role) ? own : user.filialId ? [user.filialId] : [];
+      return publicUser(user, { filialName: ids.map((id) => names.get(id)).filter(Boolean).join(', ') || null, filialIds: ids });
+    });
+  }
+
+  private async filialIdsOf(userId: number): Promise<number[]> {
+    const rows: { filial_id: number }[] = await this.dataSource.query(
+      `SELECT filial_id FROM user_filials WHERE user_id = $1 ORDER BY filial_id`,
+      [userId],
+    );
+    return rows.map((row) => Number(row.filial_id));
+  }
+
+  /** Yuristning filiallar jadvalini yangilaydi (boshqa rolda jadval bo'sh qoladi). */
+  private async saveFilialIds(manager: { query: (sql: string, params?: unknown[]) => Promise<unknown> }, userId: number, ids: number[]) {
+    await manager.query(`DELETE FROM user_filials WHERE user_id = $1`, [userId]);
+    for (const id of ids) {
+      await manager.query(`INSERT INTO user_filials (user_id, filial_id) VALUES ($1, $2)`, [userId, id]);
+    }
+  }
+
+  /**
+   * Rolga qarab filialni tekshiradi: markaziy rolda filial yo'q; yuristda bir nechta; qolganlarda aynan bitta.
+   * `branch` (kitob buyurtmachisi) uchun kitob bo'limi kutadigan filial nomi ("Urganch filiali") shu yerdan hosil bo'ladi.
+   */
+  private async resolveFilials(
+    role: string,
+    input: { filialId?: number; filialIds?: number[] },
+    current: { filialId: number | null; filialIds: number[] } | null,
+  ): Promise<{ filialId: number | null; filialIds: number[]; filialName: string | null; branchName: string | null }> {
+    if (isCentralRole(role)) {
+      if (input.filialId || input.filialIds?.length) {
+        throw new BadRequestException('Bu rol markaziy: filialga biriktirilmaydi.');
+      }
+      return { filialId: null, filialIds: [], filialName: null, branchName: null };
+    }
+    let ids: number[];
+    if (isMultiFilialRole(role)) {
+      ids = input.filialIds ?? (input.filialId ? [input.filialId] : (current?.filialIds.length ? current.filialIds : current?.filialId ? [current.filialId] : []));
+    } else {
+      const single = input.filialId ?? (input.filialIds?.length === 1 ? input.filialIds[0] : undefined) ?? current?.filialId ?? (current?.filialIds.length === 1 ? current.filialIds[0] : undefined);
+      if (input.filialIds && input.filialIds.length > 1) throw new BadRequestException('Bu rol faqat bitta filialda ishlaydi.');
+      ids = single ? [single] : [];
+    }
+    ids = [...new Set(ids)];
+    if (!ids.length) throw new BadRequestException('Filialni tanlang: bu rol filialga biriktirilişi şart.');
+    const found: { id: number; name: string }[] = await this.dataSource.query(
+      `SELECT id, name FROM filials WHERE id = ANY($1::int[]) AND is_active ORDER BY id`,
+      [ids],
+    );
+    if (found.length !== ids.length) throw new BadRequestException('Tanlangan filial topilmadi yoki faol emas.');
+    const filialName = found.map((row) => row.name).join(', ');
+    return {
+      filialId: isMultiFilialRole(role) ? null : ids[0],
+      filialIds: ids.sort((a, b) => a - b),
+      filialName,
+      branchName: role === 'branch' ? `${found[0].name} filiali` : null,
+    };
   }
 
   /** Xodim o'z profil rasmini almashtiradi (bo'sh qator — olib tashlaydi). */

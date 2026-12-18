@@ -68,6 +68,10 @@ export class User {
   @Column({ name: 'branch_name', type: 'varchar', length: 120, nullable: true })
   branchName: string | null;
 
+  /** Xodim ishlaydigan filial (markaziy rollarda va yuristda bo'sh; yurist `user_filials` orqali). */
+  @Column({ name: 'filial_id', type: 'int', nullable: true })
+  filialId: number | null;
+
   /** O'qituvchining fani. */
   @Column({ type: 'varchar', length: 100, nullable: true })
   subject: string | null;

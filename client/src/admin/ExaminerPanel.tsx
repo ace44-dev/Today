@@ -10,6 +10,7 @@ import { untestedSubjects, useExamDesk } from '../examiner/useExamDesk';
 import ExamOptionSelects from '../examiner/ExamOptionSelects';
 import { ResultChips } from './studentUi';
 import { PageHeader } from './ui';
+import { createTablet, deleteTablet, renameTablet } from '../qabul/tabletApi';
 import './examiner-panel.css';
 
 type Desk = ReturnType<typeof useExamDesk>;
@@ -101,31 +102,83 @@ export default function ExaminerPanel() {
   );
 }
 
-/** Planshetlar: qaysi biri bo'sh, kimda qanday imtihon ketyapti. */
+/** Planshetlar: ro'yxat (qo'shish, nomini o'zgartirish, o'chirish), qaysi biri bo'sh, kimda qanday imtihon ketyapti. */
 export function ExamTabletsPage() {
   const desk = useExamDesk();
-  const { tablets, students, busyId, freeTablets } = desk;
+  const { tablets, students } = desk;
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<'qabul' | 'imtihon'>('qabul');
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function run(action: () => Promise<unknown>, done?: () => void) {
+    setBusy(true);
+    desk.setError('');
+    try {
+      await action();
+      done?.();
+      await desk.refreshTablets();
+    } catch (cause) {
+      desk.setError(cause instanceof Error ? cause.message : 'Amal bajarilmadi.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const groups: { kind: 'qabul' | 'imtihon'; title: string; hint: string }[] = [
+    { kind: 'qabul', title: 'Qabul planşetlari', hint: 'Abituriyent testi uçun. Har filialda alohida.' },
+    { kind: 'imtihon', title: 'Imtihon planşetlari', hint: 'Guruh imtihonlari uçun (faqat imtihon öтadigan filialda).' },
+  ];
 
   return (
-    <DeskPage desk={desk} icon={TabletIcon} title="Planşetlar" description="Har planşetda bir vaqtda bitta imtihon ketadi. Tugagaç uni böşating.">
+    <DeskPage desk={desk} icon={TabletIcon} title="Planşetlar" description="Planşetni qöşing, nomlang va qaysi biri böş ekanini körıng. Har planşetda bir vaqtda bitta test ketadi.">
       <section className="examiner-active-list">
-        <div className="examiner-section-heading"><div><h3>{freeTablets ? `${freeTablets} ta böş` : 'Böş planşet yöq'}</h3><p>Planşet sahifasi: <code>/tablet/1</code> … <code>/tablet/5</code></p></div><span className="queue-count">{desk.inProgress} jarayonda</span></div>
-        <div className="active-exam-list">
-          {tablets.map((tablet) => {
-            const job = tablet.assignment;
-            const student = job ? students.find((entry) => entry.id === job.studentId) : undefined;
-            return <article key={tablet.id}>
-              <span className="active-exam-icon"><TabletIcon size={18} /></span>
-              <div>
-                <strong>Planşet {tablet.id} · {job ? job.studentName : tablet.online ? 'kutmoqda' : 'öçiq'}</strong>
-                <small>{job ? `${job.subject} · ${jobLabel(job)} · ${job.phase === 'test' ? 'test' : job.phase === 'psych' ? 'sörovnoma' : 'tugadi'}` : tablet.online ? 'Böş' : 'Planşet sahifasi oçilmagan'}</small>
-              </div>
-              {job && <div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student ?? { id: job.studentId, fullName: job.studentName })} disabled={busyId === job.studentId}><X size={14} /> {job.phase === 'done' ? 'Böşatiş' : 'Bekor qiliş'}</button></div>}
-            </article>;
-          })}
-          {tablets.length === 0 && <div className="examiner-empty"><RefreshCw className="is-spinning" size={21} /><span>Planşetlar yuklanmoqda…</span></div>}
-        </div>
+        <form className="exam-tablet-add" onSubmit={(event) => { event.preventDefault(); void run(() => createTablet({ name, kind }), () => setName('')); }}>
+          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Planşet nomi (masalan, Qabul 1)" aria-label="Planşet nomi" required />
+          <select value={kind} onChange={(event) => setKind(event.target.value as 'qabul' | 'imtihon')} aria-label="Planşet turi">
+            <option value="qabul">Qabul uçun</option>
+            <option value="imtihon">Imtihon uçun</option>
+          </select>
+          <button type="submit" className="exam-start-button" disabled={busy || !name.trim()}>Qöşiş</button>
+        </form>
       </section>
+      {groups.map((group) => {
+        const list = tablets.filter((tablet) => tablet.kind === group.kind);
+        const free = list.filter((tablet) => tablet.online && !tablet.assignment).length;
+        if (group.kind === 'imtihon' && list.length === 0) return null;
+        return (
+          <section key={group.kind} className="examiner-active-list">
+            <div className="examiner-section-heading"><div><h3>{group.title}</h3><p>{group.hint} {list.length ? (free ? `${free} ta böş.` : 'Böş planşet yöq.') : 'Hali qöşilmagan.'}</p></div></div>
+            <div className="active-exam-list">
+              {list.map((tablet) => {
+                const job = tablet.assignment;
+                const student = job ? students.find((entry) => entry.id === job.studentId) : undefined;
+                return <article key={tablet.id}>
+                  <span className="active-exam-icon"><TabletIcon size={18} /></span>
+                  <div>
+                    {editing === tablet.id ? (
+                      <form className="exam-tablet-add is-inline" onSubmit={(event) => { event.preventDefault(); void run(() => renameTablet(tablet.id, draft), () => setEditing(null)); }}>
+                        <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={60} aria-label="Yangi nom" autoFocus required />
+                        <button type="submit" className="exam-start-button is-small" disabled={busy || !draft.trim()}>Saqlaş</button>
+                        <button type="button" className="exam-cancel-button" onClick={() => setEditing(null)}>Bekor</button>
+                      </form>
+                    ) : <>
+                      <strong>{tablet.name} · {job ? job.studentName : tablet.online ? 'kutmoqda' : 'öçiq'}</strong>
+                      <small>{job ? `${job.subject} · ${jobLabel(job)} · ${job.phase === 'test' ? 'test' : job.phase === 'psych' ? 'sörovnoma' : 'tugadi'}` : tablet.online ? 'Böş' : `Planşet sahifasi oçilmagan: /tablet/${tablet.id}`}</small>
+                    </>}
+                  </div>
+                  {job && <div className="exam-row-actions"><button type="button" className="exam-cancel-button" onClick={() => void desk.cancel(student ?? { id: job.studentId, fullName: job.studentName } as never)}>Böşatiş</button></div>}
+                  {!job && editing !== tablet.id && <div className="exam-row-actions">
+                    <button type="button" className="exam-cancel-button" disabled={busy} onClick={() => { setEditing(tablet.id); setDraft(tablet.name); }}>Nomi</button>
+                    <button type="button" className="exam-cancel-button" disabled={busy || tablet.online} title={tablet.online ? 'Planşet yoniq: avval sahifasini yoping' : undefined} onClick={() => { if (window.confirm(`“${tablet.name}” ro‘yxatdan öçirilsinmi?`)) void run(() => deleteTablet(tablet.id)); }}>Öçiriş</button>
+                  </div>}
+                </article>;
+              })}
+            </div>
+          </section>
+        );
+      })}
     </DeskPage>
   );
 }

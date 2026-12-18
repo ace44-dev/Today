@@ -10,6 +10,9 @@ import {
   Gift,
   FileCheck2,
   GraduationCap,
+  AlarmClockOff,
+  ArrowRightLeft,
+  Users,
   Handshake,
   PanelLeftClose,
   PanelLeftOpen,
@@ -26,6 +29,7 @@ import './manager-shell.css';
 import './manager-glass.css';
 import { panelPath } from '../services/subdomains';
 import NavGroup from '../components/NavGroup';
+import { useUntestedCount } from '../lib/useUntestedCount';
 
 interface NavItem {
   label: string;
@@ -38,8 +42,11 @@ interface NavItem {
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck },
   { section: "ÖQUVÇI YÖLI", label: "Qabul", path: "/admin/students", icon: UserPlus },
+  { section: "ÖQUVÇI YÖLI", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff },
+  { section: "ÖQUVÇI YÖLI", label: "Öquvçilar", path: "/admin/roster", icon: Users },
   { section: "ÖQUVÇI YÖLI", label: "Guruhga qöyiş", path: "/admin/deals", icon: Handshake },
   { section: "ÖQUVÇI YÖLI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
+  { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft },
   { section: "ÖQUVÇI YÖLI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
   { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
   { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
@@ -67,6 +74,7 @@ export default function ManagerLayout() {
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
   const sections = Array.from(new Set(navigation.map((item) => item.section)));
+  const untested = useUntestedCount(true);
 
   return (
     <div className={`mg-app mg-t-glass${collapsed ? " is-collapsed" : ""}`}>
@@ -91,6 +99,7 @@ export default function ManagerLayout() {
                 >
                   <Icon size={20} />
                   <span>{label}</span>
+                  {path === "/admin/untested" && untested > 0 && <b className="mg-nav-badge" aria-label={`${untested} ta imtihonsiz`}>{untested}</b>}
                 </NavLink>
               ))}
             </NavGroup>

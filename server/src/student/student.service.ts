@@ -340,7 +340,8 @@ export class StudentService {
       }
       if (item.stock !== null) await manager.query(`UPDATE shop_items SET stock = stock - 1 WHERE id = $1`, [item.id]);
       const [purchase] = await manager.query(
-        `INSERT INTO purchases (student_id, item_id, cost_coins) VALUES ($1, $2, $3) RETURNING id`,
+        `INSERT INTO purchases (student_id, item_id, cost_coins, filial_id)
+         VALUES ($1, $2, $3, (SELECT filial_id FROM school_students WHERE id = $1)) RETURNING id`,
         [studentId, item.id, item.costCoins],
       );
       await manager.query(

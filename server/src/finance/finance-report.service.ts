@@ -1,3 +1,4 @@
+import type { FilialScope } from '../filials/filial-scope.js';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import ExcelJS from 'exceljs';
@@ -15,8 +16,8 @@ export class FinanceReportService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async build(from: string | undefined, to: string | undefined, userId: number) {
-    const data = await this.finance.reportData(from, to);
+  async build(from: string | undefined, to: string | undefined, userId: number, scope: FilialScope) {
+    const data = await this.finance.reportData(from, to, scope);
     const [user] = (await this.dataSource.query(`SELECT full_name AS name FROM users WHERE id = $1`, [userId])) as { name: string }[];
 
     const wb = new ExcelJS.Workbook();

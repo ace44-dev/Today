@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
-import { Expand, Hourglass, LoaderCircle, LogIn, ShieldAlert, Timer, UserRound } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { Expand, Hourglass, LoaderCircle, LogIn, LockKeyhole, ShieldAlert, Timer, UserRound } from 'lucide-react'
 
+import { ApiError } from '../services/adminApi'
 import { beginSitting, MAX_VIOLATIONS, tabletStudentLogin } from '../services/examEventsApi'
 
 /** Planshet kutish rejimida: o'quvchi o'z kodi va paroli bilan kiradi (o'quvchi ilovasidagi bilan bir xil). */
@@ -9,6 +10,19 @@ export function StudentLoginCard({ tabletId, onLoggedIn, children }: { tabletId:
 	const [password, setPassword] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState('')
+	/** Ko'p marta xato kiritilsa kirish yopiladi: server bergan soniyalar bo'yicha jonli taymer. */
+	const [lock, setLock] = useState<{ end: number; total: number } | null>(null)
+	const [now, setNow] = useState(() => Date.now())
+
+	useEffect(() => {
+		if (!lock) return undefined
+		const timer = window.setInterval(() => {
+			const current = Date.now()
+			setNow(current)
+			if (current >= lock.end) { setLock(null); setError('') }
+		}, 250)
+		return () => window.clearInterval(timer)
+	}, [lock])
 
 	async function submit(event: FormEvent) {
 		event.preventDefault()
@@ -20,21 +34,44 @@ export function StudentLoginCard({ tabletId, onLoggedIn, children }: { tabletId:
 			setPassword('')
 			onLoggedIn()
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : 'Kirib bölmadi.')
+			const seconds = cause instanceof ApiError && cause.status === 429 ? Number(cause.data.retryAfterSec) : 0
+			if (seconds > 0) {
+				const start = Date.now()
+				setNow(start)
+				setLock({ end: start + seconds * 1000, total: seconds })
+				setPassword('')
+				setError('')
+			} else {
+				setError(cause instanceof Error ? cause.message : 'Kirib bölmadi.')
+			}
 		} finally {
 			setBusy(false)
 		}
 	}
+
+	const left = lock ? Math.max(0, Math.ceil((lock.end - now) / 1000)) : 0
+	const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
 
 	return (
 		<section className="exam-run-ready-card">
 			<span className="exam-run-setup-icon"><Hourglass size={28} /></span>
 			<span className="exam-run-kicker">PLANŞET {tabletId}</span>
 			<h1>Imtihonga kiriş</h1>
-			<p>Öquvçi kodi va parolingizni kiriting.</p>
+			{lock ? (
+				<div className="exam-lock-timer" role="timer" aria-label={`Kirish ${left} soniyadan keyin ochiladi`}>
+					<div className="exam-lock-ring" style={{ '--left': `${(left / lock.total) * 100}%` } as CSSProperties}>
+						<LockKeyhole size={22} aria-hidden="true" />
+						<strong>{clock}</strong>
+					</div>
+					<p className="exam-lock-title">Ko‘p marta xato kiritildi</p>
+					<p className="exam-lock-sub">Kirish vaqtincha yopildi. Taymer tugagach, kod va parolni qayta kiriting.</p>
+				</div>
+			) : (
+				<>
+					<p>Imtihonçi bergan kod va parolni kiriting.</p>
 			<form className="exam-run-form" onSubmit={event => void submit(event)}>
 				<label>Kod
-					<input value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="TD-XXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} required />
+					<input value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="IM-XXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} required />
 				</label>
 				<label>Parol
 					<input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="off" maxLength={100} required />
@@ -44,6 +81,8 @@ export function StudentLoginCard({ tabletId, onLoggedIn, children }: { tabletId:
 					<button type="submit" disabled={busy || !code.trim() || !password}>{busy ? <LoaderCircle size={18} className="is-spinning" /> : <LogIn size={18} />} Kiriş</button>
 				</div>
 			</form>
+				</>
+			)}
 			{children}
 		</section>
 	)

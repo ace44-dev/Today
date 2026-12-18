@@ -4,6 +4,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from './auth/auth.module.js';
 import { ApplicationsModule } from './applications/applications.module.js';
+import { CourseCatalogModule } from './course-catalog/course-catalog.module.js';
+import { StudentTransfersModule } from './student-transfers/student-transfers.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { SchedulesModule } from './schedules/schedules.module.js';
 import { StudentsModule } from './students/students.module.js';
@@ -14,6 +16,7 @@ import { ExamModule } from './exam/exam.module.js';
 import { ExamEventsModule } from './exam-events/exam-events.module.js';
 import { ExamPapersModule } from './exam-papers/exam-papers.module.js';
 import { CoursePlansModule } from './course-plans/course-plans.module.js';
+import { FilialsModule } from './filials/filials.module.js';
 import { RoomsModule } from './rooms/rooms.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { ReportsModule } from './reports/reports.module.js';
@@ -75,6 +78,8 @@ import { HealthController } from './health.controller.js';
     AuthModule,
     ApplicationsModule,
     CoursesModule,
+    CourseCatalogModule,
+    StudentTransfersModule,
     SchedulesModule,
     StudentsModule,
     GroupsModule,
@@ -84,6 +89,7 @@ import { HealthController } from './health.controller.js';
     ExamPapersModule,
     CoursePlansModule,
     ExamEventsModule,
+    FilialsModule,
     RoomsModule,
     FinanceModule,
     ReportsModule,

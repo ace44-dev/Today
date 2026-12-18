@@ -111,6 +111,7 @@ export const saveCoursePrices = (items: CoursePrice[]) =>
 
 export interface Payment {
   id: number;
+  filialId?: number;
   studentId: string;
   studentName: string;
   groupId: number | null;
@@ -126,6 +127,7 @@ export interface Payment {
 
 export interface Expense {
   id: number;
+  filialId?: number;
   category: string;
   amount: number;
   spentAt: string;
@@ -260,6 +262,8 @@ export const getCeoOverview = () => adminApi<CeoOverview>("/reports/ceo");
 
 export type AnalyticsPart = { label: string; count: number; amount?: number };
 export interface Analytics {
+  /** Bir nechta filial ko'rinib turganda filiallar solishtiruvi (aks holda bo'sh). */
+  filials?: { id: number; name: string; income: number; expenses: number; students: number; groups: number }[];
   range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
   money: {
     course: number; book: number; expenses: number; payroll: number; kpi: number;

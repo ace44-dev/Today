@@ -1,5 +1,7 @@
 
+import type { FilialScope } from '../filials/filial-scope.js';
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -12,8 +14,10 @@ import { CreateApplicationDto } from './dto/create-application.dto.js';
 export class ApplicationsService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async findAll(filters: { q?: string; status?: string; type?: string; paging?: PageParams | null } = {}) {
+  async findAll(filters: { q?: string; status?: string; type?: string; paging?: PageParams | null } = {}, scope: FilialScope) {
+    // Biriktirilmagan (filial_id NULL) arizalar hamma filial menejeriga ko'rinadi: kim birinchi olsa, o'sha filialga biriktiradi.
     const where = new WhereBuilder()
+      .add((p) => `(a.filial_id IS NULL OR a.filial_id = ANY(${p}::int[]))`, scope.ids)
       .add((p) => `a.status = ${p}`, filters.status)
       .add((p) => `a.type = ${p}`, filters.type)
       .add(
@@ -23,7 +27,7 @@ export class ApplicationsService {
     return queryPaged(this.dataSource, {
       select: `SELECT a.id, a.full_name AS "fullName", a.phone, a.type, a.status,
               a.message, a.created_at AS "createdAt", c.id AS "courseId",
-              c.title AS "courseTitle"
+              c.title AS "courseTitle", a.filial_id AS "filialId"
        FROM applications a
        INNER JOIN courses c ON c.id = a.course_id`,
       countFrom: `SELECT COUNT(*)::int AS n FROM applications a
@@ -35,14 +39,15 @@ export class ApplicationsService {
     });
   }
 
-  async getStats() {
+  async getStats(scope: FilialScope) {
     const [stats] = await this.dataSource.query(
       `SELECT COUNT(*)::int AS total,
               COUNT(*) FILTER (WHERE status = 'new')::int AS "new",
               COUNT(*) FILTER (WHERE status = 'contacted')::int AS contacted,
               COUNT(*) FILTER (WHERE status = 'accepted')::int AS accepted,
               COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected
-       FROM applications`,
+       FROM applications WHERE filial_id IS NULL OR filial_id = ANY($1::int[])`,
+      [scope.ids],
     );
     return stats;
   }
@@ -54,6 +59,17 @@ export class ApplicationsService {
        RETURNING id, full_name AS "fullName", phone, status,
                  created_at AS "createdAt"`,
       [id, status],
+    ));
+    if (!rows[0]) throw new NotFoundException('Ariza topilmadi.');
+    return rows[0];
+  }
+
+  /** Arizani filialga biriktiradi (faqat o'z filialiga; superadmin istalganiga). */
+  async assignFilial(id: number, filialId: number, scope: FilialScope) {
+    if (!scope.ids.includes(filialId)) throw new ForbiddenException('Arizani faqat o\'z filialingizga biriktira olasiz.');
+    const rows = returnedRows<Record<string, unknown>>(await this.dataSource.query(
+      `UPDATE applications SET filial_id = $2 WHERE id = $1 RETURNING id, filial_id AS "filialId"`,
+      [id, filialId],
     ));
     if (!rows[0]) throw new NotFoundException('Ariza topilmadi.');
     return rows[0];

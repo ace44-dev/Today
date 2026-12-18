@@ -1,8 +1,12 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsEmail,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -63,11 +67,19 @@ export class CreateUserDto {
   @MaxLength(120)
   position?: string;
 
-  /** Filial nomi (faqat `branch` roli uchun). */
+  /** Filial (markaziy bo'lmagan rollar uchun majburiy; yuristdan boshqasida bitta). */
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  branchName?: string;
+  @IsInt()
+  @Min(1)
+  filialId?: number;
+
+  /** Yurist biriktirilgan filiallar (kamida bitta). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @IsInt({ each: true })
+  filialIds?: number[];
 
   /** O'qituvchi fani (faqat `teacher` roli uchun). */
   @IsOptional()
@@ -108,11 +120,19 @@ export class UpdateUserDto {
   @MaxLength(120)
   position?: string;
 
-  /** Filial nomi (faqat `branch` roli uchun). */
+  /** Filial (markaziy bo'lmagan rollar uchun; yuristdan boshqasida bitta). */
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  branchName?: string;
+  @IsInt()
+  @Min(1)
+  filialId?: number;
+
+  /** Yurist biriktirilgan filiallar (kamida bitta). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @IsInt({ each: true })
+  filialIds?: number[];
 
   /** O'qituvchi fani (faqat `teacher` roli uchun). */
   @IsOptional()

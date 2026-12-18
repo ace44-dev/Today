@@ -3,6 +3,7 @@ import { levelName, levelNames, LEVEL_NUMBERS } from "../qabul/levels";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { History, IdCard, Plus, RefreshCw, UserMinus, UsersRound } from "lucide-react";
+import FilialTag from "../components/FilialTag";
 import { panelPath } from "../services/subdomains";
 import {
   createGroup,
@@ -130,7 +131,7 @@ export default function GroupsPage() {
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
                   <tr key={group.id} className={group.isActive ? "" : "opacity-60"}>
-                    <td className="min-w-[170px] px-3 py-3.5"><strong className="block text-gray-900">{group.name}</strong>
+                    <td className="min-w-[170px] px-3 py-3.5"><strong className="block text-gray-900"><FilialTag id={group.filialId} />{group.name}</strong>
                       <small className="block whitespace-nowrap text-gray-500">{group.subject} · {levelName(group.subject, group.level)}</small>
                       {!group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>

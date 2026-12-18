@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, ListChecks, Pencil, Plus } from "lucide-react";
-import { createPaymentMethod, getCoursePrices, saveCoursePrices, updatePaymentMethod, type CoursePrice, type PaymentMethodItem } from "../services/academicApi";
-import MoneyInput from "../components/MoneyInput";
+import { createPaymentMethod, updatePaymentMethod, type PaymentMethodItem } from "../services/academicApi";
 import { refreshPaymentMethods, usePaymentMethods } from "../lib/paymentMethods";
 import { getAdminUser } from "../services/auth";
-import { PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
+import CourseCatalogSection from "./CourseCatalogSection";
+import FilialsSection from "./FilialsSection";
+import { PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const LABEL_MAX = 30;
 
@@ -58,10 +59,12 @@ export default function ListsPage() {
       <PageHeader
         icon={<ListChecks className="h-5 w-5" />}
         title="Röyxatlar"
-        description="Kurs narxlari va tölov usullari."
+        description={isOwner ? "Filiallar, kurs narxlari va tölov usullari." : "Kurs narxlari va tölov usullari."}
       />
 
-      <CoursePrices canEdit={isOwner} />
+      {isOwner && <FilialsSection />}
+
+      <CourseCatalogSection canEdit={isOwner} />
 
       <section className="max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <h3 className="text-base font-semibold text-gray-900">Tölov usullari</h3>
@@ -142,77 +145,3 @@ export default function ListsPage() {
   );
 }
 
-/** Kurslarning oylik narxi: superadmin belgilaydi; suhbatda "Kelishildi" oynasida narx shundan taklif qilinadi. */
-function CoursePrices({ canEdit }: { canEdit: boolean }) {
-  const [rows, setRows] = useState<CoursePrice[] | null>(null);
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    getCoursePrices()
-      .then((items) => { setRows(items); setDraft(Object.fromEntries(items.map((item) => [item.course, String(item.price || "")]))); })
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Narxlarni yuklab bölmadi."));
-  }, []);
-
-  const changed = rows?.filter((row) => Number(draft[row.course] || 0) !== row.price) ?? [];
-
-  async function save() {
-    setBusy(true);
-    setError("");
-    setSaved(false);
-    try {
-      const items = changed.map((row) => ({ course: row.course, price: Number(draft[row.course] || 0) }));
-      const next = await saveCoursePrices(items);
-      setRows(next);
-      setSaved(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Saqlanmadi.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <h3 className="text-base font-semibold text-gray-900">Kurs narxlari</h3>
-      <p className="mt-1 text-sm text-gray-500">Oylik narx (söm). Suhbatda öquvçi kursiga qarab narx şu yerdan taklif qilinadi, moliyachi özgartira oladi.</p>
-      {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
-      {!rows ? (
-        !error && <p className="mt-4 text-sm text-gray-500">Yuklanmoqda…</p>
-      ) : (
-        <>
-          <ul className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200">
-            {rows.map((row) => (
-              <li key={row.course} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{row.course}</span>
-                {canEdit ? (
-                  <MoneyInput
-                    value={draft[row.course] ?? ""}
-                    onChange={(event) => { setDraft((current) => ({ ...current, [row.course]: event.target.value })); setSaved(false); }}
-                    placeholder="0"
-                    className={`${inputClass} w-40 text-right`}
-                    aria-label={`${row.course} narxi`}
-                  />
-                ) : (
-                  <span className="text-sm tabular-nums text-gray-700">{row.price > 0 ? money(row.price) : "—"}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-          {canEdit ? (
-            <div className="mt-4 flex items-center gap-3">
-              <button type="button" className={primaryButton} onClick={() => void save()} disabled={busy || changed.length === 0}>
-                {busy ? "Saqlanmoqda…" : "Narxlarni saqlaş"}
-              </button>
-              {saved && <span className="text-sm text-green-700">Saqlandi</span>}
-            </div>
-          ) : (
-            <p className="mt-3 text-xs text-gray-500">Narxni faqat superadmin özgartiradi.</p>
-          )}
-        </>
-      )}
-    </section>
-  );
-}

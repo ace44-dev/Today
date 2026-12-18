@@ -21,6 +21,9 @@ import {
 } from '../auth/guards/jwt-auth.guard.js';
 import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
+import { CurrentFilial } from '../filials/current-filial.js';
+import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { ExtractIntakeDto } from './dto/extract-intake.dto.js';
 import { IntakeExtractService } from './intake-extract.service.js';
@@ -32,7 +35,8 @@ import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 
 @ApiTags('Students')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, FilialOwnedGuard)
+@FilialOwned('student_intakes', { type: 'uuid' })
 @Controller('students')
 export class StudentsController {
   constructor(
@@ -47,23 +51,25 @@ export class StudentsController {
   @ApiOperation({ summary: 'Öquvçilar röyxati (holat va qidiruv bilan)' })
   list(
     @Query('status') status?: string,
+    @Query('view') view?: string,
     @Query('q') q?: string,
     @Query('grade') grade?: string,
     @Query('subject') subject?: string,
     @Query('psych') psych?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @CurrentFilial() scope?: FilialScope,
   ) {
     if (status && !(STUDENT_STATUSES as string[]).includes(status)) {
       throw new BadRequestException('Notöğri holat.');
     }
-    return this.studentsService.list({ status, q, grade, subject, psych, paging: parsePage(page, pageSize) });
+    return this.studentsService.list({ status, view, q, grade, subject, psych, paging: parsePage(page, pageSize) }, scope!);
   }
 
   @Get('stats')
   @Roles('superadmin', 'manager', 'examiner')
-  stats() {
-    return this.studentsService.stats();
+  stats(@CurrentFilial() scope: FilialScope) {
+    return this.studentsService.stats(scope);
   }
 
   @Post('intake/extract')
@@ -79,8 +85,8 @@ export class StudentsController {
   @Get('intake/duplicates')
   @Roles('superadmin', 'manager')
   @ApiOperation({ summary: 'Şu telefon bilan oldin yozilgan öquvçilar' })
-  duplicates(@Query('phone') phone?: string) {
-    return this.studentsService.findByPhone(phone ?? '');
+  duplicates(@CurrentFilial() scope: FilialScope, @Query('phone') phone?: string) {
+    return this.studentsService.findByPhone(phone ?? '', scope);
   }
 
   @Post()
@@ -92,8 +98,9 @@ export class StudentsController {
   create(
     @Body() dto: CreateStudentIntakeDto,
     @Req() request: AuthenticatedRequest,
+    @CurrentFilial() scope: FilialScope,
   ) {
-    return this.studentsService.create(dto, request.user!.sub);
+    return this.studentsService.create(dto, request.user!.sub, scope);
   }
 
   @Get(':id/intake-form')
@@ -115,8 +122,8 @@ export class StudentsController {
   @Get('exam/queue')
   @Roles('superadmin', 'manager', 'examiner')
   @ApiOperation({ summary: 'Test navbati: bugungi va davom etayotgan öquvçilar' })
-  examQueue() {
-    return this.studentsService.getExamQueue();
+  examQueue(@CurrentFilial() scope: FilialScope) {
+    return this.studentsService.getExamQueue(scope);
   }
 
   // ---- Kelishuv (moliyachi) ----
@@ -129,14 +136,15 @@ export class StudentsController {
     @Query('q') q?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @CurrentFilial() scope?: FilialScope,
   ) {
-    return this.studentsService.dealList({ deal: deal ?? 'pending', q, paging: parsePage(page, pageSize) });
+    return this.studentsService.dealList({ deal: deal ?? 'pending', q, paging: parsePage(page, pageSize) }, scope!);
   }
 
   @Get('deals/counts')
   @Roles('superadmin', 'manager', 'accountant')
-  dealCounts() {
-    return this.studentsService.dealCounts();
+  dealCounts(@CurrentFilial() scope: FilialScope) {
+    return this.studentsService.dealCounts(scope);
   }
 
   @Post(':id/deal')

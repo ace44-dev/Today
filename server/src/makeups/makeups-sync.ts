@@ -11,7 +11,7 @@ export async function syncMakeups(db: EntityManager | DataSource, lessonId?: num
   const only = lessonId === undefined ? '' : 'AND e.lesson_id = $1';
   const params = lessonId === undefined ? [] : [lessonId];
 
-  const created: { lessonId: number; studentName: string; groupName: string; lessonDate: string }[] = await db.query(
+  const created: { lessonId: number; studentName: string; groupName: string; lessonDate: string; filialId: number | null }[] = await db.query(
     `WITH ins AS (
        INSERT INTO makeup_lessons (lesson_id, student_id)
        SELECT e.lesson_id, e.student_id
@@ -21,7 +21,7 @@ export async function syncMakeups(db: EntityManager | DataSource, lessonId?: num
          AND l.lesson_date >= (SELECT makeup_from FROM makeup_settings WHERE id = 1)
        ON CONFLICT (lesson_id, student_id) DO NOTHING
        RETURNING lesson_id, student_id)
-     SELECT ins.lesson_id AS "lessonId", s.full_name AS "studentName", g.name AS "groupName", l.lesson_date::text AS "lessonDate"
+     SELECT ins.lesson_id AS "lessonId", s.full_name AS "studentName", g.name AS "groupName", l.lesson_date::text AS "lessonDate", g.filial_id AS "filialId"
      FROM ins JOIN school_students s ON s.id = ins.student_id
      JOIN lesson_plans l ON l.id = ins.lesson_id JOIN school_groups g ON g.id = l.group_id`,
     params,
@@ -41,10 +41,13 @@ export async function syncMakeups(db: EntityManager | DataSource, lessonId?: num
   );
 
   if (created.length === 0) return;
-  const supports: { id: number }[] = await db.query(`SELECT id FROM users WHERE role = 'support_teacher' AND is_active = true`);
+  const supports: { id: number; filialId: number | null }[] = await db.query(
+    `SELECT id, filial_id AS "filialId" FROM users WHERE role = 'support_teacher' AND is_active = true`,
+  );
   for (const item of created) {
     const [year, month, day] = item.lessonDate.split('-');
-    for (const support of supports) {
+    // Faqat shu filialning support o'qituvchilariga (filialsiz markaziy hisoblar hammasini oladi).
+    for (const support of supports.filter((one) => one.filialId === null || one.filialId === item.filialId)) {
       await db.query(
         `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'makeup_open', $2, $3)`,
         [support.id, `Yangi qoldirilgan dars: ${item.studentName}`, `${item.groupName} · ${day}.${month}.${year} darsiga kelmadi. Darsni özingizga oling.`],

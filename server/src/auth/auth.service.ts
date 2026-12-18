@@ -125,6 +125,7 @@ export class AuthService {
         role: user.role,
         position: user.position,
         branchName: user.branchName,
+        filialId: user.filialId,
         subject: user.subject,
         avatarUrl: user.avatarUrl,
       },

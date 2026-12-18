@@ -8,10 +8,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository } from 'typeorm';
+import { writeFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { ExamService } from '../exam/exam.service.js';
-import { analyzeExamAnswers, cefrToGroupLevel, EXAM_QUESTIONS_PER_LEVEL, findStopLevel, scoreExamAnswers } from '../exam/exam-scoring.js';
+import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, levelSizes, scoreExamAnswers } from '../exam/exam-scoring.js';
 
 /** Imtihonchi tanlamasa, har darajada shuncha to'g'ri javob kerak. */
 /** Bosqichda 15 savoldan kamida shuncha to'g'ri bo'lmasa test to'xtatiladi (avval 10 dan 4 edi — bir xil ulush). */
@@ -37,7 +39,8 @@ import { intakeCompleteness, missingRequired } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
 import { validatePricing, type DealPricing } from './deal-pricing.js';
 import { buildJourney } from './journey.js';
-import { examKindOf, examSubjectsOf } from './courses.js';
+import { examKindOf, examSubjectsOf, type CourseDef } from './courses.js';
+import { CourseCatalogService } from '../course-catalog/course-catalog.service.js';
 import { issueStudentCredentials, type StudentCredentials } from './student-credentials.js';
 import { decryptPassword } from './password-vault.js';
 import type { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
@@ -57,7 +60,7 @@ const GROUPS_SUBQUERY = `
   ), '[]'::json)`;
 
 const SELECT = `
-  SELECT s.id, s.full_name AS "fullName", s.phone1, s.phone2,
+  SELECT s.id, s.filial_id AS "filialId", s.full_name AS "fullName", s.phone1, s.phone2,
          s.birth_date AS "birthDate", s.district, s.mahalla, s.street,
          s.house_no AS "houseNo", s.school, s.grade,
          s.faculty, s.courses, s.extra_phones AS "extraPhones",
@@ -79,6 +82,12 @@ const SELECT = `
   LEFT JOIN users u ON u.id = s.registered_by
   LEFT JOIN users du ON du.id = s.deal_by`;
 
+/** Boshqa filialdan ko'chirib kelingan, hali yangi filialda guruhi yo'q o'quvchi: u markazning o'quvchisi, "O'quvchilar"da turadi. */
+export const TRANSFERRED_IN = `(s.status <> 'grouped' AND EXISTS (SELECT 1 FROM student_transfers tr WHERE tr.student_id = s.id AND tr.status = 'approved' AND tr.to_filial_id = s.filial_id))`;
+
+/** Ro'yxatdan o'tganiga 24 soatdan oshgan, lekin hali imtihon topshirmagan (yoki tugatmagan) o'quvchi. */
+export const OVERDUE_UNTESTED = `s.status IN ('waiting', 'testing') AND s.created_at < now() - interval '24 hours' AND NOT ${TRANSFERRED_IN}`;
+
 export const STUDENT_STATUSES: StudentStatus[] = [
   'waiting',
   'testing',
@@ -95,6 +104,7 @@ export class StudentsService {
     private readonly studentIntakes: Repository<StudentIntake>,
     private readonly dataSource: DataSource,
     private readonly examService: ExamService,
+    private readonly courseCatalog: CourseCatalogService,
   ) {}
 
   /** Har bir o'quvchi qatoriga anketa to'liqligi (rang uchun) qo'shiladi. */
@@ -104,16 +114,22 @@ export class StudentsService {
 
   // ---- Ro'yxat, qidiruv, statistika ----
 
-  async list(filters: {
-    status?: string;
-    q?: string;
-    grade?: string;
-    subject?: string;
-    psych?: string;
-    paging?: PageParams | null;
-  }) {
+  async list(
+    filters: {
+      status?: string;
+      /** `admission` — qabul jarayoni; `enrolled` — guruhga qo'yilgan; `untested` — 24 soatdan beri imtihon olinmagan. */
+      view?: string;
+      q?: string;
+      grade?: string;
+      subject?: string;
+      psych?: string;
+      paging?: PageParams | null;
+    },
+    scope: FilialScope,
+  ) {
     const term = likeTerm(filters.q);
     const where = new WhereBuilder()
+      .add((p) => `s.filial_id = ANY(${p}::int[])`, scope.ids)
       .add((p) => `s.status = ${p}`, filters.status)
       .add((p) => `s.grade = ${p}`, filters.grade)
       .add((p) => `${p} = ANY(s.subjects)`, filters.subject)
@@ -124,6 +140,9 @@ export class StudentsService {
             OR s.extra_phones::text LIKE ${p})`,
         term,
       );
+    if (filters.view === 'enrolled') where.raw(`(s.status = 'grouped' OR ${TRANSFERRED_IN})`);
+    else if (filters.view === 'untested') where.raw(OVERDUE_UNTESTED);
+    else if (filters.view === 'admission') where.raw(`s.status <> 'grouped' AND NOT ${TRANSFERRED_IN} AND NOT (${OVERDUE_UNTESTED})`);
     if (filters.psych === 'flagged') where.raw(`EXISTS (SELECT 1 FROM jsonb_array_elements(s.psych_snapshot) a WHERE a->>'flag' = 'true')`);
     else if (filters.psych === 'done') where.raw('s.psych_finished_at IS NOT NULL');
     else if (filters.psych === 'missing') where.raw('s.psych_finished_at IS NULL');
@@ -152,6 +171,10 @@ export class StudentsService {
    */
   async profile(id: string) {
     const student = await this.findOne(id);
+    const [moved] = await this.dataSource.query(
+      `SELECT EXISTS (SELECT 1 FROM student_intakes s WHERE s.id = $1 AND ${TRANSFERRED_IN}) AS "transferredIn"`,
+      [id],
+    );
 
     const groups = await this.dataSource.query(
       `SELECT g.id, g.name, g.subject, g.level, g.monthly_fee::float8 AS "monthlyFee",
@@ -217,22 +240,23 @@ export class StudentsService {
     );
     const psychReport = psych?.answers ? { finishedAt: psych.finishedAt, answers: psych.answers } : null;
 
-    return { student, groups, attendance, lessons, payments, finance, psychReport };
+    return { student: { ...student, transferredIn: moved?.transferredIn === true }, groups, attendance, lessons, payments, finance, psychReport };
   }
 
   /** Shu telefon (oxirgi 9 raqam) bilan oldin ro'yxatga olingan o'quvchilar. */
-  async findByPhone(phone: string) {
+  async findByPhone(phone: string, scope: FilialScope) {
     const digits = phone.replace(/\D/g, '').slice(-9);
     if (digits.length !== 9) return { matches: [] };
     const matches = await this.dataSource.query(
       `SELECT id, full_name AS "fullName", created_at AS "createdAt"
        FROM student_intakes
-       WHERE right(regexp_replace(phone1, '\\D', '', 'g'), 9) = $1
+       WHERE filial_id = ANY($2::int[])
+         AND (right(regexp_replace(phone1, '\\D', '', 'g'), 9) = $1
           OR right(regexp_replace(phone2, '\\D', '', 'g'), 9) = $1
           OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(extra_phones->'student', '[]'::jsonb)) p
-                     WHERE right(regexp_replace(p, '\\D', '', 'g'), 9) = $1)
+                     WHERE right(regexp_replace(p, '\\D', '', 'g'), 9) = $1))
        ORDER BY created_at DESC LIMIT 3`,
-      [digits],
+      [digits, scope.ids],
     );
     return { matches };
   }
@@ -244,7 +268,9 @@ export class StudentsService {
     if (intakeCompleteness(intake).level === 'complete') {
       throw new BadRequestException('Töliq anketa özgartirilmaydi.');
     }
-    const fields = this.intakeFields(dto);
+    const catalog = await this.courseCatalog.defs();
+    await this.courseCatalog.assertKnown(dto.courses ?? []);
+    const fields = this.intakeFields(dto, catalog);
     this.assertRequired(fields);
     Object.assign(intake, fields);
     await this.studentIntakes.save(intake);
@@ -269,14 +295,16 @@ export class StudentsService {
     };
   }
 
-  async stats() {
+  async stats(scope: FilialScope) {
     const [row] = await this.dataSource.query(
       `SELECT COUNT(*)::int AS total,
-              COUNT(*) FILTER (WHERE status = 'waiting')::int AS waiting,
-              COUNT(*) FILTER (WHERE status = 'testing')::int AS testing,
-              COUNT(*) FILTER (WHERE status = 'tested')::int AS tested,
-              COUNT(*) FILTER (WHERE status = 'grouped')::int AS grouped
-       FROM student_intakes`,
+              COUNT(*) FILTER (WHERE s.status = 'waiting' AND NOT ${TRANSFERRED_IN} AND NOT (${OVERDUE_UNTESTED}))::int AS waiting,
+              COUNT(*) FILTER (WHERE s.status = 'testing' AND NOT ${TRANSFERRED_IN} AND NOT (${OVERDUE_UNTESTED}))::int AS testing,
+              COUNT(*) FILTER (WHERE s.status = 'tested' AND NOT ${TRANSFERRED_IN})::int AS tested,
+              COUNT(*) FILTER (WHERE s.status = 'grouped' OR ${TRANSFERRED_IN})::int AS grouped,
+              COUNT(*) FILTER (WHERE ${OVERDUE_UNTESTED})::int AS untested
+       FROM student_intakes s WHERE s.filial_id = ANY($1::int[])`,
+      [scope.ids],
     );
     return row;
   }
@@ -290,7 +318,7 @@ export class StudentsService {
   }
 
   /** Anketa maydonlari (yaratish va tahrirlashda bir xil). */
-  private intakeFields(dto: CreateStudentIntakeDto) {
+  private intakeFields(dto: CreateStudentIntakeDto, catalog: CourseDef[]) {
     const text = (value?: string) => value?.trim() ?? '';
     const phones = (list?: string[]) => [...new Set((list ?? []).map((phone) => phone.trim()).filter(Boolean))];
     const extra = {
@@ -300,7 +328,7 @@ export class StudentsService {
     };
     const courses = [...new Set(dto.courses ?? [])];
     // Imtihon fanlari kurslardan hisoblanadi (savol banki fan nomi bo'yicha ishlaydi).
-    const subjects = examSubjectsOf(courses);
+    const subjects = examSubjectsOf(courses, catalog);
     return {
       fullName: dto.full_name.trim(),
       phone1: text(dto.phone1),
@@ -334,13 +362,16 @@ export class StudentsService {
     };
   }
 
-  async create(dto: CreateStudentIntakeDto, registeredBy: number) {
-    const fields = this.intakeFields(dto);
+  async create(dto: CreateStudentIntakeDto, registeredBy: number, scope: FilialScope) {
+    const catalog = await this.courseCatalog.defs();
+    await this.courseCatalog.assertKnown(dto.courses ?? []);
+    const fields = this.intakeFields(dto, catalog);
     this.assertRequired(fields);
     const intake = this.studentIntakes.create({
       ...fields,
       status: 'waiting',
       registeredBy,
+      filialId: writeFilial(scope),
       examStatus: 'waiting',
       testSubject: null,
       testQuestions: null,
@@ -363,20 +394,23 @@ export class StudentsService {
   // ---- Imtihon: navbat va testni ochish ----
 
   /** Bugun ro'yxatdan o'tganlar va testi davom etayotganlar (examiner va menejer ko'radi). */
-  async getExamQueue() {
+  async getExamQueue(scope: FilialScope) {
+    const catalog = await this.courseCatalog.defs();
     // "Bugun" — Toshkent vaqti bilan (server UTC da ishlasa ham tun yarmi bo'yicha to'g'ri).
     const DAY_START = `(date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')`;
     // Kutayotganlar, davom etayotganlar va hali boshqa fanlari qolganlar kunidan qat'i nazar ko'rinadi (7 kun);
     // yakunlanganlar — bugun natija olganlar.
     const students = await this.studentIntakes
       .createQueryBuilder('s')
+      .where('s.filial_id IN (:...filialIds)', { filialIds: scope.ids.length ? scope.ids : [0] })
+      .andWhere(new Brackets((qb) => qb
       .where(`s.created_at >= ${DAY_START}`)
       .orWhere("s.exam_status = 'in_progress'")
       .orWhere(`(s.exam_status = 'waiting' AND s.status <> 'grouped' AND s.created_at >= ${DAY_START} - interval '7 days')`)
       .orWhere(`(s.exam_status = 'completed' AND s.status = 'testing' AND s.created_at >= ${DAY_START} - interval '7 days')`)
       .orWhere(
         `EXISTS (SELECT 1 FROM jsonb_array_elements(s.test_results) r WHERE (r->>'completed_at')::timestamptz >= ${DAY_START})`,
-      )
+      )))
       .orderBy('s.created_at', 'ASC')
       .getMany();
     return {
@@ -392,7 +426,7 @@ export class StudentsService {
         testResults: student.testResults,
         claimedCefr: student.claimedCefr,
         courses: student.courses,
-        examKind: examKindOf(student.courses),
+        examKind: examKindOf(student.courses, catalog),
         preferredTimes: student.preferredTimes,
         cefrOutcome: student.cefrOutcome,
         psychSubmitted: student.psychFinishedAt !== null,
@@ -543,12 +577,13 @@ export class StudentsService {
   }
 
   /** Suhbat ro'yxati: `pending` (suhbat kutmoqda), `agreed` (guruh kutmoqda), `declined` (rad etilgan). */
-  async dealList(filters: { deal: string; q?: string; paging?: PageParams | null }) {
+  async dealList(filters: { deal: string; q?: string; paging?: PageParams | null }, scope: FilialScope) {
     if (!['pending', 'agreed', 'declined'].includes(filters.deal)) {
       throw new BadRequestException('Notöğri kelişuv holati.');
     }
     const term = likeTerm(filters.q);
     const where = new WhereBuilder()
+      .add((p) => `s.filial_id = ANY(${p}::int[])`, scope.ids)
       .add((p) => `s.deal_status = ${p}`, filters.deal)
       .add(
         (p) =>
@@ -567,12 +602,13 @@ export class StudentsService {
     return result;
   }
 
-  async dealCounts() {
+  async dealCounts(scope: FilialScope) {
     const [row] = await this.dataSource.query(
       `SELECT COUNT(*) FILTER (WHERE deal_status = 'pending' AND status = 'tested')::int AS pending,
               COUNT(*) FILTER (WHERE deal_status = 'agreed' AND status <> 'grouped')::int AS agreed,
               COUNT(*) FILTER (WHERE deal_status = 'declined' AND status <> 'grouped')::int AS declined
-       FROM student_intakes`,
+       FROM student_intakes WHERE filial_id = ANY($1::int[])`,
+      [scope.ids],
     );
     return row;
   }
@@ -630,8 +666,9 @@ export class StudentsService {
         await awardKpi(manager, { userId, ruleKey: 'deal_agreed', refType: 'deal', refId: id, label: student.fullName });
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body)
-           SELECT id, 'deal_agreed', 'O‘quvchi guruh kutmoqda', $1 FROM users WHERE role = 'manager' AND is_active`,
-          [`${student.fullName} bilan kelişildi${pricing ? `: oyiga ${pricing.monthly.toLocaleString('ru-RU')} söm` : ''}${value.note ? ` (${value.note})` : ''}. Guruhga qöying.`],
+           SELECT id, 'deal_agreed', 'O‘quvchi guruh kutmoqda', $1 FROM users WHERE role = 'manager' AND is_active
+             AND filial_id = (SELECT filial_id FROM student_intakes WHERE id = $2)`,
+          [`${student.fullName} bilan kelişildi${pricing ? `: oyiga ${pricing.monthly.toLocaleString('ru-RU')} söm` : ''}${value.note ? ` (${value.note})` : ''}. Guruhga qöying.`, id],
         );
       }
     });
@@ -689,7 +726,7 @@ export class StudentsService {
     }
     if (!(await this.examService.isSubjectReady(subject))) {
       throw new BadRequestException(
-        'Bu fan uçun test savollari yetarli emas (har darajada kamida 10 ta faol savol kerak).',
+        'Bu fan uçun test savollari yetarli emas (har darajada kamida 5 ta faol savol kerak).',
       );
     }
 
@@ -730,6 +767,8 @@ export class StudentsService {
       minCorrect: intake.testMinCorrect,
       /** Taymer boshlangan bo'lsa qolgan soniyalar (server vaqti bo'yicha), aks holda null. */
       remainingSec: remainingSeconds(intake),
+      /** Har bosqichdagi savollar soni (bankda kam bo'lsa 15 dan kam bo'lishi mumkin). */
+      levelSizes: levelSizes(intake.testQuestions),
       questions: intake.testQuestions.map(({ id: questionId, prompt, choices }) => ({
         id: questionId,
         prompt,
@@ -826,7 +865,8 @@ export class StudentsService {
         const stopLevel = intake.testMinCorrect ? findStopLevel(questions, answers, intake.testMinCorrect) : null;
         if (stopLevel !== null) {
           ended = 'stopped';
-          answers = answers.map((answer, index) => (index >= stopLevel * EXAM_QUESTIONS_PER_LEVEL ? -1 : answer));
+          const cutoff = levelSizes(questions).slice(0, stopLevel).reduce((sum, size) => sum + size, 0);
+          answers = answers.map((answer, index) => (index >= cutoff ? -1 : answer));
         } else if (timeExpired(intake)) {
           ended = 'time';
         } else {
@@ -893,6 +933,7 @@ export class StudentsService {
                   WHERE p.subject = g.subject AND p.status = 'active') AS "unitsTotal"
          FROM groups g
          WHERE g.is_active = true AND g.subject = $1 AND g.level BETWEEN $2 - 1 AND $2 + 1
+           AND g.filial_id = (SELECT filial_id FROM student_intakes WHERE id = $3)
            AND NOT EXISTS (SELECT 1 FROM group_members m
                            WHERE m.group_id = g.id AND m.student_id = $3)
          ORDER BY g.name`,

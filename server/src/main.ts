@@ -31,6 +31,12 @@ async function bootstrap() {
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("X-Frame-Options", "DENY");
       res.setHeader("Referrer-Policy", "no-referrer");
+      if (process.env.NODE_ENV === "production") {
+        res.setHeader(
+          "Strict-Transport-Security",
+          "max-age=31536000; includeSubDomains",
+        );
+      }
       next();
     },
   );
@@ -62,7 +68,7 @@ async function bootstrap() {
       origin.trim(),
     ) ?? ["http://localhost:5173"],
     methods: ["GET", "POST", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Filial"],
   });
 
   const swaggerEnabled =

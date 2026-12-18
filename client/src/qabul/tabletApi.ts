@@ -6,6 +6,10 @@ import type { CefrLevel, ExamMode, TabletPhase } from './flowTypes'
 /** Serverdagi planshet holati (`/exam-tablets`). */
 export type ServerTablet = {
 	id: number
+	name: string
+	/** `qabul` — abituriyent testi, `imtihon` — guruh imtihoni. */
+	kind: 'qabul' | 'imtihon'
+	filialId: number
 	/** Oxirgi ~15 soniyada signal bergan. */
 	online: boolean
 	/** Shu qurilma (deviceId) ishlatayotgan planshet. */
@@ -53,6 +57,11 @@ export const assignTablet = (input: { studentId: string; subject: string; mode: 
 	})
 export const setTabletPhase = (id: number, phase: Exclude<TabletPhase, 'test'>) =>
 	adminApi<unknown>(`/exam-tablets/${id}/phase`, { method: 'PATCH', body: JSON.stringify({ phase }) })
+export const createTablet = (input: { name: string; kind: 'qabul' | 'imtihon' }) =>
+	adminApi<ServerTablet>('/exam-tablets', { method: 'POST', body: JSON.stringify(input) })
+export const renameTablet = (id: number, name: string) =>
+	adminApi<ServerTablet>(`/exam-tablets/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+export const deleteTablet = (id: number) => adminApi<unknown>(`/exam-tablets/${id}`, { method: 'DELETE' })
 export const releaseTablet = (id: number) => adminApi<unknown>(`/exam-tablets/${id}/assignment`, { method: 'DELETE' })
 
 /** Planshetlar holatini har `ms` da serverdan yangilab turadi. */

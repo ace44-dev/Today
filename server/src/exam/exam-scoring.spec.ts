@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
+import { analyzeExamAnswers, cefrToGroupLevel, findStopLevel, levelSizes, maxWrongToPass, requiredCorrect, scoreExamAnswers, type ExamQuestion } from './exam-scoring.js';
 
 // 45 savol: 3 bosqich × 15 ta. To'g'ri javob har doim 0-variant.
 const questions: ExamQuestion[] = Array.from({ length: 45 }, (_, id) => ({
@@ -120,5 +120,56 @@ describe('findStopLevel', () => {
   it('checks levels in order and finds the failing one', () => {
     expect(findStopLevel(questions, [...level(1, 14), ...level(2, 4)], 6)).toBe(2);
     expect(findStopLevel(questions, [...level(1, 14), ...level(2, 9)], 6)).toBeNull();
+  });
+});
+
+// Bankda savol kam bo'lsa bosqichlar 15 tadan kichik bo'lishi mumkin: 10, 11, 10 (jami 31).
+const uneven: ExamQuestion[] = [10, 11, 10].flatMap((size, levelIndex) =>
+  Array.from({ length: size }, (_, i) => ({
+    id: levelIndex * 100 + i,
+    prompt: `Savol ${levelIndex + 1}.${i + 1}`,
+    choices: ['töğri', 'a', 'b', 'c'],
+    answerIndex: 0,
+    level: levelIndex + 1,
+  })),
+);
+const unevenCorrect = uneven.map((question) => question.answerIndex);
+
+describe('moslashuvchan bosqich o\'lchami', () => {
+  it('counts questions per level from the stored level', () => {
+    expect(levelSizes(uneven)).toEqual([10, 11, 10]);
+  });
+
+  it('falls back to 15 per stage for old tests without level', () => {
+    expect(levelSizes(questions)).toEqual([15, 15, 15]);
+  });
+
+  it('allows 20% mistakes per stage, scaled to its size', () => {
+    expect(maxWrongToPass(15)).toBe(3);
+    expect(maxWrongToPass(11)).toBe(2);
+    expect(maxWrongToPass(10)).toBe(2);
+    expect(maxWrongToPass(5)).toBe(1);
+  });
+
+  it('scales the examiner minimum to the stage size', () => {
+    expect(requiredCorrect(12, 15)).toBe(12);
+    expect(requiredCorrect(12, 10)).toBe(8);
+    expect(requiredCorrect(6, 5)).toBe(2);
+  });
+
+  it('reaches level 4 with two mistakes in a 10-question stage', () => {
+    const answers = unevenCorrect.map((answer, index) => (index < 2 ? (answer + 1) % 4 : answer));
+    expect(scoreExamAnswers(uneven, answers)).toEqual({ score: 29, total: 31, reachedLevel: 4 });
+  });
+
+  it('stops at level 1 with three mistakes in a 10-question stage', () => {
+    const answers = unevenCorrect.map((answer, index) => (index < 3 ? (answer + 1) % 4 : answer));
+    expect(scoreExamAnswers(uneven, answers).reachedLevel).toBe(1);
+  });
+
+  it('finds the stop level using the real stage boundaries', () => {
+    // 1-bosqich (10 ta) to'liq to'g'ri, 2-bosqich (11 ta) hammasi xato -> 2-bosqichda to'xtaydi.
+    const answers = unevenCorrect.map((answer, index) => (index >= 10 && index < 21 ? (answer + 1) % 4 : index >= 21 ? -1 : answer));
+    expect(findStopLevel(uneven, answers, 12)).toBe(2);
   });
 });

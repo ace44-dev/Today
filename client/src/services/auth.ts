@@ -21,6 +21,8 @@ export interface AdminUser {
   role: AppRole;
   /** Filial xodimi uchun: u ishlaydigan filial nomi (server qaytarsa). */
   branchName?: string | null;
+  /** Xodim filiali (markaziy rollarda bo'sh). */
+  filialId?: number | null;
   position?: string | null;
   subject?: string | null;
   /** Profil rasmi (`/uploads/...`). */

@@ -18,6 +18,8 @@ import {
 import { Roles } from '../auth/roles.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { NotificationsService } from './notifications.service.js';
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 
 export class DebtRemindersDto {
   /** Berilmasa — barcha qarzdorlarga. */
@@ -37,8 +39,8 @@ export class NotificationsController {
 
   @Get()
   @Roles('superadmin', 'manager', 'yurist', 'accountant')
-  list(@Query('limit') limit?: string) {
-    return this.notificationsService.list(Number(limit) || 100);
+  list(@CurrentFilial() scope: FilialScope, @Query('limit') limit?: string) {
+    return this.notificationsService.list(Number(limit) || 100, scope);
   }
 
   @Post('debt-reminders')
@@ -46,7 +48,7 @@ export class NotificationsController {
   @UseGuards(RateLimitGuard)
   @RateLimit(10, 60)
   @HttpCode(HttpStatus.OK)
-  sendDebtReminders(@Body() dto: DebtRemindersDto, @Req() request: AuthenticatedRequest) {
-    return this.notificationsService.sendDebtReminders(dto.studentIds, request.user!.sub);
+  sendDebtReminders(@Body() dto: DebtRemindersDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.notificationsService.sendDebtReminders(dto.studentIds, request.user!.sub, scope);
   }
 }

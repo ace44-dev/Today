@@ -35,7 +35,7 @@ export default function AuthorDashboard() {
       </div>
 
       {notReady.length > 0 && (
-        <div className="au-warn"><AlertTriangle size={18} /><div><b>Qabul testi tayyor emas</b><span>{notReady.map((s) => s.subject).join(", ")} fanlarida har darajada kamida 10 ta faol savol kerak.</span></div><Link to={`${base}/placement`}>Köriş</Link></div>
+        <div className="au-warn"><AlertTriangle size={18} /><div><b>Qabul testi tayyor emas</b><span>{notReady.map((s) => s.subject).join(", ")} fanlarida har bosqichda kamida 5 ta faol savol kerak (test shu bankdan 15 tagacha savol oladi).</span></div><Link to={`${base}/placement`}>Köriş</Link></div>
       )}
 
       <section className="au-card">

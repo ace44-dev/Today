@@ -153,6 +153,8 @@ export type ExamTest = {
   minCorrect: number | null;
   /** Taymer ketayotgan bo'lsa qolgan soniyalar. */
   remainingSec: number | null;
+  /** Har bosqichdagi savollar soni (bankda kam bo'lsa 15 dan kam). Eski serverda bo'lmasligi mumkin. */
+  levelSizes?: number[];
   questions: Array<{ id: number; prompt: string; choices: string[] }>;
 };
 
@@ -275,6 +277,8 @@ export interface StudentGroupRef {
 
 export interface Student {
   id: string;
+  /** Qabul qilingan filial (umumiy rejimda belgi ko'rsatish uchun). */
+  filialId?: number;
   /** So'rovnomada xodim e'tibori talab qiladigan javoblar soni. */
   psychFlags?: number;
   fullName: string;
@@ -325,6 +329,8 @@ export interface Student {
 
 export interface StudentStats {
   total: number;
+  /** Ro'yxatdan o'tganiga 24 soatdan oshgan, imtihon olinmaganlar. */
+  untested: number;
   waiting: number;
   testing: number;
   tested: number;
@@ -339,6 +345,7 @@ export interface GroupSlot {
 }
 
 export interface Group {
+  filialId?: number;
   id: number;
   name: string;
   subject: string;
@@ -380,7 +387,10 @@ export interface StaffUser {
   role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher";
   isActive: boolean;
   position: string | null;
-  branchName: string | null;
+  /** Xodim filiali (markaziy rollarda va yuristda null; yurist uchun `filialIds`). */
+  filialId: number | null;
+  filialName: string | null;
+  filialIds: number[];
   subject: string | null;
   avatarUrl: string | null;
   lastLoginAt: string | null;
@@ -467,7 +477,7 @@ export const getGroupDepartures = (days: number) => adminApi<GroupDepartures>(`/
 export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
 export const getStaffUsersPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<StaffUser>>(`/users${buildQuery(params)}`);
-export type StaffProfileInput = { position?: string; branchName?: string; subject?: string };
+export type StaffProfileInput = { position?: string; filialId?: number; filialIds?: number[]; subject?: string };
 
 export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password?: string; monthlySalary?: number; role: StaffUser["role"] } & StaffProfileInput) =>
   adminApi<StaffUser & { generatedPassword?: string }>("/users", { method: "POST", body: JSON.stringify(input) });
@@ -509,6 +519,7 @@ export interface StudentProfile {
     testResults: ProfileTestResult[];
     claimedCefr: string | null;
     preferredTimes: string[];
+    transferredIn?: boolean;
     psychSubmitted: boolean;
     cefrOutcome: {
       claimed: string;

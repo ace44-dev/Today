@@ -1,3 +1,5 @@
+import { writeFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import {
   ConflictException,
   Injectable,
@@ -69,8 +71,8 @@ const SELECT = `
 export class RoomsService {
   constructor(private readonly dataSource: DataSource) {}
 
-  list() {
-    return this.dataSource.query(`${SELECT} ORDER BY r.is_active DESC, r.name`);
+  list(scope: FilialScope) {
+    return this.dataSource.query(`${SELECT} WHERE r.filial_id = ANY($1::int[]) ORDER BY r.is_active DESC, r.name`, [scope.ids]);
   }
 
   private async findOne(id: number) {
@@ -90,11 +92,11 @@ export class RoomsService {
     throw error;
   }
 
-  async create(dto: CreateRoomDto) {
+  async create(dto: CreateRoomDto, scope: FilialScope) {
     try {
       const rows = await this.dataSource.query(
-        `INSERT INTO rooms (name, capacity, note) VALUES ($1, $2, $3) RETURNING id`,
-        [dto.name.trim(), dto.capacity ?? 20, dto.note?.trim() ?? ''],
+        `INSERT INTO rooms (name, capacity, note, filial_id) VALUES ($1, $2, $3, $4) RETURNING id`,
+        [dto.name.trim(), dto.capacity ?? 20, dto.note?.trim() ?? '', writeFilial(scope)],
       );
       return this.findOne(rows[0].id);
     } catch (error) {

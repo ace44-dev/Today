@@ -25,12 +25,13 @@ export class TelegramTeacherAuthService {
     const telegramUserId = verifyInitData(initData, botToken);
     const rows = await this.dataSource.query(`
       SELECT u.id, u.full_name AS "fullName", u.email, u.phone,
-             f.name AS "filialName", s.name AS "schoolName"
+             COALESCE(f.name, uf.name) AS "filialName", s.name AS "schoolName"
       FROM teachers t
       JOIN users u ON u.id = t.user_id
+      LEFT JOIN filials uf ON uf.id = u.filial_id
       LEFT JOIN school_groups g ON g.teacher_id = t.id
       LEFT JOIN filials f ON f.id = g.filial_id
-      LEFT JOIN schools s ON s.id = f.school_id
+      LEFT JOIN schools s ON s.id = COALESCE(f.school_id, uf.school_id)
       WHERE t.telegram_user_id = $1 AND u.role = 'teacher' AND u.is_active = true
       ORDER BY g.id NULLS LAST
       LIMIT 1
@@ -58,7 +59,7 @@ export class TelegramTeacherAuthService {
         phone: user.phone ?? '',
         role: 'teacher',
         schoolName: user.schoolName ?? 'Roziy',
-        filialName: user.filialName ?? 'Asosiy filial',
+        filialName: user.filialName ?? '',
       },
     };
   }

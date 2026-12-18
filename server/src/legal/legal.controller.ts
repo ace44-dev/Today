@@ -1,3 +1,6 @@
+import { CurrentFilial } from '../filials/current-filial.js';
+import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
@@ -11,22 +14,23 @@ const ID = new ParseIntPipe();
 
 @ApiTags('Legal')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, FilialOwnedGuard)
+@FilialOwned('legal_cases')
 @Controller('legal/cases')
 export class LegalController {
   constructor(private readonly legal: LegalService) {}
 
   @Get()
   @Roles('superadmin', 'manager', 'yurist', 'accountant')
-  list() {
-    return this.legal.list();
+  list(@CurrentFilial() scope: FilialScope) {
+    return this.legal.list(scope);
   }
 
   // Shikoyatni moliya (superadmin/menejer/buxgalter) yuboradi.
   @Post()
   @Roles('superadmin', 'manager', 'accountant')
-  create(@Body() dto: CreateCaseDto, @Req() request: AuthenticatedRequest) {
-    return this.legal.create(dto, request.user!.sub);
+  create(@Body() dto: CreateCaseDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.legal.create(dto, request.user!.sub, scope);
   }
 
   // Quyidagilarni yurist va superadmin bajaradi.

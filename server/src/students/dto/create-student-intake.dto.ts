@@ -8,7 +8,6 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator';
-import { COURSE_NAMES } from '../courses.js';
 
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 /** CEFR (skill) testi faqat shu fanlar uchun beriladi. */
@@ -134,11 +133,12 @@ export class CreateStudentIntakeDto {
   @Matches(PHONE, { each: true })
   mother_extra_phones?: string[];
 
-  /** Tanlangan kurslar (`students/courses.ts` ro'yxatidan). */
+  /** Tanlangan kurslar (kurslar katalogidan; nom servisda tekshiriladi). */
   @Filled()
   @IsArray()
   @ArrayMaxSize(40)
-  @IsIn(COURSE_NAMES, { each: true })
+  @IsString({ each: true })
+  @MaxLength(150, { each: true })
   courses?: string[];
 
   @Filled()

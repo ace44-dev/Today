@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import AvatarFace from './AvatarFace';
+import FilialSwitch from './FilialSwitch';
 
 /**
  * Yon paneldagi foydalanuvchi bloki: ismni bosganda shu panelning profil sahifasi ochiladi
@@ -8,6 +9,8 @@ import AvatarFace from './AvatarFace';
  */
 export default function UserBlock({ name, roleLabel, onLogout }: { name: string; roleLabel: string; onLogout: () => void }) {
   return (
+    <>
+    <FilialSwitch />
     <div className="mg-user">
       <Link to="profile" className="mg-user-link" title="Profil" aria-label={`Profil: ${name}`}>
         <div className="mg-avatar"><AvatarFace fallback={(name || 'A').charAt(0).toUpperCase()} /></div>
@@ -20,5 +23,6 @@ export default function UserBlock({ name, roleLabel, onLogout }: { name: string;
         <LogOut size={18} />
       </button>
     </div>
+    </>
   );
 }

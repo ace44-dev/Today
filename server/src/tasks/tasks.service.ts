@@ -1,3 +1,5 @@
+import type { FilialScope } from '../filials/filial-scope.js';
+import { userInScope } from '../filials/user-scope.js';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
@@ -165,9 +167,9 @@ export class TasksService {
   constructor(private readonly dataSource: DataSource) {}
 
   /** Superadmin hammasini, menejer o'ziga berilgan va o'zi bergan vazifalarni, boshqalar faqat o'ziga berilganlarni ko'radi. */
-  async list(user: { sub: number; role: string }, filters: { assigneeId?: number; status?: string } = {}) {
-    const params: unknown[] = [];
-    const where: string[] = [];
+  async list(user: { sub: number; role: string }, scope: FilialScope, filters: { assigneeId?: number; status?: string } = {}) {
+    const params: unknown[] = [scope.ids];
+    const where: string[] = [`EXISTS (SELECT 1 FROM users au WHERE au.id = t.assignee_id AND ${userInScope('au', '$1', scope)})`];
     if (user.role === 'manager') {
       params.push(user.sub);
       where.push(`(t.assignee_id = $${params.length} OR t.created_by = $${params.length})`);
@@ -191,7 +193,7 @@ export class TasksService {
   }
 
   /** Direktor uchun hisobot: umumiy holat va xodimlar kesimida. */
-  async stats() {
+  async stats(scope: FilialScope) {
     const rows: Array<{
       assigneeId: number; fullName: string; role: string;
       total: number; completed: number; inProgress: number; pending: number; overdue: number;
@@ -214,7 +216,8 @@ export class TasksService {
         ROUND((AVG(EXTRACT(EPOCH FROM (t.finished_at - t.created_at)) / 3600)
           FILTER (WHERE t.total_steps > 0 AND t.done_steps = t.total_steps))::numeric, 1)::float AS "avgHours"
       FROM users u JOIN t ON t.assignee_id = u.id
-      GROUP BY u.id ORDER BY total DESC, u.full_name`);
+      WHERE ${userInScope('u', '$1', scope)}
+      GROUP BY u.id ORDER BY total DESC, u.full_name`, [scope.ids]);
     const totals = rows.reduce(
       (sum, row) => ({
         total: sum.total + row.total,
@@ -263,15 +266,15 @@ export class TasksService {
   }
 
   /** Vazifa berish mumkin bo'lgan faol xodimlar. */
-  assignees(actorRole: string) {
+  assignees(actorRole: string, scope: FilialScope) {
     return this.dataSource.query(
-      `SELECT id, full_name AS "fullName", role FROM users
-       WHERE is_active = true AND role = ANY($1) ORDER BY role, full_name`,
-      [this.assigneeRolesFor(actorRole)],
+      `SELECT id, full_name AS "fullName", role FROM users u
+       WHERE is_active = true AND role = ANY($1) AND ${userInScope('u', '$2', scope)} ORDER BY role, full_name`,
+      [this.assigneeRolesFor(actorRole), scope.ids],
     );
   }
 
-  async create(dto: CreateTaskDto, actor: { sub: number; role: string }) {
+  async create(dto: CreateTaskDto, actor: { sub: number; role: string }, scope: FilialScope) {
     const creatorId = actor.sub;
     const kpiAmount = dto.kpiAmount ?? 0;
     if (kpiAmount > 0 && actor.role !== 'superadmin') throw new ForbiddenException('KPI summasini faqat superadmin belgilaydi.');
@@ -280,10 +283,11 @@ export class TasksService {
       throw new BadRequestException('Bu rolga vazifa bera olmaysiz.');
     }
     const assignees: Array<{ id: number; role: string }> = dto.assigneeRole
-      ? await this.dataSource.query(`SELECT id, role FROM users WHERE is_active = true AND role = $1 ORDER BY full_name`, [dto.assigneeRole])
-      : await this.dataSource.query(`SELECT id, role FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`, [
+      ? await this.dataSource.query(`SELECT id, role FROM users u WHERE is_active = true AND role = $1 AND ${userInScope('u', '$2', scope)} ORDER BY full_name`, [dto.assigneeRole, scope.ids])
+      : await this.dataSource.query(`SELECT id, role FROM users u WHERE id = $1 AND is_active = true AND role = ANY($2) AND ${userInScope('u', '$3', scope)}`, [
           dto.assigneeId,
           this.assigneeRolesFor(actor.role),
+          scope.ids,
         ]);
     if (!assignees.length) throw new BadRequestException(dto.assigneeRole ? 'Bu rolda faol xodim yöq.' : 'Vazifa beriladigan xodim topilmadi.');
     if (kpiAmount > 0 && assignees.some((person) => !(KPI_ROLES as readonly string[]).includes(person.role))) {
@@ -319,7 +323,7 @@ export class TasksService {
     return Promise.all(taskIds.map(async (id) => present(await this.getRow(id))));
   }
 
-  async update(id: number, dto: UpdateTaskDto, actor: { sub: number; role: string }) {
+  async update(id: number, dto: UpdateTaskDto, actor: { sub: number; role: string }, scope: FilialScope) {
     const actorId = actor.sub;
     const task = await this.assertCanManage(id, actor);
     if (dto.kpiAmount !== undefined && dto.kpiAmount !== task.kpiAmount) {
@@ -336,8 +340,8 @@ export class TasksService {
     if (task.steps.length + newTitles.length > 30) throw new BadRequestException('Bosqiçlar soni 30 tadan oşmasin.');
     if (reassigned) {
       const [assignee] = await this.dataSource.query(
-        `SELECT id, role FROM users WHERE id = $1 AND is_active = true AND role = ANY($2)`,
-        [dto.assigneeId, this.assigneeRolesFor(actor.role)],
+        `SELECT id, role FROM users u WHERE id = $1 AND is_active = true AND role = ANY($2) AND ${userInScope('u', '$3', scope)}`,
+        [dto.assigneeId, this.assigneeRolesFor(actor.role), scope.ids],
       );
       if (!assignee) throw new BadRequestException('Vazifa beriladigan xodim topilmadi.');
       if ((dto.kpiAmount ?? task.kpiAmount) > 0 && !(KPI_ROLES as readonly string[]).includes(assignee.role)) {

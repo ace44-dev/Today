@@ -1,3 +1,5 @@
+import type { FilialScope } from '../filials/filial-scope.js';
+import { userInScope } from '../filials/user-scope.js';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { syncMakeups } from './makeups-sync.js';
@@ -32,10 +34,10 @@ export class MakeupsService {
   }
 
   /** Superadmin/menejer — hammasi; support teacher — ochiq (olish mumkin) va o'ziga tegishlilar. */
-  async list(actor: Actor, status?: string) {
+  async list(actor: Actor, status: string | undefined, scope: FilialScope) {
     await this.sync();
-    const params: unknown[] = [];
-    const where: string[] = [];
+    const params: unknown[] = [scope.ids];
+    const where: string[] = ['g.filial_id = ANY($1::int[])'];
     if (status) {
       if (!['open', 'assigned', 'done', 'cancelled'].includes(status)) throw new BadRequestException('Notöğri holat.');
       params.push(status);
@@ -51,8 +53,8 @@ export class MakeupsService {
     );
   }
 
-  supportTeachers() {
-    return this.dataSource.query(`SELECT id, full_name AS "fullName" FROM users WHERE role = 'support_teacher' AND is_active = true ORDER BY full_name`);
+  supportTeachers(scope: FilialScope) {
+    return this.dataSource.query(`SELECT id, full_name AS "fullName" FROM users u WHERE role = 'support_teacher' AND is_active = true AND ${userInScope('u', '$1', scope)} ORDER BY full_name`, [scope.ids]);
   }
 
   private async lockMakeup(manager: EntityManager, id: number) {
@@ -80,8 +82,8 @@ export class MakeupsService {
   }
 
   /** Superadmin/menejer darsni support teacherga biriktiradi (yoki boshqasiga o'tkazadi). */
-  async assign(id: number, dto: AssignMakeupDto) {
-    const [support] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND role = 'support_teacher' AND is_active = true`, [dto.supportTeacherId]);
+  async assign(id: number, dto: AssignMakeupDto, scope: FilialScope) {
+    const [support] = await this.dataSource.query(`SELECT id FROM users u WHERE id = $1 AND role = 'support_teacher' AND is_active = true AND ${userInScope('u', '$2', scope)}`, [dto.supportTeacherId, scope.ids]);
     if (!support) throw new NotFoundException('Support teacher topilmadi.');
     await this.dataSource.transaction(async (manager) => {
       const row = await this.lockMakeup(manager, id);

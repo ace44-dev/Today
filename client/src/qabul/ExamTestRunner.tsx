@@ -13,8 +13,29 @@ type Session = {
 
 type Finished = { score: number; total: number; level: number; ended: 'completed' | 'stopped' | 'time' };
 
-/** Oddiy test: 3 bosqich × 15 savol (server `exam-scoring.ts` bilan bir xil). */
+/** Bosqichdagi eng ko'p savol (server `exam-scoring.ts` bilan bir xil); haqiqiy sonlar `test.levelSizes` da. */
 const QUESTIONS_PER_LEVEL = 15;
+
+/** Har bosqich qaysi savol raqamidan boshlanadi (0 dan); server yubormagan bo'lsa 15 tadan. */
+function levelStarts(sizes: number[] | undefined, total: number): number[] {
+  const list = sizes && sizes.length > 0 ? sizes : [0, 1, 2].map((level) => Math.max(0, Math.min(QUESTIONS_PER_LEVEL, total - level * QUESTIONS_PER_LEVEL)));
+  const starts: number[] = [];
+  let at = 0;
+  for (const size of list) {
+    starts.push(at);
+    at += size;
+  }
+  return starts;
+}
+
+/** Savol raqami qaysi bosqichda (0 dan). */
+function levelOf(starts: number[], index: number): number {
+  let level = 0;
+  starts.forEach((start, i) => {
+    if (index >= start) level = i;
+  });
+  return level;
+}
 const LEVEL_LABELS = ['Oson', 'Örta', 'Murakkab'];
 
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -206,7 +227,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       return;
     }
     const nextSession = { ...session, questionIndex: session.questionIndex + 1 };
-    if (nextSession.questionIndex % QUESTIONS_PER_LEVEL === 0 && !submittingRef.current) {
+    if (levelStarts(test.levelSizes, test.questions.length).slice(1).includes(nextSession.questionIndex) && !submittingRef.current) {
       void checkLevelEnd(session.questionIndex, nextSession);
       return;
     }
@@ -254,7 +275,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
           <span className="exam-run-kicker">TEST TAYYOR</span>
           <h1>{test.fullName}</h1>
           <p>{test.subject}{test.grade ? ` · ${test.grade}` : ''} · {test.questions.length} ta savol{test.timeLimitMin ? ` · ${test.timeLimitMin} daqiqa` : ''}</p>
-          {test.minCorrect ? <p className="exam-run-ready-instruction">Har {QUESTIONS_PER_LEVEL} ta savolda kamida {test.minCorrect} tasiga töğri javob bering, aks holda test şu yerda töxtaydi.</p> : null}
+          {test.minCorrect ? <p className="exam-run-ready-instruction">Har bosqichdagi savollarning kamida {Math.round((test.minCorrect / QUESTIONS_PER_LEVEL) * 100)}% iga töğri javob bering, aks holda test şu yerda töxtaydi.</p> : null}
           <p className="exam-run-ready-instruction">Qurilmani öquvçiga bering. Tayyor bölsa, tugmani bosib testni boşlang.</p>
           <div className="exam-run-ready-actions">
             <button type="button" onClick={() => void startTest()}>Testni boşlaş <span>→</span></button>
@@ -270,7 +291,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
           <div className="exam-run-quiz-progress"><span style={{ width: `${((session.questionIndex + 1) / test.questions.length) * 100}%` }} /></div>
           <div className="exam-run-levels">
             {LEVEL_LABELS.map((level, index) => (
-              <span key={level} className={Math.floor(session.questionIndex / QUESTIONS_PER_LEVEL) === index ? 'current' : Math.floor(session.questionIndex / QUESTIONS_PER_LEVEL) > index ? 'done' : ''}>{level}</span>
+              <span key={level} className={levelOf(levelStarts(test.levelSizes, test.questions.length), session.questionIndex) === index ? 'current' : levelOf(levelStarts(test.levelSizes, test.questions.length), session.questionIndex) > index ? 'done' : ''}>{level}</span>
             ))}
           </div>
           <h1>{question.prompt}</h1>

@@ -237,6 +237,14 @@ function OverviewTab({ data, view }: { data: Analytics; view: View }) {
         <Kpi icon={<AlertTriangle size={18} />} label="Qarzdorlik" value={data.debt.total} format={som} hint={`${data.debt.debtors} ta öquvçi`} tone={data.debt.total > 0 ? "red" : "navy"} />
         <Kpi icon={<Package size={18} />} label="Kitob tuşumi" value={m.book} format={som} delta={<Delta now={m.book} prev={m.prev.book} />} />
       </div>
+      {(data.filials?.length ?? 0) > 1 && (
+        <Card title="Filiallar solişturuvi" note="Tanlangan davr böyiça" wide>
+          <table className="an-table">
+            <thead><tr><th>Filial</th><th>Tuşum</th><th>Xarajat</th><th>Yangi öquvçi</th><th>Faol guruh</th></tr></thead>
+            <tbody>{data.filials!.map((f) => <tr key={f.id}><td>{f.name}</td><td>{som(f.income)}</td><td>{som(f.expenses)}</td><td>{f.students} ta</td><td>{f.groups} ta</td></tr>)}</tbody>
+          </table>
+        </Card>
+      )}
       <div className="an-grid is-2-1">
         <Card title="Tuşum dinamikasi" note={grainNote(data.range.grain)} right={<Legend items={[["Kurs", C.navy], ["Kitob", C.green], ["Xarajat", C.gray], ["Xodimlar", C.amber]]} />}>
           <AreaChart labels={ms.labels} series={[{ name: "Kurs", color: C.navy, values: ms.course, area: true }, { name: "Kitob", color: C.green, values: ms.book, area: true }, { name: "Xarajat", color: C.gray, values: ms.expenses }, { name: "Xodimlar", color: C.amber, values: ms.staff }]} />

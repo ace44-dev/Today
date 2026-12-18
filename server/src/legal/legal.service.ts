@@ -1,3 +1,5 @@
+import { writeFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { returnedRows } from '../common/returned-rows.js';
@@ -38,8 +40,8 @@ export class LegalService {
     private readonly uploads: UploadsService,
   ) {}
 
-  list() {
-    return this.dataSource.query(`${CASE_SELECT} ORDER BY c.created_at DESC, c.id DESC`);
+  list(scope: FilialScope) {
+    return this.dataSource.query(`${CASE_SELECT} WHERE c.filial_id = ANY($1::int[]) ORDER BY c.created_at DESC, c.id DESC`, [scope.ids]);
   }
 
   private async get(id: number) {
@@ -55,7 +57,16 @@ export class LegalService {
 
   private touch = `updated_at = now()`;
 
-  async create(dto: CreateCaseDto, userId: number) {
+  async create(dto: CreateCaseDto, userId: number, scope: FilialScope) {
+    // Shikoyat o'quvchi filialiga tegishli; o'quvchi ko'rsatilmasa — joriy tanlangan filialga.
+    let filialId: number;
+    if (dto.studentId) {
+      const [student] = await this.dataSource.query(`SELECT filial_id AS "filialId" FROM student_intakes WHERE id = $1 AND filial_id = ANY($2::int[])`, [dto.studentId, scope.ids]);
+      if (!student) throw new NotFoundException('Öquvçi topilmadi.');
+      filialId = student.filialId;
+    } else {
+      filialId = writeFilial(scope);
+    }
     if (dto.studentId) {
       const [open] = await this.dataSource.query(
         `SELECT 1 FROM legal_cases WHERE student_id = $1 AND category = $2 AND status IN ('new', 'in_progress')`,
@@ -64,12 +75,12 @@ export class LegalService {
       if (open) throw new ConflictException('Bu öquvçi böyiça oçiq şikoyat allaqaçon yuborilgan.');
     }
     const rows = await this.dataSource.query(
-      `INSERT INTO legal_cases (source, category, priority, title, description, student_id, student_name, group_name, amount, created_by, created_by_name)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+      `INSERT INTO legal_cases (source, category, priority, title, description, student_id, student_name, group_name, amount, created_by, created_by_name, filial_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
       [
         dto.source, dto.category, dto.priority ?? 'normal', dto.title.trim(), dto.description?.trim() ?? '',
         dto.studentId ?? null, dto.studentName.trim(), dto.groupName?.trim() ?? '', Math.round(dto.amount),
-        userId, await this.nameOf(userId),
+        userId, await this.nameOf(userId), filialId,
       ],
     );
     return this.get(rows[0].id);

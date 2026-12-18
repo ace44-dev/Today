@@ -41,6 +41,7 @@ export type StudentExamQuestion = {
   choices: string[];
   answerIndex: number;
   topic?: string;
+  level?: number;
 };
 
 @Entity('student_intakes')
@@ -131,6 +132,10 @@ export class StudentIntake {
 
   @Column({ name: 'registered_by', type: 'integer', nullable: true })
   registeredBy: number | null;
+
+  /** O'quvchi qabul qilingan filial. */
+  @Column({ name: 'filial_id', type: 'integer' })
+  filialId: number;
 
   @Column({ name: 'exam_status', type: 'text', default: 'waiting' })
   examStatus: StudentExamStatus;

@@ -20,6 +20,8 @@ import DealsPage from './admin/DealsPage';
 import CoursePlansAdminPage from './course-plans/CoursePlansAdminPage';
 import CoursePlansPage from './course-plans/CoursePlansPage';
 import StudentProfilePage from './admin/StudentProfilePage';
+import TransfersPage from './admin/TransfersPage';
+import FilialRail from './components/FilialRail';
 import RegisterStudentPage from './admin/RegisterStudentPage';
 import ExaminerPanel, { ExamResultsPage, ExamTabletsPage } from './admin/ExaminerPanel';
 import ExamEventPage from './admin/ExamEventPage';
@@ -147,11 +149,14 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
+            <Route path="roster" element={<StudentsPage mode="enrolled" />} />
+            <Route path="untested" element={<StudentsPage mode="untested" />} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
             <Route path="course-plans" element={<CoursePlansAdminPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id/edit" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
+            <Route path="transfers" element={<TransfersPage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="shop" element={<ShopPage />} />
@@ -336,6 +341,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <FilialRail />
       <Routes>
         <Route path="/telegram" element={<TelegramEntry />} />
         <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />

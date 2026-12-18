@@ -21,6 +21,7 @@ import {
   type PaymentMethod,
   type ReminderReport,
 } from "../services/academicApi";
+import FilialTag from "../components/FilialTag";
 import { getGroups, getStudents, type Group, type Student } from "../services/api";
 import { getUserRole } from "../services/auth";
 import { downloadFinanceReport } from "../services/financeReport";
@@ -268,7 +269,7 @@ export default function FinancePage() {
                   {paymentsList.items.map((p) => (
                     <tr key={p.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(p.paidAt)}<span className="ml-2 text-xs text-gray-500">· kiritilgan {enteredAt(p.createdAt)}</span></td>
-                      <td className="px-5 py-4"><strong className="text-gray-900">{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}{p.receiptUrl && <a href={assetUrl(p.receiptUrl)} target="_blank" rel="noreferrer" className="block text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
+                      <td className="px-5 py-4"><strong className="text-gray-900"><FilialTag id={p.filialId} />{p.studentName}</strong>{p.note && <span className="block text-xs text-gray-500">{p.note}</span>}{p.receiptUrl && <a href={assetUrl(p.receiptUrl)} target="_blank" rel="noreferrer" className="block text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
                       <td className="px-5 py-4 text-gray-700">{p.groupName ?? "—"}</td>
                       <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{methodLabel(p.method)}</Badge></td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(p.amount)}</td>
@@ -341,7 +342,7 @@ export default function FinancePage() {
                   {expensesList.items.map((e) => (
                     <tr key={e.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(e.spentAt)}</td>
-                      <td className="px-5 py-4 font-semibold text-gray-900">{e.category}</td>
+                      <td className="px-5 py-4 font-semibold text-gray-900"><FilialTag id={e.filialId} />{e.category}</td>
                       <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
                       <td className="px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni öçiriş" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>

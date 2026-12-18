@@ -1,3 +1,6 @@
+import { CurrentFilial } from '../filials/current-filial.js';
+import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import {
   BadRequestException,
   Body,
@@ -30,7 +33,7 @@ import { FinanceService } from './finance.service.js';
 
 @ApiTags('Finance')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, FilialOwnedGuard)
 @Controller('finance')
 export class FinanceController {
   constructor(
@@ -48,6 +51,7 @@ export class FinanceController {
     @Query('groupId') groupId?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @CurrentFilial() scope?: FilialScope,
   ) {
     const group = Math.floor(Number(groupId));
     return this.financeService.listPayments(from, to, {
@@ -55,13 +59,13 @@ export class FinanceController {
       method,
       groupId: group >= 1 ? group : undefined,
       paging: parsePage(page, pageSize),
-    });
+    }, scope!);
   }
 
   @Post('payments')
   @Roles('superadmin', 'manager', 'accountant')
-  createPayment(@Body() dto: CreatePaymentDto, @Req() request: AuthenticatedRequest) {
-    return this.financeService.createPayment(dto, request.user!.sub);
+  createPayment(@Body() dto: CreatePaymentDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.financeService.createPayment(dto, request.user!.sub, scope);
   }
 
   @Get('payment-methods')
@@ -83,6 +87,7 @@ export class FinanceController {
   }
 
   @Delete('payments/:id')
+  @FilialOwned('payments')
   @Roles('superadmin')
   deletePayment(@Param('id', ParseIntPipe) id: number) {
     return this.financeService.deletePayment(id);
@@ -97,17 +102,19 @@ export class FinanceController {
     @Query('category') category?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @CurrentFilial() scope?: FilialScope,
   ) {
-    return this.financeService.listExpenses(from, to, { q, category, paging: parsePage(page, pageSize) });
+    return this.financeService.listExpenses(from, to, { q, category, paging: parsePage(page, pageSize) }, scope!);
   }
 
   @Post('expenses')
   @Roles('superadmin', 'accountant')
-  createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest) {
-    return this.financeService.createExpense(dto, request.user!.sub);
+  createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.financeService.createExpense(dto, request.user!.sub, scope);
   }
 
   @Delete('expenses/:id')
+  @FilialOwned('expenses')
   @Roles('superadmin')
   deleteExpense(@Param('id', ParseIntPipe) id: number) {
     return this.financeService.deleteExpense(id);
@@ -115,8 +122,8 @@ export class FinanceController {
 
   @Get('plan')
   @Roles('superadmin', 'accountant')
-  plan(@Query('month') month: string | undefined, @Req() request: AuthenticatedRequest) {
-    return this.financeService.monthPlan(month, request.user!.sub, request.user!.role);
+  plan(@Query('month') month: string | undefined, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.financeService.monthPlan(month, request.user!.sub, request.user!.role, scope);
   }
 
   @Get('course-prices')
@@ -138,12 +145,13 @@ export class FinanceController {
     @Query('q') q?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @CurrentFilial() scope?: FilialScope,
   ) {
     const parsed = Math.floor(Number(groupId));
     return this.financeService.debts(parsed >= 1 ? parsed : undefined, {
       q,
       paging: parsePage(page, pageSize),
-    });
+    }, scope!);
   }
 
   @Get('report')
@@ -155,8 +163,9 @@ export class FinanceController {
     @Res({ passthrough: true }) response: Response,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @CurrentFilial() scope?: FilialScope,
   ) {
-    const { buffer, filename } = await this.report.build(from, to, request.user!.sub);
+    const { buffer, filename } = await this.report.build(from, to, request.user!.sub, scope!);
     response.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -167,8 +176,8 @@ export class FinanceController {
 
   @Get('summary')
   @Roles('superadmin', 'accountant')
-  summary(@Query('months') months?: string) {
+  summary(@CurrentFilial() scope: FilialScope, @Query('months') months?: string) {
     const parsed = Math.floor(Number(months));
-    return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12);
+    return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12, scope);
   }
 }

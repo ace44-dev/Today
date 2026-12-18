@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSnapshot, countWords, entranceBreakdown, entranceLevel, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type SourcePaper } from './exam-event-logic.js';
+import { buildSnapshot, countWords, entranceBreakdown, entranceLevel, waitText, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type SourcePaper } from './exam-event-logic.js';
 
 const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
   id: 7, kind: 'midterm', title: 'Oraliq', subject: 'Matematika', durationMin: 45,
@@ -141,5 +141,14 @@ describe('entrance result', () => {
 
   it('maps the percent to the group level', () => {
     expect([0, 34, 35, 59, 60, 79, 80, 100].map(entranceLevel)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+});
+
+describe('waitText', () => {
+  it('says the remaining wait in minutes and seconds', () => {
+    expect(waitText(5 * 60_000)).toBe('5 daqiqa');
+    expect(waitText(4 * 60_000 + 20_000)).toBe('4 daqiqa 20 soniya');
+    expect(waitText(35_000)).toBe('35 soniya');
+    expect(waitText(400)).toBe('1 soniya');
   });
 });

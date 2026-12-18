@@ -22,7 +22,7 @@ describe('parseQuestionText', () => {
   });
 
   it('reports questions with a missing answer, wrong option count or duplicates', () => {
-    const result = parseQuestionText(`Q1?\nA) a\nB) b\nC) c\nD) d\n\nQ2?\nA) a\nB) b\n*C) c\n\nQ3?\nA) x\nB) x\n*C) y\nD) z`);
+    const result = parseQuestionText(`Q1?\nA) a\nB) b\nC) c\nD) d\n\nQ2?\n*A) a\n\nQ3?\nA) x\nB) x\n*C) y\nD) z`);
     expect(result.questions).toEqual([]);
     expect(result.errors).toHaveLength(3);
     expect(result.errors[0]).toContain('Q1?');
@@ -31,5 +31,16 @@ describe('parseQuestionText', () => {
   it('detects the text format but not csv', () => {
     expect(looksLikeQuestionText('Q?\nA) a\nB) b\nC) c\nD) d')).toBe(true);
     expect(looksLikeQuestionText('subject;level;savol;v1;v2;v3;v4;togri\nMatematika;1;2+2?;3;4;5;6;2')).toBe(false);
+  });
+
+  it('accepts more than four options and up to eight', () => {
+    const { questions, errors } = parseQuestionText('1. Pick one\nA) a\nB) b\nC) c\nD) d\n*E) e\nF) f');
+    expect(errors).toEqual([]);
+    expect(questions[0]).toMatchObject({ options: ['a', 'b', 'c', 'd', 'e', 'f'], correctIndex: 4 });
+  });
+
+  it('rejects a single option and an answer letter that does not exist', () => {
+    expect(parseQuestionText('1. Only one\n*A) a').errors[0]).toContain('variant');
+    expect(parseQuestionText('1. Pick\nA) a\nB) b\nJavob: E').errors[0]).toContain('Javob');
   });
 });

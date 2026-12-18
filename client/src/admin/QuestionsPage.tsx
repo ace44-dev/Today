@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { CircleHelp, ClipboardPaste, Download, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { CircleHelp, ClipboardPaste, Download, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import {
   createExamQuestion,
   deleteExamQuestion,
@@ -17,7 +17,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const LEVEL_NAMES = ["1-bosqich (oson)", "2-bosqiç (örta)", "3-bosqich (murakkab)"];
-const REQUIRED_PER_LEVEL = 15; // server ham shuni talab qiladi (3 bosqich × 15 savol)
+const REQUIRED_PER_LEVEL = 5; // server ham shuni talab qiladi (har bosqichda kamida 5; test 15 tagacha oladi)
 
 /** Matn formati namunasi: muallif Word yoki Telegramdan shu ko'rinishda nusxalaydi. */
 const SAMPLE_TEXT = `1-bosqich
@@ -243,7 +243,7 @@ export default function QuestionsPage() {
               <li key={question.id} className={`flex items-start justify-between gap-4 px-5 py-4 ${question.isActive ? "" : "opacity-60"}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-gray-900"><span className="mr-2 text-gray-400">{(list.page - 1) * list.pageSize + index + 1}.</span>{question.prompt}</p>
-                  {question.options?.length === 4 ? (
+                  {question.options && question.options.length >= MIN_OPTIONS ? (
                     <ul className="mt-1.5 space-y-0.5 text-sm text-gray-600">
                       {question.options.map((option, i) => (
                         <li key={i} className={i === question.correctIndex ? "font-semibold text-green-700" : ""}>
@@ -296,7 +296,9 @@ export default function QuestionsPage() {
   );
 }
 
-const OPTION_LABELS = ["A", "B", "C", "D"];
+const OPTION_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const MIN_OPTIONS = 2;
+const MAX_OPTIONS = OPTION_LABELS.length;
 
 function QuestionDialog({ question, subject, level, subjectNames, onClose, onSaved }: {
   question: ExamQuestion | null;
@@ -309,14 +311,15 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
   const [subjectValue, setSubjectValue] = useState(question?.subject ?? subject);
   const [levelValue, setLevelValue] = useState(question?.level ?? level);
   const [prompt, setPrompt] = useState(question?.prompt ?? "");
-  const initialOptions = question?.options?.length === 4
+  const initialOptions = question?.options && question.options.length >= MIN_OPTIONS
     ? [...question.options]
     : question
       ? [question.answer, "", "", ""]
       : ["", "", "", ""];
   const [options, setOptions] = useState<string[]>(initialOptions);
   const [correctIndex, setCorrectIndex] = useState(question?.correctIndex ?? 0);
-  const [topic, setTopic] = useState(question?.topic ?? "");
+  // Mavzu endi so'ralmaydi; tahrirlanayotgan savolning eski mavzusi saqlanib qoladi.
+  const topic = question?.topic ?? "";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -324,14 +327,25 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
     setOptions((current) => current.map((item, i) => (i === index ? value : item)));
   }
 
+  function addOption() {
+    setOptions((current) => (current.length < MAX_OPTIONS ? [...current, ""] : current));
+  }
+
+  /** Variantni olib tashlaydi; to'g'ri javob belgisi o'z variantida qoladi (o'chirilgan bo'lsa A ga qaytadi). */
+  function removeOption(index: number) {
+    if (options.length <= MIN_OPTIONS) return;
+    setOptions((current) => current.filter((_, i) => i !== index));
+    setCorrectIndex((current) => (current === index ? 0 : current > index ? current - 1 : current));
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     const trimmed = options.map((item) => item.trim());
     if (trimmed.some((item) => !item)) {
-      setError("4 ta javob variantining barçasini töldiring.");
+      setError("Barça javob variantlarini töldiring yoki ortiqçasini olib taşlang.");
       return;
     }
-    if (new Set(trimmed).size !== 4) {
+    if (new Set(trimmed).size !== trimmed.length) {
       setError("Javob variantlari bir-biridan farq qilişi kerak.");
       return;
     }
@@ -395,14 +409,21 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
                 placeholder={`Variant ${OPTION_LABELS[index]}`}
                 className={`flex-1 ${inputClass}`}
               />
+              {options.length > MIN_OPTIONS && (
+                <button type="button" onClick={() => removeOption(index)} aria-label={`${OPTION_LABELS[index]} variantni olib taşlaş`} title="Variantni olib taşlaş"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-400 transition hover:bg-red-50 hover:text-red-600">
+                  <X size={16} />
+                </button>
+              )}
             </div>
           ))}
+          {options.length < MAX_OPTIONS && (
+            <button type="button" onClick={addOption} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-green-700 transition hover:bg-green-50">
+              <Plus size={16} /> Variant qöşiş
+            </button>
+          )}
         </div>
       </fieldset>
-      <label className="block text-sm font-semibold text-gray-700">Mavzu (ixtiyoriy)
-        <input maxLength={120} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Kasrlar" className={`mt-1.5 ${inputClass}`} />
-        <span className="mt-1 block text-xs font-normal text-gray-500">Öquvçi guruhga qöşilganda öqituvçiga qaysi mavzularda bilimi kamligi şu böyiça yuboriladi.</span>
-      </label>
       <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
     </Dialog>
   );

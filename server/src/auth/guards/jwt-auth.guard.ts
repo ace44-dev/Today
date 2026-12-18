@@ -3,12 +3,15 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { ROLES_KEY, type AppRole } from '../roles.js';
+import type { FilialScope } from '../../filials/filial-scope.js';
+import { FilialScopeService } from '../../filials/filial-scope.service.js';
 
 export interface JwtPayload {
   sub: number;
@@ -18,6 +21,8 @@ export interface JwtPayload {
 
 export type AuthenticatedRequest = Request & {
   user?: JwtPayload;
+  /** So'rov ko'radigan filiallar (`X-Filial` sarlavhasi bo'yicha); o'quvchi tokenida bo'lmaydi. */
+  filial?: FilialScope;
 };
 
 @Injectable()
@@ -25,6 +30,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
+    @Optional() private readonly filialScope?: FilialScopeService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,6 +61,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     request.user = payload;
+    if (this.filialScope && payload.role !== 'student') {
+      const header = request.headers['x-filial'];
+      request.filial = await this.filialScope.forRequest(payload, Array.isArray(header) ? header[0] : header);
+    }
     return true;
   }
 }

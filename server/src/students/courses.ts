@@ -5,7 +5,7 @@
  *
  * Klientdagi `client/src/qabul/courses.ts` bilan bir xil nomlar bo'lishi shart.
  */
-export type CourseDef = { name: string; subjects: string[] };
+export type CourseDef = { name: string; subjects: string[]; skills?: boolean };
 
 const ENGLISH = 'Ingliz tili';
 const IELTS = 'IELTS';
@@ -53,10 +53,10 @@ export const COURSES: CourseDef[] = [
 export const COURSE_NAMES = COURSES.map((course) => course.name);
 
 /** Tanlangan kurslardan imtihon fanlari (takrorsiz, katalog tartibida). */
-export function examSubjectsOf(courses: string[]): string[] {
+export function examSubjectsOf(courses: string[], catalog: CourseDef[] = COURSES): string[] {
   const chosen = new Set(courses);
   const subjects: string[] = [];
-  for (const course of COURSES) {
+  for (const course of catalog) {
     if (!chosen.has(course.name)) continue;
     for (const subject of course.subjects) if (!subjects.includes(subject)) subjects.push(subject);
   }
@@ -71,6 +71,10 @@ export function examSubjectsOf(courses: string[]): string[] {
 export type ExamKind = 'skills' | 'standard';
 export const SKILL_EXAM_COURSES = ['CEFR', 'IELTS'] as const;
 
-export function examKindOf(courses: string[]): ExamKind {
+export function examKindOf(courses: string[], catalog?: CourseDef[]): ExamKind {
+  if (catalog) {
+    const skills = new Set(catalog.filter((course) => course.skills).map((course) => course.name));
+    return courses.some((name) => skills.has(name)) ? 'skills' : 'standard';
+  }
   return courses.some((name) => (SKILL_EXAM_COURSES as readonly string[]).includes(name)) ? 'skills' : 'standard';
 }

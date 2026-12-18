@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, GraduationCap, Tablet as TabletIcon } from 'lucide-react'
+import { CheckCircle2, GraduationCap, Hourglass, KeyRound, Tablet as TabletIcon } from 'lucide-react'
 
 import ExamTestRunner from './ExamTestRunner'
 import PsychTest from './PsychTest'
@@ -52,7 +52,7 @@ export function TabletPicker() {
 						const label = tablet.assignment ? `${tablet.assignment.studentName} testda` : busy ? 'band' : 'böş'
 						return (
 							<Link key={tablet.id} to={busy ? '#' : `/tablet/${tablet.id}`} onClick={event => busy && event.preventDefault()} aria-disabled={busy}>
-								<button type="button" disabled={busy} title={label} className={tablet.assignment ? 'testing' : ''}>{tablet.id}<small>{label}</small></button>
+								<button type="button" disabled={busy} title={label} className={tablet.assignment ? 'testing' : ''}>{tablet.name}<small>{tablet.kind === 'imtihon' ? 'imtihon · ' : 'qabul · '}{label}</small></button>
 							</Link>
 						)
 					})}
@@ -78,6 +78,7 @@ export default function TabletPage() {
 	const { tablets, refresh } = useTablets()
 	const assignment = valid ? tablets.find(tablet => tablet.id === tabletId)?.assignment ?? null : null
 	const [paused, setPaused] = useState(false)
+	const [showLogin, setShowLogin] = useState(false)
 	const [saveError, setSaveError] = useState('')
 	const retryRef = useRef<(() => void) | null>(null)
 
@@ -131,10 +132,22 @@ export default function TabletPage() {
 			<main className="exam-run-shell">
 				<div className="exam-run-orbit" aria-hidden="true" />
 				<TabletBar label={`Planşet ${tabletId}`} />
-				<StudentLoginCard tabletId={tabletId} onLoggedIn={() => void refresh().catch(() => undefined)}>
-					<p className="exam-run-note">Imtihonchi testni özi boşlatgan bölsa, bu yerda özi oçiladi.</p>
-					<div className="exam-run-ready-actions"><Link to="/tablet?change=1"><button type="button" className="exam-run-secondary">Planşetni almaştiriş</button></Link></div>
-				</StudentLoginCard>
+				{showLogin ? (
+					<StudentLoginCard tabletId={tabletId} onLoggedIn={() => void refresh().catch(() => undefined)}>
+						<div className="exam-run-ready-actions"><button type="button" className="exam-run-secondary" onClick={() => setShowLogin(false)}>Orqaga</button></div>
+					</StudentLoginCard>
+				) : (
+					<section className="exam-run-ready-card">
+						<span className="exam-run-setup-icon"><Hourglass size={28} /></span>
+						<span className="exam-run-kicker">PLANŞET {tabletId}</span>
+						<h1>Imtihonçi kutilmoqda</h1>
+						<p>Imtihonçi testni özi boşlatadi, bu yerda özi oçiladi.</p>
+						<div className="exam-run-ready-actions">
+							<button type="button" className="exam-run-secondary" onClick={() => setShowLogin(true)}><KeyRound size={16} /> Imtihonga kiriş</button>
+							<Link to="/tablet?change=1"><button type="button" className="exam-run-secondary">Planşetni almaştiriş</button></Link>
+						</div>
+					</section>
+				)}
 			</main>
 		)
 	}

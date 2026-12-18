@@ -1,3 +1,4 @@
+import type { FilialScope } from '../filials/filial-scope.js';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -44,14 +45,14 @@ export class AttendanceService {
     return this.provider;
   }
 
-  groups() {
-    return this.dataSource.query(`SELECT id, name FROM school_groups ORDER BY name`);
+  groups(scope: FilialScope) {
+    return this.dataSource.query(`SELECT id, name FROM school_groups WHERE filial_id = ANY($1::int[]) ORDER BY name`, [scope.ids]);
   }
 
   /** O'quvchilar kesimida davomat: davr ichida jurnalga yozilgan darslar bo'yicha. */
-  async report(filters: { from: string; to: string; groupId?: number; q?: string; paging: PageParams | null }) {
-    const params: unknown[] = [filters.from, filters.to];
-    const where = ['s.is_active = true'];
+  async report(filters: { from: string; to: string; groupId?: number; q?: string; paging: PageParams | null }, scope: FilialScope) {
+    const params: unknown[] = [filters.from, filters.to, scope.ids];
+    const where = ['s.is_active = true', 'g.filial_id = ANY($3::int[])'];
     if (filters.groupId) {
       params.push(filters.groupId);
       where.push(`s.group_id = $${params.length}`);
@@ -106,12 +107,12 @@ export class AttendanceService {
   }
 
   /** Berilgan kuni kelmagan o'quvchilar va ota-ona telefoni/xabar holati. */
-  async absentOn(date: string, groupId?: number) {
-    const params: unknown[] = [date];
-    let groupFilter = '';
+  async absentOn(date: string, groupId: number | undefined, scope: FilialScope) {
+    const params: unknown[] = [date, scope.ids];
+    let groupFilter = 'AND g.filial_id = ANY($2::int[])';
     if (groupId) {
       params.push(groupId);
-      groupFilter = `AND s.group_id = $2`;
+      groupFilter += ` AND s.group_id = $3`;
     }
     const rows: Array<{
       id: number; fullName: string; groupName: string; note: string; phones: string[]; intakeId: string | null; notified: boolean;
@@ -156,12 +157,12 @@ export class AttendanceService {
    * Ketma-ket `minStreak` va undan ko'p dars kelmagan faol o'quvchilar. Faqat davomat olingan darslar sanaladi,
    * oxirgi darsdan boshlab: kelgan yoki kechikkan dars ketma-ketlikni uzadi.
    */
-  async absenceStreaks(minStreak: number, groupId?: number) {
-    const params: unknown[] = [minStreak];
-    let groupFilter = '';
+  async absenceStreaks(minStreak: number, groupId: number | undefined, scope: FilialScope) {
+    const params: unknown[] = [minStreak, scope.ids];
+    let groupFilter = 'AND s.group_id IN (SELECT id FROM school_groups WHERE filial_id = ANY($2::int[]))';
     if (groupId) {
       params.push(groupId);
-      groupFilter = 'AND s.group_id = $2';
+      groupFilter += ' AND s.group_id = $3';
     }
     const rows: Array<{
       id: number; intakeId: string | null; fullName: string; groupId: number; groupName: string;
@@ -206,8 +207,8 @@ export class AttendanceService {
   }
 
   /** Kelmagan o'quvchilarning ota-onasiga SMS (provayder sozlanmagan bo'lsa faqat jurnalga yoziladi). */
-  async sendAbsenceNotices(dto: AbsenceNoticesDto, userId: number) {
-    const absent = new Map((await this.absentOn(dto.date)).map((row) => [row.id, row]));
+  async sendAbsenceNotices(dto: AbsenceNoticesDto, userId: number, scope: FilialScope) {
+    const absent = new Map((await this.absentOn(dto.date, undefined, scope)).map((row) => [row.id, row]));
     const unknown = dto.studentIds.filter((id) => !absent.has(id));
     if (unknown.length === dto.studentIds.length) {
       throw new BadRequestException('Tanlangan öquvçilar şu kuni kelmaganlar röyxatida yöq.');
