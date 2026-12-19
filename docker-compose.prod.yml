@@ -51,10 +51,16 @@ services:
       TELEGRAM_WEBAPP_URL: ${TELEGRAM_WEBAPP_URL:-}
       # AI: anketa to'ldirish, PDF dan savollar, uyga vazifa (bo'sh bo'lsa AI funksiyalari o'chiq)
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      # Speaking (ovozli imtihon): savolni AI ovozi o'qiydi, o'quvchi javobi matnga o'giriladi (ElevenLabs). Bo'sh bo'lsa o'chiq.
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
       # Yuklangan fayllar (cheklar, rasmlar, PDF) doimiy hajmda saqlanadi
       UPLOAD_DIR: /data/uploads
+      # O'quvchilarning Speaking ovoz yozuvlari: ochiq berilmaydi, alohida yopiq hajmda
+      RECORDINGS_DIR: /data/recordings
     volumes:
       - today_talim_uploads:/data/uploads
+      - today_talim_recordings:/data/recordings
 
   web:
     build:
@@ -75,3 +81,4 @@ services:
 volumes:
   today_talim_data:
   today_talim_uploads:
+  today_talim_recordings:

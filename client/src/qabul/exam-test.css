@@ -186,3 +186,17 @@
 .exam-run-gate .exam-run-ready-actions { margin-top: 40px; }
 .exam-run-gate .exam-run-ready-actions button { width: min(440px, 100%); min-height: 84px; border-radius: 22px; font-size: 28px; font-weight: 700; }
 @media (max-width: 860px) { .exam-run-gate .exam-run-gate-facts { grid-template-columns: 1fr; } .exam-run-gate .exam-run-gate-facts li { grid-template-columns: 64px 1fr; justify-items: start; text-align: left; align-items: center; column-gap: 16px; row-gap: 2px; } .exam-run-gate .exam-run-gate-facts li span { grid-row: span 2; } }
+
+/* Speaking: AI savolni o'qiydi, o'quvchi mikrofonga javob beradi */
+.speaking-box { display: grid; gap: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgb(255 255 255 / 92%); padding: 18px 20px; }
+.speaking-listen { display: grid; gap: 8px; }
+.speaking-listen audio { width: 100%; }
+.speaking-listen small, .speaking-note { display: inline-flex; align-items: center; gap: 6px; color: #526079; font-size: 15px; font-weight: 600; }
+.speaking-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.speaking-start, .speaking-stop, .speaking-again { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; border: 0; border-radius: 12px; padding: 0 28px; font-family: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.speaking-start { background: var(--btn); color: #fff; }
+.speaking-start:hover { background: var(--btn-hover); }
+.speaking-stop { background: #b42318; color: #fff; font-variant-numeric: tabular-nums; }
+.speaking-again { min-height: 48px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 16px; }
+.speaking-status { display: inline-flex; align-items: center; gap: 8px; color: #526079; font-size: 18px; font-weight: 600; }
+.speaking-status.is-done { color: #067647; }

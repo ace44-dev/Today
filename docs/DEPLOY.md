@@ -34,6 +34,22 @@ menejer, moliyachi, imtihonchi, yurist va o'qituvchi hisoblari yarating: ular fa
 Superadmin chap ustundan filialni tanlaydi yoki «Hammasi»ni. Filialsiz hisoblar (superadmin, kitob bloki)
 umumiy ishlaydi. Imtihon planshetlari bitta filialga biriktiriladi.
 
+## 2b. Speaking (ovozli imtihon)
+
+Speaking savolini AI ovozi o'qiydi, o'quvchi planshetda javobini mikrofonga gapirib yozadi, yozuv matnga o'girilib AI taklif ball beradi,
+imtihonchi yozuvni tinglab ballni tasdiqlaydi. Hammasi ElevenLabs orqali.
+
+- **Sozlash:** `.env.production` ga `ELEVENLABS_API_KEY` (elevenlabs.io → API keys; ruxsatlar: *Text to Speech* va *Speech to Text* — Access). `ELEVENLABS_VOICE_ID` ixtiyoriy
+  (bo'sh bo'lsa "Alice", britaniya aksenti). Kalit bo'sh bo'lsa Speaking savoli audiosiz, matn bilan chiqadi va yozuv matnga o'girilmaydi.
+- **HTTPS majburiy planshetlar uchun.** Brauzer mikrofonni faqat HTTPS (yoki `localhost`) da beradi. Planshetlar `https://qabul.<domen>` orqali
+  kirsin; `http://192.168...` (lokal IP) bilan Speaking ishlamaydi.
+- **Tarif:** ElevenLabs bepul tarifida API orqali faqat tayyor (premade) ovozlar ishlaydi va oylik kredit juda cheklangan. Haqiqiy o'quvchilar uchun pulli tarif oling.
+  Savol audiosi har savol matni uchun bir marta yaratiladi (nashr paytida), asosiy sarf o'quvchi yozuvlarini matnga o'girishda.
+- **Yozuvlar** ochiq `/uploads` ga emas, alohida yopiq hajmga (`today_talim_recordings`, `RECORDINGS_DIR=/data/recordings`) tushadi va faqat imtihonchi/superadmin
+  API orqali tinglaydi. Bu hajmni ham zaxiralang (6-bo'lim faqat bazani oladi). Yozuvlar ElevenLabs'ga yuboriladi: o'quvchilarni (voyaga yetmaganlar bo'lsa ota-onalarni) xabardor qiling.
+- nginx yozuv yuklashga 22 MB gacha ruxsat beradi (boshqa so'rovlarga 4 MB). TLS terminator (Caddy/Traefik/Cloudflare) ham shuncha hajmni o'tkazishi kerak
+  (Cloudflare bepul tarifida 100 MB gacha, odatda muammo emas).
+
 ## 3. Birinchi admin
 
 ```bash

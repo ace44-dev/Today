@@ -6,7 +6,7 @@ import { ExamEventsService, MAX_VIOLATIONS } from './exam-events.service.js';
 function service(replies: unknown[]) {
   const query = vi.fn(async () => replies.shift());
   const dataSource = { query, transaction: async (run: (manager: { query: typeof query }) => unknown) => run({ query }) };
-  return { svc: new ExamEventsService(dataSource as never, {} as never, {} as never), query };
+  return { svc: new ExamEventsService(dataSource as never, {} as never, {} as never, { transcribePending: vi.fn(async () => ({ done: 0, failed: 0 })) } as never), query };
 }
 
 describe('recordViolation', () => {
@@ -26,6 +26,63 @@ describe('recordViolation', () => {
   it('rejects a sitting that is not in progress', async () => {
     const { svc } = service([[]]);
     await expect(svc.recordViolation(7, {})).rejects.toThrow('Imtihon boşlanmagan');
+  });
+});
+
+describe('autoGrade', () => {
+  it('stores AI scores as suggestions and marks the sitting done, without touching manual scores', async () => {
+    const { svc, query } = service([undefined]);
+    vi.spyOn(svc, 'suggestGrades').mockResolvedValue({ suggestions: [{ questionId: 5, score: 7, comment: 'yaxshi' }] });
+    await svc.autoGrade(3);
+    expect(query).toHaveBeenCalledTimes(1);
+    const [sql, params] = query.mock.calls[0] as unknown as [string, unknown[]];
+    expect(sql).toContain('ai_scores');
+    expect(sql).not.toContain('manual_scores');
+    expect(params).toEqual([3, JSON.stringify({ '5': { score: 7, comment: 'yaxshi' } }), 'done']);
+  });
+
+  it('marks the sitting failed when the AI gave no score for any answer', async () => {
+    const { svc, query } = service([undefined]);
+    vi.spyOn(svc, 'suggestGrades').mockResolvedValue({ suggestions: [{ questionId: 5, score: null, comment: 'x' }] });
+    await svc.autoGrade(3);
+    expect((query.mock.calls[0] as unknown as [string, unknown[]])[1][2]).toBe('failed');
+  });
+
+  it('marks the sitting failed instead of throwing when the AI service is unavailable', async () => {
+    const { svc, query } = service([undefined]);
+    vi.spyOn(svc, 'suggestGrades').mockRejectedValue(new Error('AI sozlanmagan'));
+    await expect(svc.autoGrade(3)).resolves.toBeUndefined();
+    expect((query.mock.calls[0] as unknown as [string])[0]).toContain("ai_status = 'failed'");
+  });
+});
+
+describe('suggestGrades', () => {
+  const sheet = (items: unknown[]) => ({ fullName: 'A', title: 'T', score: 0, maxScore: 0, needsGrading: true, aiStatus: null, items });
+  const item = (over: Record<string, unknown>) => ({ questionId: 1, sectionTitle: 'S', oral: false, prompt: 'p', imageUrl: null, points: 9, answer: 'text', words: 1, score: null, ai: null, hasRecording: false, transcriptStatus: null, ...over });
+
+  it('transcribes recordings first, then grades written answers and transcribed speaking answers only', async () => {
+    const aiGrader = { suggest: vi.fn(async () => []) };
+    const recordings = { transcribePending: vi.fn(async () => ({ done: 1, failed: 0 })) };
+    const svc = new ExamEventsService({} as never, {} as never, aiGrader as never, recordings as never);
+    vi.spyOn(svc, 'getSittingAnswers').mockResolvedValue(sheet([
+      item({ questionId: 1 }),
+      item({ questionId: 2, oral: true, answer: 'I live in Tashkent.', hasRecording: true, transcriptStatus: 'done' }),
+      item({ questionId: 3, oral: true, answer: '', hasRecording: false }),
+      item({ questionId: 4, oral: true, answer: '', hasRecording: true, transcriptStatus: 'failed' }),
+    ]) as never);
+    await svc.suggestGrades(5);
+    expect(recordings.transcribePending).toHaveBeenCalledWith(5);
+    const sent = (aiGrader.suggest.mock.calls[0] as unknown as [{ questionId: number; speaking: boolean }[]])[0];
+    expect(sent.map((entry) => [entry.questionId, entry.speaking])).toEqual([[1, false], [2, true]]);
+  });
+
+  it('still grades written answers when transcription throws', async () => {
+    const aiGrader = { suggest: vi.fn(async () => []) };
+    const recordings = { transcribePending: vi.fn(async () => { throw new Error('stt down'); }) };
+    const svc = new ExamEventsService({} as never, {} as never, aiGrader as never, recordings as never);
+    vi.spyOn(svc, 'getSittingAnswers').mockResolvedValue(sheet([item({ questionId: 1 })]) as never);
+    await expect(svc.suggestGrades(5)).resolves.toEqual({ suggestions: [] });
+    expect(aiGrader.suggest).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -88,7 +145,7 @@ describe('startEntrance', () => {
   const build = (found: unknown, rows: unknown[] = []) => {
     const query = vi.fn(async () => rows.shift());
     const dataSource = { query, transaction: async (run: (manager: { query: typeof query }) => unknown) => run({ query }) };
-    return new ExamEventsService(dataSource as never, { get: vi.fn(async () => found) } as never, {} as never);
+    return new ExamEventsService(dataSource as never, { get: vi.fn(async () => found), getWithSpeakingAudio: vi.fn(async () => found) } as never, {} as never, {} as never);
   };
 
   it('refuses a paper that is not an entrance paper', async () => {

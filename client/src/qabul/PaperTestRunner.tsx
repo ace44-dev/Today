@@ -3,6 +3,7 @@ import { CircleAlert, Clock3, FileCheck2, LoaderCircle, Maximize2, ShieldAlert }
 
 import RichText from '../components/RichText'
 import ListeningPlayer from './ListeningPlayer'
+import SpeakingRecorder from './SpeakingRecorder'
 import { useExamLock } from './useExamLock'
 import { listeningKeyPrefix } from './listeningStore'
 import { assetUrl } from '../services/siteApi'
@@ -50,6 +51,9 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 	const answersRef = useRef(answers)
 	useEffect(() => { answersRef.current = answers })
 	const [kickedOut, setKickedOut] = useState(false)
+	/** Speaking: javobi yozilgan savollar va hozir yozilayotgan/yuklanayotganlar. */
+	const [recordedIds, setRecordedIds] = useState<Set<number>>(new Set())
+	const [busyIds, setBusyIds] = useState<Set<number>>(new Set())
 
 	const load = useCallback(() => {
 		setLoadError('')
@@ -57,6 +61,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 			loaded => {
 				deadlineRef.current = loaded.remainingSec === null ? null : Date.now() + loaded.remainingSec * 1000
 				setSecondsLeft(loaded.remainingSec)
+				setRecordedIds(new Set(loaded.sections.flatMap(section => section.questions.filter(question => question.recorded).map(question => question.id))))
 				setPaper(loaded)
 			},
 			cause => setLoadError(cause instanceof Error ? cause.message : 'Varaqni yuklab bölmadi.'),
@@ -122,7 +127,14 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 
 	const questions = useMemo(() => paper?.sections.flatMap(section => section.questions) ?? [], [paper])
 	const numbers = useMemo(() => new Map(questions.map((question, index) => [question.id, index + 1])), [questions])
-	const unanswered = questions.filter(question => !isAnswered(answers[String(question.id)])).length
+	const speakingIds = useMemo(() => new Set(paper?.sections.filter(section => section.skill === 'speaking').flatMap(section => section.questions.map(question => question.id)) ?? []), [paper])
+	const isDone = (question: PaperQuestion) => (speakingIds.has(question.id) ? recordedIds.has(question.id) : isAnswered(answers[String(question.id)]))
+	const unanswered = questions.filter(question => !isDone(question)).length
+	const recording = busyIds.size > 0
+	const markSpeaking = useCallback((questionId: number, state: { recorded: boolean; busy: boolean }) => {
+		setRecordedIds(current => { const next = new Set(current); if (state.recorded) next.add(questionId); else next.delete(questionId); return next })
+		setBusyIds(current => { const next = new Set(current); if (state.busy) next.add(questionId); else next.delete(questionId); return next })
+	}, [])
 	const setAnswer = (question: PaperQuestion, value: number | string) => setAnswers(current => ({ ...current, [String(question.id)]: value }))
 
 	const header = (
@@ -238,6 +250,8 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 												</button>
 											))}
 										</div>
+									) : question.kind === 'open' && section.skill === 'speaking' ? (
+										<SpeakingRecorder sittingId={sittingId} questionId={question.id} audioUrl={question.audioUrl} recorded={recordedIds.has(question.id)} onChange={state => markSpeaking(question.id, state)} />
 									) : question.kind === 'open' ? (
 										<div className="paper-open">
 											<textarea value={typeof given === 'string' ? given : ''} maxLength={8000} rows={12} spellCheck={false} placeholder="Javobingizni şu yerga yozing" aria-label={`${number}-topşiriq javobi`} onChange={event => setAnswer(question, event.target.value)} />
@@ -254,7 +268,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 				{error && <p className="exam-run-error" role="alert"><CircleAlert size={16} />{error}</p>}
 				<footer className="exam-run-quiz-footer">
 					<span>{questions.length - unanswered} / {questions.length} javob berildi</span>
-					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)}>Topşiriş</button>
+					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)} disabled={recording} title={recording ? 'Ovoz yozilib bo‘lguncha kuting' : undefined}>Topşiriş</button>
 				</footer>
 			</section>
 			{lockOverlay}

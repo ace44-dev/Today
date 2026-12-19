@@ -43,6 +43,14 @@ export class UploadsService {
     return { url: `/uploads/${name}`, size: file.size, name: file.originalname };
   }
 
+  /** Serverning o'zi yaratgan MP3 (masalan, savol ovozi) ni saqlaydi; foydalanuvchi yuklamasi emas, shuning uchun imzo tekshirilmaydi. */
+  async saveGeneratedMp3(buffer: Buffer) {
+    await mkdir(UPLOAD_DIR, { recursive: true });
+    const name = `${Date.now().toString(36)}-${randomBytes(8).toString('hex')}.mp3`;
+    await writeFile(join(UPLOAD_DIR, name), buffer);
+    return `/uploads/${name}`;
+  }
+
   /** Almashtirilgan yoki o'chirilgan fayl diskda to'planib qolmasligi uchun. Boshqa URL (data:, http) tegilmaydi. */
   async remove(url: string | null | undefined) {
     if (!url?.startsWith('/uploads/')) return;

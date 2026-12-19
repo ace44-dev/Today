@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { awardKpi } from '../kpi/kpi-rules.js';
+import { ElevenLabsService } from '../speaking/elevenlabs.service.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import { DataSource, type EntityManager } from 'typeorm';
 import { cleanSubjectName } from './exam-subjects.js';
 import { ExamSubjectsService } from './exam-subjects.service.js';
@@ -98,7 +100,41 @@ function normalizeCore(raw: PaperQuestionInput, where: string, lenient: boolean,
 
 @Injectable()
 export class ExamPapersService {
-  constructor(private readonly dataSource: DataSource, private readonly subjects: ExamSubjectsService) {}
+  private readonly logger = new Logger(ExamPapersService.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly subjects: ExamSubjectsService,
+    private readonly voice: ElevenLabsService,
+    private readonly uploads: UploadsService,
+  ) {}
+
+  /**
+   * Speaking savollarining AI ovozini yaratadi (har savol matni uchun bir marta). Allaqachon bor audio qayta yaratilmaydi.
+   * Xato bo'lsa varaq nashri to'xtamaydi: audiosiz savol planshetda matn bilan chiqadi.
+   */
+  async ensureSpeakingAudio(paperId: number): Promise<{ generated: number; failed: number; skipped: boolean }> {
+    if (!this.voice.enabled) return { generated: 0, failed: 0, skipped: true };
+    const prompts: { prompt: string }[] = await this.dataSource.query(
+      `SELECT DISTINCT q.prompt FROM exam_section_questions q JOIN exam_sections s ON s.id = q.section_id
+       WHERE s.paper_id = $1 AND s.skill = 'speaking' AND q.kind = 'open'
+         AND NOT EXISTS (SELECT 1 FROM speaking_prompt_audio a WHERE a.prompt_hash = encode(sha256(convert_to(q.prompt, 'UTF8')), 'hex'))`, [paperId]);
+    let generated = 0;
+    let failed = 0;
+    for (const { prompt } of prompts) {
+      try {
+        const url = await this.uploads.saveGeneratedMp3(await this.voice.speak(prompt));
+        await this.dataSource.query(
+          `INSERT INTO speaking_prompt_audio (prompt_hash, audio_url, voice_id) VALUES (encode(sha256(convert_to($1::text, 'UTF8')), 'hex'), $2, $3)
+           ON CONFLICT (prompt_hash) DO NOTHING`, [prompt, url, this.voice.voiceId]);
+        generated += 1;
+      } catch (cause) {
+        failed += 1;
+        this.logger.warn(`Speaking savol audiosi yaratilmadi (varaq ${paperId}): ${cause instanceof Error ? cause.message : 'noma\'lum'}`);
+      }
+    }
+    return { generated, failed, skipped: false };
+  }
 
   async list(filter: { kind?: string; subject?: string; status?: string; format?: string }) {
     const where: string[] = [];
@@ -139,11 +175,22 @@ export class ExamPapersService {
        FROM exam_sections WHERE paper_id = $1 ORDER BY position`, [id]);
     const questions = sections.length
       ? await this.dataSource.query(
-        `SELECT id, section_id AS "sectionId", position, kind, prompt, options, correct_index AS "correctIndex", answer, points,
-                needs_review AS "needsReview", confidence, source_page AS "sourcePage", image_url AS "imageUrl"
-         FROM exam_section_questions WHERE section_id = ANY($1) ORDER BY position`, [sections.map((s: { id: number }) => s.id)])
+        `SELECT q.id, q.section_id AS "sectionId", q.position, q.kind, q.prompt, q.options, q.correct_index AS "correctIndex", q.answer, q.points,
+                q.needs_review AS "needsReview", q.confidence, q.source_page AS "sourcePage", q.image_url AS "imageUrl", a.audio_url AS "audioUrl"
+         FROM exam_section_questions q
+         LEFT JOIN speaking_prompt_audio a ON a.prompt_hash = encode(sha256(convert_to(q.prompt, 'UTF8')), 'hex')
+         WHERE q.section_id = ANY($1) ORDER BY q.position`, [sections.map((s: { id: number }) => s.id)])
       : [];
     return { ...paper, sections: sections.map((s: { id: number }) => ({ ...s, questions: questions.filter((q: { sectionId: number }) => q.sectionId === s.id) })) };
+  }
+
+  /** Imtihon tayinlashdan oldin: Speaking savollarining ovozi yetishmasa yaratib, varaqni audio bilan qaytaradi. */
+  async getWithSpeakingAudio(id: number) {
+    let paper = await this.get(id);
+    const missing = paper.sections.some((s: { skill: string; questions: { kind: string; audioUrl?: string | null }[] }) =>
+      s.skill === 'speaking' && s.questions.some((q) => q.kind === 'open' && !q.audioUrl));
+    if (missing && (await this.ensureSpeakingAudio(id)).generated > 0) paper = await this.get(id);
+    return paper;
   }
 
   async create(input: PaperInput, userId: number) {
@@ -188,6 +235,8 @@ export class ExamPapersService {
     }
     await this.dataSource.query(`UPDATE exam_papers SET status = $2, updated_at = now() WHERE id = $1`, [id, next]);
     if (next === 'published') {
+      // Fon rejimda: savol ovozini yaratish nashrni kutdirmaydi (har savol ~1-2 soniya).
+      void this.ensureSpeakingAudio(id).catch(() => undefined);
       const [owner] = await this.dataSource.query(`SELECT created_by AS "createdBy", title FROM exam_papers WHERE id = $1`, [id]);
       if (owner?.createdBy) {
         await awardKpi(this.dataSource, { userId: owner.createdBy, ruleKey: 'paper_published', refType: 'paper', refId: id, label: `Varaq: ${owner.title}` });

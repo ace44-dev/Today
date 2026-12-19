@@ -1,4 +1,4 @@
-import { adminApi } from './adminApi';
+import { adminApi, adminBlob } from './adminApi';
 
 export type SittingStatus = 'waiting' | 'in_progress' | 'submitted' | 'absent';
 
@@ -56,7 +56,7 @@ export type ExamPaperChoice = { id: number; title: string; kind: string; subject
 export type ExamGroupChoice = { id: number; name: string; subject: string; members: number };
 
 /** Tablet uchun varaq: to'g'ri javoblarsiz. */
-export type PaperQuestion = { id: number; kind: 'mcq' | 'multi' | 'short' | 'open'; prompt: string; options: string[] | null; points: number; imageUrl?: string | null };
+export type PaperQuestion = { id: number; kind: 'mcq' | 'multi' | 'short' | 'open'; prompt: string; options: string[] | null; points: number; imageUrl?: string | null; /** Speaking: savolning AI ovozi (bo'lmasa faqat matn). */ audioUrl?: string | null; /** Speaking: javob allaqachon yozilgan (sahifa yangilanganda tiklash uchun). */ recorded?: boolean };
 export type PaperSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: PaperQuestion[] };
 export type SittingPaper = {
   sittingId: number;
@@ -103,6 +103,17 @@ export const getSittingPaper = (id: number) => adminApi<SittingPaper>(`/exam-sit
 export const submitSitting = (id: number, answers: Record<string, number | string>) =>
   post<{ saved: boolean; score: number; maxScore: number; ended: 'completed' | 'time' | 'kicked' }>(`/exam-sittings/${id}/submit`, { answers });
 
+/** Imtihonchi: o'quvchining Speaking javobi yozuvi (yopiq fayl, token bilan yuklanadi). */
+export const getSpeakingRecording = (sittingId: number, questionId: number) => adminBlob(`/exam-sittings/${sittingId}/speaking/${questionId}/audio`);
+
+/** Speaking: o'quvchi javobining ovoz yozuvi (qayta yuborilsa almashadi). */
+export const uploadSpeakingRecording = (sittingId: number, questionId: number, audio: Blob, durationSec: number) => {
+  const form = new FormData();
+  form.append('durationSec', String(durationSec));
+  form.append('file', audio, 'answer');
+  return adminApi<{ saved: boolean; questionId: number }>(`/exam-sittings/${sittingId}/speaking/${questionId}`, { method: 'POST', body: form });
+};
+
 /** O'quvchi planshetda o'z kodi va paroli bilan kiradi; bugungi imtihoni shu planshetga biriktiriladi. */
 export const tabletStudentLogin = (tabletId: number, accessCode: string, password: string) =>
   post<{ sittingId: number; studentName: string }>(`/exam-tablets/${tabletId}/student-login`, { accessCode, password });
@@ -129,8 +140,8 @@ export type StudentExamResult = {
 export const getStudentExamResults = (studentId: string) => adminApi<StudentExamResult[]>(`/exam-students/${studentId}/results`);
 
 /** Imtihonchi baholashi uchun: bitta topshirishdagi yozma javoblar. */
-export type SittingAnswerItem = { questionId: number; sectionTitle: string; /** Speaking: planshetda chiqmaydi, imtihonchi o'quvchi bilan gaplashib ball qo'yadi. */ oral: boolean; prompt: string; imageUrl: string | null; points: number; answer: string; words: number; score: number | null };
-export type SittingAnswerSheet = { fullName: string; title: string; score: number | null; maxScore: number | null; needsGrading: boolean; items: SittingAnswerItem[] };
+export type SittingAnswerItem = { questionId: number; sectionTitle: string; /** Speaking: planshetda chiqmaydi, imtihonchi o'quvchi bilan gaplashib ball qo'yadi. */ oral: boolean; prompt: string; imageUrl: string | null; points: number; answer: string; words: number; score: number | null; /** Fon rejimda AI bergan taklif (yakuniy emas). */ ai: { score: number | null; comment: string } | null; /** Speaking: o'quvchi ovoz yozgan; `answer` — uning avtomatik matni. */ hasRecording: boolean; transcriptStatus: 'pending' | 'done' | 'failed' | null; /** Yozuv davomiyligi, soniya. */ durationSec: number | null };
+export type SittingAnswerSheet = { fullName: string; title: string; score: number | null; maxScore: number | null; needsGrading: boolean; aiStatus: 'pending' | 'done' | 'failed' | null; items: SittingAnswerItem[] };
 
 export const getSittingAnswers = (id: number) => adminApi<SittingAnswerSheet>(`/exam-sittings/${id}/answers`);
 /** AI ball taklifi (saqlanmaydi): `score` null bo'lsa AI bu javobni baholay olmagan. */

@@ -16,8 +16,10 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY scripts ./scripts
 # Yuklangan fayllar uchun papka (docker-compose'da doimiy hajm ulanadi); node foydalanuvchisi yoza olishi kerak.
-RUN mkdir -p /data/uploads && chown -R node:node /data/uploads
+RUN mkdir -p /data/uploads /data/recordings && chown -R node:node /data/uploads /data/recordings
 ENV UPLOAD_DIR=/data/uploads
+# O'quvchilarning Speaking ovoz yozuvlari (ochiq /uploads dan alohida, faqat imtihonchi API orqali tinglaydi).
+ENV RECORDINGS_DIR=/data/recordings
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \

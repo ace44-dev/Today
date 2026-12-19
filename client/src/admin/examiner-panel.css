@@ -93,6 +93,8 @@
 .exam-grade-answer { max-height: 320px; overflow: auto; padding: 12px 14px; border: 1px solid #d8dfeb; border-radius: 12px; background: #f7f9fc; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .exam-grade-answer.is-empty { color: #8a96ab; font-style: italic; }
 .exam-grade-answer.is-oral { border-style: dashed; background: #fffbeb; color: #92400e; }
+.exam-grade-audio { width: 100%; }
+.exam-grade-recording { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .exam-grade-score { display: inline-flex; align-items: center; gap: 8px; justify-self: start; font-weight: 700; color: #3d4a62; }
 .exam-grade-score input { width: 84px; text-align: center; }
 .exam-grade-error { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #b42318; font-weight: 700; }

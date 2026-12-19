@@ -1,4 +1,5 @@
 import { ExamAiGraderService } from './exam-ai-grader.service.js';
+import { SpeakingRecordingsService } from './speaking-recordings.service.js';
 import { writeFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
@@ -89,13 +90,18 @@ export class ExamEventsService {
   /** Noto'g'ri kod/parol urinishlari (xotirada): ketma-ket ko'p xatoda kod vaqtincha qulflanadi. */
   private readonly loginFailures = new Map<string, { count: number; until: number }>();
 
-  constructor(private readonly dataSource: DataSource, private readonly papers: ExamPapersService, private readonly aiGrader: ExamAiGraderService) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly papers: ExamPapersService,
+    private readonly aiGrader: ExamAiGraderService,
+    private readonly recordings: SpeakingRecordingsService,
+  ) {}
 
   async createEvent(dto: CreateExamEventDto, userId: number, scope: FilialScope) {
     // Imtihon o'tadigan filial: guruh boshqa filialniki bo'lishi mumkin (o'quvchilar imtihonga shu filialga keladi).
     const filialId = writeFilial(scope);
     if (Number.isNaN(Date.parse(`${dto.examDate}T00:00:00Z`))) throw new BadRequestException('Sana notöğri.');
-    const paper = (await this.papers.get(dto.paperId)) as SourcePaper & { status: string };
+    const paper = (await this.papers.getWithSpeakingAudio(dto.paperId)) as SourcePaper & { status: string };
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan. Avval muallif uni naşr qilsin.');
     const reason = unsupportedReason(paper);
     if (reason) throw new BadRequestException(reason);
@@ -266,18 +272,24 @@ export class ExamEventsService {
     if (row.status !== 'in_progress') throw new ConflictException('Imtihon boşlanmagan yoki tugagan.');
     const snapshot = row.snapshot as PaperSnapshot;
     const rank = new Map<number, number>((row.order as number[]).map((qid, index) => [qid, index]));
-    // Speaking planshetda chiqmaydi: uni imtihonchi o'quvchi bilan gaplashib baholaydi.
-    const sections = snapshot.sections.filter((section) => !isOralSection(section)).map((section) => ({
+    // Speaking: AI ovozi savolni o'qiydi, o'quvchi javobini planshetda yozib oladi. `recorded` — qayta yuklashda holatni tiklash uchun.
+    const recorded = new Set<number>((await this.dataSource.query(`SELECT question_id AS "questionId" FROM exam_speaking_recordings WHERE sitting_id = $1`, [id]))
+      .map((r: { questionId: number }) => r.questionId));
+    const sections = snapshot.sections.map((section) => ({
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage, audioUrl: section.audioUrl ?? null,
       questions: [...section.questions].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
-        .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, imageUrl: q.imageUrl ?? null })),
+        .map((q) => ({
+          id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, imageUrl: q.imageUrl ?? null,
+          ...(isOralSection(section) ? { audioUrl: q.audioUrl ?? null, recorded: recorded.has(q.id) } : {}),
+        })),
     }));
     return { sittingId: row.id, studentName: row.fullName, title: row.title, subject: row.subject, timeLimitMin: row.timeLimitMin, remainingSec: row.remainingSec, sections };
   }
 
   /** Javoblarni qabul qiladi va hisoblaydi. Muddatdan keyin kelsa ham qabul qilinadi (`ended = time`). */
   async submit(id: number, dto: SubmitSittingDto, forcedEnd?: 'kicked') {
-    return this.dataSource.transaction(async (manager) => {
+    let needsAi = false;
+    const outcome = await this.dataSource.transaction(async (manager) => {
       const [sitting] = await manager.query(
         `SELECT s.status, s.student_id AS "studentId", (s.deadline_at IS NOT NULL AND now() > s.deadline_at) AS late, e.paper_snapshot AS snapshot, e.entrance, e.subject
          FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1 FOR UPDATE OF s`, [id]);
@@ -295,42 +307,86 @@ export class ExamEventsService {
       }
       const result = scoreSitting(snapshot, answers);
       const ended = forcedEnd ?? (sitting.late ? 'time' : 'completed');
+      // Yozma javob ham, Speaking ham (yozuvi bo'lsa) AI baholaydi; imtihonchi baribir tasdiqlaydi.
+      needsAi = result.pending > 0 && openQuestions(snapshot).length > 0;
       await manager.query(
         `UPDATE exam_sittings SET status = 'submitted', answers = $2, score = $3, max_score = $4, section_scores = $5,
-                ended = $6, submitted_at = now(), needs_grading = $7 WHERE id = $1`,
-        [id, JSON.stringify(answers), result.score, result.maxScore, JSON.stringify(result.sections), ended, result.pending > 0]);
+                ended = $6, submitted_at = now(), needs_grading = $7, ai_status = $8 WHERE id = $1`,
+        [id, JSON.stringify(answers), result.score, result.maxScore, JSON.stringify(result.sections), ended, result.pending > 0, needsAi ? 'pending' : null]);
       await manager.query(`UPDATE exam_tablets SET phase = 'done' WHERE sitting_id = $1`, [id]);
       if (sitting.entrance) await this.finishEntrance(manager, sitting.studentId, sitting.subject, snapshot, answers, {});
       return { saved: true, score: result.score, maxScore: result.maxScore, ended };
     });
+    // Topshirish tranzaksiyasi yopilgach: AI baholash fon rejimda, o'quvchini kutdirmaydi.
+    if (needsAi) this.enqueueAi(id);
+    return outcome;
+  }
+
+  private readonly aiQueue: number[] = [];
+  private aiRunning = 0;
+
+  /** Bir vaqtda eng ko'pi bilan 3 ta AI baholash: ko'p o'quvchi birdan topshirsa ham AI xizmatini bosmaydi. */
+  private enqueueAi(id: number) {
+    this.aiQueue.push(id);
+    this.pumpAi();
+  }
+
+  private pumpAi() {
+    while (this.aiRunning < 3 && this.aiQueue.length > 0) {
+      const next = this.aiQueue.shift() as number;
+      this.aiRunning += 1;
+      void this.autoGrade(next).finally(() => { this.aiRunning -= 1; this.pumpAi(); });
+    }
+  }
+
+  /** AI ballarini `ai_scores` ga yozadi. `manual_scores` va yakuniy ball o'zgarmaydi: imtihonchi tasdiqlaydi. */
+  async autoGrade(id: number) {
+    try {
+      const { suggestions } = await this.suggestGrades(id);
+      const scores = Object.fromEntries(suggestions.map((item) => [String(item.questionId), { score: item.score, comment: item.comment }]));
+      const ok = suggestions.length === 0 || suggestions.some((item) => item.score !== null);
+      await this.dataSource.query(
+        `UPDATE exam_sittings SET ai_scores = $2, ai_status = $3, ai_graded_at = now() WHERE id = $1 AND status = 'submitted'`,
+        [id, JSON.stringify(scores), ok ? 'done' : 'failed']);
+    } catch (cause) {
+      await this.dataSource.query(`UPDATE exam_sittings SET ai_status = 'failed', ai_graded_at = now() WHERE id = $1`, [id]).catch(() => undefined);
+    }
   }
 
   /** Imtihonchi baholashi uchun: topshirilgan ochiq (yozma) javoblar, so'z soni va qo'yilgan ballar. */
   async getSittingAnswers(id: number) {
     const [row] = await this.dataSource.query(
-      `SELECT s.status, s.answers, s.manual_scores AS "manualScores", s.score, s.max_score AS "maxScore", s.needs_grading AS "needsGrading", i.full_name AS "fullName", e.title,
+      `SELECT s.status, s.answers, s.manual_scores AS "manualScores", s.score, s.max_score AS "maxScore", s.needs_grading AS "needsGrading", s.ai_scores AS "aiScores", s.ai_status AS "aiStatus", i.full_name AS "fullName", e.title,
               e.paper_snapshot AS snapshot
        FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id JOIN student_intakes i ON i.id = s.student_id WHERE s.id = $1`, [id]);
     if (!row) throw new NotFoundException('Topşiriş yozuvi topilmadi.');
     if (row.status !== 'submitted') throw new ConflictException('Faqat topşirilgan imtihonni baholaş mumkin.');
     const answers = (row.answers ?? {}) as SittingAnswers;
     const manual = (row.manualScores ?? {}) as ManualScores;
+    const ai = (row.aiScores ?? {}) as Record<string, { score: number | null; comment: string }>;
+    // Speaking: o'quvchi ovozi matnga o'girilgan bo'lsa, o'sha matn "javob" sifatida chiqadi.
+    const spoken = new Map<number, { transcript: string | null; status: 'pending' | 'done' | 'failed'; durationSec: number | null }>(
+      (await this.dataSource.query(`SELECT question_id AS "questionId", transcript, transcript_status AS status, duration_sec AS "durationSec" FROM exam_speaking_recordings WHERE sitting_id = $1`, [id]))
+        .map((r: { questionId: number; transcript: string | null; status: 'pending' | 'done' | 'failed'; durationSec: number | null }) => [r.questionId, { transcript: r.transcript, status: r.status, durationSec: r.durationSec }]));
     const items = openQuestions(row.snapshot as PaperSnapshot).map(({ sectionTitle, oral, question }) => {
       const given = answers[String(question.id)];
-      const text = typeof given === 'string' ? given : '';
-      return { questionId: question.id, sectionTitle, oral, prompt: question.prompt, imageUrl: question.imageUrl ?? null, points: question.points, answer: text, words: countWords(text), score: typeof manual[String(question.id)] === 'number' ? manual[String(question.id)] : null };
+      const recording = oral ? spoken.get(question.id) : undefined;
+      const text = oral ? (recording?.transcript ?? '') : typeof given === 'string' ? given : '';
+      return { questionId: question.id, sectionTitle, oral, prompt: question.prompt, imageUrl: question.imageUrl ?? null, points: question.points, answer: text, words: countWords(text), score: typeof manual[String(question.id)] === 'number' ? manual[String(question.id)] : null, ai: ai[String(question.id)] ?? null, hasRecording: Boolean(recording), transcriptStatus: recording?.status ?? null, durationSec: recording?.durationSec ?? null };
     });
-    return { fullName: row.fullName, title: row.title, score: row.score, maxScore: row.maxScore, needsGrading: row.needsGrading, items };
+    return { fullName: row.fullName, title: row.title, score: row.score, maxScore: row.maxScore, needsGrading: row.needsGrading, aiStatus: (row.aiStatus ?? null) as 'pending' | 'done' | 'failed' | null, items };
   }
 
   /** AI yozma javoblarga ball taklif qiladi (saqlanmaydi): imtihonchi ko'rib chiqib o'zi tasdiqlaydi. */
   async suggestGrades(id: number) {
+    // Avval Speaking yozuvlarini matnga o'giramiz; xato bo'lsa ham yozma javoblar baholanaveradi.
+    await this.recordings.transcribePending(id).catch(() => undefined);
     const sheet = await this.getSittingAnswers(id);
-    // Og'zaki savolga yozma javob yo'q: AI faqat yozma javoblarni baholaydi.
-    const written = sheet.items.filter((item) => !item.oral);
-    if (written.length === 0) return { suggestions: [] };
+    // Yozma javoblar + yozuvi matnga o'girilgan Speaking javoblari. Yozuvi yo'q Speaking savolini imtihonchi og'zaki baholaydi.
+    const gradable = sheet.items.filter((item) => !item.oral || item.transcriptStatus === 'done');
+    if (gradable.length === 0) return { suggestions: [] };
     const suggestions = await this.aiGrader.suggest(
-      written.map(({ questionId, sectionTitle, prompt, points, answer }) => ({ questionId, sectionTitle, prompt, points, answer })),
+      gradable.map(({ questionId, sectionTitle, prompt, points, answer, oral }) => ({ questionId, sectionTitle, prompt, points, answer, speaking: oral })),
     );
     return { suggestions };
   }
@@ -361,7 +417,7 @@ export class ExamEventsService {
    * va darrov bo'sh planshetga qo'yiladi. Natija `student_intakes.test_results` ga yoziladi (yozma qism baholangach).
    */
   async startEntrance(dto: StartEntranceDto, userId: number, scope: FilialScope) {
-    const paper = (await this.papers.get(dto.paperId)) as SourcePaper & { status: string; format?: string | null };
+    const paper = (await this.papers.getWithSpeakingAudio(dto.paperId)) as SourcePaper & { status: string; format?: string | null };
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan.');
     if (paper.format !== 'entrance') throw new BadRequestException('Bu varaq qabul varağı emas.');
     const reason = unsupportedReason(paper);

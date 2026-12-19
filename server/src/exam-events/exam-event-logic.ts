@@ -2,11 +2,11 @@ import { formatIndexList, parseIndexList, splitAlternatives } from '../exam-pape
 
 /** Guruh imtihoni: toza mantiq (DB'siz) — varaq tekshiruvi, qotirish, aralashtirish va ball hisobi. */
 
-export type SourceQuestion = { id: number; kind: string; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl?: string | null };
+export type SourceQuestion = { id: number; kind: string; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl?: string | null; /** Speaking savolining AI ovozi (`/uploads/...mp3`). */ audioUrl?: string | null };
 export type SourceSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: SourceQuestion[] };
 export type SourcePaper = { id: number; kind: string; title: string; subject: string; durationMin: number | null; sections: SourceSection[] };
 
-export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short' | 'multi' | 'open'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null };
+export type SnapshotQuestion = { id: number; kind: 'mcq' | 'short' | 'multi' | 'open'; prompt: string; options: string[] | null; correctIndex: number | null; answer: string | null; points: number; imageUrl: string | null; audioUrl?: string | null };
 export type SnapshotSection = { id: number; skill: string; title: string; instructions: string; passage: string; audioUrl?: string | null; questions: SnapshotQuestion[] };
 export type PaperSnapshot = { paperId: number; title: string; kind: string; subject: string; durationMin: number | null; sections: SnapshotSection[] };
 
@@ -35,7 +35,7 @@ export function buildSnapshot(paper: SourcePaper): PaperSnapshot {
       audioUrl: section.skill === 'listening' ? section.audioUrl ?? null : null,
       questions: section.questions
         .filter((q): q is SourceQuestion & { kind: 'mcq' | 'short' | 'multi' | 'open' } => q.kind === 'mcq' || q.kind === 'short' || q.kind === 'multi' || q.kind === 'open')
-        .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex, answer: q.answer, points: q.points, imageUrl: q.imageUrl ?? null })),
+        .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, correctIndex: q.correctIndex, answer: q.answer, points: q.points, imageUrl: q.imageUrl ?? null, ...(section.skill === 'speaking' ? { audioUrl: q.audioUrl ?? null } : {}) })),
     }))
     .filter((section) => section.questions.length > 0);
   return { paperId: paper.id, title: paper.title, kind: paper.kind, subject: paper.subject, durationMin: paper.durationMin, sections };
