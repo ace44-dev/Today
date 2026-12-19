@@ -416,7 +416,7 @@ export default function TelegramTeacherApp() {
       <ul className="m-menu m-info2">
         <li><span className="m-ico"><Mail size={18} /></span><span className="m-menu-t">Email</span><span className="m-menu-v">{user?.email ?? '—'}</span></li>
         <li><span className="m-ico"><School size={18} /></span><span className="m-menu-t">Maktab</span><span className="m-menu-v">Roziy</span></li>
-        <li><span className="m-ico"><MapPin size={18} /></span><span className="m-menu-t">Filial</span><span className="m-menu-v">Asosiy filial</span></li>
+        <li><span className="m-ico"><MapPin size={18} /></span><span className="m-menu-t">Filial</span><span className="m-menu-v">{(user as { filialName?: string } | null)?.filialName || '—'}</span></li>
       </ul>
       {notice && <Notice tone="success">{notice}</Notice>}
       <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => setConfirmOut(true)}><LogOut size={18} /> Hisobdan çiqiş</button></li></ul>
