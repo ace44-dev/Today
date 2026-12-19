@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSnapshot, countWords, entranceBreakdown, entranceLevel, waitText, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type SourcePaper } from './exam-event-logic.js';
+import { buildSnapshot, countWords, isOralSection, openQuestions, entranceBreakdown, entranceLevel, waitText, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type PaperSnapshot, type SourcePaper } from './exam-event-logic.js';
 
 const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
   id: 7, kind: 'midterm', title: 'Oraliq', subject: 'Matematika', durationMin: 45,
@@ -17,9 +17,9 @@ const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
 
 describe('unsupportedReason', () => {
   it('general va reading bölimlarni qabul qiladi', () => expect(unsupportedReason(paper())).toBeNull());
-  it('speaking bölimini rad etadi', () => {
+  it('speaking bölimini qabul qiladi (imtihonchi og‘zaki baholaydi)', () => {
     const p = paper(); p.sections[0].skill = 'speaking';
-    expect(unsupportedReason(p)).toMatch(/qöllab-quvvatlanmaydi/);
+    expect(unsupportedReason(p)).toBeNull();
   });
   it('writing bölimini oçiq savol bilan qabul qiladi', () => {
     const p = paper(); p.sections[0].skill = 'writing'; p.sections[0].questions = [{ id: 30, kind: 'open', prompt: 'Essay', options: null, correctIndex: null, answer: null, points: 9 }];
@@ -150,5 +150,37 @@ describe('waitText', () => {
     expect(waitText(4 * 60_000 + 20_000)).toBe('4 daqiqa 20 soniya');
     expect(waitText(35_000)).toBe('35 soniya');
     expect(waitText(400)).toBe('1 soniya');
+  });
+});
+
+describe('og‘zaki (Speaking) bölim', () => {
+  const snapshot: PaperSnapshot = {
+    paperId: 1, title: 'IELTS', kind: 'mock', subject: 'IELTS', durationMin: null,
+    sections: [
+      { id: 10, skill: 'reading', title: 'Reading', instructions: '', passage: 'p', questions: [{ id: 1, kind: 'mcq', prompt: 'Q', options: ['a', 'b'], correctIndex: 1, answer: null, points: 1, imageUrl: null }] },
+      { id: 11, skill: 'writing', title: 'Writing', instructions: '', passage: '', questions: [{ id: 2, kind: 'open', prompt: 'Essay', options: null, correctIndex: null, answer: null, points: 9, imageUrl: null }] },
+      { id: 12, skill: 'speaking', title: 'Speaking', instructions: '', passage: '', questions: [{ id: 3, kind: 'open', prompt: 'Describe your town', options: null, correctIndex: null, answer: null, points: 9, imageUrl: null }] },
+    ],
+  };
+
+  it('faqat speaking bölimi og‘zaki deb belgilanadi', () => {
+    expect(isOralSection({ skill: 'speaking' })).toBe(true);
+    expect(isOralSection({ skill: 'writing' })).toBe(false);
+    expect(openQuestions(snapshot).map((item) => [item.question.id, item.oral])).toEqual([[2, false], [3, true]]);
+  });
+
+  it('imtihonchi ball qöyguncha natija «baholanmagan» qoladi, keyin to‘liq hisoblanadi', () => {
+    const before = scoreSitting(snapshot, { '1': 1 });
+    expect(before.pending).toBe(2);
+    expect(before.score).toBe(1);
+    const after = scoreSitting(snapshot, { '1': 1 }, { '2': 6, '3': 7 });
+    expect(after.pending).toBe(0);
+    expect(after.score).toBe(14);
+    expect(after.maxScore).toBe(19);
+  });
+
+  it('og‘zaki savolga ball qöyish mumkin, savol balligacha', () => {
+    expect(parseManualScores(snapshot, { '3': 7 })).toEqual({ scores: { '3': 7 } });
+    expect(parseManualScores(snapshot, { '3': 10 })).toHaveProperty('error');
   });
 });

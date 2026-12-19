@@ -12,7 +12,7 @@ import { TABLET_ONLINE_SECONDS } from '../exam-tablets/exam-tablets.service.js';
 import { recordEntranceResult } from '../students/entrance-result.js';
 import { decryptPassword } from '../students/password-vault.js';
 import { issueSittingCredentials } from './sitting-credentials.js';
-import { MAX_OPEN_ANSWER, buildSnapshot, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
+import { MAX_OPEN_ANSWER, buildSnapshot, isOralSection, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
 
 export class CreateExamEventDto {
   @Type(() => Number) @IsInt() @Min(1)
@@ -266,7 +266,8 @@ export class ExamEventsService {
     if (row.status !== 'in_progress') throw new ConflictException('Imtihon boşlanmagan yoki tugagan.');
     const snapshot = row.snapshot as PaperSnapshot;
     const rank = new Map<number, number>((row.order as number[]).map((qid, index) => [qid, index]));
-    const sections = snapshot.sections.map((section) => ({
+    // Speaking planshetda chiqmaydi: uni imtihonchi o'quvchi bilan gaplashib baholaydi.
+    const sections = snapshot.sections.filter((section) => !isOralSection(section)).map((section) => ({
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage, audioUrl: section.audioUrl ?? null,
       questions: [...section.questions].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
         .map((q) => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, imageUrl: q.imageUrl ?? null })),
@@ -314,10 +315,10 @@ export class ExamEventsService {
     if (row.status !== 'submitted') throw new ConflictException('Faqat topşirilgan imtihonni baholaş mumkin.');
     const answers = (row.answers ?? {}) as SittingAnswers;
     const manual = (row.manualScores ?? {}) as ManualScores;
-    const items = openQuestions(row.snapshot as PaperSnapshot).map(({ sectionTitle, question }) => {
+    const items = openQuestions(row.snapshot as PaperSnapshot).map(({ sectionTitle, oral, question }) => {
       const given = answers[String(question.id)];
       const text = typeof given === 'string' ? given : '';
-      return { questionId: question.id, sectionTitle, prompt: question.prompt, imageUrl: question.imageUrl ?? null, points: question.points, answer: text, words: countWords(text), score: typeof manual[String(question.id)] === 'number' ? manual[String(question.id)] : null };
+      return { questionId: question.id, sectionTitle, oral, prompt: question.prompt, imageUrl: question.imageUrl ?? null, points: question.points, answer: text, words: countWords(text), score: typeof manual[String(question.id)] === 'number' ? manual[String(question.id)] : null };
     });
     return { fullName: row.fullName, title: row.title, score: row.score, maxScore: row.maxScore, needsGrading: row.needsGrading, items };
   }
@@ -325,8 +326,11 @@ export class ExamEventsService {
   /** AI yozma javoblarga ball taklif qiladi (saqlanmaydi): imtihonchi ko'rib chiqib o'zi tasdiqlaydi. */
   async suggestGrades(id: number) {
     const sheet = await this.getSittingAnswers(id);
+    // Og'zaki savolga yozma javob yo'q: AI faqat yozma javoblarni baholaydi.
+    const written = sheet.items.filter((item) => !item.oral);
+    if (written.length === 0) return { suggestions: [] };
     const suggestions = await this.aiGrader.suggest(
-      sheet.items.map(({ questionId, sectionTitle, prompt, points, answer }) => ({ questionId, sectionTitle, prompt, points, answer })),
+      written.map(({ questionId, sectionTitle, prompt, points, answer }) => ({ questionId, sectionTitle, prompt, points, answer })),
     );
     return { suggestions };
   }

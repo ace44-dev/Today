@@ -5,7 +5,6 @@ import { getExamSubjects, getPapers, type ExamSubject, type PaperSummary } from 
 import { isModuleSubdomain } from "../services/subdomains";
 import { PageHeader } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
-import MyKpiCard from '../results/MyKpiCard';
 import { STATUS_LABEL, KIND_LABEL } from "./authorUi";
 import { pageOfPaper, paperPath, usePaperPages } from "./paperPages";
 
@@ -27,7 +26,6 @@ export default function AuthorDashboard() {
 
   return (
     <div className="au-page">
-      <MyKpiCard />
       <PageHeader icon={<LayoutDashboard size={24} />} title="Umumiy köriniş" description="Qabul testi, mock, oraliq va yakuniy imtihon savollari şu yerda tayyorlanadi." />
       <ErrorNote message={error} />
 

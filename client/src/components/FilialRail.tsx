@@ -11,6 +11,8 @@ import { panelPath } from '../services/subdomains';
 import './filial-rail.css';
 
 const RAIL_ROLES = ['superadmin', 'yurist'];
+/** Kirish va Telegram sahifalarida panel emas, shuning uchun filial ustuni chiqmaydi (eski sessiya qolgan bo'lsa ham). */
+const NO_RAIL_PATH = /^\/(?:login|telegram)(?:\/|$)/;
 
 /**
  * Chap chetdagi filial ustuni: superadmin va bir nechta filialga biriktirilgan yurist uchun.
@@ -21,7 +23,7 @@ export default function FilialRail() {
   const location = useLocation();
   const navigate = useNavigate();
   const role = getAdminToken() ? getAdminUser()?.role : undefined;
-  const eligible = Boolean(role && RAIL_ROLES.includes(role));
+  const eligible = Boolean(role && RAIL_ROLES.includes(role)) && !NO_RAIL_PATH.test(location.pathname);
   const [filials, setFilials] = useState<FilialLite[]>([]);
   const [pending, setPending] = useState<Record<number, number>>({});
   const [active, setActive] = useState(() => getActiveFilial() ?? 'all');

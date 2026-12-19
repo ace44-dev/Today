@@ -25,6 +25,7 @@ import {
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
+import KpiPill from '../results/KpiPill';
 import './manager-shell.css';
 import './manager-glass.css';
 import { panelPath } from '../services/subdomains';
@@ -131,6 +132,7 @@ export default function ManagerLayout() {
           </div>
           <div className="mg-topbar-right">
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
+            <KpiPill />
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />
             <span className="mg-role"><i />Menejer</span>
           </div>

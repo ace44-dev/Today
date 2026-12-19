@@ -1,15 +1,16 @@
 import { confirmAction } from '../confirmStore'
 import { useState, type FormEvent } from 'react'
-import { CircleDollarSign, Coins, GraduationCap, HandCoins, History, Layers, Search, Undo2, Wallet } from 'lucide-react'
+import { BookOpenCheck, CircleDollarSign, GraduationCap, HandCoins, History, Layers, Search, Undo2, UserRoundCheck, Wallet } from 'lucide-react'
 
 import { useBookflow } from '../useBookflow'
-import { cashInHand, collectedFromStudents, formatSum, handedOverTotal, saleOwed, saleTotal, studentsOwe } from '../selectors'
+import { cashInHand, formatSum, saleOwed, saleTotal, studentsOwe } from '../selectors'
 import type { Sale } from '../types'
 import { BookCell, Kpi, Modal, PageHead } from '../ui'
 import { LineTabs, RowMenu, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, fmtDateTime } from '../format'
 import MoneyInput from '../../components/MoneyInput';
+import HandOutDialog from './HandOutDialog'
 
 type Tab = 'all' | 'owing'
 
@@ -20,11 +21,16 @@ export default function BranchSales() {
 	const [query, setQuery] = useState('')
 	const [openId, setOpenId] = useState<string | null>(null)
 	const [amount, setAmount] = useState('')
+	const [giving, setGiving] = useState(false)
 
 	const mine = state.sales.filter(item => item.branchId === branchId)
 	const active = mine.find(item => item.id === openId) ?? null
-	const collected = collectedFromStudents(mine, branchId)
-	const handedOver = handedOverTotal(state.payments, branchId)
+	const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()
+	const thisMonth = mine.filter(item => new Date(item.createdAt).getTime() >= monthStart)
+	const monthBooks = thisMonth.reduce((sum, item) => sum + item.quantity, 0)
+	const monthStudents = new Set(thisMonth.map(item => item.studentId ?? item.studentName.trim().toLowerCase())).size
+	const monthWorth = thisMonth.reduce((sum, item) => sum + saleTotal(item), 0)
+	const cash = cashInHand(mine, state.payments, branchId)
 	const owed = studentsOwe(mine, branchId)
 	const owing = mine.filter(item => saleOwed(item) > 0)
 	const needle = query.trim().toLowerCase()
@@ -53,12 +59,14 @@ export default function BranchSales() {
 	}
 
 	return <div className="bf-view">
-		<PageHead icon={GraduationCap} title="Öquvçilar va pul" />
+		<PageHead icon={GraduationCap} title="Öquvçilar va pul">
+			<button type="button" className="bf-btn" onClick={() => setGiving(true)}><UserRoundCheck size={14} /> Kitob beriş</button>
+		</PageHead>
 
-		<section className="bf-kpis is-three" aria-label="Pul körsatkiçlari">
-			<Kpi hero label="QÖLDA QOLGAN PUL" value={formatSum(cashInHand(mine, state.payments, branchId))} unit="söm" icon={<Wallet size={14} />} foot={<>Yiğilgan {formatSum(collected)} − topşirilgan {formatSum(handedOver)}</>} />
-			<Kpi danger={owed > 0} label="ÖQUVÇILAR QARZI" value={formatSum(owed)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{owing.length} ta berişda töliq tölanmagan</>} />
-			<Kpi label="JAMI YIĞILGAN" value={formatSum(collected)} unit="söm" icon={<Coins size={14} />} foot={<>{mine.length} ta beriş</>} />
+		<section className="bf-kpis is-three" aria-label="Pul va kitob körsatkiçlari">
+			<Kpi hero label="QÖLDA QOLGAN PUL" value={formatSum(cash)} unit="söm" icon={<Wallet size={14} />} foot={cash > 0 ? <>Omborga topşirilmagan pul</> : <>Hammasi topşirilgan</>} />
+			<Kpi danger={owed > 0} label="ÖQUVÇILAR QARZI" value={formatSum(owed)} unit="söm" icon={<CircleDollarSign size={14} />} foot={owing.length > 0 ? <>{owing.length} ta öquvçi qarzdor</> : <>Qarzdor yöq</>} />
+			<Kpi label="BU OY BERILGAN KITOB" value={monthBooks} unit="dona" icon={<BookOpenCheck size={14} />} foot={<>{monthStudents} ta öquvçiga · {formatSum(monthWorth)} söm</>} />
 		</section>
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
@@ -102,6 +110,8 @@ export default function BranchSales() {
 			</table>
 			{rows.length === 0 && <div className="bf-empty">{tab === 'owing' ? 'Qarzdor öquvçi yöq.' : 'Hali öquvçiga kitob berilmagan.'}</div>}
 		</div>
+
+		{giving && <HandOutDialog onClose={() => setGiving(false)} />}
 
 		{active && <Modal kicker="ÖQUVÇI" title={active.studentName} onClose={() => setOpenId(null)}>
 			<form onSubmit={submit}>

@@ -2,6 +2,9 @@
 const AUDIO_URL = /^\/uploads\/[\w-]+\.(mp3|m4a|ogg|wav)$/;
 const MAX_AUDIO = 8;
 
+/** Faqat o'zimiz yuklagan audio yo'li ekanini tekshiradi. */
+export const isAudioUrl = (url: string) => AUDIO_URL.test(url);
+
 /** Formdan kelgan `audioUrls` (JSON massiv yoki vergul bilan) dan faqat o'zimiz yuklagan audio yo'llarini oladi. */
 export function parseAudioUrls(raw: unknown): string[] {
   let list: unknown[] = [];
@@ -22,9 +25,9 @@ export function assignAudio<T extends { skill?: string; audioUrl?: string | null
   if (urls.length === 0) return sections;
   let n = 0;
   return sections.map((section) => {
-    if (section.skill !== 'listening') return section;
+    if (section.skill !== 'listening' || section.audioUrl) return section;
     const url = urls.length === 1 ? urls[0] : urls[n];
     n += 1;
-    return !section.audioUrl && url ? { ...section, audioUrl: url } : section;
+    return url ? { ...section, audioUrl: url } : section;
   });
 }

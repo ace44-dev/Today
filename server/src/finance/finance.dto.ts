@@ -92,6 +92,12 @@ export class CreatePaymentDto {
   receiptUrl?: string;
 }
 
+/** O'qituvchi foizi (0-100). */
+export class SetTeacherShareDto {
+  @Type(() => Number) @IsNumber() @Min(0) @Max(100)
+  pct!: number;
+}
+
 export class CreateExpenseDto {
   @IsString()
   @MinLength(2)

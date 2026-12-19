@@ -68,16 +68,18 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
   }
 
   return (
-    <Dialog title={`Yozma iş: ${studentName}`} description="Javobni öqib, har bir topshiriqqa ball qöying." onClose={onClose} onSubmit={save} wide>
+    <Dialog title={`Baholash: ${studentName}`} description="Yozma javobni o‘qib, og‘zaki qismni o‘quvchi bilan gaplashib, har bir topshiriqqa ball qo‘ying." onClose={onClose} onSubmit={save} wide>
       {!sheet && !error && <p className="exam-grade-note"><LoaderCircle size={16} className="is-spinning" /> Yuklanmoqda…</p>}
-      {sheet && sheet.items.length === 0 && <p className="exam-grade-note">Bu imtihonda yozma topşiriq yöq.</p>}
+      {sheet && sheet.items.length === 0 && <p className="exam-grade-note">Bu imtihonda yozma yoki og‘zaki topshiriq yo‘q.</p>}
       {sheet?.items.map((item, index) => (
         <section key={item.questionId} className="exam-grade-item">
-          <header><b>{index + 1}. {item.sectionTitle}</b><small>{item.words} söz</small></header>
+          <header><b>{index + 1}. {item.sectionTitle}</b><small>{item.oral ? 'Og‘zaki' : `${item.words} so‘z`}</small></header>
           <p className="exam-grade-prompt">{item.prompt}</p>
           {item.imageUrl && <img className="exam-grade-figure" src={assetUrl(item.imageUrl)} alt="Topşiriq rasmi" />}
-          <div className={`exam-grade-answer${item.answer.trim() ? '' : ' is-empty'}`}>{item.answer.trim() || 'Öquvçi javob yozmagan.'}</div>
-          {suggestions[item.questionId] && (
+          {item.oral
+            ? <div className="exam-grade-answer is-oral">Og‘zaki topshiriq: o‘quvchi bilan gaplashib, javobini baholang.</div>
+            : <div className={`exam-grade-answer${item.answer.trim() ? '' : ' is-empty'}`}>{item.answer.trim() || 'O‘quvchi javob yozmagan.'}</div>}
+          {!item.oral && suggestions[item.questionId] && (
             <p className="exam-grade-note"><Sparkles size={14} /> AI taklifi: {suggestions[item.questionId].score === null ? 'baholay olmadi' : `${suggestions[item.questionId].score} / ${item.points}`}{suggestions[item.questionId].comment ? `. ${suggestions[item.questionId].comment}` : ''}</p>
           )}
           <label className="exam-grade-score">Ball
@@ -88,7 +90,7 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
       ))}
       {error && <p className="exam-grade-error" role="alert"><CircleAlert size={15} /> {error}</p>}
       <div className="exam-grade-actions">
-        <button type="button" className={secondaryButton} onClick={askAi} disabled={saving || suggesting || !sheet || sheet.items.length === 0} title="AI ballarni taklif qiladi, saqlashni siz tasdiqlaysiz">
+        <button type="button" className={secondaryButton} onClick={askAi} disabled={saving || suggesting || !sheet || !sheet.items.some((item) => !item.oral)} title="AI yozma javoblarga ball taklif qiladi (og‘zaki qismga emas), saqlashni siz tasdiqlaysiz">
           {suggesting ? <><LoaderCircle size={15} className="is-spinning" /> AI baholamoqda…</> : <><Sparkles size={15} /> AI taklifi</>}
         </button>
         <button type="button" className={secondaryButton} onClick={onClose} disabled={saving}>Bekor qiliş</button>

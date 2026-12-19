@@ -9,6 +9,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -27,9 +28,10 @@ import {
 import { Roles } from '../auth/roles.js';
 import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
-import { CreateExpenseDto, CreatePaymentDto, PaymentMethodDto, SaveCoursePricesDto, UpdatePaymentMethodDto } from './finance.dto.js';
+import { CreateExpenseDto, CreatePaymentDto, PaymentMethodDto, SaveCoursePricesDto, SetTeacherShareDto, UpdatePaymentMethodDto } from './finance.dto.js';
 import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
+import { TeacherPayrollService } from './teacher-payroll.service.js';
 
 @ApiTags('Finance')
 @ApiBearerAuth()
@@ -39,6 +41,7 @@ export class FinanceController {
   constructor(
     private readonly financeService: FinanceService,
     private readonly report: FinanceReportService,
+    private readonly payroll: TeacherPayrollService,
   ) {}
 
   @Get('payments')
@@ -152,6 +155,31 @@ export class FinanceController {
       q,
       paging: parsePage(page, pageSize),
     }, scope!);
+  }
+
+  /** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan. */
+  @Get('group-status')
+  @Roles('superadmin', 'manager', 'accountant')
+  groupStatus(@CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
+    return this.payroll.groupStatus(period, scope);
+  }
+
+  /** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi. */
+  @Get('teacher-payroll')
+  @Roles('superadmin')
+  teacherPayroll(@CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
+    return this.payroll.payroll(period, scope);
+  }
+
+  @Put('teacher-payroll/groups/:groupId/students/:studentId')
+  @Roles('superadmin')
+  setTeacherShare(
+    @Param('groupId', ParseIntPipe) groupId: number,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body() dto: SetTeacherShareDto,
+    @CurrentFilial() scope: FilialScope,
+  ) {
+    return this.payroll.setShare(groupId, studentId, dto.pct, scope);
   }
 
   @Get('report')

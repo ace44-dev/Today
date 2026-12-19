@@ -7,11 +7,13 @@ import { ErrorNote } from "./studentUi";
 import { EmptyState, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 import { ROLE_OPTIONS, roleLabel } from "./staffRoles";
 import MoneyInput from '../components/MoneyInput';
+import TeacherPayrollTab from "./TeacherPayrollTab";
 
 const toText = (user: StaffUser) => (user.monthlySalary === null ? "" : String(user.monthlySalary));
 
 /** Oylik maosh belgilash: faqat superadmin. Login va parol "Xodimlar" bo'limida. */
 export default function SalariesPage() {
+  const [view, setView] = useState<"staff" | "teachers">("staff");
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [drafts, setDrafts] = useState<Record<number, string>>({});
@@ -44,9 +46,16 @@ export default function SalariesPage() {
       <PageHeader
         icon={<Banknote size={24} />}
         title="Oyliklar"
-        description="Faol xodimlarning oylik maoşini belgilang. Login va parolni “Xodimlar” bölimida berasiz."
-        actions={<button type="button" className={secondaryButton} onClick={() => reload()}><RefreshCw size={16} />Yangilaş</button>}
+        description={view === "staff" ? "Faol xodimlarning oylik maoşini belgilang. Login va parolni “Xodimlar” bölimida berasiz." : "O‘qituvçi oyligi guruhidagi öquvçilar narxining foizi."}
+        actions={view === "staff" ? <button type="button" className={secondaryButton} onClick={() => reload()}><RefreshCw size={16} />Yangilaş</button> : undefined}
       />
+      <div className="mb-4 flex gap-2" role="tablist">
+        {([["staff", "Xodimlar oyligi"], ["teachers", "O‘qituvçilar (foiz)"]] as const).map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)}
+            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${view === value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}>{label}</button>
+        ))}
+      </div>
+      {view === "teachers" ? <TeacherPayrollTab /> : <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki email" label="Xodimlarni qidiriş" />
         <FilterSelect label="Rol" value={roleFilter} onChange={setRoleFilter} options={ROLE_OPTIONS} />
@@ -66,20 +75,21 @@ export default function SalariesPage() {
                     <b className="block text-gray-900">{user.fullName}</b>
                     <span className="text-xs text-gray-500">{roleLabel(user.role)}{user.position ? ` · ${user.position}` : ""}</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  {user.role === "teacher" ? <span className="text-sm text-gray-500">Foiz bö‘yiça: “O‘qituvçilar (foiz)” bölimida</span> : <div className="flex items-center gap-2">
                     <MoneyInput className={`${inputClass} w-44`} min={0} placeholder="Belgilanmagan" value={text} aria-label={`${user.fullName} oylik maoşi, söm`}
                       onChange={(event) => setDrafts((current) => ({ ...current, [user.id]: event.target.value }))} />
                     <span className="text-sm text-gray-500">söm</span>
                     <button type="button" className={primaryButton} disabled={!dirty || busy === user.id} onClick={() => void save(user)}>
                       <Check size={16} />{busy === user.id ? "Saqlanmoqda…" : "Saqlaş"}
                     </button>
-                  </div>
+                  </div>}
                 </li>
               );
             })}
           </ul>}
         <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
+      </>}
     </div>
   );
 }

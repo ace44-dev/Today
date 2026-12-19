@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Archive, ArchiveRestore, Copy, FilePlus2, FileText, FolderOpen, Headphones, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FilePlus2, FileText, FolderOpen, Headphones, KeyRound, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
 import { uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
 import { createPaper, deletePaper, duplicatePaper, getPapers, importPaperPdfs, setPaperStatus, type PaperKind, type PaperSkill, type PaperStatus, type PaperSummary } from "../services/academicApi";
 import { isModuleSubdomain } from "../services/subdomains";
@@ -9,20 +9,14 @@ import { ErrorNote } from "../admin/studentUi";
 import { isEnglishSubject, KIND_LABEL, SKILL_LABEL, STATUS_LABEL } from "./authorUi";
 import { PAPER_TEMPLATES, templateById } from "./paperTemplates";
 import { pageBySlug, usePaperPages, type PaperPage } from "./paperPages";
+import { AUDIO_FILE, DOC_FILE, compareDocs, guessSkill, pairAudio, roleOf, type FileRole } from "./folderImport";
 
 const KINDS = Object.keys(KIND_LABEL) as PaperKind[];
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
-const AUDIO_FILE = /\.(mp3|m4a|ogg|wav)$/i;
-type PdfEntry = { file: File; skill: PaperSkill };
+const MAX_DOCS = 24;
+const MAX_AUDIO = 12;
+type PdfEntry = { file: File; skill: PaperSkill; role: FileRole };
 
-/** Fayl yoki papka yo'lidan bo'limni taxmin qiladi ("IELTS 1/Listening/part1.pdf" → listening). */
-function guessSkill(path: string): PaperSkill {
-  if (/listening|eshitish|tinglash/i.test(path)) return "listening";
-  if (/reading|[oö]['‘’`ʻ]?qish/i.test(path)) return "reading";
-  if (/writing|yozma|yozish|essay|insho/i.test(path)) return "writing";
-  if (/speaking|gapirish|[oö]['‘’`ʻ]?g['‘’`ʻ]?zaki|ogzaki/i.test(path)) return "speaking";
-  return "general";
-}
 const pathOf = (file: File) => (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
 
 /** Tanlangan shablonga mos davomiylik (fan sahifadan olinadi, tanlanmaydi). */
@@ -82,34 +76,43 @@ function PapersList({ page }: { page: PaperPage }) {
     return () => window.clearInterval(timer);
   }, [processing, kind, formatFilter, formatChoice]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Tanlangan fayllarni PDF va audioga ajratadi; papkadan kelganda bo'lim papka/fayl nomidan taxmin qilinadi. */
+  /** Tanlangan fayllarni savollar (PDF/Word/matn) va audioga ajratadi; bo'lim papka nomidan, javoblar kaliti fayl nomidan aniqlanadi. */
   function addFiles(list: FileList | null) {
     const files = Array.from(list ?? []);
     if (!files.length) return;
-    const pdfs: PdfEntry[] = files.filter((file) => /\.pdf$/i.test(file.name)).sort((a, b) => pathOf(a).localeCompare(pathOf(b), "en", { numeric: true })).map((file) => ({ file, skill: english ? guessSkill(pathOf(file)) : "general" }));
-    const audio = files.filter((file) => AUDIO_FILE.test(file.name)).sort((a, b) => pathOf(a).localeCompare(pathOf(b), "en", { numeric: true }));
-    setPdfFiles((current) => [...current, ...pdfs.filter((item) => !current.some((old) => old.file.name === item.file.name && old.file.size === item.file.size))].slice(0, 8));
-    setPdfAudio((current) => [...current, ...audio.filter((item) => !current.some((old) => old.name === item.name && old.size === item.size))].slice(0, 8));
+    const docs: PdfEntry[] = files.filter((file) => DOC_FILE.test(file.name)).map((file) => ({ file, skill: english ? guessSkill(pathOf(file)) : "general", role: roleOf(file.name) }));
+    const audio = files.filter((file) => AUDIO_FILE.test(file.name));
+    setPdfFiles((current) => [...current, ...docs.filter((item) => !current.some((old) => old.file.name === item.file.name && old.file.size === item.file.size))].sort((x, y) => compareDocs({ skill: x.skill, path: pathOf(x.file) }, { skill: y.skill, path: pathOf(y.file) })).slice(0, MAX_DOCS));
+    setPdfAudio((current) => [...current, ...audio.filter((item) => !current.some((old) => old.name === item.name && old.size === item.size))].sort((x, y) => pathOf(x).localeCompare(pathOf(y), "en", { numeric: true })).slice(0, MAX_AUDIO));
     const folder = files.map(pathOf).find((path) => path.includes("/"))?.split("/")[0];
-    const first = pdfs[0]?.file.name.replace(/\.pdf$/i, "");
+    const first = docs.find((item) => item.role === "questions")?.file.name.replace(/\.[a-z0-9]+$/i, "");
     setPdfForm((form) => (form.title ? form : { ...form, title: folder ?? first ?? "" }));
     setPdfError("");
   }
 
+  /** Har savollar fayliga mos audio (nomi bo'yicha); juftlanmagani serverda tartib bilan biriktiriladi. */
+  const audioPairs = useMemo(
+    () => pairAudio(pdfFiles.map((item) => ({ name: item.file.name, path: pathOf(item.file), skill: item.skill, role: item.role })), pdfAudio.map((file) => ({ name: file.name, path: pathOf(file) }))),
+    [pdfFiles, pdfAudio],
+  );
+
   async function uploadPdf(event: FormEvent) {
     event.preventDefault();
-    if (!pdfFiles.length) { setPdfError("Kamida bitta PDF fayl tanlang."); return; }
+    if (!pdfFiles.some((item) => item.role === "questions")) { setPdfError("Kamida bitta savollar fayli (PDF, Word yoki matn) tanlang."); return; }
     const tooBig = pdfAudio.find((file) => file.size > UPLOAD_LIMIT_MB.audio * 1024 * 1024);
     if (tooBig) { setPdfError(`«${tooBig.name}» ${UPLOAD_LIMIT_MB.audio} MB dan katta.`); return; }
     setPdfBusy(true); setPdfError("");
     try {
-      const audioUrls: string[] = [];
-      for (const file of pdfAudio) audioUrls.push((await uploadFile("audio", file)).url);
-      const result = await importPaperPdfs(pdfFiles, { audioUrls, title: pdfForm.title.trim() || pdfFiles[0].file.name.replace(/\.pdf$/i, ""), subject: page.subject, kind: pdfForm.kind, format: pdfForm.templateId || undefined });
+      const uploaded: string[] = [];
+      for (const file of pdfAudio) uploaded.push((await uploadFile("audio", file)).url);
+      const audioMap = audioPairs.map((index) => (index === null ? null : uploaded[index]));
+      const audioUrls = uploaded.filter((_, index) => !audioPairs.includes(index));
+      const firstName = (pdfFiles.find((item) => item.role === "questions") ?? pdfFiles[0]).file.name.replace(/\.[a-z0-9]+$/i, "");
+      const result = await importPaperPdfs(pdfFiles, { audioUrls, audioMap, title: pdfForm.title.trim() || firstName, subject: page.subject, kind: pdfForm.kind, format: pdfForm.templateId || undefined });
       setPdfOpen(false); setPdfFiles([]); setPdfAudio([]); setPdfForm({ kind: "mock", title: "", ...withTemplate(firstTemplate, "") });
-      setNotice(`${result.files > 1 ? `${result.files} ta PDF` : "PDF"} qabul qilindi (${result.pages} sahifa). AI savollarni öqimoqda, tugagaç varaq qoralama bölib çiqadi.`);
+      setNotice(`${result.files > 1 ? `${result.files} ta fayl` : "Fayl"} qabul qilindi (${result.pages} sahifa). AI savollarni öqimoqda, tugagaç varaq qoralama bölib çiqadi.`);
       await load();
-    } catch (cause) { setPdfError(cause instanceof Error ? cause.message : "PDF yuklab bölmadi."); }
+    } catch (cause) { setPdfError(cause instanceof Error ? cause.message : "Fayllarni yuklab bölmadi."); }
     finally { setPdfBusy(false); }
   }
 
@@ -170,7 +173,7 @@ function PapersList({ page }: { page: PaperPage }) {
         title={page.label}
         description={page.description}
         actions={<>
-          <button type="button" className={secondaryButton} onClick={() => { setPdfError(""); setPdfOpen(true); }}><Sparkles size={16} /> PDF dan yuklaş (AI)</button>
+          <button type="button" className={secondaryButton} onClick={() => { setPdfError(""); setPdfOpen(true); }}><Sparkles size={16} /> Fayl yoki papkadan yuklaş (AI)</button>
           <button type="button" className={primaryButton} onClick={() => setCreating(true)}><FilePlus2 size={16} /> Yangi varaq</button>
         </>}
       />
@@ -247,25 +250,27 @@ function PapersList({ page }: { page: PaperPage }) {
       </div>
 
       {pdfOpen && (
-        <Dialog title={`PDF dan savollar yuklash: ${page.label}`} description="AI savollarni öqib qoralama varaq yaratadi. Savollar sariq belgilanadi: avval tekşirib «Tasdiqlaş» ni bosasiz, şundan keyingina naşr qilinadi." onClose={() => { if (!pdfBusy) setPdfOpen(false); }} onSubmit={uploadPdf}>
+        <Dialog title={`Fayldan savollar yuklash: ${page.label}`} description="Butun papkani tanlang: AI har faylni öz bölimiga qöyadi, audio va javoblarni ulaydi, qoralama varaq yaratadi. Savollar sariq belgilanadi: avval tekşirib «Tasdiqlaş» ni bosasiz, şundan keyingina naşr qilinadi." onClose={() => { if (!pdfBusy) setPdfOpen(false); }} onSubmit={uploadPdf}>
           <div className="au-form">
             <div className="au-files">
               <div className="au-files-pick">
                 <label className={`${secondaryButton} au-files-btn`}>
                   <FilePlus2 size={16} /> Fayllar tanlash
-                  <input className="hidden" type="file" multiple accept="application/pdf,.pdf,audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+                  <input className="hidden" type="file" multiple accept="application/pdf,.pdf,.docx,.txt,audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
                 </label>
                 <label className={`${secondaryButton} au-files-btn`}>
                   <FolderOpen size={16} /> Papka tanlash
                   <input className="hidden" type="file" multiple {...{ webkitdirectory: "" }} onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
                 </label>
               </div>
-              <span className="au-hint">PDF (20 MB gaça, hammasi birgalikda 80 sahifagaça){english ? " va Listening audio" : ""} bir vaqtda. Papkadagi bölim nomlari (Listening, Reading, Writing) özi aniqlanadi.</span>
+              <span className="au-hint">Papka tanlang (masalan «1-varaq»): ichidagi papka nomlari bölim bölib oladi (Listening, Reading, Writing, Speaking). PDF, Word (.docx) va matn (.txt), {MAX_DOCS} tagaça fayl, hammasi birgalikda 150 sahifagaça. Nomida «javob» yoki «answers» bölgan fayl javoblar kaliti hisoblanadi.</span>
               {(pdfFiles.length > 0 || pdfAudio.length > 0) && (
                 <ul className="au-file-list">
                   {pdfFiles.map((item, index) => (
                     <li key={`${item.file.name}-${index}`}>
-                      <FileText size={15} /><span title={pathOf(item.file)}>{item.file.name}</span>
+                      {item.role === "key" ? <KeyRound size={15} /> : <FileText size={15} />}<span title={pathOf(item.file)}>{item.file.name}</span>
+                      {audioPairs[index] !== null && <em title="Shu fayl bölimiga ulanadi"><Headphones size={12} /> {pdfAudio[audioPairs[index] as number]?.name}</em>}
+                      <button type="button" className="au-role-btn" aria-pressed={item.role === "key"} title="Javoblar kaliti: savollar emas, faqat töğri javoblar" onClick={() => setPdfFiles((list) => list.map((entry, i) => (i === index ? { ...entry, role: entry.role === "key" ? "questions" : "key" } : entry)))}>{item.role === "key" ? "Javoblar kaliti" : "Savollar"}</button>
                       {english && (
                         <select aria-label={`${item.file.name} bölimi`} value={item.skill} onChange={(e) => setPdfFiles((list) => list.map((entry, i) => (i === index ? { ...entry, skill: e.target.value as PaperSkill } : entry)))}>
                           {SKILLS.map((skill) => <option key={skill} value={skill}>{SKILL_LABEL[skill]}</option>)}
@@ -276,13 +281,13 @@ function PapersList({ page }: { page: PaperPage }) {
                   ))}
                   {pdfAudio.map((file, index) => (
                     <li key={`${file.name}-${index}`}>
-                      <Headphones size={15} /><span>{file.name}</span><em>audio</em>
+                      <Headphones size={15} /><span title={pathOf(file)}>{file.name}</span><em>{audioPairs.includes(index) ? "faylga ulandi" : "audio"}</em>
                       <button type="button" aria-label="Olib tashlaş" onClick={() => setPdfAudio((list) => list.filter((_, i) => i !== index))}><X size={14} /></button>
                     </li>
                   ))}
                 </ul>
               )}
-              {pdfAudio.length > 0 && <span className="au-hint">{pdfAudio.length === 1 ? "Bitta audio hamma Listening bölimiga qöyiladi." : "Audio fayllar nomi tartibida Listening bölimlariga biriktiriladi: 1-fayl 1-bölimga, 2-fayl 2-bölimga."}</span>}
+              {pdfAudio.length > 0 && <span className="au-hint">Audio nomi savollar fayli bilan bir xil bölsa (part1.docx ↔ part1.mp3) shu bölimga ulanadi. Ulanmagan audio: bittasi bölsa hamma Listening bölimiga, bir nechta bölsa tartib bilan qöyiladi.</span>}
             </div>
             <label>Imtihon turi
               <select className={inputClass} value={pdfForm.kind} onChange={(e) => setPdfForm({ ...pdfForm, kind: e.target.value as PaperKind })}>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
@@ -296,7 +301,7 @@ function PapersList({ page }: { page: PaperPage }) {
               </label>
             )}
           </div>
-          <p className="au-hint">Faqat matni bor PDF öqiladi. Rasm yoki skaner qilingan PDF hozirça öqilmaydi. Töğri javoblar PDF da bölmasa, AI özi hisoblaydi va savol «tekşirilsin» bölib qoladi.</p>
+          <p className="au-hint">Faqat matni bor fayllar öqiladi: rasm yoki skaner qilingan PDF hozirça öqilmaydi. Töğri javoblar savollar yoki javoblar kalitida bölmasa, savol «tekşirilsin» bölib qoladi.</p>
           {pdfError && <p className="au-field-error" role="alert">{pdfError}</p>}
           <div className="au-dialog-actions"><button type="button" className={secondaryButton} onClick={() => setPdfOpen(false)} disabled={pdfBusy}>Bekor qiliş</button><button type="submit" className={primaryButton} disabled={pdfBusy}>{pdfBusy ? "Yuklanmoqda…" : "Yuklaş va öqiş"}</button></div>
         </Dialog>

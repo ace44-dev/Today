@@ -3,6 +3,7 @@ import { CalendarRange, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'l
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import NotificationBell from '../components/NotificationBell'
+import KpiPill from '../results/KpiPill';
 import { getAdminUser, logoutAdmin } from '../services/auth'
 import UserBlock from '../components/UserBlock';
 import '../admin/manager-shell.css'
@@ -111,6 +112,7 @@ export default function MgShell({ brandIcon: BrandIcon, brand, home, items, topL
 				</div>
 				<div className="mg-topbar-right">
 					<span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
+					<KpiPill />
 					<NotificationBell tasksHref={tasksHref} />
 					<span className="mg-role"><i />{role}</span>
 				</div>

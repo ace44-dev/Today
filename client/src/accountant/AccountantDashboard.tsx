@@ -14,7 +14,6 @@ import { isModuleSubdomain } from "../services/subdomains";
 import { usePaymentMethods } from "../lib/paymentMethods";
 import { downloadFinanceReport } from "../services/financeReport";
 import { ErrorNote } from "../admin/studentUi";
-import MyKpiCard from '../results/MyKpiCard';
 import { EmptyState, money, secondaryButton, primaryButton } from "../admin/ui";
 
 const MONTH_NAMES = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -102,7 +101,6 @@ export default function AccountantDashboard() {
 
   return (
     <div className="space-y-6">
-      <MyKpiCard />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Bugungi holat</h2>

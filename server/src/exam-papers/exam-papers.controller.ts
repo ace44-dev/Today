@@ -42,7 +42,7 @@ export class ExamPapersController {
     return this.papers.importJson(file.buffer, request.user!.sub);
   }
 
-  /** PDF dan AI yordamida qoralama varaq (orqa fonda qayta ishlanadi, holat varaqda ko'rinadi). */
+  /** PDF/Word/matn fayldan AI yordamida qoralama varaq (orqa fonda qayta ishlanadi, holat varaqda ko'rinadi). */
   @Post('import-pdf')
   @UseGuards(RateLimitGuard)
   @RateLimit(6, 600)
@@ -56,18 +56,18 @@ export class ExamPapersController {
     return this.pdfImport.start(file.buffer, file.originalname || 'varaq.pdf', body ?? {}, request.user!.sub);
   }
 
-  /** Bir nechta PDF (papka) bitta varaqqa: har fayl o'z bo'limiga (`skills` — fayllar tartibida). */
+  /** Butun papka bitta varaqqa: har fayl o'z bo'limiga. `skills`, `roles` (savollar/javoblar kaliti), `audioMap` (fayl uchun audio) — fayllar tartibida. */
   @Post('import-pdfs')
   @UseGuards(RateLimitGuard)
   @RateLimit(6, 600)
-  @UseInterceptors(FilesInterceptor('files', 8, { limits: { fileSize: PDF_MAX_BYTES, files: 8 } }))
+  @UseInterceptors(FilesInterceptor('files', 24, { limits: { fileSize: PDF_MAX_BYTES, files: 24 } }))
   importPdfs(
     @UploadedFiles() files: Array<{ buffer: Buffer; originalname: string }> | undefined,
-    @Body() body: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: string; skills?: string },
+    @Body() body: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: string; skills?: string; roles?: string; audioMap?: string },
     @Req() request: AuthenticatedRequest,
   ) {
     const list = (files ?? []).filter((file) => file?.buffer?.length);
-    if (!list.length) throw new BadRequestException('PDF fayl yuborilmadi.');
+    if (!list.length) throw new BadRequestException('Fayl yuborilmadi.');
     return this.pdfImport.startMany(list, body ?? {}, request.user!.sub);
   }
 

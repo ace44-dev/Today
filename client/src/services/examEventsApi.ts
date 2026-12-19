@@ -129,7 +129,7 @@ export type StudentExamResult = {
 export const getStudentExamResults = (studentId: string) => adminApi<StudentExamResult[]>(`/exam-students/${studentId}/results`);
 
 /** Imtihonchi baholashi uchun: bitta topshirishdagi yozma javoblar. */
-export type SittingAnswerItem = { questionId: number; sectionTitle: string; prompt: string; imageUrl: string | null; points: number; answer: string; words: number; score: number | null };
+export type SittingAnswerItem = { questionId: number; sectionTitle: string; /** Speaking: planshetda chiqmaydi, imtihonchi o'quvchi bilan gaplashib ball qo'yadi. */ oral: boolean; prompt: string; imageUrl: string | null; points: number; answer: string; words: number; score: number | null };
 export type SittingAnswerSheet = { fullName: string; title: string; score: number | null; maxScore: number | null; needsGrading: boolean; items: SittingAnswerItem[] };
 
 export const getSittingAnswers = (id: number) => adminApi<SittingAnswerSheet>(`/exam-sittings/${id}/answers`);

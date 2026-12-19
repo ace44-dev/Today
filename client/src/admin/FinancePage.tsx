@@ -36,8 +36,9 @@ import { assetUrl } from "../services/siteApi";
 import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 import MoneyInput from '../components/MoneyInput';
 import MonthPlanCards from './MonthPlanCards';
+import FinanceGroupsTab from './FinanceGroupsTab';
 
-type Tab = "payments" | "debts" | "expenses" | "summary";
+type Tab = "payments" | "groups" | "debts" | "expenses" | "summary";
 
 
 export default function FinancePage() {
@@ -47,7 +48,7 @@ export default function FinancePage() {
   const canSeeAll = isAdmin || role === "accountant"; // xarajatlar va xulosa
   const [tab, setTab] = useState<Tab>(() => {
     const wanted = new URLSearchParams(window.location.search).get("tab");
-    if (wanted === "debts" || wanted === "payments") return wanted;
+    if (wanted === "debts" || wanted === "payments" || wanted === "groups") return wanted;
     return (wanted === "expenses" || wanted === "summary") && canSeeAll ? wanted : "payments";
   });
   const [from, setFrom] = useState(daysAgoIso(30));
@@ -151,6 +152,7 @@ export default function FinancePage() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "payments", label: "Tuşumlar" },
+    { value: "groups", label: "Guruhlar" },
     { value: "debts", label: "Qarzdorlar" },
     ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
   ];
@@ -235,7 +237,7 @@ export default function FinancePage() {
             <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === item.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}>{item.label}</button>
           ))}
         </div>
-        {tab !== "summary" && (
+        {tab !== "summary" && tab !== "groups" && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
             {tab === "payments" && <SearchBox value={paymentQuery} onChange={setPaymentQuery} placeholder="Öquvçi yoki izoh" label="Tölovlarni qidiriş" className="w-56" />}
             {tab === "payments" && (
@@ -253,7 +255,7 @@ export default function FinancePage() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+      {tab === "groups" ? <FinanceGroupsTab /> : <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {busy ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : tab === "payments" ? (
@@ -384,7 +386,7 @@ export default function FinancePage() {
             <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kitob buyurtmalariga tölangan summa buyurtma berilgan oyga qöşiladi. Qoldiq = tuşum − xarajat − kitob buyurtmalari.</p>
           </div>
         ) : null}
-      </div>
+      </div>}
 
       {adding === "payment" && <PaymentDialog onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void load(); }} />}
       {adding === "expense" && <ExpenseDialog onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void load(); }} />}

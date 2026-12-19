@@ -438,14 +438,16 @@ export async function importPaperPdf(file: File, meta: { title: string; subject:
   return adminApi("/exam-papers/import-pdf", { method: "POST", body });
 }
 
-/** Bir nechta PDF (papka) bitta varaqqa: har fayl o'z bo'limiga. */
+/** Butun papka (PDF, Word, matn) bitta varaqqa: har fayl o'z bo'limiga, javoblar kaliti va audio fayl nomi bo'yicha ulanadi. */
 export async function importPaperPdfs(
-  files: { file: File; skill: PaperSkill }[],
-  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[] },
+  files: { file: File; skill: PaperSkill; role?: "questions" | "key" }[],
+  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[]; audioMap?: Array<string | null> },
 ): Promise<{ id: number; pages: number; files: number }> {
   const body = new FormData();
   for (const { file } of files) body.append("files", file);
   body.append("skills", JSON.stringify(files.map((item) => item.skill)));
+  body.append("roles", JSON.stringify(files.map((item) => item.role ?? "questions")));
+  if (meta.audioMap?.some(Boolean)) body.append("audioMap", JSON.stringify(meta.audioMap));
   if (meta.format) body.append("format", meta.format);
   body.append("title", meta.title);
   body.append("subject", meta.subject);
@@ -519,3 +521,22 @@ export const movePsychQuestion = (id: number, direction: "up" | "down") =>
   adminApi<unknown>(`/psych-questions/${id}/move`, { method: "POST", body: JSON.stringify({ direction }) });
 export const deletePsychQuestion = (id: number) => adminApi<unknown>(`/psych-questions/${id}`, { method: "DELETE" });
 
+
+export type PayStatus = "paid" | "partial" | "unpaid";
+export interface GroupStatusStudent { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: PayStatus }
+export interface GroupStatus {
+  groupId: number; name: string; subject: string; teacher: string; expected: number; paid: number;
+  paidCount: number; partialCount: number; unpaidCount: number; students: GroupStatusStudent[];
+}
+/** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan (period: YYYY-OO). */
+export const getGroupStatus = (period: string) =>
+  adminApi<{ period: string; groups: GroupStatus[]; expected: number; paid: number }>(`/finance/group-status?period=${encodeURIComponent(period)}`);
+
+export interface PayrollStudent { studentId: string; fullName: string; fee: number; pct: number; share: number }
+export interface PayrollGroup { groupId: number; name: string; fee: number; share: number; students: PayrollStudent[] }
+export interface PayrollTeacher { userId: number; fullName: string; share: number; studentCount: number; groups: PayrollGroup[] }
+/** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi (faqat superadmin). */
+export const getTeacherPayroll = (period: string) =>
+  adminApi<{ period: string; teachers: PayrollTeacher[]; total: number }>(`/finance/teacher-payroll?period=${encodeURIComponent(period)}`);
+export const setTeacherShare = (groupId: number, studentId: string, pct: number) =>
+  adminApi<{ pct: number }>(`/finance/teacher-payroll/groups/${groupId}/students/${studentId}`, { method: "PUT", body: JSON.stringify({ pct }) });

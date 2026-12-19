@@ -17,14 +17,11 @@ export type ManualScores = Record<string, number>;
 /** Ochiq (yozma) javobning eng uzun matni. */
 export const MAX_OPEN_ANSWER = 8000;
 
-const UNSUPPORTED_SKILLS = ['speaking'];
-const UNSUPPORTED_MESSAGE = 'Bu varaqda hali qöllab-quvvatlanmaydigan bölim yoki oçiq savol bor (speaking). Variantli, bir neçta variantli, qisqa javobli, oçiq (yozma) savollar va listening qöllab-quvvatlanadi.';
 const NO_AUDIO_MESSAGE = 'Listening bölimida audio yuklanmagan.';
 
 /** Varaqni tayinlab bo'ladimi: bo'lmasa sababi, bo'lsa null. */
 export function unsupportedReason(paper: SourcePaper): string | null {
   const questions = paper.sections.flatMap((section) => section.questions);
-  if (paper.sections.some((section) => UNSUPPORTED_SKILLS.includes(section.skill))) return UNSUPPORTED_MESSAGE;
   if (paper.sections.some((section) => section.skill === 'listening' && !section.audioUrl)) return NO_AUDIO_MESSAGE;
   if (questions.length === 0) return 'Varaqda savol yöq.';
   return null;
@@ -91,9 +88,12 @@ export function isCorrect(q: SnapshotQuestion, given: number | string | undefine
   return splitAlternatives(q.answer ?? '').some((accepted) => normalizeShort(accepted) === typed);
 }
 
-/** Qotirilgan varaqdagi ochiq (yozma) savollar, bo'lim nomi bilan. */
+/** Og'zaki (Speaking) bo'lim: planshetda chiqmaydi, imtihonchi o'quvchi bilan gaplashib ball qo'yadi. */
+export const isOralSection = (section: { skill: string }) => section.skill === 'speaking';
+
+/** Qotirilgan varaqdagi ochiq (yozma va og'zaki) savollar, bo'lim nomi bilan; `oral` — imtihonchi og'zaki baholaydi. */
 export function openQuestions(snapshot: PaperSnapshot) {
-  return snapshot.sections.flatMap((section) => section.questions.filter((q) => q.kind === 'open').map((q) => ({ sectionId: section.id, sectionTitle: section.title, question: q })));
+  return snapshot.sections.flatMap((section) => section.questions.filter((q) => q.kind === 'open').map((q) => ({ sectionId: section.id, sectionTitle: section.title, oral: isOralSection(section), question: q })));
 }
 
 /** So'zlar soni (bo'shliq bo'yicha ajratiladi). */

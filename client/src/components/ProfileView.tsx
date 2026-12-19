@@ -1,6 +1,5 @@
 import { LogOut, Mail, ShieldCheck } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
-import MyKpiCard from '../results/MyKpiCard';
 import { secondaryButton } from '../admin/ui';
 
 /** Profil ichidagi ma'lumot: ism, rol, login (faqat ko'rish), KPI va chiqish. Login/parol shu yerda o'zgarmaydi. */
@@ -20,7 +19,6 @@ export function ProfileView({ roleLabel, onLogout }: { roleLabel: string; onLogo
           <LogOut size={16} /> Tizimdan çiqiş
         </button>
       </section>
-      <MyKpiCard />
     </div>
   );
 }
