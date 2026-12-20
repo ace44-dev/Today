@@ -62,7 +62,7 @@ describe('suggestGrades', () => {
 
   it('transcribes recordings first, then grades written answers and transcribed speaking answers only', async () => {
     const aiGrader = { suggest: vi.fn(async () => []) };
-    const recordings = { transcribePending: vi.fn(async () => ({ done: 1, failed: 0 })) };
+    const recordings = { transcribePending: vi.fn(async () => ({ done: 1, failed: 0 })), audioScores: vi.fn(async () => new Map()) };
     const svc = new ExamEventsService({} as never, {} as never, aiGrader as never, recordings as never);
     vi.spyOn(svc, 'getSittingAnswers').mockResolvedValue(sheet([
       item({ questionId: 1 }),
@@ -78,11 +78,40 @@ describe('suggestGrades', () => {
 
   it('still grades written answers when transcription throws', async () => {
     const aiGrader = { suggest: vi.fn(async () => []) };
-    const recordings = { transcribePending: vi.fn(async () => { throw new Error('stt down'); }) };
+    const recordings = { transcribePending: vi.fn(async () => { throw new Error('stt down'); }), audioScores: vi.fn(async () => new Map()) };
     const svc = new ExamEventsService({} as never, {} as never, aiGrader as never, recordings as never);
     vi.spyOn(svc, 'getSittingAnswers').mockResolvedValue(sheet([item({ questionId: 1 })]) as never);
     await expect(svc.suggestGrades(5)).resolves.toEqual({ suggestions: [] });
     expect(aiGrader.suggest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('suggestGrades with audio scores', () => {
+  const sheet = (items: unknown[]) => ({ fullName: 'A', title: 'T', score: 0, maxScore: 0, needsGrading: true, aiStatus: null, items });
+  const item = (over: Record<string, unknown>) => ({ questionId: 1, sectionTitle: 'S', oral: false, prompt: 'p', imageUrl: null, points: 9, answer: 'text', words: 1, score: null, ai: null, hasRecording: false, transcriptStatus: null, ...over });
+
+  it('uses the stored one-call audio score for Speaking and sends only the rest to the text grader', async () => {
+    const aiGrader = { suggest: vi.fn(async () => [{ questionId: 1, score: 5, comment: 'yozma' }]) };
+    const recordings = { transcribePending: vi.fn(async () => ({ done: 2, failed: 0 })), audioScores: vi.fn(async () => new Map([[2, { score: 7, comment: 'audio' }]])) };
+    const svc = new ExamEventsService({} as never, {} as never, aiGrader as never, recordings as never);
+    vi.spyOn(svc, 'getSittingAnswers').mockResolvedValue(sheet([
+      item({ questionId: 1 }),
+      item({ questionId: 2, oral: true, answer: 'I live in Tashkent.', hasRecording: true, transcriptStatus: 'done' }),
+      item({ questionId: 3, oral: true, answer: 'I like tea.', hasRecording: true, transcriptStatus: 'done' }),
+    ]) as never);
+    const result = await svc.suggestGrades(5);
+    const sent = (aiGrader.suggest.mock.calls[0] as unknown as [{ questionId: number }[]])[0];
+    expect(sent.map((entry) => entry.questionId)).toEqual([1, 3]); // 2-savol audio orqali baholangan, qayta yuborilmaydi
+    expect(result.suggestions).toEqual([{ questionId: 1, score: 5, comment: 'yozma' }, { questionId: 2, score: 7, comment: 'audio' }]);
+  });
+
+  it('does not call the text grader at all when every answer was graded from audio', async () => {
+    const aiGrader = { suggest: vi.fn(async () => []) };
+    const recordings = { transcribePending: vi.fn(async () => ({ done: 1, failed: 0 })), audioScores: vi.fn(async () => new Map([[2, { score: 4, comment: '' }]])) };
+    const svc = new ExamEventsService({} as never, {} as never, aiGrader as never, recordings as never);
+    vi.spyOn(svc, 'getSittingAnswers').mockResolvedValue(sheet([item({ questionId: 2, oral: true, hasRecording: true, transcriptStatus: 'done' })]) as never);
+    await expect(svc.suggestGrades(5)).resolves.toEqual({ suggestions: [{ questionId: 2, score: 4, comment: '' }] });
+    expect(aiGrader.suggest).not.toHaveBeenCalled();
   });
 });
 

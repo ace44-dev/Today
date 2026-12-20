@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { AiChatService, AiUnavailableError, isJsonObject } from '../ai/ai-chat.service.js';
 import { readPdfPages } from '../common/pdf-text.js';
 
 const MAX_PAGES = 20;
@@ -20,11 +20,10 @@ Rules:
 export class HomeworkAiService {
   private readonly logger = new Logger(HomeworkAiService.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly ai: AiChatService) {}
 
   async analyze(buffer: Buffer, hint: { topic?: string }) {
-    const key = this.config.get<string>('DEEPSEEK_API_KEY');
-    if (!key) throw new ServiceUnavailableException('AI yordamçi sozlanmagan. Vazifani qölda yozing.');
+    if (!this.ai.isConfigured()) throw new ServiceUnavailableException('AI yordamçi sozlanmagan. Vazifani qölda yozing.');
     const pages = await readPdfPages(buffer, {
       maxPages: MAX_PAGES,
       noTextMessage: 'Bu PDF da öqiladigan matn yöq (rasm yoki skaner). Vazifani qölda yozing; PDF baribir öquvçilarga material bölib körinadi.',
@@ -37,25 +36,9 @@ export class HomeworkAiService {
 
     let content = '';
     try {
-      const response = await fetch('https://api.deepseek.com/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model: 'deepseek-chat',
-          temperature: 0,
-          max_tokens: 1200,
-          response_format: { type: 'json_object' },
-          messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: user }],
-        }),
-        signal: AbortSignal.timeout(60_000),
-      });
-      if (!response.ok) {
-        this.logger.warn(`DeepSeek javobi xato (${response.status}).`);
-        throw new Error('bad status');
-      }
-      const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-      content = payload.choices?.[0]?.message?.content ?? '';
-    } catch {
+      content = await this.ai.chat({ system: SYSTEM_PROMPT, user, maxTokens: 1200, timeoutMs: 60_000, accept: isJsonObject });
+    } catch (cause) {
+      this.logger.warn(`AI vazifa tahlili ishlamadi: ${cause instanceof AiUnavailableError ? cause.message : 'kutilmagan xato'}`);
       throw new ServiceUnavailableException('AI xizmatiga ulanib bölmadi (internet yoki AI kaliti). Vazifani qölda yozing.');
     }
 
