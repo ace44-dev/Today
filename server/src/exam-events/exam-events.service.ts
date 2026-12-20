@@ -12,7 +12,6 @@ import { ExamPapersService } from '../exam-papers/exam-papers.service.js';
 import { TABLET_ONLINE_SECONDS } from '../exam-tablets/exam-tablets.service.js';
 import { recordEntranceResult } from '../students/entrance-result.js';
 import { decryptPassword } from '../students/password-vault.js';
-import { issueSittingCredentials } from './sitting-credentials.js';
 import { MAX_OPEN_ANSWER, pickPaperId, type PaperCandidate, buildSnapshot, isOralSection, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
 
 export class CreateExamEventDto {
@@ -88,7 +87,8 @@ function loginLocked(ms: number) {
 const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const SITTING_COLUMNS = `s.id, s.student_id AS "studentId", i.full_name AS "fullName", i.phone1 AS phone, s.status, s.score, s.max_score AS "maxScore",
   s.ended, s.violations, s.tablet_id AS "tabletId", s.started_at AS "startedAt", s.deadline_at AS "deadlineAt", s.submitted_at AS "submittedAt", s.needs_grading AS "needsGrading",
-  s.login_code AS "loginCode", s.password_enc AS "passwordEnc"`;
+  (SELECT ss.access_code FROM school_students ss WHERE ss.intake_id = s.student_id AND ss.is_active AND ss.access_code IS NOT NULL ORDER BY ss.id LIMIT 1) AS "loginCode",
+  (SELECT ss.password_enc FROM school_students ss WHERE ss.intake_id = s.student_id AND ss.is_active AND ss.access_code IS NOT NULL ORDER BY ss.id LIMIT 1) AS "passwordEnc"`;
 
 @Injectable()
 export class ExamEventsService {
@@ -136,8 +136,6 @@ export class ExamEventsService {
         [paper.id, dto.groupId, paper.title, paper.kind, paper.subject, dto.examDate, timeLimit, JSON.stringify(snapshot), userId, filialId]);
       await manager.query(
         `INSERT INTO exam_sittings (event_id, student_id) SELECT $1, student_id FROM group_members WHERE group_id = $2`, [event.id, dto.groupId]);
-      const created = (await manager.query(`SELECT id FROM exam_sittings WHERE event_id = $1`, [event.id])) as { id: number }[];
-      await issueSittingCredentials(manager, created.map((row) => row.id));
       return event.id as number;
     });
     return this.getEvent(id);
@@ -218,11 +216,6 @@ export class ExamEventsService {
                       WHERE q->>'kind' = 'open') AS "hasOpen"
        FROM exam_events e LEFT JOIN groups g ON g.id = e.group_id WHERE e.id = $1`, [id]);
     if (!event) throw new NotFoundException('Imtihon topilmadi.');
-    // Login-paroli yo'q ochiq guruh imtihoni (eski yozuvlar): yetishmaganlariga beriladi.
-    if (event.status === 'open' && !event.entrance) {
-      const missing = (await this.dataSource.query(`SELECT id FROM exam_sittings WHERE event_id = $1 AND login_code IS NULL`, [id])) as { id: number }[];
-      if (missing.length) await issueSittingCredentials(this.dataSource, missing.map((row) => row.id));
-    }
     const rows = await this.dataSource.query(
       `SELECT ${SITTING_COLUMNS} FROM exam_sittings s JOIN student_intakes i ON i.id = s.student_id WHERE s.event_id = $1 ORDER BY i.full_name`, [id]);
     const sittings = (rows as (Record<string, unknown> & { passwordEnc?: string | null })[]).map(({ passwordEnc, ...rest }) => ({ ...rest, loginPassword: decryptPassword(passwordEnc) }));

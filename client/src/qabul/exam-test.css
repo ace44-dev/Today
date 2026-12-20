@@ -200,3 +200,126 @@
 .speaking-again { min-height: 48px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 16px; }
 .speaking-status { display: inline-flex; align-items: center; gap: 8px; color: #526079; font-size: 18px; font-weight: 600; }
 .speaking-status.is-done { color: #067647; }
+
+/* ===== Imtihon ko'rinishi: kam charchatadigan, o'quvchi o'zi tanlaydigan mavzu va shrift =====
+   Bitta aksent rang, yumshoq kontrast, ikki mavzu: kunduzgi va tungi.
+   Keng ekranda matn chapda, savollar o'ngda (IELTS kompyuter versiyasi kabi); planshetda va telefonda bir ustun. */
+.exam-run-shell { --bg: #e8ecf1; --card: #f8f9fb; --card2: #ffffff; --text: #1f2933; --muted: #52606d; --line: #d3dae3; --accent: #2563eb; --accent-ink: #ffffff; --accent-soft: #dbe7fd; --ok: #15803d; --bad: #b91c1c; --ink: var(--text); --btn: var(--accent); --btn-hover: #1d4ed8; --glass: var(--card); --glass-line: var(--line); --mint: var(--accent); --green-ink: var(--accent); --fs: 19px; background: var(--bg); color: var(--text); }
+.exam-run-shell[data-theme="dark"] { --bg: #11151b; --card: #1a2029; --card2: #222a35; --text: #e6eaf0; --muted: #a3afbf; --line: #323c4a; --accent: #6ea8fe; --accent-ink: #0b1220; --accent-soft: #223455; --btn-hover: #8bb9fe; --ok: #4ade80; --bad: #f87171; color-scheme: dark; }
+
+.exam-run-shell { background: var(--bg); }
+.exam-run-header { width: min(1400px, 100%); background: var(--card); border-color: var(--line); box-shadow: none; }
+.exam-run-brand>span, .exam-run-setup-icon, .exam-run-wait-icon, .exam-run-result-icon { background: var(--accent); color: var(--accent-ink); }
+.exam-run-brand small, .exam-run-kicker { color: var(--muted); }
+.exam-run-brand strong { color: var(--text); }
+.exam-run-quiz-card, .exam-run-ready-card, .exam-run-setup-card, .exam-run-wait-card, .exam-run-result-card { background: var(--card); border-color: var(--line); box-shadow: none; color: var(--text); }
+.exam-run-ready-card>p, .exam-run-setup-card>p, .exam-run-wait-card>p, .exam-run-result-card>p { color: var(--muted); }
+.exam-run-quiz-card { width: min(1400px, 100%); padding: clamp(14px, 2.4vw, 28px); }
+.exam-run-quiz-card h1, .exam-run-quiz-top > div > strong { color: var(--text); }
+.exam-run-quiz-top > div > small { color: var(--muted); }
+
+/* Yuqori panel: taymer, ko'rinish sozlamalari */
+.exam-run-quiz-top { position: sticky; top: -1px; z-index: 5; margin: calc(-1 * clamp(14px, 2.4vw, 28px)) calc(-1 * clamp(14px, 2.4vw, 28px)) 0; padding: 12px clamp(14px, 2.4vw, 28px); border-bottom: 1px solid var(--line); border-radius: 16px 16px 0 0; background: var(--card); }
+.exam-run-quiz-count { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line); }
+.exam-run-quiz-count svg { color: var(--accent); }
+.exam-run-quiz-count.is-urgent { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+.exam-run-shell[data-theme="dark"] .exam-run-quiz-count.is-urgent { background: #4b1d1d; border-color: #7f2a2a; color: #fca5a5; }
+.exam-run-strikes { background: #fef3c7; color: #92400e; }
+.exam-run-quiz-top > .exam-view-toggle { display: grid; width: 44px; height: 44px; min-height: 0; min-width: 0; margin-left: auto; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--card2); color: var(--text); cursor: pointer; }
+.exam-view-toggle:hover { background: var(--accent-soft); color: var(--accent); }
+
+/* Bo'lim: sarlavha, matn, savollar */
+.paper-section { gap: 18px; margin-top: 0; padding: clamp(18px, 3vh, 30px) 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.paper-section:last-of-type { border-bottom: 0; }
+.paper-section h2 { display: block; justify-self: stretch; margin: 0; padding: 0 0 0 14px; border-left: 4px solid var(--accent); background: transparent; color: var(--text); font-size: calc(var(--fs) + 5px); }
+.paper-instructions { color: var(--muted); font-size: var(--fs); line-height: 1.6; }
+.paper-passage { max-width: none; border: 1px solid var(--line); border-radius: 14px; background: var(--card2); padding: clamp(16px, 2.4vw, 26px); color: var(--text); font-size: calc(var(--fs) + 1px); line-height: 1.75; }
+.paper-questions { display: grid; gap: clamp(20px, 3vh, 30px); }
+.paper-question { gap: 12px; padding: 0; }
+.paper-question h3 { color: var(--text); font-size: calc(var(--fs) + 2px); line-height: 1.45; }
+.paper-question h3 > span:first-child { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.exam-run-quiz-card .exam-run-ready-instruction { background: var(--card2); border: 1px solid var(--line); color: var(--text); }
+
+/* Javob variantlari */
+.exam-run-answer-list button { border: 2px solid var(--line); background: var(--card2); color: var(--text); font-size: var(--fs); min-height: 58px; }
+.exam-run-answer-list button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.exam-run-answer-list button i { background: var(--accent-soft); color: var(--accent); }
+.exam-run-answer-list button.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); color: var(--text); font-weight: 600; }
+.exam-run-answer-list button.selected i { background: var(--accent); color: var(--accent-ink); }
+.exam-run-answer-list button svg { color: var(--accent); }
+
+/* Yozish maydonlari */
+.paper-short, .paper-open textarea { border: 2px solid var(--line); background: var(--card2); color: var(--text); font-size: var(--fs); line-height: 1.7; }
+.paper-short:focus, .paper-open textarea:focus { border-color: var(--accent); outline: 3px solid var(--accent-soft); outline-offset: 0; }
+.paper-open small { color: var(--muted); }
+
+/* Listening va Speaking */
+.paper-audio, .speaking-box { border: 1px solid var(--line); background: var(--card2); color: var(--text); }
+.paper-audio-body small, .speaking-listen small, .speaking-note, .speaking-status { color: var(--muted); }
+.paper-audio-icon { background: var(--accent); color: var(--accent-ink); }
+.paper-audio-bar { background: var(--line); }
+.paper-audio-bar i { background: var(--accent); }
+.paper-audio-start, .speaking-start { background: var(--accent); color: var(--accent-ink); }
+.speaking-start:hover, .paper-audio-start:hover { background: var(--btn-hover); }
+.speaking-again { background: var(--card2); color: var(--text); border-color: var(--line); }
+
+/* Tugmalar va pastki panel */
+.exam-run-ready-card button, .exam-run-result-card button, .exam-run-quiz-footer button, .exam-lock-card button { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.exam-run-ready-card button:hover, .exam-run-result-card button:hover, .exam-run-quiz-footer button:hover, .exam-lock-card button:hover { background: var(--btn-hover); }
+.exam-run-quiz-footer button span { color: inherit; }
+.exam-run-ready-card button:disabled, .exam-run-quiz-footer button:disabled { background: var(--line); color: var(--muted); }
+.exam-run-ready-card .exam-run-ready-actions .exam-run-secondary, .exam-run-result-card .exam-run-secondary { background: var(--card2); color: var(--text); border: 2px solid var(--line); }
+.exam-run-quiz-footer { margin: 0 calc(-1 * clamp(14px, 2.4vw, 28px)) calc(-1 * clamp(14px, 2.4vw, 28px)); padding: 12px clamp(14px, 2.4vw, 28px) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; background: var(--card); }
+.exam-run-quiz-footer>span { color: var(--muted); font-weight: 600; }
+.exam-run-form input { border: 2px solid var(--line); background: var(--card2); color: var(--text); }
+.exam-run-form input:focus { border-color: var(--accent); outline: 3px solid var(--accent-soft); }
+.exam-run-form label, .exam-run-note { color: var(--muted); }
+.exam-run-facts li, .exam-run-gate .exam-run-gate-facts li { background: var(--card2); border-color: var(--line); color: var(--text); }
+.exam-run-gate .exam-run-gate-facts li b { color: var(--text); }
+.exam-run-gate .exam-run-gate-facts li span { background: var(--accent-soft); color: var(--accent); }
+.exam-run-gate .exam-run-gate-title { background: var(--card2); color: var(--text); border-color: var(--line); }
+.exam-run-quiz-progress { background: var(--line); }
+.exam-run-quiz-progress span { background: var(--accent); }
+.exam-run-final-score { color: var(--accent); }
+.exam-lock-card { background: var(--card, #fff); color: var(--text, #1f2933); }
+.exam-lock-card p { color: var(--muted, #52606d); }
+.exam-lock-ring::before { background: var(--card, #fff); }
+.exam-lock-ring strong { color: var(--text, #1f2933); }
+.exam-run-error { color: var(--bad); }
+
+/* Keng ekran (kompyuter, albom planshet): matn chapda, savollar o'ngda */
+@media (min-width: 1100px) {
+  .paper-section.has-passage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(20px, 2.4vw, 36px); align-items: start; }
+  .paper-section.has-passage > h2, .paper-section.has-passage > .paper-instructions, .paper-section.has-passage > .paper-audio { grid-column: 1 / -1; }
+  .paper-section.has-passage > .paper-passage { position: sticky; top: 84px; max-height: calc(100dvh - 190px); overflow-y: auto; }
+  .paper-section.has-passage > .paper-questions { min-width: 0; }
+}
+
+/* Planshet (tik): bir ustun, katta tegish joylari */
+@media (max-width: 1099px) {
+  .exam-run-answer-list button { min-height: 64px; }
+  .paper-short { height: 64px; }
+}
+
+/* Telefon */
+@media (max-width: 640px) {
+  .exam-run-shell { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .exam-run-header { height: 52px; margin-bottom: 8px; padding: 0 12px; }
+  .exam-run-brand small { display: none; }
+  .exam-run-quiz-card { min-height: calc(100dvh - 76px); padding: 12px; border-radius: 12px; }
+  .exam-run-quiz-top { margin: -12px -12px 0; padding: 10px 12px; gap: 8px 12px; }
+  .exam-run-quiz-top > div > small { display: none; }
+  .exam-run-quiz-count { padding: 6px 12px; font-size: 18px; }
+  .paper-section { padding: 16px 0; gap: 14px; }
+  .paper-section h2 { font-size: calc(var(--fs) + 2px); }
+  .paper-passage { padding: 14px; line-height: 1.7; }
+  .paper-question h3 > span:first-child { min-width: 32px; height: 32px; }
+  .exam-run-answer-list button { gap: 12px; padding: 8px 12px; }
+  .exam-run-answer-list button i { width: 36px; height: 36px; flex-basis: 36px; }
+  .paper-open textarea { min-height: 220px; }
+  .exam-run-quiz-footer { position: sticky; margin: 0 -12px -12px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .exam-run-quiz-footer button { min-width: 0; min-height: 52px; padding: 0 22px; font-size: 17px; }
+  .exam-run-quiz-footer>span { font-size: 14px; }
+  .exam-run-final-score { font-size: 56px; }
+}
+@media (max-height: 500px) and (orientation: landscape) { .exam-run-quiz-top { position: static; } }

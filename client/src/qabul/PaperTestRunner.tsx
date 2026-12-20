@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleAlert, Clock3, FileCheck2, LoaderCircle, Maximize2, ShieldAlert } from 'lucide-react'
+import { CircleAlert, Clock3, FileCheck2, LoaderCircle, Maximize2, Moon, ShieldAlert, Sun } from 'lucide-react'
 
 import RichText from '../components/RichText'
 import ListeningPlayer from './ListeningPlayer'
@@ -24,6 +24,13 @@ const toggleChoice = (current: number | string | undefined, index: number) => {
 const countWords = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0)
 const hasBlank = (prompt: string) => /_{3,}/.test(prompt)
 
+/** O'quvchi kunduzgi yoki tungi ko'rinishni tanlaydi, tanlov qurilmada eslab qolinadi. */
+type Theme = 'light' | 'dark'
+const THEME_KEY = 'today_exam_theme_v1'
+function loadTheme(): Theme {
+	try { return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light' } catch { return 'light' }
+}
+
 function loadAnswers(sittingId: number): Answers {
 	try {
 		const raw = window.localStorage.getItem(storeKey(sittingId))
@@ -41,6 +48,12 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 	const [paper, setPaper] = useState<SittingPaper | null>(null)
 	const [loadError, setLoadError] = useState('')
 	const [answers, setAnswers] = useState<Answers>(() => loadAnswers(sittingId))
+	const [theme, setTheme] = useState<Theme>(loadTheme)
+	const toggleTheme = () => setTheme(current => {
+		const next: Theme = current === 'dark' ? 'light' : 'dark'
+		try { window.localStorage.setItem(THEME_KEY, next) } catch { /* xotira to'la bo'lsa ham imtihon davom etadi */ }
+		return next
+	})
 	const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
 	const [confirming, setConfirming] = useState(false)
 	const [sending, setSending] = useState(false)
@@ -208,21 +221,23 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 	}
 
 	return (
-		<main className="exam-run-shell" aria-label={paper.title}>
+		<main className="exam-run-shell" aria-label={paper.title} data-theme={theme}>
 			<div className="exam-run-orbit" aria-hidden="true" />
 			{header}
 			<section className="exam-run-quiz-card">
 				<div className="exam-run-quiz-top">
 					<div><span className="exam-run-kicker">{paper.subject}</span><strong>{paper.studentName}</strong><small>{paper.title}</small></div>
 					{examLock.violations > 0 && <span className="exam-run-strikes" title="Ogohlantirishlar"><ShieldAlert size={15} /> {examLock.violations} / {MAX_VIOLATIONS}</span>}
+					<button type="button" className="exam-view-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Kunduzgi ko\u2019rinish' : 'Tungi ko\u2019rinish'} title={theme === 'dark' ? 'Kunduzgi ko\u2019rinish' : 'Tungi ko\u2019rinish'}>{theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}</button>
 					{secondsLeft !== null && <span className={`exam-run-quiz-count ${secondsLeft <= 60 ? 'is-urgent' : ''}`} title="Qolgan vaqt"><Clock3 size={16} /> {clock(secondsLeft)}</span>}
 				</div>
 				{paper.sections.map(section => (
-					<section key={section.id} className="paper-section">
+					<section key={section.id} className={`paper-section${section.passage ? ' has-passage' : ''}`}>
 						{section.title && <h2>{section.title}</h2>}
 						{section.instructions && <p className="paper-instructions"><RichText text={section.instructions} /></p>}
 						{section.skill === 'listening' && section.audioUrl && <ListeningPlayer sittingId={sittingId} sectionId={section.id} src={section.audioUrl} />}
 						{section.passage && <p className="paper-passage"><RichText text={section.passage} /></p>}
+						<div className="paper-questions">
 						{section.questions.map(question => {
 							const number = numbers.get(question.id) ?? 0
 							const given = answers[String(question.id)]
@@ -263,6 +278,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 								</div>
 							)
 						})}
+						</div>
 					</section>
 				))}
 				{error && <p className="exam-run-error" role="alert"><CircleAlert size={16} />{error}</p>}

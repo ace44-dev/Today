@@ -68,10 +68,10 @@ export function StudentLoginCard({ tabletId, onLoggedIn, children }: { tabletId:
 				</div>
 			) : (
 				<>
-					<p>Imtihonçi bergan kod va parolni kiriting.</p>
+					<p>Kabinetingiz kodi va parolini kiriting.</p>
 			<form className="exam-run-form" onSubmit={event => void submit(event)}>
 				<label>Kod
-					<input value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="IM-XXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} required />
+					<input value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="TD-XXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} required />
 				</label>
 				<label>Parol
 					<input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="off" maxLength={100} required />
