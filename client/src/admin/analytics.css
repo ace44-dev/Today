@@ -27,6 +27,7 @@
 .an-dates { display: flex; align-items: center; gap: 8px; margin-left: auto; color: #526079; }
 .an-dates input { height: 36px; padding: 0 10px; border: 1px solid #d8dfeb; border-radius: 10px; background: #fff; color: #0f1b33; font-size: 13px; }
 .an-error { margin: 0; padding: 12px 16px; border: 1px solid #f3c6bd; border-radius: 12px; background: #fdeceb; color: #b4412f; font-size: 14px; }
+.an-note { margin: 0; padding: 10px 14px; border: 1px solid #dfe6f1; border-radius: 12px; background: #f5f8fc; color: #526079; font-size: 13px; }
 .an-skeleton { height: 420px; border-radius: 16px; background: linear-gradient(90deg, #eaeff6, #f5f8fc, #eaeff6); background-size: 200% 100%; animation: an-shimmer 1.2s linear infinite; }
 @keyframes an-shimmer { to { background-position: -200% 0; } }
 .an-spin { animation: an-rot .8s linear infinite; }

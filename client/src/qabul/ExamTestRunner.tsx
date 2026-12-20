@@ -272,7 +272,7 @@ export default function ExamTestRunner({ studentId, onClose }: { studentId: stri
       ) : !session.started ? (
         <section className="exam-run-ready-card">
           <span className="exam-run-setup-icon"><FileCheck2 size={28} /></span>
-          <span className="exam-run-kicker">TEST TAYYOR</span>
+          <span className="exam-run-kicker">Test tayyor</span>
           <h1>{test.fullName}</h1>
           <p>{test.subject}{test.grade ? ` · ${test.grade}` : ''} · {test.questions.length} ta savol{test.timeLimitMin ? ` · ${test.timeLimitMin} daqiqa` : ''}</p>
           {test.minCorrect ? <p className="exam-run-ready-instruction">Har bosqichdagi savollarning kamida {Math.round((test.minCorrect / QUESTIONS_PER_LEVEL) * 100)}% iga töğri javob bering, aks holda test şu yerda töxtaydi.</p> : null}

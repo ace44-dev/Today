@@ -74,26 +74,6 @@ export function statement(branch: string, orders: Order[], payments: PublisherPa
 	})
 }
 
-/** Mock rejim uchun: to'lovlar eskidan yangiga, avval ko'rsatilgan buyurtmaga taqsimlanadi. */
-const idOf = (order: Order) => order.id ?? Number(order.number.match(/(\d+)$/)?.[1])
-
-export function redistribute(orders: Order[], payments: PublisherPayment[]): Order[] {
-	const next = orders.map(order => ({ ...order, paid: 0 }))
-	const ordered = [...payments].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-	for (const payment of ordered) {
-		let remaining = payment.amount
-		const pool = next.filter(order => order.branch === payment.branch).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-		const first = payment.orderId !== undefined ? pool.find(order => idOf(order) === payment.orderId) : undefined
-		for (const order of first ? [first, ...pool.filter(item => item !== first)] : pool) {
-			if (remaining <= 0) break
-			const take = Math.min(remaining, Math.max(orderTotal(order) - (order.paid ?? 0), 0))
-			order.paid = (order.paid ?? 0) + take
-			remaining -= take
-		}
-	}
-	return next
-}
-
 const csvCell = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`
 
 export function downloadCsv(filename: string, rows: (string | number)[][]) {

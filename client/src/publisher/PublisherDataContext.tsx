@@ -11,8 +11,6 @@ import {
 	updatePortalBook,
 	updatePortalPayment,
 } from '../services/publisherApi'
-import { redistribute } from './accounting'
-import { MOCK_NOW, MOCK_ORDERS } from './mockOrders'
 import type { Order, OrderStatus } from './types'
 
 export type PublisherBook = {
@@ -42,14 +40,12 @@ export type PublisherPayment = {
  * `api` — haqiqiy ma'lumot (`/publisher/*`). `mock` — faqat ko'rish uchun
  * (`publisher-preview.html`): namunaviy ma'lumot, o'zgarishlar xotirada.
  */
-export type PublisherDataMode = 'api' | 'mock'
 
 type PublisherData = {
 	orders: Order[]
 	books: PublisherBook[]
 	payments: PublisherPayment[]
 	/** Namunaviy (mock) rejim: sahifalarda "Namuna" belgisi ko'rsatiladi. */
-	demo: boolean
 	/** "Hozir" — dashboard va hisobotlar shu vaqtga nisbatan hisoblaydi. */
 	now: Date
 	loading: boolean
@@ -63,23 +59,6 @@ type PublisherData = {
 	updatePayment: (id: string, patch: Pick<PublisherPayment, 'date' | 'amount' | 'note' | 'orderId'>) => Promise<boolean>
 	removePayment: (id: string) => Promise<boolean>
 }
-
-const MOCK_BOOKS: PublisherBook[] = [
-	{ id: 'math-7', title: 'Matematika 7-sinf', category: 'Darslik', price: 68000, active: true, cover: 'MATEMATIKA', coverColor: '#315b52' },
-	{ id: 'uzbek-5', title: 'Ona tili 5-sinf', category: 'Darslik', price: 54000, active: true, cover: 'ONA TILI', coverColor: '#bd623f' },
-	{ id: 'ielts', title: 'IELTS Practice Tests', category: 'Çet tili', price: 145000, active: true, cover: 'IELTS\nPRACTICE', coverColor: '#536b8c' },
-	{ id: 'english-file', title: 'English File Elementary', category: 'Çet tili', price: 120000, active: true, cover: 'ENGLISH\nFILE', coverColor: '#b58a40' },
-	{ id: 'bio-atlas', title: 'Biologiya atlas', category: 'Atlas', price: 98000, active: true, cover: 'BIOLOGIYA', coverColor: '#59734e' },
-	{ id: 'chem-8', title: 'Kimyo 8-sinf', category: 'Darslik', price: 72000, active: true, cover: 'KIMYO', coverColor: '#657997' },
-	{ id: 'phys-9', title: 'Fizika 9-sinf', category: 'Darslik', price: 65000, active: true, cover: 'FIZIKA', coverColor: '#8c5e61' },
-	{ id: 'rus-6', title: 'Rus tili 6-sinf', category: 'Çet tili', price: 58000, active: true, cover: 'РУССКИЙ\nЯЗЫК', coverColor: '#63848a' },
-]
-
-const MOCK_PAYMENTS: PublisherPayment[] = [
-	{ id: 'pay-1', branch: 'Roziy', date: '2026-12-01', amount: 250000, note: 'Noyabr hisob-kitobi' },
-	{ id: 'pay-2', branch: 'Çilonzor', date: '2026-11-29', amount: 180000, note: 'Qisman tölov' },
-	{ id: 'pay-3', branch: 'Yunusobod', date: '2026-11-27', amount: 200000, note: 'Buyurtmalar uçun' },
-]
 
 const REFRESH_MS = 30_000
 
@@ -95,23 +74,20 @@ function orderIdOf(order: Order | undefined): number | null {
 	return match ? Number(match[1]) : null
 }
 
-export function PublisherDataProvider({ children, mode = 'api' }: { children: ReactNode; mode?: PublisherDataMode }) {
-	const isMock = mode === 'mock'
-	const [rawOrders, setOrders] = useState<Order[]>(isMock ? MOCK_ORDERS : [])
-	const [books, setBooks] = useState<PublisherBook[]>(isMock ? MOCK_BOOKS : [])
-	const [payments, setPayments] = useState<PublisherPayment[]>(isMock ? MOCK_PAYMENTS : [])
-	const [loading, setLoading] = useState(!isMock)
+export function PublisherDataProvider({ children }: { children: ReactNode }) {
+	const [rawOrders, setOrders] = useState<Order[]>([])
+	const [books, setBooks] = useState<PublisherBook[]>([])
+	const [payments, setPayments] = useState<PublisherPayment[]>([])
+	const [loading, setLoading] = useState(true)
 	const [error, setError] = useState('')
 	const busy = useRef(0)
-	// Mock rejimda to'langan summa to'lovlar jurnalidan hisoblanadi; API rejimda server beradi.
-	const orders = useMemo(() => (isMock ? redistribute(rawOrders, payments) : rawOrders), [isMock, rawOrders, payments])
+	const orders = rawOrders
 	const ordersRef = useRef(orders)
 	useEffect(() => {
 		ordersRef.current = orders
 	}, [orders])
 
 	const reload = useCallback(async () => {
-		if (isMock) return
 		try {
 			const [nextOrders, nextBooks, nextPayments] = await Promise.all([
 				getPortalOrders(),
@@ -127,17 +103,16 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		} finally {
 			setLoading(false)
 		}
-	}, [isMock])
+	}, [])
 
 	useEffect(() => {
 		void reload()
-		if (isMock) return
 		// Menejer yangi buyurtma bersa, ro'yxat o'zi yangilanadi (ish jarayoni vaqtida to'xtamaydi).
 		const timer = window.setInterval(() => {
 			if (document.visibilityState === 'visible' && busy.current === 0) void reload()
 		}, REFRESH_MS)
 		return () => window.clearInterval(timer)
-	}, [reload, isMock])
+	}, [reload])
 
 	const changeOrderStatus = useCallback(async (number: string, status: OrderStatus) => {
 		const previous = ordersRef.current.find(order => order.number === number)
@@ -146,7 +121,6 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 			setOrders(list => list.map(order => (order.number === number ? { ...order, ...patch } : order)))
 
 		apply({ status }) // darhol ko'rsatamiz, xato bo'lsa qaytaramiz
-		if (isMock) return true
 
 		const id = orderIdOf(previous)
 		if (id === null) {
@@ -166,14 +140,9 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		} finally {
 			busy.current -= 1
 		}
-	}, [isMock])
+	}, [])
 
 	const saveBook = useCallback(async (book: PublisherBook) => {
-		if (isMock) {
-			const saved = { ...book, id: book.id || `book-${Date.now()}` }
-			setBooks(list => (book.id ? list.map(item => (item.id === book.id ? saved : item)) : [saved, ...list]))
-			return true
-		}
 		busy.current += 1
 		try {
 			const { id, ...payload } = book
@@ -187,7 +156,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		} finally {
 			busy.current -= 1
 		}
-	}, [isMock])
+	}, [])
 
 	const toggleBook = useCallback(async (bookId: string) => {
 		const book = books.find(item => item.id === bookId)
@@ -195,10 +164,6 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 	}, [books, saveBook])
 
 	const addPayment = useCallback(async (payment: Omit<PublisherPayment, 'id'>) => {
-		if (isMock) {
-			setPayments(list => [{ ...payment, id: `pay-${Date.now()}` }, ...list])
-			return true
-		}
 		busy.current += 1
 		try {
 			await createPortalPayment(payment)
@@ -214,13 +179,9 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		} finally {
 			busy.current -= 1
 		}
-	}, [isMock])
+	}, [])
 
 	const updatePayment = useCallback(async (id: string, patch: Pick<PublisherPayment, 'date' | 'amount' | 'note' | 'orderId'>) => {
-		if (isMock) {
-			setPayments(list => list.map(item => (item.id === id ? { ...item, ...patch } : item)))
-			return true
-		}
 		busy.current += 1
 		try {
 			await updatePortalPayment(id, patch)
@@ -235,13 +196,9 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		} finally {
 			busy.current -= 1
 		}
-	}, [isMock])
+	}, [])
 
 	const removePayment = useCallback(async (id: string) => {
-		if (isMock) {
-			setPayments(list => list.filter(item => item.id !== id))
-			return true
-		}
 		busy.current += 1
 		try {
 			await deletePortalPayment(id)
@@ -256,14 +213,13 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		} finally {
 			busy.current -= 1
 		}
-	}, [isMock])
+	}, [])
 
 	const value = useMemo<PublisherData>(() => ({
 		orders,
 		books,
 		payments,
-		demo: isMock,
-		now: isMock ? MOCK_NOW : new Date(),
+		now: new Date(),
 		loading,
 		error,
 		reload,
@@ -273,7 +229,7 @@ export function PublisherDataProvider({ children, mode = 'api' }: { children: Re
 		addPayment,
 		updatePayment,
 		removePayment,
-	}), [orders, books, payments, isMock, loading, error, reload, changeOrderStatus, saveBook, toggleBook, addPayment, updatePayment, removePayment])
+	}), [orders, books, payments, loading, error, reload, changeOrderStatus, saveBook, toggleBook, addPayment, updatePayment, removePayment])
 
 	return <Context.Provider value={value}>{children}</Context.Provider>
 }

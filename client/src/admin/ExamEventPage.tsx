@@ -97,11 +97,11 @@ export default function ExamEventPage() {
           {open && next && <button type="button" className="exam-start-button" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined} onClick={() => void start(next)}><Play size={16} fill="currentColor" /> Keyingisini qöyiş</button>}
         </div>
         <EventProgress event={counts} />
-        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Imtihon logini</th><th>Holat</th><th>Planşet</th><th>Boşladi</th><th>Natija</th><th /></tr></thead><tbody>
+        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Kabinet kodi va paroli</th><th>Holat</th><th>Planşet</th><th>Boşladi</th><th>Natija</th><th /></tr></thead><tbody>
           {event.sittings.map((sitting) => <tr key={sitting.id}>
             <td><strong>{sitting.fullName}</strong>{sitting.phone && <small>{displayPhone(sitting.phone)}</small>}</td>
             <td>{sitting.loginCode ? <div className="exam-login"><code>{sitting.loginCode}</code><code>{sitting.loginPassword ?? '—'}</code>
-              <button type="button" className="exam-login-copy" title="Login va parolni nusxalaş" aria-label={`${sitting.fullName} login va parolini nusxalaş`} onClick={() => void copyText(`${sitting.loginCode}  ${sitting.loginPassword ?? ''}`.trim())}><Copy size={13} /></button></div> : '—'}</td>
+              <button type="button" className="exam-login-copy" title="Kabinet kodi va parolini nusxalaş" aria-label={`${sitting.fullName} login va parolini nusxalaş`} onClick={() => void copyText(`${sitting.loginCode}  ${sitting.loginPassword ?? ''}`.trim())}><Copy size={13} /></button></div> : <small className="exam-warn" title="O'quvchining kabineti ochilmagan: menejer kabinet ochgach u imtihonga kira oladi.">Kabinet ochilmagan</small>}</td>
             <td><SittingChip status={sitting.status} />{sitting.needsGrading && <span className="exam-chip is-grading">Baholanmagan</span>}{sitting.ended === 'time' && <small>vaqt tugadi</small>}{sitting.ended === 'kicked' && <small className="exam-kicked">imtihondan çiqarildi</small>}{sitting.violations > 0 && sitting.ended !== 'kicked' && <small className="exam-kicked">{sitting.violations} ogohlantirish</small>}</td>
             <td>{(sitting.status === 'in_progress' || sitting.status === 'waiting') && sitting.tabletId ? `Planşet ${sitting.tabletId}${sitting.status === 'waiting' ? ' · kirdi' : ''}` : '—'}</td>
             <td>{clock(sitting.startedAt)}</td>

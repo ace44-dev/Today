@@ -9,7 +9,7 @@ import { returnedRows } from '../common/returned-rows.js';
 import { ExamSubjectsService } from '../exam-papers/exam-subjects.service.js';
 import type { ExamQuestion } from './exam-scoring.js';
 import { looksLikeQuestionText, parseQuestionText } from './question-text-import.js';
-import { EXAM_LEVEL_COUNT, EXAM_MIN_QUESTIONS_PER_LEVEL, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
+import { EXAM_LEVEL_COUNT, EXAM_MAX_QUESTIONS_PER_LEVEL, EXAM_MIN_QUESTIONS_PER_LEVEL, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
 import type {
   CreateExamQuestionDto,
   UpdateExamQuestionDto,
@@ -56,13 +56,46 @@ export class ExamService {
       bySubject.set(row.subject, counts);
     }
 
+    const sizeRows: { subject: string; level: number; size: number }[] = await this.dataSource.query(
+      `SELECT subject, level, size FROM exam_level_sizes`,
+    );
+    const sizesBySubject = new Map<string, number[]>();
+    for (const row of sizeRows) {
+      const sizes = sizesBySubject.get(row.subject) ?? Array.from({ length: EXAM_LEVEL_COUNT }, () => QUESTIONS_PER_LEVEL);
+      if (row.level >= 1 && row.level <= EXAM_LEVEL_COUNT) sizes[row.level - 1] = row.size;
+      sizesBySubject.set(row.subject, sizes);
+    }
+
     return [...bySubject.entries()]
       .map(([subject, levels]) => ({
         subject,
         levels,
+        sizes: sizesBySubject.get(subject) ?? Array.from({ length: EXAM_LEVEL_COUNT }, () => QUESTIONS_PER_LEVEL),
         ready: levels.every((count) => count >= EXAM_MIN_QUESTIONS_PER_LEVEL),
       }))
       .sort((a, b) => a.subject.localeCompare(b.subject, 'uz'));
+  }
+
+  /** Testga har bosqichdan nechta savol tushishi. Muallif xohlagancha belgilaydi; bankda kam bo'lsa shuncha olinadi. */
+  async setSizes(subjectName: string, sizes: unknown) {
+    const subject = await this.catalogSubject(subjectName);
+    if (
+      !Array.isArray(sizes) ||
+      sizes.length !== EXAM_LEVEL_COUNT ||
+      !sizes.every((value) => Number.isInteger(value) && value >= 1 && value <= EXAM_MAX_QUESTIONS_PER_LEVEL)
+    ) {
+      throw new BadRequestException(`Har bosqich uchun 1 dan ${EXAM_MAX_QUESTIONS_PER_LEVEL} gacha butun son kiriting.`);
+    }
+    await this.dataSource.transaction(async (manager) => {
+      for (const [index, size] of (sizes as number[]).entries()) {
+        await manager.query(
+          `INSERT INTO exam_level_sizes (subject, level, size) VALUES ($1, $2, $3)
+           ON CONFLICT (subject, level) DO UPDATE SET size = EXCLUDED.size`,
+          [subject, index + 1, size],
+        );
+      }
+    });
+    return { subject, sizes: sizes as number[] };
   }
 
   /** Savol faqat kurslar katalogidagi (qabulda bor) fanga qo'shiladi; nom registrdan qat'i nazar to'g'rilanadi. */
@@ -209,6 +242,11 @@ export class ExamService {
       throw new NotFoundException('Bu fan böyiça savollar topilmadi.');
     }
 
+    const sizeRows: { level: number; size: number }[] = await this.dataSource.query(
+      `SELECT level, size FROM exam_level_sizes WHERE subject = $1`,
+      [subject],
+    );
+    const sizeOf = (level: number) => sizeRows.find((row) => row.level === level)?.size ?? QUESTIONS_PER_LEVEL;
     const answerPool = [...new Set(rows.map((row) => row.answer))];
     const questions = [];
 
@@ -219,7 +257,7 @@ export class ExamService {
           `${subject}: ${level}-darajada kamida ${EXAM_MIN_QUESTIONS_PER_LEVEL} ta faol savol kerak (hozir ${atLevel.length} ta).`,
         );
       }
-      for (const row of shuffle(atLevel).slice(0, QUESTIONS_PER_LEVEL)) {
+      for (const row of shuffle(atLevel).slice(0, sizeOf(level))) {
         let choices: string[];
         let answerIndex: number;
         if (row.options && row.options.length >= 2 && row.correctIndex !== null) {

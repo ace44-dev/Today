@@ -48,9 +48,10 @@ export function LinesEditor({ state, values, onChange, hint, maxFor }: {
 	hint?: (bookId: string) => { text: string; low?: boolean } | null
 	maxFor?: (bookId: string) => number | undefined
 }) {
-	if (state.books.length === 0) return <div className="bf-empty">Kitoblar röyxati yuklanmadi. Sahifani yangilang (Ctrl+F5) yoki katalogda kitob borligini tekşiring.</div>
+	const books = state.books.filter(book => book.active)
+	if (books.length === 0) return <div className="bf-empty">Kitoblar röyxati yuklanmadi. Sahifani yangilang (Ctrl+F5) yoki katalogda kitob borligini tekşiring.</div>
 	return <div className="bf-lines bf-lines-scroll">
-		{state.books.map(book => {
+		{books.map(book => {
 			const note = hint?.(book.id)
 			const max = maxFor?.(book.id)
 			return <label key={book.id} className={`bf-line${Number(values[book.id]) > 0 ? ' is-set' : ''}`}>

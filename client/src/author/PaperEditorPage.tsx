@@ -134,7 +134,7 @@ function QuestionEditor({ id, index, question, skill, open, onToggle, onChange, 
             {problem && <i className="is-bad" title={problem}>!</i>}
           </span>
           <span className="au-chip">{KIND_NAME[question.kind]}</span>
-          <span className={`au-qrow-ans${problem ? " is-bad" : ""}`} title="Töğri javob">{answerText(question)}</span>
+          <span className={`au-qrow-ans${problem ? " is-bad" : ""}`} title={question.kind === "open" ? "Eng yuqori ball (imtihonçi qöyadi)" : "Töğri javob"}>{question.kind === "open" ? `${question.points} ball` : answerText(question)}</span>
         </button>
         <div className="au-q-tools">
           <button type="button" className="au-icon-btn" aria-label="Yuqoriga" onClick={() => onMove(-1)}><ChevronUp size={15} /></button>

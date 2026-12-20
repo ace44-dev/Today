@@ -83,7 +83,8 @@ export class BookflowService {
   }
 
   /** Bir xil kitoblarni birlashtiradi va katalogda borligini tekshiradi. */
-  private async cleanLines(manager: EntityManager, lines: LineDto[]): Promise<{ bookId: number; quantity: number }[]> {
+  /** `requireActive`: yangi so'rov va bosma buyurtmada faqat faol kitoblar; berilgan so'rovni yuborish va sotish arxivlangan kitobga ham ochiq qoladi. */
+  private async cleanLines(manager: EntityManager, lines: LineDto[], requireActive = false): Promise<{ bookId: number; quantity: number }[]> {
     const merged = new Map<number, number>();
     for (const line of lines) {
       const bookId = Number(line.bookId);
@@ -92,8 +93,9 @@ export class BookflowService {
       merged.set(bookId, (merged.get(bookId) ?? 0) + quantity);
     }
     if (merged.size === 0) throw new BadRequestException('Kamida bitta kitob va soni kerak.');
-    const found: { id: number }[] = await manager.query(`SELECT id FROM books WHERE id = ANY($1::int[])`, [[...merged.keys()]]);
+    const found: { id: number; is_active: boolean }[] = await manager.query(`SELECT id, is_active FROM books WHERE id = ANY($1::int[])`, [[...merged.keys()]]);
     if (found.length !== merged.size) throw new BadRequestException('Kitob katalogda topilmadi.');
+    if (requireActive && found.some((book) => !book.is_active)) throw new BadRequestException('Arxivlangan kitobni so\'rab yoki buyurtma qilib bo\'lmaydi.');
     return [...merged].map(([bookId, quantity]) => ({ bookId, quantity }));
   }
 
@@ -112,7 +114,7 @@ export class BookflowService {
     const p = scope ? [own] : [];
     const branchFilter = (column: string) => (scope ? `WHERE ${column} = $1` : '');
 
-    const books = await this.dataSource.query(`SELECT id::text AS id, title, COALESCE(NULLIF(btrim(category), ''), 'Kitob') AS category, price::float8 AS price FROM books ORDER BY title`);
+    const books = await this.dataSource.query(`SELECT id::text AS id, title, COALESCE(NULLIF(btrim(category), ''), 'Kitob') AS category, price::float8 AS price, is_active AS active FROM books ORDER BY title`);
     const branches = await this.branchNames();
 
     const stockRows: { loc: string; book: string; qty: number }[] = await this.dataSource.query(
@@ -178,7 +180,7 @@ export class BookflowService {
     return {
       version: 1,
       branches: scope ? branches.filter((branch) => branch.id === own) : branches,
-      books: books.map((book: { id: string; title: string; category: string; price: number }) => ({
+      books: books.map((book: { id: string; title: string; category: string; price: number; active: boolean }) => ({
         ...book,
         cover: book.title.toUpperCase().slice(0, 28),
         coverColor: COLORS[Number(book.id) % COLORS.length],
@@ -281,7 +283,7 @@ export class BookflowService {
     const branch = (await this.branchNames()).find((item) => item.id === dto.branchId);
     if (!branch) throw new BadRequestException('Filial topilmadi.');
     return this.dataSource.transaction(async (manager) => {
-      const lines = await this.cleanLines(manager, dto.lines);
+      const lines = await this.cleanLines(manager, dto.lines, true);
       const [row] = await manager.query(
         `INSERT INTO bf_requests (branch_id, branch_name, note, created_by) VALUES ($1, $2, $3, $4) RETURNING id`,
         [branch.id, branch.name, (dto.note ?? '').trim(), actor.sub],
@@ -489,7 +491,7 @@ export class BookflowService {
   /** Yetmagan kitoblarni tipografiyaga buyurtma qiladi (so'rovga bog'lanishi mumkin). */
   async createPrintOrder(dto: CreatePrintOrderDto, actor: Actor) {
     return this.dataSource.transaction(async (manager) => {
-      const lines = await this.cleanLines(manager, dto.lines);
+      const lines = await this.cleanLines(manager, dto.lines, true);
       const requestIds = [...new Set(dto.requestIds)];
       if (requestIds.length) {
         const found: { id: number }[] = await manager.query(`SELECT id FROM bf_requests WHERE id = ANY($1::int[])`, [requestIds]);

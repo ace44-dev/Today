@@ -1,5 +1,4 @@
 import { getAdminToken, logoutAdmin, redirectToLogin } from './auth';
-import { demoDashboard, demoGroup, demoJournal, demoJournalRange, demoStudent, isTeacherDemo } from './teacherDemo';
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 export type TeacherScheduleSlot = { day_of_week: number; start_time: string; end_time: string };
@@ -107,23 +106,24 @@ async function teacherRequest<T>(path: string, init: RequestInit = {}): Promise<
   return payload as T;
 }
 
-export const getTeacherDashboard = (): Promise<TeacherDashboardData> => isTeacherDemo() ? Promise.resolve(demoDashboard()) : teacherRequest<TeacherDashboardData>('/school/teacher/dashboard');
-export const getTeacherGroup = (id: number): Promise<TeacherGroupData> => isTeacherDemo() ? Promise.resolve(demoGroup(id) as TeacherGroupData) : teacherRequest<TeacherGroupData>(`/school/teacher/groups/${id}`);
+export const getTeacherDashboard = (): Promise<TeacherDashboardData> => teacherRequest<TeacherDashboardData>('/school/teacher/dashboard');
+export const getTeacherGroup = (id: number): Promise<TeacherGroupData> => teacherRequest<TeacherGroupData>(`/school/teacher/groups/${id}`);
 type TeacherGroupData = {
   group: Omit<TeacherGroup, 'studentCount' | 'averageGrade' | 'nextLessonDate'>;
   students: Array<{ id: number; fullName: string; grade: string; admissionLevel: string; averageGrade: number | null; attendedLessons: number; journalCount: number }>;
   lessonPlans: Array<{ id: number; lessonDate: string; topic: string; homework: string }>;
   metrics: { averageGrade: number | null; absentCount: number; issueCount: number };
 };
-export const getTeacherJournal = (groupId: number, date: string): Promise<LessonJournalData> => isTeacherDemo() ? Promise.resolve(demoJournal(groupId, date)) :
+export const getTeacherJournal = (groupId: number, date: string): Promise<LessonJournalData> => 
   teacherRequest<LessonJournalData>(`/school/teacher/groups/${groupId}/journal?date=${encodeURIComponent(date)}`);
-export const getTeacherJournalRange = (groupId: number, from: string, to: string): Promise<{ lessons: JournalLessonSummary[] }> => isTeacherDemo() ? Promise.resolve(demoJournalRange(groupId, from, to)) :
+export const getTeacherJournalRange = (groupId: number, from: string, to: string): Promise<{ lessons: JournalLessonSummary[] }> => 
   teacherRequest<{ lessons: JournalLessonSummary[] }>(`/school/teacher/groups/${groupId}/journal/range?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-export const saveTeacherJournal = (groupId: number, input: JournalSaveInput): Promise<{ saved: boolean }> => isTeacherDemo() ? Promise.resolve({ saved: true }) :
+export const saveTeacherJournal = (groupId: number, input: JournalSaveInput): Promise<{ saved: boolean }> => 
   teacherRequest<{ saved: boolean }>(`/school/teacher/groups/${groupId}/journal`, {
     method: 'PUT', body: JSON.stringify(input),
   });
-export const getTeacherStudent = (id: number): Promise<ReturnType<typeof demoStudent>> => isTeacherDemo() ? Promise.resolve(demoStudent(id)) : teacherRequest<{
+export const getTeacherStudent = (id: number): Promise<TeacherStudentData> => teacherRequest<TeacherStudentData>(`/school/teacher/students/${id}`);
+export type TeacherStudentData = {
   student: { id: number; fullName: string; grade: string; admissionLevel: string; admissionTestResults: Array<{ subject: string; score: number; total: number; reached_level: number; completed_at: string }>; groupId: number; groupName: string };
   history: Array<{
     lessonDate: string;
@@ -134,11 +134,10 @@ export const getTeacherStudent = (id: number): Promise<ReturnType<typeof demoStu
     attendance: 'present' | 'absent' | 'late';
     note: string;
   }>;
-}>(`/school/teacher/students/${id}`);
+};
 
 /** Uyga vazifa PDF idan AI vazifa matnini tayyorlaydi (hech narsa saqlanmaydi). */
 export function analyzeHomeworkPdf(file: File, topic?: string): Promise<{ homework: string; pages: number; truncated: boolean }> {
-  if (isTeacherDemo()) return Promise.reject(new Error('Demo rejimda PDF tahlili işlamaydi.'));
   const body = new FormData();
   body.append('file', file);
   if (topic) body.append('topic', topic);

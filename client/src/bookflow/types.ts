@@ -20,6 +20,8 @@ export interface CatalogBook {
 	price: number
 	cover: string
 	coverColor: string
+	/** Katalogda faol emas (arxiv): yangi so'rov va buyurtmada tanlanmaydi, eski yozuvlarda nomi ko'rinadi. */
+	active: boolean
 }
 
 export interface Line {

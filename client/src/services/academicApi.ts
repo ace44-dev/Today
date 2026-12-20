@@ -21,8 +21,16 @@ export interface ExamSubject {
   subject: string;
   /** Har daraja bo'yicha faol savollar soni (4 ta element). */
   levels: number[];
+  /** Testga har bosqichdan nechta savol tushishi. */
+  sizes: number[];
   ready: boolean;
 }
+
+export const setExamSizes = (subject: string, sizes: number[]) =>
+  adminApi<{ subject: string; sizes: number[] }>(`/exam/subjects/${encodeURIComponent(subject)}/sizes`, {
+    method: "PUT",
+    body: JSON.stringify({ sizes }),
+  });
 
 export type ExamQuestionInput = {
   subject: string;
@@ -264,6 +272,16 @@ export interface CeoOverview {
   debt: { debtors: number; total: number };
   /** O'tgan oyning xuddi shu kunigacha bo'lgan tushum va yangi o'quvchilar. */
   prevSameDay: { income: number; students: number };
+  /** Shu oy rejasi: o'quvchilardan kutilgan oylik to'lov va shu oy tushgan kurs to'lovlari. */
+  plan: { expected: number; collected: number };
+  /** Baholanmagan imtihon topshirishlari (filialga bog'lanmagan, faqat "Barcha filiallar"da; aks holda null). */
+  exams: { ungraded: number; aiFailed: number } | null;
+  charts: {
+    /** Shu oy kunma-kun tushgan kurs to'lovlari. */
+    daily: { date: string; amount: number }[];
+    /** Oxirgi 12 oyda ro'yxatdan o'tgan yangi o'quvchilar. */
+    intakeHistory: { month: string; count: number }[];
+  };
 }
 
 export const getCeoOverview = () => adminApi<CeoOverview>("/reports/ceo");
@@ -273,7 +291,10 @@ export const getCeoOverview = () => adminApi<CeoOverview>("/reports/ceo");
 export type AnalyticsPart = { label: string; count: number; amount?: number };
 export interface Analytics {
   /** Bir nechta filial ko'rinib turganda filiallar solishtiruvi (aks holda bo'sh). */
-  filials?: { id: number; name: string; income: number; expenses: number; students: number; groups: number }[];
+  filials?: {
+    id: number; name: string; income: number; expenses: number; students: number; groups: number;
+    attendanceRate: number | null; attendanceTotal: number; debt: number; debtors: number; seats: number; filled: number;
+  }[];
   range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
   money: {
     course: number; book: number; expenses: number; payroll: number; kpi: number;
@@ -303,6 +324,7 @@ export interface Analytics {
   extra: {
     money: {
       avgPayment: number; maxPayment: number;
+      topExpenses: { id: number; date: string; category: string; note: string; amount: number }[];
       sizes: { label: string; lo: number; count: number; amount: number }[];
       byWeekday: { dow: number; course: number; book: number; count: number }[];
       history: { month: string; course: number; book: number; expenses: number; payroll: number; kpi: number }[];
