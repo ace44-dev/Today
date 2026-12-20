@@ -48,9 +48,6 @@ export class CreateSchoolGroupDto {
   @IsInt() @Min(1)
   teacher_id: number;
 
-  @IsInt() @Min(1)
-  filial_id: number;
-
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(7)
   @ValidateNested({ each: true }) @Type(() => GroupScheduleItemDto)
   schedule: GroupScheduleItemDto[];

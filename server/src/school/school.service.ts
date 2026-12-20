@@ -37,16 +37,13 @@ export class SchoolService {
   ) {}
 
   async adminBootstrap() {
-    const [teachers, filials, groups, lessonPlans, completedIntakes] = await Promise.all([
+    const [teachers, groups, lessonPlans, completedIntakes] = await Promise.all([
       this.dataSource.query(
         `SELECT t.id, u.full_name AS "fullName", u.email
          FROM teachers t JOIN users u ON u.id = t.user_id ORDER BY u.full_name`,
       ),
-      this.dataSource.query(
-        `SELECT f.id, f.name FROM filials f ORDER BY f.name`,
-      ),
       this.dataSource.query(`
-        SELECT g.id, g.name, s.name AS "schoolName", f.name AS "filialName", f.id AS "filialId",
+        SELECT g.id, g.name, s.name AS "schoolName", f.name AS "filialName",
                t.id AS "teacherId", u.full_name AS "teacherName", g.schedule,
                (SELECT count(*)::int FROM school_students s WHERE s.group_id = g.id AND s.is_active = true) AS "studentCount"
         FROM school_groups g
@@ -71,7 +68,7 @@ export class SchoolService {
         ORDER BY i.created_at DESC
       `),
     ]);
-    return { teachers, filials, groups, lessonPlans, completedIntakes };
+    return { teachers, groups, lessonPlans, completedIntakes };
   }
 
   async createTeacher(dto: CreateTeacherDto) {
@@ -105,11 +102,6 @@ export class SchoolService {
       [dto.teacher_id],
     );
     if (!teachers.length) throw new BadRequestException('Tanlangan öqituvçi topilmadi.');
-    const filials = await this.dataSource.query(
-      `SELECT id FROM filials WHERE id = $1`,
-      [dto.filial_id],
-    );
-    if (!filials.length) throw new BadRequestException('Tanlangan filial topilmadi.');
     for (const slot of dto.schedule) {
       if (slot.end_time <= slot.start_time) {
         throw new BadRequestException('Dars tugaş vaqti boşlaniş vaqtidan keyin bölişi kerak.');
@@ -117,9 +109,10 @@ export class SchoolService {
     }
     const [group] = await this.dataSource.query(
       `INSERT INTO school_groups (name, teacher_id, filial_id, schedule)
-       VALUES ($1, $2, $3, $4::jsonb)
-       RETURNING id, name, teacher_id AS "teacherId", filial_id AS "filialId", schedule`,
-      [dto.name.trim(), dto.teacher_id, dto.filial_id, JSON.stringify(dto.schedule)],
+       VALUES ($1, $2, (SELECT f.id FROM filials f JOIN schools s ON s.id = f.school_id
+                        WHERE f.name = 'Asosiy filial' AND s.name = 'Roziy'), $3::jsonb)
+       RETURNING id, name, teacher_id AS "teacherId", schedule`,
+      [dto.name.trim(), dto.teacher_id, JSON.stringify(dto.schedule)],
     );
     return group;
   }
