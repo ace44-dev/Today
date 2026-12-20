@@ -12,7 +12,7 @@ import { ExamPapersService } from '../exam-papers/exam-papers.service.js';
 import { TABLET_ONLINE_SECONDS } from '../exam-tablets/exam-tablets.service.js';
 import { recordEntranceResult } from '../students/entrance-result.js';
 import { decryptPassword } from '../students/password-vault.js';
-import { MAX_OPEN_ANSWER, pickPaperId, type PaperCandidate, buildSnapshot, isOralSection, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
+import { MAX_OPEN_ANSWER, pickPaperId, type PaperCandidate, buildSnapshot, examStages, isOralSection, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
 
 export class CreateExamEventDto {
   /** Berilmasa varaq guruh fani bo'yicha nashr qilinganlardan tasodifiy tanlanadi (imtihonchi varaq tanlamaydi). */
@@ -311,7 +311,7 @@ export class ExamEventsService {
           ...(isOralSection(section) ? { audioUrl: q.audioUrl ?? null, recorded: recorded.has(q.id) } : {}),
         })),
     }));
-    return { sittingId: row.id, studentName: row.fullName, title: row.title, subject: row.subject, timeLimitMin: row.timeLimitMin, remainingSec: row.remainingSec, sections };
+    return { sittingId: row.id, studentName: row.fullName, title: row.title, subject: row.subject, timeLimitMin: row.timeLimitMin, remainingSec: row.remainingSec, stages: examStages(sections, row.timeLimitMin ?? snapshot.durationMin ?? null), sections };
   }
 
   /** Javoblarni qabul qiladi va hisoblaydi. Muddatdan keyin kelsa ham qabul qilinadi (`ended = time`). */

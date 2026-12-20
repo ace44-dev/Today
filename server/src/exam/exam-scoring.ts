@@ -37,6 +37,8 @@ export function cefrToGroupLevel(claimed: string, confirmed: boolean): number {
 }
 /** Bir bosqichdagi eng ko'p savol soni. */
 export const EXAM_QUESTIONS_PER_LEVEL = 15;
+/** Muallif bosqichga belgilay oladigan savollar sonining yuqori chegarasi (xavfsizlik uchun). */
+export const EXAM_MAX_QUESTIONS_PER_LEVEL = 200;
 
 /** Bosqichdan o'tish uchun ruxsat etilgan xatolar soni (bosqichdagi savollar soniga qarab). */
 export function maxWrongToPass(size: number): number {

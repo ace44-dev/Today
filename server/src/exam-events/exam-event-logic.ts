@@ -28,8 +28,27 @@ export function unsupportedReason(paper: SourcePaper): string | null {
 }
 
 /** Tayinlash paytida varaqni qotiradi: bo'sh bo'limlar tashlanadi. */
+/**
+ * CEFR imtihoni tartibi qat'iy: Listening → Reading → Writing → Speaking (O'zbekiston milliy CEFR: Listening 45 daq, Reading 60,
+ * Writing 60, Speaking 15). Har bo'lim ichida muallif tartibi saqlanadi. Fan turi "general" bo'limlar boshida qoladi.
+ */
+export const SKILL_ORDER = ['listening', 'reading', 'writing', 'speaking'] as const;
+const SKILL_WEIGHT: Record<string, number> = { listening: 45, reading: 60, writing: 60, speaking: 15 };
+const skillRank = (skill: string | undefined) => { const index = (SKILL_ORDER as readonly string[]).indexOf(skill ?? ""); return index === -1 ? -1 : index; };
+export function orderSections<T extends { skill?: string }>(sections: T[]): T[] {
+  return sections.map((section, index) => ({ section, index })).sort((a, b) => skillRank(a.section.skill) - skillRank(b.section.skill) || a.index - b.index).map((item) => item.section);
+}
+
+/** Imtihon bosqichlari: ketma-ket bir xil ko'nikmali bo'limlar bitta bosqich. Kamida ikki til ko'nikmasi bo'lsagina bosqichlar ishlaydi. */
+export function examStages(sections: { skill: string }[], totalMin: number | null): { skill: string; limitSec: number | null }[] {
+  const skills = sections.map((section) => section.skill).filter((skill, index, all) => skill !== 'general' && all.indexOf(skill) === index);
+  if (skills.length < 2) return [];
+  const sum = skills.reduce((acc, skill) => acc + (SKILL_WEIGHT[skill] ?? 30), 0);
+  return skills.map((skill) => ({ skill, limitSec: totalMin ? Math.max(60, Math.round((totalMin * 60 * (SKILL_WEIGHT[skill] ?? 30)) / sum)) : null }));
+}
+
 export function buildSnapshot(paper: SourcePaper): PaperSnapshot {
-  const sections = paper.sections
+  const sections = orderSections(paper.sections)
     .map((section) => ({
       id: section.id, skill: section.skill, title: section.title, instructions: section.instructions, passage: section.passage,
       audioUrl: section.skill === 'listening' ? section.audioUrl ?? null : null,

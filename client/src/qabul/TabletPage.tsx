@@ -171,7 +171,7 @@ export default function TabletPage() {
 				) : (
 					<section className="exam-run-ready-card">
 						<span className="exam-run-setup-icon"><Hourglass size={28} /></span>
-						<span className="exam-run-kicker">{tabletName.toUpperCase()}</span>
+						<span className="exam-run-kicker">{tabletName}</span>
 						<h1>Imtihonçi kutilmoqda</h1>
 						<p>Imtihonçi testni özi boşlatadi, bu yerda özi oçiladi.</p>
 						<div className="exam-run-ready-actions">
@@ -191,7 +191,7 @@ export default function TabletPage() {
 			<TabletBar label={tabletName} />
 				<section className="exam-run-result-card">
 					<span className="exam-run-result-icon"><CheckCircle2 size={30} /></span>
-					<span className="exam-run-kicker">RAHMAT</span>
+					<span className="exam-run-kicker">Rahmat</span>
 					<h1>{assignment.studentName}</h1>
 					<p>Imtihon tugadi. Examinerga murojaat qiling.</p>
 				</section>

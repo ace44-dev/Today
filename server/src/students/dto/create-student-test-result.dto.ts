@@ -1,8 +1,8 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
-import { EXAM_LEVEL_COUNT, EXAM_QUESTIONS_PER_LEVEL } from '../../exam/exam-scoring.js';
+import { EXAM_LEVEL_COUNT, EXAM_MAX_QUESTIONS_PER_LEVEL } from '../../exam/exam-scoring.js';
 
 /** Bitta testdagi savollarning eng ko'pi (darajalar soni × har darajadagi savol). */
-export const MAX_TEST_ANSWERS = EXAM_LEVEL_COUNT * EXAM_QUESTIONS_PER_LEVEL;
+export const MAX_TEST_ANSWERS = EXAM_LEVEL_COUNT * EXAM_MAX_QUESTIONS_PER_LEVEL;
 
 export class CreateStudentTestResultDto {
   @IsString()

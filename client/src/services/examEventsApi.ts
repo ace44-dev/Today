@@ -65,6 +65,8 @@ export type SittingPaper = {
   subject: string;
   timeLimitMin: number | null;
   remainingSec: number | null;
+  /** Kamida ikki til ko'nikmasi bo'lsa: Listening → Reading → Writing → Speaking, har biri o'z vaqti bilan. Aks holda bo'sh. */
+  stages: { skill: string; limitSec: number | null }[];
   sections: PaperSection[];
 };
 

@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseGuards,
@@ -37,6 +38,12 @@ export class ExamController {
   @Roles('superadmin', 'examiner', ...QUESTION_MANAGERS)
   subjects() {
     return this.examService.subjects();
+  }
+
+  @Put('subjects/:subject/sizes')
+  @Roles(...QUESTION_MANAGERS)
+  setSizes(@Param('subject') subject: string, @Body() body: { sizes?: unknown }) {
+    return this.examService.setSizes(subject, body?.sizes);
   }
 
   @Get('questions')

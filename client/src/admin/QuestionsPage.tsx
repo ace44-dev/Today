@@ -6,6 +6,7 @@ import {
   deleteExamQuestion,
   getExamQuestionsPage,
   getExamSubjects,
+  setExamSizes,
   importExamQuestions,
   updateExamQuestion,
   type ExamQuestion,
@@ -56,6 +57,62 @@ const SKILL_ENTRANCE: Record<string, { slug: string; text: string }> = {
   IELTS: { slug: "ielts", text: "IELTS kursini tanlagan abituriyent bu bankdan emas, skill varağidan (Listening, Reading, Writing) imtihon topşiradi." },
   "Ingliz tili": { slug: "ingliz-tili", text: "Bu bank General English va Speaking uçun. CEFR kursini tanlagan abituriyent skill varağidan (Listening, Reading, Writing) topşiradi." },
 };
+
+/** Testga har bosqichdan nechta savol tushishini belgilaydi. Bankda kam bo'lsa, borichasi olinadi. */
+function SizesEditor({ subject, sizes, onSaved }: { subject: string; sizes: number[]; onSaved: () => void }) {
+  const [draft, setDraft] = useState<string[]>(() => sizes.map(String));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const numbers = draft.map(Number);
+  const valid = numbers.length === sizes.length && numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 200);
+  const changed = numbers.some((n, index) => n !== sizes[index]);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      await setExamSizes(subject, numbers);
+      setSaved(true);
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
+      <b>Testga tüşadigan savollar:</b>
+      {LEVEL_NAMES.map((name, index) => (
+        <label key={name} className="flex items-center gap-2">
+          {index + 1}-bosqiç
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={200}
+            value={draft[index]}
+            onChange={(event) => {
+              setSaved(false);
+              setDraft((current) => current.map((value, position) => (position === index ? event.target.value : value)));
+            }}
+            className="w-16 rounded-lg border border-gray-300 px-2 py-1.5 text-center"
+            aria-label={`${name}: savollar soni`}
+          />
+        </label>
+      ))}
+      {!valid && <span className="font-semibold text-red-600">1 dan 200 gacha butun son kiriting</span>}
+      {saved && !changed && <span className="font-semibold text-green-700">Saqlandi ✓</span>}
+      <button type="button" disabled={!valid || !changed || busy} onClick={() => void save()} className="ml-auto rounded-lg bg-green-600 px-4 py-1.5 font-semibold text-white disabled:opacity-40">
+        {busy ? "Saqlanmoqda…" : "Saqlaş"}
+      </button>
+      {error && <span className="w-full text-red-600">{error}</span>}
+    </div>
+  );
+}
 
 export default function QuestionsPage() {
   const [subjects, setSubjects] = useState<ExamSubject[]>([]);
@@ -225,6 +282,8 @@ export default function QuestionsPage() {
           </label>
         </div>
       )}
+
+      {current && <SizesEditor key={current.subject} subject={current.subject} sizes={current.sizes} onSaved={() => void loadSubjects()} />}
 
       {current && !current.ready && (
         <p className="mb-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">

@@ -21,8 +21,16 @@ export interface ExamSubject {
   subject: string;
   /** Har daraja bo'yicha faol savollar soni (4 ta element). */
   levels: number[];
+  /** Testga har bosqichdan nechta savol tushishi. */
+  sizes: number[];
   ready: boolean;
 }
+
+export const setExamSizes = (subject: string, sizes: number[]) =>
+  adminApi<{ subject: string; sizes: number[] }>(`/exam/subjects/${encodeURIComponent(subject)}/sizes`, {
+    method: "PUT",
+    body: JSON.stringify({ sizes }),
+  });
 
 export type ExamQuestionInput = {
   subject: string;

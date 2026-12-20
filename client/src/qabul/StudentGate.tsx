@@ -55,7 +55,7 @@ export function StudentLoginCard({ tabletId, onLoggedIn, children }: { tabletId:
 	return (
 		<section className="exam-run-ready-card">
 			<span className="exam-run-setup-icon"><Hourglass size={28} /></span>
-			<span className="exam-run-kicker">PLANŞET {tabletId}</span>
+			<span className="exam-run-kicker">Planşet {tabletId}</span>
 			<h1>Imtihonga kiriş</h1>
 			{lock ? (
 				<div className="exam-lock-timer" role="timer" aria-label={`Kirish ${left} soniyadan keyin ochiladi`}>
@@ -113,7 +113,7 @@ export function ExamReadyCard({ studentName, title, sittingId, onStarted }: { st
 	return (
 		<section className="exam-run-ready-card exam-run-gate">
 			<span className="exam-run-setup-icon"><UserRound size={40} /></span>
-			<span className="exam-run-kicker">TAYYORMISIZ?</span>
+			<span className="exam-run-kicker">Tayyormisiz?</span>
 			<h1>{studentName}</h1>
 			<p className="exam-run-gate-title">{title}</p>
 			<ul className="exam-run-facts exam-run-gate-facts">

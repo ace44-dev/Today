@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSnapshot, countWords, isOralSection, openQuestions, entranceBreakdown, entranceLevel, waitText, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type PaperSnapshot, type SourcePaper } from './exam-event-logic.js';
+import { buildSnapshot, countWords, isOralSection, openQuestions, entranceBreakdown, entranceLevel, waitText, normalizeShort, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type PaperSnapshot, type SourcePaper, orderSections, examStages } from './exam-event-logic.js';
 
 const paper = (over: Partial<SourcePaper> = {}): SourcePaper => ({
   id: 7, kind: 'midterm', title: 'Oraliq', subject: 'Matematika', durationMin: 45,
@@ -202,4 +202,18 @@ describe('pickPaperId', () => {
     for (const value of [0, 0.5, 0.99]) expect(pickPaperId(list, () => value)).toBe(1);
   });
   it('bitta varaq bo\'lsa o\'shani qaytaradi', () => expect(pickPaperId([{ id: 7, uses: 3, lastUsed: '2026-12-15' }])).toBe(7));
+});
+
+describe('CEFR tartibi va bosqichlar', () => {
+  it('bo\'limlarni Listening, Reading, Writing, Speaking tartibiga soladi va ichki tartibni saqlaydi', () => {
+    const sections = [{ skill: 'speaking', id: 1 }, { skill: 'reading', id: 2 }, { skill: 'listening', id: 3 }, { skill: 'writing', id: 4 }, { skill: 'listening', id: 5 }, { skill: 'reading', id: 6 }];
+    expect(orderSections(sections).map((section) => section.id)).toEqual([3, 5, 2, 6, 4, 1]);
+  });
+  it('bir ko\'nikmali varaqda bosqich yo\'q, ikkitadan ko\'p bo\'lsa vaqt CEFR ulushlariga bo\'linadi', () => {
+    expect(examStages([{ skill: 'general' }, { skill: 'general' }], 60)).toEqual([]);
+    expect(examStages([{ skill: 'reading' }, { skill: 'reading' }], 60)).toEqual([]);
+    const stages = examStages([{ skill: 'reading' }, { skill: 'writing' }], 120);
+    expect(stages).toEqual([{ skill: 'reading', limitSec: 3600 }, { skill: 'writing', limitSec: 3600 }]);
+    expect(examStages([{ skill: 'listening' }, { skill: 'reading' }], null).every((stage) => stage.limitSec === null)).toBe(true);
+  });
 });
