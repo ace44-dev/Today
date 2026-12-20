@@ -158,6 +158,9 @@ export default function AdminLogin() {
         .lg-blob-c { top: 38%; left: 52%; width: 22rem; height: 22rem; background: #14153a; opacity: .28; animation: lg-float 24s ease-in-out infinite; }
         .lg-grid { position: absolute; inset: 0; z-index: -1; background-image: radial-gradient(rgba(20,21,58,.12) 1px, transparent 1px); background-size: 28px 28px; mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%); }
         .lg-card { box-shadow: 0 30px 80px -30px rgba(20,21,58,.45), inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(255,255,255,.25); }
+        .lg-card input:-webkit-autofill,
+        .lg-card input:-webkit-autofill:hover,
+        .lg-card input:-webkit-autofill:focus { -webkit-text-fill-color: #14153a; caret-color: #14153a; box-shadow: 0 0 0 1000px rgba(255,255,255,.92) inset; transition: background-color 9999s ease-out 0s; }
         .lg-mark { background: linear-gradient(transparent 62%, #c6f51d 62%); padding: 0 .12em; }
         .lg-btn { box-shadow: 0 14px 28px -12px rgba(20,21,58,.7); }
         .lg-btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(198,245,29,.25) 50%, transparent 70%); transform: translateX(-120%); transition: transform .7s; }
