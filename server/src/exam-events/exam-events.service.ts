@@ -385,9 +385,15 @@ export class ExamEventsService {
     // Yozma javoblar + yozuvi matnga o'girilgan Speaking javoblari. Yozuvi yo'q Speaking savolini imtihonchi og'zaki baholaydi.
     const gradable = sheet.items.filter((item) => !item.oral || item.transcriptStatus === 'done');
     if (gradable.length === 0) return { suggestions: [] };
-    const suggestions = await this.aiGrader.suggest(
-      gradable.map(({ questionId, sectionTitle, prompt, points, answer, oral }) => ({ questionId, sectionTitle, prompt, points, answer, speaking: oral })),
+    // Audio orqali bir chaqiruvda baholangan Speaking javoblari qayta baholanmaydi (matn bilan ikkinchi chaqiruv kerak emas).
+    const fromAudio = await this.recordings.audioScores(id).catch(() => new Map<number, { score: number; comment: string }>());
+    const audioDone = gradable.filter((item) => item.oral && fromAudio.has(item.questionId));
+    const needText = gradable.filter((item) => !(item.oral && fromAudio.has(item.questionId)));
+    const textSuggestions = needText.length === 0 ? [] : await this.aiGrader.suggest(
+      needText.map(({ questionId, sectionTitle, prompt, points, answer, oral }) => ({ questionId, sectionTitle, prompt, points, answer, speaking: oral })),
     );
+    const audioSuggestions = audioDone.map((item) => ({ questionId: item.questionId, score: fromAudio.get(item.questionId)!.score, comment: fromAudio.get(item.questionId)!.comment }));
+    const suggestions = [...audioSuggestions, ...textSuggestions].sort((x, y) => x.questionId - y.questionId);
     return { suggestions };
   }
 

@@ -51,6 +51,15 @@ services:
       TELEGRAM_WEBAPP_URL: ${TELEGRAM_WEBAPP_URL:-}
       # AI: anketa to'ldirish, PDF dan savollar, uyga vazifa (bo'sh bo'lsa AI funksiyalari o'chiq)
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_PROVIDERS: ${AI_PROVIDERS:-deepseek,gemini}
+      AI_MODEL_DEEPSEEK: ${AI_MODEL_DEEPSEEK:-}
+      AI_MODEL_GEMINI: ${AI_MODEL_GEMINI:-}
+      AI_SPEAKING_AUDIO: ${AI_SPEAKING_AUDIO:-on}
+      AI_MODEL_GEMINI_AUDIO: ${AI_MODEL_GEMINI_AUDIO:-}
+      AI_SPEAKING_TTS: ${AI_SPEAKING_TTS:-on}
+      GEMINI_TTS_VOICE: ${GEMINI_TTS_VOICE:-}
+      AI_MODEL_GEMINI_TTS: ${AI_MODEL_GEMINI_TTS:-}
       # Speaking (ovozli imtihon): savolni AI ovozi o'qiydi, o'quvchi javobi matnga o'giriladi (ElevenLabs). Bo'sh bo'lsa o'chiq.
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}

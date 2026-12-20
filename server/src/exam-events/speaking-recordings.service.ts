@@ -4,8 +4,9 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { DataSource } from 'typeorm';
 import { ElevenLabsService } from '../speaking/elevenlabs.service.js';
+import { GeminiAudioService } from '../speaking/gemini-audio.service.js';
 import { sniffRecording } from '../speaking/recording-format.js';
-import { isOralSection, type PaperSnapshot } from './exam-event-logic.js';
+import { isOralSection, openQuestions, type PaperSnapshot } from './exam-event-logic.js';
 
 /** O'quvchi ovozi ochiq `/uploads` ga tushmaydi: alohida yopiq papka, faqat imtihonchi API orqali tinglaydi. */
 export const RECORDINGS_DIR = resolve(process.env.RECORDINGS_DIR ?? join(process.cwd(), 'recordings'));
@@ -14,24 +15,36 @@ const MAX_DURATION_SEC = 900;
 
 @Injectable()
 export class SpeakingRecordingsService {
-  constructor(private readonly dataSource: DataSource, private readonly voice: ElevenLabsService) {}
+  constructor(private readonly dataSource: DataSource, private readonly voice: ElevenLabsService, private readonly gemini: GeminiAudioService) {}
 
   /**
-   * Hali matnga o'girilmagan yozuvlarni ElevenLabs (STT) orqali inglizcha matnga o'giradi. Bitta yozuv xatosi boshqalarini to'xtatmaydi;
-   * xato bo'lgan yozuv `failed` bo'ladi va keyingi urinishda qayta o'riladi. Kalit sozlanmagan bo'lsa hech narsa qilmaydi.
+   * Hali matnga o'girilmagan yozuvlarni qayta ishlaydi. Gemini sozlangan bo'lsa audio to'g'ridan-to'g'ri eshitiladi:
+   * bir chaqiruvda matn + AI ball + izoh olinadi. Gemini ishlamasa (yoki sozlanmagan bo'lsa) ElevenLabs (STT) bilan inglizcha matnga
+   * o'giriladi, ball esa keyin matn orqali hisoblanadi. Bitta yozuv xatosi boshqalarini to'xtatmaydi; xato bo'lgan yozuv `failed`
+   * bo'ladi va keyingi urinishda qayta o'riladi.
    */
   async transcribePending(sittingId: number): Promise<{ done: number; failed: number }> {
-    if (!this.voice.enabled) return { done: 0, failed: 0 };
-    const rows: { questionId: number; fileName: string; mime: string }[] = await this.dataSource.query(
-      `SELECT question_id AS "questionId", file_name AS "fileName", mime FROM exam_speaking_recordings
-       WHERE sitting_id = $1 AND transcript_status <> 'done' ORDER BY question_id`, [sittingId]);
+    if (!this.voice.enabled && !this.gemini.enabled) return { done: 0, failed: 0 };
+    const rows: { questionId: number; fileName: string; mime: string; snapshot: PaperSnapshot }[] = await this.dataSource.query(
+      `SELECT r.question_id AS "questionId", r.file_name AS "fileName", r.mime, e.paper_snapshot AS snapshot
+       FROM exam_speaking_recordings r JOIN exam_sittings s ON s.id = r.sitting_id JOIN exam_events e ON e.id = s.event_id
+       WHERE r.sitting_id = $1 AND r.transcript_status <> 'done' ORDER BY r.question_id`, [sittingId]);
     let done = 0;
     let failed = 0;
     for (const row of rows) {
       try {
-        const text = await this.voice.transcribe(await readFile(join(RECORDINGS_DIR, basename(row.fileName))), row.mime);
-        await this.dataSource.query(
-          `UPDATE exam_speaking_recordings SET transcript = $3, transcript_status = 'done' WHERE sitting_id = $1 AND question_id = $2`, [sittingId, row.questionId, text]);
+        const audio = await readFile(join(RECORDINGS_DIR, basename(row.fileName)));
+        const task = openQuestions(row.snapshot).find((item) => item.question.id === row.questionId)?.question;
+        const heard = this.gemini.enabled && task ? await this.gemini.analyze(audio, row.mime, { prompt: task.prompt, points: task.points }).catch(() => null) : null;
+        if (heard) {
+          await this.dataSource.query(
+            `UPDATE exam_speaking_recordings SET transcript = $3, transcript_status = 'done', ai_score = $4, ai_comment = $5 WHERE sitting_id = $1 AND question_id = $2`,
+            [sittingId, row.questionId, heard.transcript, heard.score, heard.comment]);
+        } else {
+          const text = await this.voice.transcribe(audio, row.mime);
+          await this.dataSource.query(
+            `UPDATE exam_speaking_recordings SET transcript = $3, transcript_status = 'done', ai_score = NULL, ai_comment = NULL WHERE sitting_id = $1 AND question_id = $2`, [sittingId, row.questionId, text]);
+        }
         done += 1;
       } catch {
         await this.dataSource.query(
@@ -40,6 +53,14 @@ export class SpeakingRecordingsService {
       }
     }
     return { done, failed };
+  }
+
+  /** Audio orqali bir chaqiruvda olingan AI ballari (savol id bo'yicha). Matn orqali baholanadiganlar bu yerda yo'q. */
+  async audioScores(sittingId: number): Promise<Map<number, { score: number; comment: string }>> {
+    const rows: { questionId: number; score: number; comment: string | null }[] = await this.dataSource.query(
+      `SELECT question_id AS "questionId", ai_score AS score, ai_comment AS comment FROM exam_speaking_recordings
+       WHERE sitting_id = $1 AND transcript_status = 'done' AND ai_score IS NOT NULL`, [sittingId]);
+    return new Map(rows.map((row) => [row.questionId, { score: row.score, comment: row.comment ?? '' }]));
   }
 
   /** Bitta Speaking savoliga javob yozuvini saqlaydi; shu savolga oldingi yozuv bo'lsa almashtiradi. */

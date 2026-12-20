@@ -1,5 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { AiChatService, AiUnavailableError, isJsonObject } from '../ai/ai-chat.service.js';
 
 export const INTAKE_SUBJECTS = [
   'Ona tili va adabiyoti', 'Rus tili va adabiyoti', 'IELTS', 'Tarix', 'Biologiya',
@@ -66,37 +66,16 @@ export function formatUzPhone(value: string): string {
 export class IntakeExtractService {
   private readonly logger = new Logger(IntakeExtractService.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly ai: AiChatService) {}
 
   async extract(transcript: string): Promise<ExtractResult> {
-    const key = this.config.get<string>('DEEPSEEK_API_KEY');
-    if (!key) throw new ServiceUnavailableException('AI yordamçi sozlanmagan. Anketani qölda töldiring.');
+    if (!this.ai.isConfigured()) throw new ServiceUnavailableException('AI yordamçi sozlanmagan. Anketani qölda töldiring.');
 
     let content = '';
     try {
-      const response = await fetch('https://api.deepseek.com/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model: 'deepseek-chat',
-          temperature: 0,
-          max_tokens: 1200,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: SYSTEM_PROMPT },
-            { role: 'user', content: transcript },
-          ],
-        }),
-        signal: AbortSignal.timeout(25_000),
-      });
-      if (!response.ok) {
-        this.logger.warn(`DeepSeek javobi xato (${response.status}).`);
-        throw new Error('bad status');
-      }
-      const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-      content = payload.choices?.[0]?.message?.content ?? '';
-    } catch (error) {
-      if (!(error instanceof Error && error.message === 'bad status')) this.logger.warn('DeepSeek sörovi bajarilmadi.');
+      content = await this.ai.chat({ system: SYSTEM_PROMPT, user: transcript, maxTokens: 1200, timeoutMs: 25_000, accept: isJsonObject });
+    } catch (cause) {
+      this.logger.warn(`AI anketa tahlili ishlamadi: ${cause instanceof AiUnavailableError ? cause.message : 'kutilmagan xato'}`);
       throw new ServiceUnavailableException('AI xizmati javob bermadi. Oddiy tahlil işlatiladi yoki anketani qölda töldiring.');
     }
 

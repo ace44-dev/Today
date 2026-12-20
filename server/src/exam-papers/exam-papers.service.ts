@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { ElevenLabsService } from '../speaking/elevenlabs.service.js';
+import { GeminiSpeechService } from '../speaking/gemini-speech.service.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { DataSource, type EntityManager } from 'typeorm';
 import { cleanSubjectName } from './exam-subjects.js';
@@ -107,6 +108,7 @@ export class ExamPapersService {
     private readonly subjects: ExamSubjectsService,
     private readonly voice: ElevenLabsService,
     private readonly uploads: UploadsService,
+    private readonly gemini: GeminiSpeechService,
   ) {}
 
   /**
@@ -114,7 +116,7 @@ export class ExamPapersService {
    * Xato bo'lsa varaq nashri to'xtamaydi: audiosiz savol planshetda matn bilan chiqadi.
    */
   async ensureSpeakingAudio(paperId: number): Promise<{ generated: number; failed: number; skipped: boolean }> {
-    if (!this.voice.enabled) return { generated: 0, failed: 0, skipped: true };
+    if (!this.gemini.enabled && !this.voice.enabled) return { generated: 0, failed: 0, skipped: true };
     const prompts: { prompt: string }[] = await this.dataSource.query(
       `SELECT DISTINCT q.prompt FROM exam_section_questions q JOIN exam_sections s ON s.id = q.section_id
        WHERE s.paper_id = $1 AND s.skill = 'speaking' AND q.kind = 'open'
@@ -123,10 +125,10 @@ export class ExamPapersService {
     let failed = 0;
     for (const { prompt } of prompts) {
       try {
-        const url = await this.uploads.saveGeneratedMp3(await this.voice.speak(prompt));
+        const { url, voiceId } = await this.synthesize(prompt);
         await this.dataSource.query(
           `INSERT INTO speaking_prompt_audio (prompt_hash, audio_url, voice_id) VALUES (encode(sha256(convert_to($1::text, 'UTF8')), 'hex'), $2, $3)
-           ON CONFLICT (prompt_hash) DO NOTHING`, [prompt, url, this.voice.voiceId]);
+           ON CONFLICT (prompt_hash) DO NOTHING`, [prompt, url, voiceId]);
         generated += 1;
       } catch (cause) {
         failed += 1;
@@ -134,6 +136,19 @@ export class ExamPapersService {
       }
     }
     return { generated, failed, skipped: false };
+  }
+
+  /** Avval Gemini ovozi (asosiy); u ishlamasa yoki sozlanmagan bo'lsa ElevenLabs (zaxira). */
+  private async synthesize(prompt: string): Promise<{ url: string; voiceId: string }> {
+    if (this.gemini.enabled) {
+      try {
+        return { url: await this.uploads.saveGeneratedWav(await this.gemini.speak(prompt)), voiceId: this.gemini.voiceLabel };
+      } catch (cause) {
+        if (!this.voice.enabled) throw cause;
+        this.logger.warn(`Gemini ovozi ishlamadi, ElevenLabs zaxirasiga o'tilmoqda: ${cause instanceof Error ? cause.message : 'noma\'lum'}`);
+      }
+    }
+    return { url: await this.uploads.saveGeneratedMp3(await this.voice.speak(prompt)), voiceId: this.voice.voiceId };
   }
 
   async list(filter: { kind?: string; subject?: string; status?: string; format?: string }) {

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { AiChatService, AiUnavailableError, isJsonObject } from '../ai/ai-chat.service.js';
 import { InjectDataSource } from '@nestjs/typeorm';
 import ExcelJS from 'exceljs';
 import { DataSource } from 'typeorm';
@@ -31,7 +31,7 @@ export class CoursePlansService {
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly config: ConfigService,
+    private readonly ai: AiChatService,
   ) {}
 
   /** O'qituvchi o'z guruhlari fanlarini boshqaradi; superadmin va menejer hammasini ko'radi, tahrirlashni faqat superadmin/o'qituvchi. */
@@ -240,7 +240,7 @@ export class CoursePlansService {
   }
 
   private async unitsFromPdf(buffer: Buffer): Promise<UnitInput[]> {
-    if (!this.config.get<string>('DEEPSEEK_API_KEY')) {
+    if (!this.ai.isConfigured()) {
       throw new ServiceUnavailableException('PDF uçun AI yordamçi sozlanmagan. Rejani Excel (.xlsx) şaklida yuklang.');
     }
     const pages = await readPdfPages(buffer, { maxPages: PDF_MAX_PAGES, noTextMessage: 'PDF da matn topilmadi (skaner qilingan bölişi mumkin). Excel yuklang.' });
@@ -251,29 +251,15 @@ export class CoursePlansService {
   }
 
   private async askAi(text: string): Promise<unknown[] | null> {
-    const key = this.config.get<string>('DEEPSEEK_API_KEY');
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const response = await fetch('https://api.deepseek.com/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-          body: JSON.stringify({
-            model: 'deepseek-chat',
-            temperature: 0,
-            max_tokens: 8000,
-            response_format: { type: 'json_object' },
-            messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: text }],
-          }),
-          signal: AbortSignal.timeout(120_000),
-        });
-        if (!response.ok) { this.logger.warn(`DeepSeek javobi xato (${response.status}).`); continue; }
-        const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const parsed = JSON.parse(payload.choices?.[0]?.message?.content ?? '') as { units?: unknown };
-        if (Array.isArray(parsed.units)) return parsed.units;
-      } catch {
-        this.logger.warn('DeepSeek sörovi yoki javobi yaroqsiz, qayta urinilmoqda.');
-      }
+    const hasUnits = (content: string) => {
+      try { return Array.isArray((JSON.parse(content) as { units?: unknown }).units); } catch { return false; }
+    };
+    try {
+      const content = await this.ai.chat({ system: SYSTEM_PROMPT, user: text, maxTokens: 8000, timeoutMs: 120_000, accept: hasUnits });
+      return (JSON.parse(content) as { units: unknown[] }).units;
+    } catch (cause) {
+      this.logger.warn(`AI mavzularni ajrata olmadi: ${cause instanceof AiUnavailableError ? cause.message : 'kutilmagan xato'}`);
+      return null;
     }
-    return null;
   }
 }

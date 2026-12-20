@@ -45,8 +45,17 @@ export class UploadsService {
 
   /** Serverning o'zi yaratgan MP3 (masalan, savol ovozi) ni saqlaydi; foydalanuvchi yuklamasi emas, shuning uchun imzo tekshirilmaydi. */
   async saveGeneratedMp3(buffer: Buffer) {
+    return this.saveGeneratedAudio(buffer, 'mp3');
+  }
+
+  /** Serverning o'zi yaratgan WAV (Gemini ovozi) ni saqlaydi. */
+  async saveGeneratedWav(buffer: Buffer) {
+    return this.saveGeneratedAudio(buffer, 'wav');
+  }
+
+  private async saveGeneratedAudio(buffer: Buffer, ext: 'mp3' | 'wav') {
     await mkdir(UPLOAD_DIR, { recursive: true });
-    const name = `${Date.now().toString(36)}-${randomBytes(8).toString('hex')}.mp3`;
+    const name = `${Date.now().toString(36)}-${randomBytes(8).toString('hex')}.${ext}`;
     await writeFile(join(UPLOAD_DIR, name), buffer);
     return `/uploads/${name}`;
   }

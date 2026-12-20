@@ -1,5 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, OnModuleInit, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { AiChatService, AiUnavailableError, isJsonObject } from '../ai/ai-chat.service.js';
 import { PDF_MAX_BYTES, readPdfPages } from '../common/pdf-text.js';
 import { detectDocType, docxToText, textToPages, type DocType } from '../common/document-text.js';
 import { parseAudioMap, resolveRoles, type FileRole } from './import-meta.js';
@@ -49,7 +49,7 @@ export class PdfImportService implements OnModuleInit {
 
   constructor(
     private readonly papers: ExamPapersService,
-    private readonly config: ConfigService,
+    private readonly ai: AiChatService,
   ) {}
 
   async onModuleInit() {
@@ -74,7 +74,7 @@ export class PdfImportService implements OnModuleInit {
 
   /** PDF larni tekshiradi, bo'sh qoralama yaratadi va qayta ishlashni orqa fonda boshlaydi. Varaq id sini qaytaradi. */
   private async begin(files: ImportFile[], meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown }, userId: number) {
-    if (!this.config.get<string>('DEEPSEEK_API_KEY')) throw new ServiceUnavailableException('AI yordamçi sozlanmagan (serverda DEEPSEEK_API_KEY yöq).');
+    if (!this.ai.isConfigured()) throw new ServiceUnavailableException('AI yordamçi sozlanmagan (serverda DEEPSEEK_API_KEY yoki GEMINI_API_KEY yöq).');
     const types: DocType[] = files.map((file) => {
       const type = detectDocType(file.buffer);
       if (!type) throw new BadRequestException(`“${file.filename}” fayl turi qöllanmaydi. PDF, Word (.docx) yoki matn (.txt) yuklang.`);
@@ -264,29 +264,15 @@ export class PdfImportService implements OnModuleInit {
     const system = forced && forced !== 'general'
       ? `${SYSTEM_PROMPT}\n- This document is the ${forced.toUpperCase()} part of one exam: use skill "${forced}" for every section.`
       : SYSTEM_PROMPT;
-    const apiKey = this.config.get<string>('DEEPSEEK_API_KEY');
     const content = key ? `${text}\n\n=== ANSWER KEY ===\n${key}` : text;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const response = await fetch('https://api.deepseek.com/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model: 'deepseek-chat',
-            temperature: 0,
-            max_tokens: 8000,
-            response_format: { type: 'json_object' },
-            messages: [{ role: 'system', content: system }, { role: 'user', content }],
-          }),
-          signal: AbortSignal.timeout(150_000),
-        });
-        if (!response.ok) { this.logger.warn(`DeepSeek javobi xato (${response.status}).`); continue; }
-        const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const parsed = JSON.parse(payload.choices?.[0]?.message?.content ?? '') as { sections?: unknown };
-        if (Array.isArray(parsed.sections)) return parsed.sections as RawSection[];
-      } catch {
-        this.logger.warn('DeepSeek sörovi yoki javobi yaroqsiz, qayta urinilmoqda.');
-      }
+    const hasSections = (reply: string) => {
+      try { return Array.isArray((JSON.parse(reply) as { sections?: unknown }).sections); } catch { return false; }
+    };
+    try {
+      const reply = await this.ai.chat({ system, user: content, maxTokens: 8000, timeoutMs: 150_000, accept: hasSections });
+      return (JSON.parse(reply) as { sections: RawSection[] }).sections;
+    } catch (cause) {
+      this.logger.warn(`AI varaqni ajrata olmadi: ${cause instanceof AiUnavailableError ? cause.message : 'kutilmagan xato'}`);
     }
     return null;
   }

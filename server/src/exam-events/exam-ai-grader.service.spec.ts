@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { AiChatService } from '../ai/ai-chat.service.js';
 import { ExamAiGraderService, parseSuggestion } from './exam-ai-grader.service.js';
 
 const item = { questionId: 7, points: 9 };
+
+/** Faqat DeepSeek kaliti bor sozlama: bitta provayder. */
+const ai = (env: Record<string, string> = { DEEPSEEK_API_KEY: 'key' }) => new AiChatService({ get: (name: string) => env[name] } as never);
 
 describe('parseSuggestion', () => {
   it('rounds and keeps the score within 0..points', () => {
@@ -29,14 +33,14 @@ describe('ExamAiGraderService', () => {
 
   it('gives 0 to an empty answer without calling the AI', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    const service = new ExamAiGraderService({ get: () => 'key' } as never);
+    const service = new ExamAiGraderService(ai());
     expect(await service.suggest([input('   ')])).toEqual([{ questionId: 1, score: 0, comment: 'Javob yozilmagan.' }]);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
 
   it('refuses when the AI key is not configured', async () => {
-    const service = new ExamAiGraderService({ get: () => undefined } as never);
+    const service = new ExamAiGraderService(ai({}));
     await expect(service.suggest([input('text')])).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
@@ -44,7 +48,7 @@ describe('ExamAiGraderService', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ choices: [{ message: { content: '{"score": 6, "comment": "O\'rtacha."}' } }] }), { status: 200 }),
     );
-    const service = new ExamAiGraderService({ get: () => 'key' } as never);
+    const service = new ExamAiGraderService(ai());
     const [result] = await service.suggest([input('My city is big.')]);
     expect(result).toEqual({ questionId: 1, score: 6, comment: 'O\'rtacha.' });
     const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
@@ -55,9 +59,9 @@ describe('ExamAiGraderService', () => {
 
   /** Tez sinash uchun qayta urinish oldidan kutishni o'chiramiz. */
   const quick = () => {
-    const service = new ExamAiGraderService({ get: () => 'key' } as never);
-    (service as unknown as { retryDelayMs: number }).retryDelayMs = 0;
-    return service;
+    const chat = ai();
+    (chat as unknown as { retryDelayMs: number }).retryDelayMs = 0;
+    return new ExamAiGraderService(chat);
   };
   const ok = () => new Response(JSON.stringify({ choices: [{ message: { content: '{"score": 5, "comment": "Yaxshi."}' } }] }), { status: 200 });
 
