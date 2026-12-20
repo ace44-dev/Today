@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Check, ChevronDown, Lock, RefreshCw, User } from 'lucide-react';
 import { completeTaskStep, getTasks, type Task, type TaskStatus } from '../services/tasksApi';
-import { demoCompleteStep, demoTasks, isTeacherDemo } from '../services/teacherDemo';
 import './tp.css';
 
 const STATUS_LABEL: Record<TaskStatus, string> = { pending: 'Boşlanmagan', in_progress: 'Jarayonda', completed: 'Bajarilgan' };
@@ -31,14 +30,13 @@ export default function TeacherTasksPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showDone, setShowDone] = useState(false);
-  const demo = isTeacherDemo();
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    try { setTasks(demo ? demoTasks() : await getTasks()); }
+    try { setTasks(await getTasks()); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Vazifalarni yuklab bölmadi.'); }
     finally { setLoading(false); }
-  }, [demo]);
+  }, []);
   useEffect(() => { void load(); }, [load]);
 
   const active = useMemo(() => (tasks ?? []).filter((task) => task.status !== 'completed').sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9')), [tasks]);
@@ -58,18 +56,18 @@ export default function TeacherTasksPage() {
 
     {error && <p className="tp-alert" role="alert">{error}</p>}
     {!tasks && !error ? <div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /></div> : tasks && <>
-      {active.length ? <div className="tp-tasks">{active.map((task) => <TaskCard key={task.id} task={task} demo={demo} onChanged={replaceTask} />)}</div>
+      {active.length ? <div className="tp-tasks">{active.map((task) => <TaskCard key={task.id} task={task} onChanged={replaceTask} />)}</div>
         : <div className="tp-card"><div className="tp-empty"><Check size={22} /><b>{tasks.length ? 'Hamma vazifa bajarilgan' : 'Vazifalar yöq'}</b><span>{tasks.length ? 'Yangi vazifa kelganda şu yerda paydo böladi.' : 'Menejer vazifa bergaç, u şu yerda paydo böladi.'}</span></div></div>}
 
       {done.length > 0 && <section className="tp-donegroup">
         <button type="button" className="tp-donegroup-toggle" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}><ChevronDown size={16} className="tp-caret" /> Bajarilgan vazifalar <i>{done.length}</i></button>
-        {showDone && <div className="tp-tasks">{done.map((task) => <TaskCard key={task.id} task={task} demo={demo} onChanged={replaceTask} />)}</div>}
+        {showDone && <div className="tp-tasks">{done.map((task) => <TaskCard key={task.id} task={task} onChanged={replaceTask} />)}</div>}
       </section>}
     </>}
   </div>;
 }
 
-function TaskCard({ task, demo, onChanged }: { task: Task; demo: boolean; onChanged: (task: Task) => void }) {
+function TaskCard({ task, onChanged }: { task: Task; onChanged: (task: Task) => void }) {
   const [open, setOpen] = useState(task.status !== 'completed');
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +77,7 @@ function TaskCard({ task, demo, onChanged }: { task: Task; demo: boolean; onChan
 
   async function complete(stepId: number) {
     setBusy(true); setError('');
-    try { onChanged(demo ? demoCompleteStep(task, stepId) : await completeTaskStep(task.id, stepId)); setConfirmId(null); }
+    try { onChanged(await completeTaskStep(task.id, stepId)); setConfirmId(null); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Bosqiçni belgilab bölmadi.'); }
     finally { setBusy(false); }
   }

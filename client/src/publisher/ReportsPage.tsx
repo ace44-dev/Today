@@ -15,7 +15,7 @@ function monthLabel(value: string) {
 }
 
 export default function ReportsPage() {
-	const { orders, payments, books, demo } = usePublisherData()
+	const { orders, payments, books } = usePublisherData()
 	const months = [...new Set(orders.map(order => order.createdAt.slice(0, 7)))].sort().reverse()
 	const [month, setMonth] = useState(months[0] ?? new Date().toISOString().slice(0, 7))
 	const filtered = useMemo(() => orders.filter(order => order.createdAt.startsWith(month)), [orders, month])
@@ -46,7 +46,7 @@ export default function ReportsPage() {
 	}
 
 	return <div className="bf-view">
-		<PageHead icon={FileBarChart} title="Hisobotlar" sub={`${monthLabel(month)} · ${filtered.length} ta buyurtma${demo ? ' · namuna ma’lumotlar' : ''}`}>
+		<PageHead icon={FileBarChart} title="Hisobotlar" sub={`${monthLabel(month)} · ${filtered.length} ta buyurtma`}>
 			<SelectCtl icon={CalendarRange} label="Davr" value={month} onChange={setMonth} options={(months.length ? months : [month]).map(value => ({ value, label: monthLabel(value) }))} />
 			<button type="button" className="bf-btn" onClick={downloadCsv}><ArrowDownToLine size={14} /> Excel</button>
 		</PageHead>

@@ -13,10 +13,10 @@ const NAV_ITEMS = [
 	{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
 ] as const
 
-function PublisherFrame({ preview }: { preview: boolean }) {
+function PublisherFrame() {
 	const { loading, error, reload } = usePublisherData()
 	const isPublisherSubdomain = window.location.hostname.toLowerCase().startsWith('publisher.')
-	const route = (path: string) => preview || isPublisherSubdomain ? path : `/publisher${path === '/' ? '' : path}`
+	const route = (path: string) => isPublisherSubdomain ? path : `/publisher${path === '/' ? '' : path}`
 
 	return <MgShell
 		variantClass="is-publisher"
@@ -39,6 +39,6 @@ function PublisherFrame({ preview }: { preview: boolean }) {
 	</MgShell>
 }
 
-export default function PublisherShell({ preview = false }: { preview?: boolean }) {
-	return <PublisherDataProvider mode={preview ? 'mock' : 'api'}><PublisherFrame preview={preview} /></PublisherDataProvider>
+export default function PublisherShell() {
+	return <PublisherDataProvider><PublisherFrame /></PublisherDataProvider>
 }

@@ -10,13 +10,11 @@ import {
   getDebts,
   getDebtsPage,
   getExpensesPage,
-  getFinanceSummary,
   getPaymentsPage,
   sendDebtReminders,
   type DebtItem,
   type DebtReport,
   type Expense,
-  type FinanceSummary,
   type Payment,
   type PaymentMethod,
   type ReminderReport,
@@ -38,22 +36,21 @@ import MoneyInput from '../components/MoneyInput';
 import MonthPlanCards from './MonthPlanCards';
 import FinanceGroupsTab from './FinanceGroupsTab';
 
-type Tab = "payments" | "groups" | "debts" | "expenses" | "summary";
+type Tab = "payments" | "groups" | "debts" | "expenses";
 
 
 export default function FinancePage() {
   const { methods: allMethods, label: methodLabel } = usePaymentMethods();
   const role = getUserRole();
   const isAdmin = role === "superadmin"; // yozuvlarni o‘chirish faqat superadminda
-  const canSeeAll = isAdmin || role === "accountant"; // xarajatlar va xulosa
+  const canSeeAll = isAdmin || role === "accountant"; // xarajatlar
   const [tab, setTab] = useState<Tab>(() => {
     const wanted = new URLSearchParams(window.location.search).get("tab");
     if (wanted === "debts" || wanted === "payments" || wanted === "groups") return wanted;
-    return (wanted === "expenses" || wanted === "summary") && canSeeAll ? wanted : "payments";
+    return wanted === "expenses" && canSeeAll ? wanted : "payments";
   });
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
-  const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [paymentQuery, setPaymentQuery] = useState("");
   const [method, setMethod] = useState("");
   const [expenseQuery, setExpenseQuery] = useState("");
@@ -63,7 +60,6 @@ export default function FinancePage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reminding, setReminding] = useState(false);
   const [reminderReport, setReminderReport] = useState<ReminderReport | null>(null);
-  const [summaryLoading, setSummaryLoading] = useState(false);
   const [actionError, setActionError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [planKey, setPlanKey] = useState(0);
@@ -96,22 +92,6 @@ export default function FinancePage() {
   const error = actionError || activeList?.error || "";
   const debts = debtsList.data;
 
-  const loadSummary = useCallback(async () => {
-    setSummaryLoading(true);
-    setActionError("");
-    try {
-      setSummary(await getFinanceSummary(12));
-    } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bölmadi.");
-    } finally {
-      setSummaryLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (tab === "summary") void loadSummary();
-  }, [tab, loadSummary]);
-
   useEffect(() => {
     if (tab !== "debts" || groups.length > 0) return;
     void getGroups().then(setGroups).catch(() => undefined);
@@ -119,10 +99,9 @@ export default function FinancePage() {
 
   const load = useCallback(async () => {
     setPlanKey((value) => value + 1);
-    if (tab === "summary") await loadSummary();
-    else activeList?.reload();
+    activeList?.reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, loadSummary, paymentsList.reload, expensesList.reload, debtsList.reload]);
+  }, [tab, paymentsList.reload, expensesList.reload, debtsList.reload]);
 
   async function remove(kind: "payment" | "expense", id: number) {
     if (!window.confirm("Yozuvni öçirişni tasdiqlaysizmi?")) return;
@@ -148,13 +127,13 @@ export default function FinancePage() {
     }
   }
 
-  const busy = activeList ? activeList.loading && activeList.items.length === 0 : summaryLoading;
+  const busy = activeList ? activeList.loading && activeList.items.length === 0 : false;
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "payments", label: "Tuşumlar" },
     { value: "groups", label: "Guruhlar" },
     { value: "debts", label: "Qarzdorlar" },
-    ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
+    ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }] : []),
   ];
   const visibleDebts = debtsList.items;
 
@@ -237,7 +216,7 @@ export default function FinancePage() {
             <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === item.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}>{item.label}</button>
           ))}
         </div>
-        {tab !== "summary" && tab !== "groups" && (
+        {tab !== "groups" && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
             {tab === "payments" && <SearchBox value={paymentQuery} onChange={setPaymentQuery} placeholder="Öquvçi yoki izoh" label="Tölovlarni qidiriş" className="w-56" />}
             {tab === "payments" && (
@@ -356,35 +335,6 @@ export default function FinancePage() {
               <Pagination page={expensesList.page} pageSize={expensesList.pageSize} total={expensesList.total} onPage={expensesList.setPage} onPageSize={expensesList.setPageSize} disabled={expensesList.loading} />
             </div>
           )
-        ) : summary ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Oy</th><th className="px-5 py-4 text-right">Tuşum</th><th className="px-5 py-4 text-right">Xarajat</th><th className="px-5 py-4 text-right">Kitob buyurtmalari</th><th className="px-5 py-4 text-right">Qoldiq</th></tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {[...summary.months].reverse().map((m) => (
-                  <tr key={m.month}>
-                    <td className="px-5 py-4 font-semibold text-gray-900">{m.month}</td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(m.income)}</td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(m.expenses)}</td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right text-gray-700">{money(m.bookSpend)}</td>
-                    <td className={`whitespace-nowrap px-5 py-4 text-right font-semibold ${m.balance < 0 ? "text-red-600" : "text-green-700"}`}>{money(m.balance)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-gray-50 font-bold text-gray-900">
-                  <td className="px-5 py-3">Oxirgi 12 oy</td>
-                  <td className="whitespace-nowrap px-5 py-3 text-right">{money(summary.totals.income)}</td>
-                  <td className="whitespace-nowrap px-5 py-3 text-right">{money(summary.totals.expenses)}</td>
-                  <td className="whitespace-nowrap px-5 py-3 text-right">{money(summary.totals.bookSpend)}</td>
-                  <td className={`whitespace-nowrap px-5 py-3 text-right ${summary.totals.balance < 0 ? "text-red-600" : "text-green-700"}`}>{money(summary.totals.balance)}</td>
-                </tr>
-              </tfoot>
-            </table>
-            <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Kitob buyurtmalariga tölangan summa buyurtma berilgan oyga qöşiladi. Qoldiq = tuşum − xarajat − kitob buyurtmalari.</p>
-          </div>
         ) : null}
       </div>}
 

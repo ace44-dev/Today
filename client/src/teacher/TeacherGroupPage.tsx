@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import FileUpload from '../admin/FileUpload';
 import { assetUrl } from '../services/siteApi';
 import { attachHomeworkPdf } from '../services/homeworkPdf';
-import { isTeacherDemo } from '../services/teacherDemo';
 import { getGroupPlan, setLessonUnit, type GroupPlan } from '../services/coursePlansApi';
 import { getTeacherDashboard, getTeacherGroup, getTeacherJournal, getTeacherJournalRange, saveTeacherJournal, type JournalLessonSummary, type TeacherGroup } from '../services/teacherApi';
 import { teacherRoute } from './teacherRoutes';
@@ -93,7 +92,7 @@ export default function TeacherGroupPage() {
 
   useEffect(() => { void load(); }, [load]);
   const reloadPlan = useCallback(() => {
-    if (!Number.isInteger(groupId) || groupId < 1 || isTeacherDemo()) return;
+    if (!Number.isInteger(groupId) || groupId < 1) return;
     getGroupPlan(groupId).then(setPlan).catch(() => setPlan(null));
   }, [groupId]);
   useEffect(() => { reloadPlan(); }, [reloadPlan]);

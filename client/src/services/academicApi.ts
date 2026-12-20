@@ -316,6 +316,7 @@ export interface Analytics {
   extra: {
     money: {
       avgPayment: number; maxPayment: number;
+      topExpenses: { id: number; date: string; category: string; note: string; amount: number }[];
       sizes: { label: string; lo: number; count: number; amount: number }[];
       byWeekday: { dow: number; course: number; book: number; count: number }[];
       history: { month: string; course: number; book: number; expenses: number; payroll: number; kpi: number }[];

@@ -1,3 +1,4 @@
+import { TeacherPayrollService } from './teacher-payroll.service.js';
 import { writeFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import {
@@ -42,6 +43,7 @@ export class FinanceService {
     private readonly dataSource: DataSource,
     private readonly uploads: UploadsService,
     private readonly courseCatalog: CourseCatalogService,
+    private readonly payroll: TeacherPayrollService,
   ) {}
 
   private range(from?: string, to?: string) {
@@ -202,8 +204,20 @@ export class FinanceService {
           AND (e.filial_id IS NULL OR e.filial_id = ANY($4::int[]))`,
       [month, role !== 'accountant', userId, scope.ids],
     );
-    const percent = plan.plan > 0 ? Math.round((income.income / plan.plan) * 1000) / 10 : 0;
-    return { month, plan: plan.plan, students: plan.students, income: income.income, percent, reward: reward.reward };
+    // Reja va bajarilishi guruhlar sahifasi bilan bir xil hisobdan olinadi: har o'quvchi uchun to'lov kutilgan summadan oshmaydi.
+    const course = await this.payroll.groupStatus(month, scope);
+    const [book] = scope.all
+      ? await this.dataSource.query(
+          `SELECT COALESCE(SUM(t.total), 0)::float8 AS expected, COALESCE(SUM(LEAST(t.paid, t.total)), 0)::float8 AS collected
+             FROM (SELECT s.unit_price * s.quantity AS total, COALESCE((SELECT SUM(p.amount) FROM bf_sale_payments p WHERE p.sale_id = s.id), 0) AS paid
+                     FROM bf_sales s WHERE s.voided_at IS NULL AND s.created_at >= $1::date AND s.created_at < ($1::date + interval '1 month')) t`,
+          [start],
+        )
+      : [{ expected: 0, collected: 0 }];
+    const total = course.expected + book.expected;
+    const collected = course.paid + book.collected;
+    const percent = total > 0 ? Math.round((collected / total) * 1000) / 10 : 0;
+    return { month, plan: total, students: plan.students, income: income.income, collected, percent, reward: reward.reward };
   }
 
   async coursePrices() {

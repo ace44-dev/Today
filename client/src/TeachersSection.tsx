@@ -18,46 +18,10 @@ type Teacher = {
 	alt: string
 }
 
-/** Server javob bermasa ko'rsatiladigan zaxira ro'yxat. */
-const fallbackTeachers: Teacher[] = [
-	{
-		name: 'Aziza Karimova',
-		subject: 'Ingliz tili · IELTS / CEFR',
-		experience: '8 yil',
-		tag: 'IELTS 8.5',
-		image: '/teachers/aziza.png',
-		alt: 'Aziza Karimova — ingliz tili öqituvçisi',
-	},
-	{
-		name: 'Sardor Matyoqubov',
-		subject: 'Matematika',
-		experience: '6 yil',
-		tag: 'Prezident maktabi tayyorlovi',
-		image: '/teachers/sardor.png',
-		alt: 'Sardor Matyoqubov — matematika öqituvçisi',
-	},
-	{
-		name: 'Madina Yusupova',
-		subject: 'Kimyo va Biologiya',
-		experience: '7 yil',
-		tag: 'Milliy sertifikat',
-		image: '/teachers/madina.png',
-		alt: 'Madina Yusupova — kimyo va biologiya öqituvçisi',
-	},
-	{
-		name: 'Bekzod Ollaberganov',
-		subject: 'Rus tili',
-		experience: '5 yil',
-		tag: 'C1 daraja',
-		image: '/teachers/bekzod.png',
-		alt: 'Bekzod Ollaberganov — rus tili öqituvçisi',
-	},
-]
-
 const label = 'text-[11px] font-extrabold uppercase tracking-[0.24em] text-moss'
 
 export default function TeachersSection() {
-	const [teachers, setTeachers] = useState<Teacher[]>(fallbackTeachers)
+	const [teachers, setTeachers] = useState<Teacher[]>([])
 	useEffect(() => {
 		getSiteTeachers()
 			.then(rows => {
@@ -74,6 +38,7 @@ export default function TeachersSection() {
 			})
 			.catch(() => undefined)
 	}, [])
+	if (teachers.length === 0) return null
 	return (
 		<section
 			id='teachers'

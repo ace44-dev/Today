@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import { DataSource } from 'typeorm';
+import { TeacherPayrollService } from '../finance/teacher-payroll.service.js';
 import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { runScoped, type QueryFn } from './report-scope.js';
@@ -20,24 +21,36 @@ export const payrollBetween = (from: string, to: string) =>
      JOIN users u ON u.is_active AND u.monthly_salary > 0 AND u.created_at::date <= d::date), 0)::numeric(14,0)::float8`;
 
 /**
- * Shu oyning rejasi: markaz pulni faqat o'quvchilardan oladi, shuning uchun reja = shu oy faol guruhlardagi
- * o'quvchilardan kutilgan oylik to'lov (qo'shilgan oyda kelishilgan birinchi oy summasi). `collected` = shu oy tushgan kurs to'lovlari.
+ * Shu oyning rejasi: markaz pulni faqat o'quvchilardan oladi. Kurs qismi `TeacherPayrollService.groupStatus` dan olinadi
+ * (har o'quvchi kelishilgan narxi va unga taqsimlangan to'lov, kutilgandan oshmaydi), shuning uchun Moliya sahifasi bilan
+ * bir xil chiqadi. Bu so'rov kitob qismini beradi: shu oy sotilgan kitoblar summasi va ular uchun to'langani.
  */
-const MONTH_PLAN_SQL = `SELECT COALESCE((SELECT SUM(CASE WHEN m.first_month_fee IS NOT NULL AND date_trunc('month', m.joined_at) = date_trunc('month', current_date) THEN m.first_month_fee ELSE ${MEMBER_FEE} END) FROM group_members m JOIN groups g ON g.id = m.group_id
-                          WHERE g.is_active AND m.joined_at < date_trunc('month', current_date) + interval '1 month'), 0)::float8 AS expected,
-                COALESCE((SELECT SUM(amount) FROM payments WHERE date_trunc('month', paid_at) = date_trunc('month', current_date)), 0)::float8 AS collected`;
+const BOOK_PLAN_SQL = `SELECT COALESCE(SUM(t.total), 0)::float8 AS expected, COALESCE(SUM(LEAST(t.paid, t.total)), 0)::float8 AS collected
+  FROM (SELECT s.unit_price * s.quantity AS total,
+               COALESCE((SELECT SUM(p.amount) FROM bf_sale_payments p WHERE p.sale_id = s.id), 0) AS paid
+        FROM bf_sales s WHERE s.voided_at IS NULL AND date_trunc('month', s.created_at) = date_trunc('month', current_date)) t`;
+
+type CoursePlan = { expected: number; paid: number };
+const planOf = (course: CoursePlan, book?: { expected: number; collected: number }) => ({
+  expected: course.expected + (book?.expected ?? 0),
+  collected: course.paid + (book?.collected ?? 0),
+});
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly payroll: TeacherPayrollService,
+  ) {}
 
   /** Rahbar (CEO) bosh sahifasi: bitta so'rovda asosiy ko'rsatkichlar va 6 oylik dinamika. */
-  ceo(scope: FilialScope) {
+  async ceo(scope: FilialScope) {
+    const course = await this.payroll.groupStatus(undefined, scope);
     // Imtihon topshirishlari filialga bog'lanmagan (markaziy), shuning uchun faqat "Barcha filiallar"da hisoblanadi.
-    return runScoped(this.dataSource, scope, (query) => this.ceoWith(query, scope.all));
+    return runScoped(this.dataSource, scope, (query) => this.ceoWith(query, scope.all, course));
   }
 
-  private async ceoWith(query: QueryFn, withExams = false) {
+  private async ceoWith(query: QueryFn, withExams = false, course: CoursePlan = { expected: 0, paid: 0 }) {
     const q = <T = Record<string, unknown>[]>(sql: string, params: unknown[] = []): Promise<T> =>
       query<T>(sql, params);
 
@@ -106,7 +119,7 @@ export class ReportsService {
                 + COALESCE((SELECT SUM(amount) FROM book_income, r WHERE paid_at BETWEEN r.a AND r.b), 0)::float8 AS income,
                 (SELECT COUNT(*) FROM student_intakes, r WHERE created_at::date BETWEEN r.a AND r.b)::int AS students`,
       ),
-      q<{ expected: number; collected: number }[]>(MONTH_PLAN_SQL),
+      q<{ expected: number; collected: number }[]>(BOOK_PLAN_SQL),
       withExams
         ? q<{ ungraded: number; aiFailed: number }[]>(
             `SELECT COUNT(*) FILTER (WHERE needs_grading)::int AS ungraded,
@@ -116,7 +129,8 @@ export class ReportsService {
         : Promise.resolve(null),
       // Shu oy kunma-kun tushgan kurs to'lovlari (reja bilan solishtirish uchun).
       q<{ date: string; amount: number }[]>(
-        `SELECT d::date::text AS date, COALESCE((SELECT SUM(amount) FROM payments WHERE paid_at::date = d::date), 0)::float8 AS amount
+        `SELECT d::date::text AS date, COALESCE((SELECT SUM(amount) FROM payments WHERE paid_at::date = d::date), 0)::float8
+                + COALESCE((SELECT SUM(amount) FROM book_income WHERE paid_at = d::date), 0)::float8 AS amount
          FROM generate_series(date_trunc('month', current_date), current_date, interval '1 day') d ORDER BY d`,
       ),
       // Oxirgi 12 oyda ro'yxatdan o'tgan yangi o'quvchilar.
@@ -136,7 +150,7 @@ export class ReportsService {
       attendance: { rate: rate(att('now')), prevRate: rate(att('prev')), avgGrade: att('now')?.avgGrade ?? null, prevAvgGrade: att('prev')?.avgGrade ?? null },
       debt: debt[0] ?? { debtors: 0, total: 0 },
       prevSameDay: pace[0] ?? { income: 0, students: 0 },
-      plan: plan[0] ?? { expected: 0, collected: 0 },
+      plan: planOf(course, plan[0]),
       exams: exams ? (exams[0] ?? { ungraded: 0, aiFailed: 0 }) : null,
       charts: { daily, intakeHistory },
     };
@@ -147,8 +161,9 @@ export class ReportsService {
    * Tushum = kurs to'lovlari (payments) + kitob to'lovlari (book_income: o'quvchilar kitob uchun to'lagan pul). Xarajat = expenses.
    */
   async analytics(scope: FilialScope, fromInput?: string, toInput?: string) {
+    const course = await this.payroll.groupStatus(undefined, scope);
     const [result, filials] = await Promise.all([
-      runScoped(this.dataSource, scope, (query) => this.analyticsWith(query, fromInput, toInput)),
+      runScoped(this.dataSource, scope, (query) => this.analyticsWith(query, fromInput, toInput, course)),
       this.filialComparison(scope, fromInput, toInput),
     ]);
     return { ...result, filials };
@@ -218,7 +233,7 @@ export class ReportsService {
     };
   }
 
-  private async analyticsWith(query: QueryFn, fromInput?: string, toInput?: string) {
+  private async analyticsWith(query: QueryFn, fromInput?: string, toInput?: string, course: CoursePlan = { expected: 0, paid: 0 }) {
     const to = parseDate(toInput, isoDate(new Date()));
     const from = parseDate(fromInput, daysAgo(29));
     if (from > to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
@@ -376,7 +391,7 @@ export class ReportsService {
       payStats, paySizes, byWeekday, history, topGroups, collection, debtBuckets,
       byDistrict, bySubjectInterest, byMedium, byTime, byGoal, exams, cohort, sourceConv, regHistory,
       lessons, gradeDist, attWeekday, byTeacher, atRisk,
-      ordersSeries, ordersByBranch, deliveryDays, appsByStatus, appsSeries, usersByRole,
+      ordersSeries, ordersByBranch, deliveryDays, appsByStatus, appsSeries, usersByRole, topExpenses,
     ] = await Promise.all([
       q<{ avg: number | null; max: number | null }[]>(`SELECT ROUND(AVG(amount))::float8 AS avg, MAX(amount)::float8 AS max FROM payments WHERE ${cur('paid_at')}`, [from, to]),
       q(
@@ -411,7 +426,7 @@ export class ReportsService {
          FROM payments p LEFT JOIN groups g ON g.id = p.group_id WHERE ${cur('p.paid_at')} GROUP BY 1 ORDER BY amount DESC LIMIT 8`,
         [from, to],
       ),
-      q<{ expected: number; collected: number }[]>(MONTH_PLAN_SQL, []),
+      q<{ expected: number; collected: number }[]>(BOOK_PLAN_SQL, []),
       q(
         `WITH enrolled AS (
            SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
@@ -518,6 +533,7 @@ export class ReportsService {
         [from, to],
       ),
       q(`SELECT role AS label, COUNT(*)::int AS count FROM users WHERE is_active GROUP BY 1 ORDER BY count DESC`, []),
+      q(`SELECT id, spent_at::text AS date, category, note, amount::float8 AS amount FROM expenses WHERE ${cur('spent_at')} ORDER BY amount DESC, spent_at DESC LIMIT 10`, [from, to]),
     ]);
 
     const m = money[0];
@@ -546,7 +562,7 @@ export class ReportsService {
       debt: debt[0] ?? { debtors: 0, total: 0 },
       groups: groupsFill,
       extra: {
-        money: { avgPayment: payStats[0]?.avg ?? null, maxPayment: payStats[0]?.max ?? null, sizes: paySizes, byWeekday, history, topGroups, collection: collection[0] ?? { expected: 0, collected: 0 }, debtBuckets },
+        money: { topExpenses, avgPayment: payStats[0]?.avg ?? null, maxPayment: payStats[0]?.max ?? null, sizes: paySizes, byWeekday, history, topGroups, collection: planOf(course, collection[0]), debtBuckets },
         students: { byDistrict, bySubject: bySubjectInterest, byMedium, byTime, byGoal, exams, cohort: cohort[0] ?? { registered: 0, tested: 0, grouped: 0 }, sourceConv, history: regHistory },
         learning: { lessons: lessons[0]?.lessons ?? 0, gradeDist, byWeekday: attWeekday, byTeacher, atRisk },
         books: { ordersSeries, byBranch: ordersByBranch, deliveryDays: deliveryDays[0]?.days ?? null, delivered: deliveryDays[0]?.count ?? 0 },
