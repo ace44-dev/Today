@@ -268,7 +268,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 				{error && <p className="exam-run-error" role="alert"><CircleAlert size={16} />{error}</p>}
 				<footer className="exam-run-quiz-footer">
 					<span>{questions.length - unanswered} / {questions.length} javob berildi</span>
-					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)} disabled={recording} title={recording ? 'Ovoz yozilib bo‘lguncha kuting' : undefined}>Topşiriş</button>
+					<button type="button" className="exam-run-next" onClick={() => setConfirming(true)} disabled={recording} title={recording ? 'Ovoz yozilib bölguncha kuting' : undefined}>Topşiriş</button>
 				</footer>
 			</section>
 			{lockOverlay}

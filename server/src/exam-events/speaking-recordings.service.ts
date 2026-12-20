@@ -47,7 +47,7 @@ export class SpeakingRecordingsService {
     if (!file) throw new BadRequestException('Audio yozuv yuborilmadi.');
     if (file.size > RECORDING_MAX_BYTES) throw new BadRequestException(`Yozuv hajmi ${RECORDING_MAX_BYTES / 1024 / 1024} MB dan oşmasligi kerak.`);
     const format = sniffRecording(file.buffer);
-    if (!format) throw new BadRequestException('Audio formati qo\'llab-quvvatlanmaydi.');
+    if (!format) throw new BadRequestException('Audio formati qöllab-quvvatlanmaydi.');
 
     const [sitting] = await this.dataSource.query(
       `SELECT s.status, e.paper_snapshot AS snapshot FROM exam_sittings s JOIN exam_events e ON e.id = s.event_id WHERE s.id = $1`, [sittingId]);
@@ -55,7 +55,7 @@ export class SpeakingRecordingsService {
     if (sitting.status !== 'in_progress') throw new ConflictException('Imtihon boşlanmagan yoki tugagan.');
     const snapshot = sitting.snapshot as PaperSnapshot;
     const isSpeakingQuestion = snapshot.sections.some((section) => isOralSection(section) && section.questions.some((q) => q.id === questionId && q.kind === 'open'));
-    if (!isSpeakingQuestion) throw new BadRequestException('Bu savol og\'zaki (Speaking) savol emas.');
+    if (!isSpeakingQuestion) throw new BadRequestException('Bu savol oğzaki (Speaking) savol emas.');
 
     const seconds = Math.round(Number(durationSec));
     const duration = Number.isFinite(seconds) ? Math.max(0, Math.min(MAX_DURATION_SEC, seconds)) : null;

@@ -169,7 +169,7 @@ export class StudentsService {
    * O'quvchi kartasi: qabul ma'lumoti, imtihon natijalari, guruhlar va dars jadvali,
    * jurnal (baho + davomat) hamda to'lovlar — bitta so'rovda.
    */
-  async profile(id: string) {
+  async profile(id: string, scope?: FilialScope) {
     const student = await this.findOne(id);
     const [moved] = await this.dataSource.query(
       `SELECT EXISTS (SELECT 1 FROM student_intakes s WHERE s.id = $1 AND ${TRANSFERRED_IN}) AS "transferredIn"`,
@@ -221,8 +221,10 @@ export class StudentsService {
               g.name AS "groupName"
        FROM payments p LEFT JOIN groups g ON g.id = p.group_id
        WHERE p.student_id = $1
+         AND ($2::int[] IS NULL OR p.filial_id = ANY($2::int[]))
        ORDER BY p.paid_at DESC, p.id DESC`,
-      [id],
+      // Filiallararo ko'chirilgan o'quvchining to'lovlari eski filialda qoladi: yangi filial xodimi ularni ko'rmasligi kerak.
+      [id, scope ? scope.ids : null],
     );
     const [owed] = await this.dataSource.query(
       `SELECT COALESCE(SUM(${MEMBER_EXPECTED}), 0)::float8 AS expected,

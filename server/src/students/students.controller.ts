@@ -191,8 +191,8 @@ export class StudentsController {
   @Get(':id/profile')
   @Roles('superadmin', 'manager')
   @ApiOperation({ summary: 'Öquvçi kartasi: ma’lumot, natijalar, jurnal, tölovlar' })
-  profile(@Param('id', ParseUUIDPipe) id: string) {
-    return this.studentsService.profile(id);
+  profile(@Param('id', ParseUUIDPipe) id: string, @CurrentFilial() scope: FilialScope) {
+    return this.studentsService.profile(id, scope);
   }
 
   @Get(':id/group-suggestions')

@@ -53,10 +53,45 @@ describe('ExamAiGraderService', () => {
     fetchSpy.mockRestore();
   });
 
+  /** Tez sinash uchun qayta urinish oldidan kutishni o'chiramiz. */
+  const quick = () => {
+    const service = new ExamAiGraderService({ get: () => 'key' } as never);
+    (service as unknown as { retryDelayMs: number }).retryDelayMs = 0;
+    return service;
+  };
+  const ok = () => new Response(JSON.stringify({ choices: [{ message: { content: '{"score": 5, "comment": "Yaxshi."}' } }] }), { status: 200 });
+
   it('fails clearly when the AI is unreachable for every answer', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
-    const service = new ExamAiGraderService({ get: () => 'key' } as never);
-    await expect(service.suggest([input('text')])).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(quick().suggest([input('text')])).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(fetchSpy).toHaveBeenCalledTimes(3); // ikki marta qayta urinildi
+    fetchSpy.mockRestore();
+  });
+
+  it('survives two network failures in a row and grades on the third attempt', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('fetch failed')).mockRejectedValueOnce(new TypeError('fetch failed')).mockResolvedValueOnce(ok());
+    expect((await quick().suggest([input('text')]))[0].score).toBe(5);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    fetchSpy.mockRestore();
+  });
+
+  it('retries once after a network error and still grades the answer', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('fetch failed')).mockResolvedValueOnce(ok());
+    expect(await quick().suggest([input('text')])).toEqual([{ questionId: 1, score: 5, comment: 'Yaxshi.' }]);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    fetchSpy.mockRestore();
+  });
+
+  it('retries once on a 5xx or 429 reply', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('busy', { status: 503 })).mockResolvedValueOnce(ok());
+    expect((await quick().suggest([input('text')]))[0].score).toBe(5);
+    fetchSpy.mockRestore();
+  });
+
+  it('does not retry a client error such as a wrong API key', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('no', { status: 401 }));
+    await expect(quick().suggest([input('text')])).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
     fetchSpy.mockRestore();
   });
 });

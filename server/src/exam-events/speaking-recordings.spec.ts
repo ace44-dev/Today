@@ -59,8 +59,8 @@ describe('SpeakingRecordingsService.save', () => {
 
   it('refuses a question that is not a Speaking question', async () => {
     const { svc } = service([[{ status: 'in_progress', snapshot }]]);
-    await expect(svc.save(1, 10, file(webm))).rejects.toThrow('og\'zaki');
+    await expect(svc.save(1, 10, file(webm))).rejects.toThrow('oğzaki');
     const other = service([[{ status: 'in_progress', snapshot }]]);
-    await expect(other.svc.save(1, 999, file(webm))).rejects.toThrow('og\'zaki');
+    await expect(other.svc.save(1, 999, file(webm))).rejects.toThrow('oğzaki');
   });
 });

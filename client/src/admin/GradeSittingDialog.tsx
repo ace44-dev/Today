@@ -73,9 +73,9 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
   return (
     <Dialog title={`Baholash: ${studentName}`} description="Yozma javobni o‘qib, og‘zaki qismni o‘quvchi bilan gaplashib, har bir topshiriqqa ball qo‘ying." onClose={onClose} onSubmit={save} wide>
       {!sheet && !error && <p className="exam-grade-note"><LoaderCircle size={16} className="is-spinning" /> Yuklanmoqda…</p>}
-      {sheet?.aiStatus === 'pending' && <p className="exam-grade-note"><LoaderCircle size={16} className="is-spinning" /> AI hali baholamoqda. Birozdan keyin oynani qayta oching yoki «AI taklifi» tugmasini bosing.</p>}
-      {sheet?.aiStatus === 'done' && <p className="exam-grade-note"><Sparkles size={14} /> AI baholadi: ballar oldindan to‘ldirilgan. Ko‘rib chiqib tasdiqlang, saqlamaguningizcha yakuniy emas.</p>}
-      {sheet?.aiStatus === 'failed' && <p className="exam-grade-note"><CircleAlert size={14} /> AI baholay olmadi. Ballarni qo‘lda qo‘ying yoki «AI taklifi» tugmasini bosing.</p>}
+      {sheet?.aiStatus === 'pending' && <p className="exam-grade-note"><LoaderCircle size={16} className="is-spinning" /> AI hali baholamoqda. Birozdan keyin oynani qayta oçing yoki «AI taklifi» tugmasini bosing.</p>}
+      {sheet?.aiStatus === 'done' && <p className="exam-grade-note"><Sparkles size={14} /> AI baholadi: ballar oldindan töldirilgan. Körib çiqib tasdiqlang, saqlamaguningizça yakuniy emas.</p>}
+      {sheet?.aiStatus === 'failed' && <p className="exam-grade-note"><CircleAlert size={14} /> AI baholay olmadi. Ballarni qölda qöying yoki «AI taklifi» tugmasini bosing.</p>}
       {sheet && sheet.items.length === 0 &&<p className="exam-grade-note">Bu imtihonda yozma yoki og‘zaki topshiriq yo‘q.</p>}
       {sheet?.items.map((item, index) => (
         <section key={item.questionId} className="exam-grade-item">
@@ -86,7 +86,7 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
             ? <div className="exam-grade-answer is-oral">Og‘zaki topshiriq: o‘quvchi bilan gaplashib, javobini baholang.</div>
             : item.oral
               ? <div className={`exam-grade-answer${item.transcriptStatus === 'done' && item.answer.trim() ? '' : ' is-empty'}`}>
-                {item.transcriptStatus === 'done' ? `Yozuv matni (avtomatik): ${item.answer.trim() || 'ovoz eshitilmadi'}` : item.transcriptStatus === 'failed' ? 'Yozuvni matnga o‘girib bo‘lmadi. «AI taklifi» ni qayta bosing yoki ballni qo‘lda qo‘ying.' : 'Yozuv matnga o‘girilmoqda…'}
+                {item.transcriptStatus === 'done' ? `Yozuv matni (avtomatik): ${item.answer.trim() || 'ovoz eşitilmadi'}` : item.transcriptStatus === 'failed' ? 'Yozuvni matnga ögirib bölmadi. «AI taklifi» ni qayta bosing yoki ballni qölda qöying.' : 'Yozuv matnga ögirilmoqda…'}
               </div>
               : <div className={`exam-grade-answer${item.answer.trim() ? '' : ' is-empty'}`}>{item.answer.trim() || 'O‘quvchi javob yozmagan.'}</div>}
           {item.oral && item.hasRecording && <SpeakingRecordingPlayer sittingId={sittingId} questionId={item.questionId} durationSec={item.durationSec} />}
@@ -101,7 +101,7 @@ export default function GradeSittingDialog({ sittingId, studentName, onClose, on
       ))}
       {error && <p className="exam-grade-error" role="alert"><CircleAlert size={15} /> {error}</p>}
       <div className="exam-grade-actions">
-        <button type="button" className={secondaryButton} onClick={askAi} disabled={saving || suggesting || !sheet || !sheet.items.some((item) => !item.oral || item.hasRecording)} title="AI yozma javoblarga ball taklif qiladi (og‘zaki qismga emas), saqlashni siz tasdiqlaysiz">
+        <button type="button" className={secondaryButton} onClick={askAi} disabled={saving || suggesting || !sheet || !sheet.items.some((item) => !item.oral || item.hasRecording)} title="AI yozma javoblarga va yozuvi bor Speaking javoblariga ball taklif qiladi, saqlaşni siz tasdiqlaysiz">
           {suggesting ? <><LoaderCircle size={15} className="is-spinning" /> AI baholamoqda…</> : <><Sparkles size={15} /> AI taklifi</>}
         </button>
         <button type="button" className={secondaryButton} onClick={onClose} disabled={saving}>Bekor qiliş</button>

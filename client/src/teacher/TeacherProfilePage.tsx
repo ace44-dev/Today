@@ -3,6 +3,7 @@ import { getAdminUser } from '../services/auth';
 import { MyAvatar } from '../admin/FileUpload';
 import { assetUrl } from '../services/siteApi';
 import LessonPayCard from '../makeups/LessonPayCard';
+import { PasswordCard } from '../components/ProfileView';
 import { PageHeader } from '../admin/ui';
 import './teacher-results.css';
 
@@ -21,5 +22,6 @@ export default function TeacherProfilePage() {
       <MyAvatar />
     </section>
     <LessonPayCard />
+    <PasswordCard />
   </div>;
 }

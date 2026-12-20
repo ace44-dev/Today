@@ -68,7 +68,7 @@ export default function SpeakingRecorder({ sittingId, questionId, audioUrl, reco
 	const start = async () => {
 		setError('')
 		if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-			setError('Bu qurilmada mikrofon ishlamaydi (xavfsiz HTTPS ulanish kerak). Examinerga murojaat qiling.')
+			setError('Bu qurilmada mikrofon işlamaydi (xavfsiz HTTPS ulaniş kerak). Examinerga murojaat qiling.')
 			return
 		}
 		try {
@@ -82,7 +82,7 @@ export default function SpeakingRecorder({ sittingId, questionId, audioUrl, reco
 				const duration = Math.max(1, Math.round((Date.now() - startedRef.current) / 1000))
 				release()
 				const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || 'audio/webm' })
-				if (blob.size < 1000) { setError('Ovoz yozilmadi. Mikrofonni tekshirib, qayta yozing.'); report('idle'); return }
+				if (blob.size < 1000) { setError('Ovoz yozilmadi. Mikrofonni tekşirib, qayta yozing.'); report('idle'); return }
 				void upload(blob, duration)
 			}
 			recorderRef.current = recorder
@@ -97,7 +97,7 @@ export default function SpeakingRecorder({ sittingId, questionId, audioUrl, reco
 			}, 500)
 		} catch {
 			release()
-			setError('Mikrofonga ruxsat berilmadi. Brauzer so\'raganda «Ruxsat berish» ni bosing.')
+			setError('Mikrofonga ruxsat berilmadi. Brauzer söraganda «Ruxsat beriş» ni bosing.')
 		}
 	}
 
@@ -105,23 +105,23 @@ export default function SpeakingRecorder({ sittingId, questionId, audioUrl, reco
 		<div className="speaking-box">
 			{audioUrl ? (
 				<div className="speaking-listen">
-					<audio src={assetUrl(audioUrl)} controls preload="auto" aria-label="Savolni eshiting" />
-					<small><Play size={14} /> Savolni eshiting, keyin javob bering</small>
+					<audio src={assetUrl(audioUrl)} controls preload="auto" aria-label="Savolni eşiting" />
+					<small><Play size={14} /> Savolni eşiting, keyin javob bering</small>
 				</div>
-			) : <small className="speaking-note">Savol audiosi tayyor emas: matnni o‘qib, javob bering.</small>}
+			) : <small className="speaking-note">Savol audiosi tayyor emas: matnni öqib, javob bering.</small>}
 
 			<div className="speaking-controls">
 				{phase === 'recording' ? (
-					<button type="button" className="speaking-stop" onClick={stop}><Square size={18} /> To‘xtatish · {clock(seconds)} / {clock(MAX_SECONDS)}</button>
+					<button type="button" className="speaking-stop" onClick={stop}><Square size={18} /> Töxtatiş · {clock(seconds)} / {clock(MAX_SECONDS)}</button>
 				) : phase === 'uploading' ? (
 					<span className="speaking-status"><LoaderCircle size={18} className="is-spinning" /> Yuborilmoqda…</span>
 				) : phase === 'done' ? (
 					<>
 						<span className="speaking-status is-done"><CircleCheck size={18} /> Javob yozildi</span>
-						<button type="button" className="speaking-again" onClick={() => void start()}><RotateCcw size={16} /> Qayta yozish</button>
+						<button type="button" className="speaking-again" onClick={() => void start()}><RotateCcw size={16} /> Qayta yoziş</button>
 					</>
 				) : (
-					<button type="button" className="speaking-start" onClick={() => void start()}><Mic size={18} /> Javob berishni boshlash</button>
+					<button type="button" className="speaking-start" onClick={() => void start()}><Mic size={18} /> Javob berişni boşlaş</button>
 				)}
 			</div>
 			{error && <p className="exam-run-error" role="alert"><CircleAlert size={16} />{error}</p>}

@@ -28,11 +28,11 @@ export default function SpeakingRecordingPlayer({ sittingId, questionId, duratio
     }
   }
 
-  if (url) return <audio className="exam-grade-audio" src={url} controls autoPlay aria-label="O‘quvchi javobi yozuvi" />;
+  if (url) return <audio className="exam-grade-audio" src={url} controls autoPlay aria-label="Öquvçi javobi yozuvi" />;
   return (
     <div className="exam-grade-recording">
       <button type="button" className={secondaryButton} onClick={() => void load()} disabled={loading}>
-        {loading ? <><LoaderCircle size={15} className="is-spinning" /> Yuklanmoqda…</> : <><Play size={15} /> Yozuvni tinglash{durationSec ? ` (${clock(durationSec)})` : ''}</>}
+        {loading ? <><LoaderCircle size={15} className="is-spinning" /> Yuklanmoqda…</> : <><Play size={15} /> Yozuvni tinglaş{durationSec ? ` (${clock(durationSec)})` : ''}</>}
       </button>
       {error && <span className="exam-grade-error" role="alert"><CircleAlert size={15} /> {error}</span>}
     </div>
