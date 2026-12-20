@@ -30,13 +30,18 @@ const db = new pg.Client({
 });
 
 const tokens: Record<string, string> = {};
+/** Test ishlaydigan filial (Urganch): xodimlar shu filialga biriktiriladi, so'rovlar `X-Filial` bilan yuboriladi. */
+let filialId = 0;
+/** Filialga biriktiriladigan rollar (markaziy rollar — superadmin, publisher, author, warehouse — filialsiz). */
+const FILIAL_ROLES = new Set(['manager', 'examiner', 'accountant', 'teacher', 'support_teacher', 'tablet', 'branch', 'yurist']);
 
-async function call(method: string, path: string, role?: string, body?: unknown) {
+async function call(method: string, path: string, role?: string, body?: unknown, headers?: Record<string, string>) {
   const response = await fetch(`${BASE}${path}`, {
     method,
     headers: {
       'content-type': 'application/json',
-      ...(role ? { authorization: `Bearer ${tokens[role]}` } : {}),
+      ...(role ? { authorization: `Bearer ${tokens[role]}`, 'x-filial': String(filialId) } : {}),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -44,17 +49,21 @@ async function call(method: string, path: string, role?: string, body?: unknown)
   return { status: response.status, data: text ? JSON.parse(text) : null };
 }
 
+const e2eUsers = "SELECT id FROM users WHERE email LIKE 'e2e-%@test.local'";
+
 async function cleanup() {
   await db.query(
     `DELETE FROM book_payments WHERE order_id IN (SELECT id FROM book_orders WHERE branch LIKE 'E2E %')`,
   );
   await db.query(`DELETE FROM book_orders WHERE branch LIKE 'E2E %'`);
   await db.query(`DELETE FROM bf_print_orders WHERE note LIKE 'E2E %'`);
-  await db.query(`DELETE FROM bf_shipments WHERE request_id IN (SELECT id FROM bf_requests WHERE branch_name LIKE 'E2E %')`);
-  await db.query(`DELETE FROM bf_requests WHERE branch_name LIKE 'E2E %'`);
+  // Filial kaliti endi haqiqiy filialdan olinadi: test yozuvlari branch_name bilan emas, yaratgan test xodimi bilan topiladi.
+  const e2eRequests = `SELECT id FROM bf_requests WHERE branch_name LIKE 'E2E %' OR created_by IN (${e2eUsers})`;
+  await db.query(`DELETE FROM bf_shipments WHERE request_id IN (${e2eRequests})`);
+  await db.query(`DELETE FROM bf_requests WHERE id IN (${e2eRequests})`);
   await db.query(`DELETE FROM bf_movements WHERE book_id IN (SELECT id FROM books WHERE title LIKE 'E2E %')`);
   await db.query(`DELETE FROM bf_sales WHERE book_id IN (SELECT id FROM books WHERE title LIKE 'E2E %')`);
-  await db.query(`DELETE FROM bf_payments WHERE branch_id LIKE 'e2e-%'`);
+  await db.query(`DELETE FROM bf_payments WHERE branch_id LIKE 'e2e-%' OR created_by IN (${e2eUsers})`);
   await db.query(`DELETE FROM books WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM payments WHERE student_id IN (SELECT id FROM student_intakes WHERE full_name LIKE 'E2E %')`);
   await db.query(`DELETE FROM student_intakes WHERE full_name LIKE 'E2E %'`);
@@ -79,11 +88,14 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     await db.connect();
     await cleanup();
     const hash = await bcrypt.hash(PASSWORD, 10);
+    filialId = Number((await db.query(`SELECT id FROM filials WHERE is_active ORDER BY (name = 'Urganch') DESC, id LIMIT 1`)).rows[0].id);
     for (const role of ROLES) {
-      await db.query(
-        'INSERT INTO users (full_name, email, password_hash, role) VALUES ($1, $2, $3, $4)',
-        [`E2E ${role}`, emailOf(role), hash, role],
+      const user = await db.query(
+        'INSERT INTO users (full_name, email, password_hash, role, filial_id) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+        [`E2E ${role}`, emailOf(role), hash, role, FILIAL_ROLES.has(role) ? filialId : null],
       );
+      // yurist bir nechta filialga biriktiriladi (`user_filials`), qolganlari `users.filial_id` orqali.
+      if (role === 'yurist') await db.query('INSERT INTO user_filials (user_id, filial_id) VALUES ($1, $2)', [user.rows[0].id, filialId]);
     }
     for (const role of ROLES) {
       const login = await call('POST', '/auth/login', undefined, { email: emailOf(role), password: PASSWORD });
@@ -309,7 +321,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     // guruhga qo'shilganda o'qituvchiga natija va zaif mavzular bildirishnomasi boradi
     const teacher = (await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role) VALUES ('E2E ustoz2', 'e2e-ustoz2@test.local', 'x', 'teacher') RETURNING id`,
+      `INSERT INTO users (full_name, email, password_hash, role, filial_id) VALUES ('E2E ustoz2', 'e2e-ustoz2@test.local', 'x', 'teacher', ${filialId}) RETURNING id`,
     )).rows[0].id;
     const teachers = await call('GET', '/groups/teachers', 'manager');
     expect(teachers.data.some((t: { id: number }) => t.id === teacher)).toBe(true);
@@ -517,7 +529,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   it('reports attendance and notifies parents about absences', async () => {
     const date = '2099-02-03';
     const teacher = await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role) VALUES ('E2E ustoz', 'e2e-ustoz@test.local', 'x', 'teacher') RETURNING id`,
+      `INSERT INTO users (full_name, email, password_hash, role, filial_id) VALUES ('E2E ustoz', 'e2e-ustoz@test.local', 'x', 'teacher', ${filialId}) RETURNING id`,
     );
     await db.query(`INSERT INTO teachers (user_id) VALUES ($1)`, [teacher.rows[0].id]);
     const intake = await db.query(
@@ -665,7 +677,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     const created = await call('POST', '/students', 'manager', intake);
     expect(created.status).toBe(201);
     const id: string = created.data.id;
-    const other = await call('POST', '/students', 'manager', { ...intake, full_name: 'E2E Fan öquvçi', courses: ['Kimyo — Oddiy kurs'] });
+    const other = await call('POST', '/students', 'manager', { ...intake, full_name: 'E2E Fan öquvçi', courses: ['Kimyo'] });
     expect((await call('GET', `/students/${other.data.id}`, 'manager')).data.claimedCefr, 'claim is ignored without an English subject').toBeNull();
 
     const row = async () => (await call('GET', '/students/exam/queue', 'examiner')).data.students.find((student: { id: string }) => student.id === id);
@@ -762,21 +774,22 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   it('stores role-specific profile fields, last login and locks after failed logins', async () => {
     const make = (extra: Record<string, unknown>) =>
       call('POST', '/users', 'superadmin', { fullName: 'E2E Profil', password: 'ProfilPass123', ...extra });
-    expect((await make({ email: 'e2e-prof1@test.local', role: 'branch' })).status, 'branch needs a branch name').toBe(400);
-    expect((await make({ email: 'e2e-prof2@test.local', role: 'manager', branchName: 'X' })).status, 'branch name only for branch').toBe(400);
-    const branch = await make({ email: 'e2e-prof3@test.local', role: 'branch', branchName: 'E2E Filial A', position: 'Sotuvçi' });
+    const filialName: string = (await db.query('SELECT name FROM filials WHERE id = $1', [filialId])).rows[0].name;
+    expect((await make({ email: 'e2e-prof1@test.local', role: 'branch' })).status, 'branch needs a filial').toBe(400);
+    expect((await make({ email: 'e2e-prof2@test.local', role: 'publisher', filialId })).status, 'central roles have no filial').toBe(400);
+    const branch = await make({ email: 'e2e-prof3@test.local', role: 'branch', filialId, position: 'Sotuvçi' });
     expect(branch.status).toBe(201);
-    expect(branch.data).toMatchObject({ branchName: 'E2E Filial A', position: 'Sotuvçi', lastLoginAt: null });
+    expect(branch.data).toMatchObject({ filialId, position: 'Sotuvçi', lastLoginAt: null });
     expect(branch.data.passwordChangedAt).not.toBeNull();
     expect(branch.data).not.toHaveProperty('passwordHash');
-    const tablet = await make({ email: 'e2e-prof4@test.local', role: 'tablet' });
+    const tablet = await make({ email: 'e2e-prof4@test.local', role: 'tablet', filialId });
     expect(tablet.status, 'one shared tablet account').toBe(201);
 
     const login = (password: string) =>
       call('POST', '/auth/login', undefined, { email: 'e2e-prof3@test.local', password });
     const ok = await login('ProfilPass123');
     expect(ok.status).toBe(200);
-    expect(ok.data.user).toMatchObject({ role: 'branch', branchName: 'E2E Filial A' });
+    expect(ok.data.user).toMatchObject({ role: 'branch', branchName: `${filialName} filiali` });
     await db.query(`UPDATE users SET failed_logins = 4 WHERE id = $1`, [branch.data.id]);
     expect((await login('xato-parol')).status).toBe(401);
     const locked = await login('ProfilPass123');
@@ -949,8 +962,8 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   it('runs the events flow (roles, slots, attendance, appeals, KPI source)', async () => {
     const hash = await bcrypt.hash(PASSWORD, 10);
     const insert = async (n: number) => (await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role) VALUES ($1, $2, $3, 'teacher') RETURNING id`,
-      [`E2E ustoz ${n}`, `e2e-teacher${n}@test.local`, hash],
+      `INSERT INTO users (full_name, email, password_hash, role, filial_id) VALUES ($1, $2, $3, 'teacher', $4) RETURNING id`,
+      [`E2E ustoz ${n}`, `e2e-teacher${n}@test.local`, hash, filialId],
     )).rows[0].id as number;
     const t1 = await insert(1);
     const t2 = await insert(2);
@@ -1039,21 +1052,23 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
   });
 
   it('runs the bookflow: branch request → warehouse ships → branch receives, stock from movements', async () => {
-    await db.query(`UPDATE users SET branch_name = 'E2E Filial' WHERE email = $1`, [emailOf('branch')]);
     const book = await call('POST', '/books', 'manager', { title: 'E2E oqim kitobi', price: 25000 });
     const bid: string = String(book.data.id);
     const state = async (role: string) => (await call('GET', '/bookflow/state', role)).data;
 
     expect((await call('GET', '/bookflow/state', 'examiner')).status).toBe(403);
-    expect((await state('branch')).branches.map((b: { id: string }) => b.id)).toContain('e2e-filial');
-    expect((await call('POST', '/bookflow/requests', 'warehouse', { branchId: 'e2e-filial', lines: [{ bookId: bid, quantity: 5 }] })).status, 'warehouse cannot request').toBe(403);
+    // Filial kaliti test xodimining haqiqiy filialidan olinadi (masalan, 'urganch-filiali').
+    const ownBranch = (await state('branch')).branches[0] as { id: string; name: string };
+    expect(ownBranch, 'branch user sees its own filial').toBeTruthy();
+    const BR = ownBranch.id;
+    expect((await call('POST', '/bookflow/requests', 'warehouse', { branchId: BR, lines: [{ bookId: bid, quantity: 5 }] })).status, 'warehouse cannot request').toBe(403);
     expect((await call('POST', '/bookflow/requests', 'branch', { branchId: 'boshqa-filial', lines: [{ bookId: bid, quantity: 5 }] })).status, 'only own branch').toBe(403);
-    expect((await call('POST', '/bookflow/requests', 'branch', { branchId: 'e2e-filial', lines: [] })).status).toBe(400);
-    const req = await call('POST', '/bookflow/requests', 'branch', { branchId: 'e2e-filial', lines: [{ bookId: bid, quantity: 5 }, { bookId: bid, quantity: 3 }], note: 'E2E sörov' });
+    expect((await call('POST', '/bookflow/requests', 'branch', { branchId: BR, lines: [] })).status).toBe(400);
+    const req = await call('POST', '/bookflow/requests', 'branch', { branchId: BR, lines: [{ bookId: bid, quantity: 5 }, { bookId: bid, quantity: 3 }], note: 'E2E sörov' });
     expect(req.status).toBe(201);
     const requestId: string = req.data.id;
     const mine = (await state('branch')).requests.find((r: { id: string }) => r.id === requestId);
-    expect(mine).toMatchObject({ branchId: 'e2e-filial', cancelled: false, lines: [{ bookId: bid, quantity: 8 }] });
+    expect(mine).toMatchObject({ branchId: BR, cancelled: false, lines: [{ bookId: bid, quantity: 8 }] });
     expect(mine.number).toMatch(/^SO-\d{4}-\d{4}$/);
 
     // Omborda kitob yo'q → yuborib bo'lmaydi; inventarizatsiyadan keyin mumkin
@@ -1076,16 +1091,16 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/receive`, 'branch')).status).toBe(200);
     expect((await call('POST', `/bookflow/shipments/${shipped.data.id}/receive`, 'branch')).status, 'already received').toBe(409);
     const branchState = await state('branch');
-    expect(branchState.stock['e2e-filial'][bid]).toBe(4);
+    expect(branchState.stock[BR][bid]).toBe(4);
     expect(branchState.stock.warehouse, 'branch does not see warehouse stock').toBeUndefined();
 
     // O'quvchiga berish
-    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 9, studentName: 'E2E talaba' })).status, 'more than in stock').toBe(400);
-    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: 'e2e-filial', bookId: bid, quantity: 1, studentName: 'E2E talaba', note: 'E2E talaba' })).status).toBe(200);
-    expect((await state('branch')).stock['e2e-filial'][bid]).toBe(3);
+    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: BR, bookId: bid, quantity: 9, studentName: 'E2E talaba' })).status, 'more than in stock').toBe(400);
+    expect((await call('POST', '/bookflow/hand-out', 'branch', { branchId: BR, bookId: bid, quantity: 1, studentName: 'E2E talaba', note: 'E2E talaba' })).status).toBe(200);
+    expect((await state('branch')).stock[BR][bid]).toBe(3);
 
     // To'lov belgisi va muddat
-    const payment = { branchId: 'e2e-filial', amount: 100000 };
+    const payment = { branchId: BR, amount: 100000 };
     expect((await call('POST', '/bookflow/payments', 'branch', payment)).status).toBe(403);
     expect((await call('POST', '/bookflow/payments', 'warehouse', payment)).status).toBe(201);
     wh = await state('warehouse');
@@ -1102,7 +1117,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('GET', '/bookflow/print-orders', 'branch')).status, 'branch cannot see print orders').toBe(403);
     const forPublisher = await call('GET', '/bookflow/print-orders', 'publisher');
     expect(forPublisher.status).toBe(200);
-    expect(forPublisher.data.find((o: { id: string }) => o.id === po.data.id)).toMatchObject({ status: 'new', lines: [{ title: 'E2E oqim kitobi', quantity: 10 }], forBranches: ['E2E Filial'] });
+    expect(forPublisher.data.find((o: { id: string }) => o.id === po.data.id)).toMatchObject({ status: 'new', lines: [{ title: 'E2E oqim kitobi', quantity: 10 }], forBranches: [ownBranch.name] });
     for (let i = 0; i < 4; i++) expect((await call('POST', `/bookflow/print-orders/${po.data.id}/advance`, 'publisher')).status).toBe(200);
     expect((await call('POST', `/bookflow/print-orders/${po.data.id}/advance`, 'publisher')).status, 'already delivered').toBe(409);
     expect((await call('POST', `/bookflow/print-orders/${po.data.id}/receive`, 'warehouse')).status).toBe(200);
@@ -1113,11 +1128,10 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(wh.movements.filter((m: { bookId: string }) => m.bookId === bid).map((m: { kind: string }) => m.kind)).toEqual(expect.arrayContaining(['adjust', 'shipment_out', 'shipment_in', 'handed_out', 'print_in']));
 
     // Bekor qilish: yuborilmagan so'rov
-    const second = await call('POST', '/bookflow/requests', 'branch', { branchId: 'e2e-filial', lines: [{ bookId: bid, quantity: 1 }] });
+    const second = await call('POST', '/bookflow/requests', 'branch', { branchId: BR, lines: [{ bookId: bid, quantity: 1 }] });
     expect((await call('POST', `/bookflow/requests/${second.data.id}/cancel`, 'branch')).status).toBe(200);
     expect((await call('POST', `/bookflow/requests/${second.data.id}/cancel`, 'branch')).status).toBe(409);
     expect((await call('POST', `/bookflow/requests/${second.data.id}/ship`, 'warehouse', { lines: [{ bookId: bid, quantity: 1 }], dueDate: due })).status, 'cancelled request').toBe(404);
-    await db.query(`UPDATE users SET branch_name = NULL WHERE email = $1`, [emailOf('branch')]);
   });
 
   it('keeps teacher ↔ staff conversations on the server (visibility per role, unread, appeals)', async () => {
