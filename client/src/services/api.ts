@@ -340,6 +340,8 @@ export interface Group {
   monthlyFee: number;
   roomId: number | null;
   roomName: string | null;
+  filialId: number | null;
+  filialName: string | null;
   teacherId: number | null;
   teacherName: string | null;
   schedule: GroupSlot[];
@@ -361,8 +363,9 @@ export interface GroupSuggestion {
   }[];
 }
 
-export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; schedule?: GroupSlot[] };
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; filialId?: number | null; schedule?: GroupSlot[] };
 
+export const getGroupFilials = () => adminApi<Array<{ id: number; name: string }>>("/groups/filials");
 export const getGroupTeachers = () => adminApi<Array<{ id: number; fullName: string }>>("/groups/teachers");
 
 export interface StaffUser {

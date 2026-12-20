@@ -14,12 +14,13 @@ import { issueStudentCredentials, type StudentCredentials } from '../students/st
 
 const SELECT = `
   SELECT g.id, g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
-         g.room_id AS "roomId", r.name AS "roomName",
+         g.room_id AS "roomId", r.name AS "roomName", g.filial_id AS "filialId", f.name AS "filialName",
          g.teacher_user_id AS "teacherId", t.full_name AS "teacherName",
          g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt",
          (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
   FROM groups g
   LEFT JOIN rooms r ON r.id = g.room_id
+  LEFT JOIN filials f ON f.id = g.filial_id
   LEFT JOIN users t ON t.id = g.teacher_user_id`;
 
 @Injectable()
@@ -45,7 +46,7 @@ export class GroupsService {
       );
     return queryPaged(this.dataSource, {
       select: SELECT,
-      countFrom: 'SELECT COUNT(*)::int AS n FROM groups g LEFT JOIN rooms r ON r.id = g.room_id LEFT JOIN users t ON t.id = g.teacher_user_id',
+      countFrom: 'SELECT COUNT(*)::int AS n FROM groups g LEFT JOIN rooms r ON r.id = g.room_id LEFT JOIN filials f ON f.id = g.filial_id LEFT JOIN users t ON t.id = g.teacher_user_id',
       where,
       orderBy: 'g.is_active DESC, g.subject, g.level, g.name, g.id',
       paging: filters.paging ?? null,
@@ -75,6 +76,17 @@ export class GroupsService {
     );
   }
 
+  /** Guruhga tanlash mumkin bo'lgan filiallar. */
+  filials() {
+    return this.dataSource.query(`SELECT id, name FROM filials ORDER BY name`);
+  }
+
+  private async assertFilial(filialId: number | null | undefined) {
+    if (filialId === undefined || filialId === null) return;
+    const rows = await this.dataSource.query(`SELECT 1 FROM filials WHERE id = $1`, [filialId]);
+    if (!rows.length) throw new BadRequestException('Tanlangan filial topilmadi.');
+  }
+
   private async assertTeacher(teacherId: number | null | undefined) {
     if (teacherId === undefined || teacherId === null) return;
     const rows = await this.dataSource.query(
@@ -102,14 +114,15 @@ export class GroupsService {
 
   async create(dto: CreateGroupDto) {
     await this.assertTeacher(dto.teacherId);
+    await this.assertFilial(dto.filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? [];
     const [setting] = await this.dataSource.query(
       `SELECT value FROM settings WHERE key = 'defaultGroupCapacity'`,
     );
     const defaultCapacity = Number(setting?.value);
     const rows = await this.dataSource.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING id`,
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule, filial_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9) RETURNING id`,
       [
         dto.name.trim(),
         dto.subject.trim(),
@@ -119,6 +132,7 @@ export class GroupsService {
         dto.monthlyFee ?? 0,
         dto.teacherId ?? null,
         JSON.stringify(schedule),
+        dto.filialId ?? null,
       ],
     );
     const id = rows[0].id as number;
@@ -129,6 +143,7 @@ export class GroupsService {
   async update(id: number, dto: UpdateGroupDto) {
     const current = await this.findOne(id);
     await this.assertTeacher(dto.teacherId);
+    await this.assertFilial(dto.filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? current.schedule ?? [];
     const capacity = dto.capacity ?? current.capacity;
     if (capacity < current.memberCount) {
@@ -140,7 +155,7 @@ export class GroupsService {
       await manager.query(
         `UPDATE groups
          SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
-             room_id = $7, monthly_fee = $8, teacher_user_id = $9, schedule = $10::jsonb
+             room_id = $7, monthly_fee = $8, teacher_user_id = $9, schedule = $10::jsonb, filial_id = $11
          WHERE id = $1`,
         [
           id,
@@ -153,6 +168,7 @@ export class GroupsService {
           dto.monthlyFee ?? current.monthlyFee,
           dto.teacherId === undefined ? current.teacherId : dto.teacherId,
           JSON.stringify(schedule),
+          dto.filialId === undefined ? current.filialId : dto.filialId,
         ],
       );
       // O'qituvchi yoki nom o'zgarsa, o'qituvchi jurnali ham moslanadi (mavjud a'zolar qo'shiladi).
