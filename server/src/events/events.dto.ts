@@ -17,6 +17,8 @@ export class CreateEventDto {
   @IsDateString({ strict: true }) date: string;
   @IsOptional() @Matches(/^(\d{2}:\d{2})?$/, { message: 'Vaqt HH:MM körinişida bölsin.' }) time?: string;
   @IsOptional() @IsString() @MaxLength(200) place?: string;
+  /** true bo'lsa tadbir ikkala filial uchun umumiy (filial_id NULL), aks holda faqat joriy filial uchun. */
+  @IsOptional() @IsBoolean() common?: boolean;
   /** Tadbir afishasi (yuklangan fayl yo'li). */
   @IsUploadPath() imageUrl?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => EventRoleInputDto)

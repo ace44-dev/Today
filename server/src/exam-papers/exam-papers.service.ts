@@ -1,7 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { awardKpi } from '../kpi/kpi-rules.js';
+import { ElevenLabsService } from '../speaking/elevenlabs.service.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import { DataSource, type EntityManager } from 'typeorm';
-import { canonicalSubject } from './exam-subjects.js';
+import { cleanSubjectName } from './exam-subjects.js';
+import { ExamSubjectsService } from './exam-subjects.service.js';
 import { PAPER_FORMATS, isPaperFormat, formatAllowsSubject } from './exam-formats.js';
 import { formatIndexList, parseIndexList } from './answer-rules.js';
 
@@ -97,7 +100,41 @@ function normalizeCore(raw: PaperQuestionInput, where: string, lenient: boolean,
 
 @Injectable()
 export class ExamPapersService {
-  constructor(private readonly dataSource: DataSource) {}
+  private readonly logger = new Logger(ExamPapersService.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly subjects: ExamSubjectsService,
+    private readonly voice: ElevenLabsService,
+    private readonly uploads: UploadsService,
+  ) {}
+
+  /**
+   * Speaking savollarining AI ovozini yaratadi (har savol matni uchun bir marta). Allaqachon bor audio qayta yaratilmaydi.
+   * Xato bo'lsa varaq nashri to'xtamaydi: audiosiz savol planshetda matn bilan chiqadi.
+   */
+  async ensureSpeakingAudio(paperId: number): Promise<{ generated: number; failed: number; skipped: boolean }> {
+    if (!this.voice.enabled) return { generated: 0, failed: 0, skipped: true };
+    const prompts: { prompt: string }[] = await this.dataSource.query(
+      `SELECT DISTINCT q.prompt FROM exam_section_questions q JOIN exam_sections s ON s.id = q.section_id
+       WHERE s.paper_id = $1 AND s.skill = 'speaking' AND q.kind = 'open'
+         AND NOT EXISTS (SELECT 1 FROM speaking_prompt_audio a WHERE a.prompt_hash = encode(sha256(convert_to(q.prompt, 'UTF8')), 'hex'))`, [paperId]);
+    let generated = 0;
+    let failed = 0;
+    for (const { prompt } of prompts) {
+      try {
+        const url = await this.uploads.saveGeneratedMp3(await this.voice.speak(prompt));
+        await this.dataSource.query(
+          `INSERT INTO speaking_prompt_audio (prompt_hash, audio_url, voice_id) VALUES (encode(sha256(convert_to($1::text, 'UTF8')), 'hex'), $2, $3)
+           ON CONFLICT (prompt_hash) DO NOTHING`, [prompt, url, this.voice.voiceId]);
+        generated += 1;
+      } catch (cause) {
+        failed += 1;
+        this.logger.warn(`Speaking savol audiosi yaratilmadi (varaq ${paperId}): ${cause instanceof Error ? cause.message : 'noma\'lum'}`);
+      }
+    }
+    return { generated, failed, skipped: false };
+  }
 
   async list(filter: { kind?: string; subject?: string; status?: string; format?: string }) {
     const where: string[] = [];
@@ -138,11 +175,22 @@ export class ExamPapersService {
        FROM exam_sections WHERE paper_id = $1 ORDER BY position`, [id]);
     const questions = sections.length
       ? await this.dataSource.query(
-        `SELECT id, section_id AS "sectionId", position, kind, prompt, options, correct_index AS "correctIndex", answer, points,
-                needs_review AS "needsReview", confidence, source_page AS "sourcePage", image_url AS "imageUrl"
-         FROM exam_section_questions WHERE section_id = ANY($1) ORDER BY position`, [sections.map((s: { id: number }) => s.id)])
+        `SELECT q.id, q.section_id AS "sectionId", q.position, q.kind, q.prompt, q.options, q.correct_index AS "correctIndex", q.answer, q.points,
+                q.needs_review AS "needsReview", q.confidence, q.source_page AS "sourcePage", q.image_url AS "imageUrl", a.audio_url AS "audioUrl"
+         FROM exam_section_questions q
+         LEFT JOIN speaking_prompt_audio a ON a.prompt_hash = encode(sha256(convert_to(q.prompt, 'UTF8')), 'hex')
+         WHERE q.section_id = ANY($1) ORDER BY q.position`, [sections.map((s: { id: number }) => s.id)])
       : [];
     return { ...paper, sections: sections.map((s: { id: number }) => ({ ...s, questions: questions.filter((q: { sectionId: number }) => q.sectionId === s.id) })) };
+  }
+
+  /** Imtihon tayinlashdan oldin: Speaking savollarining ovozi yetishmasa yaratib, varaqni audio bilan qaytaradi. */
+  async getWithSpeakingAudio(id: number) {
+    let paper = await this.get(id);
+    const missing = paper.sections.some((s: { skill: string; questions: { kind: string; audioUrl?: string | null }[] }) =>
+      s.skill === 'speaking' && s.questions.some((q) => q.kind === 'open' && !q.audioUrl));
+    if (missing && (await this.ensureSpeakingAudio(id)).generated > 0) paper = await this.get(id);
+    return paper;
   }
 
   async create(input: PaperInput, userId: number) {
@@ -157,7 +205,7 @@ export class ExamPapersService {
     const draft = state?.status !== 'published';
     if (state?.s === 'processing') throw new BadRequestException('PDF hali qayta işlanmoqda. Tugaşini kuting.');
     await this.dataSource.transaction(async (m) => {
-      const meta = this.meta(input);
+      const meta = await this.meta(input);
       await m.query(
         `UPDATE exam_papers SET kind = $2, title = $3, subject = $4, description = $5, duration_min = $6,
                 format = CASE WHEN $7::boolean THEN $8 ELSE format END, updated_at = now() WHERE id = $1`,
@@ -187,6 +235,8 @@ export class ExamPapersService {
     }
     await this.dataSource.query(`UPDATE exam_papers SET status = $2, updated_at = now() WHERE id = $1`, [id, next]);
     if (next === 'published') {
+      // Fon rejimda: savol ovozini yaratish nashrni kutdirmaydi (har savol ~1-2 soniya).
+      void this.ensureSpeakingAudio(id).catch(() => undefined);
       const [owner] = await this.dataSource.query(`SELECT created_by AS "createdBy", title FROM exam_papers WHERE id = $1`, [id]);
       if (owner?.createdBy) {
         await awardKpi(this.dataSource, { userId: owner.createdBy, ruleKey: 'paper_published', refType: 'paper', refId: id, label: `Varaq: ${owner.title}` });
@@ -230,7 +280,7 @@ export class ExamPapersService {
 
   /** PDF import uchun bo'sh qoralama varaq (holat: processing). */
   async createImportShell(input: PaperInput, userId: number, sourceName: string): Promise<number> {
-    const meta = this.meta(input, true);
+    const meta = await this.meta(input, true);
     const [row] = await this.dataSource.query(
       `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name, format)
        VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7, $8) RETURNING id`,
@@ -255,21 +305,22 @@ export class ExamPapersService {
     if (!rows.length) throw new NotFoundException('Imtihon varaği topilmadi.');
   }
 
-  private meta(input: PaperInput, lenient = false) {
+  private async meta(input: PaperInput, lenient = false) {
     const title = field(input.title, 160, 'Imtihon nomi', lenient);
-    const subject = canonicalSubject(text(input.subject, 100));
+    const known = await this.subjects.find(text(input.subject, 100));
+    const subject = known?.name ?? cleanSubjectName(text(input.subject, 100));
     if (title.length < 2) throw new BadRequestException('Imtihon nomini kiriting.');
     if (subject.length < 2) throw new BadRequestException('Fanni kiriting.');
     if (input.format !== undefined && input.format !== null && input.format !== '' && !isPaperFormat(input.format)) {
       throw new BadRequestException(`Varaq formati notöğri. Mumkin: ${PAPER_FORMATS.join(', ')}.`);
     }
     const format = isPaperFormat(input.format) ? input.format : null;
-    if (format && !formatAllowsSubject(format, subject)) throw new BadRequestException(`“${subject}” fani uçun bu imtihon formati yöq.`);
+    if (format && (!known || !formatAllowsSubject(format, known))) throw new BadRequestException(`“${subject}” fani uçun bu imtihon formati yöq.`);
     return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: field(input.description, 2000, 'Tavsif', lenient), durationMin: minutes(input.durationMin) };
   }
 
   private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string, draft = false): Promise<number> {
-    const meta = this.meta(input);
+    const meta = await this.meta(input);
     const [row] = await m.query(
       `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
@@ -287,7 +338,7 @@ export class ExamPapersService {
   }
 
   private async insertSections(m: EntityManager, paperId: number, sections: PaperSectionInput[], offset = 0, lenient = false, draft = false) {
-    if (offset + sections.length > 12) throw new BadRequestException('Bir varaqda 12 tadan ortiq bölim bölmaydi.');
+    if (offset + sections.length > 20) throw new BadRequestException('Bir varaqda 20 tadan ortiq bölim bölmaydi.');
     for (const [si, section] of sections.entries()) {
       const where = `${si + 1}-bölim`;
       const skill = oneOf(SKILLS, section.skill ?? 'general', `${where}: skill`);

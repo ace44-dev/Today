@@ -14,7 +14,7 @@ import { KIND_NAME, answerText, kindsFor, questionProblem } from "./kinds";
 import McqFields from "./kinds/McqFields";
 import MultiFields from "./kinds/MultiFields";
 import ShortFields from "./kinds/ShortFields";
-import { pageOfPaper, paperPath } from "./paperPages";
+import { pageOfPaper, pageOfSubject, paperPath, usePaperPages } from "./paperPages";
 
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
 function AudioField({ value, onChange, onApplyAll }: { value: string | null; onChange: (url: string | null) => void; onApplyAll?: (url: string) => void }) {
@@ -258,12 +258,12 @@ function SectionEditor({ section, index, total, jump, listeningCount, onApplyAud
           {section.skill === "listening" && <AudioField value={section.audioUrl} onChange={(audioUrl) => set({ audioUrl })} onApplyAll={listeningCount > 1 ? onApplyAudio : undefined} />}
           {(section.skill === "reading" || section.skill === "listening") && (
             <label>{section.skill === "reading" ? "Matn (passage)" : "Transkript (ixtiyoriy, öquvçiga körsatilmaydi)"}
-              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={section.skill === "reading" ? 8 : 3} value={section.passage} onChange={(e) => set({ passage: e.target.value })} />
+              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={section.skill === "reading" ? 5 : 2} value={section.passage} onChange={(e) => set({ passage: e.target.value })} />
             </label>
           )}
           {section.skill === "general" && (section.passage || addPassage ? (
             <label>Matn (ixtiyoriy, savollar ustida körinadi)
-              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={6} value={section.passage} onChange={(e) => set({ passage: e.target.value })} placeholder="Masalan: Tarix yoki ona tili savollari uçun öqiş matni" />
+              <textarea className={`${inputClass} au-textarea`} maxLength={20000} rows={4} value={section.passage} onChange={(e) => set({ passage: e.target.value })} placeholder="Masalan: Tarix yoki ona tili savollari uçun öqiş matni" />
             </label>
           ) : (
             <button type="button" className="au-link" onClick={() => setAddPassage(true)}>+ Matn qöşiş (savollar şu matnga bölsa)</button>
@@ -322,7 +322,7 @@ function TemplatePicker({ subject, onPick }: { subject: string; onPick: (id: str
     <div className="au-template-picker">
       <select className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Şablon">
         <option value="">Şablon tanlang…</option>
-        {PAPER_TEMPLATES.filter((item) => item.subjects.includes(subject)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        {PAPER_TEMPLATES.filter((item) => (pageOfSubject(subject)?.formats ?? []).includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
       <button type="button" className={primaryButton} disabled={!chosen} onClick={() => onPick(value)}><Wand2 size={16} /> Qöllaş</button>
       {chosen && <p className="au-hint">{chosen.hint}</p>}
@@ -334,6 +334,7 @@ export default function PaperEditorPage() {
   const { id, slug } = useParams();
   const navigate = useNavigate();
   const base = isModuleSubdomain("author") ? "" : "/author";
+  usePaperPages();
   const [paper, setPaper] = useState<Paper | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -454,13 +455,12 @@ export default function PaperEditorPage() {
 
       <section className="au-card">
         <div className="au-grid-meta">
-          <label className="is-wide">Imtihon nomi<input className={inputClass} maxLength={160} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
+          <label>Imtihon nomi<input className={inputClass} maxLength={160} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
           <label>Turi<select className={inputClass} value={paper.kind} onChange={(e) => touch({ kind: e.target.value as PaperKind })}>{(Object.keys(KIND_LABEL) as PaperKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
-          <div className="au-fixed" title="Fan sahifadan olinadi va özgarmaydi"><span className="au-label">Fan</span><b>{paper.subject}</b>{templateById(paper.format) && <small>{templateById(paper.format)?.label}</small>}</div>
-          <label>Umumiy davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
+          <label>Davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
           <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} maxLength={2000} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uçun, qanday ötkaziladi" /></label>
         </div>
-        <p className="au-summary">{paper.sections.length} bölim · {totalQuestions} savol · {totalPoints} ball</p>
+        <p className="au-summary" title="Fan sahifadan olinadi va özgarmaydi"><b>{paper.subject}</b>{templateById(paper.format) ? ` · ${templateById(paper.format)?.label}` : ""} · {paper.sections.length} bölim · {totalQuestions} savol · {totalPoints} ball</p>
       </section>
 
       {hasProblems && (

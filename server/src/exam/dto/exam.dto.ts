@@ -38,17 +38,17 @@ export class CreateExamQuestionDto {
   @MaxLength(300)
   answer?: string;
 
-  /** 4 ta javob varianti. Berilsa `correctIndex` majburiy. */
+  /** 2–8 ta javob varianti. Berilsa `correctIndex` majburiy. */
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(4)
-  @ArrayMaxSize(4)
+  @ArrayMinSize(2)
+  @ArrayMaxSize(8)
   @IsString({ each: true })
   @MinLength(1, { each: true })
   @MaxLength(300, { each: true })
   options?: string[];
 
-  /** `options` ichida to'g'ri javobning indeksi (0–3). */
+  /** `options` ichida to'g'ri javobning indeksi (0 dan variantlar soni − 1 gaça). */
   @IsOptional()
   @Type(() => Number)
   @IsInt()

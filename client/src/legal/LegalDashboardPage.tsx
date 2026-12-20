@@ -4,7 +4,6 @@ import { ArrowRight, Download } from "lucide-react";
 import { formatIsoDate } from "../services/dates";
 import { daysAgoIso, downloadCsv, money, todayIso } from "../admin/ui";
 import { isModuleSubdomain } from "../services/subdomains";
-import MyKpiCard from '../results/MyKpiCard';
 import { useLegal } from "./useLegal";
 import { useCollection } from "./useCollection";
 import { getCollection, isPromiseOverdue, STAGES, type Stage } from "./collectionStore";
@@ -102,7 +101,6 @@ export default function LegalDashboardPage() {
 
   return (
     <div className="ly-page">
-      <MyKpiCard />
       <section className="ly-hero" aria-label="Bugungi holat">
         <div className="ly-hero-top">
           <div>

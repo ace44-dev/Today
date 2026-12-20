@@ -16,7 +16,7 @@ export default function ProfilePage() {
   const user = getAdminUser();
   return (
     <div className="space-y-5">
-      <PageHeader icon={<UserRound size={24} />} title="Profil" description="Şaxsiy ma’lumotlar va KPI." />
+      <PageHeader icon={<UserRound size={24} />} title="Profil" description="Şaxsiy ma’lumotlar va parolni almaştiriş." />
       <ProfileView roleLabel={ROLE_LABEL[user?.role ?? ''] ?? (user?.role ?? '')} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
     </div>
   );

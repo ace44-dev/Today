@@ -5,6 +5,8 @@ export type ExamQuestion = {
   answerIndex: number;
   /** Savol mavzusi (ixtiyoriy; eski testlarda yo'q). */
   topic?: string;
+  /** Bosqich (1–3). Eski testlarda yo'q: u holda har bosqich 15 savol deb olinadi. */
+  level?: number;
 };
 
 export type ExamScore = {
@@ -13,10 +15,12 @@ export type ExamScore = {
   reachedLevel: number;
 };
 
-/** Oddiy test 3 bosqichdan iborat, har bosqichda 15 savol (jami 45). */
+/** Oddiy test 3 bosqichdan iborat, har bosqichda ko'pi bilan 15 savol (bankda kam bo'lsa shuncha). */
 export const EXAM_LEVEL_COUNT = 3;
-/** Bosqichdan o'tish: ko'pi bilan shuncha xato (15 dan kamida 12 tasi, ya'ni 80%). */
-export const MAX_WRONG_TO_PASS = 3;
+/** Bosqichdan o'tish: savollarning kamida 80% to'g'ri (15 dan 3 xato, 10 dan 2 xato). */
+export const PASS_RATIO = 0.8;
+/** Test tuzish uchun bankda har bosqichda kamida shuncha faol savol bo'lishi kerak. */
+export const EXAM_MIN_QUESTIONS_PER_LEVEL = 5;
 /** Erishilgan daraja shkalasi 1–4 (guruh darajalari bilan bir xil): 1 — 1-bosqichdan o'tmadi, 4 — hamma bosqichdan o'tdi. */
 export const MAX_REACHED_LEVEL = EXAM_LEVEL_COUNT + 1;
 
@@ -31,7 +35,38 @@ export function cefrToGroupLevel(claimed: string, confirmed: boolean): number {
   const claimedLevel = [1, 1, 2, 3, 4, 4][index];
   return confirmed ? claimedLevel : Math.max(1, claimedLevel - 1);
 }
+/** Bir bosqichdagi eng ko'p savol soni. */
 export const EXAM_QUESTIONS_PER_LEVEL = 15;
+
+/** Bosqichdan o'tish uchun ruxsat etilgan xatolar soni (bosqichdagi savollar soniga qarab). */
+export function maxWrongToPass(size: number): number {
+  return Math.floor(size * (1 - PASS_RATIO) + 1e-9);
+}
+
+/** Imtihonchi belgilagan `minCorrect` (15 savollik bosqich uchun) boshqa o'lchamga proporsional keltiriladi. */
+export function requiredCorrect(minCorrect: number, size: number): number {
+  return Math.min(size, Math.ceil((minCorrect * size) / EXAM_QUESTIONS_PER_LEVEL));
+}
+
+/** Har bosqichdagi savollar soni (savollar bosqich bo'yicha ketma-ket turadi). */
+export function levelSizes(questions: ExamQuestion[]): number[] {
+  const sizes = Array.from({ length: EXAM_LEVEL_COUNT }, () => 0);
+  if (questions.length > 0 && questions.every((q) => Number.isInteger(q.level) && q.level! >= 1 && q.level! <= EXAM_LEVEL_COUNT)) {
+    for (const q of questions) sizes[q.level! - 1] += 1;
+    return sizes;
+  }
+  return sizes.map((_, level) => Math.max(0, Math.min(EXAM_QUESTIONS_PER_LEVEL, questions.length - level * EXAM_QUESTIONS_PER_LEVEL)));
+}
+
+/** Savol tartib raqami qaysi bosqichga tegishli (0-dan). */
+export function levelOfIndex(sizes: number[], index: number): number {
+  let end = 0;
+  for (let level = 0; level < sizes.length; level += 1) {
+    end += sizes[level];
+    if (index < end) return level;
+  }
+  return sizes.length - 1;
+}
 
 /**
  * Javoblarni tekshiradi. Test 4 darajadan (10 tadan savol) iborat:
@@ -40,17 +75,18 @@ export const EXAM_QUESTIONS_PER_LEVEL = 15;
  */
 export function scoreExamAnswers(questions: ExamQuestion[], answers: number[]): ExamScore {
   let score = 0;
+  const sizes = levelSizes(questions);
   const wrongByLevel = Array.from({ length: EXAM_LEVEL_COUNT }, () => 0);
   questions.forEach((question, index) => {
     if (answers[index] === question.answerIndex) {
       score += 1;
     } else {
-      wrongByLevel[Math.min(EXAM_LEVEL_COUNT - 1, Math.floor(index / EXAM_QUESTIONS_PER_LEVEL))] += 1;
+      wrongByLevel[levelOfIndex(sizes, index)] += 1;
     }
   });
   let reachedLevel = 1;
   for (let level = 0; level < EXAM_LEVEL_COUNT; level += 1) {
-    if (wrongByLevel[level] <= MAX_WRONG_TO_PASS) reachedLevel = level + 2;
+    if (sizes[level] > 0 && wrongByLevel[level] <= maxWrongToPass(sizes[level])) reachedLevel = level + 2;
     else break;
   }
   return { score, total: questions.length, reachedLevel: Math.min(reachedLevel, MAX_REACHED_LEVEL) };
@@ -63,14 +99,17 @@ export function scoreExamAnswers(questions: ExamQuestion[], answers: number[]): 
  * — javob berilmagan.
  */
 export function findStopLevel(questions: ExamQuestion[], answers: number[], minCorrect: number): number | null {
+  const sizes = levelSizes(questions);
+  let from = 0;
   for (let level = 0; level < EXAM_LEVEL_COUNT; level += 1) {
-    const from = level * EXAM_QUESTIONS_PER_LEVEL;
-    const slice = questions.slice(from, from + EXAM_QUESTIONS_PER_LEVEL);
-    if (slice.length < EXAM_QUESTIONS_PER_LEVEL) return null;
+    const size = sizes[level];
+    if (size === 0) return null;
+    const slice = questions.slice(from, from + size);
     const answered = slice.every((_, index) => (answers[from + index] ?? -1) >= 0);
     if (!answered) return null;
     const correct = slice.filter((question, index) => answers[from + index] === question.answerIndex).length;
-    if (correct < minCorrect) return level + 1;
+    if (correct < requiredCorrect(minCorrect, size)) return level + 1;
+    from += size;
   }
   return null;
 }
@@ -89,9 +128,10 @@ export function analyzeExamAnswers(questions: ExamQuestion[], answers: number[])
   const levels = Array.from({ length: EXAM_LEVEL_COUNT }, (_, index) => ({ level: index + 1, correct: 0, total: 0 }));
   const topics = new Map<string, { topic: string; correct: number; total: number }>();
   const wrong: string[] = [];
+  const sizes = levelSizes(questions);
   questions.forEach((question, index) => {
     const ok = answers[index] === question.answerIndex;
-    const level = levels[Math.min(EXAM_LEVEL_COUNT - 1, Math.floor(index / EXAM_QUESTIONS_PER_LEVEL))];
+    const level = levels[levelOfIndex(sizes, index)];
     level.total += 1;
     if (ok) level.correct += 1;
     else if (wrong.length < 8) wrong.push(question.prompt);

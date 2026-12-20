@@ -8,6 +8,8 @@ export const WAREHOUSE: LocationId = 'warehouse'
 export interface Branch {
 	id: string
 	name: string
+	/** Haqiqiy filial (o'chirilgan filialning eski yozuvlarida bo'sh). */
+	filialId?: number | null
 }
 
 export interface CatalogBook {

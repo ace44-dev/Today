@@ -1,11 +1,13 @@
 import { displayPhone } from "../lib/phone";
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, CircleAlert, ClipboardList, Lock, Play, RefreshCw, UserX, X } from 'lucide-react';
-import { useTablets } from '../qabul/tabletApi';
+import { ArrowLeft, CheckCircle2, CircleAlert, ClipboardList, Copy, Lock, PenLine, Play, RefreshCw, UserX, X } from 'lucide-react';
+import { copyText } from '../lib/copyText';
+import { releaseTablet, useTablets } from '../qabul/tabletApi';
 import { cancelSitting, closeExamEvent, dateLabel, getExamEvent, KIND_LABELS, markSittingAbsent, startSitting, type ExamEvent, type ExamSitting } from '../services/examEventsApi';
 import { panelPath } from '../services/subdomains';
 import { EventProgress, SittingChip } from './ExamEventParts';
+import GradeSittingDialog from './GradeSittingDialog';
 import { PageHeader } from './ui';
 import './examiner-panel.css';
 
@@ -19,6 +21,7 @@ export default function ExamEventPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [grading, setGrading] = useState<ExamSitting | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +76,7 @@ export default function ExamEventPage() {
     submitted: event.sittings.filter((item) => item.status === 'submitted').length,
     absent: event.sittings.filter((item) => item.status === 'absent').length,
   };
-  const freeTablets = tablets.filter((tablet) => tablet.online && !tablet.assignment).length;
+  const freeTablets = tablets.filter((tablet) => tablet.kind === 'imtihon' && tablet.online && !tablet.assignment).length;
   const next = event.sittings.find((item) => item.status === 'waiting');
   const open = event.status === 'open';
 
@@ -94,23 +97,28 @@ export default function ExamEventPage() {
           {open && next && <button type="button" className="exam-start-button" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined} onClick={() => void start(next)}><Play size={16} fill="currentColor" /> Keyingisini qöyiş</button>}
         </div>
         <EventProgress event={counts} />
-        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Holat</th><th>Planşet</th><th>Boşladi</th><th>Natija</th><th /></tr></thead><tbody>
+        <div className="examiner-table-wrap"><table className="examiner-table"><thead><tr><th>Öquvçi</th><th>Imtihon logini</th><th>Holat</th><th>Planşet</th><th>Boşladi</th><th>Natija</th><th /></tr></thead><tbody>
           {event.sittings.map((sitting) => <tr key={sitting.id}>
             <td><strong>{sitting.fullName}</strong>{sitting.phone && <small>{displayPhone(sitting.phone)}</small>}</td>
-            <td><SittingChip status={sitting.status} />{sitting.ended === 'time' && <small>vaqt tugadi</small>}</td>
-            <td>{sitting.status === 'in_progress' && sitting.tabletId ? `Planşet ${sitting.tabletId}` : '—'}</td>
+            <td>{sitting.loginCode ? <div className="exam-login"><code>{sitting.loginCode}</code><code>{sitting.loginPassword ?? '—'}</code>
+              <button type="button" className="exam-login-copy" title="Login va parolni nusxalaş" aria-label={`${sitting.fullName} login va parolini nusxalaş`} onClick={() => void copyText(`${sitting.loginCode}  ${sitting.loginPassword ?? ''}`.trim())}><Copy size={13} /></button></div> : '—'}</td>
+            <td><SittingChip status={sitting.status} />{sitting.needsGrading && <span className="exam-chip is-grading">Baholanmagan</span>}{sitting.ended === 'time' && <small>vaqt tugadi</small>}{sitting.ended === 'kicked' && <small className="exam-kicked">imtihondan çiqarildi</small>}{sitting.violations > 0 && sitting.ended !== 'kicked' && <small className="exam-kicked">{sitting.violations} ogohlantirish</small>}</td>
+            <td>{(sitting.status === 'in_progress' || sitting.status === 'waiting') && sitting.tabletId ? `Planşet ${sitting.tabletId}${sitting.status === 'waiting' ? ' · kirdi' : ''}` : '—'}</td>
             <td>{clock(sitting.startedAt)}</td>
             <td>{sitting.score !== null && sitting.maxScore ? <div className="exam-score"><strong>{sitting.score} / {sitting.maxScore}</strong><small>{Math.round((sitting.score / sitting.maxScore) * 100)}%</small></div> : '—'}</td>
             <td><div className="exam-row-actions">
-              {open && sitting.status === 'waiting' && <>
+              {open && sitting.status === 'waiting' && sitting.tabletId && <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void run(sitting.id, async () => { await releaseTablet(sitting.tabletId!); return `${sitting.fullName} planşetdan çiqarildi.`; })}><X size={14} /> Planşetdan çiqariş</button>}
+              {open && sitting.status === 'waiting' && !sitting.tabletId && <>
                 <button type="button" className="exam-start-button is-small" disabled={busyId !== null || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined} onClick={() => void start(sitting)}><Play size={14} fill="currentColor" /> Planşetga qöyiş</button>
                 <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void absent(sitting)}><UserX size={14} /> Kelmadi</button>
               </>}
+              {sitting.status === 'submitted' && event.hasOpen && <button type="button" className="exam-start-button is-small" onClick={() => setGrading(sitting)}><PenLine size={14} /> {sitting.needsGrading ? 'Baholash' : 'Ballarni köriş'}</button>}
               {sitting.status === 'in_progress' && <button type="button" className="exam-cancel-button" disabled={busyId !== null} onClick={() => void cancel(sitting)}><X size={14} /> Bekor qiliş</button>}
             </div></td>
           </tr>)}
         </tbody></table></div>
       </section>
+      {grading && <GradeSittingDialog sittingId={grading.id} studentName={grading.fullName} onClose={() => setGrading(null)} onSaved={(message) => { setNotice(`Ball saqlandi: ${message}`); void load(); }} />}
     </main>
   );
 }

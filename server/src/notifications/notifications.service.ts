@@ -1,3 +1,4 @@
+import type { FilialScope } from '../filials/filial-scope.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FinanceService } from '../finance/finance.service.js';
@@ -35,10 +36,10 @@ export class NotificationsService {
   }
 
   /** Qarzdor o'quvchilarning ota-onasiga SMS eslatma. `studentIds` berilmasa — barcha qarzdorlarga. */
-  async sendDebtReminders(studentIds: string[] | undefined, userId: number) {
+  async sendDebtReminders(studentIds: string[] | undefined, userId: number, scope: FilialScope) {
     const provider = this.getProvider();
     const { centerName } = await this.settingsService.get();
-    const report = await this.financeService.debts();
+    const report = await this.financeService.debts(undefined, {}, scope);
     const wanted = studentIds ? new Set(studentIds) : null;
     const targets = report.items
       .filter((item) => !wanted || wanted.has(item.studentId))
@@ -106,7 +107,7 @@ export class NotificationsService {
     return rows.length > 0;
   }
 
-  list(limit = 100) {
+  list(limit: number, scope: FilialScope) {
     return this.dataSource.query(
       `SELECT n.id, n.student_id AS "studentId", s.full_name AS "studentName", n.kind,
               n.phone, n.message, n.provider, n.status, n.error,
@@ -114,8 +115,9 @@ export class NotificationsService {
        FROM notifications n
        JOIN student_intakes s ON s.id = n.student_id
        LEFT JOIN users u ON u.id = n.created_by
+       WHERE s.filial_id = ANY($2::int[])
        ORDER BY n.created_at DESC, n.id DESC LIMIT $1`,
-      [Math.min(Math.max(Math.floor(limit) || 100, 1), 500)],
+      [Math.min(Math.max(Math.floor(limit) || 100, 1), 500), scope.ids],
     );
   }
 }

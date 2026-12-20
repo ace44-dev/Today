@@ -26,3 +26,6 @@ server/.env.*
 !.env.example
 !.env.*.example
 !server/.env.example
+
+# Parollari bor test hujjatlari (hech qachon commit qilinmaydi)
+docs/*.local.md

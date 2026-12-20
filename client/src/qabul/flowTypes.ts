@@ -8,7 +8,6 @@ export const hasCefrSubject = (subjects: string[]) => subjects.some(subject => C
 /** O'quvchi uchun qulay dars vaqtlari (menejer formasida belgilanadi). */
 export const TIME_SLOTS = ['07:00–09:00', '09:00–11:00', '11:00–13:00', '13:00–16:00', '16:00–18:00', '18:00–20:00'] as const
 
-export const TABLET_COUNT = 5
 
 /** `placement` — darajani aniqlaydigan oddiy test (server), `cefr` — skill testlari (listening, reading). */
 export type ExamMode = 'placement' | 'cefr' | 'paper'

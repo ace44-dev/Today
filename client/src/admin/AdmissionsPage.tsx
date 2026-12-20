@@ -4,7 +4,8 @@ import {
 } from "lucide-react";
 import { EMPTY_FORM, STUDENT_GRADE, type StudentForm } from "../qabul/student";
 import { LEVEL_LABEL, LEVEL_STYLE, formCompleteness, requiredMissing, type Completeness } from "../qabul/completeness";
-import { COURSE_GROUPS, SCHOOL_COURSE_TYPES, SCHOOL_SUBJECTS, schoolCourseName } from "../qabul/courses";
+import { useCourseCatalog } from "../qabul/courses";
+import type { CourseGroupKey } from "../services/courseCatalogApi";
 import { FACULTIES, UNIVERSITIES } from "../qabul/universities";
 import { findIntakeDuplicates, getIntakeForm, submitStudentIntake, updateStudentIntake } from "../services/api";
 import { TIME_SLOTS } from "../qabul/flowTypes";
@@ -448,19 +449,20 @@ function PhoneList({ mainLabel, main, extras, mainClass, onMain, onExtras }: {
   );
 }
 
-/** Plakatdagi kurslar: yo'nalish tanlansa, uning kurslari pastda ochiladi. */
+/** Anketadagi kurslar (bazadan): yo'nalish tanlansa, uning kurslari pastda ochiladi. */
 function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (course: string) => void }) {
   const [open, setOpen] = useState<string[]>([]);
-  const group = (id: string) => COURSE_GROUPS.find(item => item.id === id)!;
-  const president = group("president").items[0];
-  const school = SCHOOL_SUBJECTS.flatMap(subject => SCHOOL_COURSE_TYPES.map(type => schoolCourseName(subject.label, type.label)));
-  const directions: Array<{ id: string; label: string; names: string[] }> = [
-    { id: "english", label: "Ingliz tili", names: group("english").items.map(item => item.name) },
-    { id: "sat", label: "SAT", names: group("sat").items.map(item => item.name) },
-    { id: "languages", label: "Boşqa tillar", names: group("languages").items.map(item => item.name) },
-    { id: "school", label: "Maktab fanlari", names: school },
-    { id: "kids", label: "Kids guruhlari", names: group("kids").items.map(item => item.name) },
-  ];
+  const { courses: catalog, error } = useCourseCatalog();
+  const items = (key: CourseGroupKey) => (catalog ?? []).filter(course => course.groupKey === key);
+  const directions: Array<{ id: CourseGroupKey; label: string; names: string[] }> = ([
+    { id: "english", label: "Ingliz tili" },
+    { id: "sat", label: "SAT" },
+    { id: "languages", label: "Boşqa tillar" },
+    { id: "school", label: "Maktab fanlari" },
+    { id: "kids", label: "Kids guruhlari" },
+    { id: "other", label: "Boşqa kurslar" },
+  ] as const).map(direction => ({ ...direction, names: items(direction.id).map(course => course.name) })).filter(direction => direction.names.length > 0);
+  const president = items("president");
   const toggleOpen = (id: string) => setOpen(current => (current.includes(id) ? current.filter(item => item !== id) : [...current, id]));
   /** Yopiq yo'nalishlardagi tanlangan kurslar alohida ko'rsatiladi. */
   const hidden = courses.filter(name => directions.some(direction => !open.includes(direction.id) && direction.names.includes(name)));
@@ -476,7 +478,10 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
   const panel = (id: string, children: ReactNode) => open.includes(id) && (
     <div key={id} className="rounded-xl border border-gray-200 bg-gray-50/60 p-2.5">{children}</div>
   );
-  const items = (id: string, strip?: RegExp) => group(id).items.map(item => courseChip(item.name, strip ? item.name.replace(strip, "") : item.name, item.duration));
+  const chips = (key: CourseGroupKey, strip?: RegExp) => items(key).map(course => courseChip(course.name, strip ? course.name.replace(strip, "") : course.name, course.duration));
+
+  if (error) return <p className="text-sm text-red-600" role="alert">{error}</p>;
+  if (!catalog) return <p className="text-sm text-gray-500">Kurslar yuklanmoqda…</p>;
 
   return (
     <div className="space-y-2">
@@ -492,23 +497,10 @@ function CoursePicker({ courses, onToggle }: { courses: string[]; onToggle: (cou
             </button>
           );
         })}
-        {courseChip(president.name, "Prezident maktabi (PM)", president.duration)}
+        {president.map(course => courseChip(course.name, course.name === "Prezident maktabi: Matematika (PM)" ? "Prezident maktabi (PM)" : course.name, course.duration))}
       </div>
 
-      {panel("english", <div className="flex flex-wrap gap-1.5">{items("english")}</div>)}
-      {panel("sat", <div className="flex flex-wrap gap-1.5">{items("sat")}</div>)}
-      {panel("languages", <div className="flex flex-wrap gap-1.5">{items("languages")}</div>)}
-      {panel("school", (
-        <div className="space-y-1.5">
-          {SCHOOL_COURSE_TYPES.map(type => (
-            <div key={type.label} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-44 shrink-0 text-[13px] font-semibold text-gray-800">{type.label} <span className="font-medium text-gray-500">· {type.duration}</span></span>
-              {SCHOOL_SUBJECTS.map(subject => courseChip(schoolCourseName(subject.label, type.label), subject.label, ""))}
-            </div>
-          ))}
-        </div>
-      ))}
-      {panel("kids", <div className="flex flex-wrap gap-1.5">{items("kids", /^Kids: /)}</div>)}
+      {directions.map(direction => panel(direction.id, <div className="flex flex-wrap gap-1.5">{chips(direction.id, direction.id === "kids" ? /^Kids: / : undefined)}</div>))}
 
       {hidden.length > 0 && (
         <div className="flex flex-wrap items-center gap-1" aria-label="Tanlangan kurslar">

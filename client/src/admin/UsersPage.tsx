@@ -1,6 +1,6 @@
 import PhoneInput from "../components/PhoneInput";
 import { displayPhone } from "../lib/phone";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   createStaffUser,
@@ -10,6 +10,7 @@ import {
   type StaffUser,
 } from "../services/api";
 import { getAdminUser } from "../services/auth";
+import { getFilials, type FilialFull } from "../services/filialApi";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import FileUpload from "./FileUpload";
@@ -22,7 +23,26 @@ import { ErrorNote, formatDate } from "./studentUi";
 
 /** Rolga xos qisqa tavsif: filial, fan, planshet raqami, lavozim. */
 const profileLine = (user: StaffUser) =>
-  [user.position, user.branchName && `Filial: ${user.branchName}`, user.subject && `Fan: ${user.subject}`].filter(Boolean).join(" · ");
+  [user.position, user.subject && `Fan: ${user.subject}`].filter(Boolean).join(" · ");
+
+/** Markaziy rollar filialga biriktirilmaydi; yurist bir nechta filialga, qolganlar bittasiga. */
+const CENTRAL_ROLES: StaffUser["role"][] = ["superadmin", "warehouse", "publisher", "author"];
+const isCentral = (role: StaffUser["role"]) => CENTRAL_ROLES.includes(role);
+
+/** Faol filiallar ro'yxati (tanlash maydonlari va filtr uchun). */
+function useFilialOptions() {
+  const [filials, setFilials] = useState<FilialFull[]>([]);
+  useEffect(() => {
+    let alive = true;
+    getFilials().then((list) => alive && setFilials(list.filter((item) => item.isActive))).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  return filials;
+}
+
+/** Rol almashganda xodimning hozirgi filiali yangi rolga yetadimi, yoki filial tanlash kerakmi. */
+const needsFilialChoice = (user: StaffUser, role: StaffUser["role"]) =>
+  !isCentral(role) && (role === "yurist" ? !(user.filialIds.length || user.filialId) : !(user.filialId || user.filialIds.length === 1));
 
 const dateTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -35,22 +55,29 @@ export default function UsersPage() {
   const [actionError, setActionError] = useState("");
   const [creating, setCreating] = useState(false);
   const [resetting, setResetting] = useState<StaffUser | null>(null);
-  const [editing, setEditing] = useState<StaffUser | null>(null);
+  const [editing, setEditing] = useState<{ user: StaffUser; nextRole?: StaffUser["role"] } | null>(null);
+  const filials = useFilialOptions();
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
+  const [filialFilter, setFilialFilter] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
   const search = useDebounced(query.trim());
 
   const list = usePagedList<StaffUser>(
-    (page, pageSize) => getStaffUsersPage({ page, pageSize, q: search, role: roleFilter, active: activeFilter }),
-    [search, roleFilter, activeFilter],
+    (page, pageSize) => getStaffUsersPage({ page, pageSize, q: search, role: roleFilter, active: activeFilter, filialId: filialFilter }),
+    [search, roleFilter, activeFilter, filialFilter],
   );
   const { items: users, loading, total, reload: load } = list;
   const error = actionError || list.error;
-  const hasFilters = Boolean(search || roleFilter || activeFilter);
+  const hasFilters = Boolean(search || roleFilter || activeFilter || filialFilter);
 
   async function changeRole(user: StaffUser, role: StaffUser["role"]) {
     setActionError("");
+    // Yangi rol filial talab qilsa-yu, xodimda aniq filial bo'lmasa: tahrirlash oynasida filial tanlanadi.
+    if (needsFilialChoice(user, role)) {
+      setEditing({ user, nextRole: role });
+      return;
+    }
     try {
       await updateStaffUser(user.id, { role });
       await load();
@@ -102,6 +129,7 @@ export default function UsersPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Ism, email yoki telefon" label="Xodimlarni qidiriş" />
         <FilterSelect label="Rol" value={roleFilter} onChange={setRoleFilter} options={ROLE_OPTIONS} />
+        <FilterSelect label="Filial" value={filialFilter} onChange={setFilialFilter} options={filials.map((item) => ({ value: String(item.id), label: item.name }))} />
         <FilterSelect label="Holati" value={activeFilter} onChange={setActiveFilter} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Öçirilgan" }]} />
       </div>
 
@@ -114,7 +142,7 @@ export default function UsersPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Oxirgi kiriş</th><th className="px-5 py-4">Qöşilgan</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Filial</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Oxirgi kiriş</th><th className="px-5 py-4">Qöşilgan</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {users.map((user) => {
@@ -129,7 +157,7 @@ export default function UsersPage() {
                         <span className="text-xs text-gray-500">{user.email}</span>
                         <span className="mt-1 block text-xs text-gray-600">{displayPhone(user.phone) || "Telefon kiritilmagan"}</span>
                         {profileLine(user) && <span className="mt-1 block text-xs text-gray-600">{profileLine(user)}</span>}
-                        <button type="button" onClick={() => setEditing(user)} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Tahrirlaş</button>
+                        <button type="button" onClick={() => setEditing({ user })} className="mt-1 text-xs font-semibold text-green-700 hover:text-green-800">Tahrirlaş</button>
                         </div>
                         </div>
                       </td>
@@ -138,6 +166,7 @@ export default function UsersPage() {
                           {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                         </select>
                       </td>
+                      <td className="px-5 py-4 text-sm text-gray-700">{user.filialName ?? <span className="text-gray-400">Markaziy</span>}</td>
                       <td className="px-5 py-4">
                         <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${user.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{user.isActive ? "Faol" : "Öçirilgan"}</span>
                         {user.lockedUntil && (
@@ -166,34 +195,52 @@ export default function UsersPage() {
         <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
-      {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
+      {creating && <CreateUserDialog filials={filials} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); void load(); }} />}
       {resetting && <PasswordDialog user={resetting} onClose={() => setResetting(null)} />}
-      {editing && <EditUserDialog user={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
+      {editing && <EditUserDialog user={editing.user} nextRole={editing.nextRole} filials={filials} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
     </div>
   );
 }
 
-type Profile = { position: string; branchName: string; subject: string; avatarUrl: string };
+type Profile = { position: string; filialId: string; filialIds: number[]; subject: string; avatarUrl: string };
 const emptyProfile = (user?: StaffUser): Profile => ({
   position: user?.position ?? "",
-  branchName: user?.branchName ?? "",
+  filialId: user?.filialId ? String(user.filialId) : user?.filialIds.length === 1 ? String(user.filialIds[0]) : "",
+  filialIds: user?.filialIds ?? [],
   subject: user?.subject ?? "",
   avatarUrl: user?.avatarUrl ?? "",
 });
 
 /** Faqat tanlangan rolga tegishli maydonlar ko'rsatiladi. */
-function ProfileFields({ role, value, onChange }: { role: StaffUser["role"]; value: Profile; onChange: (next: Profile) => void }) {
+function ProfileFields({ role, value, onChange, filials }: { role: StaffUser["role"]; value: Profile; onChange: (next: Profile) => void; filials: FilialFull[] }) {
   const set = (patch: Partial<Profile>) => onChange({ ...value, ...patch });
   return (
     <>
       <FileUpload kind="image" label="Profil rasmi (ixtiyoriy)" value={value.avatarUrl} onChange={(url) => set({ avatarUrl: url })} aspect="aspect-square" />
-      <label className="block text-sm font-semibold text-gray-700">Lavozim <span className="font-normal text-gray-500">(ixtiyoriy)</span>
-        <input maxLength={120} value={value.position} onChange={(e) => set({ position: e.target.value })} className={`mt-1.5 ${inputClass}`} />
-      </label>
-      {role === "branch" && (
-        <label className="block text-sm font-semibold text-gray-700">Filial nomi
-          <input required maxLength={120} value={value.branchName} onChange={(e) => set({ branchName: e.target.value })} placeholder="Masalan, Çilonzor filiali" className={`mt-1.5 ${inputClass}`} />
-          <span className="mt-1 block text-xs font-normal text-gray-500">Kitob buyurtmalarida şu filial nomi avtomatik yoziladi.</span>
+      {isCentral(role) ? (
+        <p className="rounded-xl bg-gray-50 px-4 py-3 text-xs leading-5 text-gray-600">Bu rol markaziy: hamma filialni ko‘radi, filialga biriktirilmaydi.</p>
+      ) : role === "yurist" ? (
+        <fieldset className="text-sm">
+          <legend className="font-semibold text-gray-700">Filiallar <span className="font-normal text-gray-500">(kamida bittasi)</span></legend>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {filials.map((item) => {
+              const on = value.filialIds.includes(item.id);
+              return (
+                <label key={item.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 font-semibold ${on ? "border-green-500 bg-green-50 text-green-800" : "border-gray-200 bg-white text-gray-700"}`}>
+                  <input type="checkbox" checked={on} onChange={() => set({ filialIds: on ? value.filialIds.filter((id) => id !== item.id) : [...value.filialIds, item.id] })} />
+                  {item.name}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : (
+        <label className="block text-sm font-semibold text-gray-700">Filial
+          <select required value={value.filialId} onChange={(e) => set({ filialId: e.target.value })} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Filialni tanlang</option>
+            {filials.map((item) => <option key={item.id} value={String(item.id)}>{item.name}</option>)}
+          </select>
+          {role === "branch" && <span className="mt-1 block text-xs font-normal text-gray-500">Kitob buyurtmalarida filial nomi shu filialdan avtomatik olinadi.</span>}
         </label>
       )}
       {role === "teacher" && (
@@ -206,9 +253,8 @@ function ProfileFields({ role, value, onChange }: { role: StaffUser["role"]; val
 }
 
 const profilePayload = (role: StaffUser["role"], value: Profile) => ({
-  position: value.position.trim(),
   avatarUrl: value.avatarUrl,
-  ...(role === "branch" ? { branchName: value.branchName.trim() } : {}),
+  ...(isCentral(role) ? {} : role === "yurist" ? { filialIds: value.filialIds } : { filialId: Number(value.filialId) || undefined }),
   ...(role === "teacher" ? { subject: value.subject.trim() } : {}),
 });
 
@@ -234,7 +280,7 @@ function CredentialsView({ email, password, onClose }: { email: string; password
   );
 }
 
-function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+function CreateUserDialog({ onClose, onCreated, filials }: { onClose: () => void; onCreated: () => void; filials: FilialFull[] }) {
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -277,7 +323,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
           {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
       </label>
-      <ProfileFields role={role} value={profile} onChange={setProfile} />
+      <ProfileFields role={role} value={profile} onChange={setProfile} filials={filials} />
       <label className="block text-sm font-semibold text-gray-700">Parol <span className="font-normal text-gray-500">(böş qoldirsangiz, tizim özi yaratadi)</span>
         <input type="password" minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Avtomatik" className={`mt-1.5 ${inputClass}`} />
       </label>
@@ -288,7 +334,8 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   );
 }
 
-function EditUserDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: () => void }) {
+function EditUserDialog({ user, nextRole, filials, onClose, onSaved }: { user: StaffUser; nextRole?: StaffUser["role"]; filials: FilialFull[]; onClose: () => void; onSaved: () => void }) {
+  const role = nextRole ?? user.role;
   const [fullName, setFullName] = useState(user.fullName);
   const [phone, setPhone] = useState(user.phone ?? "");
   const [profile, setProfile] = useState<Profile>(emptyProfile(user));
@@ -300,7 +347,7 @@ function EditUserDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: 
     setSaving(true);
     setError("");
     try {
-      await updateStaffUser(user.id, { fullName: fullName.trim(), phone: phone.trim(), ...profilePayload(user.role, profile) });
+      await updateStaffUser(user.id, { fullName: fullName.trim(), phone: phone.trim(), ...(nextRole ? { role: nextRole } : {}), ...profilePayload(role, profile) });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
@@ -309,7 +356,7 @@ function EditUserDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: 
   }
 
   return (
-    <Dialog title={`Tahrirlaş — ${user.email}`} onClose={onClose} onSubmit={submit}>
+    <Dialog title={nextRole ? `Rol: ${roleLabel(nextRole)} — ${user.email}` : `Tahrirlaş — ${user.email}`} onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
       <label className="block text-sm font-semibold text-gray-700">F.I.Ş
         <input required minLength={3} maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
@@ -318,7 +365,7 @@ function EditUserDialog({ user, onClose, onSaved }: { user: StaffUser; onClose: 
         <PhoneInput required={user.role === "teacher"} value={phone} onChange={setPhone} className={`mt-1.5 ${inputClass}`} />
       </label>
       {user.role === "teacher" && <p className="text-xs leading-5 text-gray-500">Öqituvçi Telegram botga şu raqamni yuborib profilini tasdiqlaydi.</p>}
-      <ProfileFields role={user.role} value={profile} onChange={setProfile} />
+      <ProfileFields role={role} value={profile} onChange={setProfile} filials={filials} />
       <p className="text-xs text-gray-500">Parol oxirgi marta almaştirilgan: {dateTime(user.passwordChangedAt)}</p>
       <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
         {saving ? "Saqlanmoqda…" : "Saqlaş"}

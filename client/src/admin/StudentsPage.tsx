@@ -14,13 +14,14 @@ import {
   type StudentStats,
   type StudentStatus,
 } from "../services/api";
+import FilialTag from "../components/FilialTag";
 import { getUserRole } from "../services/auth";
 import { panelPath } from "../services/subdomains";
 import CredentialsDialog from "./CredentialsDialog";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Badge, Dialog, primaryButton } from "./ui";
-import { ErrorNote, formatDate, ResultChips, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
+import { ErrorNote, formatDate, ResultChips, schoolLabel, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
 import CompletenessBadge from "./CompletenessBadge";
 import TabletsStrip from "./TabletsStrip";
 
@@ -31,11 +32,26 @@ const GRADE_OPTIONS = [
   "Talaba",
 ].map((value) => ({ value, label: value }));
 const SUBJECT_OPTIONS = [
-  "Ona tili va adabiyoti", "Fizika", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
-  "Huquq", "Geografiya", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
+  "Ona tili va adabiyoti", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
+  "Huquq", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
 ].map((value) => ({ value, label: value }));
 
-export default function StudentsPage() {
+/** `admission` — qabul jarayoni; `enrolled` — guruhga qo'yilgan o'quvchilar; `untested` — 24 soatdan beri imtihon olinmaganlar. */
+export type StudentsMode = "admission" | "enrolled" | "untested";
+
+const MODE_TEXT: Record<StudentsMode, { title: string; text: string; empty: string }> = {
+  admission: { title: "Qabul", text: "Röyxatdan ötgan öquvçilar, imtihon natijalari va guruhga qöyiş.", empty: "Qabulda öquvçi yöq" },
+  enrolled: { title: "Öquvçilar", text: "Guruhga qöyilgan öquvçilar: karta, davomat, baho va tölovlar.", empty: "Guruhdagi öquvçi yöq" },
+  untested: { title: "Imtihonsiz qolganlar", text: "Röyxatdan ötganiga 24 soatdan oşgan, lekin imtihon topşirmagan öquvçilar. Qö‘ng‘iroq qilib, imtihon vaqtini kelişing.", empty: "Imtihonsiz qolgan öquvçi yöq" },
+};
+
+/** Ro'yxatdan o'tganidan beri o'tgan vaqt: "5 soat", "2 kun". */
+function sinceText(iso: string) {
+  const hours = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000));
+  return hours < 48 ? `${hours} soat oldin` : `${Math.floor(hours / 24)} kun oldin`;
+}
+
+export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMode }) {
   const role = getUserRole();
   const canManage = role === "superadmin" || role === "manager";
 
@@ -50,8 +66,8 @@ export default function StudentsPage() {
 
   const list = usePagedList<Student>(
     (page, pageSize) =>
-      getStudentsPage({ page, pageSize, q: search, status: filter === "all" ? "" : filter, grade, subject, psych }),
-    [search, filter, grade, subject, psych],
+      getStudentsPage({ page, pageSize, view: mode, q: search, status: filter === "all" ? "" : filter, grade, subject, psych }),
+    [mode, search, filter, grade, subject, psych],
   );
   const { items: students, loading, error, total } = list;
 
@@ -71,27 +87,28 @@ export default function StudentsPage() {
     list.reload();
     void loadStats();
   };
-  const counts: Record<string, number> = { all: stats?.total ?? 0, ...(stats ?? {}) };
+  const counts: Record<string, number> = { ...(stats ?? {}), all: (stats?.waiting ?? 0) + (stats?.testing ?? 0) + (stats?.tested ?? 0) };
   const hasFilters = Boolean(search || filter !== "all" || grade || subject || psych);
 
   const chips = [
     { value: "all" as const, label: "Hammasi" },
-    ...STATUS_ORDER.map((value) => ({ value, label: STATUS_META[value].label })),
+    ...STATUS_ORDER.filter((value) => value !== "grouped").map((value) => ({ value, label: STATUS_META[value].label })),
   ];
+  const copy = MODE_TEXT[mode];
 
   return (
     <div className="admin-page">
       <div className="admin-page-title">
         <span className="admin-page-icon"><UserPlus size={24} /></span>
         <div>
-          <h2>Qabul</h2>
-          <p>Röyxatdan ötgan öquvçilar, imtihon natijalari va guruhlari.</p>
+          <h2>{copy.title}</h2>
+          <p>{copy.text}</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={refreshAll} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
             <RefreshCw size={16} /> Yangilaş
           </button>
-          {canManage && (
+          {canManage && mode === "admission" && (
             <Link to={panelPath("/admin/students/new")} className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-green-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700">
               <UserPlus size={16} /> Yangi öquvçi
             </Link>
@@ -101,10 +118,10 @@ export default function StudentsPage() {
 
       <ErrorNote message={error} />
 
-      {canManage && <TabletsStrip />}
+      {canManage && mode === "admission" && <TabletsStrip />}
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
+        {mode === "admission" && <div className="flex flex-wrap gap-2">
           {chips.map((chip) => (
             <button
               key={chip.value}
@@ -117,7 +134,7 @@ export default function StudentsPage() {
               <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold ${filter === chip.value ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"}`}>{counts[chip.value] ?? 0}</span>
             </button>
           ))}
-        </div>
+        </div>}
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon böyiça qidiriş" className="min-w-60 flex-1 md:max-w-md" />
           <FilterSelect label="Sinf" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
@@ -132,7 +149,7 @@ export default function StudentsPage() {
         ) : students.length === 0 ? (
           <div className="p-10 text-center">
             <UserPlus className="mx-auto text-gray-400" size={34} />
-            <h3 className="mt-4 font-bold text-gray-900">{!hasFilters ? "Öquvçilar hozirça yöq" : "Heç narsa topilmadi"}</h3>
+            <h3 className="mt-4 font-bold text-gray-900">{!hasFilters ? copy.empty : "Heç narsa topilmadi"}</h3>
             <p className="mt-2 text-sm text-gray-500">{!hasFilters ? "Yangi öquvçini röyxatdan ötkazing." : "Filtr yoki qidiruvni özgartirib köring."}</p>
           </div>
         ) : (
@@ -155,9 +172,9 @@ export default function StudentsPage() {
                   return (
                     <tr key={student.id} className="align-top">
                       <td className="px-5 py-4">
-                        <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline">{student.fullName}</Link>
+                        <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline"><FilialTag id={student.filialId} />{student.fullName}</Link>
                         <a className="mt-1 inline-block text-green-700 hover:underline" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
-                        <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${student.school}` : ""}</p>
+                        <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${schoolLabel(student.school, student.grade)}` : ""}</p>
                         {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik sörovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
                       <td className="px-5 py-4"><CompletenessBadge value={student.completeness} /></td>
@@ -180,6 +197,7 @@ export default function StudentsPage() {
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-xs text-gray-600">
                         {formatDate(student.createdAt)}
+                        {mode === "untested" && <b className="block text-red-600">{sinceText(student.createdAt)}</b>}
                         {student.registeredByName && <span className="block text-gray-400">{student.registeredByName}</span>}
                       </td>
                       {canManage && (

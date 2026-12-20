@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
+import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -99,6 +100,7 @@ export default function YuristShell() {
           </div>
           <div className="mg-topbar-right">
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
+            <KpiPill />
             <NotificationBell />
             <span className="mg-role"><i />{roleLabel}</span>
           </div>

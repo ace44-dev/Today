@@ -1,3 +1,5 @@
+import { writeFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { AppealDto, AttendanceDto, CreateEventDto, ResolveAppealDto } from './events.dto.js';
@@ -6,7 +8,7 @@ const TODAY = `(now() AT TIME ZONE 'Asia/Tashkent')::date`;
 
 const EVENT_SELECT = `
   SELECT e.id::text AS id, e.title, e.description, e.event_date::text AS date, e.event_time AS time, e.place, e.status,
-         e.image_url AS "imageUrl", e.created_by_name AS "createdBy", e.created_at AS "createdAt", e.completed_at AS "completedAt",
+         e.image_url AS "imageUrl", e.created_by_name AS "createdBy", e.created_at AS "createdAt", e.completed_at AS "completedAt", e.filial_id AS "filialId",
          COALESCE((
            SELECT json_agg(json_build_object(
              'id', r.id::text, 'name', r.name, 'kpi', r.kpi, 'slots', r.slots,
@@ -35,11 +37,13 @@ export class EventsService {
   }
 
   /** O'qituvchi faqat o'z apellyatsiyalarini ko'radi. */
-  async list(actor: { sub: number; role: string }) {
-    const events = await this.dataSource.query(`${EVENT_SELECT} ORDER BY e.created_at DESC, e.id DESC`);
+  async list(actor: { sub: number; role: string }, scope: FilialScope) {
+    // Umumiy tadbirlar (filial_id NULL) hamma filialga ko'rinadi.
+    const events = await this.dataSource.query(`${EVENT_SELECT} WHERE (e.filial_id IS NULL OR e.filial_id = ANY($1::int[])) ORDER BY e.created_at DESC, e.id DESC`, [scope.ids]);
+    const visible = `event_id IN (SELECT id FROM events WHERE filial_id IS NULL OR filial_id = ANY($1::int[]))`;
     const appeals = actor.role === 'teacher'
-      ? await this.dataSource.query(`${APPEAL_SELECT} WHERE teacher_id = $1 ORDER BY created_at DESC`, [actor.sub])
-      : await this.dataSource.query(`${APPEAL_SELECT} ORDER BY created_at DESC`);
+      ? await this.dataSource.query(`${APPEAL_SELECT} WHERE teacher_id = $2 AND ${visible} ORDER BY created_at DESC`, [scope.ids, actor.sub])
+      : await this.dataSource.query(`${APPEAL_SELECT} WHERE ${visible} ORDER BY created_at DESC`, [scope.ids]);
     return { events, appeals };
   }
 
@@ -49,7 +53,8 @@ export class EventsService {
     return event;
   }
 
-  async create(dto: CreateEventDto, userId: number) {
+  async create(dto: CreateEventDto, userId: number, scope: FilialScope) {
+    const filialId = dto.common ? null : writeFilial(scope);
     const [{ today }] = await this.dataSource.query(`SELECT ${TODAY}::text AS today`);
     if (dto.date < today) throw new BadRequestException('Tadbir sanasi ötib ketgan bölmasligi kerak.');
     const names = dto.roles.map((role) => role.name.trim().toLowerCase());
@@ -57,9 +62,9 @@ export class EventsService {
     const author = await this.nameOf(userId);
     const id = await this.dataSource.transaction(async (manager) => {
       const [event] = await manager.query(
-        `INSERT INTO events (title, description, event_date, event_time, place, image_url, created_by_name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [dto.title.trim(), dto.description?.trim() ?? '', dto.date, dto.time ?? '', dto.place?.trim() ?? '', dto.imageUrl || null, author],
+        `INSERT INTO events (title, description, event_date, event_time, place, image_url, created_by_name, filial_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [dto.title.trim(), dto.description?.trim() ?? '', dto.date, dto.time ?? '', dto.place?.trim() ?? '', dto.imageUrl || null, author, filialId],
       );
       for (const role of dto.roles) {
         await manager.query(`INSERT INTO event_roles (event_id, name, kpi, slots) VALUES ($1, $2, $3, $4)`, [event.id, role.name.trim(), role.kpi, role.slots]);

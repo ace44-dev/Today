@@ -1,3 +1,5 @@
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
@@ -19,6 +21,12 @@ export class KpiController {
     return this.kpi.mine(request.user!.sub, request.user!.role);
   }
 
+  @Get('me/history')
+  @Roles(...KPI_ROLES)
+  myHistory(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
+    return this.kpi.history(period, request.user!.sub, scope);
+  }
+
   @Get('rules/mine')
   @Roles(...KPI_ROLES)
   myRules(@Req() request: AuthenticatedRequest) {
@@ -36,23 +44,23 @@ export class KpiController {
   }
 
   @Post('penalties')
-  penalize(@Body() dto: PenalizeKpiDto) {
-    return this.kpi.penalize(dto);
+  penalize(@Body() dto: PenalizeKpiDto, @CurrentFilial() scope: FilialScope) {
+    return this.kpi.penalize(dto, scope);
   }
 
   @Delete('penalties/:id')
-  removePenalty(@Param('id', ParseIntPipe) id: number) {
-    return this.kpi.removePenalty(id);
+  removePenalty(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
+    return this.kpi.removePenalty(id, scope);
   }
 
   @Get('history')
-  history(@Query('period') period?: string, @Query('userId') userId?: string) {
+  history(@CurrentFilial() scope: FilialScope, @Query('period') period?: string, @Query('userId') userId?: string) {
     const id = Number(userId);
-    return this.kpi.history(period, Number.isInteger(id) && id > 0 ? id : undefined);
+    return this.kpi.history(period, Number.isInteger(id) && id > 0 ? id : undefined, scope);
   }
 
   @Get()
-  overview(@Query('period') period?: string) {
-    return this.kpi.overview(period);
+  overview(@CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
+    return this.kpi.overview(period, scope);
   }
 }

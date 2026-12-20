@@ -1,14 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, BookCheck, Boxes, CircleDollarSign, PackageX, Search, SlidersHorizontal, UserRoundCheck } from 'lucide-react'
 
 import { useBookflow } from '../useBookflow'
-import { bookById, formatSum, stockOf, totalStock } from '../selectors'
-import { BookCell, Kpi, Modal, PageHead } from '../ui'
+import { formatSum, stockOf, totalStock } from '../selectors'
+import { BookCell, Kpi, PageHead } from '../ui'
 import { LineTabs, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDateTime } from '../format'
-import StudentPicker, { type PickedStudent } from './StudentPicker'
-import MoneyInput from '../../components/MoneyInput';
+import HandOutDialog from './HandOutDialog'
 
 type Tab = 'all' | 'have' | 'none'
 
@@ -21,15 +20,10 @@ const MOVEMENT = {
 } as const
 
 export default function BranchStock() {
-	const { state, branchId, actions, report } = useBookflow()
+	const { state, branchId } = useBookflow()
 	const [picked, setTab] = useState<Tab | null>(null)
 	const [query, setQuery] = useState('')
 	const [giving, setGiving] = useState<string | null>(null)
-	const [quantity, setQuantity] = useState('')
-	const [note, setNote] = useState('')
-	const [student, setStudent] = useState<PickedStudent>({ id: null, name: '' })
-	const [paid, setPaid] = useState('')
-	const [paidTouched, setPaidTouched] = useState(false)
 
 	const all = state.books.map(book => ({ book, have: stockOf(state, branchId, book.id) }))
 	// Kitob bor bo'lsa, avval faqat mavjudlari ko'rsatiladi (tugaganlar ro'yxatni to'ldirib yubormasin).
@@ -45,25 +39,6 @@ export default function BranchStock() {
 	const max = Math.max(1, ...all.map(row => row.have))
 	const history = state.movements.filter(item => item.locationId === branchId).slice(0, 10)
 	const worth = all.reduce((sum, { book, have }) => sum + book.price * have, 0)
-
-	const price = giving ? bookById(state, giving)?.price ?? 0 : 0
-	const total = price * (Number(quantity) || 0)
-	// Pul maydoni, qo'lda o'zgartirilmaguncha, to'liq narxga teng turadi.
-	useEffect(() => { if (!paidTouched) setPaid(total > 0 ? String(total) : '') }, [total, paidTouched])
-
-	function close() {
-		setGiving(null)
-		setQuantity('')
-		setNote('')
-		setStudent({ id: null, name: '' })
-		setPaid('')
-		setPaidTouched(false)
-	}
-
-	async function submit(event: FormEvent) {
-		event.preventDefault()
-		if (giving && await report(actions.handOut({ branchId, bookId: giving, quantity: Number(quantity), studentId: student.id, studentName: student.name, paid: Number(paid) || 0, note }), 'Kitob berildi va pul yozib qöyildi.')) close()
-	}
 
 	return <div className="bf-view">
 		<PageHead icon={Boxes} title="Mavjud kitoblar" />
@@ -125,21 +100,6 @@ export default function BranchStock() {
 			{rows.length === 0 && <div className="bf-empty">Kitob topilmadi.</div>}
 		</div>
 
-		{giving && <Modal kicker="FILIALDAN ÇIQIM" title="Kitobni öquvçiga beriş" onClose={close}>
-			<form onSubmit={submit}>
-				<BookCell state={state} bookId={giving} extra={`Filialda ${stockOf(state, branchId, giving)} ta bor · ${formatSum(price)} söm`} />
-				<label className="bf-field"><span className="bf-field-label">Öquvçi</span><StudentPicker value={student} onChange={setStudent} /></label>
-				<label className="bf-field"><span className="bf-field-label">Neçta dona</span><input required autoFocus type="number" min={1} max={stockOf(state, branchId, giving)} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
-				<label className="bf-field"><span className="bf-field-label">Olingan pul (söm) <span className="bf-optional">jami narx {formatSum(total)}</span></span>
-					<MoneyInput decimals min={0} max={total} value={paid} onChange={event => { setPaid(event.target.value); setPaidTouched(true) }} />
-				</label>
-				{total > 0 && Number(paid) < total && <p className="bf-note">Öquvçining qarzi: {formatSum(total - (Number(paid) || 0))} söm. Keyin “Öquvçilar” bölimidan pul oliş mumkin.</p>}
-				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={120} placeholder="Masalan, IELTS-12 guruhi" /></label>
-				<footer className="bf-modal-foot">
-					<button type="button" className="bf-btn is-ghost" onClick={close}>Bekor qiliş</button>
-					<button type="submit" className="bf-btn"><UserRoundCheck size={14} /> Yozib qöyiş</button>
-				</footer>
-			</form>
-		</Modal>}
+		{giving && <HandOutDialog bookId={giving} onClose={() => setGiving(null)} />}
 	</div>
 }

@@ -16,6 +16,8 @@ import {
   type AuthenticatedRequest,
 } from '../auth/guards/jwt-auth.guard.js';
 import { Roles, STAFF_ROLES } from '../auth/roles.js';
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { parsePage } from '../common/pagination.js';
 import { CreateUserDto, SetAvatarDto, UpdateUserDto } from './dto/user.dto.js';
 import { UsersService } from './users.service.js';
@@ -30,13 +32,17 @@ export class UsersController {
 
   @Get()
   list(
+    @CurrentFilial() scope: FilialScope,
     @Query('q') q?: string,
     @Query('role') role?: string,
     @Query('active') active?: string,
+    @Query('filialId') filialId?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
     return this.usersService.list({
+      scope,
+      filialId: Number(filialId) > 0 ? Number(filialId) : undefined,
       q,
       role,
       active: active === 'true' ? true : active === 'false' ? false : undefined,

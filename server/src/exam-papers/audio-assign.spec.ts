@@ -30,6 +30,12 @@ describe('assignAudio', () => {
     expect(result.map((s) => (s as { audioUrl?: string }).audioUrl)).toEqual(['/uploads/p1.mp3', undefined, '/uploads/p2.mp3']);
   });
 
+  it('audiosi bor bölim navbatni sarflamaydi: qolgan audio keyingi bölimlarga ketma-ket tushadi', () => {
+    const list = [{ skill: 'listening', audioUrl: '/uploads/own.mp3' }, { skill: 'listening' }, { skill: 'listening' }];
+    const result = assignAudio(list, ['/uploads/p1.mp3', '/uploads/p2.mp3']);
+    expect(result.map((s) => (s as { audioUrl?: string }).audioUrl)).toEqual(['/uploads/own.mp3', '/uploads/p1.mp3', '/uploads/p2.mp3']);
+  });
+
   it('audio yöq bölsa heç narsa özgarmaydi', () => {
     expect(assignAudio(sections, [])).toBe(sections);
   });

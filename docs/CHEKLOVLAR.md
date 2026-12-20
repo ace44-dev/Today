@@ -15,7 +15,8 @@ Bu hujjat dasturning hozirgi holatini ochiq aytadi, shunda o'rnatish va ishlatis
 
 ## Sinov va yuklama
 
-- Avtomatik testlar kam (taxminan 9 fayl, asosan hisob-kitob va ruxsat qoidalari). Interfeys testlari yo'q.
+- Server uchun 48 fayl, 276 avtomatik test bor (hisob-kitob, ruxsatlar, filial chegarasi). Interfeys (brauzer) testlari yo'q, ekranlar qo'lda tekshiriladi.
+- Imtihon qulfi va kirish cheklovi xotirada turadi: server qayta ishga tushsa tozalanadi.
 - **Katta yuklama (masalan 1 500+ o'quvchi, bir vaqtda ko'p foydalanuvchi) sinab ko'rilmagan.** Ishga tushirishdan oldin o'z ma'lumotingiz bilan sinab ko'ring.
 - Login cheklovi (so'rovlar soni) xotirada saqlanadi: faqat **bitta server nusxasi** uchun to'g'ri ishlaydi. Bir nechta nusxa kerak bo'lsa, Redis kabi umumiy saqlash qo'shing.
 - Telegram bot **bitta nusxada** ishlashi kerak (long polling). Ikkita server bir tokenni bir vaqtda tinglasa, xabarlar yo'qoladi.

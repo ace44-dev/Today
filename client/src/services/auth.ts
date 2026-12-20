@@ -1,3 +1,4 @@
+import { setActiveFilial } from './filialStore';
 import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './sharedAuthCookie';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
@@ -21,13 +22,15 @@ export interface AdminUser {
   role: AppRole;
   /** Filial xodimi uchun: u ishlaydigan filial nomi (server qaytarsa). */
   branchName?: string | null;
+  /** Xodim filiali (markaziy rollarda bo'sh). */
+  filialId?: number | null;
   position?: string | null;
   subject?: string | null;
   /** Profil rasmi (`/uploads/...`). */
   avatarUrl?: string | null;
 }
 
-interface LoginResponse {
+export interface LoginResponse {
   accessToken: string;
   tokenType: string;
   user: AdminUser;
@@ -89,8 +92,37 @@ export async function loginAdmin(
   return data as LoginResponse;
 }
 
+/** Planshetni imtihonchi bergan bir martalik kod bilan ulaydi (parol kiritilmaydi). */
+export async function pairTabletWithCode(code: string): Promise<LoginResponse> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/auth/tablet-pair`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code.trim() }),
+    });
+  } catch {
+    throw new Error('Serverga ulanib bölmadi. Internetni tekşiring.');
+  }
+  let data: { accessToken?: string; user?: AdminUser; message?: string | string[] } = {};
+  try {
+    data = JSON.parse(await response.text()) as typeof data;
+  } catch {
+    /* JSON bo'lmagan javob */
+  }
+  if (!response.ok) {
+    const message = Array.isArray(data.message) ? data.message[0] : data.message;
+    throw new Error(message || (response.status === 429 ? 'Juda köp urinish. Bir daqiqadan söng qayta urining.' : 'Kod notöğri yoki muddati ötgan.'));
+  }
+  if (!data.accessToken || !data.user || data.user.role !== 'tablet') throw new Error('Bu kod planşetni ulay olmadi.');
+  storeLoginSession(data.accessToken, data.user);
+  return data as LoginResponse;
+}
+
 /** Boshqa ishonchli kirish oqimlari (masalan, Telegram WebApp) uchun umumiy sessiya saqlash. */
 export function storeLoginSession(accessToken: string, user: AdminUser): void {
+  // Tanlangan filial brauzer bo'yicha umumiy: avvalgi hisobniki yangi hisobga o'tib ketmasin.
+  setActiveFilial(null);
   sessionStorage.setItem(TOKEN_KEY, accessToken);
   sessionStorage.setItem(USER_KEY, JSON.stringify(user));
   writeSharedCookie(TOKEN_KEY, accessToken);
@@ -110,6 +142,32 @@ function adoptSharedSession(): void {
   sessionStorage.removeItem(SIGNED_OUT_KEY);
   sessionStorage.setItem(TOKEN_KEY, token);
   sessionStorage.setItem(USER_KEY, user);
+}
+
+/**
+ * Yangi kirishdan keyin boshqa modul manziliga o'tilganda `?fresh=1` qo'shiladi: o'sha manzilning
+ * eski sessiyasi (masalan oldin Urganch planshet hisobi bilan kirilgan qabul sahifasi) yangi kirish bilan almashadi.
+ * Aks holda `adoptSharedSession` eski sessiyani saqlab qoladi va qurilma noto'g'ri filialda qolib ketadi.
+ */
+export function freshSessionUrl(url: string): string {
+  const target = new URL(url, window.location.href);
+  target.searchParams.set('fresh', '1');
+  return target.toString();
+}
+
+function adoptFreshSession(): void {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('fresh') !== '1') return;
+  const token = readSharedCookie(TOKEN_KEY);
+  const user = readSharedCookie(USER_KEY);
+  if (token && user) {
+    sessionStorage.removeItem(SIGNED_OUT_KEY);
+    sessionStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(USER_KEY, user);
+  }
+  params.delete('fresh');
+  const query = params.toString();
+  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
 }
 
 /** Profil rasmi o'zgargach saqlangan sessiyadagi foydalanuvchini yangilaydi. */
@@ -153,12 +211,15 @@ export function redirectToLogin(): void {
 
 const SIGNED_OUT_KEY = 'today_admin_signed_out';
 
+adoptFreshSession();
+
 /**
  * `intentional` — foydalanuvchi o'zi «Chiqish»ni bosdi. Shunda keyingi kirishda eski sahifaga
  * (masalan chiqilgan moduldagi `/publisher`) qaytarilmaydi; sessiya muddati tugasa esa qaytariladi.
  */
 export function logoutAdmin(intentional = false): void {
   if (intentional) sessionStorage.setItem(SIGNED_OUT_KEY, '1');
+  setActiveFilial(null);
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   removeSharedCookie(TOKEN_KEY);

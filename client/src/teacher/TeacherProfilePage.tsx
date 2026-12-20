@@ -2,8 +2,8 @@ import { Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
 import { MyAvatar } from '../admin/FileUpload';
 import { assetUrl } from '../services/siteApi';
-import MyKpiCard from '../results/MyKpiCard';
 import LessonPayCard from '../makeups/LessonPayCard';
+import { PasswordCard } from '../components/ProfileView';
 import { PageHeader } from '../admin/ui';
 import './teacher-results.css';
 
@@ -22,6 +22,6 @@ export default function TeacherProfilePage() {
       <MyAvatar />
     </section>
     <LessonPayCard />
-    <MyKpiCard />
+    <PasswordCard />
   </div>;
 }

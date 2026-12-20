@@ -1,5 +1,7 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { ReportsService } from './reports.service.js';
@@ -13,17 +15,17 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get('ceo')
-  ceo() {
-    return this.reportsService.ceo();
+  ceo(@CurrentFilial() scope: FilialScope) {
+    return this.reportsService.ceo(scope);
   }
 
   @Get('analytics')
-  analytics(@Query('from') from?: string, @Query('to') to?: string) {
-    return this.reportsService.analytics(from, to);
+  analytics(@CurrentFilial() scope: FilialScope, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reportsService.analytics(scope, from, to);
   }
 
   @Get('overview')
-  overview(@Query('from') from?: string, @Query('to') to?: string) {
-    return this.reportsService.overview(from, to);
+  overview(@CurrentFilial() scope: FilialScope, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reportsService.overview(scope, from, to);
   }
 }

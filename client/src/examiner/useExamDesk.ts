@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { cancelStudentTest, getExamQueue, startStudentTest, type ExamQueueData, type ExaminerQueueStudent } from '../services/api';
 import { CEFR_SUBJECTS, type CefrLevel, type ExamMode } from '../qabul/flowTypes';
 import { assignTablet, releaseTablet, useTablets } from '../qabul/tabletApi';
-import { cancelSitting } from '../services/examEventsApi';
+import { cancelSitting, listExamPapers, startEntranceExam, type ExamPaperChoice } from '../services/examEventsApi';
 
 /** Hali test topshirilmagan fanlar. */
 export const untestedSubjects = (student: ExaminerQueueStudent) =>
@@ -10,7 +10,6 @@ export const untestedSubjects = (student: ExaminerQueueStudent) =>
 
 /** Imtihonchi tanlaydigan vaqt chegaralari (daqiqa); 0 — cheksiz. */
 export const TIME_LIMIT_CHOICES = [0, 20, 30, 40, 45, 60, 90] as const;
-/** Daraja shartlari: har 10 ta savolda shuncha to'g'ri javob bo'lmasa test to'xtaydi. */
 /** Bosqichdagi 15 savoldan shuncha to'g'ri bo'lmasa test to'xtaydi. */
 export const MIN_CORRECT_CHOICES = [5, 6] as const;
 export type ExamOptions = { time: number; min: number };
@@ -27,6 +26,8 @@ export function useExamDesk() {
   const { tablets, refresh: refreshTablets } = useTablets();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [entrancePapers, setEntrancePapers] = useState<ExamPaperChoice[]>([]);
+  const [paperChoice, setPaperChoice] = useState<Record<string, number>>({});
 
   const refresh = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -42,6 +43,11 @@ export function useExamDesk() {
   }, []);
 
   useEffect(() => {
+    // Naşr qilingan qabul varaqlari (skill testi): kamdan-kam özgaradi, bir marta yuklanadi.
+    listExamPapers().then((list) => setEntrancePapers(list.filter((paper) => paper.format === 'entrance' && !paper.unsupported))).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     void refresh();
     const interval = window.setInterval(() => void refresh(), 5000);
     return () => window.clearInterval(interval);
@@ -53,7 +59,14 @@ export function useExamDesk() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  /** O'quvchi o'zini CEFR darajasida desa va fan ingliz tili bo'lsa — skill testi, aks holda oddiy daraja testi. */
+  /** CEFR/IELTS kursi — skill varağı (Listening, Reading, Writing); boşqa kurslar — oddiy daraja testi. */
+  const isSkillExam = (student: ExaminerQueueStudent, subject: string) => student.examKind === 'skills' && CEFR_SUBJECTS.includes(subject);
+  const entrancePapersFor = (subject: string) => entrancePapers.filter((paper) => paper.subject === subject);
+  const paperFor = (student: ExaminerQueueStudent, subject: string) => {
+    const list = entrancePapersFor(subject);
+    return list.find((paper) => paper.id === paperChoice[student.id]) ?? list[0] ?? null;
+  };
+  /** Eski CEFR darajasi (anketada endi so'ralmaydi) faqat eski yozuvlar uçun qoldi. */
   const modeFor = (student: ExaminerQueueStudent, subject: string): ExamMode =>
     student.claimedCefr && CEFR_SUBJECTS.includes(subject) ? 'cefr' : 'placement';
 
@@ -61,13 +74,29 @@ export function useExamDesk() {
     const student = queue?.students.find((entry) => entry.id === studentId);
     const subject = subjects[studentId] ?? (student ? untestedSubjects(student)[0] ?? student.subjects[0] : undefined);
     if (!student || !subject) return;
+    const skill = isSkillExam(student, subject);
     const mode = modeFor(student, subject);
     setBusyId(studentId);
     setError('');
     setNotice('');
     try {
-      if (!tablets.some((tablet) => !tablet.assignment && tablet.online)) {
-        setError('Böş planşet yöq. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.');
+      if (!tablets.some((tablet) => tablet.kind === 'qabul' && !tablet.assignment && tablet.online)) {
+        setError('Böş qabul planşeti yöq. Planşet sahifasi oçiq va kutiş rejimida ekanini tekşiring.');
+        return;
+      }
+      if (skill) {
+        const paper = paperFor(student, subject);
+        if (!paper) {
+          setError(`${subject} uçun qabul varağı naşr qilinmagan. Muallif «Savol tuzuvchi» panelida Listening, Reading va Writing varağini yaratıb naşr qilsin.`);
+          return;
+        }
+        try {
+          const started = await startEntranceExam({ paperId: paper.id, studentId });
+          setNotice(`${student.fullName} uçun «${paper.title}» ${started.tabletId}-planshetda boshlandi.`);
+        } finally {
+          await refreshTablets();
+        }
+        await refresh();
         return;
       }
       const chosen = examOptions[studentId] ?? DEFAULT_EXAM_OPTIONS;
@@ -130,11 +159,12 @@ export function useExamDesk() {
   const completed = students.filter((student) => student.examStatus === 'completed' && (
     new Date(student.createdAt).getTime() >= dayStart || student.testResults.some((result) => result.completed_at && new Date(result.completed_at).getTime() >= dayStart)
   ));
-  const freeTablets = tablets.filter((tablet) => tablet.online && !tablet.assignment).length;
+  const freeTablets = tablets.filter((tablet) => tablet.kind === 'qabul' && tablet.online && !tablet.assignment).length;
 
   return {
-    loading, refreshing, busyId, error, notice, setError, setNotice, tablets, students, waiting, stuck, completed, freeTablets,
+    loading, refreshing, busyId, error, notice, setError, setNotice, tablets, refreshTablets, students, waiting, stuck, completed, freeTablets,
     inProgress: onTablet.size + stuck.length,
+    isSkillExam, entrancePapersFor, paperFor, setPaperChoice,
     subjectFor: (student: ExaminerQueueStudent) => subjects[student.id] ?? (untestedSubjects(student).length ? untestedSubjects(student) : student.subjects)[0] ?? '',
     optionsFor: (student: ExaminerQueueStudent) => examOptions[student.id] ?? DEFAULT_EXAM_OPTIONS,
     setOptions: (studentId: string, patch: Partial<ExamOptions>) => setExamOptions((current) => ({ ...current, [studentId]: { ...(current[studentId] ?? DEFAULT_EXAM_OPTIONS), ...patch } })),

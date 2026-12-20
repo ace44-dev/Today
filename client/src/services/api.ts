@@ -153,6 +153,8 @@ export type ExamTest = {
   minCorrect: number | null;
   /** Taymer ketayotgan bo'lsa qolgan soniyalar. */
   remainingSec: number | null;
+  /** Har bosqichdagi savollar soni (bankda kam bo'lsa 15 dan kam). Eski serverda bo'lmasligi mumkin. */
+  levelSizes?: number[];
   questions: Array<{ id: number; prompt: string; choices: string[] }>;
 };
 
@@ -275,6 +277,8 @@ export interface StudentGroupRef {
 
 export interface Student {
   id: string;
+  /** Qabul qilingan filial (umumiy rejimda belgi ko'rsatish uchun). */
+  filialId?: number;
   /** So'rovnomada xodim e'tibori talab qiladigan javoblar soni. */
   psychFlags?: number;
   fullName: string;
@@ -308,6 +312,13 @@ export interface Student {
   dealNote?: string;
   dealAt?: string | null;
   dealByName?: string | null;
+  /** Suhbatda kelishilgan narx (faqat "kelishildi" bo'lsa). */
+  dealPrice?: number | null;
+  dealDiscountType?: "percent" | "sum" | null;
+  dealDiscountValue?: number | null;
+  dealMonthly?: number | null;
+  dealStartDate?: string | null;
+  dealFirstMonth?: number | null;
   examStatus: "waiting" | "in_progress" | "completed";
   testSubject: string | null;
   testResults: StudentTestResult[];
@@ -318,6 +329,8 @@ export interface Student {
 
 export interface StudentStats {
   total: number;
+  /** Ro'yxatdan o'tganiga 24 soatdan oshgan, imtihon olinmaganlar. */
+  untested: number;
   waiting: number;
   testing: number;
   tested: number;
@@ -332,6 +345,7 @@ export interface GroupSlot {
 }
 
 export interface Group {
+  filialId?: number;
   id: number;
   name: string;
   subject: string;
@@ -373,7 +387,10 @@ export interface StaffUser {
   role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher";
   isActive: boolean;
   position: string | null;
-  branchName: string | null;
+  /** Xodim filiali (markaziy rollarda va yuristda null; yurist uchun `filialIds`). */
+  filialId: number | null;
+  filialName: string | null;
+  filialIds: number[];
   subject: string | null;
   avatarUrl: string | null;
   lastLoginAt: string | null;
@@ -392,7 +409,16 @@ export type DealCounts = { pending: number; agreed: number; declined: number };
 export const getDealsPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<Student>>(`/students/deals${buildQuery(params)}`);
 export const getDealCounts = () => adminApi<DealCounts>("/students/deals/counts");
-export const decideDeal = (id: string, input: { decision: "agreed" | "declined"; note?: string }) =>
+export type DealInput = {
+  decision: "agreed" | "declined";
+  note?: string;
+  price?: number;
+  discountType?: "percent" | "sum";
+  discountValue?: number;
+  startDate?: string;
+  firstMonth?: number;
+};
+export const decideDeal = (id: string, input: DealInput) =>
   adminApi<Student>(`/students/${id}/deal`, { method: "POST", body: JSON.stringify(input) });
 export const getStudentStats = () => adminApi<StudentStats>("/students/stats");
 export const getStudent = (id: string) => adminApi<Student>(`/students/${id}`);
@@ -411,7 +437,7 @@ export type StudentCredentials = { accessCode: string; password: string; fullNam
 /** `credentials` faqat menejer qo'shganda va o'quvchi panelida hisobi hali bo'lmasa keladi (parol bir marta). */
 export const addGroupMember = (groupId: number, studentId: string) =>
   adminApi<GroupDetail & { credentials: StudentCredentials | null }>(`/groups/${groupId}/members`, { method: "POST", body: JSON.stringify({ studentId }) });
-export type StudentAccount = { available: boolean; accessCode: string | null };
+export type StudentAccount = { available: boolean; accessCode: string | null; password: string | null; hasPassword: boolean };
 export const getStudentAccount = (id: string) => adminApi<StudentAccount>(`/students/${id}/account`);
 export const resetStudentAccount = (id: string) => adminApi<StudentCredentials>(`/students/${id}/account/reset`, { method: "POST" });
 /** Guruhdan chiqarish sabablari (kalit serverdagi `departure-reasons.ts` bilan bir xil). */
@@ -451,13 +477,13 @@ export const getGroupDepartures = (days: number) => adminApi<GroupDepartures>(`/
 export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
 export const getStaffUsersPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<StaffUser>>(`/users${buildQuery(params)}`);
-export type StaffProfileInput = { position?: string; branchName?: string; subject?: string };
+export type StaffProfileInput = { position?: string; filialId?: number; filialIds?: number[]; subject?: string };
 
 export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password?: string; monthlySalary?: number; role: StaffUser["role"] } & StaffProfileInput) =>
   adminApi<StaffUser & { generatedPassword?: string }>("/users", { method: "POST", body: JSON.stringify(input) });
 export const resetStaffPassword = (id: number) =>
   adminApi<{ id: number; email: string; password: string }>(`/users/${id}/reset-password`, { method: "POST" });
-export const updateStaffUser = (id: number, input: Partial<{ monthlySalary: number | null; fullName: string; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
+export const updateStaffUser = (id: number, input: Partial<{ monthlySalary: number | null; fullName: string; email: string; filialId: number; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
   adminApi<StaffUser>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 
 /** O'quvchi kartasi (GET /students/:id/profile). */
@@ -493,6 +519,7 @@ export interface StudentProfile {
     testResults: ProfileTestResult[];
     claimedCefr: string | null;
     preferredTimes: string[];
+    transferredIn?: boolean;
     psychSubmitted: boolean;
     cefrOutcome: {
       claimed: string;
@@ -522,7 +549,7 @@ export interface StudentProfile {
     averages: { lesson: number | null; homework: number | null; conduct: number | null };
   };
   lessons: ProfileLesson[];
-  payments: Array<{ id: number; amount: number; method: "cash" | "card" | "transfer"; paidAt: string; note: string; groupName: string | null }>;
+  payments: Array<{ id: number; amount: number; method: string; paidAt: string; note: string; groupName: string | null }>;
   finance: { expected: number; monthly: number; paid: number; debt: number };
 }
 

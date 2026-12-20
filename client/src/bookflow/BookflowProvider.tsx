@@ -15,8 +15,12 @@ export function BookflowProvider({ children }: { children: ReactNode }) {
 	const [message, setMessage] = useState<Toast | null>(null)
 	const user = getAdminUser()
 	const ownBranch = useMemo(
-		() => state.branches.find(branch => branch.name.toLowerCase() === user?.branchName?.trim().toLowerCase())?.id ?? null,
-		[state.branches, user?.branchName],
+		() => {
+			if (user?.role !== 'branch') return null
+			const byFilial = user.filialId == null ? undefined : state.branches.find(branch => branch.filialId === user.filialId)
+			return (byFilial ?? state.branches.find(branch => branch.name.toLowerCase() === user.branchName?.trim().toLowerCase()))?.id ?? null
+		},
+		[state.branches, user],
 	)
 	const [picked, setPicked] = useState(() => window.localStorage.getItem(BRANCH_KEY) ?? '')
 	const branchId = ownBranch ?? (state.branches.some(branch => branch.id === picked) ? picked : state.branches[0]?.id ?? '')

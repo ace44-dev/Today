@@ -4,6 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import ExcelJS from 'exceljs';
 import { DataSource } from 'typeorm';
 import { readPdfPages } from '../common/pdf-text.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { matchExistingIds, normalizeUnits, unitsFromRows, type UnitInput } from './course-plan-parse.js';
 
 export const PLAN_FILE_MAX_BYTES = 5 * 1024 * 1024;
@@ -153,12 +154,12 @@ export class CoursePlansService {
 
   /** Mavzularni almashtiradi: id si bor yoki nomi mos kelganlar saqlanadi, qolganlari qo'shiladi/o'chadi. */
   /** Guruhning fani va uning tasdiqlangan rejasi, o'tilgan mavzular bo'yicha jarayon. O'qituvchi faqat o'z guruhini ko'radi. */
-  async groupPlan(schoolGroupId: number, actor: Actor) {
+  async groupPlan(schoolGroupId: number, actor: Actor, scope: FilialScope) {
     const [group]: { subject: string | null; teacherUserId: number }[] = await this.dataSource.query(
       `SELECT g.subject, t.user_id AS "teacherUserId"
        FROM school_groups sg JOIN teachers t ON t.id = sg.teacher_id LEFT JOIN groups g ON g.id = sg.admin_group_id
-       WHERE sg.id = $1`,
-      [schoolGroupId],
+       WHERE sg.id = $1 AND sg.filial_id = ANY($2::int[])`,
+      [schoolGroupId, scope.ids],
     );
     if (!group || (actor.role === 'teacher' && group.teacherUserId !== actor.sub)) throw new NotFoundException('Guruh topilmadi yoki sizga biriktirilmagan.');
     const subject = group.subject?.trim() ?? '';
@@ -176,10 +177,10 @@ export class CoursePlansService {
   }
 
   /** O'qituvchi darsni rejadagi mavzuga bog'laydi (yoki bog'lanishni olib tashlaydi). Dars mavzu matni rejadagi nomga o'zgaradi. */
-  async setLessonUnit(lessonId: number, unitId: number | null, actor: Actor) {
+  async setLessonUnit(lessonId: number, unitId: number | null, actor: Actor, scope: FilialScope) {
     const [lesson]: { groupId: number; topic: string }[] = await this.dataSource.query(`SELECT group_id AS "groupId", topic FROM lesson_plans WHERE id = $1`, [lessonId]);
     if (!lesson) throw new NotFoundException('Dars topilmadi.');
-    const plan = await this.groupPlan(lesson.groupId, actor);
+    const plan = await this.groupPlan(lesson.groupId, actor, scope);
     if (unitId === null) {
       await this.dataSource.query(`UPDATE lesson_plans SET unit_id = NULL, updated_at = now() WHERE id = $1`, [lessonId]);
       return { lessonId, unitId: null, topic: lesson.topic };

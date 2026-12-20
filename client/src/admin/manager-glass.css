@@ -253,3 +253,21 @@
 @media (max-width: 1100px) {
   .mg-app .mg-nav-group.is-closed .mg-nav-link { height: 40px; margin-top: 0; opacity: 1; transform: none; visibility: visible; pointer-events: auto; }
 }
+
+/* Yon paneldagi filial bloki (FilialSwitch) */
+.mg-t-glass .mg-filial { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 6px; padding: 8px 10px; border-radius: 10px; background: rgb(255 255 255 / 70%); color: var(--mg-text); font-size: 13px; font-weight: 700; line-height: 18px; }
+.mg-t-glass .mg-filial svg { flex: none; color: var(--mg-text-3); }
+.mg-t-glass .mg-filial span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-t-glass .mg-filial-select select { min-width: 0; flex: 1; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; outline: none; }
+.mg-t-glass .mg-filial-select:focus-within { outline: 2px solid #86efac; outline-offset: 2px; }
+.mg-t-glass.is-collapsed .mg-filial { justify-content: center; padding: 8px 0; }
+.mg-t-glass.is-collapsed .mg-filial span, .mg-t-glass.is-collapsed .mg-filial select { display: none; }
+
+/* Yon menyudagi hisoblagich (masalan, "Imtihonsiz qolganlar"). */
+.mg-t-glass .mg-nav-link { position: relative; }
+.mg-t-glass .mg-nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
+.mg-t-glass.is-collapsed .mg-nav-badge { position: absolute; top: 2px; right: 4px; margin: 0; min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
+
+/* Filialga bog'liq bo'lmagan (umumiy) bo'lim belgisi */
+.mg-t-glass .mg-global-pill { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgb(79 209 161 / 45%); background: rgb(79 209 161 / 14%); color: var(--mg-forest); font-size: 13px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) { .mg-t-glass .mg-global-pill { display: none; } }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { CircleHelp, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CircleHelp, ClipboardPaste, Download, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import {
   createExamQuestion,
   deleteExamQuestion,
@@ -16,7 +17,45 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const LEVEL_NAMES = ["1-bosqich (oson)", "2-bosqiç (örta)", "3-bosqich (murakkab)"];
-const REQUIRED_PER_LEVEL = 15; // server ham shuni talab qiladi (3 bosqich × 15 savol)
+const REQUIRED_PER_LEVEL = 5; // server ham shuni talab qiladi (har bosqichda kamida 5; test 15 tagacha oladi)
+
+/** Matn formati namunasi: muallif Word yoki Telegramdan shu ko'rinishda nusxalaydi. */
+const SAMPLE_TEXT = `1-bosqich
+1. Kuchning SI birligi?
+A) Joul
+*B) Nyuton
+C) Vatt
+D) Paskal
+
+2. Massaning SI birligi?
+A) Kilogramm
+B) Gramm
+C) Tonna
+D) Milligramm
+Javob: A
+
+2-bosqich
+1. Tezlikni topish formulasi?
+A) v = s * t
+*B) v = s / t
+C) v = t / s
+D) v = s + t
+`;
+
+function downloadSample() {
+  const url = URL.createObjectURL(new Blob([SAMPLE_TEXT], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "savollar-namuna.txt";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** CEFR/IELTS kursi uçun qabul savol banki emas, skill varağı (Listening, Reading, Writing) bilan öttadi. */
+const SKILL_ENTRANCE: Record<string, { slug: string; text: string }> = {
+  IELTS: { slug: "ielts", text: "IELTS kursini tanlagan abituriyent bu bankdan emas, skill varağidan (Listening, Reading, Writing) imtihon topşiradi." },
+  "Ingliz tili": { slug: "ingliz-tili", text: "Bu bank General English va Speaking uçun. CEFR kursini tanlagan abituriyent skill varağidan (Listening, Reading, Writing) topşiradi." },
+};
 
 export default function QuestionsPage() {
   const [subjects, setSubjects] = useState<ExamSubject[]>([]);
@@ -27,6 +66,7 @@ export default function QuestionsPage() {
   const [notice, setNotice] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const search = useDebounced(query.trim());
@@ -85,26 +125,31 @@ export default function QuestionsPage() {
     }
   }
 
-  async function onImportFile(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  async function runImport(file: File) {
     setImporting(true);
     setActionError("");
     setNotice("");
     try {
-      const result = await importExamQuestions(file);
+      const result = await importExamQuestions(file, { subject, level });
       setNotice(
         result.failed === 0
-          ? `${result.created} ta savol import qilindi.`
+          ? `${result.created} ta savol yuklandi.`
           : `${result.created} ta saqlandi, ${result.failed} ta xato: ${result.errors.slice(0, 3).join("; ")}${result.errors.length > 3 ? "…" : ""}`,
       );
       await refresh();
+      return result;
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Import xatosi.");
+      setActionError(cause instanceof Error ? cause.message : "Yuklashda xato.");
+      return null;
     } finally {
       setImporting(false);
     }
+  }
+
+  async function onImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) await runImport(file);
   }
 
   return (
@@ -112,19 +157,22 @@ export default function QuestionsPage() {
       <PageHeader
         icon={<CircleHelp size={24} />}
         title="Qabul testi savollari"
-        description={`Daraja aniqlaş testi: 3 bosqiç. Har fan uçun har bosqiçda kamida ${REQUIRED_PER_LEVEL} ta faol savol bölişi şart.`}
+        description={`Qabul daraja testi: 3 bosqiç, har bosqiçda kamida ${REQUIRED_PER_LEVEL} ta faol savol. Savollar kurslardagi fanlar böyiça.`}
         actions={<>
           <input
             ref={fileInput}
             type="file"
-            accept=".json,.csv,.txt"
+            accept=".txt,.json,.csv"
             className="hidden"
             onChange={(e) => void onImportFile(e)}
           />
-          <button type="button" disabled={importing} onClick={() => fileInput.current?.click()} className={secondaryButton}>
+          <button type="button" disabled={!subject} onClick={() => setPasting(true)} className={secondaryButton}>
+            <ClipboardPaste size={16} /> Matndan yuklaş
+          </button>
+          <button type="button" disabled={importing || !subject} onClick={() => fileInput.current?.click()} className={secondaryButton}>
             <Upload size={16} /> {importing ? "Yuklanmoqda…" : "Fayldan yuklaş"}
           </button>
-          <button type="button" onClick={() => void refresh()} className={secondaryButton}><RefreshCw size={16} /> Yangilaş</button>
+          <button type="button" onClick={() => void refresh()} aria-label="Yangilaş" title="Yangilaş" className={secondaryButton}><RefreshCw size={16} /></button>
           <button type="button" onClick={() => setEditing("new")} disabled={!subject} className={primaryButton}><Plus size={16} /> Yangi savol</button>
                 </>}
       />
@@ -145,6 +193,13 @@ export default function QuestionsPage() {
           </button>
         ))}
       </div>
+
+      {SKILL_ENTRANCE[subject] && (
+        <p className="mb-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
+          {SKILL_ENTRANCE[subject].text}{" "}
+          <Link to={`/author/exams/${SKILL_ENTRANCE[subject].slug}`} className="font-semibold underline">Qabul varağini ochiş</Link>
+        </p>
+      )}
 
       {current && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -173,7 +228,7 @@ export default function QuestionsPage() {
 
       {current && !current.ready && (
         <p className="mb-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
-          Bu fan böyiça test ötkazib bölmaydi: tört darajaning har birida ham kamida {REQUIRED_PER_LEVEL} ta faol savol kerak.
+          Bu fan böyiça test ötkazib bölmaydi: uç bosqiçning har birida kamida {REQUIRED_PER_LEVEL} ta faol savol kerak.
         </p>
       )}
 
@@ -188,7 +243,7 @@ export default function QuestionsPage() {
               <li key={question.id} className={`flex items-start justify-between gap-4 px-5 py-4 ${question.isActive ? "" : "opacity-60"}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-gray-900"><span className="mr-2 text-gray-400">{(list.page - 1) * list.pageSize + index + 1}.</span>{question.prompt}</p>
-                  {question.options?.length === 4 ? (
+                  {question.options && question.options.length >= MIN_OPTIONS ? (
                     <ul className="mt-1.5 space-y-0.5 text-sm text-gray-600">
                       {question.options.map((option, i) => (
                         <li key={i} className={i === question.correctIndex ? "font-semibold text-green-700" : ""}>
@@ -214,6 +269,19 @@ export default function QuestionsPage() {
         <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
 
+      {pasting && (
+        <PasteDialog
+          subject={subject}
+          level={level}
+          busy={importing}
+          onClose={() => setPasting(false)}
+          onImport={async (text) => {
+            const result = await runImport(new File([text], "savollar.txt", { type: "text/plain" }));
+            if (result && result.created > 0) setPasting(false);
+          }}
+        />
+      )}
+
       {editing && (
         <QuestionDialog
           question={editing === "new" ? null : editing}
@@ -228,7 +296,9 @@ export default function QuestionsPage() {
   );
 }
 
-const OPTION_LABELS = ["A", "B", "C", "D"];
+const OPTION_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const MIN_OPTIONS = 2;
+const MAX_OPTIONS = OPTION_LABELS.length;
 
 function QuestionDialog({ question, subject, level, subjectNames, onClose, onSaved }: {
   question: ExamQuestion | null;
@@ -241,14 +311,15 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
   const [subjectValue, setSubjectValue] = useState(question?.subject ?? subject);
   const [levelValue, setLevelValue] = useState(question?.level ?? level);
   const [prompt, setPrompt] = useState(question?.prompt ?? "");
-  const initialOptions = question?.options?.length === 4
+  const initialOptions = question?.options && question.options.length >= MIN_OPTIONS
     ? [...question.options]
     : question
       ? [question.answer, "", "", ""]
       : ["", "", "", ""];
   const [options, setOptions] = useState<string[]>(initialOptions);
   const [correctIndex, setCorrectIndex] = useState(question?.correctIndex ?? 0);
-  const [topic, setTopic] = useState(question?.topic ?? "");
+  // Mavzu endi so'ralmaydi; tahrirlanayotgan savolning eski mavzusi saqlanib qoladi.
+  const topic = question?.topic ?? "";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -256,14 +327,25 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
     setOptions((current) => current.map((item, i) => (i === index ? value : item)));
   }
 
+  function addOption() {
+    setOptions((current) => (current.length < MAX_OPTIONS ? [...current, ""] : current));
+  }
+
+  /** Variantni olib tashlaydi; to'g'ri javob belgisi o'z variantida qoladi (o'chirilgan bo'lsa A ga qaytadi). */
+  function removeOption(index: number) {
+    if (options.length <= MIN_OPTIONS) return;
+    setOptions((current) => current.filter((_, i) => i !== index));
+    setCorrectIndex((current) => (current === index ? 0 : current > index ? current - 1 : current));
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     const trimmed = options.map((item) => item.trim());
     if (trimmed.some((item) => !item)) {
-      setError("4 ta javob variantining barçasini töldiring.");
+      setError("Barça javob variantlarini töldiring yoki ortiqçasini olib taşlang.");
       return;
     }
-    if (new Set(trimmed).size !== 4) {
+    if (new Set(trimmed).size !== trimmed.length) {
       setError("Javob variantlari bir-biridan farq qilişi kerak.");
       return;
     }
@@ -292,8 +374,9 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
       <ErrorNote message={error} />
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm font-semibold text-gray-700">Fan
-          <input required list="exam-subjects" minLength={2} maxLength={100} value={subjectValue} onChange={(e) => setSubjectValue(e.target.value)} className={`mt-1.5 ${inputClass}`} />
-          <datalist id="exam-subjects">{subjectNames.map((name) => <option key={name} value={name} />)}</datalist>
+          <select required value={subjectValue} onChange={(e) => setSubjectValue(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            {subjectNames.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
         </label>
         <label className="block text-sm font-semibold text-gray-700">Bosqiç
           <select value={levelValue} onChange={(e) => setLevelValue(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
@@ -326,15 +409,58 @@ function QuestionDialog({ question, subject, level, subjectNames, onClose, onSav
                 placeholder={`Variant ${OPTION_LABELS[index]}`}
                 className={`flex-1 ${inputClass}`}
               />
+              {options.length > MIN_OPTIONS && (
+                <button type="button" onClick={() => removeOption(index)} aria-label={`${OPTION_LABELS[index]} variantni olib taşlaş`} title="Variantni olib taşlaş"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-400 transition hover:bg-red-50 hover:text-red-600">
+                  <X size={16} />
+                </button>
+              )}
             </div>
           ))}
+          {options.length < MAX_OPTIONS && (
+            <button type="button" onClick={addOption} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-green-700 transition hover:bg-green-50">
+              <Plus size={16} /> Variant qöşiş
+            </button>
+          )}
         </div>
       </fieldset>
-      <label className="block text-sm font-semibold text-gray-700">Mavzu (ixtiyoriy)
-        <input maxLength={120} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Masalan: Kasrlar" className={`mt-1.5 ${inputClass}`} />
-        <span className="mt-1 block text-xs font-normal text-gray-500">Öquvçi guruhga qöşilganda öqituvçiga qaysi mavzularda bilimi kamligi şu böyiça yuboriladi.</span>
-      </label>
       <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
+    </Dialog>
+  );
+}
+
+function PasteDialog({ subject, level, busy, onClose, onImport }: {
+  subject: string;
+  level: number;
+  busy: boolean;
+  onClose: () => void;
+  onImport: (text: string) => Promise<void>;
+}) {
+  const [text, setText] = useState("");
+  return (
+    <Dialog
+      title="Matndan yuklaş"
+      description={`${subject} · bosqiç sarlavhasi bölmasa, ${level}-bosqiçga qöşiladi.`}
+      onClose={onClose}
+      onSubmit={(event) => { event.preventDefault(); if (text.trim()) void onImport(text); }}
+      wide
+    >
+      <textarea
+        required
+        rows={14}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={SAMPLE_TEXT}
+        className={`${inputClass} font-mono text-[13px] leading-relaxed`}
+      />
+      <p className="text-xs leading-relaxed text-gray-500">
+        Savol raqami bilan boşlanadi, variantlar A) B) C) D). Töğri variant oldiga * qöyiladi yoki savoldan keyin “Javob: B” yoziladi.
+        “2-bosqich” sarlavhasi keyingi savollarni şu bosqiçga qöyadi.
+      </p>
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy || !text.trim()} className={`${primaryButton} flex-1 justify-center`}>{busy ? "Yuklanmoqda…" : "Yuklaş"}</button>
+        <button type="button" onClick={downloadSample} className={secondaryButton}><Download size={16} /> Namuna</button>
+      </div>
     </Dialog>
   );
 }

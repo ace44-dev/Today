@@ -1,8 +1,12 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsEmail,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -11,6 +15,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { IsUploadPath } from '../../uploads/upload-path.js';
 import { STAFF_ROLES, type StaffRole } from '../../auth/roles.js';
@@ -63,11 +68,19 @@ export class CreateUserDto {
   @MaxLength(120)
   position?: string;
 
-  /** Filial nomi (faqat `branch` roli uchun). */
+  /** Filial (markaziy bo'lmagan rollar uchun majburiy; yuristdan boshqasida bitta). */
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  branchName?: string;
+  @IsInt()
+  @Min(1)
+  filialId?: number;
+
+  /** Yurist biriktirilgan filiallar (kamida bitta). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @IsInt({ each: true })
+  filialIds?: number[];
 
   /** O'qituvchi fani (faqat `teacher` roli uchun). */
   @IsOptional()
@@ -87,6 +100,15 @@ export class UpdateUserDto {
   @MaxLength(150)
   fullName?: string;
 
+  /** Login (email) xatosini tuzatish uchun. */
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(150)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  email?: string;
+
+  /** Bo'sh qator — telefon o'chiriladi. */
+  @ValidateIf((_, value) => value !== '')
   @IsOptional()
   @IsString()
   @Matches(/^\+?[0-9][0-9\s()-]{6,28}$/, {
@@ -108,11 +130,19 @@ export class UpdateUserDto {
   @MaxLength(120)
   position?: string;
 
-  /** Filial nomi (faqat `branch` roli uchun). */
+  /** Filial (markaziy bo'lmagan rollar uchun; yuristdan boshqasida bitta). */
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  branchName?: string;
+  @IsInt()
+  @Min(1)
+  filialId?: number;
+
+  /** Yurist biriktirilgan filiallar (kamida bitta). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @IsInt({ each: true })
+  filialIds?: number[];
 
   /** O'qituvchi fani (faqat `teacher` roli uchun). */
   @IsOptional()

@@ -1,7 +1,21 @@
 
 import { getAdminToken, logoutAdmin, redirectToLogin } from './auth';
+import { getActiveFilial } from './filialStore';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
+
+/** Server xatosi: HTTP holati va javobdagi qo'shimcha maydonlar (masalan `retryAfterSec`) bilan. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly data: Record<string, unknown>;
+
+  constructor(message: string, status: number, data: Record<string, unknown>) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
 
 export async function adminApi<T>(
   endpoint: string,
@@ -20,6 +34,7 @@ export async function adminApi<T>(
     headers: {
       ...options.headers,
       Authorization: `Bearer ${token}`,
+      ...(getActiveFilial() ? { 'X-Filial': getActiveFilial() as string } : {}),
       // FormData (fayl yuklash) uchun brauzer o'zi boundary bilan Content-Type qo'yadi.
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     },
@@ -37,9 +52,11 @@ export async function adminApi<T>(
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(
+    throw new ApiError(
       (Array.isArray(data.message) ? data.message.join(' ') : data.message) ||
         'API sörovida xatolik.',
+      response.status,
+      data,
     );
   }
 
@@ -48,6 +65,27 @@ export async function adminApi<T>(
   }
 
   return response.json() as Promise<T>;
+}
+
+/** Himoyalangan faylni (masalan, o'quvchi ovoz yozuvi) token bilan yuklab, Blob qaytaradi: `<audio src>` sarlavha yubora olmaydi. */
+export async function adminBlob(endpoint: string): Promise<Blob> {
+  const token = getAdminToken();
+  if (!token) {
+    logoutAdmin();
+    redirectToLogin();
+    throw new Error('Admin avtorizatsiyasi talab qilinadi.');
+  }
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    headers: { Authorization: `Bearer ${token}`, ...(getActiveFilial() ? { 'X-Filial': getActiveFilial() as string } : {}) },
+  });
+  if (response.status === 401) {
+    logoutAdmin();
+    redirectToLogin();
+    throw new Error('Sessiya tugagan. Qayta tizimga kiring.');
+  }
+  if (response.status === 403) throw new Error('Bu amal uçun huquqingiz yetarli emas.');
+  if (!response.ok) throw new Error(response.status === 404 ? 'Yozuv topilmadi.' : 'Yozuvni yuklab bölmadi.');
+  return response.blob();
 }
 
 /** Server `?page=` bilan qaytaradigan sahifalangan ro'yxat. */

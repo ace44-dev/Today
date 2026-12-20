@@ -1,3 +1,5 @@
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import {
   BadRequestException,
   Body,
@@ -38,20 +40,20 @@ export class SchoolController {
   @Get('admin/bootstrap')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get teachers, groups, and upcoming lesson plans for management' })
-  adminBootstrap() {
-    return this.schoolService.adminBootstrap();
+  adminBootstrap(@CurrentFilial() scope: FilialScope) {
+    return this.schoolService.adminBootstrap(scope);
   }
 
   @Post('admin/teachers')
   @UseGuards(JwtAuthGuard)
-  createTeacher(@Body() dto: CreateTeacherDto) {
-    return this.schoolService.createTeacher(dto);
+  createTeacher(@Body() dto: CreateTeacherDto, @CurrentFilial() scope: FilialScope) {
+    return this.schoolService.createTeacher(dto, scope);
   }
 
   @Post('admin/groups')
   @UseGuards(JwtAuthGuard)
-  createGroup(@Body() dto: CreateSchoolGroupDto) {
-    return this.schoolService.createGroup(dto);
+  createGroup(@Body() dto: CreateSchoolGroupDto, @CurrentFilial() scope: FilialScope) {
+    return this.schoolService.createGroup(dto, scope);
   }
 
   @Post('admin/groups/:groupId/students')
@@ -59,14 +61,15 @@ export class SchoolController {
   createStudent(
     @Param('groupId', ParseIntPipe) groupId: number,
     @Body() dto: CreateSchoolStudentDto,
+    @CurrentFilial() scope: FilialScope,
   ) {
-    return this.schoolService.createStudent(groupId, dto);
+    return this.schoolService.createStudent(groupId, dto, scope);
   }
 
   @Post('admin/lesson-plans')
   @UseGuards(JwtAuthGuard)
-  createLessonPlan(@Body() dto: CreateLessonPlanDto, @Req() request: AuthRequest) {
-    return this.schoolService.createLessonPlan(dto, request.user.sub);
+  createLessonPlan(@Body() dto: CreateLessonPlanDto, @Req() request: AuthRequest, @CurrentFilial() scope: FilialScope) {
+    return this.schoolService.createLessonPlan(dto, request.user.sub, scope);
   }
 
   @Get('teacher/dashboard')

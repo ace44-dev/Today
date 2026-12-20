@@ -1,3 +1,6 @@
+import { CurrentFilial } from '../filials/current-filial.js';
+import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import {
   Body,
   Controller,
@@ -20,30 +23,31 @@ const STAFF = STAFF_ROLES.filter((role) => role !== 'tablet');
 
 @ApiTags('Tasks')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, FilialOwnedGuard)
 @Controller()
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Get('tasks')
   @Roles(...STAFF)
-  list(@Req() request: AuthenticatedRequest, @Query('assigneeId') assigneeId?: string, @Query('status') status?: string) {
-    return this.tasksService.list(request.user!, { assigneeId: Number(assigneeId) || undefined, status });
+  list(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope, @Query('assigneeId') assigneeId?: string, @Query('status') status?: string) {
+    return this.tasksService.list(request.user!, scope, { assigneeId: Number(assigneeId) || undefined, status });
   }
 
   @Get('tasks/stats')
   @Roles('superadmin')
-  stats() {
-    return this.tasksService.stats();
+  stats(@CurrentFilial() scope: FilialScope) {
+    return this.tasksService.stats(scope);
   }
 
   @Get('tasks/assignees')
   @Roles('superadmin', 'manager')
-  assignees(@Req() request: AuthenticatedRequest) {
-    return this.tasksService.assignees(request.user!.role);
+  assignees(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.tasksService.assignees(request.user!.role, scope);
   }
 
   @Get('tasks/:id')
+  @FilialOwned('tasks')
   @Roles(...STAFF)
   get(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
     return this.tasksService.get(id, request.user!);
@@ -51,17 +55,19 @@ export class TasksController {
 
   @Post('tasks')
   @Roles('superadmin', 'manager')
-  create(@Body() dto: CreateTaskDto, @Req() request: AuthenticatedRequest) {
-    return this.tasksService.create(dto, request.user!);
+  create(@Body() dto: CreateTaskDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.tasksService.create(dto, request.user!, scope);
   }
 
   @Patch('tasks/:id')
+  @FilialOwned('tasks')
   @Roles('superadmin', 'manager')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTaskDto, @Req() request: AuthenticatedRequest) {
-    return this.tasksService.update(id, dto, request.user!);
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTaskDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.tasksService.update(id, dto, request.user!, scope);
   }
 
   @Patch('tasks/:id/steps/:stepId/complete')
+  @FilialOwned('tasks')
   @Roles(...STAFF)
   completeStep(
     @Param('id', ParseIntPipe) id: number,
@@ -72,6 +78,7 @@ export class TasksController {
   }
 
   @Delete('tasks/:id')
+  @FilialOwned('tasks')
   @Roles('superadmin', 'manager')
   remove(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
     return this.tasksService.remove(id, request.user!);

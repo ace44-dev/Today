@@ -16,6 +16,7 @@ import {
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { PairTabletDto } from './dto/pair-tablet.dto.js';
 import {
   JwtAuthGuard,
   type AuthenticatedRequest,
@@ -41,8 +42,17 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Post('tablet-pair')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Planşetni bir martalik kod bilan ulaş' })
+  pairTablet(@Body() dto: PairTabletDto) {
+    return this.authService.pairTablet(dto);
+  }
+
   @Post('change-password')
-  @Roles('superadmin', 'manager', 'examiner', 'publisher')
+  @Roles('superadmin', 'manager', 'examiner', 'publisher', 'teacher', 'accountant', 'author', 'warehouse', 'branch', 'yurist', 'support_teacher')
   @UseGuards(JwtAuthGuard, RateLimitGuard)
   @RateLimit(5, 60)
   @HttpCode(HttpStatus.OK)

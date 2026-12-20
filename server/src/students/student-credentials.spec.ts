@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as bcrypt from 'bcryptjs';
 import { ACCESS_CODE_LENGTH, ACCESS_CODE_PREFIX, generateAccessCode, issueStudentCredentials, STUDENT_PASSWORD_LENGTH } from './student-credentials.js';
+import { decryptPassword } from './password-vault.js';
 
 describe('generateAccessCode', () => {
   it('TD- va 5 ta öxşaş belgisiz harf yoki raqam', () => {
@@ -13,6 +14,7 @@ describe('generateAccessCode', () => {
 });
 
 describe('issueStudentCredentials', () => {
+  beforeAll(() => { process.env.JWT_SECRET ||= 'test-secret'; });
   /** Birinchi so'rov: kod bandmi (SELECT), ikkinchisi: yozish (UPDATE). */
   const db = (taken: unknown[][], updated: unknown[] = [{ accessCode: 'TD-AAAAA' }]) => {
     const query = vi.fn(async (sql: string, _params?: unknown[]) => (sql.startsWith('SELECT') ? (taken.shift() ?? []) : updated));
@@ -28,6 +30,9 @@ describe('issueStudentCredentials', () => {
     expect(update[1]![0]).toBe(7);
     expect(update[1]![2]).not.toBe(result.password);
     expect(await bcrypt.compare(result.password, update[1]![2] as string)).toBe(true);
+    // menejer ko'rishi uchun shifrlangan nusxa ham yoziladi va qaytarib ochiladi
+    expect(update[1]![3]).not.toBe(result.password);
+    expect(decryptPassword(update[1]![3] as string)).toBe(result.password);
   });
 
   it('kod band bölsa boşqa kod tanlanadi (yozişgaça tekşiriladi)', async () => {

@@ -7,7 +7,6 @@ import { branchDebt, branchName, dueLabel, formatSum, openPrintOrders, outstandi
 import ReceiveModal from '../ReceiveModal'
 import { WAREHOUSE, type PrintOrder } from '../types'
 import { Kpi, PageHead } from '../ui'
-import MyKpiCard from '../../results/MyKpiCard';
 import { StatusPill } from '../track'
 import { fmtDate, summarize } from '../format'
 
@@ -31,7 +30,6 @@ export default function WarehouseDashboard() {
 	}))
 
 	return <div className="bf-view">
-		<MyKpiCard />
 		<PageHead icon={Warehouse} title="Markaziy ombor" />
 
 		<section className="bf-kpis" aria-label="Ombor körsatkiçlari">

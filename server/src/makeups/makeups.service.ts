@@ -1,3 +1,5 @@
+import type { FilialScope } from '../filials/filial-scope.js';
+import { userInScope } from '../filials/user-scope.js';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { syncMakeups } from './makeups-sync.js';
@@ -32,10 +34,10 @@ export class MakeupsService {
   }
 
   /** Superadmin/menejer — hammasi; support teacher — ochiq (olish mumkin) va o'ziga tegishlilar. */
-  async list(actor: Actor, status?: string) {
+  async list(actor: Actor, status: string | undefined, scope: FilialScope) {
     await this.sync();
-    const params: unknown[] = [];
-    const where: string[] = [];
+    const params: unknown[] = [scope.ids];
+    const where: string[] = ['g.filial_id = ANY($1::int[])'];
     if (status) {
       if (!['open', 'assigned', 'done', 'cancelled'].includes(status)) throw new BadRequestException('Notöğri holat.');
       params.push(status);
@@ -51,8 +53,8 @@ export class MakeupsService {
     );
   }
 
-  supportTeachers() {
-    return this.dataSource.query(`SELECT id, full_name AS "fullName" FROM users WHERE role = 'support_teacher' AND is_active = true ORDER BY full_name`);
+  supportTeachers(scope: FilialScope) {
+    return this.dataSource.query(`SELECT id, full_name AS "fullName" FROM users u WHERE role = 'support_teacher' AND is_active = true AND ${userInScope('u', '$1', scope)} ORDER BY full_name`, [scope.ids]);
   }
 
   private async lockMakeup(manager: EntityManager, id: number) {
@@ -80,8 +82,8 @@ export class MakeupsService {
   }
 
   /** Superadmin/menejer darsni support teacherga biriktiradi (yoki boshqasiga o'tkazadi). */
-  async assign(id: number, dto: AssignMakeupDto) {
-    const [support] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND role = 'support_teacher' AND is_active = true`, [dto.supportTeacherId]);
+  async assign(id: number, dto: AssignMakeupDto, scope: FilialScope) {
+    const [support] = await this.dataSource.query(`SELECT id FROM users u WHERE id = $1 AND role = 'support_teacher' AND is_active = true AND ${userInScope('u', '$2', scope)}`, [dto.supportTeacherId, scope.ids]);
     if (!support) throw new NotFoundException('Support teacher topilmadi.');
     await this.dataSource.transaction(async (manager) => {
       const row = await this.lockMakeup(manager, id);
@@ -158,7 +160,7 @@ export class MakeupsService {
    * - o'qituvchi: o'z guruhlarida o'quvchi QATNASHGAN (keldi/kechikdi) darslar × stavka — kelmagan o'quvchi darsi hisoblanmaydi.
    * Support teacher qoldirilgan darsni o'tgani uchun qo'shimcha pul olmaydi (u o'z ishini qiladi, oyligi alohida).
    */
-  async pay(actor: Actor, periodParam?: string) {
+  async pay(actor: Actor, scope: FilialScope, periodParam?: string) {
     const period = periodParam || (await this.currentPeriod());
     if (!PERIOD.test(period)) throw new BadRequestException('Davr YYYY-OO körinişida bölsin.');
     const settings = await this.getSettings();
@@ -174,9 +176,9 @@ export class MakeupsService {
        JOIN school_groups g ON g.id = l.group_id
        JOIN teachers tc ON tc.id = g.teacher_id
        JOIN users u ON u.id = tc.user_id
-       WHERE to_char(l.lesson_date, 'YYYY-MM') = $1 AND ($2::int IS NULL OR tc.user_id = $2)
+       WHERE to_char(l.lesson_date, 'YYYY-MM') = $1 AND ($2::int IS NULL OR tc.user_id = $2) AND g.filial_id = ANY($3::int[])
        GROUP BY tc.user_id, u.full_name ORDER BY u.full_name`,
-      [period, userFilter],
+      [period, userFilter, scope.ids],
     );
     const teachers = (actor.role === 'support_teacher' ? [] : taught).map((row: { userId: number; fullName: string; paid: number; unpaid: number }) => ({
       ...row, amount: row.paid * settings.teacherRate,

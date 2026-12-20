@@ -1,7 +1,8 @@
 import { displayPhone } from "../lib/phone";
 import { levelName } from "../qabul/levels";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Handshake, Phone, UsersRound, X } from "lucide-react";
+import { getCoursePrices } from "../services/academicApi";
+import { Check, Handshake, Phone, Sparkles, UsersRound, X } from "lucide-react";
 import {
   decideDeal,
   getDealCounts,
@@ -12,7 +13,11 @@ import {
 } from "../services/api";
 import { formatIsoDate } from "../services/dates";
 import { ErrorNote } from "./studentUi";
-import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
+import MoneyInput from "../components/MoneyInput";
+import {
+  discountAmount, LESSONS_PER_MONTH, localToday, quoteFirstMonth, type DiscountMode,
+} from "../lib/dealPricing";
+import { Badge, Dialog, EmptyState, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 import { Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { AssignGroupDialog } from "./StudentsPage";
@@ -129,6 +134,15 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                     {student.fatherPhone && <span>Ota: {student.fatherPhone}</span>}
                     {student.motherPhone && <span>Ona: {student.motherPhone}</span>}
                   </p>
+                  {tab === "agreed" && student.dealMonthly != null && (
+                    <p className="mt-1 text-sm font-semibold text-green-800">
+                      Oyiga {money(student.dealMonthly)}
+                      {student.dealPrice != null && student.dealPrice !== student.dealMonthly && (
+                        <span className="font-medium text-gray-500"> (narx {money(student.dealPrice)}, chegirma {student.dealDiscountType === "percent" ? `${student.dealDiscountValue}%` : `${money(student.dealDiscountValue ?? 0)}`})</span>
+                      )}
+                      {student.dealFirstMonth != null && <span className="font-medium text-gray-600"> · birinçi oy {money(student.dealFirstMonth)}</span>}
+                    </p>
+                  )}
                   {tab !== "pending" && (student.dealNote || student.dealByName) && (
                     <p className="mt-1 text-xs text-gray-600">
                       {student.dealByName ? `${student.dealByName}` : "Moliyaçi"}
@@ -157,6 +171,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
 
       {deciding && (
         <DecisionDialog
+          key={deciding.student.id + deciding.decision}
           student={deciding.student}
           decision={deciding.decision}
           onClose={() => setDeciding(null)}
@@ -177,19 +192,59 @@ export default function DealsPage({ mode }: { mode: Mode }) {
   );
 }
 
+
 function DecisionDialog({ student, decision, onClose, onSaved }: { student: Student; decision: "agreed" | "declined"; onClose: () => void; onSaved: () => void }) {
   const [note, setNote] = useState("");
+  const [discountMode, setDiscountMode] = useState<DiscountMode>("none");
+  const [discountValue, setDiscountValue] = useState("");
+  const [startDate, setStartDate] = useState(localToday());
+  const [firstMonth, setFirstMonth] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const declined = decision === "declined";
+  const [price, setPrice] = useState(0);
+  const [priceLoaded, setPriceLoaded] = useState(false);
+
+  // Kurs narxi superadmin belgilagan (Ro'yxatlar): moliyachi o'zgartirmaydi, faqat chegirma beradi.
+  useEffect(() => {
+    if (declined) return;
+    let alive = true;
+    getCoursePrices()
+      .then((items) => {
+        if (!alive) return;
+        setPrice(items.filter((item) => student.courses.includes(item.course)).reduce((sum, item) => sum + item.price, 0));
+        setPriceLoaded(true);
+      })
+      .catch(() => { if (alive) setPriceLoaded(true); });
+    return () => { alive = false; };
+  }, [declined, student.courses]);
+
+  const priceNumber = price;
+  const discountNumber = Number(discountValue) || 0;
+  const discount = discountAmount(priceNumber, discountMode, discountNumber);
+  const monthly = Math.max(priceNumber - discount, 0);
+  const quote = quoteFirstMonth(monthly, startDate);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (declined && note.trim().length < 3) return setError("Rad etiş sababini yozing.");
+    if (!declined) {
+      if (priceNumber <= 0) return setError("Kurs narxi belgilanmagan. Superadmin Röyxatlarda narx qöyişi kerak.");
+      if (discountMode === "percent" && discountNumber > 100) return setError("Chegirma 100% dan oşmasin.");
+      if (discount > priceNumber || monthly <= 0) return setError("Chegirma oylik narxdan kichik bölişi kerak.");
+      if (!startDate) return setError("Dars boshlanadigan sanani kiriting.");
+      if (firstMonth === "") return setError("Birinçi oy summasini kiriting yoki taklifni qöllang.");
+      if (Number(firstMonth) > monthly) return setError("Birinçi oy summasi oylik narxdan oşmasin.");
+    }
     setSaving(true);
     setError("");
     try {
-      await decideDeal(student.id, { decision, note: note.trim() });
+      await decideDeal(student.id, declined
+        ? { decision, note: note.trim() }
+        : {
+            decision, startDate, firstMonth: Number(firstMonth),
+            ...(discountMode !== "none" && discountNumber > 0 ? { discountType: discountMode, discountValue: discountNumber } : {}),
+          });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
@@ -201,25 +256,83 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
     <Dialog
       title={declined ? "Rad etiş" : "Kelişildi"}
       description={student.fullName}
+      wide={!declined}
       onClose={onClose}
       onSubmit={(event) => void submit(event)}
     >
       <ErrorNote message={error} />
-      <label className="block text-sm font-semibold text-gray-700">
-        {declined ? "Sabab (majburiy)" : "Izoh (ixtiyoriy)"}
-        <textarea
-          className={`${inputClass} mt-1 h-24 py-2`}
-          maxLength={300}
-          autoFocus
-          placeholder={declined ? "Masalan: narx töğri kelmadi" : "Masalan: oyiga 600 000 sömga kelişildi"}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </label>
+      {!declined && (
+        <div className="space-y-4">
+          <div className="flex items-baseline justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+            <span className="text-sm font-semibold text-gray-700">Kurs narxi (oyiga)</span>
+            {!priceLoaded ? (
+              <span className="text-sm text-gray-500">Yuklanmoqda…</span>
+            ) : priceNumber > 0 ? (
+              <b className="text-lg text-gray-900">{money(priceNumber)}</b>
+            ) : (
+              <span className="text-sm font-semibold text-red-600">Narx belgilanmagan. Superadminga ayting (Röyxatlar)</span>
+            )}
+          </div>
+
+          <div>
+            <p className="text-sm font-semibold text-gray-700">Chegirma</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5" role="group" aria-label="Chegirma turi">
+                {([["none", "Yöq"], ["percent", "Foiz (%)"], ["sum", "Söm"]] as const).map(([mode, label]) => (
+                  <button
+                    type="button" key={mode} aria-pressed={discountMode === mode}
+                    onClick={() => { setDiscountMode(mode); setDiscountValue(""); }}
+                    className={`rounded-md px-3 py-1 text-sm font-semibold ${discountMode === mode ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"}`}
+                  >{label}</button>
+                ))}
+              </div>
+              {discountMode === "percent" && (
+                <MoneyInput decimals className={`${inputClass} w-28`} aria-label="Chegirma foizi" value={discountValue} onChange={event => setDiscountValue(event.target.value)} max={100} placeholder="10" />
+              )}
+              {discountMode === "sum" && (
+                <MoneyInput className={`${inputClass} w-40`} aria-label="Chegirma summasi" value={discountValue} onChange={event => setDiscountValue(event.target.value)} placeholder="50,000" />
+              )}
+            </div>
+          </div>
+
+          <dl className="grid gap-x-4 gap-y-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm sm:grid-cols-[1fr_auto]">
+            <dt className="text-gray-600">Chegirma</dt><dd className="text-right font-semibold text-gray-900">{discount > 0 ? `−${money(discount)}` : "yöq"}</dd>
+            <dt className="font-semibold text-gray-800">Yakuniy oylik narx</dt><dd className="text-right text-base font-bold text-green-800">{money(monthly)}</dd>
+          </dl>
+
+          <div className="space-y-2 rounded-xl border border-gray-200 p-4">
+            <label className="block text-sm font-bold text-gray-800">
+              Birinçi oy summasi (söm)
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <MoneyInput className={`${inputClass} min-w-0 flex-1`} autoFocus value={firstMonth} onChange={event => setFirstMonth(event.target.value)} max={monthly || undefined} placeholder="Summani yozing" />
+                <button type="button" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-blue-50 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50" disabled={monthly <= 0} onClick={() => setFirstMonth(String(quote.suggested))}>
+                  <Sparkles size={14} /> Taklif: {money(quote.suggested)}
+                </button>
+              </div>
+            </label>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-gray-500">
+              <label className="inline-flex items-center gap-2">
+                Dars boşlanadi
+                <input type="date" className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-sm text-gray-800" value={startDate} onChange={event => setStartDate(event.target.value)} />
+              </label>
+              <span>
+                1 dars = {money(monthly).replace(" söm", "")} ÷ {String(LESSONS_PER_MONTH).replace(".", ",")} = <b className="text-gray-700">{money(Math.round(quote.perLesson))}</b>
+                {" · "}{quote.remaining} dars × {money(Math.round(quote.perLesson)).replace(" söm", "")} = <b className="text-gray-700">{money(Math.round(quote.remaining * quote.perLesson))}</b>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+      {declined && (
+        <label className="block text-sm font-semibold text-gray-700">
+          Sabab (majburiy)
+          <textarea className={`${inputClass} mt-1 h-24 py-2`} maxLength={300} autoFocus placeholder="Masalan: narx töğri kelmadi" value={note} onChange={(event) => setNote(event.target.value)} />
+        </label>
+      )}
       {!declined && <p className="text-xs text-gray-500">Menejerga xabar boradi, u öquvçini guruhga qöyadi.</p>}
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>
-        <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : declined ? "Rad etiş" : "Kelişildi"}</button>
+        <button type="submit" className={primaryButton} disabled={saving || (!declined && priceNumber <= 0)}>{saving ? "Saqlanmoqda…" : declined ? "Rad etiş" : "Kelişildi"}</button>
       </div>
     </Dialog>
   );

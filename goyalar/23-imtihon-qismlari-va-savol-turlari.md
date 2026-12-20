@@ -1,6 +1,6 @@
 # Imtihon qismlari (Part) va savol turlari
 
-**Sana:** 2026-12-15. **Holat:** 1-bosqich qurildi, qolgani rejada.
+**Sana:** 2026-12-15. **Holat:** 1–4-bosqichlar qurildi, qolgani rejada.
 
 ## Maqsad
 Hamma imtihonlar markazda kompyuter yoki planshetda online o'tadi. Muallif IELTS, CEFR va boshqa fanlar varag'ini real imtihon tuzilishida yozadi.
@@ -20,9 +20,9 @@ Inputlar bitta umumiy komponentga yig'ilmaydi. Har tur uchun uch joy birga yozil
 1. **Qurildi.** Shablon fan bo'yicha qismlarni yaratadi (IELTS 12 qism, Ingliz tili/CEFR 16 qism), "Listening Part", "Reading Passage", "Writing Task", "Speaking Part" tugmalari raqamlangan qism qo'shadi. Writing va Speaking uchun formula paneli yo'q, nomlar va izohlar fanga mos.
 2. **Qurildi.** Savol turlari `author/kinds/` da alohida fayllarda (Mcq, Multi, Short, umumiy OptionList). Yangi tur faqat bitta: `multi` (bir nechta to'g'ri variant, javob `answer` da "0,2", hammasini topsagina ball, migratsiya `1803000000000`). Qolganlari mavjud turlarning imkoniyati: True/False/Not Given va Yes/No/Not Given tayyor to'plam (variantli savol), moslashtirish ("bu variantlarni bo'limdagi hamma savolga qo'llash", har savolda o'z harfi), bo'sh joyni to'ldirish (savolda `___`, javobda muqobillar `color|colour`; "/" kasr uchun band). Imtihon oynasi (`PaperTestRunner`) va tekshirish (`isCorrect` in `exam-event-logic.ts`) yangilandi.
 3. **Qurildi.** Listening imtihonda: har Listening qismida audio pleyer (`ListeningPlayer`), audio bir marta eshittiriladi, to'xtatib va orqaga qaytarib bo'lmaydi; joy qurilmada saqlanadi (sahifa yangilansa to'xtagan joydan davom etadi, tugagani qayta boshlanmaydi). Audiosi bor Listening varaqlarni guruhga tayinlash ochildi (`unsupportedReason`: audiosiz rad etiladi), snapshotda `audioUrl` qotiriladi.
-4. **Writing imtihonda:** yozuv maydoni, so'z hisoblagich, imtihonchi balli qo'yadi.
+4. **Qurildi.** Writing imtihonda: ochiq (`open`) savol planshetda yozuv maydoni (`PaperTestRunner`, 8000 belgigacha, so'z hisoblagich bilan) bo'lib chiqadi. Avtomatik baholanmaydi: javob `needs_grading` bilan belgilanadi, imtihonchi (yoki superadmin) imtihon sahifasida "Baholash" oynasida har topshiriqqa butun ball qo'yadi (0 dan topshiriq balligacha), ball `manual_scores` da saqlanadi va jami ball = avtomatik + qo'lda. Qayta baholash mumkin. Imtihonlar ro'yxatida baholanmagan ishlar soni ko'rinadi. Migratsiya `1803100000000` (`manual_scores`, `needs_grading`). Server javobni 8000 belgidan oshirmay saqlaydi (jimgina qirqadi).
 5. **Speaking:** ovoz yozish va AI baholash (alohida katta ish).
 6. Turk tili va Geografiya uchun format va sahifa.
 
 ## Hozirgi cheklov
-Open savolli, Writing yoki Speaking bo'limli varaqni guruhga tayinlab bo'lmaydi (`unsupportedReason`), 4-bosqichdan keyin ochiladi.
+Speaking bo'limli varaqni guruhga tayinlab bo'lmaydi (`unsupportedReason`), 5-bosqichdan keyin ochiladi. Writing uchun minimal so'z soni sozlamasi va AI baholash hali yo'q: ballni imtihonchi o'zi qo'yadi.

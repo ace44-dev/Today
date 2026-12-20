@@ -8,7 +8,7 @@ export const SKILL_HINT: Record<PaperSkill, string> = {
   listening: "Audio fayl yuklanadi, savollar avtomatik tekşiriladi",
   reading: "Matn (passage) va unga savollar, avtomatik tekşiriladi",
   writing: "Yozma topşiriq: mavzu beriladi, öquvçi matn yozadi. Hozirça examiner baholaydi",
-  speaking: "Oğzaki topşiriq: mavzu beriladi, öquvçi gapiradi. AI baholaşi keyin ulanadi",
+  speaking: "Og‘zaki topshiriq: mavzu yoziladi. Planshetda chiqmaydi: imtihonchi o‘quvchi bilan gaplashib ball qo‘yadi",
 };
 
 export const newQuestion = (kind: PaperQuestion["kind"] = "mcq"): PaperQuestion => ({

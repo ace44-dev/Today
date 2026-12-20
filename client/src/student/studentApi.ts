@@ -141,8 +141,6 @@ export async function loginStudent(accessCode: string, password: string) {
   return result;
 }
 
-export const changeStudentPassword = (currentPassword: string, newPassword: string) =>
-  request<{ changed: boolean }>('/student/password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
 export const setStudentNotifications = (enabled: boolean) =>
   request<{ notifyEnabled: boolean }>('/student/notifications', { method: 'POST', body: JSON.stringify({ enabled }) });
 /** Chiqishda Telegram bog'lanishini uzadi; xato bo'lsa chiqishga xalaqit bermaydi. */

@@ -6,6 +6,11 @@ import type { CefrLevel, ExamMode, TabletPhase } from './flowTypes'
 /** Serverdagi planshet holati (`/exam-tablets`). */
 export type ServerTablet = {
 	id: number
+	name: string
+	/** `qabul` — abituriyent testi, `imtihon` — guruh imtihoni. */
+	kind: 'qabul' | 'imtihon'
+	filialId: number
+	filialName: string
 	/** Oxirgi ~15 soniyada signal bergan. */
 	online: boolean
 	/** Shu qurilma (deviceId) ishlatayotgan planshet. */
@@ -20,6 +25,8 @@ export type ServerTablet = {
 		startedAt: string
 		/** `paper` rejimida: guruh imtihonidagi topshirish yozuvi. */
 		sittingId?: number | null
+		/** `paper` rejimida: o'quvchi kirdi (`waiting`) yoki boshladi (`in_progress`). */
+		sittingStatus?: 'waiting' | 'in_progress' | 'submitted' | 'absent' | null
 	} | null
 }
 
@@ -51,6 +58,17 @@ export const assignTablet = (input: { studentId: string; subject: string; mode: 
 	})
 export const setTabletPhase = (id: number, phase: Exclude<TabletPhase, 'test'>) =>
 	adminApi<unknown>(`/exam-tablets/${id}/phase`, { method: 'PATCH', body: JSON.stringify({ phase }) })
+/** Yangi qurilmani parolsiz ulash uchun bir martalik kod (10 daqiqa). */
+export type TabletPairCode = { code: string; expiresAt: string; minutes: number }
+export const createTabletPairCode = () => adminApi<TabletPairCode>('/exam-tablets/pair-code', { method: 'POST' })
+/** Filialdagi shu turdagi planshetlar sonini belgilaydi (qabul 15 gacha, imtihon 30 gacha). */
+export const setTabletCount = (kind: 'qabul' | 'imtihon', count: number) =>
+	adminApi<ServerTablet[]>('/exam-tablets/count', { method: 'POST', body: JSON.stringify({ kind, count }) })
+export const createTablet = (input: { name: string; kind: 'qabul' | 'imtihon' }) =>
+	adminApi<ServerTablet>('/exam-tablets', { method: 'POST', body: JSON.stringify(input) })
+export const renameTablet = (id: number, name: string) =>
+	adminApi<ServerTablet>(`/exam-tablets/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+export const deleteTablet = (id: number) => adminApi<unknown>(`/exam-tablets/${id}`, { method: 'DELETE' })
 export const releaseTablet = (id: number) => adminApi<unknown>(`/exam-tablets/${id}/assignment`, { method: 'DELETE' })
 
 /** Planshetlar holatini har `ms` da serverdan yangilab turadi. */

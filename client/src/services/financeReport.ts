@@ -1,4 +1,5 @@
 import { getAdminToken, logoutAdmin, redirectToLogin } from './auth';
+import { getActiveFilial } from './filialStore';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
@@ -11,7 +12,7 @@ export async function downloadFinanceReport(from: string, to: string): Promise<v
     throw new Error('Admin avtorizatsiyasi talab qilinadi.');
   }
   const response = await fetch(`${API_URL}/finance/report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, ...(getActiveFilial() ? { 'X-Filial': getActiveFilial() as string } : {}) },
   });
   if (response.status === 401) {
     logoutAdmin();

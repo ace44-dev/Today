@@ -1,6 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import { DataSource } from 'typeorm';
 import { daysAgo, isoDate, parseDate } from '../common/dates.js';
+import type { FilialScope } from '../filials/filial-scope.js';
+import { runScoped, type QueryFn } from './report-scope.js';
 
 // Barcha so'rovlar [$1 = boshlanish sanasi, $2 = tugash sanasi (shu kun ham kiradi)].
 const IN_RANGE = (column: string) =>
@@ -21,9 +24,13 @@ export class ReportsService {
   constructor(private readonly dataSource: DataSource) {}
 
   /** Rahbar (CEO) bosh sahifasi: bitta so'rovda asosiy ko'rsatkichlar va 6 oylik dinamika. */
-  async ceo() {
+  ceo(scope: FilialScope) {
+    return runScoped(this.dataSource, scope, (query) => this.ceoWith(query));
+  }
+
+  private async ceoWith(query: QueryFn) {
     const q = <T = Record<string, unknown>[]>(sql: string, params: unknown[] = []): Promise<T> =>
-      this.dataSource.query(sql, params);
+      query<T>(sql, params);
 
     const [series, students, funnel, groups, attendance, debt, pace] = await Promise.all([
       q<{ month: string; course: number; book: number; expenses: number; payroll: number; kpi: number; students: number }[]>(
@@ -33,7 +40,7 @@ export class ReportsService {
          )
          SELECT to_char(m, 'YYYY-MM') AS month,
            COALESCE((SELECT SUM(amount) FROM payments WHERE date_trunc('month', paid_at) = m), 0)::float8 AS course,
-           COALESCE((SELECT SUM(amount) FROM book_payments WHERE date_trunc('month', paid_at) = m), 0)::float8 AS book,
+           COALESCE((SELECT SUM(amount) FROM book_income WHERE date_trunc('month', paid_at) = m), 0)::float8 AS book,
            COALESCE((SELECT SUM(amount) FROM expenses WHERE date_trunc('month', spent_at) = m), 0)::float8 AS expenses,
            ${payrollBetween('m', "m + interval '1 month - 1 day'")} AS payroll,
            COALESCE((SELECT SUM(amount) FROM kpi_entries WHERE period = to_char(m, 'YYYY-MM')), 0)::float8 AS kpi,
@@ -64,13 +71,11 @@ export class ReportsService {
       ),
       q<{ debtors: number; total: number }[]>(
         `WITH enrolled AS (
-           SELECT m.student_id, g.monthly_fee,
-                  GREATEST((extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                    - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0) AS months
+           SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
            FROM group_members m JOIN groups g ON g.id = m.group_id
-           WHERE g.is_active AND g.monthly_fee > 0
+           WHERE g.is_active AND ${MEMBER_FEE} > 0
          ),
-         owed AS (SELECT student_id, SUM(monthly_fee * months)::float8 AS expected FROM enrolled GROUP BY student_id),
+         owed AS (SELECT student_id, SUM(owed_amount)::float8 AS expected FROM enrolled GROUP BY student_id),
          paid AS (
            SELECT p.student_id, SUM(p.amount)::float8 AS paid
            FROM payments p LEFT JOIN groups pg ON pg.id = p.group_id
@@ -89,7 +94,7 @@ export class ReportsService {
                   (date_trunc('month', current_date)::date - interval '1 month') + (current_date - date_trunc('month', current_date)::date) * interval '1 day' AS b
          )
          SELECT COALESCE((SELECT SUM(amount) FROM payments, r WHERE paid_at BETWEEN r.a AND r.b), 0)::float8
-                + COALESCE((SELECT SUM(amount) FROM book_payments, r WHERE paid_at BETWEEN r.a AND r.b), 0)::float8 AS income,
+                + COALESCE((SELECT SUM(amount) FROM book_income, r WHERE paid_at BETWEEN r.a AND r.b), 0)::float8 AS income,
                 (SELECT COUNT(*) FROM student_intakes, r WHERE created_at::date BETWEEN r.a AND r.b)::int AS students`,
       ),
     ]);
@@ -108,9 +113,33 @@ export class ReportsService {
 
   /**
    * Analitika: tanlangan davr bo'yicha barcha ko'rsatkichlar + oldingi teng davr bilan taqqoslash.
-   * Tushum = kurs to'lovlari (payments) + kitob to'lovlari (book_payments). Xarajat = expenses.
+   * Tushum = kurs to'lovlari (payments) + kitob to'lovlari (book_income: o'quvchilar kitob uchun to'lagan pul). Xarajat = expenses.
    */
-  async analytics(fromInput?: string, toInput?: string) {
+  async analytics(scope: FilialScope, fromInput?: string, toInput?: string) {
+    const [result, filials] = await Promise.all([
+      runScoped(this.dataSource, scope, (query) => this.analyticsWith(query, fromInput, toInput)),
+      this.filialComparison(scope, fromInput, toInput),
+    ]);
+    return { ...result, filials };
+  }
+
+  /** Filiallarni yonma-yon solishtirish (faqat bir nechta filial ko'rinib turganda): tushum, xarajat, yangi o'quvchi, faol guruh. */
+  private async filialComparison(scope: FilialScope, fromInput?: string, toInput?: string) {
+    if (scope.ids.length < 2) return [];
+    const to = parseDate(toInput, isoDate(new Date()));
+    const from = parseDate(fromInput, daysAgo(29));
+    return this.dataSource.query(
+      `SELECT f.id, f.name,
+         COALESCE((SELECT SUM(amount) FROM payments p WHERE p.filial_id = f.id AND p.paid_at BETWEEN $1::date AND $2::date), 0)::float8 AS income,
+         COALESCE((SELECT SUM(amount) FROM expenses e WHERE e.filial_id = f.id AND e.spent_at BETWEEN $1::date AND $2::date), 0)::float8 AS expenses,
+         (SELECT COUNT(*) FROM student_intakes i WHERE i.filial_id = f.id AND i.created_at::date BETWEEN $1::date AND $2::date)::int AS students,
+         (SELECT COUNT(*) FROM groups g WHERE g.filial_id = f.id AND g.is_active)::int AS groups
+       FROM filials f WHERE f.id = ANY($3::int[]) ORDER BY f.id`,
+      [from, to, scope.ids],
+    );
+  }
+
+  private async analyticsWith(query: QueryFn, fromInput?: string, toInput?: string) {
     const to = parseDate(toInput, isoDate(new Date()));
     const from = parseDate(fromInput, daysAgo(29));
     if (from > to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
@@ -123,7 +152,7 @@ export class ReportsService {
     // $1,$2 = davr; $3,$4 = oldingi davr.
     const P = [from, to, prevFrom, prevTo];
     const q = <T = Record<string, unknown>[]>(sql: string, params: unknown[] = P): Promise<T> =>
-      this.dataSource.query(sql, params);
+      query<T>(sql, params);
     const cur = (col: string) => `${col} BETWEEN $1::date AND $2::date`;
     const prv = (col: string) => `${col} BETWEEN $3::date AND $4::date`;
     const buckets = `generate_series(date_trunc('${grain}', $1::date), $2::date, interval '1 ${grain}')`;
@@ -142,10 +171,10 @@ export class ReportsService {
       q<{ course: number; book: number; expenses: number; payroll: number; kpi: number; pCourse: number; pBook: number; pExpenses: number; pPayroll: number; pKpi: number; payments: number; pPayments: number }[]>(
         `SELECT
            COALESCE((SELECT SUM(amount) FROM payments WHERE ${cur('paid_at')}), 0)::float8 AS course,
-           COALESCE((SELECT SUM(amount) FROM book_payments WHERE ${cur('paid_at')}), 0)::float8 AS book,
+           COALESCE((SELECT SUM(amount) FROM book_income WHERE ${cur('paid_at')}), 0)::float8 AS book,
            COALESCE((SELECT SUM(amount) FROM expenses WHERE ${cur('spent_at')}), 0)::float8 AS expenses,
            COALESCE((SELECT SUM(amount) FROM payments WHERE ${prv('paid_at')}), 0)::float8 AS "pCourse",
-           COALESCE((SELECT SUM(amount) FROM book_payments WHERE ${prv('paid_at')}), 0)::float8 AS "pBook",
+           COALESCE((SELECT SUM(amount) FROM book_income WHERE ${prv('paid_at')}), 0)::float8 AS "pBook",
            COALESCE((SELECT SUM(amount) FROM expenses WHERE ${prv('spent_at')}), 0)::float8 AS "pExpenses",
            ${payrollBetween('$1::date', '$2::date')} AS payroll,
            COALESCE((SELECT SUM(amount) FROM kpi_entries WHERE ${cur('created_at::date')}), 0)::float8 AS kpi,
@@ -157,7 +186,7 @@ export class ReportsService {
       q<{ date: string; course: number; book: number; expenses: number; payroll: number; kpi: number }[]>(
         `SELECT b::date::text AS date,
            COALESCE((SELECT SUM(amount) FROM payments WHERE ${bucketOf('paid_at')} = b::date AND ${cur('paid_at')}), 0)::float8 AS course,
-           COALESCE((SELECT SUM(amount) FROM book_payments WHERE ${bucketOf('paid_at')} = b::date AND ${cur('paid_at')}), 0)::float8 AS book,
+           COALESCE((SELECT SUM(amount) FROM book_income WHERE ${bucketOf('paid_at')} = b::date AND ${cur('paid_at')}), 0)::float8 AS book,
            COALESCE((SELECT SUM(amount) FROM expenses WHERE ${bucketOf('spent_at')} = b::date AND ${cur('spent_at')}), 0)::float8 AS expenses,
            ${payrollBetween('greatest(b::date, $1::date)', `least((b + interval '1 ${grain}')::date - 1, $2::date)`)} AS payroll,
            COALESCE((SELECT SUM(amount) FROM kpi_entries WHERE ${bucketOf('created_at')} = b::date AND ${cur('created_at::date')}), 0)::float8 AS kpi
@@ -170,7 +199,7 @@ export class ReportsService {
          FROM payments p LEFT JOIN groups g ON g.id = p.group_id WHERE ${cur('p.paid_at')} GROUP BY 1 ORDER BY amount DESC`,
         [from, to],
       ),
-      q(`SELECT branch AS label, COUNT(*)::int AS count, SUM(amount)::float8 AS amount FROM book_payments WHERE ${cur('paid_at')} GROUP BY 1 ORDER BY amount DESC`, [from, to]),
+      q(`SELECT branch AS label, COUNT(*)::int AS count, SUM(amount)::float8 AS amount FROM book_income WHERE ${cur('paid_at')} GROUP BY 1 ORDER BY amount DESC`, [from, to]),
       q(`SELECT category AS label, COUNT(*)::int AS count, SUM(amount)::float8 AS amount FROM expenses WHERE ${cur('spent_at')} GROUP BY 1 ORDER BY amount DESC`, [from, to]),
       q<{ now: number; prev: number }[]>(
         `SELECT (SELECT COUNT(*) FROM student_intakes WHERE ${cur('created_at::date')})::int AS now,
@@ -244,12 +273,10 @@ export class ReportsService {
       ),
       q<{ debtors: number; total: number }[]>(
         `WITH enrolled AS (
-           SELECT m.student_id, g.monthly_fee,
-                  GREATEST((extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                    - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0) AS months
-           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND g.monthly_fee > 0
+           SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
+           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND ${MEMBER_FEE} > 0
          ),
-         owed AS (SELECT student_id, SUM(monthly_fee * months)::float8 AS expected FROM enrolled GROUP BY student_id),
+         owed AS (SELECT student_id, SUM(owed_amount)::float8 AS expected FROM enrolled GROUP BY student_id),
          paid AS (
            SELECT p.student_id, SUM(p.amount)::float8 AS paid FROM payments p LEFT JOIN groups pg ON pg.id = p.group_id
            WHERE p.student_id IN (SELECT student_id FROM owed) AND (p.group_id IS NULL OR pg.is_active) GROUP BY p.student_id
@@ -283,9 +310,9 @@ export class ReportsService {
       q(
         `SELECT d.dow::int AS dow,
                 COALESCE((SELECT SUM(amount) FROM payments WHERE extract(isodow FROM paid_at) = d.dow AND ${cur('paid_at')}), 0)::float8 AS course,
-                COALESCE((SELECT SUM(amount) FROM book_payments WHERE extract(isodow FROM paid_at) = d.dow AND ${cur('paid_at')}), 0)::float8 AS book,
+                COALESCE((SELECT SUM(amount) FROM book_income WHERE extract(isodow FROM paid_at) = d.dow AND ${cur('paid_at')}), 0)::float8 AS book,
                 ((SELECT COUNT(*) FROM payments WHERE extract(isodow FROM paid_at) = d.dow AND ${cur('paid_at')})
-                 + (SELECT COUNT(*) FROM book_payments WHERE extract(isodow FROM paid_at) = d.dow AND ${cur('paid_at')}))::int AS count
+                 + (SELECT COUNT(*) FROM book_income WHERE extract(isodow FROM paid_at) = d.dow AND ${cur('paid_at')}))::int AS count
          FROM generate_series(1, 7) AS d(dow) ORDER BY d.dow`,
         [from, to],
       ),
@@ -293,7 +320,7 @@ export class ReportsService {
         `WITH months AS (SELECT date_trunc('month', current_date) - make_interval(months => n) AS m FROM generate_series(0, 11) n)
          SELECT to_char(m, 'YYYY-MM') AS month,
            COALESCE((SELECT SUM(amount) FROM payments WHERE date_trunc('month', paid_at) = m), 0)::float8 AS course,
-           COALESCE((SELECT SUM(amount) FROM book_payments WHERE date_trunc('month', paid_at) = m), 0)::float8 AS book,
+           COALESCE((SELECT SUM(amount) FROM book_income WHERE date_trunc('month', paid_at) = m), 0)::float8 AS book,
            COALESCE((SELECT SUM(amount) FROM expenses WHERE date_trunc('month', spent_at) = m), 0)::float8 AS expenses,
            ${payrollBetween('m', "m + interval '1 month - 1 day'")} AS payroll,
            COALESCE((SELECT SUM(amount) FROM kpi_entries WHERE period = to_char(m, 'YYYY-MM')), 0)::float8 AS kpi
@@ -306,19 +333,17 @@ export class ReportsService {
         [from, to],
       ),
       q<{ expected: number; collected: number }[]>(
-        `SELECT COALESCE((SELECT SUM(g.monthly_fee) FROM group_members m JOIN groups g ON g.id = m.group_id
+        `SELECT COALESCE((SELECT SUM(CASE WHEN m.first_month_fee IS NOT NULL AND date_trunc('month', m.joined_at) = date_trunc('month', current_date) THEN m.first_month_fee ELSE ${MEMBER_FEE} END) FROM group_members m JOIN groups g ON g.id = m.group_id
                           WHERE g.is_active AND m.joined_at < date_trunc('month', current_date) + interval '1 month'), 0)::float8 AS expected,
                 COALESCE((SELECT SUM(amount) FROM payments WHERE date_trunc('month', paid_at) = date_trunc('month', current_date)), 0)::float8 AS collected`,
         [],
       ),
       q(
         `WITH enrolled AS (
-           SELECT m.student_id, g.monthly_fee,
-                  GREATEST((extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-                    - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0) AS months
-           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND g.monthly_fee > 0
+           SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
+           FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.is_active AND ${MEMBER_FEE} > 0
          ),
-         owed AS (SELECT student_id, SUM(monthly_fee * months)::float8 AS expected FROM enrolled GROUP BY student_id),
+         owed AS (SELECT student_id, SUM(owed_amount)::float8 AS expected FROM enrolled GROUP BY student_id),
          paid AS (
            SELECT p.student_id, SUM(p.amount)::float8 AS paid FROM payments p LEFT JOIN groups pg ON pg.id = p.group_id
            WHERE p.student_id IN (SELECT student_id FROM owed) AND (p.group_id IS NULL OR pg.is_active) GROUP BY p.student_id
@@ -457,12 +482,16 @@ export class ReportsService {
     };
   }
 
-  async overview(fromInput?: string, toInput?: string) {
+  overview(scope: FilialScope, fromInput?: string, toInput?: string) {
+    return runScoped(this.dataSource, scope, (query) => this.overviewWith(query, fromInput, toInput));
+  }
+
+  private async overviewWith(query: QueryFn, fromInput?: string, toInput?: string) {
     const from = parseDate(fromInput, daysAgo(30));
     const to = parseDate(toInput, isoDate(new Date()));
     const range = [from, to];
     const q = <T = Record<string, unknown>[]>(sql: string, params: unknown[] = range): Promise<T> =>
-      this.dataSource.query(sql, params);
+      query<T>(sql, params);
 
     const [
       registered,

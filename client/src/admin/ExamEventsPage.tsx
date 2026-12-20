@@ -99,7 +99,7 @@ export default function ExamEventsPage() {
               <td><strong>{item.title}</strong><small>{KIND_LABELS[item.kind] ?? item.kind} · {item.subject}{item.status === 'closed' ? ' · yopilgan' : ''}</small></td>
               <td>{item.groupName}</td>
               <td>{dateLabel(item.examDate)}</td>
-              <td><EventProgress event={item} /></td>
+              <td><EventProgress event={item} />{item.ungraded > 0 && <span className="exam-chip is-grading">{item.ungraded} ta yozma/og‘zaki ish baholanmagan</span>}</td>
               <td><Link className="exam-link" to={panelPath(`/admin/exam/events/${item.id}`)}>Oçiş</Link></td>
             </tr>)}
           </tbody></table></div>

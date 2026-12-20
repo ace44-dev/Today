@@ -8,6 +8,8 @@
  * (Tailwind klasslarida yozilgan) o'zgartirilmasdan yangi palitraga o'tadi. Superadmin paneliga ta'sir qilmaydi.
  */
 .mg-app {
+  /* Fokus/skroll yon menyuni yoki sahifani gorizontal siljitmasin (sticky'ga ta'sir qilmaydi) */
+  overflow-x: clip;
   /* Tailwind palitrasini qayta belgilash (faqat shu panel ichida) */
   --color-gray-50: #f5faf6;
   --color-gray-100: #e9f3ec;
@@ -64,7 +66,7 @@
 .mg-brand b { display: block; font-size: 16px; font-weight: 800; line-height: 20px; letter-spacing: -.01em; }
 .mg-brand small { display: block; margin-top: 2px; color: var(--mg-lime); font-size: 11px; font-weight: 700; line-height: 16px; letter-spacing: .12em; }
 
-.mg-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 24%) transparent; }
+.mg-nav { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 24%) transparent; }
 .mg-nav-group { display: grid; gap: 4px; }
 .mg-nav-group + .mg-nav-group { margin-top: 8px; }
 .mg-nav-title { padding: 4px 12px 0; color: #8fc1a1; font-size: 11px; font-weight: 700; line-height: 16px; letter-spacing: .1em; text-transform: uppercase; }

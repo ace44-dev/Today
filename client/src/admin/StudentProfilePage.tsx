@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   ClipboardList,
   CreditCard,
+  Download,
   GraduationCap,
   Phone,
   Target,
@@ -16,12 +17,18 @@ import {
 } from "lucide-react";
 import JourneyTimeline from "./JourneyTimeline";
 import StudentAccountCard from "./StudentAccountCard";
+import TransferStudentButton from "./TransferStudentButton";
+import StudentExamResults from "./StudentExamResults";
 import { getUserRole } from "../services/auth";
-import { getStudentProfile, type GroupSlot, type ProfileLesson, type StudentProfile } from "../services/api";
+import { getStudentProfile, type GroupSlot, type ProfileLesson, type Student, type StudentProfile } from "../services/api";
+import { AssignGroupDialog } from "./StudentsPage";
 import { panelPath } from "../services/subdomains";
-import { ErrorNote, formatDate, StatusBadge } from "./studentUi";
+import { ErrorNote, formatDate, schoolLabel, StatusBadge } from "./studentUi";
+import { printPsychReport } from "./psychPdf";
+import { printTestReport } from "./testPdf";
+import { usePaymentMethods } from "../lib/paymentMethods";
 import CompletenessBadge from "./CompletenessBadge";
-import { Badge, EmptyState, money } from "./ui";
+import { Badge, EmptyState, money, primaryButton, secondaryButton } from "./ui";
 
 type Tab = "general" | "exams" | "journal" | "groups" | "payments";
 
@@ -35,7 +42,6 @@ const TABS: Array<{ id: Tab; label: string; icon: ReactNode }> = [
 
 const WEEK = ["Duşanba", "Seşanba", "Çorşanba", "Payşanba", "Juma", "Şanba", "Yakşanba"];
 const WEEK_SHORT = ["Du", "Se", "Çor", "Pay", "Ju", "Şa", "Yak"];
-const METHODS = { cash: "Naqd", card: "Karta", transfer: "Ötkazma" } as const;
 
 /** YYYY-MM-DD → KK.OO.YYYY (vaqt zonasiga bog'liq emas). */
 const day = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
@@ -122,7 +128,7 @@ function General({ data }: { data: StudentProfile }) {
         <dl className="grid gap-4 sm:grid-cols-2">
           <Field label="Tuğilgan sana">{s.birthDate && day(s.birthDate)}</Field>
           <Field label="Sinf">{s.grade}</Field>
-          <Field label={s.grade === "Talaba" ? "Universitet" : "Maktab"}>{s.school}</Field>
+          <Field label={s.grade === "Talaba" ? "Universitet" : "Maktab"}>{schoolLabel(s.school, s.grade)}</Field>
           {s.grade === "Talaba" && <Field label="Fakultet">{s.faculty}</Field>}
           <Field label="Ta’lim tili">{s.medium}</Field>
           <div className="sm:col-span-2"><Field label="Manzil">{address}</Field></div>
@@ -178,21 +184,31 @@ function General({ data }: { data: StudentProfile }) {
         </dl>
       </Section>
 
-      {data.psychReport && <PsychSection report={data.psychReport} />}
+      {data.psychReport && <PsychSection report={data.psychReport} student={s} />}
     </div>
   );
 }
 
 const PSYCH_TITLES = { family: "Oila va uy şaroiti", study: "Öqiş odatlari", character: "Xarakter va muloqot" } as const;
 
-function PsychSection({ report }: { report: NonNullable<StudentProfile["psychReport"]> }) {
+function PsychSection({ report, student }: { report: NonNullable<StudentProfile["psychReport"]>; student: StudentProfile["student"] }) {
   const flagged = report.answers.filter((item) => item.flag).length;
+  const download = () => printPsychReport({
+    fullName: student.fullName,
+    phone: student.phone1,
+    grade: student.grade,
+    school: schoolLabel(student.school, student.grade),
+    finishedAt: report.finishedAt,
+    answers: report.answers,
+  });
   return (
     <Section title="Psixologik sörovnoma natijasi" icon={<ClipboardList size={16} />}>
+      <div className="mb-3 flex justify-end">
+        <button type="button" onClick={download} className={secondaryButton}><Download size={15} /> PDF yuklaş</button>
+      </div>
       <p className="mb-4 text-xs text-gray-500">
         {formatDate(report.finishedAt)} · {report.answers.length} ta javob ·{" "}
         {flagged > 0 ? <strong className="text-amber-700">{flagged} ta javob e’tibor talab qiladi</strong> : "e’tibor talab qiladigan javob yöq"}.
-        Bu taşxis emas — suhbat uçun işora.
       </p>
       <div className="space-y-5">
         {(Object.keys(PSYCH_TITLES) as (keyof typeof PSYCH_TITLES)[]).map((category) => {
@@ -222,8 +238,34 @@ function Exams({ data }: { data: StudentProfile }) {
   if (!testResults.length && !cefrOutcome) {
     return <div className={card}><EmptyState icon={<ClipboardList size={40} />} title="Imtihon natijasi yöq" text="Öquvçi hali test topşirmagan." /></div>;
   }
+  const download = () => printTestReport({
+    fullName: data.student.fullName,
+    grade: data.student.grade,
+    school: schoolLabel(data.student.school, data.student.grade),
+    results: testResults.map((result) => ({
+      subject: result.subject,
+      levelLabel: levelName(result.subject, result.reached_level),
+      score: result.score,
+      total: result.total,
+      completedAt: result.completed_at,
+      levels: result.analysis?.levels ?? [],
+      topics: result.analysis?.topics ?? [],
+    })),
+    skills: cefrOutcome
+      ? {
+          claimed: cefrOutcome.claimed,
+          confirmed: cefrOutcome.confirmed,
+          rows: cefrOutcome.skills.map((skill) => ({ label: skill.skill === "listening" ? "Tinglab tuşuniş" : "Öqib tuşuniş", correct: skill.correct, total: skill.total })),
+        }
+      : undefined,
+  });
   return (
     <div className="space-y-4">
+      {(testResults.length > 0 || cefrOutcome) && (
+        <div className="flex justify-end">
+          <button type="button" onClick={download} className={secondaryButton}><Download size={15} /> Natijani PDF yuklaş</button>
+        </div>
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {testResults.map((result) => {
           const score = percent(result.score, result.total);
@@ -411,9 +453,21 @@ function Timetable({ groups }: { groups: StudentProfile["groups"] }) {
   );
 }
 
-function Groups({ data }: { data: StudentProfile }) {
+function Groups({ data, onChanged }: { data: StudentProfile; onChanged: () => void }) {
+  const [assigning, setAssigning] = useState(false);
   if (!data.groups.length) {
-    return <div className={card}><EmptyState icon={<UsersRound size={40} />} title="Guruhga biriktirilmagan" text="Qabul sahifasidan öquvçini mos guruhga qöşing." /></div>;
+    const canAssign = ["manager", "superadmin"].includes(getUserRole() ?? "");
+    return (
+      <div className={card}>
+        <EmptyState icon={<UsersRound size={40} />} title="Guruhga biriktirilmagan" text={canAssign ? "Daraja natijasiga mos guruhni tanlang." : "Menejer öquvçini mos guruhga qöyadi."} />
+        {canAssign && (
+          <div className="flex justify-center pb-6">
+            <button type="button" className={primaryButton} onClick={() => setAssigning(true)}>Guruhga qöyiş</button>
+          </div>
+        )}
+        {assigning && <AssignGroupDialog student={data.student as unknown as Student} onClose={() => setAssigning(false)} onChanged={onChanged} />}
+      </div>
+    );
   }
   return (
     <div className="space-y-4">
@@ -455,6 +509,7 @@ function Groups({ data }: { data: StudentProfile }) {
 }
 
 function Payments({ data }: { data: StudentProfile }) {
+  const { label: methodLabel } = usePaymentMethods();
   const { finance, payments } = data;
   return (
     <div className="space-y-4">
@@ -484,7 +539,7 @@ function Payments({ data }: { data: StudentProfile }) {
                   <tr key={payment.id}>
                     <td className="whitespace-nowrap px-5 py-3 font-semibold text-gray-900">{day(payment.paidAt)}</td>
                     <td className="px-3 py-3 text-gray-700">{payment.groupName ?? "—"}</td>
-                    <td className="px-3 py-3 text-gray-700">{METHODS[payment.method]}</td>
+                    <td className="px-3 py-3 text-gray-700">{methodLabel(payment.method)}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-gray-900">{money(payment.amount)}</td>
                     <td className="px-5 py-3 text-gray-600">{payment.note || <span className="text-gray-300">—</span>}</td>
                   </tr>
@@ -506,9 +561,11 @@ export default function StudentProfilePage() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("general");
 
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     let active = true;
-    setData(null);
+    if (reloadKey === 0) setData(null);
     setError("");
     getStudentProfile(id)
       .then((profile) => active && setData(profile))
@@ -516,11 +573,13 @@ export default function StudentProfilePage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
+  // Guruhga qo'yilgan yoki ko'chirib kelingan o'quvchi "O'quvchilar"dan, qolganlari "Qabul"dan ochiladi.
+  const enrolled = !!data && (data.student.status === "grouped" || data.groups.length > 0 || data.student.transferredIn === true);
   const back = (
-    <Link to={panelPath("/admin/students")} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 transition hover:text-green-700">
-      <ArrowLeft size={16} /> Öquvçilar
+    <Link to={panelPath(enrolled ? "/admin/roster" : "/admin/students")} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 transition hover:text-green-700">
+      <ArrowLeft size={16} /> {enrolled ? "Öquvçilar" : "Qabul"}
     </Link>
   );
 
@@ -547,7 +606,7 @@ export default function StudentProfilePage() {
             <StatusBadge status={student.status} />
           </div>
           <p className="mt-1 text-sm text-gray-600">
-            {[student.grade, student.school].filter(Boolean).join(" · ") || "Ma’lumot kiritilmagan"}
+            {[student.grade, schoolLabel(student.school, student.grade)].filter(Boolean).join(" · ") || "Ma’lumot kiritilmagan"}
           </p>
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
             {student.phone1 && <a className="inline-flex items-center gap-1.5 text-green-700 hover:underline" href={telHref(student.phone1)}><Phone size={14} />{displayPhone(student.phone1)}</a>}
@@ -557,7 +616,9 @@ export default function StudentProfilePage() {
         </div>
       </section>
 
+      <div className="flex flex-wrap justify-end gap-2"><TransferStudentButton studentId={student.id} /></div>
       <JourneyTimeline studentId={student.id} />
+      <StudentExamResults studentId={student.id} />
       {getUserRole() === "manager" && <StudentAccountCard studentId={student.id} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -587,7 +648,7 @@ export default function StudentProfilePage() {
         {tab === "general" && <General data={data} />}
         {tab === "exams" && <Exams data={data} />}
         {tab === "journal" && <Journal data={data} />}
-        {tab === "groups" && <Groups data={data} />}
+        {tab === "groups" && <Groups data={data} onChanged={() => setReloadKey((key) => key + 1)} />}
         {tab === "payments" && <Payments data={data} />}
       </div>
     </div>

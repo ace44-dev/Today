@@ -78,6 +78,8 @@ export const removeKpiPenalty = (entryId: number) => adminApi<{ ok: true }>(`/kp
 /** Xodim o'z rolidagi faol qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
 export const getMyKpiRules = () => adminApi<{ key: string; label: string; hint: string; amount: number; levels: KpiLevel[] }[]>("/kpi/rules/mine");
 
+export const getMyKpiHistory = (period: string) => adminApi<KpiHistoryItem[]>(`/kpi/me/history?period=${encodeURIComponent(period)}`);
+
 export interface KpiHistoryItem {
   userId: number;
   userName: string;

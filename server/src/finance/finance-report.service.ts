@@ -1,9 +1,9 @@
+import type { FilialScope } from '../filials/filial-scope.js';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import ExcelJS from 'exceljs';
 import { FinanceService } from './finance.service.js';
 
-const METHOD: Record<string, string> = { cash: 'Naqd', card: 'Karta', transfer: 'Ötkazma' };
 const MONEY = '#,##0';
 const HEAD_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
 const TOTAL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
@@ -16,8 +16,8 @@ export class FinanceReportService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async build(from: string | undefined, to: string | undefined, userId: number) {
-    const data = await this.finance.reportData(from, to);
+  async build(from: string | undefined, to: string | undefined, userId: number, scope: FilialScope) {
+    const data = await this.finance.reportData(from, to, scope);
     const [user] = (await this.dataSource.query(`SELECT full_name AS name FROM users WHERE id = $1`, [userId])) as { name: string }[];
 
     const wb = new ExcelJS.Workbook();
@@ -85,8 +85,9 @@ export class FinanceReportService {
       { header: 'Qabul qildi', key: 'createdByName', width: 22 },
     ];
     this.styleHead(pay.getRow(1), 7);
+    const methodLabels = new Map<string, string>((await this.finance.listPaymentMethods()).map((item: { key: string; label: string }) => [item.key, item.label]));
     for (const row of data.payments) {
-      pay.addRow({ ...row, paidAt: row.paidAt.slice(0, 10), groupName: row.groupName ?? '', method: METHOD[row.method] ?? row.method, createdByName: row.createdByName ?? '' });
+      pay.addRow({ ...row, paidAt: row.paidAt.slice(0, 10), groupName: row.groupName ?? '', method: methodLabels.get(row.method) ?? row.method, createdByName: row.createdByName ?? '' });
     }
     this.addTotal(pay, data.payments.length, 5, 'Jami', incomeTotal, 4);
     pay.autoFilter = { from: 'A1', to: `G${Math.max(1, data.payments.length + 1)}` };

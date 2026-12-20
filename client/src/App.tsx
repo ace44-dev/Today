@@ -17,10 +17,11 @@ import SchedulePage from './admin/SchedulePage';
 import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
 import DealsPage from './admin/DealsPage';
-import FirstMonthPage from './accountant/FirstMonthPage';
 import CoursePlansAdminPage from './course-plans/CoursePlansAdminPage';
 import CoursePlansPage from './course-plans/CoursePlansPage';
 import StudentProfilePage from './admin/StudentProfilePage';
+import TransfersPage from './admin/TransfersPage';
+import FilialRail from './components/FilialRail';
 import RegisterStudentPage from './admin/RegisterStudentPage';
 import ExaminerPanel, { ExamResultsPage, ExamTabletsPage } from './admin/ExaminerPanel';
 import ExamEventPage from './admin/ExamEventPage';
@@ -42,10 +43,12 @@ import SupportShell from './support/SupportShell';
 import MakeupsPage from './makeups/MakeupsPage';
 import AnalyticsPage from './admin/AnalyticsPage';
 import SettingsPage from './admin/SettingsPage';
+import ListsPage from './admin/ListsPage';
 import TasksPage from './admin/TasksPage';
 import AttendancePage from './admin/AttendancePage';
 import AuthorShell from './author/AuthorShell';
 import AuthorProtectedRoute from './author/AuthorProtectedRoute';
+import SubjectsPage from './author/SubjectsPage';
 import AuthorDashboard from './author/AuthorDashboard';
 import PlacementBankPage from './author/PlacementBankPage';
 import PsychQuestionsPage from './author/PsychQuestionsPage'
@@ -147,11 +150,14 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
+            <Route path="roster" element={<StudentsPage mode="enrolled" />} />
+            <Route path="untested" element={<StudentsPage mode="untested" />} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
             <Route path="course-plans" element={<CoursePlansAdminPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id/edit" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
+            <Route path="transfers" element={<TransfersPage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="shop" element={<ShopPage />} />
@@ -195,6 +201,7 @@ function panelRoutes(base: string) {
 
           <Route path="tasks" element={<TasksPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="lists" element={<ListsPage />} />
           <Route path="settings" element={<SettingsPage />} />
 
           {/* Eski manzillar */}
@@ -227,8 +234,8 @@ function accountantRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<AccountantShell />}>
         <Route index element={<AccountantDashboard />} />
         <Route path="deals" element={<DealsPage mode="accountant" />} />
-        <Route path="first-month" element={<FirstMonthPage />} />
         <Route path="finance" element={<FinancePage />} />
+        <Route path="lists" element={<ListsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
@@ -255,6 +262,7 @@ function authorRoutes(prefix: string) {
         <Route index element={<AuthorDashboard />} />
         <Route path="placement" element={<PlacementBankPage />} />
         <Route path="psych" element={<PsychQuestionsPage />} />
+        <Route path="subjects" element={<SubjectsPage />} />
         <Route path="exams" element={<PapersPage />} />
         <Route path="exams/:slug" element={<PapersPage />} />
         <Route path="exams/:slug/:id" element={<PaperEditorPage />} />
@@ -335,6 +343,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <FilialRail />
       <Routes>
         <Route path="/telegram" element={<TelegramEntry />} />
         <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />

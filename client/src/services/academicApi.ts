@@ -35,6 +35,16 @@ export type ExamQuestionInput = {
 };
 
 export const getExamSubjects = () => adminApi<ExamSubject[]>("/exam/subjects");
+
+export type PaperSubjectKind = "school" | "humanities" | "language" | "any";
+export type PaperSubject = { id: number; name: string; slug: string; kind: PaperSubjectKind; sort: number; isActive: boolean };
+/** Imtihon fanlari ro'yxati (savol tuzuvchi menyusi); nofaollar ham keladi. */
+export const getPaperSubjects = () => adminApi<PaperSubject[]>("/exam-subjects");
+export const createPaperSubject = (input: { name: string }) =>
+  adminApi<PaperSubject>("/exam-subjects", { method: "POST", body: JSON.stringify(input) });
+export const updatePaperSubject = (id: number, input: { kind?: PaperSubjectKind; isActive?: boolean }) =>
+  adminApi<PaperSubject>(`/exam-subjects/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export const deletePaperSubject = (id: number) => adminApi<{ ok: true }>(`/exam-subjects/${id}`, { method: "DELETE" });
 export const getExamQuestions = (subject?: string) =>
   adminApi<ExamQuestion[]>(`/exam/questions${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`);
 export const getExamQuestionsPage = (params: Record<string, QueryValue>) =>
@@ -52,13 +62,17 @@ export interface ExamImportResult {
   errors: string[];
 }
 
-/** Savollarni fayldan import (.json yoki .csv/.txt). */
-export async function importExamQuestions(file: File): Promise<ExamImportResult> {
+/** Savollarni fayldan import (matn, .json yoki .csv). `defaults` fayl o'zida bermagan fan va bosqich uchun. */
+export async function importExamQuestions(file: File, defaults: { subject?: string; level?: number } = {}): Promise<ExamImportResult> {
   const token = getAdminToken();
   if (!token) throw new Error("Admin avtorizatsiyasi talab qilinadi.");
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch(`${(import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "")}/exam/questions/import`, {
+  const query = new URLSearchParams();
+  if (defaults.subject) query.set("subject", defaults.subject);
+  if (defaults.level) query.set("level", String(defaults.level));
+  const suffix = query.size ? `?${query}` : "";
+  const response = await fetch(`${(import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "")}/exam/questions/import${suffix}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: form,
@@ -89,10 +103,25 @@ export const updateRoom = (id: number, input: Partial<{ name: string; capacity: 
 
 // ---- Moliya ----
 
-export type PaymentMethod = "cash" | "card" | "transfer";
+/** To'lov usuli kaliti: `cash`, `card`, `transfer` yoki qo'shilgan usul (`m1`...). Nomlari `payment_methods` jadvalida. */
+export type PaymentMethod = string;
+export type PaymentMethodItem = { key: string; label: string; active: boolean };
+export const getPaymentMethods = () => adminApi<PaymentMethodItem[]>("/finance/payment-methods");
+export const createPaymentMethod = (label: string) =>
+  adminApi<PaymentMethodItem>("/finance/payment-methods", { method: "POST", body: JSON.stringify({ label }) });
+export const updatePaymentMethod = (key: string, input: Partial<{ label: string; active: boolean }>) =>
+  adminApi<PaymentMethodItem>(`/finance/payment-methods/${key}`, { method: "PATCH", body: JSON.stringify(input) });
+
+export type MonthPlan = { month: string; plan: number; students: number; income: number; percent: number; reward: number };
+export const getMonthPlan = (month?: string) => adminApi<MonthPlan>(`/finance/plan${month ? `?month=${month}` : ""}`);
+export type CoursePrice = { course: string; price: number };
+export const getCoursePrices = () => adminApi<CoursePrice[]>("/finance/course-prices");
+export const saveCoursePrices = (items: CoursePrice[]) =>
+  adminApi<CoursePrice[]>("/finance/course-prices", { method: "PUT", body: JSON.stringify({ items }) });
 
 export interface Payment {
   id: number;
+  filialId?: number;
   studentId: string;
   studentName: string;
   groupId: number | null;
@@ -101,12 +130,14 @@ export interface Payment {
   method: PaymentMethod;
   paidAt: string;
   note: string;
+  createdAt: string;
   receiptUrl: string | null;
   createdByName: string | null;
 }
 
 export interface Expense {
   id: number;
+  filialId?: number;
   category: string;
   amount: number;
   spentAt: string;
@@ -241,6 +272,8 @@ export const getCeoOverview = () => adminApi<CeoOverview>("/reports/ceo");
 
 export type AnalyticsPart = { label: string; count: number; amount?: number };
 export interface Analytics {
+  /** Bir nechta filial ko'rinib turganda filiallar solishtiruvi (aks holda bo'sh). */
+  filials?: { id: number; name: string; income: number; expenses: number; students: number; groups: number }[];
   range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
   money: {
     course: number; book: number; expenses: number; payroll: number; kpi: number;
@@ -405,6 +438,24 @@ export async function importPaperPdf(file: File, meta: { title: string; subject:
   return adminApi("/exam-papers/import-pdf", { method: "POST", body });
 }
 
+/** Butun papka (PDF, Word, matn) bitta varaqqa: har fayl o'z bo'limiga, javoblar kaliti va audio fayl nomi bo'yicha ulanadi. */
+export async function importPaperPdfs(
+  files: { file: File; skill: PaperSkill; role?: "questions" | "key" }[],
+  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[]; audioMap?: Array<string | null> },
+): Promise<{ id: number; pages: number; files: number }> {
+  const body = new FormData();
+  for (const { file } of files) body.append("files", file);
+  body.append("skills", JSON.stringify(files.map((item) => item.skill)));
+  body.append("roles", JSON.stringify(files.map((item) => item.role ?? "questions")));
+  if (meta.audioMap?.some(Boolean)) body.append("audioMap", JSON.stringify(meta.audioMap));
+  if (meta.format) body.append("format", meta.format);
+  body.append("title", meta.title);
+  body.append("subject", meta.subject);
+  body.append("kind", meta.kind);
+  if (meta.audioUrls?.length) body.append("audioUrls", JSON.stringify(meta.audioUrls));
+  return adminApi("/exam-papers/import-pdfs", { method: "POST", body });
+}
+
 // ---- O'quvchi do'koni (sovg'alar) ----
 
 export interface ShopItemAdmin {
@@ -470,11 +521,22 @@ export const movePsychQuestion = (id: number, direction: "up" | "down") =>
   adminApi<unknown>(`/psych-questions/${id}/move`, { method: "POST", body: JSON.stringify({ direction }) });
 export const deletePsychQuestion = (id: number) => adminApi<unknown>(`/psych-questions/${id}`, { method: "DELETE" });
 
-export type FirstMonthRow = {
-  groupId: number; studentId: string; fullName: string; groupName: string; subject: string; monthlyFee: number;
-  joinedAt: string; firstLessonAt: string | null; startDate: string;
-  suggestion: { amount: number; remaining: number; total: number; basis: "lessons" | "days" };
-};
-export const getFirstMonthPending = () => adminApi<FirstMonthRow[]>("/finance/first-month");
-export const setFirstMonthFee = (input: { studentId: string; groupId: number; amount: number }) =>
-  adminApi<{ studentId: string; groupId: number; firstMonthFee: number }>("/finance/first-month", { method: "POST", body: JSON.stringify(input) });
+
+export type PayStatus = "paid" | "partial" | "unpaid";
+export interface GroupStatusStudent { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: PayStatus }
+export interface GroupStatus {
+  groupId: number; name: string; subject: string; teacher: string; expected: number; paid: number;
+  paidCount: number; partialCount: number; unpaidCount: number; students: GroupStatusStudent[];
+}
+/** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan (period: YYYY-OO). */
+export const getGroupStatus = (period: string) =>
+  adminApi<{ period: string; groups: GroupStatus[]; expected: number; paid: number }>(`/finance/group-status?period=${encodeURIComponent(period)}`);
+
+export interface PayrollStudent { studentId: string; fullName: string; fee: number; pct: number; share: number }
+export interface PayrollGroup { groupId: number; name: string; fee: number; share: number; students: PayrollStudent[] }
+export interface PayrollTeacher { userId: number; fullName: string; share: number; studentCount: number; groups: PayrollGroup[] }
+/** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi (faqat superadmin). */
+export const getTeacherPayroll = (period: string) =>
+  adminApi<{ period: string; teachers: PayrollTeacher[]; total: number }>(`/finance/teacher-payroll?period=${encodeURIComponent(period)}`);
+export const setTeacherShare = (groupId: number, studentId: string, pct: number) =>
+  adminApi<{ pct: number }>(`/finance/teacher-payroll/groups/${groupId}/students/${studentId}`, { method: "PUT", body: JSON.stringify({ pct }) });
