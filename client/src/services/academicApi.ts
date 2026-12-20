@@ -185,34 +185,6 @@ export const sendDebtReminders = (studentIds?: string[]) =>
   adminApi<ReminderReport>("/notifications/debt-reminders", { method: "POST", body: JSON.stringify(studentIds ? { studentIds } : {}) });
 export const getFinanceSummary = (months = 12) => adminApi<FinanceSummary>(`/finance/summary?months=${months}`);
 
-// ---- Filiallar bo'yicha reja, mukofot (KPI) va kunlik jadval ----
-
-export interface FinanceFilial { id: number; name: string }
-
-export interface FinancePlanItem {
-  userId: number;
-  fullName: string;
-  filialId: number | null;
-  filialName: string | null;
-  plan: number;
-  bonus: number;
-  collected: number;
-  pct: number;
-  bonusAmount: number;
-  remaining: number;
-}
-
-export interface FinanceDailyRow { date: string; cash: number; card: number; transfer: number; total: number }
-
-export const getFinanceFilials = () => adminApi<FinanceFilial[]>("/finance/filials");
-export const getFinancePlan = (period: string) => adminApi<{ period: string; items: FinancePlanItem[] }>(`/finance/plan?period=${period}`);
-export const setFinanceTarget = (userId: number, input: { filialId: number | null; plan: number; bonus: number }) =>
-  adminApi<{ ok: true }>(`/finance/plan/${userId}`, { method: "PUT", body: JSON.stringify(input) });
-export const getFinanceDaily = (period: string, filialId?: number) =>
-  adminApi<{ period: string; days: FinanceDailyRow[]; totals: Omit<FinanceDailyRow, "date"> }>(
-    `/finance/daily?period=${period}${filialId ? `&filialId=${filialId}` : ""}`,
-  );
-
 // ---- Hisobotlar ----
 
 export interface ReportOverview {

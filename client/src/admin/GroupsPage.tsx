@@ -15,7 +15,6 @@ import {
   type GroupDetail,
   type DepartureReason,
   type GroupSlot,
-  getGroupFilials,
 } from "../services/api";
 import { getRooms, getSettings, type Room } from "../services/academicApi";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
@@ -126,7 +125,7 @@ export default function GroupsPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Filial</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">Öqituvçi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Oylik narx</th><th className="whitespace-nowrap px-3 py-3.5">Öquvçilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
+                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">Öqituvçi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Oylik narx</th><th className="whitespace-nowrap px-3 py-3.5">Öquvçilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
@@ -135,7 +134,6 @@ export default function GroupsPage() {
                       <small className="block whitespace-nowrap text-gray-500">{group.subject} · {levelName(group.subject, group.level)}</small>
                       {!group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.filialName ?? "—"}</td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>
                     <td className="px-3 py-3.5"><TeacherCell group={group} teachers={teachers} onSaved={() => void load()} onError={setActionError} /></td>
                     <td className="min-w-[170px] px-3 py-3.5"><ScheduleCell group={group} onSaved={() => void load()} onError={setActionError} /></td>
@@ -229,14 +227,11 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [rooms, setRooms] = useState<Room[]>([]);
   const [teachers, setTeachers] = useState<Array<{ id: number; fullName: string }>>([]);
   const [teacherId, setTeacherId] = useState("");
-  const [filials, setFilials] = useState<Array<{ id: number; name: string }>>([]);
-  const [filialId, setFilialId] = useState("");
   const [schedule, setSchedule] = useState<GroupSlot[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getGroupFilials().then(setFilials).catch(() => undefined);
     getRooms().then((all) => setRooms(all.filter((r) => r.isActive))).catch(() => undefined);
     getSettings().then((s) => setCapacity(s.defaultGroupCapacity)).catch(() => undefined);
     getGroupTeachers().then(setTeachers).catch(() => undefined);
@@ -247,7 +242,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
     setSaving(true);
     setError("");
     try {
-      await createGroup({ name: name.trim(), subject, level, capacity, monthlyFee, roomId: roomId ? Number(roomId) : null, teacherId: teacherId ? Number(teacherId) : null, filialId: Number(filialId), schedule });
+      await createGroup({ name: name.trim(), subject, level, capacity, monthlyFee, roomId: roomId ? Number(roomId) : null, teacherId: teacherId ? Number(teacherId) : null, schedule });
       onCreated();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Guruhni yaratib bölmadi.");
@@ -260,13 +255,6 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       <ErrorNote message={error} />
       <label className="block text-sm font-semibold text-gray-700">Guruh nomi
         <input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Masalan, Matematika A1" className={`mt-1.5 ${inputClass}`} />
-      </label>
-      <label className="block text-sm font-semibold text-gray-700">Filial
-        <select required value={filialId} onChange={(e) => setFilialId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
-          <option value="">Filialni tanlang</option>
-          {filials.map((filial) => <option key={filial.id} value={filial.id}>{filial.name}</option>)}
-        </select>
-        <span className="mt-1 block text-xs font-normal text-gray-500">Guruh tölovlari va moliyaçi rejasi shu filialga hisoblanadi.</span>
       </label>
       <label className="block text-sm font-semibold text-gray-700">Fan
         <select value={subject} onChange={(e) => setSubject(e.target.value)} className={`mt-1.5 ${inputClass}`}>

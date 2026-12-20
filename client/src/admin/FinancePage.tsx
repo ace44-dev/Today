@@ -8,7 +8,6 @@ import {
   getDebts,
   getDebtsPage,
   getExpensesPage,
-  getFinanceFilials,
   getFinanceSummary,
   getPaymentsPage,
   sendDebtReminders,
@@ -21,7 +20,6 @@ import {
   type ReminderReport,
 } from "../services/academicApi";
 import { getGroups, getStudents, type Group, type Student } from "../services/api";
-import FinancePlanTab from "./FinancePlanTab";
 import { getUserRole } from "../services/auth";
 import { downloadFinanceReport } from "../services/financeReport";
 import { useLegal } from "../legal/useLegal";
@@ -35,7 +33,7 @@ import { assetUrl } from "../services/siteApi";
 import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 import MoneyInput from '../components/MoneyInput';
 
-type Tab = "payments" | "debts" | "expenses" | "summary" | "plan";
+type Tab = "payments" | "debts" | "expenses" | "summary";
 
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Naqd", card: "Karta", transfer: "Ötkazma" };
 
@@ -46,7 +44,7 @@ export default function FinancePage() {
   const [tab, setTab] = useState<Tab>(() => {
     const wanted = new URLSearchParams(window.location.search).get("tab");
     if (wanted === "debts" || wanted === "payments") return wanted;
-    return (wanted === "expenses" || wanted === "summary" || wanted === "plan") && canSeeAll ? wanted : "payments";
+    return (wanted === "expenses" || wanted === "summary") && canSeeAll ? wanted : "payments";
   });
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
@@ -148,7 +146,7 @@ export default function FinancePage() {
   const tabs: { value: Tab; label: string }[] = [
     { value: "payments", label: "Tuşumlar" },
     { value: "debts", label: "Qarzdorlar" },
-    ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }, { value: "plan" as const, label: "Reja" }] : []),
+    ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }, { value: "summary" as const, label: "Xulosa" }] : []),
   ];
   const visibleDebts = debtsList.items;
 
@@ -229,7 +227,7 @@ export default function FinancePage() {
             <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === item.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}>{item.label}</button>
           ))}
         </div>
-        {tab !== "summary" && tab !== "plan" && (
+        {tab !== "summary" && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
             {tab === "payments" && <SearchBox value={paymentQuery} onChange={setPaymentQuery} placeholder="Öquvçi yoki izoh" label="Tölovlarni qidiriş" className="w-56" />}
             {tab === "payments" && (
@@ -248,9 +246,7 @@ export default function FinancePage() {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {tab === "plan" ? (
-          <FinancePlanTab isAdmin={isAdmin} />
-        ) : busy ? (
+        {busy ? (
           <p className="p-8 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         ) : tab === "payments" ? (
           paymentsList.total === 0 ? (
@@ -389,9 +385,6 @@ export default function FinancePage() {
 }
 
 function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  // Moliyachi tölovni faqat öz filiali guruhiga kiritadi (tölov guruh filialiga hisoblanadi).
-  const mustPickGroup = getUserRole() === "accountant";
-  const [ownGroupIds, setOwnGroupIds] = useState<Set<number> | null>(mustPickGroup ? null : new Set());
   const [students, setStudents] = useState<Student[] | null>(null);
   const [studentId, setStudentId] = useState("");
   const [groupId, setGroupId] = useState("");
@@ -409,15 +402,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Öquvçilarni yuklab bölmadi."));
   }, []);
 
-  useEffect(() => {
-    if (!mustPickGroup) return;
-    Promise.all([getFinanceFilials(), getGroups()])
-      .then(([filials, all]) => setOwnGroupIds(new Set(all.filter((g) => g.filialId !== null && filials.some((f) => f.id === g.filialId)).map((g) => g.id))))
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Guruhlarni yuklab bölmadi."));
-  }, [mustPickGroup]);
-
   const student = students?.find((s) => s.id === studentId);
-  const studentGroups = (student?.groups ?? []).filter((g) => !mustPickGroup || ownGroupIds?.has(g.id));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -449,13 +434,12 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
           {students?.map((s) => <option key={s.id} value={s.id}>{s.fullName} · {s.phone1}</option>)}
         </select>
       </label>
-      {student && (studentGroups.length > 0 || mustPickGroup) && (
-        <label className="block text-sm font-semibold text-gray-700">{mustPickGroup ? "Guruh (öz filialingiz)" : "Guruh (ixtiyoriy)"}
-          <select required={mustPickGroup} value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
-            <option value="">{mustPickGroup ? "Guruhni tanlang" : "Körsatilmagan"}</option>
-            {studentGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      {student && student.groups.length > 0 && (
+        <label className="block text-sm font-semibold text-gray-700">Guruh (ixtiyoriy)
+          <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Körsatilmagan</option>
+            {student.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
-          {mustPickGroup && studentGroups.length === 0 && <span className="mt-1 block text-xs font-normal text-red-600">Bu öquvçi sizning filialingiz guruhida emas.</span>}
         </label>
       )}
       <div className="grid grid-cols-2 gap-3">

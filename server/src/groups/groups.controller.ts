@@ -57,12 +57,6 @@ export class GroupsController {
     return this.groupsService.teachers();
   }
 
-  @Get('filials')
-  @Roles('superadmin', 'manager')
-  filials() {
-    return this.groupsService.filials();
-  }
-
   @Get('departures')
   @Roles('superadmin', 'manager')
   departures(@Query('days') days?: string) {

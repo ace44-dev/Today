@@ -169,7 +169,7 @@ export class KpiService {
     return this.dataSource.query(
       `SELECT * FROM (
          SELECT e.user_id AS "userId", u.full_name AS "userName", e.created_at AS "at",
-                  COALESCE(r.label, CASE e.rule_key WHEN 'task' THEN 'Vazifa bajarildi' WHEN 'finance_plan' THEN 'Moliya rejasi' WHEN 'penalty' THEN 'KPI olib qo‘yildi' ELSE e.rule_key END) AS "source",
+                  COALESCE(r.label, CASE e.rule_key WHEN 'task' THEN 'Vazifa bajarildi' WHEN 'penalty' THEN 'KPI olib qo‘yildi' ELSE e.rule_key END) AS "source",
                   e.label AS "detail", e.amount, e.id AS "entryId", (e.ref_type = 'penalty') AS "penalty"
            FROM kpi_entries e JOIN users u ON u.id = e.user_id LEFT JOIN kpi_rules r ON r.key = e.rule_key
            WHERE e.period = $1

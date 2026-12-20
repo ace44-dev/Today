@@ -58,13 +58,6 @@ export class CreateGroupDto {
   @Max(1_000_000_000)
   monthlyFee?: number;
 
-  /** Guruh filiali: to'lovlar shu filialga hisoblanadi. null — filialsiz. */
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  filialId?: number | null;
-
   /** Guruh o'qituvchisi (foydalanuvchi id). null — olib tashlash. */
   @IsOptional()
   @Type(() => Number)

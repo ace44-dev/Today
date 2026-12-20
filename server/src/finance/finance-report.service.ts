@@ -16,8 +16,8 @@ export class FinanceReportService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async build(from: string | undefined, to: string | undefined, userId: number, filialId?: number) {
-    const data = await this.finance.reportData(from, to, filialId);
+  async build(from: string | undefined, to: string | undefined, userId: number) {
+    const data = await this.finance.reportData(from, to);
     const [user] = (await this.dataSource.query(`SELECT full_name AS name FROM users WHERE id = $1`, [userId])) as { name: string }[];
 
     const wb = new ExcelJS.Workbook();
