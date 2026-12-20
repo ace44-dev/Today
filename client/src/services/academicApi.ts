@@ -264,6 +264,16 @@ export interface CeoOverview {
   debt: { debtors: number; total: number };
   /** O'tgan oyning xuddi shu kunigacha bo'lgan tushum va yangi o'quvchilar. */
   prevSameDay: { income: number; students: number };
+  /** Shu oy rejasi: o'quvchilardan kutilgan oylik to'lov va shu oy tushgan kurs to'lovlari. */
+  plan: { expected: number; collected: number };
+  /** Baholanmagan imtihon topshirishlari (filialga bog'lanmagan, faqat "Barcha filiallar"da; aks holda null). */
+  exams: { ungraded: number; aiFailed: number } | null;
+  charts: {
+    /** Shu oy kunma-kun tushgan kurs to'lovlari. */
+    daily: { date: string; amount: number }[];
+    /** Oxirgi 12 oyda ro'yxatdan o'tgan yangi o'quvchilar. */
+    intakeHistory: { month: string; count: number }[];
+  };
 }
 
 export const getCeoOverview = () => adminApi<CeoOverview>("/reports/ceo");
@@ -273,7 +283,10 @@ export const getCeoOverview = () => adminApi<CeoOverview>("/reports/ceo");
 export type AnalyticsPart = { label: string; count: number; amount?: number };
 export interface Analytics {
   /** Bir nechta filial ko'rinib turganda filiallar solishtiruvi (aks holda bo'sh). */
-  filials?: { id: number; name: string; income: number; expenses: number; students: number; groups: number }[];
+  filials?: {
+    id: number; name: string; income: number; expenses: number; students: number; groups: number;
+    attendanceRate: number | null; attendanceTotal: number; debt: number; debtors: number; seats: number; filled: number;
+  }[];
   range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
   money: {
     course: number; book: number; expenses: number; payroll: number; kpi: number;
