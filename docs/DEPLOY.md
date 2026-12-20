@@ -4,8 +4,16 @@ Arxitektura: `web` (nginx: SPA + `/api` proksi) → `server` (NestJS) → `postg
 `docker-compose.prod.yml` da. `web` faqat `127.0.0.1:8080` da ochiladi; HTTPS ni TLS terminator
 (Caddy, Traefik, Cloudflare Tunnel yoki tashqi nginx) bajaradi va 8080 ga proksi qiladi.
 
-> Sinovdan o'tgan: rasmlar build qilinib, bo'sh bazada 16 ta migratsiya qo'llanib, health, admin yaratish va
-> login nginx orqali tekshirilgan (2026-12-02).
+> Sinovdan o'tgan: rasmlar build qilinib, bo'sh bazada 111 ta migratsiya qo'llanib, health, admin yaratish va
+> login nginx orqali tekshirilgan (2026-12-21).
+
+## 0. Joylashdan oldin (majburiy)
+
+1. **Maxfiy kalitlarni TOZA qurilmada yarating.** Ishlab chiqish kompyuteridagi eski `.env`/kalitlarga ishonmang. Serverning o'zida:
+   `node scripts/gen-env.mjs` — `.env.production` ni tasodifiy `DB_PASSWORD`, `JWT_SECRET`, `PUBLISHER_PASSWORD`, `EXAMINER_PASSWORD` bilan yaratadi (ekranga chiqarmaydi, mavjud faylni almashtirmaydi).
+2. Telegram, DeepSeek, Gemini, ElevenLabs, Eskiz kalitlarini provayder panelidan **qayta yarating** (eskilarini bekor qiling).
+3. `CORS_ORIGIN`, `PUBLISHER_EMAIL`, `EXAMINER_EMAIL` ni qo'lda to'ldiring.
+4. Kodni faqat ishonchli manbadan (`git clone`) oling; `npm audit --omit=dev` ni ishga tushiring.
 
 ## 1. Sozlash
 
@@ -49,6 +57,11 @@ imtihonchi yozuvni tinglab ballni tasdiqlaydi. Hammasi ElevenLabs orqali.
   API orqali tinglaydi. Bu hajmni ham zaxiralang (6-bo'lim faqat bazani oladi). Yozuvlar ElevenLabs'ga yuboriladi: o'quvchilarni (voyaga yetmaganlar bo'lsa ota-onalarni) xabardor qiling.
 - nginx yozuv yuklashga 22 MB gacha ruxsat beradi (boshqa so'rovlarga 4 MB). TLS terminator (Caddy/Traefik/Cloudflare) ham shuncha hajmni o'tkazishi kerak
   (Cloudflare bepul tarifida 100 MB gacha, odatda muammo emas).
+
+## 2c. AI (ixtiyoriy)
+
+Anketa to'ldirish, PDF dan savollar va Speaking baholash uchun: `DEEPSEEK_API_KEY` (asosiy) va `GEMINI_API_KEY` (zaxira; Speaking audiosini ham baholaydi va savolni ovozlashtiradi).
+Kalitlar bo'sh bo'lsa AI funksiyalari o'chiq turadi. Tartib: `AI_PROVIDERS=deepseek,gemini`. Gemini audio/ovoz sozlamalari `.env.production.example` da.
 
 ## 3. Birinchi admin
 
@@ -107,3 +120,6 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 - [ ] Nashriyot akkauntining paroli almashtirilgan (`scripts/set-password.mjs`)
 - [ ] Postgres porti tashqariga ochilmagan (prod compose'da ochilmaydi)
 - [ ] Zaxira nusxa olinmoqda va tiklash sinab ko'rilgan
+- [ ] `.env.production` Git'da yo'q; kalitlar toza qurilmada yaratilgan
+- [ ] TLS terminatorda HSTS yoqilgan; `CORS_ORIGIN` da faqat haqiqiy domenlar
+- [ ] Brauzer konsolida CSP (Report-Only) buzilishlari ko'rilgan, so'ng majburiy rejimga o'tkazilgan
