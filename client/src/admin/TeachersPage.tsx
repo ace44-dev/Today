@@ -152,7 +152,7 @@ export default function TeachersPage() {
                   {teacher.avatarUrl
                     ? <img src={assetUrl(teacher.avatarUrl)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl border border-gray-200 object-cover" />
                     : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-green-100 text-sm font-bold text-green-800" aria-hidden="true">{initials(teacher.fullName)}</span>}
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[15rem] flex-1">
                     <p className="truncate text-sm font-semibold text-gray-900"><FilialTag id={teacher.filialId} />{teacher.fullName}</p>
                     <p className="truncate text-xs text-gray-500">{teacher.email}{teacher.phone ? ` · ${teacher.phone}` : ""}</p>
                     <p className="text-xs text-gray-400">{teacher.filialName ?? "Filialsiz"} · {teacher.lastLoginAt ? `kirgan: ${teacher.lastLoginAt.slice(0, 10).split("-").reverse().join(".")}` : "hali kirmagan"}</p>
