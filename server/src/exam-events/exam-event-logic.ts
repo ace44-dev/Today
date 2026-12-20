@@ -191,3 +191,21 @@ export function waitText(ms: number): string {
   const seconds = total % 60;
   return [minutes ? `${minutes} daqiqa` : '', seconds ? `${seconds} soniya` : ''].filter(Boolean).join(' ');
 }
+
+export type PaperCandidate = { id: number; uses: number; lastUsed: string | null };
+
+/**
+ * Guruhga tasodifiy varaq tanlash. Imtihonchi varaq tanlamaydi: shu fan bo'yicha nashr qilinganlardan biri tushadi.
+ * Guruh hali topshirmagan varaqlar ustun; hammasi topshirilgan bo'lsa eng kam ishlatilganlardan, oxirgi tushganini chetlab.
+ * `random` 0 dan 1 gacha qaytaradi (testda aniq qiymat berish uchun).
+ */
+export function pickPaperId(candidates: PaperCandidate[], random: () => number = Math.random): number | null {
+  if (candidates.length === 0) return null;
+  const fewest = Math.min(...candidates.map((item) => item.uses));
+  let pool = candidates.filter((item) => item.uses === fewest);
+  if (pool.length > 1 && fewest > 0) {
+    const last = pool.reduce((a, b) => ((a.lastUsed ?? '') >= (b.lastUsed ?? '') ? a : b));
+    pool = pool.filter((item) => item.id !== last.id);
+  }
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))].id;
+}

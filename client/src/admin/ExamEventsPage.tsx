@@ -13,8 +13,9 @@ export default function ExamEventsPage() {
   const [papers, setPapers] = useState<ExamPaperChoice[]>([]);
   const [groups, setGroups] = useState<ExamGroupChoice[]>([]);
   const [events, setEvents] = useState<ExamEventSummary[] | null>(null);
+  const [filialId, setFilialId] = useState('');
   const [groupId, setGroupId] = useState('');
-  const [paperId, setPaperId] = useState('');
+  const [kind, setKind] = useState('');
   const [date, setDate] = useState(todayIso);
   const [minutes, setMinutes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,25 +37,31 @@ export default function ExamEventsPage() {
     return () => window.clearInterval(timer);
   }, [loadEvents]);
 
-  const paper = useMemo(() => papers.find((item) => String(item.id) === paperId), [papers, paperId]);
+  const filials = useMemo(() => {
+    const seen = new Map<number, string>();
+    for (const item of groups) if (!seen.has(item.filialId)) seen.set(item.filialId, item.filialName);
+    return [...seen].map(([id, name]) => ({ id, name }));
+  }, [groups]);
+  // Filial bitta bo'lsa o'zi tanlanadi.
+  useEffect(() => { if (!filialId && filials.length === 1) setFilialId(String(filials[0].id)); }, [filials, filialId]);
+  const filialGroups = useMemo(() => groups.filter((item) => String(item.filialId) === filialId), [groups, filialId]);
   const group = useMemo(() => groups.find((item) => String(item.id) === groupId), [groups, groupId]);
-  const usable = papers.filter((item) => !item.unsupported);
+  // Shu fan bo'yicha tayyor varaqlar soni: tasodifiy tanlash shulardan bo'ladi (qabul varaqlari guruhga berilmaydi).
+  const ready = useMemo(() => (group
+    ? papers.filter((item) => !item.unsupported && item.format !== 'entrance' && (!kind || item.kind === kind)
+      && item.subject.trim().toLowerCase() === group.subject.trim().toLowerCase())
+    : []), [papers, group, kind]);
 
-  async function submit(event: FormEvent, force = false) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!paper || !group) return;
+    if (!group) return;
     setBusy(true);
     setError('');
     try {
-      const created = await createExamEvent({ paperId: paper.id, groupId: group.id, examDate: date, timeLimitMin: minutes ? Number(minutes) : undefined, force });
+      const created = await createExamEvent({ groupId: group.id, kind: kind || undefined, examDate: date, timeLimitMin: minutes ? Number(minutes) : undefined });
       navigate(panelPath(`/admin/exam/events/${created.id}`));
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Imtihonni tayinlab bölmadi.';
-      if (!force && message.includes('mos emas') && window.confirm(`${message}`)) {
-        await submit(event, true);
-        return;
-      }
-      setError(message);
+      setError(cause instanceof Error ? cause.message : 'Imtihonni tayinlab bölmadi.');
     } finally {
       setBusy(false);
     }
@@ -66,27 +73,34 @@ export default function ExamEventsPage() {
       {error && <div className="examiner-message error" role="alert"><CircleAlert size={17} />{error}</div>}
 
       <section className="examiner-queue">
-        <div className="examiner-section-heading"><div><h3>Yangi imtihon</h3><p>Faqat variantli va qisqa javobli savollar bor varaqlar tanlanadi.</p></div></div>
+        <div className="examiner-section-heading"><div><h3>Yangi imtihon</h3><p>Filial va guruhni tanlang. Varaqni tizim özi tanlaydi: guruh fani bo‘yiça naşr qilinganlardan tasodifiy, guruhga qayta tuşmaydi.</p></div></div>
         <form className="exam-form" onSubmit={(event) => void submit(event)}>
-          <label>Guruh
-            <select value={groupId} onChange={(event) => setGroupId(event.target.value)} required>
-              <option value="">Guruhni tanlang</option>
-              {groups.map((item) => <option key={item.id} value={item.id} disabled={item.members === 0}>{item.name} · {item.subject} · {item.members} kişi</option>)}
+          <label>Filial
+            <select value={filialId} onChange={(event) => { setFilialId(event.target.value); setGroupId(''); }} required>
+              <option value="">Filialni tanlang</option>
+              {filials.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <label>Imtihon varaği
-            <select value={paperId} onChange={(event) => { setPaperId(event.target.value); setMinutes(''); }} required>
-              <option value="">Varaqni tanlang</option>
-              {papers.map((item) => <option key={item.id} value={item.id} disabled={Boolean(item.unsupported)}>{KIND_LABELS[item.kind] ?? item.kind} · {item.title} · {item.subject}{item.unsupported ? ' (hozirça mumkin emas)' : ''}</option>)}
+          <label>Guruh
+            <select value={groupId} onChange={(event) => setGroupId(event.target.value)} required disabled={!filialId}>
+              <option value="">{filialId ? 'Guruhni tanlang' : 'Avval filialni tanlang'}</option>
+              {filialGroups.map((item) => <option key={item.id} value={item.id} disabled={item.members === 0}>{item.name} · {item.subject} · {item.members} kişi</option>)}
+            </select>
+          </label>
+          <label>Imtihon turi
+            <select value={kind} onChange={(event) => setKind(event.target.value)}>
+              <option value="">Hammasi</option>
+              {Object.entries(KIND_LABELS).filter(([key]) => key !== 'other').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
           <label>Sana<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
-          <label>Vaqt (daqiqa)<input type="number" min={1} max={600} placeholder={paper?.durationMin ? String(paper.durationMin) : 'cheksiz'} value={minutes} onChange={(event) => setMinutes(event.target.value)} /></label>
-          <button type="submit" className="exam-start-button" disabled={busy || !paper || !group}>{busy ? <RefreshCw size={16} className="is-spinning" /> : <CalendarPlus size={16} />} Tayinlaş</button>
+          <label>Vaqt (daqiqa)<input type="number" min={1} max={600} placeholder="varaq vaqti" value={minutes} onChange={(event) => setMinutes(event.target.value)} /></label>
+          <button type="submit" className="exam-start-button" disabled={busy || !group || ready.length === 0}>{busy ? <RefreshCw size={16} className="is-spinning" /> : <CalendarPlus size={16} />} Tayinlaş</button>
         </form>
-        {papers.length > 0 && usable.length === 0 && <p className="exam-hint">Naşr qilingan varaqlarning hammasida hozirça qöllab-quvvatlanmaydigan bölim bor.</p>}
+        {group && <p className="exam-hint">{ready.length === 0
+          ? `“${group.subject}” fani bo‘yiça tayyor varaq yöq. Savol tuzuvçi varaq naşr qilişi kerak.`
+          : `“${group.subject}” fani bo‘yiça ${ready.length} ta tayyor varaq bor. Biri tasodifiy tanlanadi.`}</p>}
         {papers.length === 0 && <p className="exam-hint">Naşr qilingan varaq yöq. Savol tuzuvçi varaqni naşr qilgaç şu yerda paydo böladi.</p>}
-        {paper?.unsupported && <p className="exam-hint">{paper.unsupported}</p>}
       </section>
 
       <section className="examiner-queue">

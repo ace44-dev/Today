@@ -13,11 +13,16 @@ import { TABLET_ONLINE_SECONDS } from '../exam-tablets/exam-tablets.service.js';
 import { recordEntranceResult } from '../students/entrance-result.js';
 import { decryptPassword } from '../students/password-vault.js';
 import { issueSittingCredentials } from './sitting-credentials.js';
-import { MAX_OPEN_ANSWER, buildSnapshot, isOralSection, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
+import { MAX_OPEN_ANSWER, pickPaperId, type PaperCandidate, buildSnapshot, isOralSection, countWords, entranceBreakdown, entranceLevel, openQuestions, waitText, parseManualScores, scoreSitting, shuffleOrder, unsupportedReason, type ManualScores, type PaperSnapshot, type SittingAnswers, type SourcePaper } from './exam-event-logic.js';
 
 export class CreateExamEventDto {
-  @Type(() => Number) @IsInt() @Min(1)
-  paperId: number;
+  /** Berilmasa varaq guruh fani bo'yicha nashr qilinganlardan tasodifiy tanlanadi (imtihonchi varaq tanlamaydi). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  paperId?: number;
+
+  /** Faqat tasodifiy tanlashda: shu turdagi varaqlardan (mock, midterm, final). */
+  @IsOptional() @IsString() @MaxLength(12)
+  kind?: string;
 
   @Type(() => Number) @IsInt() @Min(1)
   groupId: number;
@@ -101,13 +106,19 @@ export class ExamEventsService {
     // Imtihon o'tadigan filial: guruh boshqa filialniki bo'lishi mumkin (o'quvchilar imtihonga shu filialga keladi).
     const filialId = writeFilial(scope);
     if (Number.isNaN(Date.parse(`${dto.examDate}T00:00:00Z`))) throw new BadRequestException('Sana notöğri.');
-    const paper = (await this.papers.getWithSpeakingAudio(dto.paperId)) as SourcePaper & { status: string };
+    const loadGroup = async () => {
+      const [found] = await this.dataSource.query(`SELECT id, name, subject FROM groups WHERE id = $1`, [dto.groupId]);
+      if (!found) throw new NotFoundException('Guruh topilmadi.');
+      return found as { id: number; name: string; subject: string };
+    };
+    let group = dto.paperId === undefined ? await loadGroup() : null;
+    const paperId = dto.paperId ?? (await this.pickRandomPaper(group!, dto.kind));
+    const paper = (await this.papers.getWithSpeakingAudio(paperId)) as SourcePaper & { status: string };
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan. Avval muallif uni naşr qilsin.');
     const reason = unsupportedReason(paper);
     if (reason) throw new BadRequestException(reason);
     if ((paper as { format?: string | null }).format === 'entrance') throw new BadRequestException('Bu qabul varağı: u guruhga emas, abituriyentga imtihonçi panelidan beriladi.');
-    const [group] = await this.dataSource.query(`SELECT id, name, subject FROM groups WHERE id = $1`, [dto.groupId]);
-    if (!group) throw new NotFoundException('Guruh topilmadi.');
+    group ??= await loadGroup();
     if (!dto.force && !sameSubject(paper.subject, group.subject)) {
       throw new ConflictException(`Varaq fani (${paper.subject}) guruh fani (${group.subject}) bilan mos emas. Baribir tayinlaş uçun tasdiqlang.`);
     }
@@ -144,11 +155,35 @@ export class ExamEventsService {
     }));
   }
 
-  /** Imtihon tayinlanadigan faol guruhlar. */
+  /**
+   * Guruh uchun tasodifiy varaq: shu fan bo'yicha nashr qilingan, qo'llab-quvvatlanadigan (qabul bo'lmagan) varaqlardan.
+   * Guruh ilgari topshirmagan varaqlar ustun, shuning uchun bir guruhga bir xil varaq qayta tushmaydi.
+   */
+  private async pickRandomPaper(group: { id: number; subject: string }, kind?: string): Promise<number> {
+    const rows: { id: number; subject: string }[] = await this.dataSource.query(
+      `SELECT id, subject FROM exam_papers WHERE status = 'published' AND format IS DISTINCT FROM 'entrance' AND ($1::text IS NULL OR kind = $1)`,
+      [kind || null]);
+    const sameFan = rows.filter((row) => sameSubject(row.subject, group.subject));
+    const usage: { paper_id: number; uses: number; last: string }[] = await this.dataSource.query(
+      `SELECT paper_id, count(*)::int AS uses, max(exam_date)::text AS last FROM exam_events WHERE group_id = $1 GROUP BY paper_id`, [group.id]);
+    const usedBy = new Map(usage.map((row) => [row.paper_id, row]));
+    const usable: PaperCandidate[] = [];
+    for (const row of sameFan) {
+      if (unsupportedReason((await this.papers.get(row.id)) as SourcePaper)) continue;
+      const used = usedBy.get(row.id);
+      usable.push({ id: row.id, uses: used?.uses ?? 0, lastUsed: used?.last ?? null });
+    }
+    const chosen = pickPaperId(usable);
+    if (chosen === null) throw new BadRequestException(`“${group.subject}” fani bo'yicha tayyor nashr qilingan varaq yöq. Savol tuzuvçi varaq naşr qilişi kerak.`);
+    return chosen;
+  }
+
+  /** Imtihon tayinlanadigan faol guruhlar (filial nomi bilan: imtihonçi avval filial, keyin guruh tanlaydi). */
   groupsForExam() {
     return this.dataSource.query(
-      `SELECT g.id, g.name, g.subject, count(m.student_id)::int AS members
-       FROM groups g LEFT JOIN group_members m ON m.group_id = g.id WHERE g.is_active GROUP BY g.id ORDER BY g.name`);
+      `SELECT g.id, g.name, g.subject, g.filial_id AS "filialId", f.name AS "filialName", count(m.student_id)::int AS members
+       FROM groups g JOIN filials f ON f.id = g.filial_id LEFT JOIN group_members m ON m.group_id = g.id
+       WHERE g.is_active GROUP BY g.id, f.name ORDER BY f.name, g.name`);
   }
 
   async listEvents(date: string | undefined, scope: FilialScope) {

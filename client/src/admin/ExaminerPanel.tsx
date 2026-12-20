@@ -86,13 +86,13 @@ export default function ExaminerPanel() {
               const paper = skills ? desk.paperFor(student, subject) : null;
               return <tr key={student.id}>
                 <td><strong>{student.fullName}</strong><small>{displayPhone(student.phone)}</small>{student.examKind === 'skills' && <small title="CEFR/IELTS kursi: listening, reading va writing qabul varağidan topşiradi.">CEFR/IELTS · skill testi</small>}</td>
-                <td>{student.grade}</td>
-                <td><select value={subject} onChange={(event) => desk.setSubject(student.id, event.target.value)} aria-label={`${student.fullName} uçun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{skills && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
+                <td>{student.grade || '—'}</td>
+                <td>{options.length === 0 ? <small className="exam-warn" title="Anketada kurs va fan tanlanmagan. Menejer anketani to'ldirgach test boshlanadi.">Anketada fan yöq</small> : <select value={subject} onChange={(event) => desk.setSubject(student.id, event.target.value)} aria-label={`${student.fullName} uçun test fani`}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>}{skills && <small>CEFR {student.claimedCefr} · skill testi</small>}</td>
                 <td>{skills ? (papers.length === 0 ? <small className="exam-warn" title="Muallif qabul varağini yaratıb naşr qilişi kerak">Qabul varağı yöq</small>
                   : papers.length === 1 ? <small>{papers[0].title}</small>
                   : <select value={paper?.id ?? ''} onChange={(event) => desk.setPaperChoice((current) => ({ ...current, [student.id]: Number(event.target.value) }))} aria-label={`${student.fullName} uçun qabul varağı`}>{papers.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select>) : <ExamOptionSelects value={desk.optionsFor(student)} name={student.fullName} onChange={(patch) => desk.setOptions(student.id, patch)} />}</td>
                 <td>{new Date(student.createdAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}</td>
-                <td><button type="button" className="exam-start-button" onClick={() => void desk.begin(student.id)} disabled={busyId === student.id || !subject || freeTablets === 0} title={freeTablets === 0 ? 'Böş planşet yöq' : undefined}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boşlaş <ArrowUpRight size={15} /></button></td>
+                <td><button type="button" className="exam-start-button" onClick={() => void desk.begin(student.id)} disabled={busyId === student.id || !subject || freeTablets === 0} title={!subject ? 'Anketada fan yöq: menejer kurs/fan qöşişi kerak' : freeTablets === 0 ? 'Böş planşet yöq' : undefined}>{busyId === student.id ? <RefreshCw size={16} className="is-spinning" /> : <Play size={16} fill="currentColor" />} Testni boşlaş <ArrowUpRight size={15} /></button></td>
               </tr>;
             })}
           </tbody></table></div>

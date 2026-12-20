@@ -184,3 +184,22 @@ describe('og‘zaki (Speaking) bölim', () => {
     expect(parseManualScores(snapshot, { '3': 10 })).toHaveProperty('error');
   });
 });
+
+import { pickPaperId } from './exam-event-logic.js';
+
+describe('pickPaperId', () => {
+  it('varaq bo\'lmasa null', () => expect(pickPaperId([])).toBeNull());
+  it('guruh topshirmagan varaqni tanlaydi', () => {
+    const list = [{ id: 1, uses: 1, lastUsed: '2026-12-01' }, { id: 2, uses: 0, lastUsed: null }, { id: 3, uses: 2, lastUsed: '2026-12-10' }];
+    for (const value of [0, 0.5, 0.99]) expect(pickPaperId(list, () => value)).toBe(2);
+  });
+  it('topshirmagan bir nechta bo\'lsa tasodifiy', () => {
+    const list = [{ id: 1, uses: 0, lastUsed: null }, { id: 2, uses: 0, lastUsed: null }, { id: 3, uses: 0, lastUsed: null }];
+    expect([0, 0.4, 0.9].map((value) => pickPaperId(list, () => value))).toEqual([1, 2, 3]);
+  });
+  it('hammasi topshirilgan: eng kam ishlatilgan, oxirgi tushganini chetlab', () => {
+    const list = [{ id: 1, uses: 1, lastUsed: '2026-12-01' }, { id: 2, uses: 1, lastUsed: '2026-12-15' }, { id: 3, uses: 2, lastUsed: '2026-12-10' }];
+    for (const value of [0, 0.5, 0.99]) expect(pickPaperId(list, () => value)).toBe(1);
+  });
+  it('bitta varaq bo\'lsa o\'shani qaytaradi', () => expect(pickPaperId([{ id: 7, uses: 3, lastUsed: '2026-12-15' }])).toBe(7));
+});

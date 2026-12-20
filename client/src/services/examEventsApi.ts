@@ -53,7 +53,7 @@ export type ExamEvent = Omit<ExamEventSummary, 'total' | 'waiting' | 'inProgress
 };
 
 export type ExamPaperChoice = { id: number; title: string; kind: string; subject: string; durationMin: number | null; format: string | null; unsupported: string | null };
-export type ExamGroupChoice = { id: number; name: string; subject: string; members: number };
+export type ExamGroupChoice = { id: number; name: string; subject: string; filialId: number; filialName: string; members: number };
 
 /** Tablet uchun varaq: to'g'ri javoblarsiz. */
 export type PaperQuestion = { id: number; kind: 'mcq' | 'multi' | 'short' | 'open'; prompt: string; options: string[] | null; points: number; imageUrl?: string | null; /** Speaking: savolning AI ovozi (bo'lmasa faqat matn). */ audioUrl?: string | null; /** Speaking: javob allaqachon yozilgan (sahifa yangilanganda tiklash uchun). */ recorded?: boolean };
@@ -90,7 +90,8 @@ export const listExamEvents = (date?: string) => adminApi<ExamEventSummary[]>(`/
 export const getExamEvent = (id: number) => adminApi<ExamEvent>(`/exam-events/${id}`);
 export const listExamPapers = () => adminApi<ExamPaperChoice[]>('/exam-events/papers');
 export const listExamGroups = () => adminApi<ExamGroupChoice[]>('/exam-events/groups');
-export const createExamEvent = (input: { paperId: number; groupId: number; examDate: string; timeLimitMin?: number; force?: boolean }) =>
+/** `paperId` berilmasa varaq guruh fani bo'yicha nashr qilinganlardan tasodifiy tanlanadi (guruhga qaytarilmaydi). */
+export const createExamEvent = (input: { paperId?: number; kind?: string; groupId: number; examDate: string; timeLimitMin?: number; force?: boolean }) =>
   post<ExamEvent>('/exam-events', input);
 /** IELTS/CEFR qabul imtihoni: abituriyent guruhsiz skill varağiga qöyiladi va bö'ş planşetga jönatiladi. */
 export const startEntranceExam = (input: { paperId: number; studentId: string }) =>

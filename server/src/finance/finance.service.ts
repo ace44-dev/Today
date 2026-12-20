@@ -214,10 +214,18 @@ export class FinanceService {
           [start],
         )
       : [{ expected: 0, collected: 0 }];
+    // "Jami kirim" reja bilan bir xil qamrovda: kurs to'lovlari + (markaz ko'rinishida) shu oy kitob uchun olingan pul.
+    const [bookCash] = scope.all
+      ? await this.dataSource.query(
+          `SELECT COALESCE(SUM(amount), 0)::float8 AS income FROM book_income
+            WHERE paid_at >= $1::date AND paid_at < ($1::date + interval '1 month')`,
+          [start],
+        )
+      : [{ income: 0 }];
     const total = course.expected + book.expected;
     const collected = course.paid + book.collected;
     const percent = total > 0 ? Math.round((collected / total) * 1000) / 10 : 0;
-    return { month, plan: total, students: plan.students, income: income.income, collected, percent, reward: reward.reward };
+    return { month, plan: total, students: plan.students, income: income.income + bookCash.income, collected, percent, reward: reward.reward };
   }
 
   async coursePrices() {
