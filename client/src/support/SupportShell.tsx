@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarRange, ExternalLink, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
+import { CalendarRange, ExternalLink, GraduationCap, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
@@ -37,7 +37,7 @@ export default function SupportShell() {
     <div className={`mg-app mg-t-glass${collapsed ? ' is-collapsed' : ''}`}>
       <aside className="mg-sidebar">
         <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Support teacher">
-          <span className="mg-brand-mark"><RotateCcw size={22} /></span>
+          <span className="mg-brand-mark"><GraduationCap size={22} /></span>
           <span>
             <b>Today Ta’lim</b>
             <small>SUPPORT</small>
