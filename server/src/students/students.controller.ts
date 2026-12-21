@@ -11,8 +11,11 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/roles.js';
 import {
@@ -27,6 +30,8 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { ExtractIntakeDto } from './dto/extract-intake.dto.js';
 import { IntakeExtractService } from './intake-extract.service.js';
+import { IMPORT_MAX_BYTES, StudentImportService } from './import/student-import.service.js';
+import { ImportCommitDto } from './dto/import-commit.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { DealDecisionDto } from './dto/deal.dto.js';
@@ -42,6 +47,7 @@ export class StudentsController {
   constructor(
     private readonly studentsService: StudentsService,
     private readonly intakeExtract: IntakeExtractService,
+    private readonly studentImport: StudentImportService,
   ) {}
 
   // ---- Qabul (menejer) ----
@@ -70,6 +76,32 @@ export class StudentsController {
   @Roles('superadmin', 'manager', 'examiner')
   stats(@CurrentFilial() scope: FilialScope) {
     return this.studentsService.stats(scope);
+  }
+
+  @Post('import/preview')
+  @Roles('superadmin')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(8, 60)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: IMPORT_MAX_BYTES, files: 1 } }))
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Excel/CSV dan öquvçilar: ustunlar AI bilan moslanadi, saqlamasdan köriş' })
+  importPreview(
+    @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined,
+    @Body('mapping') mapping: string | undefined,
+    @CurrentFilial() scope: FilialScope,
+  ) {
+    if (!file?.buffer?.length) throw new BadRequestException('Fayl yuborilmadi.');
+    return this.studentImport.preview(file.buffer, file.originalname || 'oquvchilar.xlsx', scope, mapping);
+  }
+
+  @Post('import/commit')
+  @Roles('superadmin')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(8, 60)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Köriş tasdiqlangach öquvçilarni saqlaydi' })
+  importCommit(@Body() dto: ImportCommitDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.studentImport.commit(dto.rows, request.user!.sub, scope);
   }
 
   @Post('intake/extract')

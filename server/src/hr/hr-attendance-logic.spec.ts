@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import {
+  checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, lateMinutes, tashkentClock, timeToMinutes,
+} from './hr-attendance-logic.js';
+
+const shift = { startTime: '09:00:00', endTime: '18:00:00', graceMin: 10, workDays: [1, 2, 3, 4, 5, 6] };
+
+describe('hr-attendance-logic', () => {
+  it('Toshkent sanasi UTC+5 bilan hisoblanadi', () => {
+    expect(tashkentClock(new Date('2026-12-21T20:30:00Z'))).toEqual({ date: '2026-12-22', minutes: 90, weekday: 2 });
+    expect(tashkentClock(new Date('2026-12-20T05:00:00Z')).weekday).toBe(7);
+  });
+
+  it('timeToMinutes soat va daqiqani o\'qiydi', () => {
+    expect(timeToMinutes('09:30:00')).toBe(570);
+    expect(timeToMinutes('18:00')).toBe(1080);
+  });
+
+  it('masofa metrda hisoblanadi', () => {
+    expect(distanceMeters(41.55, 60.63, 41.55, 60.63)).toBe(0);
+    const d = distanceMeters(41.55, 60.63, 41.5509, 60.63);
+    expect(d).toBeGreaterThan(95);
+    expect(d).toBeLessThan(105);
+  });
+
+  it('kechikish imtiyozdan keyin boshlanadi', () => {
+    expect(lateMinutes(shift, 9 * 60 + 10)).toBe(0);
+    expect(lateMinutes(shift, 9 * 60 + 11)).toBe(11);
+    expect(lateMinutes(null, 700)).toBe(0);
+  });
+
+  it('erta ketish imtiyozdan ko\'p bo\'lsa hisoblanadi', () => {
+    expect(earlyLeaveMinutes(shift, 17 * 60 + 55)).toBe(0);
+    expect(earlyLeaveMinutes(shift, 17 * 60)).toBe(60);
+  });
+
+  it('joylashuv: radius ichida, tashqarida va nuqtasiz', () => {
+    const filial = { lat: 41.55, lng: 60.63, radiusM: 150 };
+    expect(checkGeofence({ lat: 41.5501, lng: 60.63 }, filial).flag).toBeNull();
+    expect(checkGeofence({ lat: 41.56, lng: 60.63 }, filial).flag).toBe('outside_geofence');
+    expect(checkGeofence({ lat: null, lng: null }, filial).flag).toBe('no_geo');
+    expect(checkGeofence({ lat: 41.55, lng: 60.63 }, { lat: null, lng: null, radiusM: 150 }).flag).toBe('no_geo');
+  });
+
+  it('kunlik holat', () => {
+    const base = { employeeStatus: 'active', shift, weekday: 2, isToday: true };
+    const rec = { checkInAt: 'x', checkOutAt: null, lateMin: 0, reviewStatus: 'pending' };
+    expect(dayStatus({ ...base, record: rec, nowMinutes: 600 })).toBe('working');
+    expect(dayStatus({ ...base, record: { ...rec, lateMin: 15 }, nowMinutes: 600 })).toBe('late');
+    expect(dayStatus({ ...base, record: { ...rec, checkOutAt: 'y' }, nowMinutes: 1100 })).toBe('done');
+    expect(dayStatus({ ...base, record: { ...rec, reviewStatus: 'rejected' }, nowMinutes: 600 })).toBe('rejected');
+    expect(dayStatus({ ...base, record: null, nowMinutes: 500 })).toBe('upcoming');
+    expect(dayStatus({ ...base, record: null, nowMinutes: 700 })).toBe('absent');
+    expect(dayStatus({ ...base, record: null, nowMinutes: 700, weekday: 7 })).toBe('off');
+    expect(dayStatus({ ...base, record: null, nowMinutes: 700, employeeStatus: 'leave' })).toBe('leave');
+    expect(dayStatus({ ...base, record: null, nowMinutes: 100, isToday: false })).toBe('absent');
+  });
+});

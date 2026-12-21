@@ -2,7 +2,7 @@ import { displayPhone, telHref } from "../lib/phone";
 import { levelName } from "../qabul/levels";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { IdCard, PencilLine, RefreshCw, UserPlus, UsersRound } from "lucide-react";
+import { FileSpreadsheet, IdCard, PencilLine, RefreshCw, UserPlus, UsersRound } from "lucide-react";
 import {
   addGroupMember,
   getGroupSuggestions,
@@ -108,6 +108,11 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
           <button type="button" onClick={refreshAll} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
             <RefreshCw size={16} /> Yangilaş
           </button>
+          {role === "superadmin" && mode === "admission" && (
+            <Link to={panelPath("/admin/students/import")} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
+              <FileSpreadsheet size={16} /> Excel’dan yuklaş
+            </Link>
+          )}
           {canManage && mode === "admission" && (
             <Link to={panelPath("/admin/students/new")} className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-green-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700">
               <UserPlus size={16} /> Yangi öquvçi

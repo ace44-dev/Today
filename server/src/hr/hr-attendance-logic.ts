@@ -1,0 +1,82 @@
+/** Davomat hisob-kitobi: toza funksiyalar (bazaga bog'liq emas). Vaqt Toshkent (UTC+5, yozgi vaqtsiz). */
+
+const TASHKENT_OFFSET_MS = 5 * 3600_000;
+
+/** Toshkent bo'yicha sana (YYYY-MM-DD) va kun boshidan o'tgan daqiqalar. */
+export function tashkentClock(now: Date): { date: string; minutes: number; weekday: number } {
+  const local = new Date(now.getTime() + TASHKENT_OFFSET_MS);
+  const day = local.getUTCDay();
+  return {
+    date: local.toISOString().slice(0, 10),
+    minutes: local.getUTCHours() * 60 + local.getUTCMinutes(),
+    weekday: day === 0 ? 7 : day, // 1 = dushanba ... 7 = yakshanba
+  };
+}
+
+/** "HH:MM" yoki "HH:MM:SS" ni daqiqaga aylantiradi. */
+export function timeToMinutes(value: string): number {
+  const [h, m] = value.split(':');
+  return Number(h) * 60 + Number(m);
+}
+
+/** Ikki nuqta orasidagi masofa, metrda (haversine). */
+export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+export type ShiftRule = { startTime: string; endTime: string; graceMin: number };
+
+/** Kechikish daqiqasi: imtiyozli vaqtdan keyin kelsa, smena boshidan hisoblanadi. */
+export function lateMinutes(shift: ShiftRule | null, nowMinutes: number): number {
+  if (!shift) return 0;
+  const start = timeToMinutes(shift.startTime);
+  return nowMinutes - start > shift.graceMin ? nowMinutes - start : 0;
+}
+
+/** Erta ketish daqiqasi: smena tugashidan imtiyozdan ko'proq oldin ketsa. */
+export function earlyLeaveMinutes(shift: ShiftRule | null, nowMinutes: number): number {
+  if (!shift) return 0;
+  const end = timeToMinutes(shift.endTime);
+  return end - nowMinutes > shift.graceMin ? end - nowMinutes : 0;
+}
+
+export type GeoCheck = { distanceM: number | null; flag: 'outside_geofence' | 'no_geo' | null };
+
+/** Joylashuvni filial markaziga solishtiradi. Koordinata yoki filial nuqtasi yo'q bo'lsa `no_geo`. */
+export function checkGeofence(
+  point: { lat?: number | null; lng?: number | null },
+  filial: { lat: number | null; lng: number | null; radiusM: number } | null,
+): GeoCheck {
+  if (point.lat == null || point.lng == null || !filial || filial.lat == null || filial.lng == null) {
+    return { distanceM: null, flag: 'no_geo' };
+  }
+  const distanceM = distanceMeters(point.lat, point.lng, filial.lat, filial.lng);
+  return { distanceM, flag: distanceM > filial.radiusM ? 'outside_geofence' : null };
+}
+
+export type DayStatus = 'working' | 'done' | 'late' | 'absent' | 'upcoming' | 'off' | 'leave' | 'rejected';
+
+/** Xodimning kunlik holati. `record` — shu kundagi yozuv (bo'lsa). */
+export function dayStatus(args: {
+  record: { checkInAt: string | null; checkOutAt: string | null; lateMin: number; reviewStatus: string } | null;
+  employeeStatus: string;
+  shift: (ShiftRule & { workDays: number[] }) | null;
+  weekday: number;
+  nowMinutes: number;
+  isToday: boolean;
+}): DayStatus {
+  const { record, employeeStatus, shift, weekday, nowMinutes, isToday } = args;
+  if (record?.reviewStatus === 'rejected') return 'rejected';
+  if (record?.checkInAt) {
+    if (record.checkOutAt) return 'done';
+    return record.lateMin > 0 ? 'late' : 'working';
+  }
+  if (employeeStatus === 'leave') return 'leave';
+  if (!shift || !shift.workDays.includes(weekday)) return 'off';
+  if (!isToday) return 'absent';
+  return nowMinutes > timeToMinutes(shift.startTime) + shift.graceMin ? 'absent' : 'upcoming';
+}

@@ -16,6 +16,7 @@ import ApplicationsPage from './admin/ApplicationsPage';
 import SchedulePage from './admin/SchedulePage';
 import TeachersPage from './admin/TeachersPage';
 import StudentsPage from './admin/StudentsPage';
+import StudentsImportPage from './admin/StudentsImportPage';
 import DealsPage from './admin/DealsPage';
 import CoursePlansAdminPage from './course-plans/CoursePlansAdminPage';
 import CoursePlansPage from './course-plans/CoursePlansPage';
@@ -29,6 +30,8 @@ import ExamEventsPage from './admin/ExamEventsPage';
 import GroupsPage from './admin/GroupsPage';
 import UsersPage from './admin/UsersPage';
 import SalariesPage from './admin/SalariesPage';
+import EmployeesPage from './admin/EmployeesPage';
+import EmployeesImportPage from './admin/EmployeesImportPage';
 import BooksPage from './admin/BooksPage';
 import SitePage from './admin/SitePage';
 import BookOrdersPage from './admin/BookOrdersPage';
@@ -154,6 +157,7 @@ function panelRoutes(base: string) {
             <Route path="untested" element={<StudentsPage mode="untested" />} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
             <Route path="course-plans" element={<CoursePlansAdminPage />} />
+            <Route path="students/import" element={<StudentsImportPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id/edit" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
@@ -189,6 +193,8 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="salaries" element={<SalariesPage />} />
+            <Route path="hr/employees" element={<EmployeesPage />} />
+            <Route path="hr/employees/import" element={<EmployeesImportPage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />

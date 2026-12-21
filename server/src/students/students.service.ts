@@ -364,6 +364,25 @@ export class StudentsService {
     };
   }
 
+  /** Excel importi: tekshirilgan qatorlar bir tranzaksiyada saqlanadi (to'liqlik majburiy emas, KPI berilmaydi). */
+  async importMany(rows: CreateStudentIntakeDto[], registeredBy: number, scope: FilialScope) {
+    const catalog = await this.courseCatalog.defs();
+    const filialId = writeFilial(scope);
+    const entities = rows.map((dto) => this.studentIntakes.create({
+      ...this.intakeFields(dto, catalog),
+      status: 'waiting',
+      registeredBy,
+      filialId,
+      examStatus: 'waiting',
+      testSubject: null,
+      testQuestions: null,
+    }));
+    await this.dataSource.transaction(async (manager) => {
+      for (let start = 0; start < entities.length; start += 100) await manager.save(entities.slice(start, start + 100));
+    });
+    return entities.length;
+  }
+
   async create(dto: CreateStudentIntakeDto, registeredBy: number, scope: FilialScope) {
     const catalog = await this.courseCatalog.defs();
     await this.courseCatalog.assertKnown(dto.courses ?? []);
