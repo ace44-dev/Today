@@ -40,7 +40,7 @@ export default function TestSheet({ token, kind, onClose }: { token: string; kin
     return () => clearTimeout(timer);
   }, [left, result]);
 
-  const title = kind === 'probation' ? 'Yakuniy test' : 'Davriy test';
+  const title = kind === 'assigned' ? 'Imtihon' : kind === 'probation' ? 'Yakuniy test' : 'Davriy test';
 
   if (result) {
     return (

@@ -12,7 +12,7 @@ export function GradingList({ queue, onOpen }: { queue: GradingQueueItem[]; onOp
       {queue.map((g) => (
         <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3">
           <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900">{g.employeeName}</span>
-            <span className="block text-sm text-gray-500">{g.paperTitle ?? "Test"} · {g.kind === "probation" ? "Yakuniy" : "Davriy"} · {g.departmentName ?? "—"}</span></span>
+            <span className="block text-sm text-gray-500">{g.paperTitle ?? "Test"} · {g.kind === "probation" ? "Yakuniy" : g.kind === "assigned" ? "Tayinlangan" : "Davriy"} · {g.departmentName ?? "—"}</span></span>
           <Badge className="bg-amber-50 text-amber-700">{g.openCount} ta yozma javob</Badge>
           <button type="button" className={primaryButton} onClick={() => onOpen(g.id)}>Baholaş</button>
         </li>

@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value);
@@ -98,8 +98,17 @@ export class UpdatePaperDto {
 }
 
 export class StartTestDto {
-  @IsIn(['probation', 'periodic'])
-  kind: 'probation' | 'periodic';
+  @IsIn(['probation', 'periodic', 'assigned'])
+  kind: 'probation' | 'periodic' | 'assigned';
+}
+
+/** Imtihon tayinlash: bitta varaq, bir yoki bir nechta xodim. */
+export class AssignTestDto {
+  @Type(() => Number) @IsInt() @Min(1)
+  paperId: number;
+
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @Type(() => Number) @IsInt({ each: true }) @Min(1, { each: true })
+  employeeIds: number[];
 }
 
 export class FinishTestDto {

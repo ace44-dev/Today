@@ -200,7 +200,7 @@ export interface ProbationOverview {
   effective: Record<PayField, { value: number | null; source: PayScope | null }>;
   rounds: ProbationRound[];
   payments: ProbationPayment[];
-  tests: Array<{ id: number; kind: "probation" | "periodic"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }>;
+  tests: Array<{ id: number; kind: "probation" | "periodic" | "assigned"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }>;
   totals: { earned: number; toDeduct: number; firstMonth: { net: number; shortfall: number } };
 }
 export const getProbation = (employeeId: number) => adminApi<ProbationOverview>(`/hr/employees/${employeeId}/probation`);
@@ -230,7 +230,7 @@ export interface PaperQuestion { id?: number; level: string | null; text: string
 export interface TestPaperFull extends Omit<TestPaper, "questions"> { questions: Array<PaperQuestion & { id: number }> }
 export interface PaperStats { taken: number; avgPercent: number | null; passRate: number | null; questions: Array<{ qid: number; shown: number; correctRate: number }> }
 export interface PaperMeta { title?: string; description?: string; status?: PaperStatus; purpose?: PaperPurpose; positionId?: number | null; durationMin?: number | null; passPercent?: number | null; questionCount?: number | null }
-export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
+export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic" | "assigned"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
 
 export interface TestDepartment { id: number; name: string; papers: number; published: number; hiring: number; periodic: number }
 export const listTestDepartments = () => adminApi<TestDepartment[]>("/hr/tests/departments");
@@ -251,7 +251,7 @@ export const saveTestPaperQuestions = (id: number, questions: PaperQuestion[]) =
   adminApi<TestPaperFull>(`/hr/tests/papers/${id}/questions`, { method: "PUT", body: JSON.stringify({ questions }) });
 export const duplicateTestPaper = (id: number) => adminApi<{ id: number }>(`/hr/tests/papers/${id}/duplicate`, { method: "POST" });
 export const deleteTestPaper = (id: number) => adminApi<{ id: number }>(`/hr/tests/papers/${id}`, { method: "DELETE" });
-export interface GradingQueueItem { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic"; finishedAt: string; openCount: number }
+export interface GradingQueueItem { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic" | "assigned"; finishedAt: string; openCount: number }
 export interface GradingDetail { id: number; status: string; employeeName: string; paperTitle: string | null; open: Array<{ index: number; text: string; imageUrl: string | null; rubric: string | null; answer: string | null }> }
 export const listGradingQueue = () => adminApi<GradingQueueItem[]>("/hr/tests/grading");
 export const getGradingDetail = (id: number) => adminApi<GradingDetail>(`/hr/tests/grading/${id}`);
@@ -326,3 +326,15 @@ export const removePayrollAdjustment = (id: number, adjustmentId: number) =>
   adminApi<{ id: number; adjustments: PayrollAdjustment[] }>(`/hr/payroll/${id}/adjustments/${adjustmentId}`, { method: "DELETE" });
 export const approvePayroll = (id: number) => adminApi<{ id: number }>(`/hr/payroll/${id}/approve`, { method: "POST" });
 export const payPayroll = (id: number) => adminApi<{ id: number }>(`/hr/payroll/${id}/pay`, { method: "POST" });
+
+// ---- Imtihon boshlaş (xodimga varaq tayinlash) ----
+export interface AssignableEmployee { id: number; name: string; departmentId: number | null; departmentName: string | null; filialName: string | null }
+export interface TestAssignment {
+  id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string; status: "pending" | "started";
+  createdAt: string; testStatus: "active" | "grading" | "done" | null; percent: number | null; passed: boolean | null;
+}
+export const listAssignableEmployees = (search?: string) => adminApi<AssignableEmployee[]>(`/hr/tests/assignable-employees${buildQuery({ search: search || undefined })}`);
+export const listTestAssignments = () => adminApi<TestAssignment[]>("/hr/tests/assignments");
+export const assignTest = (paperId: number, employeeIds: number[]) =>
+  adminApi<{ created: number; skipped: number; missing: number }>("/hr/tests/assignments", { method: "POST", body: JSON.stringify({ paperId, employeeIds }) });
+export const cancelTestAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/assignments/${id}`, { method: "DELETE" });

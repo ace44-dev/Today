@@ -26,17 +26,16 @@ export default function HrShell() {
   const user = getAdminUser();
   const base = isModuleSubdomain('hr') ? '' : '/hr';
   const allItems = [
-    { label: 'Baholaş', path: `${base}/grading`, icon: ClipboardCheck, examiner: true },
     { label: 'Xodimlar', path: `${base}/employees`, icon: UsersRound },
     { label: 'Arizalar', path: `${base}/applications`, icon: Inbox },
     { label: 'Davomat', path: `${base}/attendance`, icon: CalendarCheck },
     { label: 'Ta‘tillar', path: `${base}/leaves`, icon: CalendarOff },
     { label: 'Oylik', path: `${base}/payroll`, icon: Wallet },
-    { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck },
+    { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck, examiner: true },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
   ];
-  // Imtihonchi HR panelida faqat yozma javoblarni baholaydi; xodimlar, oylik va sozlamalar unga yopiq.
-  const items = user?.role === 'examiner' ? allItems.filter((item) => 'examiner' in item) : allItems.filter((item) => !('examiner' in item) || user?.role === 'superadmin');
+  // Imtihonchi HR panelida bitta joyda ishlaydi: Testlar (imtihon boşlaş, baholaş, natijalar). Xodimlar, oylik va sozlamalar unga yopiq.
+  const items = user?.role === 'examiner' ? allItems.filter((item) => 'examiner' in item) : allItems;
   const current = items.find((item) => pathname.startsWith(item.path));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 

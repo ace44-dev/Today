@@ -7,7 +7,7 @@ import { buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPer
 import type { GradeItemDto } from './dto/test.dto.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 
-type Kind = 'probation' | 'periodic';
+type Kind = 'probation' | 'periodic' | 'assigned';
 /** Mijozga javobsiz yuboriladigan savol (to'g'ri javob serverda qoladi). */
 const publicItems = (items: TestItem[]) => items.map((item) => ({ text: item.text, options: item.options, level: item.level, imageUrl: item.imageUrl ?? null, kind: kindOf(item) }));
 /** To'g'ri javob chiqarilmasdan oldin: xodimga faqat tugagandan keyin ko'rsatiladi. */
@@ -27,8 +27,9 @@ const mistakesOf = (items: TestItem[], answers: Answer[]) => items.flatMap((item
 export class HrTestsService {
   constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
 
-  async results(filter: { employeeId?: number; limit?: number }) {
+  async results(filter: { employeeId?: number; limit?: number }, scope?: FilialScope) {
     const params: unknown[] = []; let where = `t.status = 'done'`;
+    if (scope && !scope.all) { params.push(scope.ids); where += ` AND ${this.scopeSql(scope, `$${params.length}`)}`; }
     if (filter.employeeId) { params.push(filter.employeeId); where += ` AND t.employee_id = $${params.length}`; }
     params.push(Math.min(filter.limit ?? 100, 300));
     return this.dataSource.query(
@@ -69,6 +70,10 @@ export class HrTestsService {
     const periodicBank = (await this.papersFor(emp, 'periodic')).length;
     const [grading] = await this.dataSource.query(`SELECT id FROM hr_tests WHERE employee_id = $1 AND status = 'grading' LIMIT 1`, [employeeId]);
     const [active] = await this.dataSource.query(`SELECT id, kind FROM hr_tests WHERE employee_id = $1 AND status = 'active'`, [employeeId]);
+    const [assigned] = await this.dataSource.query(
+      `SELECT a.id, p.title AS "paperTitle", p.duration_min AS "durationMin"
+         FROM hr_test_assignments a JOIN hr_test_papers p ON p.id = a.paper_id
+        WHERE a.employee_id = $1 AND a.status = 'pending' AND p.status = 'published' LIMIT 1`, [employeeId]);
     const [last] = await this.dataSource.query(
       `SELECT kind, percent, level, passed, to_char(finished_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS "date"
          FROM hr_tests WHERE employee_id = $1 AND status = 'done' ORDER BY finished_at DESC LIMIT 1`, [employeeId]);
@@ -84,7 +89,9 @@ export class HrTestsService {
       intervalDays: pay.testIntervalDays.value, lastDoneDate: last?.date ?? null, hireDate: emp.hireDate, today: tashkentClock(now).date,
     });
     return {
-      hasBank: hiringBank + periodicBank > 0,
+      hasBank: hiringBank + periodicBank > 0 || !!assigned,
+      /** Imtihonchi yoki HR tayinlagan imtihon (aniq varaq). */
+      assigned: assigned && !grading ? { id: assigned.id as number, paperTitle: assigned.paperTitle as string, durationMin: assigned.durationMin as number | null } : null,
       /** Yozma javoblari baholanishini kutayotgan test bor: yangisi boshlanmaydi. */
       grading: !!grading,
       probationFinal: probationFinal && hiringBank > 0 && !grading,
@@ -103,11 +110,19 @@ export class HrTestsService {
     const state = await this.due(employeeId);
     if (state.grading) throw new BadRequestException('Oldingi testning yozma javoblari hali baholanmagan');
     if (!state.hasBank) throw new BadRequestException('Sizning bölim uçun nashr qilingan test yöq');
-    if (kind === 'probation' ? !state.probationFinal : !state.periodic) throw new BadRequestException('Hozir bu test topşirilmaydi');
+    if (kind === 'assigned' ? !state.assigned : kind === 'probation' ? !state.probationFinal : !state.periodic) throw new BadRequestException('Hozir bu test topşirilmaydi');
 
     const pay = await this.probation.resolveForEmployee(employeeId);
     // Bölimdagi nashr qilingan varaqlardan tasodifiy biri; xodim oxirgi 3 testda ko'rmaganlari afzal.
-    const papers = await this.papersFor(emp, kind === 'probation' ? 'hiring' : 'periodic');
+    const [assignment] = kind === 'assigned'
+      ? await this.dataSource.query(
+        `SELECT a.id, p.id AS "paperId", p.title, p.duration_min AS "durationMin", p.pass_percent AS "passPercent", p.question_count AS "questionCount"
+           FROM hr_test_assignments a JOIN hr_test_papers p ON p.id = a.paper_id
+          WHERE a.employee_id = $1 AND a.status = 'pending' AND p.status = 'published' LIMIT 1`, [employeeId])
+      : [];
+    const papers = kind === 'assigned'
+      ? [{ id: assignment.paperId as number, title: assignment.title as string, durationMin: assignment.durationMin as number | null, passPercent: assignment.passPercent as number | null, questionCount: assignment.questionCount as number | null }]
+      : await this.papersFor(emp, kind === 'probation' ? 'hiring' : 'periodic');
     const recent = await this.dataSource.query(`SELECT items, paper_id AS "paperId" FROM hr_tests WHERE employee_id = $1 ORDER BY started_at DESC LIMIT 3`, [employeeId]);
     const recentPapers = new Set<number>(recent.map((r: { paperId: number | null }) => r.paperId).filter((x: number | null): x is number => x !== null));
     const fresh = papers.filter((p) => !recentPapers.has(p.id));
@@ -128,6 +143,7 @@ export class HrTestsService {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
         [employeeId, kind, probation?.id ?? null, JSON.stringify(items), items.length, passPercent, paper.id, paper.title, paper.durationMin],
       );
+      if (assignment) await this.dataSource.query(`UPDATE hr_test_assignments SET status = 'started', test_id = $2 WHERE id = $1`, [assignment.id, rows[0].id]);
       return { id: rows[0].id as number, kind, paperTitle: paper.title, durationMin: paper.durationMin, elapsedSec: 0, items: publicItems(items) };
     } catch (error) {
       if ((error as { code?: string })?.code === '23505') throw new ConflictException('Test allaqachon boşlangan');
@@ -164,6 +180,58 @@ export class HrTestsService {
   /** Imtihonchi faqat o'z filiali xodimlarining testlarini ko'radi; HR va superadmin hammasini. */
   private scopeSql(scope: FilialScope, param: string): string {
     return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
+  }
+
+  // ---- Imtihon tayinlash (HR / imtihonchi) ----
+
+  /** Tayinlash uchun xodimlar: faqat ism, bölim va filial (shaxsiy ma'lumotsiz). */
+  async assignableEmployees(scope: FilialScope, search?: string) {
+    const params: unknown[] = [scope.ids];
+    let where = `e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$1')}`;
+    const q = (search ?? '').trim();
+    if (q) { params.push(`%${q}%`); where += ` AND concat_ws(' ', e.last_name, e.first_name, e.middle_name) ILIKE $${params.length}`; }
+    return this.dataSource.query(
+      `SELECT e.id, trim(concat_ws(' ', e.last_name, e.first_name)) AS "name", e.department_id AS "departmentId", d.name AS "departmentName", f.name AS "filialName"
+         FROM employees e LEFT JOIN hr_departments d ON d.id = e.department_id LEFT JOIN filials f ON f.id = e.filial_id
+        WHERE ${where} ORDER BY e.last_name, e.first_name LIMIT 60`, params);
+  }
+
+  /** Kutilayotgan va oxirgi tayinlashlar. */
+  async assignments(scope: FilialScope) {
+    return this.dataSource.query(
+      `SELECT a.id, a.employee_id AS "employeeId", trim(concat_ws(' ', e.last_name, e.first_name)) AS "employeeName", d.name AS "departmentName",
+              p.title AS "paperTitle", a.status, a.created_at AS "createdAt", t.status AS "testStatus", t.percent, t.passed
+         FROM hr_test_assignments a
+         JOIN employees e ON e.id = a.employee_id JOIN hr_test_papers p ON p.id = a.paper_id
+         LEFT JOIN hr_departments d ON d.id = e.department_id LEFT JOIN hr_tests t ON t.id = a.test_id
+        WHERE a.status <> 'cancelled' AND ${this.scopeSql(scope, '$1')}
+        ORDER BY (a.status = 'pending') DESC, a.created_at DESC LIMIT 100`, [scope.ids]);
+  }
+
+  async assign(paperId: number, employeeIds: number[], userId: number, scope: FilialScope) {
+    const [paper] = await this.dataSource.query(
+      `SELECT p.id FROM hr_test_papers p
+        WHERE p.id = $1 AND p.status = 'published' AND EXISTS (SELECT 1 FROM hr_test_questions q WHERE q.paper_id = p.id AND q.is_active)`, [paperId]);
+    if (!paper) throw new BadRequestException('Varaq nashr qilinmagan yoki savolsiz');
+    const emps = await this.dataSource.query(
+      `SELECT e.id FROM employees e WHERE e.id = ANY($1::int[]) AND e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$2')}`, [employeeIds, scope.ids]);
+    if (!emps.length) throw new NotFoundException('Xodim topilmadi');
+    let created = 0;
+    for (const e of emps as { id: number }[]) {
+      const rows = await this.dataSource.query(
+        `INSERT INTO hr_test_assignments (employee_id, paper_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT (employee_id) WHERE status = 'pending' DO NOTHING RETURNING id`,
+        [e.id, paperId, userId]);
+      created += rows.length;
+    }
+    return { created, skipped: emps.length - created, missing: employeeIds.length - emps.length };
+  }
+
+  async cancelAssignment(id: number, scope: FilialScope) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_test_assignments a SET status = 'cancelled' FROM employees e
+        WHERE a.id = $1 AND a.status = 'pending' AND e.id = a.employee_id AND ${this.scopeSql(scope, '$2')} RETURNING a.id`, [id, scope.ids]));
+    if (!rows.length) throw new NotFoundException('Tayinlash topilmadi');
+    return { ok: true };
   }
 
   /** Baholash kutayotgan testlar. */

@@ -227,7 +227,7 @@ function Tests({ employeeId }: { employeeId: number }) {
           <span className="text-gray-500">{r.correct}/{r.total} to‘g‘ri</span>
           {r.level && <Badge className="bg-blue-50 text-blue-700">{levelLabel(r.level)}</Badge>}
           <Badge className={r.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}>{r.passed ? "O‘tdi" : "O‘tmadi"}</Badge>
-          <span className="text-gray-600">{r.kind === "probation" ? "Yakuniy test" : "Davriy test"}</span>
+          <span className="text-gray-600">{r.kind === "probation" ? "Yakuniy test" : r.kind === "assigned" ? "Tayinlangan imtihon" : "Davriy test"}</span>
           <span className="ml-auto text-xs text-gray-400">{r.finishedAt.slice(0, 10)}</span>
         </li>
       ))}

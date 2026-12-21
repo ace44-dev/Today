@@ -249,7 +249,7 @@ function hrRoutes(prefix: string) {
   return (
     <Route element={<HrProtectedRoute />}>
       <Route path={prefix || '/'} element={<HrShell />}>
-        <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'grading' : 'employees'} replace />} />
+        <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'tests' : 'employees'} replace />} />
         <Route path="grading" element={<HrGradingPage />} />
         <Route path="employees" element={<EmployeesPage />} />
         <Route path="employees/import" element={<EmployeesImportPage />} />

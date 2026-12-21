@@ -115,7 +115,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
   const [quiz, setQuiz] = useState<HrTestKind | null>(null);
   const today = me.today;
   useEffect(() => { hrTestsDue(session.token).then(setDue).catch(() => setDue(null)); }, [session.token, me.state, quiz]);
-  const dueKind: HrTestKind | null = due?.inProgress?.kind ?? (due?.probationFinal ? 'probation' : due?.periodic ? 'periodic' : null);
+  const dueKind: HrTestKind | null = due?.inProgress?.kind ?? (due?.assigned ? 'assigned' : due?.probationFinal ? 'probation' : due?.periodic ? 'periodic' : null);
   const first = session.employee.fullName.split(' ')[1] ?? session.employee.fullName;
 
   let status = '';
@@ -162,7 +162,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
 
       {dueKind && (
         <div className="hr-test-card">
-          <p>{dueKind === 'probation' ? 'Yakuniy test' : 'Davriy test'}<span>{due?.inProgress ? 'Boşlangan test bor, davom ettiring' : 'Topşirişingiz kerak'}</span></p>
+          <p>{dueKind === 'assigned' ? (due?.assigned?.paperTitle ?? 'Imtihon') : dueKind === 'probation' ? 'Yakuniy test' : 'Davriy test'}<span>{due?.inProgress ? 'Boşlangan test bor, davom ettiring' : 'Topşirişingiz kerak'}</span></p>
           <button onClick={() => { haptic.tap(); setQuiz(dueKind); }}>{due?.inProgress ? 'Davom etiş' : 'Boşlaş'}</button>
         </div>
       )}

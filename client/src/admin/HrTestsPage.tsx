@@ -6,7 +6,9 @@ import {
   updateTestPaper,
   type GradingQueueItem, type PaperPurpose, type PaperStatus, type TestDepartment, type TestPaper, type TestResult,
 } from "../services/hrApi";
+import { getUserRole } from "../services/auth";
 import { hrPath } from "../services/subdomains";
+import HrAssign from "./HrAssign";
 import { GradingDialog, GradingList } from "./HrGrading";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
@@ -23,7 +25,8 @@ const FILTERS: Array<{ id: "" | PaperStatus; label: string }> = [
 /** HR: xodim testlari. Har bölim uchun bir nechta test (varaq): xodimga nashr qilinganlaridan biri tasodifiy tüşadi. */
 export default function HrTestsPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<PaperPurpose | "grading" | "results">("hiring");
+  const isExaminer = getUserRole() === "examiner";
+  const [tab, setTab] = useState<PaperPurpose | "assign" | "grading" | "results">(isExaminer ? "assign" : "hiring");
   const [departments, setDepartments] = useState<TestDepartment[]>([]);
   const [queue, setQueue] = useState<GradingQueueItem[]>([]);
   const [grading, setGrading] = useState<number | null>(null);
@@ -52,10 +55,10 @@ export default function HrTestsPage() {
   return (
     <div>
       <PageHeader icon={<ClipboardCheck size={20} />} title="Testlar" description="Ishga qabul (sinov yakunida) va davriy testlar alohida. Xodimga bölimi va lavozimiga mos nashr qilingan testlardan biri tasodifiy tüşadi."
-        actions={<button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Yangi test</button>} />
+        actions={isExaminer ? undefined : <button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Yangi test</button>} />
       <ErrorNote message={error} />
       <div className="mb-4 flex gap-2" role="tablist">
-        {([["hiring", PURPOSE_LABEL.hiring], ["periodic", PURPOSE_LABEL.periodic], ["grading", "Baholaş"], ["results", "Natijalar"]] as const).map(([id, label]) => (
+        {([...(isExaminer ? [] : [["hiring", PURPOSE_LABEL.hiring], ["periodic", PURPOSE_LABEL.periodic]] as const), ["assign", "Imtihon boşlaş"], ["grading", "Baholaş"], ["results", "Natijalar"]] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => { setTab(id); setPapers(null); }}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
             {label}{id === "grading" && queue.length > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs text-gray-900">{queue.length}</span>}
@@ -121,6 +124,8 @@ export default function HrTestsPage() {
         </>
       )}
 
+      {tab === "assign" && <HrAssign />}
+
       {tab === "grading" && <GradingList queue={queue} onOpen={setGrading} />}
 
       {tab === "results" && (
@@ -138,7 +143,7 @@ export default function HrTestsPage() {
                   <tr key={r.id} className="border-b border-gray-50 last:border-0">
                     <td className="px-4 py-3"><span className="block font-semibold text-gray-900">{r.employeeName}</span><span className="block text-xs text-gray-500">{r.departmentName}</span></td>
                     <td className="px-3 py-3 text-gray-700">{r.paperTitle ?? "—"}</td>
-                    <td className="px-3 py-3 text-gray-700">{r.kind === "probation" ? "Yakuniy" : "Davriy"}</td>
+                    <td className="px-3 py-3 text-gray-700">{r.kind === "probation" ? "Yakuniy" : r.kind === "assigned" ? "Tayinlangan" : "Davriy"}</td>
                     <td className="px-3 py-3 text-right tabular-nums"><Badge className={r.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}>{r.percent}% · {r.correct}/{r.total}</Badge></td>
                     <td className="px-3 py-3 text-gray-700">{r.level ? levelLabel(r.level) : "—"}</td>
                     <td className="px-3 py-3 text-gray-500">{r.finishedAt.slice(0, 10)}</td>

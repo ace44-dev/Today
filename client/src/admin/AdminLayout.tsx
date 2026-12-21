@@ -166,9 +166,9 @@ export default function AdminLayout() {
             </a>
           )}
           {(role === 'examiner' || role === 'superadmin') && (
-            <a className="mg-side-btn" href={moduleUrl('hr', role === 'examiner' ? '/grading' : '/')} title={role === 'examiner' ? 'Yozma javoblarni baholaş' : 'HR paneli'}>
+            <a className="mg-side-btn" href={moduleUrl('hr', role === 'examiner' ? '/tests' : '/')} title={role === 'examiner' ? 'Xodim imtihonlari' : 'HR paneli'}>
               <UsersRound size={18} />
-              <span>{role === 'examiner' ? 'Baholaş (HR)' : 'HR paneli'}</span>
+              <span>{role === 'examiner' ? 'Xodim imtihonlari' : 'HR paneli'}</span>
             </a>
           )}
           {(role === 'publisher' || role === 'superadmin') && (

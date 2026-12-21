@@ -5,7 +5,7 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles } from '../auth/roles.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
+import { AssignTestDto, CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { PDF_MAX_BYTES } from '../common/pdf-text.js';
 import { HrTestImportService } from './hr-test-import.service.js';
@@ -33,9 +33,11 @@ export class HrTestsController {
     return this.importer.parse(file.buffer, file.originalname || 'savollar');
   }
 
+  @Roles('superadmin', 'hr', 'examiner')
   @Get('departments')
   departments() { return this.papers.departments(); }
 
+  @Roles('superadmin', 'hr', 'examiner')
   @Get('papers')
   list(@Query('departmentId') departmentId?: string, @Query('status') status?: string, @Query('purpose') purpose?: string) {
     return this.papers.list({ departmentId: num(departmentId), status: status || undefined, purpose: purpose === 'hiring' || purpose === 'periodic' ? purpose : undefined });
@@ -66,10 +68,31 @@ export class HrTestsController {
   @Delete('papers/:id')
   remove(@Param('id', ParseIntPipe) id: number) { return this.papers.remove(id); }
 
+  @Roles('superadmin', 'hr', 'examiner')
   @Get('results')
-  results(@Query('employeeId') employeeId?: string, @Query('limit') limit?: string) {
-    return this.tests.results({ employeeId: num(employeeId), limit: num(limit) });
+  results(@CurrentFilial() scope: FilialScope, @Query('employeeId') employeeId?: string, @Query('limit') limit?: string) {
+    return this.tests.results({ employeeId: num(employeeId), limit: num(limit) }, scope);
   }
+
+  /** Imtihon boshlaş: tayinlash uchun xodimlar (faqat ism, bölim, filial). */
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('assignable-employees')
+  assignableEmployees(@CurrentFilial() scope: FilialScope, @Query('search') search?: string) { return this.tests.assignableEmployees(scope, search); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('assignments')
+  assignments(@CurrentFilial() scope: FilialScope) { return this.tests.assignments(scope); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Post('assignments')
+  @HttpCode(HttpStatus.CREATED)
+  assign(@Body() dto: AssignTestDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.tests.assign(dto.paperId, dto.employeeIds, request.user!.sub, scope);
+  }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Delete('assignments/:id')
+  cancelAssignment(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.tests.cancelAssignment(id, scope); }
 
   /** Yozma javoblari baholanishini kutayotgan testlar. */
   @Roles('superadmin', 'hr', 'examiner')

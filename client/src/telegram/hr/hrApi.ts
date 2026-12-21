@@ -77,9 +77,11 @@ export async function mgSelfieUrl(token: string, id: number, kind: 'in' | 'out')
   return URL.createObjectURL(await response.blob());
 }
 
-export type HrTestKind = 'probation' | 'periodic';
+export type HrTestKind = 'probation' | 'periodic' | 'assigned';
 export type HrTestDue = {
   hasBank: boolean; probationFinal: boolean; periodic: boolean;
+  /** Imtihonchi yoki HR tayinlagan aniq imtihon. */
+  assigned: { id: number; paperTitle: string; durationMin: number | null } | null;
   /** Yozma javoblari baholanishini kutayotgan test bor. */
   grading: boolean;
   inProgress: { id: number; kind: HrTestKind } | null;
