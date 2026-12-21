@@ -1,16 +1,26 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { returnedRows } from '../common/returned-rows.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
-import { buildItems, computeLevel, gradeTest, isPeriodicDue, pickQuestions, type BankQuestion, type TestItem } from './hr-test-logic.js';
+import { buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPeriodicDue, kindOf, pickQuestions, type Answer, type BankQuestion, type TestItem } from './hr-test-logic.js';
+import type { GradeItemDto } from './dto/test.dto.js';
 
 type Kind = 'probation' | 'periodic';
 /** Mijozga javobsiz yuboriladigan savol (to'g'ri javob serverda qoladi). */
-const publicItems = (items: TestItem[]) => items.map(({ text, options, level, imageUrl }) => ({ text, options, level, imageUrl: imageUrl ?? null }));
+const publicItems = (items: TestItem[]) => items.map((item) => ({ text: item.text, options: item.options, level: item.level, imageUrl: item.imageUrl ?? null, kind: kindOf(item) }));
 /** To'g'ri javob chiqarilmasdan oldin: xodimga faqat tugagandan keyin ko'rsatiladi. */
-const mistakesOf = (items: TestItem[], answers: (number | null)[]) => items.flatMap((item, i) => answers[i] === item.correct ? [] : [{
-  text: item.text, yourAnswer: answers[i] === null ? null : item.options[answers[i] as number], correctAnswer: item.options[item.correct], explanation: item.explanation ?? null,
-}]);
+const mistakesOf = (items: TestItem[], answers: Answer[]) => items.flatMap((item, i) => {
+  const kind = kindOf(item);
+  if (kind === 'open' || isAutoCorrect(item, answers[i])) return [];
+  const a = answers[i];
+  return [{
+    text: item.text,
+    yourAnswer: a === null ? null : kind === 'mcq' ? item.options[a as number] : String(a),
+    correctAnswer: kind === 'mcq' ? item.options[item.correct] : (item.answer ?? '').split(/[;\n|]/)[0].trim(),
+    explanation: item.explanation ?? null,
+  }];
+});
 
 @Injectable()
 export class HrTestsService {
@@ -33,20 +43,30 @@ export class HrTestsService {
 
   private async employeeRow(employeeId: number) {
     const rows = await this.dataSource.query(
-      `SELECT id, status, department_id AS "departmentId", to_char(hire_date, 'YYYY-MM-DD') AS "hireDate" FROM employees WHERE id = $1`, [employeeId]);
+      `SELECT id, status, department_id AS "departmentId", position_id AS "positionId", to_char(hire_date, 'YYYY-MM-DD') AS "hireDate" FROM employees WHERE id = $1`, [employeeId]);
     if (!rows.length || rows[0].status === 'dismissed') throw new NotFoundException('Xodim topilmadi');
-    return rows[0] as { id: number; status: string; departmentId: number | null; hireDate: string | null };
+    return rows[0] as { id: number; status: string; departmentId: number | null; positionId: number | null; hireDate: string | null };
+  }
+
+  /** Xodimning bölimi (va lavozimi) uchun nashr qilingan, savoli bor varaqlar. Maqsad: ishga qabul yoki davriy. */
+  private async papersFor(emp: { departmentId: number | null; positionId: number | null }, purpose: 'hiring' | 'periodic') {
+    if (!emp.departmentId) return [];
+    return (await this.dataSource.query(
+      `SELECT p.id, p.title, p.duration_min AS "durationMin", p.pass_percent AS "passPercent", p.question_count AS "questionCount"
+         FROM hr_test_papers p
+        WHERE p.department_id = $1 AND p.status = 'published' AND p.purpose = $2 AND (p.position_id IS NULL OR p.position_id = $3)
+          AND EXISTS (SELECT 1 FROM hr_test_questions q WHERE q.paper_id = p.id AND q.is_active)`,
+      [emp.departmentId, purpose, emp.positionId])) as
+      { id: number; title: string; durationMin: number | null; passPercent: number | null; questionCount: number | null }[];
   }
 
   /** Xodimga hozir qaysi test ochiq: yakuniy (sinov kunlari tugagan) yoki davriy (vaqti kelgan). */
   async due(employeeId: number, now = new Date()) {
     const emp = await this.employeeRow(employeeId);
     const pay = await this.probation.resolveForEmployee(employeeId);
-    const bank = emp.departmentId
-      ? Number((await this.dataSource.query(
-        `SELECT count(DISTINCT p.id)::int AS n FROM hr_test_papers p JOIN hr_test_questions q ON q.paper_id = p.id AND q.is_active
-          WHERE p.department_id = $1 AND p.status = 'published'`, [emp.departmentId]))[0].n)
-      : 0;
+    const hiringBank = (await this.papersFor(emp, 'hiring')).length;
+    const periodicBank = (await this.papersFor(emp, 'periodic')).length;
+    const [grading] = await this.dataSource.query(`SELECT id FROM hr_tests WHERE employee_id = $1 AND status = 'grading' LIMIT 1`, [employeeId]);
     const [active] = await this.dataSource.query(`SELECT id, kind FROM hr_tests WHERE employee_id = $1 AND status = 'active'`, [employeeId]);
     const [last] = await this.dataSource.query(
       `SELECT kind, percent, level, passed, to_char(finished_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS "date"
@@ -63,9 +83,11 @@ export class HrTestsService {
       intervalDays: pay.testIntervalDays.value, lastDoneDate: last?.date ?? null, hireDate: emp.hireDate, today: tashkentClock(now).date,
     });
     return {
-      hasBank: bank > 0,
-      probationFinal: probationFinal && bank > 0,
-      periodic: periodic && bank > 0,
+      hasBank: hiringBank + periodicBank > 0,
+      /** Yozma javoblari baholanishini kutayotgan test bor: yangisi boshlanmaydi. */
+      grading: !!grading,
+      probationFinal: probationFinal && hiringBank > 0 && !grading,
+      periodic: periodic && periodicBank > 0 && !grading,
       inProgress: active ? { id: active.id as number, kind: active.kind as Kind } : null,
       last: last ?? null,
     };
@@ -78,16 +100,13 @@ export class HrTestsService {
     if (existing) return { id: existing.id as number, kind: existing.kind as Kind, paperTitle: existing.paperTitle as string | null, durationMin: existing.durationMin as number | null, elapsedSec: existing.elapsedSec as number, items: publicItems(existing.items as TestItem[]) };
 
     const state = await this.due(employeeId);
+    if (state.grading) throw new BadRequestException('Oldingi testning yozma javoblari hali baholanmagan');
     if (!state.hasBank) throw new BadRequestException('Sizning bölim uçun nashr qilingan test yöq');
     if (kind === 'probation' ? !state.probationFinal : !state.periodic) throw new BadRequestException('Hozir bu test topşirilmaydi');
 
     const pay = await this.probation.resolveForEmployee(employeeId);
     // Bölimdagi nashr qilingan varaqlardan tasodifiy biri; xodim oxirgi 3 testda ko'rmaganlari afzal.
-    const papers = (await this.dataSource.query(
-      `SELECT p.id, p.title, p.duration_min AS "durationMin", p.pass_percent AS "passPercent", p.question_count AS "questionCount"
-         FROM hr_test_papers p WHERE p.department_id = $1 AND p.status = 'published'
-          AND EXISTS (SELECT 1 FROM hr_test_questions q WHERE q.paper_id = p.id AND q.is_active)`, [emp.departmentId])) as
-      { id: number; title: string; durationMin: number | null; passPercent: number | null; questionCount: number | null }[];
+    const papers = await this.papersFor(emp, kind === 'probation' ? 'hiring' : 'periodic');
     const recent = await this.dataSource.query(`SELECT items, paper_id AS "paperId" FROM hr_tests WHERE employee_id = $1 ORDER BY started_at DESC LIMIT 3`, [employeeId]);
     const recentPapers = new Set<number>(recent.map((r: { paperId: number | null }) => r.paperId).filter((x: number | null): x is number => x !== null));
     const fresh = papers.filter((p) => !recentPapers.has(p.id));
@@ -97,7 +116,7 @@ export class HrTestsService {
     const n = paper.questionCount ?? pay.testQuestionCount.value ?? 5;
     const passPercent = paper.passPercent ?? pay.passPercent.value ?? 80;
     const bank = (await this.dataSource.query(
-      `SELECT id, level, text, options, correct, image_url AS "imageUrl", explanation FROM hr_test_questions WHERE paper_id = $1 AND is_active`, [paper.id],
+      `SELECT id, level, text, options, correct, image_url AS "imageUrl", explanation, kind, answer FROM hr_test_questions WHERE paper_id = $1 AND is_active`, [paper.id],
     )) as BankQuestion[];
     const seen = new Set<number>(recent.flatMap((r: { items: TestItem[] }) => r.items.map((i) => i.qid)));
     const items = buildItems(pickQuestions(bank, n, seen));
@@ -115,22 +134,75 @@ export class HrTestsService {
     }
   }
 
-  async finish(employeeId: number, testId: number, answers: (number | null)[]) {
+  async finish(employeeId: number, testId: number, answers: Answer[]) {
     const [test] = await this.dataSource.query(
       `SELECT id, items, pass_percent AS "passPercent" FROM hr_tests WHERE id = $1 AND employee_id = $2 AND status = 'active'`, [testId, employeeId]);
     if (!test) throw new NotFoundException('Faol test topilmadi');
     const items = test.items as TestItem[];
-    const clean = items.map((item, i) => {
-      const a = answers[i];
-      return Number.isInteger(a) && (a as number) >= 0 && (a as number) < item.options.length ? (a as number) : null;
-    });
-    const { correct, total, percent } = gradeTest(items, clean);
+    const clean = cleanAnswers(items, answers);
+    const { correct, total, percent, open, pending } = gradeTest(items, clean);
     const level = computeLevel(items, clean, test.passPercent);
+    if (pending) {
+      // Yozma javoblar bor: natija baholovchi ball qo'ygandan keyin chiqadi.
+      await this.dataSource.query(
+        `UPDATE hr_tests SET status = 'grading', answers = $2, auto_correct = $3, correct_count = $3, level = $4, finished_at = now() WHERE id = $1`,
+        [testId, JSON.stringify(clean), correct, level],
+      );
+      return { id: testId, status: 'grading' as const, correct, total, open, percent: null, level, passed: null, passPercent: test.passPercent as number, mistakes: mistakesOf(items, clean) };
+    }
     const passed = percent >= test.passPercent;
     await this.dataSource.query(
-      `UPDATE hr_tests SET status = 'done', answers = $2, correct_count = $3, percent = $4, level = $5, passed = $6, finished_at = now() WHERE id = $1`,
+      `UPDATE hr_tests SET status = 'done', answers = $2, correct_count = $3, auto_correct = $3, percent = $4, level = $5, passed = $6, finished_at = now() WHERE id = $1`,
       [testId, JSON.stringify(clean), correct, percent, level, passed],
     );
-    return { id: testId, correct, total, percent, level, passed, passPercent: test.passPercent as number, mistakes: mistakesOf(items, clean) };
+    return { id: testId, status: 'done' as const, correct, total, open: 0, percent, level, passed, passPercent: test.passPercent as number, mistakes: mistakesOf(items, clean) };
+  }
+
+  // ---- Yozma javoblarni baholash (HR / imtihonchi) ----
+
+  /** Baholash kutayotgan testlar. */
+  async gradingQueue() {
+    return this.dataSource.query(
+      `SELECT t.id, t.employee_id AS "employeeId", trim(concat_ws(' ', e.last_name, e.first_name)) AS "employeeName", d.name AS "departmentName",
+              t.paper_title AS "paperTitle", t.kind, t.finished_at AS "finishedAt",
+              (SELECT count(*)::int FROM jsonb_array_elements(t.items) i WHERE i->>'kind' = 'open') AS "openCount"
+         FROM hr_tests t JOIN employees e ON e.id = t.employee_id LEFT JOIN hr_departments d ON d.id = e.department_id
+        WHERE t.status = 'grading' ORDER BY t.finished_at LIMIT 200`);
+  }
+
+  /** Baholash oynasi: faqat yozma savollar, xodim javobi va baholash ko'rsatmasi. */
+  async gradingDetail(testId: number) {
+    const [test] = await this.dataSource.query(
+      `SELECT t.id, t.items, t.answers, t.paper_title AS "paperTitle", t.status, trim(concat_ws(' ', e.last_name, e.first_name)) AS "employeeName"
+         FROM hr_tests t JOIN employees e ON e.id = t.employee_id WHERE t.id = $1`, [testId]);
+    if (!test) throw new NotFoundException('Test topilmadi');
+    const items = test.items as TestItem[]; const answers = (test.answers ?? []) as Answer[];
+    return {
+      id: test.id as number, status: test.status as string, employeeName: test.employeeName as string, paperTitle: test.paperTitle as string | null,
+      open: items.flatMap((item, index) => kindOf(item) === 'open' ? [{ index, text: item.text, imageUrl: item.imageUrl ?? null, rubric: item.answer ?? null, answer: typeof answers[index] === 'string' ? answers[index] : null }] : []),
+    };
+  }
+
+  /** Hamma yozma savolga ball qo'yiladi: natija hisoblanadi va test yakunlanadi. */
+  async grade(testId: number, grades: GradeItemDto[], userId: number) {
+    const [test] = await this.dataSource.query(
+      `SELECT id, items, answers, pass_percent AS "passPercent" FROM hr_tests WHERE id = $1 AND status = 'grading'`, [testId]);
+    if (!test) throw new NotFoundException('Baholash kutayotgan test topilmadi');
+    const items = test.items as TestItem[]; const answers = (test.answers ?? []) as Answer[];
+    const scores: (number | null)[] = items.map(() => null);
+    for (const g of grades) {
+      if (g.index >= items.length || kindOf(items[g.index]) !== 'open') throw new BadRequestException(`${g.index + 1}-savol yozma savol emas`);
+      scores[g.index] = g.score;
+    }
+    const missing = items.findIndex((item, i) => kindOf(item) === 'open' && scores[i] === null);
+    if (missing >= 0) throw new BadRequestException(`${missing + 1}-yozma savolga ball qöyilmagan`);
+    const { percent } = gradeTest(items, answers, scores);
+    const passed = percent >= test.passPercent;
+    const stored = grades.map((g) => ({ index: g.index, score: g.score, comment: g.comment?.trim() || null }));
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_tests SET status = 'done', percent = $2, passed = $3, grades = $4, graded_by = $5, graded_at = now()
+        WHERE id = $1 AND status = 'grading' RETURNING id`, [testId, percent, passed, JSON.stringify(stored), userId]));
+    if (!rows.length) throw new ConflictException('Test allaqachon baholangan');
+    return { id: testId, percent, passed };
   }
 }

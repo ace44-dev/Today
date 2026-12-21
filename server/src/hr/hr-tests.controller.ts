@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { CreatePaperDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
+import { CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { PDF_MAX_BYTES } from '../common/pdf-text.js';
 import { HrTestImportService } from './hr-test-import.service.js';
@@ -35,8 +35,8 @@ export class HrTestsController {
   departments() { return this.papers.departments(); }
 
   @Get('papers')
-  list(@Query('departmentId') departmentId?: string, @Query('status') status?: string) {
-    return this.papers.list({ departmentId: num(departmentId), status: status || undefined });
+  list(@Query('departmentId') departmentId?: string, @Query('status') status?: string, @Query('purpose') purpose?: string) {
+    return this.papers.list({ departmentId: num(departmentId), status: status || undefined, purpose: purpose === 'hiring' || purpose === 'periodic' ? purpose : undefined });
   }
 
   @Post('papers')
@@ -67,5 +67,18 @@ export class HrTestsController {
   @Get('results')
   results(@Query('employeeId') employeeId?: string, @Query('limit') limit?: string) {
     return this.tests.results({ employeeId: num(employeeId), limit: num(limit) });
+  }
+
+  /** Yozma javoblari baholanishini kutayotgan testlar. */
+  @Get('grading')
+  gradingQueue() { return this.tests.gradingQueue(); }
+
+  @Get('grading/:id')
+  gradingDetail(@Param('id', ParseIntPipe) id: number) { return this.tests.gradingDetail(id); }
+
+  @Post('grading/:id')
+  @HttpCode(HttpStatus.OK)
+  grade(@Param('id', ParseIntPipe) id: number, @Body() dto: GradeTestDto, @Req() request: AuthenticatedRequest) {
+    return this.tests.grade(id, dto.grades, request.user!.sub);
   }
 }

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ClipboardCheck, Copy, Plus, Trash2 } from "lucide-react";
 import {
-  createTestPaper, deleteTestPaper, duplicateTestPaper, levelLabel, listTestDepartments, listTestPapers, listTestResults, updateTestPaper,
-  type PaperStatus, type TestPaper, type TestResult,
+  PURPOSE_LABEL, createTestPaper, deleteTestPaper, duplicateTestPaper, getGradingDetail, getHrStructure, levelLabel, listGradingQueue, listTestDepartments, listTestPapers, listTestResults,
+  submitGrading, updateTestPaper,
+  type GradingDetail, type GradingQueueItem, type PaperPurpose, type PaperStatus, type TestDepartment, type TestPaper, type TestResult,
 } from "../services/hrApi";
 import { hrPath } from "../services/subdomains";
 import { ErrorNote } from "./studentUi";
@@ -17,13 +18,14 @@ const STATUS: Record<PaperStatus, { label: string; badge: string }> = {
 const FILTERS: Array<{ id: "" | PaperStatus; label: string }> = [
   { id: "", label: "Hammasi" }, { id: "published", label: "Nashr qilingan" }, { id: "draft", label: "Qoralama" }, { id: "archived", label: "Arxiv" },
 ];
-type Department = { id: number; name: string; papers: number; published: number };
 
 /** HR: xodim testlari. Har bölim uchun bir nechta test (varaq): xodimga nashr qilinganlaridan biri tasodifiy tüşadi. */
 export default function HrTestsPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<"papers" | "results">("papers");
-  const [departments, setDepartments] = useState<Department[]>([]);
+  const [tab, setTab] = useState<PaperPurpose | "grading" | "results">("hiring");
+  const [departments, setDepartments] = useState<TestDepartment[]>([]);
+  const [queue, setQueue] = useState<GradingQueueItem[]>([]);
+  const [grading, setGrading] = useState<number | null>(null);
   const [departmentId, setDepartmentId] = useState<number | null>(null);
   const [status, setStatus] = useState<"" | PaperStatus>("");
   const [papers, setPapers] = useState<TestPaper[] | null>(null);
@@ -31,12 +33,15 @@ export default function HrTestsPage() {
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
 
+  const purpose: PaperPurpose | null = tab === "hiring" || tab === "periodic" ? tab : null;
   const load = useCallback(async () => {
     try {
-      const [deps, list] = await Promise.all([listTestDepartments(), listTestPapers({ departmentId: departmentId ?? undefined, status: status || undefined })]);
-      setDepartments(deps); setPapers(list); setError("");
+      const [deps, list, waiting] = await Promise.all([
+        listTestDepartments(), purpose ? listTestPapers({ departmentId: departmentId ?? undefined, status: status || undefined, purpose }) : Promise.resolve(null), listGradingQueue(),
+      ]);
+      setDepartments(deps); if (list) setPapers(list); setQueue(waiting); setError("");
     } catch (err) { setError((err as Error).message); }
-  }, [departmentId, status]);
+  }, [departmentId, status, purpose]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (tab === "results") listTestResults().then(setResults).catch((err: Error) => setError(err.message)); }, [tab]);
 
@@ -45,24 +50,26 @@ export default function HrTestsPage() {
 
   return (
     <div>
-      <PageHeader icon={<ClipboardCheck size={20} />} title="Testlar" description="Har bölim uçun bir nechta test tuzing. Xodimga bölimidagi nashr qilingan testlardan biri tasodifiy tüşadi."
+      <PageHeader icon={<ClipboardCheck size={20} />} title="Testlar" description="Ishga qabul (sinov yakunida) va davriy testlar alohida. Xodimga bölimi va lavozimiga mos nashr qilingan testlardan biri tasodifiy tüşadi."
         actions={<button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Yangi test</button>} />
       <ErrorNote message={error} />
       <div className="mb-4 flex gap-2" role="tablist">
-        {([["papers", "Testlar"], ["results", "Natijalar"]] as const).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => setTab(id)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>{label}</button>
+        {([["hiring", PURPOSE_LABEL.hiring], ["periodic", PURPOSE_LABEL.periodic], ["grading", "Baholaş"], ["results", "Natijalar"]] as const).map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => { setTab(id); setPapers(null); }}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            {label}{id === "grading" && queue.length > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs text-gray-900">{queue.length}</span>}
+          </button>
         ))}
       </div>
 
-      {tab === "papers" && (
+      {purpose && (
         <>
           <div className="mb-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => setDepartmentId(null)} className={`rounded-xl px-3 py-1.5 text-sm font-semibold ${departmentId === null ? "bg-green-700 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>Hamma bölim</button>
             {departments.map((d) => (
               <button key={d.id} type="button" onClick={() => setDepartmentId(d.id)}
                 className={`rounded-xl px-3 py-1.5 text-sm font-semibold ${departmentId === d.id ? "bg-green-700 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
-                {d.name}<span className="ml-1.5 opacity-70">{d.published}/{d.papers}</span>
+                {d.name}<span className="ml-1.5 opacity-70">{d[purpose]}</span>
               </button>
             ))}
           </div>
@@ -74,7 +81,7 @@ export default function HrTestsPage() {
           </div>
           {papers && papers.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-12 text-center text-sm text-gray-500">
-              {departments.length === 0 ? "Avval xodim kartasida bölim qöşing." : "Bu yerda test yöq. «Yangi test» tugmasi bilan birinçisini tuzing."}
+              {departments.length === 0 ? "Avval xodim kartasida bölim qöşing." : `«${PURPOSE_LABEL[purpose]}» testlari yöq. «Yangi test» tugmasi bilan birinçisini tuzing.`}
             </p>
           ) : (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -85,7 +92,7 @@ export default function HrTestsPage() {
                       <span className="font-semibold text-gray-900">{p.title}</span>
                       <Badge className={STATUS[p.status].badge}>{STATUS[p.status].label}</Badge>
                     </span>
-                    <span className="mt-0.5 block text-sm text-gray-500">{p.departmentName}</span>
+                    <span className="mt-0.5 block text-sm text-gray-500">{p.departmentName}{p.positionName ? ` · ${p.positionName}` : ""}</span>
                     <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-700">
                       <span><b>{p.questions ?? 0}</b> savol</span>
                       {p.durationMin && <span><b>{p.durationMin}</b> daq</span>}
@@ -111,6 +118,23 @@ export default function HrTestsPage() {
             </div>
           )}
         </>
+      )}
+
+      {tab === "grading" && (
+        queue.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-12 text-center text-sm text-gray-500">Baholaş kutayotgan yozma javob yöq.</p>
+        ) : (
+          <ul className="space-y-2">
+            {queue.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3">
+                <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900">{g.employeeName}</span>
+                  <span className="block text-sm text-gray-500">{g.paperTitle ?? "Test"} · {g.kind === "probation" ? "Yakuniy" : "Davriy"} · {g.departmentName ?? "—"}</span></span>
+                <Badge className="bg-amber-50 text-amber-700">{g.openCount} ta yozma javob</Badge>
+                <button type="button" className={primaryButton} onClick={() => setGrading(g.id)}>Baholaş</button>
+              </li>
+            ))}
+          </ul>
+        )
       )}
 
       {tab === "results" && (
@@ -140,14 +164,63 @@ export default function HrTestsPage() {
         )
       )}
 
-      {creating && <CreateDialog departments={departments} initialDepartment={departmentId} onClose={() => setCreating(false)}
+      {grading !== null && <GradingDialog id={grading} onClose={() => setGrading(null)} onDone={() => { setGrading(null); void load(); }} />}
+      {creating && <CreateDialog departments={departments} initialDepartment={departmentId} initialPurpose={purpose ?? "hiring"} onClose={() => setCreating(false)}
         onCreated={(id) => { setCreating(false); open(id); }} />}
     </div>
   );
 }
 
-function CreateDialog({ departments, initialDepartment, onClose, onCreated }: { departments: Department[]; initialDepartment: number | null; onClose: () => void; onCreated: (id: number) => void }) {
+function GradingDialog({ id, onClose, onDone }: { id: number; onClose: () => void; onDone: () => void }) {
+  const [detail, setDetail] = useState<GradingDetail | null>(null);
+  const [scores, setScores] = useState<Record<number, number>>({});
+  const [comments, setComments] = useState<Record<number, string>>({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { getGradingDetail(id).then(setDetail).catch((err: Error) => setError(err.message)); }, [id]);
+  const ready = !!detail && detail.open.every((o) => scores[o.index] !== undefined);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!detail) return; setBusy(true); setError("");
+    try { await submitGrading(id, detail.open.map((o) => ({ index: o.index, score: scores[o.index], comment: comments[o.index]?.trim() || undefined }))); onDone(); }
+    catch (err) { setError((err as Error).message); setBusy(false); }
+  };
+  const SCORE: Array<[number, string]> = [[0, "Xato"], [0.5, "Qisman"], [1, "To‘g‘ri"]];
+  return (
+    <Dialog title={detail ? `${detail.employeeName}: yozma javoblar` : "Yozma javoblar"} description={detail?.paperTitle ?? undefined} onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      {!detail ? <p className="text-sm text-gray-500">Yuklanmoqda…</p> : (
+        <div className="space-y-5">
+          {detail.open.map((o, n) => (
+            <section key={o.index} className="rounded-xl border border-gray-200 p-3">
+              <p className="text-sm font-semibold text-gray-900">{n + 1}. {o.text}</p>
+              {o.imageUrl && <img src={o.imageUrl} alt="" className="mt-2 max-h-40 rounded-lg border border-gray-200" />}
+              <p className="mt-2 whitespace-pre-wrap rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-800">{o.answer ?? <span className="italic text-gray-400">Javob yozilmagan</span>}</p>
+              {o.rubric && <p className="mt-2 text-xs text-gray-500"><b>Ko‘rsatma:</b> {o.rubric}</p>}
+              <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Ball">
+                {SCORE.map(([value, label]) => (
+                  <button key={value} type="button" role="radio" aria-checked={scores[o.index] === value} onClick={() => setScores((s) => ({ ...s, [o.index]: value }))}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${scores[o.index] === value ? (value === 1 ? "bg-green-700 text-white" : value === 0 ? "bg-red-600 text-white" : "bg-amber-500 text-white") : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>{label}</button>
+                ))}
+              </div>
+              <input className={`${inputClass} mt-2`} placeholder="Izoh (ixtiyoriy)" maxLength={500} value={comments[o.index] ?? ""} onChange={(e) => setComments((c) => ({ ...c, [o.index]: e.target.value }))} />
+            </section>
+          ))}
+        </div>
+      )}
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className={secondaryButton} onClick={onClose}>Yopiş</button>
+        <button type="submit" className={primaryButton} disabled={busy || !ready}>{busy ? "Saqlanmoqda…" : "Natijani yakunlaş"}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function CreateDialog({ departments, initialDepartment, initialPurpose, onClose, onCreated }: { departments: TestDepartment[]; initialDepartment: number | null; initialPurpose: PaperPurpose; onClose: () => void; onCreated: (id: number) => void }) {
   const [departmentId, setDepartmentId] = useState<number>(initialDepartment ?? departments[0]?.id ?? 0);
+  const [purpose, setPurpose] = useState<PaperPurpose>(initialPurpose);
+  const [positionId, setPositionId] = useState<number | null>(null);
+  const [positions, setPositions] = useState<Array<{ id: number; departmentId: number; name: string }>>([]);
+  useEffect(() => { getHrStructure().then((deps) => setPositions(deps.flatMap((d) => d.positions.map((p) => ({ ...p, departmentId: d.id }))))).catch(() => undefined); }, []);
   const [title, setTitle] = useState("");
   const [duration, setDuration] = useState("");
   const [error, setError] = useState("");
@@ -156,7 +229,7 @@ function CreateDialog({ departments, initialDepartment, onClose, onCreated }: { 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const r = await createTestPaper({ departmentId, title: title.trim(), durationMin: duration.trim() ? Number(duration) : null });
+      const r = await createTestPaper({ departmentId, title: title.trim(), purpose, positionId, durationMin: duration.trim() ? Number(duration) : null });
       onCreated(r.id);
     } catch (err) { setError((err as Error).message); setBusy(false); }
   };
@@ -165,9 +238,20 @@ function CreateDialog({ departments, initialDepartment, onClose, onCreated }: { 
     <Dialog title="Yangi test" description="Savollarni keyingi oynada qöşasiz. Nashr qilingunça xodimlarga körinmaydi." onClose={onClose} onSubmit={submit}>
       <ErrorNote message={error} />
       <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Bölim</span>
-        <select className={inputClass} value={departmentId} onChange={(e) => setDepartmentId(Number(e.target.value))}>
+        <select className={inputClass} value={departmentId} onChange={(e) => { setDepartmentId(Number(e.target.value)); setPositionId(null); }}>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select></label>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Maqsad</span>
+          <select className={inputClass} value={purpose} onChange={(e) => setPurpose(e.target.value as PaperPurpose)}>
+            <option value="hiring">Ishga qabul (sinov yakunida)</option><option value="periodic">Davriy (ishga kirgandan keyin)</option>
+          </select></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Kimga <span className="font-normal text-gray-400">(lavozim)</span></span>
+          <select className={inputClass} value={positionId ?? ""} onChange={(e) => setPositionId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Bölimning hammasi</option>
+            {positions.filter((p) => p.departmentId === departmentId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select></label>
+      </div>
       <label className="mt-3 block text-sm"><span className="mb-1 block font-medium text-gray-700">Test nomi</span>
         <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Masalan: Ingliz tili — 1-test" required minLength={2} maxLength={160} autoFocus /></label>
       <label className="mt-3 block text-sm"><span className="mb-1 block font-medium text-gray-700">Vaqt <span className="font-normal text-gray-400">(daqiqa, ixtiyoriy)</span></span>

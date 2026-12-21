@@ -151,6 +151,12 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         </div>
       )}
 
+      {due?.grading && !dueKind && (
+        <div className="hr-test-card">
+          <p>Yozma javoblaringiz baholanmoqda<span>Natija tez orada ko‘rinadi</span></p>
+        </div>
+      )}
+
       {dueKind && (
         <div className="hr-test-card">
           <p>{dueKind === 'probation' ? 'Yakuniy test' : 'Davriy test'}<span>{due?.inProgress ? 'Boşlangan test bor, davom ettiring' : 'Topşirişingiz kerak'}</span></p>

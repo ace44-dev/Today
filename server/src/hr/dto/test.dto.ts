@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value);
@@ -17,7 +17,15 @@ export class QuestionItemDto {
   @Transform(trim) @IsString() @MinLength(3) @MaxLength(1000)
   text: string;
 
-  @Transform(trimAll) @IsArray() @ArrayMinSize(2) @ArrayMaxSize(6) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(300, { each: true })
+  /** variantli savol (standart), qisqa javobli yoki yozma */
+  @IsOptional() @IsIn(['mcq', 'short', 'open'])
+  kind?: 'mcq' | 'short' | 'open';
+
+  /** Qisqa savolda qabul qilinadigan javoblar (`;` bilan), yozma savolda baholovchiga ko'rsatma. */
+  @ValidateIf((o: QuestionItemDto) => o.answer != null && o.answer !== '') @Transform(trim) @IsString() @MaxLength(1000)
+  answer?: string | null;
+
+  @Transform(trimAll) @IsArray() @ArrayMaxSize(6) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(300, { each: true })
   options: string[];
 
   @Type(() => Number) @IsInt() @Min(0)
@@ -42,6 +50,14 @@ export class CreatePaperDto {
   @Transform(trim) @IsString() @MinLength(2, { message: 'Test nomini yozing' }) @MaxLength(160)
   title: string;
 
+  /** Ishga qabul (sinov yakuni) yoki davriy test. */
+  @IsOptional() @IsIn(['hiring', 'periodic'])
+  purpose?: 'hiring' | 'periodic';
+
+  /** Faqat shu lavozimdagilarga; bo'sh bo'lsa bölimning hammasiga. */
+  @ValidateIf((o: CreatePaperDto) => o.positionId != null) @Type(() => Number) @IsInt() @Min(1)
+  positionId?: number | null;
+
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000)
   description?: string;
 
@@ -65,6 +81,12 @@ export class UpdatePaperDto {
   @IsOptional() @IsIn(['draft', 'published', 'archived'])
   status?: 'draft' | 'published' | 'archived';
 
+  @IsOptional() @IsIn(['hiring', 'periodic'])
+  purpose?: 'hiring' | 'periodic';
+
+  @ValidateIf((o: UpdatePaperDto) => o.positionId != null) @Type(() => Number) @IsInt() @Min(1)
+  positionId?: number | null;
+
   @ValidateIf((o: UpdatePaperDto) => o.durationMin != null) @Type(() => Number) @IsInt() @Min(1) @Max(240)
   durationMin?: number | null;
 
@@ -82,5 +104,22 @@ export class StartTestDto {
 
 export class FinishTestDto {
   @IsArray() @ArrayMaxSize(100)
-  answers: (number | null)[];
+  answers: (number | string | null)[];
+}
+
+export class GradeItemDto {
+  @Type(() => Number) @IsInt() @Min(0) @Max(99)
+  index: number;
+
+  @Type(() => Number) @IsIn([0, 0.5, 1])
+  score: number;
+
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500)
+  comment?: string;
+}
+
+/** Yozma javoblarni baholash: har yozma savol uchun ball (0, 0.5 yoki 1). */
+export class GradeTestDto {
+  @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => GradeItemDto)
+  grades: GradeItemDto[];
 }

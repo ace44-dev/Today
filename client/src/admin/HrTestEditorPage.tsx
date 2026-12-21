@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, FileUp, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
 import {
-  TEST_LEVELS, getTestPaper, importTestQuestions, getTestPaperStats, saveTestPaperQuestions, updateTestPaper,
-  type PaperQuestion, type PaperStats, type PaperStatus, type TestPaperFull,
+  TEST_LEVELS, getHrStructure, getTestPaper, importTestQuestions, getTestPaperStats, saveTestPaperQuestions, updateTestPaper,
+  PURPOSE_LABEL, type PaperPurpose, type PaperQuestion, type PaperStats, type PaperStatus, type QuestionKind, type TestPaperFull,
 } from "../services/hrApi";
 import { UPLOAD_LIMIT_MB, uploadFile } from "../services/siteApi";
 import { hrPath } from "../services/subdomains";
@@ -13,11 +13,23 @@ import { Badge, Dialog, inputClass, primaryButton, secondaryButton } from "./ui"
 type Draft = PaperQuestion & { key: string };
 let counter = 0;
 const nextKey = () => `q${Date.now()}-${counter++}`;
-const blank = (): Draft => ({ key: nextKey(), level: null, text: "", options: ["", "", "", ""], correct: 0, imageUrl: null, explanation: null });
+const blank = (): Draft => ({ key: nextKey(), level: null, text: "", options: ["", "", "", ""], correct: 0, imageUrl: null, explanation: null, kind: "mcq", answer: null });
+const KIND_LABEL: Record<QuestionKind, string> = { mcq: "Variantli", short: "Qisqa javob", open: "Yozma" };
 const STATUS_LABEL: Record<PaperStatus, string> = { draft: "Qoralama", published: "Nashr qilingan", archived: "Arxiv" };
 const toDrafts = (paper: TestPaperFull): Draft[] => paper.questions.map((q) => ({ ...q, key: `id${q.id}` }));
-const isReady = (q: PaperQuestion) => q.text.trim().length >= 3 && q.options.every((o) => o.trim()) && q.correct < q.options.length;
-const strip = (draft: Draft): PaperQuestion => ({ id: draft.id, level: draft.level, correct: draft.correct, imageUrl: draft.imageUrl, text: draft.text.trim(), options: draft.options.map((o) => o.trim()), explanation: draft.explanation?.trim() || null });
+const isReady = (q: PaperQuestion) => {
+  if (q.text.trim().length < 3) return false;
+  if (q.kind === "short") return !!q.answer?.split(/[;\n|]/).some((a) => a.trim());
+  if (q.kind === "open") return true;
+  return q.options.every((o) => o.trim()) && q.correct < q.options.length;
+};
+const strip = (draft: Draft): PaperQuestion => {
+  const kind = draft.kind ?? "mcq";
+  return {
+    id: draft.id, level: draft.level, kind, imageUrl: draft.imageUrl, text: draft.text.trim(), explanation: draft.explanation?.trim() || null,
+    correct: kind === "mcq" ? draft.correct : 0, options: kind === "mcq" ? draft.options.map((o) => o.trim()) : [], answer: kind === "mcq" ? null : draft.answer?.trim() || null,
+  };
+};
 
 /** HR: test muharriri. Savollar butun ro'yxat bilan saqlanadi; nashr qilingan test xodimlarga tasodifiy tüşadi. */
 export default function HrTestEditorPage() {
@@ -68,7 +80,7 @@ export default function HrTestEditorPage() {
     setImporting(true); setError(""); setImportNote("");
     try {
       const result = await importTestQuestions(file);
-      const added: Draft[] = result.questions.map((q) => ({ key: nextKey(), level: q.level, text: q.text, options: q.options, correct: q.correct, imageUrl: null, explanation: q.explanation }));
+      const added: Draft[] = result.questions.map((q) => ({ key: nextKey(), level: q.level, text: q.text, options: q.options, correct: q.correct, imageUrl: null, explanation: q.explanation, kind: "mcq", answer: null }));
       setQuestions((list) => [...list, ...added]);
       setReview((prev) => { const next = new Set(prev); result.questions.forEach((q, i) => { if (q.needsReview) next.add(added[i].key); }); return next; });
       setDirty(true);
@@ -154,8 +166,12 @@ function Settings({ paper, onSaved, onError }: { paper: TestPaperFull; onSaved: 
   const [duration, setDuration] = useState(paper.durationMin ? String(paper.durationMin) : "");
   const [pass, setPass] = useState(paper.passPercent ? String(paper.passPercent) : "");
   const [count, setCount] = useState(paper.questionCount ? String(paper.questionCount) : "");
+  const [purpose, setPurpose] = useState<PaperPurpose>(paper.purpose);
+  const [positionId, setPositionId] = useState<number | null>(paper.positionId);
+  const [positions, setPositions] = useState<Array<{ id: number; name: string }>>([]);
   const [busy, setBusy] = useState(false);
-  const changed = title !== paper.title || description !== (paper.description ?? "") || duration !== (paper.durationMin ? String(paper.durationMin) : "")
+  useEffect(() => { getHrStructure().then((deps) => setPositions(deps.find((d) => d.id === paper.departmentId)?.positions ?? [])).catch(() => undefined); }, [paper.departmentId]);
+  const changed = purpose !== paper.purpose || positionId !== paper.positionId || title !== paper.title || description !== (paper.description ?? "") || duration !== (paper.durationMin ? String(paper.durationMin) : "")
     || pass !== (paper.passPercent ? String(paper.passPercent) : "") || count !== (paper.questionCount ? String(paper.questionCount) : "");
   const digits = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value.replace(/\D/g, ""));
 
@@ -163,7 +179,7 @@ function Settings({ paper, onSaved, onError }: { paper: TestPaperFull; onSaved: 
     setBusy(true);
     try {
       await updateTestPaper(paper.id, {
-        title: title.trim(), description: description.trim(),
+        title: title.trim(), description: description.trim(), purpose, positionId,
         durationMin: duration ? Number(duration) : null, passPercent: pass ? Number(pass) : null, questionCount: count ? Number(count) : null,
       });
       await onSaved();
@@ -177,6 +193,16 @@ function Settings({ paper, onSaved, onError }: { paper: TestPaperFull; onSaved: 
         <span className="text-sm text-gray-500">{paper.departmentName}</span>
       </div>
       <textarea className={`${inputClass} h-16 py-2`} placeholder="Qisqa tavsif (ixtiyoriy)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} aria-label="Tavsif" />
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Qaysi maqsadda</span>
+          <select className={inputClass} value={purpose} onChange={(e) => setPurpose(e.target.value as PaperPurpose)}>
+            {(Object.keys(PURPOSE_LABEL) as PaperPurpose[]).map((p) => <option key={p} value={p}>{p === "hiring" ? "Ishga qabul (sinov yakunida)" : "Davriy (ishga kirgandan keyin)"}</option>)}
+          </select></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Kimga <span className="font-normal text-gray-400">(lavozim)</span></span>
+          <select className={inputClass} value={positionId ?? ""} onChange={(e) => setPositionId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Bölimning hammasi</option>{positions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select></label>
+      </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Vaqt (daqiqa)</span>
           <input className={inputClass} inputMode="numeric" value={duration} onChange={digits(setDuration)} placeholder="Cheklovsiz" /></label>
@@ -232,6 +258,7 @@ function QuestionCard({ q, index, total, open, needsReview, stat, onToggle, onCh
           <span className={`min-w-0 flex-1 truncate text-sm ${q.text.trim() ? "text-gray-900" : "italic text-gray-400"}`}>{q.text.trim() || "Yangi savol"}</span>
         </button>
         {needsReview && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" title="AI javobni o‘zi topdi yoki ishonchi past: tekşiring">Tekşiring</span>}
+        {q.kind && q.kind !== "mcq" && <Badge className="bg-violet-50 text-violet-700">{KIND_LABEL[q.kind]}</Badge>}
         {q.level && <Badge className="bg-blue-50 text-blue-700">{q.level}</Badge>}
         {q.imageUrl && <ImagePlus size={14} className="text-gray-400" aria-label="Rasmli" />}
         {stat && <span className={`text-xs font-semibold ${stat.correctRate < 40 ? "text-red-600" : "text-gray-500"}`} title={`${stat.shown} marta körsatilgan`}>{stat.correctRate}% to‘g‘ri</span>}
@@ -248,7 +275,21 @@ function QuestionCard({ q, index, total, open, needsReview, stat, onToggle, onCh
           <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Savol</span>
             <textarea className={`${inputClass} h-20 py-2`} value={q.text} onChange={(e) => onChange({ text: e.target.value })} maxLength={1000} /></label>
           <ImageField value={q.imageUrl} onChange={(url) => onChange({ imageUrl: url })} onError={onError} />
-          <fieldset className="space-y-2">
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Savol turi">
+            {(Object.keys(KIND_LABEL) as QuestionKind[]).map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={(q.kind ?? "mcq") === k} onClick={() => onChange({ kind: k })}
+                className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${(q.kind ?? "mcq") === k ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>{KIND_LABEL[k]}</button>
+            ))}
+          </div>
+          {q.kind === "short" && (
+            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">To‘g‘ri javoblar <span className="font-normal text-gray-400">(bir nechtasini ; bilan ajrating, katta-kiçik harf farq qilmaydi)</span></span>
+              <input className={inputClass} value={q.answer ?? ""} onChange={(e) => onChange({ answer: e.target.value })} maxLength={1000} placeholder="Masalan: Toşkent; Tashkent" /></label>
+          )}
+          {q.kind === "open" && (
+            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Baholovçiga ko‘rsatma <span className="font-normal text-gray-400">(namuna javob yoki mezon, xodimga körsatilmaydi)</span></span>
+              <textarea className={`${inputClass} h-20 py-2`} value={q.answer ?? ""} onChange={(e) => onChange({ answer: e.target.value })} maxLength={1000} placeholder="Yaxşi javobda nimalar bölişi kerak" /></label>
+          )}
+          {(q.kind ?? "mcq") === "mcq" && <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-medium text-gray-700">Variantlar <span className="font-normal text-gray-400">(to‘g‘risini belgilang, xodimga aralaşib tüşadi)</span></legend>
             {q.options.map((option, i) => (
               <div key={i} className="flex items-center gap-2">
@@ -258,7 +299,7 @@ function QuestionCard({ q, index, total, open, needsReview, stat, onToggle, onCh
               </div>
             ))}
             {q.options.length < 6 && <button type="button" className="text-sm font-semibold text-green-700 hover:underline" onClick={() => onChange({ options: [...q.options, ""] })}>+ Variant qöşiş</button>}
-          </fieldset>
+          </fieldset>}
           <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
             <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Daraja <span className="font-normal text-gray-400">(til)</span></span>
               <select className={inputClass} value={q.level ?? ""} onChange={(e) => onChange({ level: e.target.value || null })}>
@@ -284,8 +325,10 @@ function Preview({ paper, questions, onClose }: { paper: TestPaperFull; question
           {q.level && <Badge className="mb-2 bg-blue-50 text-blue-700">{q.level}</Badge>}
           <p className="text-lg font-semibold text-gray-900">{q.text}</p>
           {q.imageUrl && <img src={q.imageUrl} alt="" className="mt-3 max-h-48 rounded-xl border border-gray-200" />}
+          {q.kind === "short" && <p className="mt-4 rounded-xl border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500">Xodim qisqa javob yozadi. To‘g‘ri: <b className="text-green-700">{q.answer}</b></p>}
+          {q.kind === "open" && <p className="mt-4 rounded-xl border border-dashed border-gray-300 px-3 py-6 text-sm text-gray-500">Xodim kengaytirilgan yozma javob yozadi. Baholovçi tekşiradi.</p>}
           <ul className="mt-4 space-y-2">
-            {q.options.map((o, k) => (
+            {(q.kind ?? "mcq") !== "mcq" ? [] : q.options.map((o, k) => (
               <li key={k} className={`rounded-xl border px-3 py-2.5 text-sm ${k === q.correct ? "border-green-300 bg-green-50 text-green-900" : "border-gray-200 text-gray-800"}`}>
                 <b className="mr-2">{String.fromCharCode(65 + k)}</b>{o}{k === q.correct && <span className="ml-2 text-xs font-semibold text-green-700">to‘g‘ri</span>}
               </li>

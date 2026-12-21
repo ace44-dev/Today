@@ -8,6 +8,13 @@ describe('checkQuestion', () => {
   it('to\'g\'ri savolni qabul qiladi', () => expect(checkQuestion(q(), 0)).toBeNull());
   it('to\'g\'ri javob oraliqdan tashqarida bo\'lsa xato', () => expect(checkQuestion(q({ correct: 3 }), 2)).toContain('3-savol'));
   it('takror variantlarni rad etadi', () => expect(checkQuestion(q({ options: ['A', 'a'] }), 0)).toContain('farq'));
+  it('variantli savolda 2 tadan kam variant xato', () => expect(checkQuestion(q({ options: ['faqat'], correct: 0 }), 0)).toContain('2 ta variant'));
+  it('qisqa savol javobsiz xato, javobli to\'g\'ri', () => {
+    expect(checkQuestion(q({ kind: 'short', options: [], answer: '' }), 1)).toContain('2-savol');
+    expect(checkQuestion(q({ kind: 'short', options: [], answer: ' ; ' }), 0)).toContain('javob');
+    expect(checkQuestion(q({ kind: 'short', options: [], answer: 'Toshkent; Tashkent' }), 0)).toBeNull();
+  });
+  it('yozma savolga variant va javob shart emas', () => expect(checkQuestion(q({ kind: 'open', options: [], answer: null }), 0)).toBeNull());
 });
 
 describe('buildItems rasm va izoh', () => {

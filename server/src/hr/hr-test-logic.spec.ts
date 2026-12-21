@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildItems, computeLevel, gradeTest, isPeriodicDue, pickQuestions, shuffle, type BankQuestion, type TestItem } from './hr-test-logic.js';
+import { acceptedAnswers, buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPeriodicDue, pickQuestions, shuffle, type BankQuestion, type TestItem } from './hr-test-logic.js';
 
 const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const bank = (level: string | null, from: number, count: number): BankQuestion[] =>
@@ -38,8 +38,8 @@ describe('buildItems / gradeTest', () => {
   });
   it('foiz hisoblanadi, javobsiz savol noto\'g\'ri', () => {
     const items: TestItem[] = [0, 1, 2, 3, 0].map((c, i) => ({ qid: i, level: null, text: 'q', options: ['a', 'b', 'c', 'd'], correct: c }));
-    expect(gradeTest(items, [0, 1, 2, null, 3])).toEqual({ correct: 3, total: 5, percent: 60 });
-    expect(gradeTest([], [])).toEqual({ correct: 0, total: 0, percent: 0 });
+    expect(gradeTest(items, [0, 1, 2, null, 3])).toEqual({ correct: 3, total: 5, open: 0, pending: false, percent: 60 });
+    expect(gradeTest([], [])).toEqual({ correct: 0, total: 0, open: 0, pending: false, percent: 0 });
   });
   it('shuffle elementlarni yo\'qotmaydi', () => {
     expect(shuffle([1, 2, 3, 4, 5], seeded(9)).sort()).toEqual([1, 2, 3, 4, 5]);
@@ -74,5 +74,41 @@ describe('isPeriodicDue', () => {
   });
   it('interval o\'chiq bo\'lsa hech qachon', () => {
     expect(isPeriodicDue({ intervalDays: null, lastDoneDate: null, hireDate: null, today: '2026-12-21' })).toBe(false);
+  });
+});
+
+describe('savol turlari', () => {
+  const mcq: TestItem = { qid: 1, level: null, text: 'a', options: ['x', 'y'], correct: 1 };
+  const short: TestItem = { qid: 2, level: null, text: 'b', options: [], correct: 0, kind: 'short', answer: 'Toshkent; Tashkent' };
+  const open: TestItem = { qid: 3, level: null, text: 'c', options: [], correct: 0, kind: 'open', answer: 'Mezon' };
+  const items = [mcq, short, open];
+
+  it('qisqa javob katta-kichik harf, tinish belgisi va bo\'sh joyga e\'tibor bermaydi', () => {
+    expect(isAutoCorrect(short, ' toshkent. ')).toBe(true);
+    expect(isAutoCorrect(short, 'TASHKENT')).toBe(true);
+    expect(isAutoCorrect(short, 'Samarqand')).toBe(false);
+    expect(isAutoCorrect(short, null)).toBe(false);
+    expect(isAutoCorrect({ ...short, answer: '' }, '')).toBe(false);
+  });
+  it('yozma savol avtomatik tekshirilmaydi', () => expect(isAutoCorrect(open, 'har qanday')).toBe(false));
+  it('qabul qilinadigan javoblar ; va yangi qator bilan ajraladi', () => expect(acceptedAnswers('a; b\nc | d')).toEqual(['a', 'b', 'c', 'd']));
+  it('javoblarni turiga qarab tozalaydi', () => {
+    expect(cleanAnswers(items, [5, '  Toshkent  ', '   '])).toEqual([null, 'Toshkent', null]);
+    expect(cleanAnswers(items, [1, 7, 'yozdim'])).toEqual([1, null, 'yozdim']);
+  });
+  it('yozma savol baholanmaguncha natija kutilmoqda', () => {
+    expect(gradeTest(items, [1, 'Toshkent', 'yozdim'])).toEqual({ correct: 2, total: 3, open: 1, pending: true, percent: 67 });
+  });
+  it('baholovchi balli foizga qo\'shiladi', () => {
+    expect(gradeTest(items, [1, 'Toshkent', 'yozdim'], [null, null, 0.5])).toEqual({ correct: 2, total: 3, open: 1, pending: false, percent: 83 });
+    expect(gradeTest(items, [1, 'xato', 'yozdim'], [null, null, 0])).toMatchObject({ pending: false, percent: 33 });
+  });
+  it('qisqa va yozma savolda variantlar aralashtirilmaydi', () => {
+    const built = buildItems([{ id: 9, level: null, text: 'q', options: [], correct: 0, kind: 'short', answer: 'x' }]);
+    expect(built[0]).toMatchObject({ kind: 'short', options: [], answer: 'x' });
+  });
+  it('yozma savol til darajasiga ta\'sir qilmaydi', () => {
+    const lv: TestItem[] = [{ ...mcq, level: 'A1', correct: 0 }, { ...open, level: 'B1' }];
+    expect(computeLevel(lv, [0, 'yozdim'], 80)).toBe('A1');
   });
 });
