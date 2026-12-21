@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
 import {
-  checkGeofence, dayStatus, earlyLeaveMinutes, lateMinutes, tashkentClock, timeToMinutes, type DayStatus,
+  checkGeofence, dayStatus, earlyLeaveMinutes, lateMinutes, monthSummary, tashkentClock, timeToMinutes, type DayStatus,
 } from './hr-attendance-logic.js';
 
 export type MarkInput = { lat?: number | null; lng?: number | null; photo?: string | null; source?: 'app' | 'manual' };
@@ -278,5 +278,78 @@ export class HrAttendanceService {
     );
     if (!rows.length) throw new NotFoundException('Davomat yozuvi topilmadi');
     return { id, status: dto.status };
+  }
+
+  // ---- Xodimning o'z ko'rinishi (Telegram Mini App) ----
+
+  async me(employeeId: number, now = new Date()) {
+    const clock = tashkentClock(now);
+    const rows = await this.dataSource.query(
+      `SELECT e.id, ${FULL_NAME} AS "fullName", e.status, e.filial_id AS "filialId", f.name AS "filialName", p.name AS "positionName",
+              s.name AS "shiftName", to_char(s.start_time, 'HH24:MI') AS "startTime", to_char(s.end_time, 'HH24:MI') AS "endTime",
+              s.grace_min AS "graceMin", s.work_days AS "workDays",
+              (f.geo_lat IS NOT NULL AND f.geo_lng IS NOT NULL) AS "geoReady", f.geo_radius_m AS "radiusM"
+       FROM employees e
+       LEFT JOIN filials f ON f.id = e.filial_id
+       LEFT JOIN hr_positions p ON p.id = e.position_id
+       LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active
+       WHERE e.id = $1`,
+      [employeeId],
+    );
+    if (!rows.length || rows[0].status === 'dismissed') throw new NotFoundException('Xodim topilmadi');
+    const today = await this.dataSource.query(
+      `SELECT check_in_at AS "checkInAt", check_out_at AS "checkOutAt", late_min AS "lateMin", early_leave_min AS "earlyLeaveMin",
+              flags, review_status AS "reviewStatus"
+       FROM hr_attendance WHERE employee_id = $1 AND work_date = $2`,
+      [employeeId, clock.date],
+    );
+    const record = today[0] ?? null;
+    const state = !record?.checkInAt ? 'ready' : !record.checkOutAt ? 'working' : 'done';
+    const profile = rows[0] as Record<string, unknown>;
+    const workDays = (profile.workDays as number[] | null) ?? null;
+    return {
+      ...profile,
+      workDays,
+      date: clock.date,
+      serverTime: now.toISOString(),
+      isWorkDay: workDays ? workDays.includes(clock.weekday) : null,
+      today: record,
+      state,
+    };
+  }
+
+  async month(employeeId: number, month: string | undefined, now = new Date()) {
+    const clock = tashkentClock(now);
+    const target = month ?? clock.date.slice(0, 7);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(target)) throw new BadRequestException('Oy YYYY-OO ko‘rinişida bölişi kerak');
+    const [employee] = await this.dataSource.query(
+      `SELECT s.work_days AS "workDays", to_char(COALESCE(e.hire_date, e.created_at::date), 'YYYY-MM-DD') AS since
+       FROM employees e LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active WHERE e.id = $1`,
+      [employeeId],
+    );
+    if (!employee) throw new NotFoundException('Xodim topilmadi');
+    const days = await this.dataSource.query(
+      `SELECT to_char(work_date, 'YYYY-MM-DD') AS date, check_in_at AS "checkInAt", check_out_at AS "checkOutAt",
+              late_min AS "lateMin", early_leave_min AS "earlyLeaveMin", flags, review_status AS "reviewStatus",
+              COALESCE(GREATEST(0, round(extract(epoch FROM (check_out_at - check_in_at)) / 60))::int, 0) AS "workedMin"
+       FROM hr_attendance
+       WHERE employee_id = $1 AND to_char(work_date, 'YYYY-MM') = $2
+       ORDER BY work_date`,
+      [employeeId, target],
+    );
+    const summary = monthSummary({ month: target, today: clock.date, workDays: employee.workDays ?? null, records: days, since: employee.since });
+    return { month: target, today: clock.date, since: employee.since as string, days, summary };
+  }
+
+  /** Menejer ko'rishi uchun selfi fayl nomi (filial doirasi tekshiriladi). */
+  async selfieName(id: number, kind: 'in' | 'out', scope: FilialScope): Promise<string> {
+    const column = kind === 'in' ? 'check_in_photo' : 'check_out_photo';
+    const rows = await this.dataSource.query(
+      `SELECT a.${column} AS name FROM hr_attendance a JOIN employees e ON e.id = a.employee_id
+       WHERE a.id = $1 AND ${this.scopeSql(scope, '$2')}`,
+      [id, scope.ids],
+    );
+    if (!rows.length || !rows[0].name) throw new NotFoundException('Selfi topilmadi');
+    return rows[0].name as string;
   }
 }

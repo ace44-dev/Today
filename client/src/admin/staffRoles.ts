@@ -12,6 +12,7 @@ export const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "tablet", label: "Imtihon planşeti" },
   { value: "yurist", label: "Yurist (yuridik bölim)" },
   { value: "accountant", label: "Buxgalter (moliya)" },
+  { value: "hr", label: "HR (kadrlar bölimi)" },
   { value: "support_teacher", label: "Support teacher (qoldirilgan darslar)" },
 ];
 

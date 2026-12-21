@@ -26,7 +26,7 @@ const profileLine = (user: StaffUser) =>
   [user.position, user.subject && `Fan: ${user.subject}`].filter(Boolean).join(" · ");
 
 /** Markaziy rollar filialga biriktirilmaydi; yurist bir nechta filialga, qolganlar bittasiga. */
-const CENTRAL_ROLES: StaffUser["role"][] = ["superadmin", "warehouse", "publisher", "author"];
+const CENTRAL_ROLES: StaffUser["role"][] = ["superadmin", "warehouse", "publisher", "author", "hr"];
 const isCentral = (role: StaffUser["role"]) => CENTRAL_ROLES.includes(role);
 
 /** Faol filiallar ro'yxati (tanlash maydonlari va filtr uchun). */

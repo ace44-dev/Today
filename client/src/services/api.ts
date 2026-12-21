@@ -384,7 +384,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher";
+  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher" | "hr";
   isActive: boolean;
   position: string | null;
   /** Xodim filiali (markaziy rollarda va yuristda null; yurist uchun `filialIds`). */

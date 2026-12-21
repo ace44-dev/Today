@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, FileSpreadsheet, Loader2, Sparkles, UploadCloud } from "lucide-react";
-import { panelPath } from "../services/subdomains";
+import { hrPath } from "../services/subdomains";
 import {
   HR_IMPORT_FIELD_OPTIONS,
   STATUS_OPTIONS,
@@ -124,7 +124,7 @@ export default function EmployeesImportPage() {
           <h2>Excel’dan xodimlar yuklaş</h2>
           <p>Faylni taşlang, AI ustunlarni özi moslaydi. Saqlaşdan oldin hammasini köra olasiz.</p>
         </div>
-        <Link to={panelPath("/admin/hr/employees")} className="ml-auto inline-flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:border-green-500 hover:bg-green-50">
+        <Link to={hrPath("/employees")} className="ml-auto inline-flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:border-green-500 hover:bg-green-50">
           <ArrowLeft size={16} /> Xodimlar
         </Link>
       </div>
@@ -143,7 +143,7 @@ export default function EmployeesImportPage() {
             </div>
           )}
           <div className="mt-4 flex gap-2">
-            <Link to={panelPath("/admin/hr/employees")} className="inline-flex h-10 items-center rounded-[10px] bg-green-600 px-4 text-sm font-semibold text-white hover:bg-green-700">Röyxatga öt</Link>
+            <Link to={hrPath("/employees")} className="inline-flex h-10 items-center rounded-[10px] bg-green-600 px-4 text-sm font-semibold text-white hover:bg-green-700">Röyxatga öt</Link>
             <button type="button" onClick={() => { setResult(null); inputRef.current?.click(); }} className="inline-flex h-10 items-center rounded-[10px] border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">Yana fayl yuklaş</button>
           </div>
         </div>

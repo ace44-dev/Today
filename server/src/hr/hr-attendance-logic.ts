@@ -80,3 +80,33 @@ export function dayStatus(args: {
   if (!isToday) return 'absent';
   return nowMinutes > timeToMinutes(shift.startTime) + shift.graceMin ? 'absent' : 'upcoming';
 }
+
+export type MonthDay = { date: string; checkInAt: string | null; checkOutAt: string | null; lateMin: number; workedMin: number };
+
+/** Oylik xulosa: rejalashtirilgan ish kunlari (bugundan oldingi), kelgan, kechikkan, kelmagan va jami ishlangan daqiqa. */
+export function monthSummary(args: { month: string; today: string; workDays: number[] | null; records: MonthDay[]; since?: string | null }) {
+  const { month, today, workDays, records, since } = args;
+  const [year, mon] = month.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(year, mon, 0)).getUTCDate();
+  const byDate = new Map(records.map((r) => [r.date, r]));
+  let planned = 0;
+  let absent = 0;
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    const date = `${month}-${String(d).padStart(2, '0')}`;
+    if (date >= today) break;
+    if (since && date < since) continue; // ishga kirishdan oldingi kunlar hisoblanmaydi
+    const weekday = ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    if (!workDays?.includes(weekday)) continue;
+    planned += 1;
+    if (!byDate.get(date)?.checkInAt) absent += 1;
+  }
+  const present = records.filter((r) => r.checkInAt).length;
+  return {
+    plannedDays: planned,
+    presentDays: present,
+    lateDays: records.filter((r) => r.lateMin > 0).length,
+    absentDays: absent,
+    lateMinutes: records.reduce((sum, r) => sum + r.lateMin, 0),
+    workedMinutes: records.reduce((sum, r) => sum + r.workedMin, 0),
+  };
+}

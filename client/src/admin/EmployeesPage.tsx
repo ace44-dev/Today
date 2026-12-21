@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FileSpreadsheet, UserPlus, UsersRound } from "lucide-react";
-import { panelPath } from "../services/subdomains";
+import { hrPath } from "../services/subdomains";
 import {
   STATUS_OPTIONS,
   getHrStructure,
@@ -65,11 +65,12 @@ export default function EmployeesPage() {
         description="Kadrlar kartasi: şaxsiy va iş ma’lumotlari. Tizimga kirmaydigan xodimlar ham şu yerda."
         actions={(
           <>
-            <Link to={panelPath("/admin/hr/employees/import")} className={secondaryButton}><FileSpreadsheet size={16} /> Excel’dan yuklaş</Link>
+            <Link to={hrPath("/employees/import")} className={secondaryButton}><FileSpreadsheet size={16} /> Excel’dan yuklaş</Link>
             <button type="button" className={primaryButton} onClick={() => setDialog({ id: null })}><UserPlus size={16} /> Xodim qöşiş</button>
           </>
         )}
       />
+
 
       {stats && (
         <div className="mb-4 flex flex-wrap gap-2 text-sm">

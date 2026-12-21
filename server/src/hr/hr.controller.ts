@@ -15,11 +15,11 @@ import {
 import { HrImportService } from './hr-import.service.js';
 import { HrService } from './hr.service.js';
 
-/** HR: xodimlar kartasi. Shaxsiy ma'lumotlar (pasport, PINFL) bo'lgani uchun faqat superadmin. */
+/** HR: xodimlar kartasi. Shaxsiy ma'lumotlar (pasport, PINFL) bo'lgani uchun faqat HR va superadmin. */
 @ApiTags('HR')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('superadmin')
+@Roles('superadmin', 'hr')
 @Controller('hr')
 export class HrController {
   constructor(private readonly hr: HrService, private readonly importer: HrImportService) {}

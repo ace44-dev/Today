@@ -47,6 +47,7 @@ export const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   branch: ['cancelled', 'delivered'],
   tablet: [],
   yurist: [],
+  hr: [],
   accountant: [],
   support_teacher: [],
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, lateMinutes, tashkentClock, timeToMinutes,
+  checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, lateMinutes, monthSummary, tashkentClock, timeToMinutes,
 } from './hr-attendance-logic.js';
 
 const shift = { startTime: '09:00:00', endTime: '18:00:00', graceMin: 10, workDays: [1, 2, 3, 4, 5, 6] };
@@ -54,5 +54,17 @@ describe('hr-attendance-logic', () => {
     expect(dayStatus({ ...base, record: null, nowMinutes: 700, weekday: 7 })).toBe('off');
     expect(dayStatus({ ...base, record: null, nowMinutes: 700, employeeStatus: 'leave' })).toBe('leave');
     expect(dayStatus({ ...base, record: null, nowMinutes: 100, isToday: false })).toBe('absent');
+  });
+
+  it('oylik xulosa: bugundan oldingi ish kunlari hisoblanadi', () => {
+    const rec = (date: string, lateMin = 0) => ({ date, checkInAt: 'x', checkOutAt: 'y', lateMin, workedMin: 480 });
+    // 2026-12: 1-dekabr seshanba. Bugun 5-dekabr: 1,2,3,4 ish kunlari (dush-shan emas: 1=seshanba..4=juma), 5-sana hisoblanmaydi.
+    const s = monthSummary({ month: '2026-12', today: '2026-12-05', workDays: [1, 2, 3, 4, 5, 6], records: [rec('2026-12-01'), rec('2026-12-02', 15), rec('2026-12-04')] });
+    expect(s).toEqual({ plannedDays: 4, presentDays: 3, lateDays: 1, absentDays: 1, lateMinutes: 15, workedMinutes: 1440 });
+    expect(monthSummary({ month: '2026-12', today: '2026-12-05', workDays: null, records: [] }).plannedDays).toBe(0);
+    // 3-dekabrda ishga kirgan: faqat 3 va 4-sana hisoblanadi.
+    const late = monthSummary({ month: '2026-12', today: '2026-12-05', workDays: [1, 2, 3, 4, 5, 6], records: [], since: '2026-12-03' });
+    expect(late.plannedDays).toBe(2);
+    expect(late.absentDays).toBe(2);
   });
 });

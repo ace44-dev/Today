@@ -32,6 +32,8 @@ import UsersPage from './admin/UsersPage';
 import SalariesPage from './admin/SalariesPage';
 import EmployeesPage from './admin/EmployeesPage';
 import EmployeesImportPage from './admin/EmployeesImportPage';
+import HrAttendancePage from './admin/HrAttendancePage';
+import HrSettingsPage from './admin/HrSettingsPage';
 import BooksPage from './admin/BooksPage';
 import SitePage from './admin/SitePage';
 import BookOrdersPage from './admin/BookOrdersPage';
@@ -41,6 +43,8 @@ import FinancePage from './admin/FinancePage';
 import AccountantProtectedRoute from './accountant/AccountantProtectedRoute';
 import AccountantShell from './accountant/AccountantShell';
 import AccountantDashboard from './accountant/AccountantDashboard';
+import HrProtectedRoute from './hr/HrProtectedRoute';
+import HrShell from './hr/HrShell';
 import SupportProtectedRoute from './support/SupportProtectedRoute';
 import SupportShell from './support/SupportShell';
 import MakeupsPage from './makeups/MakeupsPage';
@@ -90,6 +94,7 @@ import PublisherBooks from './publisher/BooksPage';
 import PublisherAccounts from './publisher/AccountsPage';
 import TelegramTeacherApp from './telegram/TelegramTeacherApp';
 import TelegramEntry from './telegram/TelegramEntry';
+import TelegramHrApp from './telegram/hr/TelegramHrApp';
 import StudentApp from './student/StudentApp';
 import PortalShell from './bookflow/PortalShell';
 import BookflowProtectedRoute from './bookflow/BookflowProtectedRoute';
@@ -123,7 +128,7 @@ function SharedLoginEntry() {
       : afterSignOut ? null : new URLSearchParams(location.search).get('returnTo');
     if (returnTo) target.searchParams.set('returnTo', returnTo);
     if (afterSignOut) target.searchParams.set('signedOut', '1');
-    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|accountant|support|author)\./);
+    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|accountant|hr|support|author)\./);
     if (moduleHost && !afterSignOut) target.searchParams.set('returnModule', moduleHost[1]);
     window.location.replace(target.toString());
   }, [location, sharedHost]);
@@ -193,8 +198,6 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="salaries" element={<SalariesPage />} />
-            <Route path="hr/employees" element={<EmployeesPage />} />
-            <Route path="hr/employees/import" element={<EmployeesImportPage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />
@@ -227,6 +230,22 @@ function yuristRoutes(prefix: string) {
         <Route index element={<LegalDashboardPage />} />
         <Route path="cases" element={<LegalCasesPage />} />
         <Route path="debtors" element={<LegalDebtorsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+      </Route>
+    </Route>
+  );
+}
+
+/** HR moduli: `hr.` subdomenida ildizdan, asosiy saytda `/hr` ostida. */
+function hrRoutes(prefix: string) {
+  return (
+    <Route element={<HrProtectedRoute />}>
+      <Route path={prefix || '/'} element={<HrShell />}>
+        <Route index element={<Navigate to="employees" replace />} />
+        <Route path="employees" element={<EmployeesPage />} />
+        <Route path="employees/import" element={<EmployeesImportPage />} />
+        <Route path="attendance" element={<HrAttendancePage />} />
+        <Route path="settings" element={<HrSettingsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
@@ -344,6 +363,7 @@ export default function App() {
   const isBranchSubdomain = hostname.startsWith('branch.');
   const isYuristSubdomain = hostname.startsWith('yurist.');
   const isAccountantSubdomain = hostname.startsWith('accountant.');
+  const isHrSubdomain = hostname.startsWith('hr.');
   const isSupportSubdomain = hostname.startsWith('support.');
   const isAuthorSubdomain = hostname.startsWith('author.');
 
@@ -353,6 +373,7 @@ export default function App() {
       <Routes>
         <Route path="/telegram" element={<TelegramEntry />} />
         <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />
+        <Route path="/telegram/hr" element={<TelegramHrApp />} />
         <Route path="/telegram/student" element={<StudentApp />} />
         {isPublisherSubdomain ? (
           <>
@@ -373,6 +394,12 @@ export default function App() {
           <>
             <Route path="/login" element={<SharedLoginEntry />} />
             {yuristRoutes('')}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        ) : isHrSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            {hrRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         ) : isAccountantSubdomain ? (
@@ -463,6 +490,7 @@ export default function App() {
             <Route path="/branch/login" element={<LoginAliasRedirect />} />
             <Route path="/yurist/login" element={<LoginAliasRedirect />} />
             <Route path="/accountant/login" element={<LoginAliasRedirect />} />
+            <Route path="/hr/login" element={<LoginAliasRedirect />} />
             <Route path="/support/login" element={<LoginAliasRedirect />} />
             <Route path="/author/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
@@ -493,6 +521,7 @@ export default function App() {
             {bookflowRoutes('branch', '/branch')}
             {yuristRoutes('/yurist')}
             {accountantRoutes('/accountant')}
+            {hrRoutes('/hr')}
             {supportRoutes('/support')}
             {authorRoutes('/author')}
             <Route element={<PublisherProtectedRoute />}>

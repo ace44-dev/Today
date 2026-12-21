@@ -14,13 +14,15 @@ const LIST_COLUMNS = `
   e.filial_id AS "filialId", f.name AS "filialName",
   e.department_id AS "departmentId", d.name AS "departmentName", e.position_id AS "positionId", p.name AS "positionName",
   e.phone, e.email, to_char(e.birth_date, 'YYYY-MM-DD') AS "birthDate", to_char(e.hire_date, 'YYYY-MM-DD') AS "hireDate",
-  e.status, e.pay_type AS "payType", e.pay_amount::float8 AS "payAmount", e.user_id AS "userId"`;
+  e.status, e.pay_type AS "payType", e.pay_amount::float8 AS "payAmount", e.user_id AS "userId",
+  e.shift_id AS "shiftId", sh.name AS "shiftName"`;
 
 const JOINS = `
   FROM employees e
   LEFT JOIN filials f ON f.id = e.filial_id
   LEFT JOIN hr_departments d ON d.id = e.department_id
-  LEFT JOIN hr_positions p ON p.id = e.position_id`;
+  LEFT JOIN hr_positions p ON p.id = e.position_id
+  LEFT JOIN hr_shifts sh ON sh.id = e.shift_id`;
 
 const COLUMN_BY_FIELD: Record<string, string> = {
   lastName: 'last_name', firstName: 'first_name', middleName: 'middle_name', birthDate: 'birth_date', gender: 'gender',

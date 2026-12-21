@@ -1,0 +1,77 @@
+const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
+
+export type HrEmployee = { id: number; fullName: string; positionName: string; filialName: string };
+export type HrLogin =
+  | { linked: false; message: string }
+  | { linked: true; token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
+
+export type HrToday = { checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; flags: string[]; reviewStatus: string };
+export type HrMe = {
+  id: number; fullName: string; filialName: string | null; positionName: string | null;
+  shiftName: string | null; startTime: string | null; endTime: string | null; graceMin: number | null; workDays: number[] | null;
+  geoReady: boolean; radiusM: number | null; date: string; serverTime: string; isWorkDay: boolean | null;
+  today: HrToday | null; state: 'ready' | 'working' | 'done';
+};
+export type HrMonthDay = { date: string; checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; workedMin: number; flags: string[]; reviewStatus: string };
+export type HrMonth = {
+  month: string; today: string; since: string; days: HrMonthDay[];
+  summary: { plannedDays: number; presentDays: number; lateDays: number; absentDays: number; lateMinutes: number; workedMinutes: number };
+};
+export type HrMarkResult = { checkInAt?: string; checkOutAt?: string; lateMin?: number; earlyLeaveMin?: number; workedMin?: number; flags: string[] };
+
+export type DayStatus = 'working' | 'done' | 'late' | 'absent' | 'upcoming' | 'off' | 'leave' | 'rejected';
+export type MgItem = {
+  id: number; fullName: string; filialName: string | null; positionName: string | null; dayStatus: DayStatus;
+  startTime: string | null; endTime: string | null; attendanceId: number | null; checkInAt: string | null; checkOutAt: string | null;
+  lateMin: number | null; earlyLeaveMin: number | null; flags: string[]; suspicious: boolean; reviewStatus: string | null; reviewNote: string | null;
+  checkInDistM: number | null; checkInPhoto: string | null; checkOutPhoto: string | null;
+};
+export type MgDay = { date: string; isToday: boolean; summary: Record<string, number>; items: MgItem[] };
+
+async function request<T>(path: string, token: string, init: RequestInit = {}, extra: Record<string, string> = {}): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, ...extra, ...(init.headers ?? {}) } });
+  const payload = await response.json().catch(() => ({})) as T & { message?: string | string[] };
+  if (!response.ok) {
+    const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
+    const error = new Error(message || 'So‘rov bajarilmadi.') as Error & { status: number };
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+export async function hrLogin(initData: string): Promise<HrLogin> {
+  const response = await fetch(`${API_URL}/telegram/hr/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData }),
+  });
+  const payload = await response.json().catch(() => ({})) as HrLogin & { message?: string | string[] };
+  if (!response.ok) {
+    const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
+    throw new Error(message || 'Telegram orqali kirib bölmadi.');
+  }
+  return payload;
+}
+
+export const hrMe = (token: string) => request<HrMe>('/hr/me', token);
+export const hrMonth = (token: string, month: string) => request<HrMonth>(`/hr/me/month?month=${month}`, token);
+
+export function hrMark(token: string, kind: 'check-in' | 'check-out', photo: Blob, coords: { lat: number; lng: number } | null) {
+  const form = new FormData();
+  if (coords) { form.append('lat', String(coords.lat)); form.append('lng', String(coords.lng)); }
+  form.append('photo', photo, 'selfie.jpg');
+  return request<HrMarkResult>(`/hr/me/${kind}`, token, { method: 'POST', body: form });
+}
+
+const managerHeaders = { 'X-Filial': 'all' };
+export const mgDay = (token: string, date: string) => request<MgDay>(`/hr/attendance/day?date=${date}`, token, {}, managerHeaders);
+export const mgReview = (token: string, id: number, status: 'ok' | 'rejected', note?: string) =>
+  request<{ id: number }>(`/hr/attendance/${id}/review`, token, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, note }),
+  }, managerHeaders);
+
+/** Selfi himoyalangan, shuning uchun `<img src>` o'rniga token bilan olib, vaqtinchalik manzilga aylantiramiz. */
+export async function mgSelfieUrl(token: string, id: number, kind: 'in' | 'out'): Promise<string> {
+  const response = await fetch(`${API_URL}/hr/attendance/${id}/photo/${kind}`, { headers: { Authorization: `Bearer ${token}`, ...managerHeaders } });
+  if (!response.ok) throw new Error('Selfi topilmadi');
+  return URL.createObjectURL(await response.blob());
+}

@@ -35,6 +35,8 @@ export interface EmployeeListItem {
   payType: PayType;
   payAmount: number;
   userId: number | null;
+  shiftId: number | null;
+  shiftName: string | null;
   userName: string | null;
 }
 
@@ -139,3 +141,41 @@ export function previewEmployeeImport(file: File, mapping?: string[]): Promise<H
 }
 export const commitEmployeeImport = (rows: Array<HrImportedFields & { filialId: number | null }>): Promise<HrImportResult> =>
   adminApi("/hr/import/commit", { method: "POST", body: JSON.stringify({ rows }) });
+
+/* ---- Davomat, smenalar, filial joylaşuvi ---- */
+
+export interface Shift {
+  id: number; name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive: boolean; employeeCount: number;
+}
+export interface ShiftInput { name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive?: boolean }
+export interface FilialGeo { id: number; name: string; lat: number | null; lng: number | null; radiusM: number }
+
+export type DayStatus = "working" | "done" | "late" | "absent" | "upcoming" | "off" | "leave" | "rejected";
+export interface AttendanceItem {
+  id: number; fullName: string; status: string; filialId: number | null; filialName: string | null; positionName: string | null;
+  shiftName: string | null; startTime: string | null; endTime: string | null; hasShift: boolean; dayStatus: DayStatus;
+  attendanceId: number | null; checkInAt: string | null; checkOutAt: string | null; lateMin: number | null; earlyLeaveMin: number | null;
+  flags: string[]; suspicious: boolean; reviewStatus: "pending" | "ok" | "rejected" | null; reviewNote: string | null;
+  checkInDistM: number | null; checkInPhoto: string | null; checkOutPhoto: string | null; source: "app" | "manual" | null;
+}
+export interface AttendanceDay {
+  date: string; isToday: boolean; summary: Record<string, number>; items: AttendanceItem[];
+}
+
+export const getAttendanceDay = (date: string, filialId?: string) =>
+  adminApi<AttendanceDay>(`/hr/attendance/day${buildQuery({ date, filialId })}`);
+export const reviewAttendance = (id: number, status: "ok" | "rejected", note?: string) =>
+  adminApi<{ id: number }>(`/hr/attendance/${id}/review`, { method: "PATCH", body: JSON.stringify({ status, note }) });
+export const manualCheck = (employeeId: number, kind: "check-in" | "check-out") =>
+  adminApi<{ id: number }>(`/hr/attendance/employees/${employeeId}/${kind}`, { method: "POST" });
+
+export const listShifts = () => adminApi<Shift[]>("/hr/attendance/shifts");
+export const createShift = (body: ShiftInput) => adminApi<{ id: number }>("/hr/attendance/shifts", { method: "POST", body: JSON.stringify(body) });
+export const updateShift = (id: number, body: ShiftInput) =>
+  adminApi<{ id: number }>(`/hr/attendance/shifts/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const assignShift = (employeeId: number, shiftId: number | null) =>
+  adminApi<{ id: number }>(`/hr/attendance/employees/${employeeId}/shift`, { method: "PATCH", body: JSON.stringify({ shiftId }) });
+
+export const listFilialGeo = () => adminApi<FilialGeo[]>("/hr/attendance/filial-geo");
+export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radiusM: number }) =>
+  adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });

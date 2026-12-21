@@ -26,3 +26,7 @@ server/.env.*
 
 # Parollari bor test hujjatlari (hech qachon commit qilinmaydi)
 docs/*.local.md
+
+# lokal muhit va selfilar
+/.env
+server/recordings/
