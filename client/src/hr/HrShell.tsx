@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarCheck, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound } from 'lucide-react';
+import { CalendarCheck, CalendarRange, ClipboardCheck, Inbox, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -27,6 +27,7 @@ export default function HrShell() {
   const base = isModuleSubdomain('hr') ? '' : '/hr';
   const items = [
     { label: 'Xodimlar', path: `${base}/employees`, icon: UsersRound },
+    { label: 'Arizalar', path: `${base}/applications`, icon: Inbox },
     { label: 'Davomat', path: `${base}/attendance`, icon: CalendarCheck },
     { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },

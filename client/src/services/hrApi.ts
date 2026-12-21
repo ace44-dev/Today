@@ -229,3 +229,17 @@ export const updateTestQuestion = (id: number, body: TestQuestionInput) =>
   adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 export const removeTestQuestion = (id: number) => adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "DELETE" });
 export const listTestResults = () => adminApi<TestResult[]>("/hr/tests/results?limit=100");
+
+// ---- Ishga kirish arizalari ----
+export type ApplicationStatus = "new" | "review" | "invited" | "rejected";
+export interface HrApplication {
+  id: number; fullName: string; phone: string; birthDate: string | null; education: string | null; experience: string | null; about: string | null;
+  status: ApplicationStatus; note: string | null; employeeId: number | null; createdAt: string;
+  filialId: number; filialName: string; departmentId: number | null; departmentName: string | null;
+}
+export const listApplications = (params: { status?: string; q?: string }) =>
+  adminApi<{ items: HrApplication[]; stats: Record<ApplicationStatus, number> }>(`/hr/applications${buildQuery(params)}`);
+export const updateApplication = (id: number, body: { status?: "new" | "review" | "rejected"; note?: string }) =>
+  adminApi<{ id: number }>(`/hr/applications/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const inviteApplication = (id: number) =>
+  adminApi<{ employeeId: number; probationStarted: boolean }>(`/hr/applications/${id}/invite`, { method: "POST" });

@@ -1,0 +1,108 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import type { FilialScope } from '../filials/filial-scope.js';
+import type { ApplyDto, UpdateApplicationDto } from './dto/application.dto.js';
+import { tashkentClock } from './hr-attendance-logic.js';
+import { normalizeUzPhone, splitFullName } from './hr-application-logic.js';
+import { HrProbationService } from './hr-probation.service.js';
+
+const COLUMNS = `
+  a.id, a.full_name AS "fullName", a.phone, to_char(a.birth_date, 'YYYY-MM-DD') AS "birthDate", a.education, a.experience, a.about,
+  a.status, a.note, a.employee_id AS "employeeId", a.created_at AS "createdAt",
+  a.filial_id AS "filialId", f.name AS "filialName", a.department_id AS "departmentId", d.name AS "departmentName"`;
+
+@Injectable()
+export class HrApplicationsService {
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
+
+  // ---- Ochiq qism ----
+
+  async publicForm() {
+    const [filials, departments] = await Promise.all([
+      this.dataSource.query(`SELECT id, name FROM filials WHERE is_active ORDER BY id`),
+      this.dataSource.query(`SELECT id, name FROM hr_departments ORDER BY name`),
+    ]);
+    return { filials, departments };
+  }
+
+  async apply(dto: ApplyDto) {
+    // Yashirin maydonni bot to'ldiradi: jim qabul qilgandek javob beramiz, hech narsa yozmaymiz.
+    if (dto.website) return { ok: true, duplicate: false };
+    const phone = normalizeUzPhone(dto.phone);
+    if (!phone) throw new BadRequestException('Telefon raqamini to‘g‘ri kiriting (masalan: 90 123 45 67)');
+    const filial = await this.dataSource.query(`SELECT 1 FROM filials WHERE id = $1 AND is_active`, [dto.filialId]);
+    if (!filial.length) throw new BadRequestException('Filial tanlang');
+    if (dto.departmentId) {
+      const dep = await this.dataSource.query(`SELECT 1 FROM hr_departments WHERE id = $1`, [dto.departmentId]);
+      if (!dep.length) throw new BadRequestException('Bölim topilmadi');
+    }
+    // Shu raqamdan 30 kun ichida ko'rib chiqilmagan ariza bo'lsa, takror yozilmaydi.
+    const open = await this.dataSource.query(
+      `SELECT 1 FROM hr_applications WHERE phone = $1 AND status IN ('new','review') AND created_at > now() - interval '30 days'`, [phone]);
+    if (open.length) return { ok: true, duplicate: true };
+    await this.dataSource.query(
+      `INSERT INTO hr_applications (filial_id, department_id, full_name, phone, birth_date, education, experience, about)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [dto.filialId, dto.departmentId ?? null, dto.fullName, phone, dto.birthDate ?? null, dto.education || null, dto.experience || null, dto.about || null],
+    );
+    return { ok: true, duplicate: false };
+  }
+
+  // ---- HR ----
+
+  async list(filter: { status?: string; q?: string }, scope: FilialScope) {
+    const params: unknown[] = [scope.ids]; const where = [`a.filial_id = ANY($1::int[])`];
+    if (filter.status) { params.push(filter.status); where.push(`a.status = $${params.length}`); }
+    if (filter.q?.trim()) { params.push(`%${filter.q.trim()}%`); where.push(`(a.full_name ILIKE $${params.length} OR a.phone ILIKE $${params.length})`); }
+    const [items, counts] = await Promise.all([
+      this.dataSource.query(
+        `SELECT ${COLUMNS} FROM hr_applications a JOIN filials f ON f.id = a.filial_id LEFT JOIN hr_departments d ON d.id = a.department_id
+          WHERE ${where.join(' AND ')} ORDER BY a.created_at DESC LIMIT 300`, params),
+      this.dataSource.query(`SELECT status, count(*)::int AS n FROM hr_applications WHERE filial_id = ANY($1::int[]) GROUP BY status`, [scope.ids]),
+    ]);
+    const stats: Record<string, number> = { new: 0, review: 0, invited: 0, rejected: 0 };
+    for (const row of counts as { status: string; n: number }[]) stats[row.status] = row.n;
+    return { items, stats };
+  }
+
+  private async load(id: number, scope: FilialScope) {
+    const rows = await this.dataSource.query(
+      `SELECT a.id, a.status, a.full_name, a.phone, a.birth_date, a.education, a.filial_id, a.department_id, a.employee_id
+         FROM hr_applications a WHERE a.id = $1 AND a.filial_id = ANY($2::int[])`, [id, scope.ids]);
+    if (!rows.length) throw new NotFoundException('Ariza topilmadi');
+    return rows[0] as Record<string, unknown> & { status: string; employee_id: number | null };
+  }
+
+  async update(id: number, dto: UpdateApplicationDto, userId: number, scope: FilialScope) {
+    const row = await this.load(id, scope);
+    if (row.status === 'invited') throw new BadRequestException('Taklif qilingan ariza o‘zgartirilmaydi, xodim kartasida davom eting');
+    await this.dataSource.query(
+      `UPDATE hr_applications SET status = COALESCE($2, status), note = COALESCE($3, note), reviewed_by = $4, updated_at = now() WHERE id = $1`,
+      [id, dto.status ?? null, dto.note ?? null, userId]);
+    return { id };
+  }
+
+  /** Nomzodni xodim kartasiga o'tkazadi (sinovda) va, sozlama yetarli bo'lsa, sinov davrini boshlaydi. */
+  async invite(id: number, userId: number, scope: FilialScope) {
+    const app = await this.load(id, scope);
+    if (app.status === 'invited') throw new ConflictException('Bu nomzod allaqachon sinovga taklif qilingan');
+    const name = splitFullName(String(app.full_name));
+    const created = await this.dataSource.transaction(async (m) => {
+      const rows = await m.query(
+        `INSERT INTO employees (last_name, first_name, middle_name, phone, birth_date, education, filial_id, department_id, status, pay_type, pay_amount)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'probation', 'monthly', 0) RETURNING id`,
+        [name.lastName, name.firstName, name.middleName, app.phone, app.birth_date, app.education, app.filial_id, app.department_id],
+      );
+      await m.query(`UPDATE hr_applications SET status = 'invited', employee_id = $2, reviewed_by = $3, updated_at = now() WHERE id = $1`, [id, rows[0].id, userId]);
+      return rows[0].id as number;
+    });
+    let probationStarted = false;
+    try {
+      await this.probation.start(created, {}, userId, scope, tashkentClock(new Date()).date);
+      probationStarted = true;
+    } catch {
+      // Sinov sozlamasi (kun yoki kunlik summa) yo'q: HR kartada o'zi boshlaydi.
+    }
+    return { employeeId: created, probationStarted };
+  }
+}
