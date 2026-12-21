@@ -3,7 +3,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { MarkBodyDto } from './dto/me.dto.js';
-import { FinishTestDto, StartTestDto } from './dto/test.dto.js';
+import { FinishTestDto, PracticeCheckDto, StartTestDto } from './dto/test.dto.js';
+import { HrPracticeService } from './hr-practice.service.js';
 import { LeaveRequestDto } from './dto/payroll.dto.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { HrPayrollService } from './hr-payroll.service.js';
@@ -21,11 +22,17 @@ export class HrMeController {
     private readonly attendance: HrAttendanceService,
     private readonly tests: HrTestsService,
     private readonly payroll: HrPayrollService,
+    private readonly practice: HrPracticeService,
   ) {}
 
   @Get('leaves')
   leaves(@Req() request: HrSessionRequest) {
     return this.payroll.listOwn(request.hrEmployeeId!);
+  }
+
+  @Get('leave-balance')
+  leaveBalance(@Req() request: HrSessionRequest) {
+    return this.payroll.leaveBalance(request.hrEmployeeId!, Number(tashkentClock(new Date()).date.slice(0, 4)));
   }
 
   @Post('leaves')
@@ -49,6 +56,27 @@ export class HrMeController {
   @Get()
   me(@Req() request: HrSessionRequest) {
     return this.attendance.me(request.hrEmployeeId!);
+  }
+
+  @Get('practice')
+  practicePapers(@Req() request: HrSessionRequest) {
+    return this.practice.papers(request.hrEmployeeId!);
+  }
+
+  @Post('practice/:paperId/start')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(30, 60)
+  practiceStart(@Req() request: HrSessionRequest, @Param('paperId', ParseIntPipe) paperId: number) {
+    return this.practice.start(request.hrEmployeeId!, paperId);
+  }
+
+  @Post('practice/:paperId/check')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(300, 60)
+  practiceCheck(@Req() request: HrSessionRequest, @Param('paperId', ParseIntPipe) paperId: number, @Body() dto: PracticeCheckDto) {
+    return this.practice.check(request.hrEmployeeId!, paperId, dto.qid, dto.answer);
   }
 
   @Get('tests/due')

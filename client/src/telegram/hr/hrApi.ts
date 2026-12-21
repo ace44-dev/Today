@@ -103,6 +103,19 @@ export type HrPayslip = {
   month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
   absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
 } | null;
+export type HrLeaveBalance = { year: number; quota: number | null; used: number; pending: number; remaining: number | null };
+export const hrLeaveBalance = (token: string) => request<HrLeaveBalance>('/hr/me/leave-balance', token);
+
+// ---- Mashq (natijasiz, istalgan vaqt) ----
+export type HrPracticePaper = { id: number; title: string; description: string | null; purpose: 'hiring' | 'periodic'; durationMin: number | null; questions: number };
+export type HrPracticeItem = { qid: number; text: string; options: string[]; level: string | null; imageUrl: string | null; kind: 'mcq' | 'short' | 'open' };
+export type HrPracticeCheck = { correct: boolean | null; correctAnswer: string | null; sample: string | null; explanation: string | null };
+export const hrPractice = (token: string) => request<HrPracticePaper[]>('/hr/me/practice', token);
+export const hrPracticeStart = (token: string, paperId: number) =>
+  request<{ paperId: number; title: string; items: HrPracticeItem[] }>(`/hr/me/practice/${paperId}/start`, token, { method: 'POST' });
+export const hrPracticeCheck = (token: string, paperId: number, qid: number, answer: string) =>
+  request<HrPracticeCheck>(`/hr/me/practice/${paperId}/check`, token, { method: 'POST', headers: json, body: JSON.stringify({ qid, answer }) });
+
 export const hrLeaves = (token: string) => request<HrLeave[]>('/hr/me/leaves', token);
 export const hrLeaveCreate = (token: string, body: { kind: HrLeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>
   request<{ id: number }>('/hr/me/leaves', token, { method: 'POST', headers: json, body: JSON.stringify(body) });

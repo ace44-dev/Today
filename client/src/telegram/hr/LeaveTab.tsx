@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { haptic } from '../mobile/telegramChrome';
-import { hrLeaveCancel, hrLeaveCreate, hrLeaves, hrPayslip, type HrLeave, type HrLeaveKind, type HrPayslip } from './hrApi';
+import { hrLeaveBalance, hrLeaveCancel, hrLeaveCreate, hrLeaves, hrPayslip, type HrLeave, type HrLeaveBalance, type HrLeaveKind, type HrPayslip } from './hrApi';
 import { monthTitle } from './hrTime';
 
 const KINDS: Array<{ value: HrLeaveKind; label: string }> = [
@@ -17,6 +17,7 @@ const fmt = (date: string) => date.split('-').reverse().join('.');
 export default function LeaveTab({ token, today }: { token: string; today: string }) {
   const [list, setList] = useState<HrLeave[]>([]);
   const [slip, setSlip] = useState<HrPayslip>(null);
+  const [balance, setBalance] = useState<HrLeaveBalance | null>(null);
   const [kind, setKind] = useState<HrLeaveKind>('vacation');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -26,8 +27,8 @@ export default function LeaveTab({ token, today }: { token: string; today: strin
 
   const load = useCallback(async () => {
     try {
-      const [leaves, payslip] = await Promise.all([hrLeaves(token), hrPayslip(token)]);
-      setList(leaves); setSlip(payslip);
+      const [leaves, payslip, bal] = await Promise.all([hrLeaves(token), hrPayslip(token), hrLeaveBalance(token)]);
+      setList(leaves); setSlip(payslip); setBalance(bal);
     } catch (e) { setError((e as Error).message); }
   }, [token]);
   useEffect(() => { void load(); }, [load]);
@@ -58,6 +59,13 @@ export default function LeaveTab({ token, today }: { token: string; today: strin
             {slip.probationDeduction > 0 && <div><dt>Sinov muddatida olingan</dt><dd>− {som(slip.probationDeduction)}</dd></div>}
             {slip.adjustmentsTotal !== 0 && <div><dt>Mukofot va jarimalar</dt><dd>{slip.adjustmentsTotal > 0 ? '+' : '−'} {som(Math.abs(slip.adjustmentsTotal))}</dd></div>}
           </dl>
+        </div>
+      )}
+
+      {balance && balance.quota !== null && (
+        <div className="hr-balance" role="status">
+          <p className="hr-balance-main"><b>{balance.remaining}</b> kun qoldi <span>({balance.year}-yil, {balance.quota} kundan)</span></p>
+          <p className="hr-sub">{balance.used} kun ishlatilgan{balance.pending > 0 ? ` · ${balance.pending} kun kutilmoqda` : ''}</p>
         </div>
       )}
 

@@ -7,7 +7,7 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
-const ROLE_LABEL = { hr: 'HR', superadmin: 'Superadmin' } as const;
+const ROLE_LABEL = { hr: 'HR', superadmin: 'Superadmin', examiner: 'Imtihonçi' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
@@ -25,7 +25,8 @@ export default function HrShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const user = getAdminUser();
   const base = isModuleSubdomain('hr') ? '' : '/hr';
-  const items = [
+  const allItems = [
+    { label: 'Baholaş', path: `${base}/grading`, icon: ClipboardCheck, examiner: true },
     { label: 'Xodimlar', path: `${base}/employees`, icon: UsersRound },
     { label: 'Arizalar', path: `${base}/applications`, icon: Inbox },
     { label: 'Davomat', path: `${base}/attendance`, icon: CalendarCheck },
@@ -34,6 +35,8 @@ export default function HrShell() {
     { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
   ];
+  // Imtihonchi HR panelida faqat yozma javoblarni baholaydi; xodimlar, oylik va sozlamalar unga yopiq.
+  const items = user?.role === 'examiner' ? allItems.filter((item) => 'examiner' in item) : allItems.filter((item) => !('examiner' in item) || user?.role === 'superadmin');
   const current = items.find((item) => pathname.startsWith(item.path));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 

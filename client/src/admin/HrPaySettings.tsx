@@ -17,11 +17,12 @@ const LABEL: Record<PayField, string> = {
   testIntervalDays: "Davriy test",
   latePenaltyPerMin: "Kech qolish jarimasi",
   lateFreeMin: "Oyiga bepul kechikish",
+  vacationDaysPerYear: "Yillik ta‘til",
 };
 const SUFFIX: Record<PayField, string> = {
-  monthlySalary: "söm", probationDays: "kun", probationDailyPay: "söm", testQuestionCount: "ta", passPercent: "%", maxRetries: "marta", testIntervalDays: "kunda bir", latePenaltyPerMin: "söm / daq", lateFreeMin: "daq",
+  monthlySalary: "söm", probationDays: "kun", probationDailyPay: "söm", testQuestionCount: "ta", passPercent: "%", maxRetries: "marta", testIntervalDays: "kunda bir", latePenaltyPerMin: "söm / daq", lateFreeMin: "daq", vacationDaysPerYear: "kun / yil",
 };
-const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null, testIntervalDays: null, latePenaltyPerMin: null, lateFreeMin: null };
+const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null, testIntervalDays: null, latePenaltyPerMin: null, lateFreeMin: null, vacationDaysPerYear: null };
 
 const show = (field: PayField, value: number | null) =>
   value === null ? "—" : field === "monthlySalary" || field === "probationDailyPay" ? money(value) : `${value} ${SUFFIX[field]}`;

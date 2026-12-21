@@ -10,7 +10,7 @@ import { returnedRows } from '../common/returned-rows.js';
 const LAYER_COLUMNS = `
   monthly_salary::float8 AS "monthlySalary", probation_days AS "probationDays", probation_daily_pay::float8 AS "probationDailyPay",
   test_question_count AS "testQuestionCount", pass_percent AS "passPercent", max_retries AS "maxRetries",
-  test_interval_days AS "testIntervalDays", late_penalty_per_min::float8 AS "latePenaltyPerMin", late_free_min AS "lateFreeMin"`;
+  test_interval_days AS "testIntervalDays", late_penalty_per_min::float8 AS "latePenaltyPerMin", late_free_min AS "lateFreeMin", vacation_days_per_year AS "vacationDaysPerYear"`;
 
 type EmployeeRef = { id: number; status: string; position_id: number | null; hire_date: string | null };
 
@@ -46,7 +46,7 @@ export class HrProbationService {
     const values = [
       dto.monthlySalary ?? null, dto.probationDays ?? null, dto.probationDailyPay ?? null,
       dto.testQuestionCount ?? null, dto.passPercent ?? null, dto.maxRetries ?? null, dto.testIntervalDays ?? null,
-      dto.latePenaltyPerMin ?? null, dto.lateFreeMin ?? null,
+      dto.latePenaltyPerMin ?? null, dto.lateFreeMin ?? null, dto.vacationDaysPerYear ?? null,
     ];
     const refId = dto.scope === 'global' ? null : dto.refId ?? null;
     if (dto.scope === 'position') await this.mustExist('hr_positions', refId, 'Lavozim topilmadi');
@@ -58,14 +58,14 @@ export class HrProbationService {
     }
     await this.dataSource.query(
       `INSERT INTO hr_pay_settings (scope, ref_id, monthly_salary, probation_days, probation_daily_pay, test_question_count,
-                                    pass_percent, max_retries, test_interval_days, late_penalty_per_min, late_free_min, updated_by, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
+                                    pass_percent, max_retries, test_interval_days, late_penalty_per_min, late_free_min, vacation_days_per_year, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
        ON CONFLICT (scope, COALESCE(ref_id, 0)) DO UPDATE SET
          monthly_salary = EXCLUDED.monthly_salary, probation_days = EXCLUDED.probation_days,
          probation_daily_pay = EXCLUDED.probation_daily_pay, test_question_count = EXCLUDED.test_question_count,
          pass_percent = EXCLUDED.pass_percent, max_retries = EXCLUDED.max_retries,
          test_interval_days = EXCLUDED.test_interval_days, late_penalty_per_min = EXCLUDED.late_penalty_per_min,
-         late_free_min = EXCLUDED.late_free_min,
+         late_free_min = EXCLUDED.late_free_min, vacation_days_per_year = EXCLUDED.vacation_days_per_year,
          updated_by = EXCLUDED.updated_by, updated_at = now()`,
       [dto.scope, refId, ...values, userId],
     );

@@ -208,3 +208,21 @@
 .hr-quiz-mistakes .no { color:var(--hr-bad); }
 .hr-quiz-mistakes .ok { color:var(--hr-accent); }
 .hr-quiz-mistakes em { color:var(--hr-muted); font-style:normal; }
+
+.hr-quiz-opt.right { border-color:#1a9a5a; background:color-mix(in srgb, #1a9a5a 14%, transparent); }
+.hr-quiz-opt.wrong { border-color:#d8453d; background:color-mix(in srgb, #d8453d 12%, transparent); }
+.hr-quiz-fb { margin-top:18px; padding:14px 16px; border-radius:14px; background:rgba(127,127,127,.12); display:grid; gap:6px; font-size:15px; line-height:1.45; }
+.hr-quiz-fb.ok { background:color-mix(in srgb, #1a9a5a 14%, transparent); }
+.hr-quiz-fb.no { background:color-mix(in srgb, #d8453d 12%, transparent); }
+.hr-quiz-fb em { font-style:normal; opacity:.8; }
+.hr-practice-list { list-style:none; margin:14px 0 0; padding:0; display:grid; gap:10px; }
+.hr-practice-card { display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid var(--hr-line); border-radius:16px; }
+.hr-practice-card div { flex:1; min-width:0; display:grid; gap:3px; }
+.hr-practice-card b { font-weight:620; }
+.hr-practice-card span { font-size:13px; color:var(--hr-muted); }
+.hr-practice-card button { flex:none; padding:10px 16px; border-radius:12px; background:var(--hr-accent); color:#fff; font-weight:600; }
+.hr-balance { margin:0 0 18px; padding:14px 16px; border-radius:16px; background:var(--hr-soft); }
+.hr-balance-main { margin:0; font-size:17px; }
+.hr-balance-main b { font-size:26px; }
+.hr-balance-main span { font-size:13px; color:var(--hr-muted); }
+.hr-quiz-opt.right:disabled, .hr-quiz-opt.wrong:disabled { opacity:1; }

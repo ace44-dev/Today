@@ -5,6 +5,7 @@ import { tashkentClock } from './hr-attendance-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPeriodicDue, kindOf, pickQuestions, type Answer, type BankQuestion, type TestItem } from './hr-test-logic.js';
 import type { GradeItemDto } from './dto/test.dto.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 
 type Kind = 'probation' | 'periodic';
 /** Mijozga javobsiz yuboriladigan savol (to'g'ri javob serverda qoladi). */
@@ -160,21 +161,26 @@ export class HrTestsService {
 
   // ---- Yozma javoblarni baholash (HR / imtihonchi) ----
 
+  /** Imtihonchi faqat o'z filiali xodimlarining testlarini ko'radi; HR va superadmin hammasini. */
+  private scopeSql(scope: FilialScope, param: string): string {
+    return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
+  }
+
   /** Baholash kutayotgan testlar. */
-  async gradingQueue() {
+  async gradingQueue(scope: FilialScope) {
     return this.dataSource.query(
       `SELECT t.id, t.employee_id AS "employeeId", trim(concat_ws(' ', e.last_name, e.first_name)) AS "employeeName", d.name AS "departmentName",
               t.paper_title AS "paperTitle", t.kind, t.finished_at AS "finishedAt",
               (SELECT count(*)::int FROM jsonb_array_elements(t.items) i WHERE i->>'kind' = 'open') AS "openCount"
          FROM hr_tests t JOIN employees e ON e.id = t.employee_id LEFT JOIN hr_departments d ON d.id = e.department_id
-        WHERE t.status = 'grading' ORDER BY t.finished_at LIMIT 200`);
+        WHERE t.status = 'grading' AND ${this.scopeSql(scope, '$1')} ORDER BY t.finished_at LIMIT 200`, [scope.ids]);
   }
 
   /** Baholash oynasi: faqat yozma savollar, xodim javobi va baholash ko'rsatmasi. */
-  async gradingDetail(testId: number) {
+  async gradingDetail(testId: number, scope: FilialScope) {
     const [test] = await this.dataSource.query(
       `SELECT t.id, t.items, t.answers, t.paper_title AS "paperTitle", t.status, trim(concat_ws(' ', e.last_name, e.first_name)) AS "employeeName"
-         FROM hr_tests t JOIN employees e ON e.id = t.employee_id WHERE t.id = $1`, [testId]);
+         FROM hr_tests t JOIN employees e ON e.id = t.employee_id WHERE t.id = $1 AND ${this.scopeSql(scope, '$2')}`, [testId, scope.ids]);
     if (!test) throw new NotFoundException('Test topilmadi');
     const items = test.items as TestItem[]; const answers = (test.answers ?? []) as Answer[];
     return {
@@ -184,9 +190,10 @@ export class HrTestsService {
   }
 
   /** Hamma yozma savolga ball qo'yiladi: natija hisoblanadi va test yakunlanadi. */
-  async grade(testId: number, grades: GradeItemDto[], userId: number) {
+  async grade(testId: number, grades: GradeItemDto[], userId: number, scope: FilialScope) {
     const [test] = await this.dataSource.query(
-      `SELECT id, items, answers, pass_percent AS "passPercent" FROM hr_tests WHERE id = $1 AND status = 'grading'`, [testId]);
+      `SELECT t.id, t.items, t.answers, t.pass_percent AS "passPercent" FROM hr_tests t JOIN employees e ON e.id = t.employee_id
+        WHERE t.id = $1 AND t.status = 'grading' AND ${this.scopeSql(scope, '$2')}`, [testId, scope.ids]);
     if (!test) throw new NotFoundException('Baholash kutayotgan test topilmadi');
     const items = test.items as TestItem[]; const answers = (test.answers ?? []) as Answer[];
     const scores: (number | null)[] = items.map(() => null);

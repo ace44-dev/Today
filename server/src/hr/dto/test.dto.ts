@@ -107,6 +107,14 @@ export class FinishTestDto {
   answers: (number | string | null)[];
 }
 
+export class PracticeCheckDto {
+  @Type(() => Number) @IsInt() @Min(1)
+  qid: number;
+
+  @IsString() @MaxLength(2000)
+  answer: string;
+}
+
 export class GradeItemDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(99)
   index: number;

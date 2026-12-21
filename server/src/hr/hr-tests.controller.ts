@@ -3,6 +3,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
+import { CurrentFilial } from '../filials/current-filial.js';
+import type { FilialScope } from '../filials/filial-scope.js';
 import { CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { PDF_MAX_BYTES } from '../common/pdf-text.js';
@@ -70,15 +72,18 @@ export class HrTestsController {
   }
 
   /** Yozma javoblari baholanishini kutayotgan testlar. */
+  @Roles('superadmin', 'hr', 'examiner')
   @Get('grading')
-  gradingQueue() { return this.tests.gradingQueue(); }
+  gradingQueue(@CurrentFilial() scope: FilialScope) { return this.tests.gradingQueue(scope); }
 
+  @Roles('superadmin', 'hr', 'examiner')
   @Get('grading/:id')
-  gradingDetail(@Param('id', ParseIntPipe) id: number) { return this.tests.gradingDetail(id); }
+  gradingDetail(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.tests.gradingDetail(id, scope); }
 
+  @Roles('superadmin', 'hr', 'examiner')
   @Post('grading/:id')
   @HttpCode(HttpStatus.OK)
-  grade(@Param('id', ParseIntPipe) id: number, @Body() dto: GradeTestDto, @Req() request: AuthenticatedRequest) {
-    return this.tests.grade(id, dto.grades, request.user!.sub);
+  grade(@Param('id', ParseIntPipe) id: number, @Body() dto: GradeTestDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.tests.grade(id, dto.grades, request.user!.sub, scope);
   }
 }

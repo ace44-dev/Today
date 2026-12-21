@@ -35,10 +35,37 @@ export class HrPayrollService {
     if (rows.length) throw new ConflictException('Bu sanalarda ta‘til so‘rovi allaqachon bor');
   }
 
+  /**
+   * Yillik ta'til qoldig'i: sozlangan kunlar − shu yilda tasdiqlangan va kutilayotgan "yillik" ta'til kunlari (yil chegarasiga kesiladi).
+   * Kunlar sozlanmagan bo'lsa `quota` null: cheklov yo'q.
+   */
+  async leaveBalance(employeeId: number, year: number) {
+    const pay = await this.probation.resolveForEmployee(employeeId);
+    const quota = pay.vacationDaysPerYear.value;
+    const rows = (await this.dataSource.query(
+      `SELECT status, to_char(date_from, 'YYYY-MM-DD') AS "from", to_char(date_to, 'YYYY-MM-DD') AS "to" FROM hr_leave_requests
+        WHERE employee_id = $1 AND kind = 'vacation' AND status IN ('pending','approved') AND date_from <= $3 AND date_to >= $2`,
+      [employeeId, `${year}-01-01`, `${year}-12-31`])) as { status: string; from: string; to: string }[];
+    let used = 0; let pending = 0;
+    for (const r of rows) {
+      const days = leaveDays(r.from < `${year}-01-01` ? `${year}-01-01` : r.from, r.to > `${year}-12-31` ? `${year}-12-31` : r.to);
+      if (r.status === 'approved') used += days; else pending += days;
+    }
+    return { year, quota, used, pending, remaining: quota === null ? null : Math.max(0, quota - used - pending) };
+  }
+
   /** Xodim (Mini App) o'z so'rovini yozadi. */
   async createOwn(employeeId: number, dto: LeaveRequestDto, today: string) {
     this.validateRange(dto, today, false);
     await this.assertNoOverlap(employeeId, dto.dateFrom, dto.dateTo);
+    if (dto.kind === 'vacation') {
+      const year = Number(dto.dateFrom.slice(0, 4));
+      const balance = await this.leaveBalance(employeeId, year);
+      const days = leaveDays(dto.dateFrom, dto.dateTo);
+      if (balance.remaining !== null && days > balance.remaining) {
+        throw new BadRequestException(`Yillik ta‘til qoldig‘i yetarli emas: ${balance.remaining} kun qoldi, siz ${days} kun so‘radingiz`);
+      }
+    }
     const [row] = await this.dataSource.query(
       `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       [employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null],

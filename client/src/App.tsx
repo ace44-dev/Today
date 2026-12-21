@@ -4,7 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import HomePage from './HomePage';
 
 import AdminLogin from './admin/admin/AdminLogin';
-import { peekSignedOutFlag } from './services/auth';
+import { getUserRole, peekSignedOutFlag } from './services/auth';
 import ProtectedRoute from './admin/ProtectedRoute';
 import KpiPage from './admin/KpiPage';
 
@@ -33,6 +33,7 @@ import SalariesPage from './admin/SalariesPage';
 import EmployeesPage from './admin/EmployeesPage';
 import EmployeesImportPage from './admin/EmployeesImportPage';
 import HrAttendancePage from './admin/HrAttendancePage';
+import HrGradingPage from './admin/HrGrading';
 import HrTestsPage from './admin/HrTestsPage';
 import HrTestEditorPage from './admin/HrTestEditorPage';
 import HrLeavesPage from './admin/HrLeavesPage';
@@ -248,7 +249,8 @@ function hrRoutes(prefix: string) {
   return (
     <Route element={<HrProtectedRoute />}>
       <Route path={prefix || '/'} element={<HrShell />}>
-        <Route index element={<Navigate to="employees" replace />} />
+        <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'grading' : 'employees'} replace />} />
+        <Route path="grading" element={<HrGradingPage />} />
         <Route path="employees" element={<EmployeesPage />} />
         <Route path="employees/import" element={<EmployeesImportPage />} />
         <Route path="employees/:id" element={<EmployeeProfilePage />} />

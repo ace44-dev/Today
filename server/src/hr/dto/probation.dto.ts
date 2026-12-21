@@ -37,6 +37,9 @@ export class UpsertPaySettingsDto {
 
   @ValidateIf((o: UpsertPaySettingsDto) => o.lateFreeMin != null) @Type(() => Number) @IsInt() @Min(0) @Max(10_000)
   lateFreeMin?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.vacationDaysPerYear != null) @Type(() => Number) @IsInt() @Min(0) @Max(120)
+  vacationDaysPerYear?: number | null;
 }
 
 export class StartProbationDto {
