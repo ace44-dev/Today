@@ -338,3 +338,17 @@ export const listTestAssignments = () => adminApi<TestAssignment[]>("/hr/tests/a
 export const assignTest = (paperId: number, employeeIds: number[]) =>
   adminApi<{ created: number; skipped: number; missing: number }>("/hr/tests/assignments", { method: "POST", body: JSON.stringify({ paperId, employeeIds }) });
 export const cancelTestAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/assignments/${id}`, { method: "DELETE" });
+
+// ---- Bosh sahifa ----
+export interface DashboardPerson { employeeId: number; fullName: string; positionName: string | null; filialName: string | null; startTime: string | null; lateMin: number | null; checkInAt: string | null }
+export interface HrDashboard {
+  date: string;
+  attendance: { summary: Record<string, number>; late: DashboardPerson[]; absent: DashboardPerson[] };
+  leaves: { pending: number; upcoming: Array<{ id: number; fullName: string; kind: string; dateFrom: string; dateTo: string }> };
+  applications: { new: number };
+  probation: Array<{ employeeId: number; fullName: string; positionName: string | null; days: number; paidDays: number }>;
+  tests: { grading: number; pendingAssignments: number };
+  birthdays: Array<{ employeeId: number; fullName: string; date: string; inDays: number; turns: number }>;
+  employees: { total: number; active: number; probation: number; leave: number };
+}
+export const getHrDashboard = (filialId?: string) => adminApi<HrDashboard>(`/hr/dashboard${buildQuery({ filialId })}`);

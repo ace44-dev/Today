@@ -34,6 +34,7 @@ import EmployeesPage from './admin/EmployeesPage';
 import EmployeesImportPage from './admin/EmployeesImportPage';
 import HrAttendancePage from './admin/HrAttendancePage';
 import HrGradingPage from './admin/HrGrading';
+import HrDashboardPage from './admin/HrDashboardPage';
 import HrTestsPage from './admin/HrTestsPage';
 import HrTestEditorPage from './admin/HrTestEditorPage';
 import HrLeavesPage from './admin/HrLeavesPage';
@@ -249,7 +250,8 @@ function hrRoutes(prefix: string) {
   return (
     <Route element={<HrProtectedRoute />}>
       <Route path={prefix || '/'} element={<HrShell />}>
-        <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'tests' : 'employees'} replace />} />
+        <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'tests' : 'dashboard'} replace />} />
+        <Route path="dashboard" element={<HrDashboardPage />} />
         <Route path="grading" element={<HrGradingPage />} />
         <Route path="employees" element={<EmployeesPage />} />
         <Route path="employees/import" element={<EmployeesImportPage />} />
