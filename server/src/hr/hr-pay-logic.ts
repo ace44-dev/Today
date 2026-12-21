@@ -1,7 +1,7 @@
 /** Maosh va sinov sozlamalari: 3 qatlam (xodim → lavozim → umumiy). Sof mantiq, bazasiz. */
 
 export const PAY_FIELDS = [
-  'monthlySalary', 'probationDays', 'probationDailyPay', 'testQuestionCount', 'passPercent', 'maxRetries',
+  'monthlySalary', 'probationDays', 'probationDailyPay', 'testQuestionCount', 'passPercent', 'maxRetries', 'testIntervalDays',
 ] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Partial<Record<PayField, number | null>>;

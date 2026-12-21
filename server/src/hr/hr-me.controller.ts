@@ -1,8 +1,10 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { MarkBodyDto } from './dto/me.dto.js';
+import { FinishTestDto, StartTestDto } from './dto/test.dto.js';
+import { HrTestsService } from './hr-tests.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrMeGuard, type HrSessionRequest } from './hr-session.js';
 import { removeSelfie, saveSelfie, SELFIE_MAX_BYTES } from './hr-selfie.storage.js';
@@ -12,11 +14,30 @@ import { removeSelfie, saveSelfie, SELFIE_MAX_BYTES } from './hr-selfie.storage.
 @UseGuards(HrMeGuard)
 @Controller('hr/me')
 export class HrMeController {
-  constructor(private readonly attendance: HrAttendanceService) {}
+  constructor(private readonly attendance: HrAttendanceService, private readonly tests: HrTestsService) {}
 
   @Get()
   me(@Req() request: HrSessionRequest) {
     return this.attendance.me(request.hrEmployeeId!);
+  }
+
+  @Get('tests/due')
+  testsDue(@Req() request: HrSessionRequest) {
+    return this.tests.due(request.hrEmployeeId!);
+  }
+
+  @Post('tests/start')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  testsStart(@Req() request: HrSessionRequest, @Body() dto: StartTestDto) {
+    return this.tests.start(request.hrEmployeeId!, dto.kind);
+  }
+
+  @Post('tests/:id/finish')
+  @HttpCode(HttpStatus.OK)
+  testsFinish(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number, @Body() dto: FinishTestDto) {
+    return this.tests.finish(request.hrEmployeeId!, id, dto.answers);
   }
 
   @Get('month')

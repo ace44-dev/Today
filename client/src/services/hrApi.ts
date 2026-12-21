@@ -181,7 +181,7 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 export type PayScope = "global" | "position" | "employee";
@@ -200,6 +200,7 @@ export interface ProbationOverview {
   effective: Record<PayField, { value: number | null; source: PayScope | null }>;
   rounds: ProbationRound[];
   payments: ProbationPayment[];
+  tests: Array<{ id: number; kind: "probation" | "periodic"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }>;
   totals: { earned: number; toDeduct: number; firstMonth: { net: number; shortfall: number } };
 }
 export const getProbation = (employeeId: number) => adminApi<ProbationOverview>(`/hr/employees/${employeeId}/probation`);
@@ -209,3 +210,22 @@ export const probationAction = (employeeId: number, action: "hire" | "fail" | "l
   adminApi<{ status: string }>(`/hr/employees/${employeeId}/probation/${action}`, { method: "POST", body: JSON.stringify({ reason }) });
 export const markProbationPaid = (paymentId: number, paid: boolean) =>
   adminApi<{ id: number }>(`/hr/probation-payments/${paymentId}`, { method: "PATCH", body: JSON.stringify({ paid }) });
+
+// ---- Xodim testlari ----
+/** `A0` = birinchi darajadan ham o'tmagan. */
+export const levelLabel = (level: string | null) => (level === "A0" ? "A1 dan past" : level ?? "—");
+export const TEST_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+export interface TestQuestion { id: number; departmentId: number; departmentName: string; level: string | null; text: string; options: string[]; correct: number; isActive: boolean }
+export interface TestQuestionInput { departmentId: number; level: string | null; text: string; options: string[]; correct: number }
+export interface TestSummaryRow { departmentId: number; departmentName: string; level: string | null; count: number }
+export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; kind: "probation" | "periodic"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
+
+export const listTestQuestions = (params: { departmentId?: number; level?: string }) =>
+  adminApi<TestQuestion[]>(`/hr/tests/questions${buildQuery({ departmentId: params.departmentId ? String(params.departmentId) : undefined, level: params.level })}`);
+export const getTestSummary = () => adminApi<TestSummaryRow[]>("/hr/tests/summary");
+export const createTestQuestion = (body: TestQuestionInput) =>
+  adminApi<{ id: number }>("/hr/tests/questions", { method: "POST", body: JSON.stringify(body) });
+export const updateTestQuestion = (id: number, body: TestQuestionInput) =>
+  adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const removeTestQuestion = (id: number) => adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "DELETE" });
+export const listTestResults = () => adminApi<TestResult[]>("/hr/tests/results?limit=100");

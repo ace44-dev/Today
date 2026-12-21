@@ -14,11 +14,12 @@ const LABEL: Record<PayField, string> = {
   testQuestionCount: "Test savollari",
   passPercent: "Ötiş foizi",
   maxRetries: "Qayta urinişlar",
+  testIntervalDays: "Davriy test",
 };
 const SUFFIX: Record<PayField, string> = {
-  monthlySalary: "söm", probationDays: "kun", probationDailyPay: "söm", testQuestionCount: "ta", passPercent: "%", maxRetries: "marta",
+  monthlySalary: "söm", probationDays: "kun", probationDailyPay: "söm", testQuestionCount: "ta", passPercent: "%", maxRetries: "marta", testIntervalDays: "kunda bir",
 };
-const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null };
+const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null, testIntervalDays: null };
 
 const show = (field: PayField, value: number | null) =>
   value === null ? "—" : field === "monthlySalary" || field === "probationDailyPay" ? money(value) : `${value} ${SUFFIX[field]}`;
@@ -79,7 +80,7 @@ export default function HrPaySettings() {
       </div>
       <ErrorNote message={error} />
 
-      <div className="mb-4 grid gap-2 rounded-2xl border border-gray-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mb-4 grid gap-2 rounded-2xl border border-gray-200 bg-white p-4 sm:grid-cols-4 lg:grid-cols-7">
         {PAY_FIELDS.map((f) => (
           <div key={f}><div className="text-xs text-gray-500">{LABEL[f]}</div><div className="mt-0.5 text-sm font-bold text-gray-900">{show(f, global[f])}</div></div>
         ))}

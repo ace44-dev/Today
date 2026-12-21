@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  getProbation, markProbationPaid, probationAction, startProbation,
+  getProbation, levelLabel, markProbationPaid, probationAction, startProbation,
   type PayField, type ProbationOverview,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
@@ -90,6 +90,25 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
             {last?.status === "failed" && <button type="button" className={secondaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "leave"), "Xodim ketdimi? Karta yopiladi.")}>Ketdi</button>}
           </div>
           <p className="mt-2 text-xs text-gray-400">Bo‘sh qoldirilsa, sozlamadagi qiymat olinadi.</p>
+        </div>
+      )}
+
+      {data.tests.length > 0 && (
+        <div>
+          <h4 className="mb-2 text-sm font-bold text-gray-800">Test natijalari</h4>
+          <ul className="space-y-1.5">
+            {data.tests.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm">
+                <b className="text-gray-900">{t.percent}%</b>
+                <span className="text-gray-500">{t.correct}/{t.total}</span>
+                {t.level && <Badge className="bg-blue-50 text-blue-700">{levelLabel(t.level)}</Badge>}
+                <Badge className={t.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}>{t.passed ? "O‘tdi" : "O‘tmadi"}</Badge>
+                <span className="text-gray-500">{t.kind === "probation" ? "Yakuniy test" : "Davriy test"}</span>
+                <span className="ml-auto text-xs text-gray-400">{t.finishedAt.slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
+          {active && data.tests[0].kind === "probation" && data.tests[0].passed && <p className="mt-2 text-sm font-semibold text-green-700">Yakuniy testdan o‘tdi: ishga qabul qilişga tayyor.</p>}
         </div>
       )}
 

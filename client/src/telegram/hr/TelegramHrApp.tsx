@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { haptic, telegram } from '../mobile/telegramChrome';
 import {
-  hrLogin, hrMark, hrMe, hrMonth, mgDay, mgReview, mgSelfieUrl,
-  type DayStatus, type HrEmployee, type HrMarkResult, type HrMe, type HrMonth, type MgDay, type MgItem,
+  hrLogin, hrMark, hrMe, hrMonth, hrTestsDue, mgDay, mgReview, mgSelfieUrl,
+  type DayStatus, type HrEmployee, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type MgDay, type MgItem,
 } from './hrApi';
 import { clockText, dateKey, durationText, longDate, monthTitle, shiftDate, shiftMonth, timeOf } from './hrTime';
+import TestSheet from './TestSheet';
 import './telegram-hr.css';
 
 type Session = { token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
@@ -104,7 +105,11 @@ function Gate({ phase, message }: { phase: Phase; message: string }) {
 function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe; offset: number; reload: () => Promise<void> }) {
   const now = useNow(offset);
   const [capture, setCapture] = useState<'check-in' | 'check-out' | null>(null);
+  const [due, setDue] = useState<HrTestDue | null>(null);
+  const [quiz, setQuiz] = useState<HrTestKind | null>(null);
   const today = me.today;
+  useEffect(() => { hrTestsDue(session.token).then(setDue).catch(() => setDue(null)); }, [session.token, me.state, quiz]);
+  const dueKind: HrTestKind | null = due?.inProgress?.kind ?? (due?.probationFinal ? 'probation' : due?.periodic ? 'periodic' : null);
   const first = session.employee.fullName.split(' ')[1] ?? session.employee.fullName;
 
   let status = '';
@@ -143,6 +148,13 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         </div>
       )}
 
+      {dueKind && (
+        <div className="hr-test-card">
+          <p>{dueKind === 'probation' ? 'Yakuniy test' : 'Davriy test'}<span>{due?.inProgress ? 'Boşlangan test bor, davom ettiring' : 'Topşirişingiz kerak'}</span></p>
+          <button onClick={() => { haptic.tap(); setQuiz(dueKind); }}>{due?.inProgress ? 'Davom etiş' : 'Boşlaş'}</button>
+        </div>
+      )}
+
       {today && today.flags.filter((f) => f !== 'manual').length > 0 && (
         <ul className="hr-flags">
           {today.flags.filter((f) => FLAG_TEXT[f]).map((flag) => <li key={flag}>{FLAG_TEXT[flag]}{flag === 'late' && today.lateMin ? ` · ${today.lateMin} daq` : ''}</li>)}
@@ -156,6 +168,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         {me.state === 'done' && <button className="hr-go done" disabled>Bugun yakunlandi</button>}
       </div>
 
+      {quiz && <TestSheet token={session.token} kind={quiz} onClose={() => setQuiz(null)} />}
       {capture && (
         <CaptureSheet
           kind={capture}

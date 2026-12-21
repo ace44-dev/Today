@@ -8,7 +8,8 @@ import {
 
 const LAYER_COLUMNS = `
   monthly_salary::float8 AS "monthlySalary", probation_days AS "probationDays", probation_daily_pay::float8 AS "probationDailyPay",
-  test_question_count AS "testQuestionCount", pass_percent AS "passPercent", max_retries AS "maxRetries"`;
+  test_question_count AS "testQuestionCount", pass_percent AS "passPercent", max_retries AS "maxRetries",
+  test_interval_days AS "testIntervalDays"`;
 
 type EmployeeRef = { id: number; status: string; position_id: number | null; hire_date: string | null };
 
@@ -43,7 +44,7 @@ export class HrProbationService {
   async upsertSettings(dto: UpsertPaySettingsDto, userId: number) {
     const values = [
       dto.monthlySalary ?? null, dto.probationDays ?? null, dto.probationDailyPay ?? null,
-      dto.testQuestionCount ?? null, dto.passPercent ?? null, dto.maxRetries ?? null,
+      dto.testQuestionCount ?? null, dto.passPercent ?? null, dto.maxRetries ?? null, dto.testIntervalDays ?? null,
     ];
     const refId = dto.scope === 'global' ? null : dto.refId ?? null;
     if (dto.scope === 'position') await this.mustExist('hr_positions', refId, 'Lavozim topilmadi');
@@ -55,12 +56,13 @@ export class HrProbationService {
     }
     await this.dataSource.query(
       `INSERT INTO hr_pay_settings (scope, ref_id, monthly_salary, probation_days, probation_daily_pay, test_question_count,
-                                    pass_percent, max_retries, updated_by, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+                                    pass_percent, max_retries, test_interval_days, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
        ON CONFLICT (scope, COALESCE(ref_id, 0)) DO UPDATE SET
          monthly_salary = EXCLUDED.monthly_salary, probation_days = EXCLUDED.probation_days,
          probation_daily_pay = EXCLUDED.probation_daily_pay, test_question_count = EXCLUDED.test_question_count,
          pass_percent = EXCLUDED.pass_percent, max_retries = EXCLUDED.max_retries,
+         test_interval_days = EXCLUDED.test_interval_days,
          updated_by = EXCLUDED.updated_by, updated_at = now()`,
       [dto.scope, refId, ...values, userId],
     );
@@ -71,6 +73,13 @@ export class HrProbationService {
     if (!id) throw new BadRequestException(message);
     const rows = await this.dataSource.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id]);
     if (!rows.length) throw new NotFoundException(message);
+  }
+
+  /** Xodim uchun samarali sozlamalar (testlar xizmati ham ishlatadi). */
+  async resolveForEmployee(employeeId: number): Promise<ResolvedPay> {
+    const rows = await this.dataSource.query(`SELECT id, status, position_id, NULL AS hire_date FROM employees WHERE id = $1`, [employeeId]);
+    if (!rows.length) throw new NotFoundException('Xodim topilmadi');
+    return this.resolveFor(rows[0] as EmployeeRef);
   }
 
   private async resolveFor(employee: EmployeeRef, manager?: EntityManager): Promise<ResolvedPay> {
@@ -110,6 +119,9 @@ export class HrProbationService {
                 paid_at AS "paidAt", to_char(deducted_month, 'YYYY-MM') AS "deductedMonth"
            FROM hr_probation_payments WHERE employee_id = $1 ORDER BY work_date`, [employeeId]),
     ]);
+    const tests = await this.dataSource.query(
+      `SELECT id, kind, percent, level, passed, correct_count AS "correct", total, finished_at AS "finishedAt"
+         FROM hr_tests WHERE employee_id = $1 AND status = 'done' ORDER BY finished_at DESC LIMIT 5`, [employeeId]);
     const total = payments.reduce((sum: number, p: { amount: number }) => sum + p.amount, 0);
     const pending = payments
       .filter((p: { deductedMonth: string | null }) => !p.deductedMonth)
@@ -120,6 +132,7 @@ export class HrProbationService {
       effective,
       rounds,
       payments,
+      tests,
       totals: { earned: total, toDeduct: pending, firstMonth: netFirstMonth({ monthly, advance: pending }) },
     };
   }

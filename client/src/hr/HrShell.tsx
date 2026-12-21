@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarCheck, CalendarRange, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound } from 'lucide-react';
+import { CalendarCheck, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -28,6 +28,7 @@ export default function HrShell() {
   const items = [
     { label: 'Xodimlar', path: `${base}/employees`, icon: UsersRound },
     { label: 'Davomat', path: `${base}/attendance`, icon: CalendarCheck },
+    { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
   ];
   const current = items.find((item) => pathname.startsWith(item.path));

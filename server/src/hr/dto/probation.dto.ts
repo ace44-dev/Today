@@ -28,6 +28,9 @@ export class UpsertPaySettingsDto {
 
   @ValidateIf((o: UpsertPaySettingsDto) => o.maxRetries != null) @Type(() => Number) @IsInt() @Min(0) @Max(10)
   maxRetries?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.testIntervalDays != null) @Type(() => Number) @IsInt() @Min(1) @Max(365)
+  testIntervalDays?: number | null;
 }
 
 export class StartProbationDto {

@@ -76,3 +76,19 @@ export async function mgSelfieUrl(token: string, id: number, kind: 'in' | 'out')
   if (!response.ok) throw new Error('Selfi topilmadi');
   return URL.createObjectURL(await response.blob());
 }
+
+export type HrTestKind = 'probation' | 'periodic';
+export type HrTestDue = {
+  hasBank: boolean; probationFinal: boolean; periodic: boolean;
+  inProgress: { id: number; kind: HrTestKind } | null;
+  last: { kind: HrTestKind; percent: number; level: string | null; passed: boolean; date: string } | null;
+};
+export type HrTestStart = { id: number; kind: HrTestKind; items: Array<{ text: string; options: string[]; level: string | null }> };
+export type HrTestResult = { id: number; correct: number; total: number; percent: number; level: string | null; passed: boolean; passPercent: number };
+
+const json = { 'Content-Type': 'application/json' };
+export const hrTestsDue = (token: string) => request<HrTestDue>('/hr/me/tests/due', token);
+export const hrTestStart = (token: string, kind: HrTestKind) =>
+  request<HrTestStart>('/hr/me/tests/start', token, { method: 'POST', headers: json, body: JSON.stringify({ kind }) });
+export const hrTestFinish = (token: string, id: number, answers: Array<number | null>) =>
+  request<HrTestResult>(`/hr/me/tests/${id}/finish`, token, { method: 'POST', headers: json, body: JSON.stringify({ answers }) });
