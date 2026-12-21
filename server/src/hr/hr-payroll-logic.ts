@@ -37,6 +37,9 @@ export type PayrollInput = {
   since: string | null;
   presentDates: string[];
   lateMinutes: number;
+  /** Kech qolgan har daqiqa uchun jarima (söm) va oyiga kechiriladigan bepul daqiqalar. */
+  latePenaltyPerMin?: number;
+  lateFreeMin?: number;
   leaves: LeaveSpan[];
   probationDeduction: number;
   adjustments: { kind: 'bonus' | 'deduction'; amount: number }[];
@@ -44,7 +47,7 @@ export type PayrollInput = {
 
 export type PayrollResult = {
   planned: number; present: number; paidLeave: number; unpaidLeave: number; absent: number;
-  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number;
+  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number;
   probationDeduction: number; adjustmentsTotal: number; net: number; shortfall: number;
 };
 
@@ -72,12 +75,14 @@ export function computePayroll(input: PayrollInput): PayrollResult {
   const dayRate = planned > 0 ? Math.round(input.base / planned) : 0;
   const absentDeduction = Math.min(input.base, absent * dayRate);
   const unpaidDeduction = Math.min(input.base - absentDeduction, unpaidLeave * dayRate);
+  const billableLate = Math.max(0, input.lateMinutes - (input.lateFreeMin ?? 0));
+  const lateDeduction = Math.min(input.base - absentDeduction - unpaidDeduction, billableLate * (input.latePenaltyPerMin ?? 0));
   const adjustmentsTotal = input.adjustments.reduce((sum, a) => sum + (a.kind === 'bonus' ? a.amount : -a.amount), 0);
-  const gross = input.base - absentDeduction - unpaidDeduction + adjustmentsTotal;
+  const gross = input.base - absentDeduction - unpaidDeduction - lateDeduction + adjustmentsTotal;
   const afterProbation = gross - input.probationDeduction;
   return {
     planned, present: presentDays, paidLeave, unpaidLeave, absent, lateMin: input.lateMinutes, dayRate,
-    absentDeduction, unpaidDeduction, probationDeduction: input.probationDeduction, adjustmentsTotal,
+    absentDeduction, unpaidDeduction, lateDeduction, probationDeduction: input.probationDeduction, adjustmentsTotal,
     net: Math.max(0, afterProbation), shortfall: Math.max(0, -afterProbation),
   };
 }

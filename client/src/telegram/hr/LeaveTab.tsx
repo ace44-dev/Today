@@ -54,6 +54,7 @@ export default function LeaveTab({ token, today }: { token: string; today: strin
             <div><dt>Ishlagan kunlar</dt><dd>{slip.presentDays}/{slip.plannedDays}</dd></div>
             {slip.absentDeduction > 0 && <div><dt>Kelmagan {slip.absentDays} kun</dt><dd>− {som(slip.absentDeduction)}</dd></div>}
             {slip.unpaidDeduction > 0 && <div><dt>Haqsiz ta’til</dt><dd>− {som(slip.unpaidDeduction)}</dd></div>}
+            {slip.lateDeduction > 0 && <div><dt>Kech qolish {slip.lateMin} daq</dt><dd>− {som(slip.lateDeduction)}</dd></div>}
             {slip.probationDeduction > 0 && <div><dt>Sinov muddatida olingan</dt><dd>− {som(slip.probationDeduction)}</dd></div>}
             {slip.adjustmentsTotal !== 0 && <div><dt>Mukofot va jarimalar</dt><dd>{slip.adjustmentsTotal > 0 ? '+' : '−'} {som(Math.abs(slip.adjustmentsTotal))}</dd></div>}
           </dl>

@@ -99,7 +99,7 @@ export default function HrPayrollPage() {
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">{money(r.base)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{r.presentDays}/{r.plannedDays}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.probationDeduction)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.lateDeduction + r.probationDeduction)}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{money(r.net)}</td>
                   <td className="px-3 py-3"><Badge className={STATUS[r.status].badge}>{STATUS[r.status].label}</Badge></td>
                   <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -143,6 +143,7 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
     ["Oylik", money(row.base)],
     [`Kelmagan ${row.absentDays} kun × ${money(row.dayRate)}`, `− ${money(row.absentDeduction)}`],
     ...(row.unpaidLeaveDays ? [[`Haqsiz ta‘til ${row.unpaidLeaveDays} kun`, `− ${money(row.unpaidDeduction)}`] as [string, string]] : []),
+    ...(row.lateDeduction ? [[`Kech qolish ${row.lateMin} daq`, `− ${money(row.lateDeduction)}`] as [string, string]] : []),
     ...(row.probationDeduction ? [["Sinov muddatida olingan pul", `− ${money(row.probationDeduction)}`] as [string, string]] : []),
     ...(row.adjustmentsTotal ? [["Mukofot va jarimalar", `${row.adjustmentsTotal > 0 ? "+" : "−"} ${money(Math.abs(row.adjustmentsTotal))}`] as [string, string]] : []),
     ["To‘lanadi", money(row.net), true],

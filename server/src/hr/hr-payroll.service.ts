@@ -164,19 +164,20 @@ export class HrPayrollService {
       month, today, base, workDays: emp.workDays, since: emp.hireDate,
       presentDates: attendance.filter((a: { checkInAt: string | null }) => a.checkInAt).map((a: { date: string }) => a.date),
       lateMinutes: attendance.reduce((sum: number, a: { lateMin: number }) => sum + (a.lateMin || 0), 0),
+      latePenaltyPerMin: pay.latePenaltyPerMin.value ?? 0, lateFreeMin: pay.lateFreeMin.value ?? 0,
       leaves: await this.approvedLeaves(emp.id, month), probationDeduction: advance.total, adjustments,
     });
     await this.dataSource.query(
       `INSERT INTO hr_payroll (employee_id, month, base, planned_days, present_days, paid_leave_days, unpaid_leave_days, absent_days, late_min,
-                               day_rate, absent_deduction, unpaid_deduction, probation_deduction, adjustments_total, net)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+                               day_rate, absent_deduction, unpaid_deduction, late_deduction, probation_deduction, adjustments_total, net)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
        ON CONFLICT (employee_id, month) DO UPDATE SET base = EXCLUDED.base, planned_days = EXCLUDED.planned_days,
          present_days = EXCLUDED.present_days, paid_leave_days = EXCLUDED.paid_leave_days, unpaid_leave_days = EXCLUDED.unpaid_leave_days,
          absent_days = EXCLUDED.absent_days, late_min = EXCLUDED.late_min, day_rate = EXCLUDED.day_rate,
-         absent_deduction = EXCLUDED.absent_deduction, unpaid_deduction = EXCLUDED.unpaid_deduction,
+         absent_deduction = EXCLUDED.absent_deduction, unpaid_deduction = EXCLUDED.unpaid_deduction, late_deduction = EXCLUDED.late_deduction,
          probation_deduction = EXCLUDED.probation_deduction, adjustments_total = EXCLUDED.adjustments_total, net = EXCLUDED.net, updated_at = now()`,
       [emp.id, month, base, result.planned, result.present, result.paidLeave, result.unpaidLeave, result.absent,
-        result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.probationDeduction, result.adjustmentsTotal, result.net],
+        result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.lateDeduction, result.probationDeduction, result.adjustmentsTotal, result.net],
     );
     return true;
   }
@@ -195,7 +196,7 @@ export class HrPayrollService {
       `SELECT r.id, r.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
               r.base::float8 AS base, r.planned_days AS "plannedDays", r.present_days AS "presentDays", r.paid_leave_days AS "paidLeaveDays",
               r.unpaid_leave_days AS "unpaidLeaveDays", r.absent_days AS "absentDays", r.late_min AS "lateMin", r.day_rate::float8 AS "dayRate",
-              r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction",
+              r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction", r.late_deduction::float8 AS "lateDeduction",
               r.probation_deduction::float8 AS "probationDeduction", r.adjustments_total::float8 AS "adjustmentsTotal",
               r.net::float8 AS net, r.status, r.paid_at AS "paidAt"
          FROM hr_payroll r JOIN employees e ON e.id = r.employee_id
@@ -204,7 +205,7 @@ export class HrPayrollService {
       [ids, month],
     );
     const sum = (key: string) => items.reduce((s: number, r: Record<string, number>) => s + (r[key] || 0), 0);
-    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('absentDeduction') + sum('unpaidDeduction') + sum('probationDeduction') } };
+    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('absentDeduction') + sum('unpaidDeduction') + sum('lateDeduction') + sum('probationDeduction') } };
   }
 
   async detail(id: number, scope: FilialScope) {
@@ -271,7 +272,8 @@ export class HrPayrollService {
     const [row] = await this.dataSource.query(
       `SELECT month, base::float8 AS base, present_days AS "presentDays", planned_days AS "plannedDays", absent_days AS "absentDays",
               paid_leave_days AS "paidLeaveDays", unpaid_leave_days AS "unpaidLeaveDays", absent_deduction::float8 AS "absentDeduction",
-              unpaid_deduction::float8 AS "unpaidDeduction", probation_deduction::float8 AS "probationDeduction",
+              unpaid_deduction::float8 AS "unpaidDeduction", late_deduction::float8 AS "lateDeduction", late_min AS "lateMin",
+              probation_deduction::float8 AS "probationDeduction",
               adjustments_total::float8 AS "adjustmentsTotal", net::float8 AS net, status
          FROM hr_payroll WHERE employee_id = $1 AND status IN ('approved','paid') ORDER BY month DESC LIMIT 1`,
       [employeeId],

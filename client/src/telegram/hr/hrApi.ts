@@ -98,7 +98,7 @@ export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid';
 export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null };
 export type HrPayslip = {
   month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
-  absentDeduction: number; unpaidDeduction: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
+  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
 } | null;
 export const hrLeaves = (token: string) => request<HrLeave[]>('/hr/me/leaves', token);
 export const hrLeaveCreate = (token: string, body: { kind: HrLeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>

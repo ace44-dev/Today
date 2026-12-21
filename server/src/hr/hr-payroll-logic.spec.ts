@@ -60,3 +60,23 @@ describe('hr-payroll-logic', () => {
     expect(leaveDays('2026-11-01', '2026-11-03')).toBe(3);
   });
 });
+
+describe('kech qolish jarimasi', () => {
+  const present = monthDates('2026-11');
+  it('bepul daqiqalardan oshgani jarimalanadi', () => {
+    const r = computePayroll({ ...base, presentDays: undefined, presentDates: present, lateMinutes: 75, latePenaltyPerMin: 1_000, lateFreeMin: 15 } as never);
+    expect(r.lateDeduction).toBe(60_000);
+    expect(r.net).toBe(2_100_000 - 60_000);
+  });
+  it('sozlama bo\'lmasa jarima yo\'q', () => {
+    expect(computePayroll({ ...base, presentDates: present, lateMinutes: 500 }).lateDeduction).toBe(0);
+  });
+  it('bepul limit ichida jarima yo\'q', () => {
+    expect(computePayroll({ ...base, presentDates: present, lateMinutes: 30, latePenaltyPerMin: 1_000, lateFreeMin: 30 }).lateDeduction).toBe(0);
+  });
+  it('jarima oylikdan oshib ketmaydi', () => {
+    const r = computePayroll({ ...base, presentDates: present, lateMinutes: 100_000, latePenaltyPerMin: 1_000 });
+    expect(r.lateDeduction).toBe(2_100_000);
+    expect(r.net).toBe(0);
+  });
+});

@@ -2,6 +2,7 @@
 
 export const PAY_FIELDS = [
   'monthlySalary', 'probationDays', 'probationDailyPay', 'testQuestionCount', 'passPercent', 'maxRetries', 'testIntervalDays',
+  'latePenaltyPerMin', 'lateFreeMin',
 ] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Partial<Record<PayField, number | null>>;

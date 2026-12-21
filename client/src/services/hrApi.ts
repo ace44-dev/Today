@@ -181,7 +181,7 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 export type PayScope = "global" | "position" | "employee";
@@ -280,7 +280,7 @@ export type PayrollStatus = "draft" | "approved" | "paid";
 export interface PayrollRow {
   id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
   base: number; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
-  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; probationDeduction: number;
+  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number; probationDeduction: number;
   adjustmentsTotal: number; net: number; status: PayrollStatus; paidAt: string | null;
 }
 export interface PayrollList { month: string; items: PayrollRow[]; totals: { base: number; net: number; deductions: number } }
