@@ -1,8 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { CreatePaperDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
+import { PDF_MAX_BYTES } from '../common/pdf-text.js';
+import { HrTestImportService } from './hr-test-import.service.js';
 import { HrTestPapersService } from './hr-test-papers.service.js';
 import { HrTestsService } from './hr-tests.service.js';
 
@@ -15,7 +19,17 @@ const num = (value?: string) => { const n = Number(value); return Number.isInteg
 @Roles('superadmin', 'hr')
 @Controller('hr/tests')
 export class HrTestsController {
-  constructor(private readonly tests: HrTestsService, private readonly papers: HrTestPapersService) {}
+  constructor(private readonly tests: HrTestsService, private readonly papers: HrTestPapersService, private readonly importer: HrTestImportService) {}
+
+  /** Fayldan savollarni o'qiydi (Excel yoki PDF/Word/TXT + AI). Saqlamaydi: muharrir ko'rib chiqib, o'zi saqlaydi. */
+  @Post('import')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(8, 600)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PDF_MAX_BYTES, files: 1 } }))
+  importQuestions(@UploadedFile() file: { buffer: Buffer; originalname: string } | undefined) {
+    if (!file?.buffer?.length) throw new BadRequestException('Fayl yuborilmadi.');
+    return this.importer.parse(file.buffer, file.originalname || 'savollar');
+  }
 
   @Get('departments')
   departments() { return this.papers.departments(); }

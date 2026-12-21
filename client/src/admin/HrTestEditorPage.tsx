@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, FileUp, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
 import {
-  TEST_LEVELS, getTestPaper, getTestPaperStats, saveTestPaperQuestions, updateTestPaper,
+  TEST_LEVELS, getTestPaper, importTestQuestions, getTestPaperStats, saveTestPaperQuestions, updateTestPaper,
   type PaperQuestion, type PaperStats, type PaperStatus, type TestPaperFull,
 } from "../services/hrApi";
 import { UPLOAD_LIMIT_MB, uploadFile } from "../services/siteApi";
@@ -31,6 +31,10 @@ export default function HrTestEditorPage() {
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState(false);
   const [saved, setSaved] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importNote, setImportNote] = useState("");
+  const [review, setReview] = useState<Set<string>>(new Set());
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +62,18 @@ export default function HrTestEditorPage() {
   const duplicate = (index: number) => {
     setQuestions((list) => { const copy = { ...list[index], key: nextKey(), id: undefined }; return [...list.slice(0, index + 1), copy, ...list.slice(index + 1)]; });
     setDirty(true);
+  };
+  const importFile = async (file?: File) => {
+    if (!file) return;
+    setImporting(true); setError(""); setImportNote("");
+    try {
+      const result = await importTestQuestions(file);
+      const added: Draft[] = result.questions.map((q) => ({ key: nextKey(), level: q.level, text: q.text, options: q.options, correct: q.correct, imageUrl: null, explanation: q.explanation }));
+      setQuestions((list) => [...list, ...added]);
+      setReview((prev) => { const next = new Set(prev); result.questions.forEach((q, i) => { if (q.needsReview) next.add(added[i].key); }); return next; });
+      setDirty(true);
+      setImportNote(`${added.length} ta savol qo‘şildi${result.skipped ? `, ${result.skipped} tasi yaroqsiz bölgani uçun ötkazildi` : ""}.${result.needsReview ? ` ${result.needsReview} tasining javobini tekşiring (sariq belgi).` : ""} Saqlaş tugmasini bosmaguncha saqlanmaydi.`);
+    } catch (err) { setError((err as Error).message); } finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
   };
   const add = () => { const q = blank(); setQuestions((list) => [...list, q]); setOpen(q.key); setDirty(true); };
 
@@ -100,12 +116,20 @@ export default function HrTestEditorPage() {
       {questions.length === 0 && <p className="mb-3 rounded-2xl border border-dashed border-gray-200 px-4 py-10 text-center text-sm text-gray-500">Hali savol yöq. «Savol qöşiş» tugmasini bosing.</p>}
       <ol className="space-y-2">
         {questions.map((q, index) => (
-          <QuestionCard key={q.key} q={q} index={index} total={questions.length} open={open === q.key} stat={q.id ? rate.get(q.id) : undefined}
+          <QuestionCard key={q.key} q={q} index={index} total={questions.length} open={open === q.key} stat={q.id ? rate.get(q.id) : undefined} needsReview={review.has(q.key)}
             onToggle={() => setOpen(open === q.key ? null : q.key)} onChange={(patch) => change(q.key, patch)}
             onMove={(d) => move(index, d)} onRemove={() => remove(q.key)} onDuplicate={() => duplicate(index)} onError={setError} />
         ))}
       </ol>
-      <button type="button" className={`${secondaryButton} mt-3`} onClick={add}><Plus size={16} />Savol qöşiş</button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className={secondaryButton} onClick={add}><Plus size={16} />Savol qöşiş</button>
+        <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.xlsx,.csv" className="hidden" onChange={(e) => void importFile(e.target.files?.[0])} />
+        <button type="button" className={secondaryButton} disabled={importing} onClick={() => fileRef.current?.click()}>
+          {importing ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />}{importing ? "Öqilmoqda…" : "Fayldan yükleş"}
+        </button>
+        <span className="text-xs text-gray-500">PDF, Word, TXT (AI öqiydi) yoki Excel: Savol, A, B, C, D, To‘g‘ri javob</span>
+      </div>
+      {importNote && <p className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800">{importNote}</p>}
 
       <div className="sticky bottom-3 z-20 mt-6 rounded-2xl border border-gray-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
         <div className="flex flex-wrap items-center gap-3">
@@ -191,11 +215,11 @@ function ImageField({ value, onChange, onError }: { value: string | null; onChan
 }
 
 type CardProps = {
-  q: Draft; index: number; total: number; open: boolean; stat?: { shown: number; correctRate: number };
+  q: Draft; index: number; total: number; open: boolean; needsReview?: boolean; stat?: { shown: number; correctRate: number };
   onToggle: () => void; onChange: (patch: Partial<Draft>) => void; onMove: (delta: number) => void; onRemove: () => void; onDuplicate: () => void; onError: (m: string) => void;
 };
 
-function QuestionCard({ q, index, total, open, stat, onToggle, onChange, onMove, onRemove, onDuplicate, onError }: CardProps) {
+function QuestionCard({ q, index, total, open, needsReview, stat, onToggle, onChange, onMove, onRemove, onDuplicate, onError }: CardProps) {
   const setOption = (i: number, value: string) => onChange({ options: q.options.map((o, k) => (k === i ? value : o)) });
   const dropOption = (i: number) => onChange({ options: q.options.filter((_, k) => k !== i), correct: q.correct === i ? 0 : q.correct > i ? q.correct - 1 : q.correct });
   const ready = isReady(q);
@@ -207,6 +231,7 @@ function QuestionCard({ q, index, total, open, stat, onToggle, onChange, onMove,
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gray-100 text-xs font-bold text-gray-600">{index + 1}</span>
           <span className={`min-w-0 flex-1 truncate text-sm ${q.text.trim() ? "text-gray-900" : "italic text-gray-400"}`}>{q.text.trim() || "Yangi savol"}</span>
         </button>
+        {needsReview && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" title="AI javobni o‘zi topdi yoki ishonchi past: tekşiring">Tekşiring</span>}
         {q.level && <Badge className="bg-blue-50 text-blue-700">{q.level}</Badge>}
         {q.imageUrl && <ImagePlus size={14} className="text-gray-400" aria-label="Rasmli" />}
         {stat && <span className={`text-xs font-semibold ${stat.correctRate < 40 ? "text-red-600" : "text-gray-500"}`} title={`${stat.shown} marta körsatilgan`}>{stat.correctRate}% to‘g‘ri</span>}

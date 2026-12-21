@@ -235,6 +235,13 @@ export const createTestPaper = (body: PaperMeta & { departmentId: number; title:
   adminApi<{ id: number }>("/hr/tests/papers", { method: "POST", body: JSON.stringify(body) });
 export const getTestPaper = (id: number) => adminApi<TestPaperFull>(`/hr/tests/papers/${id}`);
 export const updateTestPaper = (id: number, body: PaperMeta) => adminApi<{ id: number }>(`/hr/tests/papers/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export interface ImportedTestQuestion { text: string; options: string[]; correct: number; level: string | null; explanation: string | null; needsReview: boolean }
+export interface TestImportResult { questions: ImportedTestQuestion[]; skipped: number; source: "ai" | "excel"; needsReview: number }
+export function importTestQuestions(file: File): Promise<TestImportResult> {
+  const body = new FormData();
+  body.append("file", file);
+  return adminApi("/hr/tests/import", { method: "POST", body });
+}
 export const saveTestPaperQuestions = (id: number, questions: PaperQuestion[]) =>
   adminApi<TestPaperFull>(`/hr/tests/papers/${id}/questions`, { method: "PUT", body: JSON.stringify({ questions }) });
 export const duplicateTestPaper = (id: number) => adminApi<{ id: number }>(`/hr/tests/papers/${id}/duplicate`, { method: "POST" });
