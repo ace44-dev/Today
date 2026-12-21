@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { HrProbationService } from './hr-probation.service.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
 import {
@@ -20,7 +21,7 @@ type EmployeeRow = {
 
 @Injectable()
 export class HrAttendanceService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
 
   private scopeSql(scope: FilialScope, param: string): string {
     return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
@@ -176,6 +177,7 @@ export class HrAttendanceService {
           flags, manual ? 'manual' : 'app', manual ? 'ok' : 'pending'],
       );
       if (!rows.length) throw new ConflictException('Bugun kiriş allaqachon belgilangan');
+      await this.probation.accrueForCheckIn(employeeId, clock.date);
       return { id: rows[0].id as number, date: clock.date, checkInAt: now.toISOString(), lateMin: late, flags };
     } catch (error) {
       if (isUnique(error)) throw new ConflictException('Bugun kiriş allaqachon belgilangan');
@@ -277,6 +279,7 @@ export class HrAttendanceService {
       [id, dto.status, dto.note?.trim() || null, userId, scope.ids],
     );
     if (!rows.length) throw new NotFoundException('Davomat yozuvi topilmadi');
+    await this.probation.syncReview(id, dto.status);
     return { id, status: dto.status };
   }
 

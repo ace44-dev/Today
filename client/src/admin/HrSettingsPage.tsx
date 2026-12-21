@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock, LocateFixed, MapPin, Pencil, Plus, Settings2 } from "lucide-react";
+import { Banknote, Clock, LocateFixed, MapPin, Pencil, Plus, Settings2, Users } from "lucide-react";
 import {
   assignShift, createShift, listEmployees, listFilialGeo, listShifts, saveFilialGeo, updateShift,
   type EmployeeListItem, type FilialGeo, type Shift, type ShiftInput,
 } from "../services/hrApi";
+import HrPaySettings from "./HrPaySettings";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
+
+const TABS = [
+  { id: "pay", label: "Maoş va sinov", icon: Banknote },
+  { id: "shifts", label: "Smenalar", icon: Clock },
+  { id: "assign", label: "Kim qaysi smenada", icon: Users },
+  { id: "geo", label: "Filial joylaşuvi", icon: MapPin },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 const nowrapButton = `${secondaryButton} whitespace-nowrap`;
 
@@ -19,6 +28,7 @@ export default function HrSettingsPage() {
   const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<{ id: number | null; value: ShiftInput } | null>(null);
+  const [tab, setTab] = useState<TabId>("pay");
 
   const load = useCallback(async () => {
     try {
@@ -36,9 +46,21 @@ export default function HrSettingsPage() {
       <PageHeader icon={<Settings2 size={20} />} title="Xodimlar (HR)" description="Davomat qoidalari: ish vaqti, filial joylaşuvi va kim qaysi smenada ekani." />
       <ErrorNote message={error} />
 
-      <ShiftsSection shifts={shifts} onAdd={() => setDialog({ id: null, value: emptyShift })} onEdit={(shift) => setDialog({ id: shift.id, value: { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMin: shift.graceMin, workDays: shift.workDays, isActive: shift.isActive } })} />
-      <GeoSection filials={filials} onSaved={load} onError={setError} />
-      <AssignSection employees={employees} shifts={activeShifts} onChanged={load} onError={setError} />
+      <div className="mb-5 flex flex-wrap gap-1.5" role="tablist">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            <Icon size={15} />{label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "pay" && <HrPaySettings />}
+      {tab === "shifts" && (
+        <ShiftsSection shifts={shifts} onAdd={() => setDialog({ id: null, value: emptyShift })} onEdit={(shift) => setDialog({ id: shift.id, value: { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMin: shift.graceMin, workDays: shift.workDays, isActive: shift.isActive } })} />
+      )}
+      {tab === "geo" && <GeoSection filials={filials} onSaved={load} onError={setError} />}
+      {tab === "assign" && <AssignSection employees={employees} shifts={activeShifts} onChanged={load} onError={setError} />}
 
       {dialog && <ShiftDialog id={dialog.id} initial={dialog.value} onClose={() => setDialog(null)} onSaved={async () => { setDialog(null); await load(); }} />}
     </div>

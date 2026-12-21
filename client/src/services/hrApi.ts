@@ -179,3 +179,15 @@ export const assignShift = (employeeId: number, shiftId: number | null) =>
 export const listFilialGeo = () => adminApi<FilialGeo[]>("/hr/attendance/filial-geo");
 export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radiusM: number }) =>
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+
+// ---- Maosh sozlamalari va sinov muddati ----
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries"] as const;
+export type PayField = (typeof PAY_FIELDS)[number];
+export type PayLayer = Record<PayField, number | null>;
+export type PayScope = "global" | "position" | "employee";
+export interface PaySettingRow extends PayLayer { id: number; scope: PayScope; refId: number | null; refName: string | null; departmentName: string | null }
+export interface PaySettings { global: PaySettingRow | null; positions: PaySettingRow[]; employees: PaySettingRow[] }
+
+export const getPaySettings = () => adminApi<PaySettings>("/hr/pay-settings");
+export const savePaySettings = (scope: PayScope, refId: number | null, layer: PayLayer) =>
+  adminApi<{ removed: boolean }>("/hr/pay-settings", { method: "PUT", body: JSON.stringify({ scope, refId: refId ?? undefined, ...layer }) });
