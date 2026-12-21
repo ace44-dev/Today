@@ -11,6 +11,7 @@ export type HrMe = {
   shiftName: string | null; startTime: string | null; endTime: string | null; graceMin: number | null; workDays: number[] | null;
   geoReady: boolean; radiusM: number | null; date: string; serverTime: string; isWorkDay: boolean | null;
   today: HrToday | null; state: 'ready' | 'working' | 'done';
+  probation: { round: number; days: number; dailyPay: number; startDate: string; paidDays: number; earned: number } | null;
 };
 export type HrMonthDay = { date: string; checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; workedMin: number; flags: string[]; reviewStatus: string };
 export type HrMonth = {

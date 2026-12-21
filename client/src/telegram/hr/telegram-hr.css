@@ -130,3 +130,10 @@
 
 @media (min-width:700px) { .hr-main { padding-top:40px; } }
 @media (prefers-reduced-motion:reduce) { .hr-app * { transition:none !important; animation:none !important; } }
+
+.hr-probation { margin:18px 0 0; padding:14px 0 0; border-top:1px solid var(--hr-line, rgba(127,127,127,.25)); display:grid; gap:8px; }
+.hr-probation-head { display:flex; justify-content:space-between; align-items:baseline; font-size:15px; }
+.hr-probation-head span { color:var(--hr-muted); font-variant-numeric:tabular-nums; }
+.hr-probation-bar { height:6px; border-radius:3px; background:rgba(127,127,127,.2); overflow:hidden; }
+.hr-probation-bar i { display:block; height:100%; background:var(--hr-accent); border-radius:3px; transition:width .3s; }
+.hr-probation p { margin:0; font-size:13px; color:var(--hr-muted); }

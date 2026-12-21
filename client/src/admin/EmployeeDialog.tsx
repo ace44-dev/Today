@@ -18,12 +18,14 @@ import {
   type LinkableUser,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
+import ProbationPanel from "./ProbationPanel";
 import { Dialog, inputClass, primaryButton, secondaryButton } from "./ui";
 
-type Tab = "personal" | "work" | "extra";
+type Tab = "personal" | "work" | "probation" | "extra";
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "personal", label: "Şaxsiy ma’lumotlar" },
   { key: "work", label: "Iş ma’lumotlari" },
+  { key: "probation", label: "Sinov" },
   { key: "extra", label: "Qöşimça" },
 ];
 
@@ -94,12 +96,14 @@ function Field({ label, required, children, className = "" }: { label: string; r
 }
 
 /** Xodim kartasi: yangi qo'shish yoki tahrirlash. Bo'lim/lavozimni shu yerning o'zida qo'shish mumkin. */
-export default function EmployeeDialog({ employeeId, structure, onStructureChange, onClose, onSaved }: {
+export default function EmployeeDialog({ employeeId, structure, onStructureChange, onClose, onSaved, onChanged }: {
   employeeId: number | null;
   structure: HrDepartment[];
   onStructureChange: () => void;
   onClose: () => void;
   onSaved: () => void;
+  /** Dialogni yopmasdan ro'yxatni yangilash (masalan sinov holati o'zgarganda). */
+  onChanged?: () => void;
 }) {
   const [form, setForm] = useState<Form>(EMPTY);
   const [tab, setTab] = useState<Tab>("personal");
@@ -181,7 +185,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
   return (
     <Dialog title={employeeId === null ? "Yangi xodim qöşiş" : "Xodim kartasi"} onClose={onClose} onSubmit={submit} wide>
       <div className="-mt-2 flex gap-1 border-b border-gray-100" role="tablist">
-        {TABS.map((item) => (
+        {TABS.filter((item) => item.key !== "probation" || employeeId !== null).map((item) => (
           <button
             key={item.key}
             type="button"
@@ -281,6 +285,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
               )}
             </div>
           )}
+          {tab === "probation" && employeeId !== null && <ProbationPanel employeeId={employeeId} onChanged={() => onChanged?.()} />}
           {tab === "extra" && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Yaşaş manzili" className="sm:col-span-2"><input className={inputClass} value={form.address} onChange={(e) => set("address", e.target.value)} maxLength={300} /></Field>

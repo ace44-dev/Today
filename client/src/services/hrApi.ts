@@ -191,3 +191,21 @@ export interface PaySettings { global: PaySettingRow | null; positions: PaySetti
 export const getPaySettings = () => adminApi<PaySettings>("/hr/pay-settings");
 export const savePaySettings = (scope: PayScope, refId: number | null, layer: PayLayer) =>
   adminApi<{ removed: boolean }>("/hr/pay-settings", { method: "PUT", body: JSON.stringify({ scope, refId: refId ?? undefined, ...layer }) });
+
+// ---- Xodim sinovi ----
+export interface ProbationRound { id: number; round: number; startDate: string; days: number; dailyPay: number; status: "active" | "hired" | "left" | "failed"; endedAt: string | null; note: string | null }
+export interface ProbationPayment { id: number; probationId: number; workDate: string; amount: number; paidAt: string | null; deductedMonth: string | null }
+export interface ProbationOverview {
+  status: EmployeeStatus;
+  effective: Record<PayField, { value: number | null; source: PayScope | null }>;
+  rounds: ProbationRound[];
+  payments: ProbationPayment[];
+  totals: { earned: number; toDeduct: number; firstMonth: { net: number; shortfall: number } };
+}
+export const getProbation = (employeeId: number) => adminApi<ProbationOverview>(`/hr/employees/${employeeId}/probation`);
+export const startProbation = (employeeId: number, body: { days?: number; dailyPay?: number }) =>
+  adminApi<{ id: number }>(`/hr/employees/${employeeId}/probation/start`, { method: "POST", body: JSON.stringify(body) });
+export const probationAction = (employeeId: number, action: "hire" | "fail" | "leave", reason?: string) =>
+  adminApi<{ status: string }>(`/hr/employees/${employeeId}/probation/${action}`, { method: "POST", body: JSON.stringify({ reason }) });
+export const markProbationPaid = (paymentId: number, paid: boolean) =>
+  adminApi<{ id: number }>(`/hr/probation-payments/${paymentId}`, { method: "PATCH", body: JSON.stringify({ paid }) });

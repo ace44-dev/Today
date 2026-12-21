@@ -143,6 +143,7 @@ export default function EmployeesPage() {
           structure={structure}
           onStructureChange={loadStructure}
           onClose={() => setDialog(null)}
+          onChanged={() => { void load(); }}
           onSaved={() => { setDialog(null); load(); loadStructure(); }}
         />
       )}

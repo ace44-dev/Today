@@ -318,6 +318,7 @@ export class HrAttendanceService {
       isWorkDay: workDays ? workDays.includes(clock.weekday) : null,
       today: record,
       state,
+      probation: await this.probation.mini(employeeId),
     };
   }
 

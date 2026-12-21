@@ -222,6 +222,19 @@ export class HrProbationService {
     return { id: paymentId, paid };
   }
 
+  /** Xodimning o'z ko'rinishi (Mini App) uchun: faol sinov davri bo'lsa qisqa xulosa. */
+  async mini(employeeId: number) {
+    const rows = await this.dataSource.query(
+      `SELECT p.round, p.days, p.daily_pay::float8 AS "dailyPay", to_char(p.start_date, 'YYYY-MM-DD') AS "startDate",
+              count(x.id)::int AS "paidDays", COALESCE(sum(x.amount), 0)::float8 AS earned
+         FROM hr_probations p LEFT JOIN hr_probation_payments x ON x.probation_id = p.id
+        WHERE p.employee_id = $1 AND p.status = 'active'
+        GROUP BY p.id`,
+      [employeeId],
+    );
+    return rows[0] ?? null;
+  }
+
   // ---- Davomatdan avtomatik yozuv ----
 
   /** Kirish belgilanganda: sinovdagi xodimga shu kun uchun kunlik pul yoziladi (bir kunga bir marta). */

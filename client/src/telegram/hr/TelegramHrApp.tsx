@@ -133,6 +133,16 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         <div><dt>Smena</dt><dd>{me.startTime ? `${me.startTime}–${me.endTime}` : '—'}</dd></div>
       </dl>
 
+      {me.probation && (
+        <div className="hr-probation">
+          <div className="hr-probation-head"><strong>Sinov muddati</strong><span>{me.probation.paidDays}/{me.probation.days} kun</span></div>
+          <div className="hr-probation-bar" role="progressbar" aria-valuemin={0} aria-valuemax={me.probation.days} aria-valuenow={me.probation.paidDays}>
+            <i style={{ width: `${Math.min(100, Math.round((me.probation.paidDays / me.probation.days) * 100))}%` }} />
+          </div>
+          <p>Ishlab topilgan: <b>{new Intl.NumberFormat('uz-UZ').format(me.probation.earned)} söm</b> · kuniga {new Intl.NumberFormat('uz-UZ').format(me.probation.dailyPay)} söm</p>
+        </div>
+      )}
+
       {today && today.flags.filter((f) => f !== 'manual').length > 0 && (
         <ul className="hr-flags">
           {today.flags.filter((f) => FLAG_TEXT[f]).map((flag) => <li key={flag}>{FLAG_TEXT[flag]}{flag === 'late' && today.lateMin ? ` · ${today.lateMin} daq` : ''}</li>)}
