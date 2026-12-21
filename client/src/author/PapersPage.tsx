@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-r
 import { Archive, ArchiveRestore, Copy, FilePlus2, FileText, FolderOpen, Headphones, KeyRound, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
 import { uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
 import { createPaper, deletePaper, duplicatePaper, getPapers, importPaperPdfs, setPaperStatus, type PaperKind, type PaperSkill, type PaperStatus, type PaperSummary } from "../services/academicApi";
-import { isModuleSubdomain } from "../services/subdomains";
+import { useAuthorScope } from "./authorScope";
 import { Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
 import { isEnglishSubject, KIND_LABEL, SKILL_LABEL, STATUS_LABEL } from "./authorUi";
@@ -30,14 +30,14 @@ export default function PapersPage() {
   const { slug } = useParams();
   const { pages, ready } = usePaperPages();
   const page = pageBySlug(slug);
-  const base = isModuleSubdomain("author") ? "" : "/author";
+  const { base } = useAuthorScope();
   if (!ready) return <div className="au-page"><p className="au-empty">Yuklanmoqda…</p></div>;
   if (!page) return pages[0] ? <Navigate to={`${base}/exams/${pages[0].slug}`} replace /> : <Navigate to={`${base}/subjects`} replace />;
   return <PapersList key={slug} page={page} />;
 }
 
 function PapersList({ page }: { page: PaperPage }) {
-  const base = isModuleSubdomain("author") ? "" : "/author";
+  const { base, audience } = useAuthorScope();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind") ?? "";
@@ -63,7 +63,7 @@ function PapersList({ page }: { page: PaperPage }) {
   const [sort, setSort] = useState<"updated" | "title" | "questions">("updated");
 
   async function load() {
-    try { setPapers(await getPapers({ kind: kind || undefined, format: formatChoice || formatFilter, subject: page.subject })); setError(""); }
+    try { setPapers(await getPapers({ audience, kind: kind || undefined, format: formatChoice || formatFilter, subject: page.subject })); setError(""); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Röyxatni yuklab bölmadi."); }
   }
   useEffect(() => { void load(); }, [kind, formatFilter, formatChoice]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,7 +108,7 @@ function PapersList({ page }: { page: PaperPage }) {
       const audioMap = audioPairs.map((index) => (index === null ? null : uploaded[index]));
       const audioUrls = uploaded.filter((_, index) => !audioPairs.includes(index));
       const firstName = (pdfFiles.find((item) => item.role === "questions") ?? pdfFiles[0]).file.name.replace(/\.[a-z0-9]+$/i, "");
-      const result = await importPaperPdfs(pdfFiles, { audioUrls, audioMap, title: pdfForm.title.trim() || firstName, subject: page.subject, kind: pdfForm.kind, format: pdfForm.templateId || undefined });
+      const result = await importPaperPdfs(pdfFiles, { audioUrls, audioMap, title: pdfForm.title.trim() || firstName, subject: page.subject, kind: pdfForm.kind, format: pdfForm.templateId || undefined, audience });
       setPdfOpen(false); setPdfFiles([]); setPdfAudio([]); setPdfForm({ kind: "mock", title: "", ...withTemplate(firstTemplate, "") });
       setNotice(`${result.files > 1 ? `${result.files} ta fayl` : "Fayl"} qabul qilindi (${result.pages} sahifa). AI savollarni öqimoqda, tugagaç varaq qoralama bölib çiqadi.`);
       await load();
@@ -122,7 +122,7 @@ function PapersList({ page }: { page: PaperPage }) {
     try {
       const chosen = templateById(form.templateId);
       const paper = await createPaper({
-        kind: form.kind, format: chosen?.id ?? null, title: form.title, subject: page.subject,
+        audience, kind: form.kind, format: chosen?.id ?? null, title: form.title, subject: page.subject,
         durationMin: form.durationMin ? Number(form.durationMin) : null, sections: chosen ? chosen.sections(page.subject) : [],
       });
       navigate(`${base}/exams/${page.slug}/${paper.id}`);

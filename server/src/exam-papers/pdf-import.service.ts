@@ -59,12 +59,12 @@ export class PdfImportService implements OnModuleInit {
   }
 
   /** Bitta PDF dan varaq. */
-  async start(buffer: Buffer, filename: string, meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown }, userId: number) {
+  async start(buffer: Buffer, filename: string, meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown; audience?: string }, userId: number) {
     return this.begin([{ buffer, filename, skill: null, role: 'questions', audioUrl: null }], meta, userId);
   }
 
   /** Bir nechta PDF (masalan Listening, Reading, Writing) bitta varaqqa yig'iladi; har fayl o'z bo'limiga. */
-  async startMany(files: Array<{ buffer: Buffer; originalname: string }>, meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown; skills?: unknown; roles?: unknown; audioMap?: unknown }, userId: number) {
+  async startMany(files: Array<{ buffer: Buffer; originalname: string }>, meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown; skills?: unknown; roles?: unknown; audioMap?: unknown; audience?: string }, userId: number) {
     if (!files.length) throw new BadRequestException('Fayl yuborilmadi.');
     if (files.length > MAX_FILES) throw new BadRequestException(`Bir martada ${MAX_FILES} tagacha fayl yuklaş mumkin.`);
     const names = files.map((file, index) => file.originalname || `fayl-${index + 1}.pdf`);
@@ -75,7 +75,7 @@ export class PdfImportService implements OnModuleInit {
   }
 
   /** PDF larni tekshiradi, bo'sh qoralama yaratadi va qayta ishlashni orqa fonda boshlaydi. Varaq id sini qaytaradi. */
-  private async begin(files: ImportFile[], meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown }, userId: number) {
+  private async begin(files: ImportFile[], meta: { title?: string; subject?: string; kind?: string; format?: string; audioUrls?: unknown; audience?: string }, userId: number) {
     if (!this.ai.isConfigured()) throw new ServiceUnavailableException('AI yordamçi sozlanmagan (serverda DEEPSEEK_API_KEY yoki GEMINI_API_KEY yöq).');
     const types: DocType[] = files.map((file) => {
       const type = detectDocType(file.buffer);
@@ -106,7 +106,7 @@ export class PdfImportService implements OnModuleInit {
       part.key = keys.filter((key) => general || !key.skill || key.skill === 'general' || key.skill === part.skill).map((key) => key.text).join('\n').slice(0, KEY_CHARS);
     }
     const sourceName = files.length === 1 ? first : `${first} va yana ${files.length - 1} ta fayl`;
-    const shell: PaperInput = { kind, format: meta.format, title, subject, description: '', durationMin: null, sections: [] };
+    const shell: PaperInput = { audience: meta.audience === 'staff' ? 'staff' : 'student', kind, format: meta.format, title, subject, description: '', durationMin: null, sections: [] };
     const paperId = await this.papers.createImportShell(shell, userId, sourceName.slice(0, 255));
 
     this.running += 1;

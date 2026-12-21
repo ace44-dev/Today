@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { HrProbationService } from './hr-probation.service.js';
+import { HrNotifyService } from './hr-notify.service.js';
+import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
 import {
@@ -22,7 +24,7 @@ type EmployeeRow = {
 
 @Injectable()
 export class HrAttendanceService {
-  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService, private readonly notify: HrNotifyService) {}
 
   private scopeSql(scope: FilialScope, param: string): string {
     return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
@@ -179,11 +181,22 @@ export class HrAttendanceService {
       );
       if (!rows.length) throw new ConflictException('Bugun kiriş allaqachon belgilangan');
       await this.probation.accrueForCheckIn(employeeId, clock.date);
+      if (!manual) void this.announceSuspicious(employeeId, emp.filial_id as number | null, flags, distance, `${String(Math.floor(clock.minutes / 60)).padStart(2, '0')}:${String(clock.minutes % 60).padStart(2, '0')}`);
       return { id: rows[0].id as number, date: clock.date, checkInAt: now.toISOString(), lateMin: late, flags };
     } catch (error) {
       if (isUnique(error)) throw new ConflictException('Bugun kiriş allaqachon belgilangan');
       throw error;
     }
+  }
+
+  /** Shubhali kiriş (joylaşuv yoki selfi muammosi) bölsa filial menejeri va HR'ga xabar. */
+  private async announceSuspicious(employeeId: number, filialId: number | null, flags: string[], distanceM: number | null, time: string) {
+    const reasons = suspiciousReasons(flags);
+    if (!reasons.length) return;
+    const [info] = await this.dataSource.query(
+      `SELECT ${FULL_NAME} AS "fullName", f.name AS "filialName" FROM employees e LEFT JOIN filials f ON f.id = e.filial_id WHERE e.id = $1`, [employeeId]);
+    if (!info) return;
+    await this.notify.toStaff(suspiciousText({ fullName: info.fullName, filialName: info.filialName, time, reasons, distanceM }), { filialId, managers: true });
   }
 
   async checkOut(employeeId: number, input: MarkInput, scope: FilialScope | null = null, now = new Date()) {

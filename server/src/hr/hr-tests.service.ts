@@ -3,6 +3,8 @@ import { DataSource } from 'typeorm';
 import { returnedRows } from '../common/returned-rows.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
+import { HrNotifyService } from './hr-notify.service.js';
+import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 import { buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPeriodicDue, kindOf, pickQuestions, type Answer, type BankQuestion, type TestItem } from './hr-test-logic.js';
 import type { GradeItemDto } from './dto/test.dto.js';
 import type { FilialScope } from '../filials/filial-scope.js';
@@ -25,7 +27,7 @@ const mistakesOf = (items: TestItem[], answers: Answer[]) => items.flatMap((item
 
 @Injectable()
 export class HrTestsService {
-  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService, private readonly notify: HrNotifyService) {}
 
   async results(filter: { employeeId?: number; limit?: number }, scope?: FilialScope) {
     const params: unknown[] = []; let where = `t.status = 'done'`;
@@ -217,11 +219,17 @@ export class HrTestsService {
       `SELECT e.id FROM employees e WHERE e.id = ANY($1::int[]) AND e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$2')}`, [employeeIds, scope.ids]);
     if (!emps.length) throw new NotFoundException('Xodim topilmadi');
     let created = 0;
+    const notifyIds: number[] = [];
     for (const e of emps as { id: number }[]) {
       const rows = await this.dataSource.query(
         `INSERT INTO hr_test_assignments (employee_id, paper_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT (employee_id) WHERE status = 'pending' DO NOTHING RETURNING id`,
         [e.id, paperId, userId]);
       created += rows.length;
+      if (rows.length) notifyIds.push(e.id);
+    }
+    if (notifyIds.length) {
+      const [title] = await this.dataSource.query(`SELECT title FROM hr_test_papers WHERE id = $1`, [paperId]);
+      void this.notify.toEmployees(notifyIds, examAssignedText(title?.title ?? 'Imtihon'));
     }
     return { created, skipped: emps.length - created, missing: employeeIds.length - emps.length };
   }

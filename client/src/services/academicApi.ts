@@ -392,6 +392,7 @@ export interface PaperSection {
   questions: PaperQuestion[];
 }
 export interface PaperInput {
+  audience?: "student" | "staff";
   kind: PaperKind;
   /** Shablon id (`author/paperTemplates.ts`): varaq qaysi sahifada ko'rinishini belgilaydi. */
   format?: string | null;
@@ -433,7 +434,7 @@ export interface PaperSummary {
   skills: PaperSkill[];
 }
 
-export const getPapers = (filter: { kind?: string; subject?: string; status?: string; format?: string } = {}) => {
+export const getPapers = (filter: { kind?: string; subject?: string; status?: string; format?: string; audience?: "student" | "staff" } = {}) => {
   const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
   return adminApi<PaperSummary[]>(`/exam-papers${query ? `?${query}` : ""}`);
 };
@@ -463,9 +464,10 @@ export async function importPaperPdf(file: File, meta: { title: string; subject:
 /** Butun papka (PDF, Word, matn) bitta varaqqa: har fayl o'z bo'limiga, javoblar kaliti va audio fayl nomi bo'yicha ulanadi. */
 export async function importPaperPdfs(
   files: { file: File; skill: PaperSkill; role?: "questions" | "key" }[],
-  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[]; audioMap?: Array<string | null> },
+  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[]; audioMap?: Array<string | null>; audience?: "student" | "staff" },
 ): Promise<{ id: number; pages: number; files: number }> {
   const body = new FormData();
+  if (meta.audience) body.append("audience", meta.audience);
   for (const { file } of files) body.append("files", file);
   body.append("skills", JSON.stringify(files.map((item) => item.skill)));
   body.append("roles", JSON.stringify(files.map((item) => item.role ?? "questions")));

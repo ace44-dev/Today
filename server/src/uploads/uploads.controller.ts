@@ -29,7 +29,7 @@ export class UploadsController {
   }
 
   @Post('audio')
-  @Roles('superadmin', 'author', 'examiner')
+  @Roles('superadmin', 'author', 'examiner', 'hr')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: AUDIO_MAX_BYTES, files: 1 } }))
   audio(@UploadedFile() file?: Express.Multer.File) {

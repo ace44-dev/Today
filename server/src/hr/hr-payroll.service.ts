@@ -4,6 +4,8 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import type { GeneratePayrollDto, HrLeaveCreateDto, LeaveDecisionDto, LeaveRequestDto, PayrollAdjustmentDto } from './dto/payroll.dto.js';
 import { computePayroll, leaveDays, type LeaveSpan } from './hr-payroll-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
+import { HrNotifyService } from './hr-notify.service.js';
+import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name))`;
@@ -13,7 +15,7 @@ type EmployeeRow = { id: number; hireDate: string | null; workDays: number[] | n
 
 @Injectable()
 export class HrPayrollService {
-  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService, private readonly notify: HrNotifyService) {}
 
   private scopeSql(scope: FilialScope, param: string): string {
     return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
@@ -70,7 +72,16 @@ export class HrPayrollService {
       `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       [employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null],
     );
+    void this.announceRequest(employeeId, dto);
     return { id: row.id };
+  }
+
+  /** So'rov haqida HR, superadmin va xodim filialining menejeriga xabar. */
+  private async announceRequest(employeeId: number, dto: LeaveRequestDto) {
+    const [emp] = await this.dataSource.query(
+      `SELECT ${FULL_NAME} AS "fullName", e.filial_id AS "filialId", p.name AS "positionName" FROM employees e LEFT JOIN hr_positions p ON p.id = e.position_id WHERE e.id = $1`, [employeeId]);
+    if (!emp) return;
+    await this.notify.toStaff(leaveRequestText({ fullName: emp.fullName, positionName: emp.positionName, kind: dto.kind, dateFrom: dto.dateFrom, dateTo: dto.dateTo, reason: dto.reason }), { filialId: emp.filialId, managers: true });
   }
 
   async listOwn(employeeId: number) {
@@ -116,10 +127,12 @@ export class HrPayrollService {
     const rows = returnedRows(await this.dataSource.query(
       `UPDATE hr_leave_requests l SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4
          FROM employees e WHERE l.id = $1 AND e.id = l.employee_id AND ${this.scopeSql(scope, '$5')} AND l.status = 'pending'
-       RETURNING l.id`,
+       RETURNING l.id, l.employee_id AS "employeeId", l.kind, to_char(l.date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(l.date_to, 'YYYY-MM-DD') AS "dateTo"`,
       [id, dto.decision, userId, dto.note || null, scope.ids],
     ));
     if (!rows.length) throw new NotFoundException('So‘rov topilmadi yoki allaqachon ko‘rib chiqilgan');
+    const leave = rows[0] as { employeeId: number; kind: string; dateFrom: string; dateTo: string };
+    void this.notify.toEmployees([leave.employeeId], leaveDecisionText({ kind: leave.kind, dateFrom: leave.dateFrom, dateTo: leave.dateTo, decision: dto.decision, note: dto.note }));
     return { id, status: dto.decision };
   }
 

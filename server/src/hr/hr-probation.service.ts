@@ -93,7 +93,12 @@ export class HrProbationService {
       [employee.id, employee.position_id],
     );
     const pick = (scope: string) => rows.find((r) => r.scope === scope);
-    return resolvePay({ global: pick('global'), position: pick('position'), employee: pick('employee') });
+    // Xodim kartasidagi "Iş haqi" (oylik) xodim qatlamidagi oylik bölib hisoblanadi: alohida sozlama kiritilmagan bölsa shu ishlatiladi.
+    const [card] = await run(`SELECT pay_type AS "payType", pay_amount::float8 AS amount FROM employees WHERE id = $1`, [employee.id]);
+    const own = pick('employee');
+    const cardSalary = card?.payType === 'monthly' && Number(card.amount) > 0 ? Number(card.amount) : null;
+    const employeeLayer = own?.monthlySalary != null || cardSalary === null ? own : ({ ...(own ?? {}), monthlySalary: cardSalary } as PayLayer);
+    return resolvePay({ global: pick('global'), position: pick('position'), employee: employeeLayer });
   }
 
   // ---- Xodim: sinov holati ----

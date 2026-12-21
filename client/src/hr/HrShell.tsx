@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, Inbox, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet } from 'lucide-react';
+import { GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, Inbox, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -33,6 +33,7 @@ export default function HrShell() {
     { label: 'Ta‘tillar', path: `${base}/leaves`, icon: CalendarOff },
     { label: 'Oylik', path: `${base}/payroll`, icon: Wallet },
     { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck, examiner: true },
+    { label: 'Fan imtihonlari', path: `${base}/exams`, icon: GraduationCap },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
   ];
   // Imtihonchi HR panelida bitta joyda ishlaydi: Testlar (imtihon boşlaş, baholaş, natijalar). Xodimlar, oylik va sozlamalar unga yopiq.

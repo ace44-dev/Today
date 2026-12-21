@@ -144,7 +144,7 @@ export class ExamEventsService {
   /** Imtihonchi tanlaydigan nashr qilingan varaqlar; qo'llab-quvvatlanmaydiganlarning sababi ko'rsatiladi. */
   async publishedPapers() {
     const rows = await this.dataSource.query(
-      `SELECT id FROM exam_papers WHERE status = 'published' ORDER BY subject, title`);
+      `SELECT id FROM exam_papers WHERE status = 'published' AND audience = 'student' ORDER BY subject, title`);
     const papers = await Promise.all(rows.map((row: { id: number }) => this.papers.get(row.id) as Promise<SourcePaper>));
     return papers.map((paper) => ({
       id: paper.id, title: paper.title, kind: paper.kind, subject: paper.subject, durationMin: paper.durationMin,
@@ -159,7 +159,7 @@ export class ExamEventsService {
    */
   private async pickRandomPaper(group: { id: number; subject: string }, kind?: string): Promise<number> {
     const rows: { id: number; subject: string }[] = await this.dataSource.query(
-      `SELECT id, subject FROM exam_papers WHERE status = 'published' AND format IS DISTINCT FROM 'entrance' AND ($1::text IS NULL OR kind = $1)`,
+      `SELECT id, subject FROM exam_papers WHERE status = 'published' AND audience = 'student' AND format IS DISTINCT FROM 'entrance' AND ($1::text IS NULL OR kind = $1)`,
       [kind || null]);
     const sameFan = rows.filter((row) => sameSubject(row.subject, group.subject));
     const usage: { paper_id: number; uses: number; last: string }[] = await this.dataSource.query(

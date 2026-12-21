@@ -5,6 +5,8 @@ import type { ApplyDto, UpdateApplicationDto } from './dto/application.dto.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { normalizeUzPhone, splitFullName } from './hr-application-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
+import { HrNotifyService } from './hr-notify.service.js';
+import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 
 const COLUMNS = `
   a.id, a.full_name AS "fullName", a.phone, to_char(a.birth_date, 'YYYY-MM-DD') AS "birthDate", a.education, a.experience, a.about,
@@ -13,7 +15,7 @@ const COLUMNS = `
 
 @Injectable()
 export class HrApplicationsService {
-  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService, private readonly notify: HrNotifyService) {}
 
   // ---- Ochiq qism ----
 
@@ -45,7 +47,15 @@ export class HrApplicationsService {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [dto.filialId, dto.departmentId ?? null, dto.fullName, phone, dto.birthDate ?? null, dto.education || null, dto.experience || null, dto.about || null],
     );
+    void this.announce(dto, phone);
     return { ok: true, duplicate: false };
+  }
+
+  /** Yangi ariza haqida HR va superadminga Telegram xabari (javobni kutdirmaydi). */
+  private async announce(dto: ApplyDto, phone: string) {
+    const [info] = await this.dataSource.query(
+      `SELECT f.name AS "filialName", (SELECT name FROM hr_departments WHERE id = $2) AS "departmentName" FROM filials f WHERE f.id = $1`, [dto.filialId, dto.departmentId ?? null]);
+    await this.notify.toStaff(applicationText({ fullName: dto.fullName, filialName: info?.filialName ?? '', departmentName: info?.departmentName ?? null, phone }));
   }
 
   // ---- HR ----

@@ -16,7 +16,8 @@ const STATUSES = ['draft', 'published', 'archived'] as const;
 
 export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number; needsReview?: boolean; confidence?: number | null; sourcePage?: number | null; imageUrl?: string | null };
 export type PaperSectionInput = { skill?: string; title?: string; instructions?: string; passage?: string; audioUrl?: string | null; durationMin?: number | null; questions?: PaperQuestionInput[] };
-export type PaperInput = { kind?: string; format?: string | null; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
+export type PaperAudience = 'student' | 'staff';
+export type PaperInput = { audience?: PaperAudience; kind?: string; format?: string | null; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown, label: string): T => {
   if (typeof value === 'string' && (list as readonly string[]).includes(value)) return value as T;
@@ -151,16 +152,16 @@ export class ExamPapersService {
     return { url: await this.uploads.saveGeneratedMp3(await this.voice.speak(prompt)), voiceId: this.voice.voiceId };
   }
 
-  async list(filter: { kind?: string; subject?: string; status?: string; format?: string }) {
-    const where: string[] = [];
-    const params: unknown[] = [];
+  async list(filter: { kind?: string; subject?: string; status?: string; format?: string; audience?: PaperAudience }) {
+    const params: unknown[] = [filter.audience === 'staff' ? 'staff' : 'student'];
+    const where: string[] = [`p.audience = $1`];
     if (filter.kind && (PAPER_KINDS as readonly string[]).includes(filter.kind)) { params.push(filter.kind); where.push(`p.kind = $${params.length}`); }
     const formats = (filter.format ?? '').split(',').map((f) => f.trim()).filter(isPaperFormat);
     if (formats.length) { params.push(formats); where.push(`p.format = ANY($${params.length})`); }
     if (filter.subject) { params.push(filter.subject); where.push(`p.subject = $${params.length}`); }
     if (filter.status && (STATUSES as readonly string[]).includes(filter.status)) { params.push(filter.status); where.push(`p.status = $${params.length}`); }
     return this.dataSource.query(
-      `SELECT p.id, p.kind, p.format, p.title, p.subject, p.description, p.duration_min AS "durationMin", p.status,
+      `SELECT p.id, p.audience, p.kind, p.format, p.title, p.subject, p.description, p.duration_min AS "durationMin", p.status,
               p.import_status AS "importStatus", p.import_progress AS "importProgress", p.import_error AS "importError",
               COUNT(q.id) FILTER (WHERE q.needs_review)::int AS "reviewCount",
               p.created_at AS "createdAt", p.updated_at AS "updatedAt", u.full_name AS "authorName",
@@ -180,7 +181,7 @@ export class ExamPapersService {
 
   async get(id: number) {
     const [paper] = await this.dataSource.query(
-      `SELECT id, kind, format, title, subject, description, duration_min AS "durationMin", status,
+      `SELECT id, audience, kind, format, title, subject, description, duration_min AS "durationMin", status,
               import_status AS "importStatus", import_progress AS "importProgress", import_error AS "importError", source_name AS "sourceName",
               created_at AS "createdAt", updated_at AS "updatedAt"
        FROM exam_papers WHERE id = $1`, [id]);
@@ -276,7 +277,7 @@ export class ExamPapersService {
   }
 
   /** JSON: bitta varaq yoki `{ papers: [...] }` / massiv. Har biri alohida qoralama sifatida saqlanadi. */
-  async importJson(buffer: Buffer, userId: number) {
+  async importJson(buffer: Buffer, userId: number, audience: PaperAudience = 'student') {
     let data: unknown;
     try { data = JSON.parse(buffer.toString('utf8').replace(/^﻿/, '')); } catch { throw new BadRequestException('JSON fayl notöğri formatda.'); }
     const list = Array.isArray(data) ? data : Array.isArray((data as { papers?: unknown[] })?.papers) ? (data as { papers: unknown[] }).papers : [data];
@@ -284,7 +285,7 @@ export class ExamPapersService {
     const errors: string[] = [];
     for (const [index, item] of list.entries()) {
       try {
-        const id = await this.dataSource.transaction(async (m) => this.insertPaper(m, item as PaperInput, userId, 'draft'));
+        const id = await this.dataSource.transaction(async (m) => this.insertPaper(m, { ...(item as PaperInput), audience }, userId, 'draft'));
         created.push(id);
       } catch (cause) {
         errors.push(`${index + 1}-varaq: ${cause instanceof Error ? cause.message : 'xato'}`);
@@ -297,9 +298,9 @@ export class ExamPapersService {
   async createImportShell(input: PaperInput, userId: number, sourceName: string): Promise<number> {
     const meta = await this.meta(input, true);
     const [row] = await this.dataSource.query(
-      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name, format)
-       VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7, $8) RETURNING id`,
-      [meta.kind, meta.title, meta.subject, `PDF dan AI yordamida yuklandi: ${sourceName}`, meta.durationMin, userId, sourceName.slice(0, 255), meta.format]);
+      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, import_status, import_progress, source_name, format, audience)
+       VALUES ($1, $2, $3, $4, $5, 'draft', $6, 'processing', 'Boshlanmoqda…', $7, $8, $9) RETURNING id`,
+      [meta.kind, meta.title, meta.subject, `PDF dan AI yordamida yuklandi: ${sourceName}`, meta.durationMin, userId, sourceName.slice(0, 255), meta.format, input.audience === 'staff' ? 'staff' : 'student']);
     return row.id;
   }
 
@@ -313,6 +314,13 @@ export class ExamPapersService {
   async failStaleImports() {
     await this.dataSource.query(
       `UPDATE exam_papers SET import_status = 'failed', import_progress = NULL, import_error = 'Server qayta ishga tushdi. PDF ni qayta yuklang.' WHERE import_status = 'processing'`);
+  }
+
+  /** Varaq kimga mo'ljallangani; topilmasa 404. */
+  async audienceOf(id: number): Promise<PaperAudience> {
+    const [row] = await this.dataSource.query(`SELECT audience FROM exam_papers WHERE id = $1`, [id]);
+    if (!row) throw new NotFoundException('Imtihon varaği topilmadi.');
+    return row.audience === 'staff' ? 'staff' : 'student';
   }
 
   private async mustExist(id: number) {
@@ -337,9 +345,9 @@ export class ExamPapersService {
   private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string, draft = false): Promise<number> {
     const meta = await this.meta(input);
     const [row] = await m.query(
-      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId, meta.format]);
+      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format, audience)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId, meta.format, input.audience === 'staff' ? 'staff' : 'student']);
     await this.insertSections(m, row.id, input.sections ?? [], 0, false, draft);
     return row.id;
   }
