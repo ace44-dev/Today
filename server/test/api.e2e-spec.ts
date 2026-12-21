@@ -883,6 +883,12 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('PATCH', '/users/me/avatar', 'examiner', { avatarUrl: 'x' })).status).toBe(400);
     expect((await call('PATCH', '/users/me/avatar', 'examiner', { avatarUrl: '' })).data.avatarUrl).toBeNull();
     expect(await exists(mine), 'removed avatar deleted').toBe(false);
+    // Superadmin boshqa xodimning rasmini tahrirlash orqali qo'yadi va olib tashlaydi (PATCH /users/:id)
+    const examinerId = Number((await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('examiner')])).rows[0].id);
+    const staffPhoto = await img();
+    expect((await call('PATCH', `/users/${examinerId}`, 'superadmin', { avatarUrl: staffPhoto })).data.avatarUrl).toBe(staffPhoto);
+    expect((await call('PATCH', `/users/${examinerId}`, 'superadmin', { avatarUrl: '' })).data.avatarUrl).toBeNull();
+    expect(await exists(staffPhoto), 'removed staff photo deleted').toBe(false);
 
     // Xarajat cheki
     const receipt = await img();

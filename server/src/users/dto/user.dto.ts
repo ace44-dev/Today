@@ -150,6 +150,10 @@ export class UpdateUserDto {
   @MaxLength(100)
   subject?: string;
 
+  /** Profil rasmi (yuklangan fayl yo'li). Bo'sh qator — olib tashlash. */
+  @IsUploadPath()
+  avatarUrl?: string;
+
   /** true — ketma-ket xato urinishlar tufayli qo'yilgan qulfni olib tashlaydi. */
   @IsOptional()
   @IsBoolean()
