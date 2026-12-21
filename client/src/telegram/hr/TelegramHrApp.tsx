@@ -5,12 +5,13 @@ import {
   type DayStatus, type HrEmployee, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type MgDay, type MgItem,
 } from './hrApi';
 import { clockText, dateKey, durationText, longDate, monthTitle, shiftDate, shiftMonth, timeOf } from './hrTime';
+import LeaveTab from './LeaveTab';
 import TestSheet from './TestSheet';
 import './telegram-hr.css';
 
 type Session = { token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
 type Phase = 'loading' | 'outside' | 'unlinked' | 'error' | 'ready';
-type Tab = 'today' | 'month' | 'team';
+type Tab = 'today' | 'month' | 'leave' | 'team';
 
 const FLAG_TEXT: Record<string, string> = {
   outside_geofence: 'Joylaşuv filialdan tashqarida',
@@ -73,11 +74,13 @@ export default function TelegramHrApp() {
       <main className="hr-main">
         {tab === 'today' && <TodayTab session={session} me={me} offset={offset} reload={() => loadMe(session.token)} />}
         {tab === 'month' && <MonthTab session={session} me={me} />}
+        {tab === 'leave' && <LeaveTab token={session.token} today={me.date} />}
         {tab === 'team' && session.manager && <TeamTab token={session.manager.accessToken} today={me.date} />}
       </main>
       <nav className="hr-tabs" aria-label="Bölimlar">
         <button className={tab === 'today' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('today'); }}>Bugun</button>
         <button className={tab === 'month' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('month'); }}>Oy</button>
+        <button className={tab === 'leave' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('leave'); }}>Ta’til</button>
         {session.manager && <button className={tab === 'team' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('team'); }}>Nazorat</button>}
       </nav>
     </div>

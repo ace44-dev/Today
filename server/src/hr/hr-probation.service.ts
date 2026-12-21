@@ -5,6 +5,7 @@ import type { StartProbationDto, UpsertPaySettingsDto } from './dto/probation.dt
 import {
   canAccrue, canStartRound, netFirstMonth, resolvePay, type PayLayer, type ResolvedPay,
 } from './hr-pay-logic.js';
+import { returnedRows } from '../common/returned-rows.js';
 
 const LAYER_COLUMNS = `
   monthly_salary::float8 AS "monthlySalary", probation_days AS "probationDays", probation_daily_pay::float8 AS "probationDailyPay",
@@ -222,7 +223,7 @@ export class HrProbationService {
   }
 
   async markPaid(paymentId: number, paid: boolean, userId: number, scope: FilialScope) {
-    const rows = await this.dataSource.query(
+    const rows = returnedRows(await this.dataSource.query(
       `UPDATE hr_probation_payments pay
           SET paid_at = CASE WHEN $2 THEN now() ELSE NULL END, paid_by = CASE WHEN $2 THEN $3::int ELSE NULL END
          FROM employees e
@@ -230,7 +231,7 @@ export class HrProbationService {
           AND pay.deducted_month IS NULL
         RETURNING pay.id`,
       [paymentId, paid, userId, scope.ids],
-    );
+    ));
     if (!rows.length) throw new NotFoundException('To‘lov topilmadi yoki oylikdan allaqachon ushlab qolingan');
     return { id: paymentId, paid };
   }

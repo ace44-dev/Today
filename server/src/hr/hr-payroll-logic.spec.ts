@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { computePayroll, leaveDays, leaveKindOn, monthDates } from './hr-payroll-logic.js';
+
+const WEEK = [1, 2, 3, 4, 5]; // dushanba-juma
+const base = { month: '2026-11', today: '2026-12-01', base: 2_100_000, workDays: WEEK, since: null, lateMinutes: 0, leaves: [], probationDeduction: 0, adjustments: [] };
+
+describe('hr-payroll-logic', () => {
+  it('monthDates oydagi kunlar sonini beradi', () => {
+    expect(monthDates('2026-02')).toHaveLength(28);
+    expect(monthDates('2026-11')).toHaveLength(30);
+  });
+  it('hamma kun kelgan bo\'lsa to\'liq oylik', () => {
+    const present = monthDates('2026-11').filter((d) => WEEK.includes(((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1));
+    const r = computePayroll({ ...base, presentDates: present });
+    expect(r.planned).toBe(21);
+    expect(r.absent).toBe(0);
+    expect(r.net).toBe(2_100_000);
+  });
+  it('kelmagan kun kunlik stavka bo\'yicha ushlanadi', () => {
+    const r = computePayroll({ ...base, presentDates: [] });
+    expect(r.absent).toBe(21);
+    expect(r.dayRate).toBe(100_000);
+    expect(r.net).toBe(0);
+    const some = computePayroll({ ...base, presentDates: monthDates('2026-11').slice(0, 21) });
+    expect(some.absent).toBeGreaterThan(0);
+    expect(some.net).toBe(2_100_000 - some.absent * 100_000);
+  });
+  it('haq to\'lanadigan ta\'til ushlanmaydi, haq to\'lanmaydigani ushlanadi', () => {
+    const paid = computePayroll({ ...base, presentDates: [], leaves: [{ from: '2026-11-02', to: '2026-11-06', kind: 'vacation' }] });
+    expect(paid.paidLeave).toBe(5);
+    expect(paid.absent).toBe(16);
+    const unpaid = computePayroll({ ...base, presentDates: [], leaves: [{ from: '2026-11-02', to: '2026-11-06', kind: 'unpaid' }] });
+    expect(unpaid.unpaidLeave).toBe(5);
+    expect(unpaid.unpaidDeduction).toBe(500_000);
+  });
+  it('hali o\'tmagan kunlar kelmagan sanalmaydi', () => {
+    const r = computePayroll({ ...base, month: '2026-12', today: '2026-12-10', presentDates: [] });
+    expect(r.absent).toBe(7); // 1..9-dekabr ish kunlari
+  });
+  it('ishga kirishdan oldingi kunlar hisoblanmaydi', () => {
+    const r = computePayroll({ ...base, since: '2026-11-16', presentDates: [] });
+    expect(r.planned).toBe(11);
+  });
+  it('sinov avansi ushlanadi, yetmasa shortfall', () => {
+    const present = monthDates('2026-11');
+    const r = computePayroll({ ...base, presentDates: present, probationDeduction: 350_000 });
+    expect(r.net).toBe(1_750_000);
+    const small = computePayroll({ ...base, base: 100_000, presentDates: present, probationDeduction: 350_000 });
+    expect(small.net).toBe(0);
+    expect(small.shortfall).toBe(250_000);
+  });
+  it('mukofot va jarima net ga ta\'sir qiladi', () => {
+    const r = computePayroll({ ...base, presentDates: monthDates('2026-11'), adjustments: [{ kind: 'bonus', amount: 200_000 }, { kind: 'deduction', amount: 50_000 }] });
+    expect(r.adjustmentsTotal).toBe(150_000);
+    expect(r.net).toBe(2_250_000);
+  });
+  it('leaveKindOn va leaveDays', () => {
+    expect(leaveKindOn('2026-11-05', [{ from: '2026-11-01', to: '2026-11-10', kind: 'sick' }])).toBe('sick');
+    expect(leaveKindOn('2026-11-11', [{ from: '2026-11-01', to: '2026-11-10', kind: 'sick' }])).toBeNull();
+    expect(leaveDays('2026-11-01', '2026-11-03')).toBe(3);
+  });
+});

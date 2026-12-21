@@ -4,6 +4,7 @@ import type { UpsertQuestionDto } from './dto/test.dto.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { buildItems, computeLevel, gradeTest, isPeriodicDue, pickQuestions, type BankQuestion, type TestItem } from './hr-test-logic.js';
+import { returnedRows } from '../common/returned-rows.js';
 
 type Kind = 'probation' | 'periodic';
 /** Mijozga javobsiz yuboriladigan savol (to'g'ri javob serverda qoladi). */
@@ -56,18 +57,18 @@ export class HrTestsService {
 
   async updateQuestion(id: number, dto: UpsertQuestionDto) {
     this.checkQuestion(dto);
-    const rows = await this.dataSource.query(
+    const rows = returnedRows(await this.dataSource.query(
       `UPDATE hr_test_questions SET department_id = $2, level = $3, text = $4, options = $5, correct = $6,
               is_active = COALESCE($7, is_active), updated_at = now() WHERE id = $1 RETURNING id`,
       [id, dto.departmentId, dto.level ?? null, dto.text, JSON.stringify(dto.options), dto.correct, dto.isActive ?? null],
-    );
+    ));
     if (!rows.length) throw new NotFoundException('Savol topilmadi');
     return { id };
   }
 
   /** O'chirmaymiz: eski testlar natijalari saqlanadi, savol faqat bankdan chiqariladi. */
   async deactivateQuestion(id: number) {
-    const rows = await this.dataSource.query(`UPDATE hr_test_questions SET is_active = false, updated_at = now() WHERE id = $1 RETURNING id`, [id]);
+    const rows = returnedRows(await this.dataSource.query(`UPDATE hr_test_questions SET is_active = false, updated_at = now() WHERE id = $1 RETURNING id`, [id]));
     if (!rows.length) throw new NotFoundException('Savol topilmadi');
     return { id };
   }

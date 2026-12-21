@@ -92,3 +92,20 @@ export const hrTestStart = (token: string, kind: HrTestKind) =>
   request<HrTestStart>('/hr/me/tests/start', token, { method: 'POST', headers: json, body: JSON.stringify({ kind }) });
 export const hrTestFinish = (token: string, id: number, answers: Array<number | null>) =>
   request<HrTestResult>(`/hr/me/tests/${id}/finish`, token, { method: 'POST', headers: json, body: JSON.stringify({ answers }) });
+
+// ---- Ta'til va oylik varaqa ----
+export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid';
+export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null };
+export type HrPayslip = {
+  month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
+  absentDeduction: number; unpaidDeduction: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
+} | null;
+export const hrLeaves = (token: string) => request<HrLeave[]>('/hr/me/leaves', token);
+export const hrLeaveCreate = (token: string, body: { kind: HrLeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>
+  request<{ id: number }>('/hr/me/leaves', token, { method: 'POST', headers: json, body: JSON.stringify(body) });
+export const hrLeaveCancel = (token: string, id: number) => request<{ id: number }>(`/hr/me/leaves/${id}/cancel`, token, { method: 'POST' });
+// Hisob yo'q bo'lsa server bo'sh javob qaytaradi: request() uni `{}` ga aylantiradi.
+export const hrPayslip = async (token: string): Promise<HrPayslip> => {
+  const slip = await request<NonNullable<HrPayslip> | Record<string, never>>('/hr/me/payslip', token);
+  return 'month' in slip ? (slip as NonNullable<HrPayslip>) : null;
+};

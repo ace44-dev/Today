@@ -167,3 +167,29 @@
 .hr-quiz-verdict { margin:10px 0 0; font-size:18px; font-weight:650; }
 .hr-quiz-verdict.ok { color:var(--hr-accent); }
 .hr-quiz-verdict.no { color:var(--hr-late, #b3261e); }
+
+/* ta'til va oylik varaqa */
+.hr-leave { display:grid; gap:14px; }
+.hr-leave-title { margin:10px 0 0; font-size:17px; font-weight:650; }
+.hr-slip { padding:2px 0 8px; border-bottom:1px solid var(--hr-line); }
+.hr-slip-net { margin:4px 0 12px; font-size:34px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.hr-slip-rows { margin:0; display:grid; gap:6px; font-size:14px; }
+.hr-slip-rows div { display:flex; justify-content:space-between; gap:12px; }
+.hr-slip-rows dt { color:var(--hr-muted); }
+.hr-slip-rows dd { margin:0; font-variant-numeric:tabular-nums; }
+.hr-kinds { display:flex; flex-wrap:wrap; gap:8px; }
+.hr-app .hr-kinds button { padding:10px 14px; border-radius:12px; background:var(--hr-soft); font-size:14px; font-weight:560; color:var(--hr-muted); }
+.hr-app .hr-kinds button.on { background:var(--hr-ink); color:var(--hr-bg); }
+.hr-dates { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.hr-dates label { display:grid; gap:5px; font-size:13px; color:var(--hr-muted); }
+.hr-dates input, .hr-reason { width:100%; min-height:46px; padding:0 12px; border-radius:12px; border:1px solid var(--hr-line); background:transparent; color:var(--hr-ink); font:inherit; font-size:15px; }
+.hr-dates input:focus-visible, .hr-reason:focus-visible { outline:2px solid var(--hr-accent); outline-offset:1px; }
+.hr-leave-list { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.hr-leave-list li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:12px 0; border-bottom:1px solid var(--hr-line); }
+.hr-leave-list .t { flex:1; min-width:60%; font-size:15px; }
+.hr-leave-list .s { font-size:13px; font-weight:600; color:var(--hr-muted); }
+.hr-leave-list .s.approved { color:var(--hr-accent); }
+.hr-leave-list .s.rejected { color:var(--hr-bad); }
+.hr-leave-list .s.pending { color:var(--hr-late); }
+.hr-leave-list .n { flex-basis:100%; font-size:13px; color:var(--hr-muted); }
+.hr-leave-list .empty { color:var(--hr-muted); border:0; }

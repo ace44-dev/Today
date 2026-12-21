@@ -253,3 +253,46 @@ export interface EmployeeMonth {
 }
 export const getEmployeeMonth = (employeeId: number, month: string) =>
   adminApi<EmployeeMonth>(`/hr/attendance/employees/${employeeId}/month${buildQuery({ month })}`);
+
+// ---- Ta'til so'rovlari va oylik hisob ----
+
+export type LeaveKind = "vacation" | "sick" | "day_off" | "unpaid";
+export type LeaveStatus = "pending" | "approved" | "rejected" | "cancelled";
+export const LEAVE_KINDS: Array<{ value: LeaveKind; label: string; paid: boolean }> = [
+  { value: "vacation", label: "Yillik ta’til", paid: true },
+  { value: "sick", label: "Kasallik", paid: true },
+  { value: "day_off", label: "Dam olish kuni", paid: true },
+  { value: "unpaid", label: "Haqsiz ta’til", paid: false },
+];
+export interface HrLeave {
+  id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
+  kind: LeaveKind; dateFrom: string; dateTo: string; days: number; reason: string | null; status: LeaveStatus;
+  decisionNote: string | null; createdAt: string;
+}
+export const listLeaves = (params: { status?: string }) =>
+  adminApi<{ items: HrLeave[]; counts: Partial<Record<LeaveStatus, number>> }>(`/hr/leaves${buildQuery(params)}`);
+export const decideLeave = (id: number, body: { decision: "approved" | "rejected"; note?: string }) =>
+  adminApi<{ id: number }>(`/hr/leaves/${id}/decide`, { method: "POST", body: JSON.stringify(body) });
+export const createLeave = (body: { employeeId: number; kind: LeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>
+  adminApi<{ id: number }>(`/hr/leaves`, { method: "POST", body: JSON.stringify(body) });
+
+export type PayrollStatus = "draft" | "approved" | "paid";
+export interface PayrollRow {
+  id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
+  base: number; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
+  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; probationDeduction: number;
+  adjustmentsTotal: number; net: number; status: PayrollStatus; paidAt: string | null;
+}
+export interface PayrollList { month: string; items: PayrollRow[]; totals: { base: number; net: number; deductions: number } }
+export interface PayrollAdjustment { id: number; kind: "bonus" | "deduction"; amount: number; note: string }
+export const listPayroll = (month: string) => adminApi<PayrollList>(`/hr/payroll${buildQuery({ month })}`);
+export const generatePayroll = (month: string) =>
+  adminApi<{ month: string; calculated: number; skipped: number }>(`/hr/payroll/generate`, { method: "POST", body: JSON.stringify({ month }) });
+export const getPayroll = (id: number) =>
+  adminApi<{ id: number; status: PayrollStatus; month: string; adjustments: PayrollAdjustment[] }>(`/hr/payroll/${id}`);
+export const addPayrollAdjustment = (id: number, body: { kind: "bonus" | "deduction"; amount: number; note: string }) =>
+  adminApi<{ id: number; adjustments: PayrollAdjustment[] }>(`/hr/payroll/${id}/adjustments`, { method: "POST", body: JSON.stringify(body) });
+export const removePayrollAdjustment = (id: number, adjustmentId: number) =>
+  adminApi<{ id: number; adjustments: PayrollAdjustment[] }>(`/hr/payroll/${id}/adjustments/${adjustmentId}`, { method: "DELETE" });
+export const approvePayroll = (id: number) => adminApi<{ id: number }>(`/hr/payroll/${id}/approve`, { method: "POST" });
+export const payPayroll = (id: number) => adminApi<{ id: number }>(`/hr/payroll/${id}/pay`, { method: "POST" });

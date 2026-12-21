@@ -6,6 +6,7 @@ import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/at
 import {
   checkGeofence, dayStatus, earlyLeaveMinutes, lateMinutes, monthSummary, tashkentClock, timeToMinutes, type DayStatus,
 } from './hr-attendance-logic.js';
+import { returnedRows } from '../common/returned-rows.js';
 
 export type MarkInput = { lat?: number | null; lng?: number | null; photo?: string | null; source?: 'app' | 'manual' };
 
@@ -63,11 +64,11 @@ export class HrAttendanceService {
   async updateShift(id: number, dto: UpsertShiftDto) {
     const days = this.checkShift(dto);
     try {
-      const rows = await this.dataSource.query(
+      const rows = returnedRows(await this.dataSource.query(
         `UPDATE hr_shifts SET name = $2, start_time = $3, end_time = $4, grace_min = $5, work_days = $6, is_active = COALESCE($7, is_active)
          WHERE id = $1 RETURNING id`,
         [id, dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.isActive ?? null],
-      );
+      ));
       if (!rows.length) throw new NotFoundException('Smena topilmadi');
       return { id };
     } catch (error) {
@@ -81,10 +82,10 @@ export class HrAttendanceService {
       const shift = await this.dataSource.query(`SELECT id FROM hr_shifts WHERE id = $1 AND is_active`, [shiftId]);
       if (!shift.length) throw new BadRequestException('Smena topilmadi yoki o‘chirilgan');
     }
-    const rows = await this.dataSource.query(
+    const rows = returnedRows(await this.dataSource.query(
       `UPDATE employees e SET shift_id = $1, updated_at = now() WHERE e.id = $2 AND ${this.scopeSql(scope, '$3')} RETURNING e.id`,
       [shiftId, employeeId, scope.ids],
-    );
+    ));
     if (!rows.length) throw new NotFoundException('Xodim topilmadi');
     return { id: employeeId, shiftId };
   }
@@ -99,10 +100,10 @@ export class HrAttendanceService {
   }
 
   async setFilialGeo(filialId: number, dto: FilialGeoDto) {
-    const rows = await this.dataSource.query(
+    const rows = returnedRows(await this.dataSource.query(
       `UPDATE filials SET geo_lat = $2, geo_lng = $3, geo_radius_m = $4 WHERE id = $1 RETURNING id`,
       [filialId, dto.lat, dto.lng, dto.radiusM],
-    );
+    ));
     if (!rows.length) throw new NotFoundException('Filial topilmadi');
     return { id: filialId, ...dto };
   }
@@ -230,7 +231,8 @@ export class HrAttendanceService {
               s.grace_min AS "graceMin", s.work_days AS "workDays",
               a.id AS "attendanceId", a.check_in_at AS "checkInAt", a.check_out_at AS "checkOutAt", a.late_min AS "lateMin",
               a.early_leave_min AS "earlyLeaveMin", a.flags, a.review_status AS "reviewStatus", a.review_note AS "reviewNote",
-              a.check_in_dist_m AS "checkInDistM", a.check_in_photo AS "checkInPhoto", a.check_out_photo AS "checkOutPhoto", a.source
+              a.check_in_dist_m AS "checkInDistM", a.check_in_photo AS "checkInPhoto", a.check_out_photo AS "checkOutPhoto", a.source,
+              EXISTS (SELECT 1 FROM hr_leave_requests l WHERE l.employee_id = e.id AND l.status = 'approved' AND $2::date BETWEEN l.date_from AND l.date_to) AS "onLeave"
        FROM employees e
        LEFT JOIN filials f ON f.id = e.filial_id
        LEFT JOIN hr_positions p ON p.id = e.position_id
@@ -251,7 +253,7 @@ export class HrAttendanceService {
       const record = row.attendanceId
         ? { checkInAt: row.checkInAt as string | null, checkOutAt: row.checkOutAt as string | null, lateMin: row.lateMin as number, reviewStatus: row.reviewStatus as string }
         : null;
-      const status = dayStatus({ record, employeeStatus: row.status as string, shift, weekday, nowMinutes: clock.minutes, isToday });
+      const status = dayStatus({ record, employeeStatus: row.onLeave ? 'leave' : (row.status as string), shift, weekday, nowMinutes: clock.minutes, isToday });
       counts[status] += 1;
       if (!shift) counts.noShift += 1;
       const flags = (row.flags as string[] | null) ?? [];
@@ -271,13 +273,13 @@ export class HrAttendanceService {
   // ---- Tekshiruv ----
 
   async review(id: number, dto: ReviewAttendanceDto, userId: number, scope: FilialScope) {
-    const rows = await this.dataSource.query(
+    const rows = returnedRows(await this.dataSource.query(
       `UPDATE hr_attendance a SET review_status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now()
        FROM employees e
        WHERE a.id = $1 AND e.id = a.employee_id AND ${this.scopeSql(scope, '$5')}
        RETURNING a.id`,
       [id, dto.status, dto.note?.trim() || null, userId, scope.ids],
-    );
+    ));
     if (!rows.length) throw new NotFoundException('Davomat yozuvi topilmadi');
     await this.probation.syncReview(id, dto.status);
     return { id, status: dto.status };

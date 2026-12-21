@@ -1,0 +1,281 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import type { FilialScope } from '../filials/filial-scope.js';
+import type { GeneratePayrollDto, HrLeaveCreateDto, LeaveDecisionDto, LeaveRequestDto, PayrollAdjustmentDto } from './dto/payroll.dto.js';
+import { computePayroll, leaveDays, type LeaveSpan } from './hr-payroll-logic.js';
+import { HrProbationService } from './hr-probation.service.js';
+import { returnedRows } from '../common/returned-rows.js';
+
+const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name))`;
+const MAX_LEAVE_DAYS = 60;
+
+type EmployeeRow = { id: number; hireDate: string | null; workDays: number[] | null };
+
+@Injectable()
+export class HrPayrollService {
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService) {}
+
+  private scopeSql(scope: FilialScope, param: string): string {
+    return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
+  }
+
+  // ---- Ta'til so'rovlari ----
+
+  private validateRange(dto: LeaveRequestDto, today: string, allowPast: boolean) {
+    if (dto.dateTo < dto.dateFrom) throw new BadRequestException('Tugash sanasi boshlanishdan oldin bölişi mümkin emas');
+    if (!allowPast && dto.dateFrom < today) throw new BadRequestException('Ta‘til sanasi bugundan oldin bölişi mümkin emas');
+    if (leaveDays(dto.dateFrom, dto.dateTo) > MAX_LEAVE_DAYS) throw new BadRequestException(`Ta‘til ${MAX_LEAVE_DAYS} kundan oshmasligi kerak`);
+  }
+
+  private async assertNoOverlap(employeeId: number, from: string, to: string) {
+    const rows = await this.dataSource.query(
+      `SELECT 1 FROM hr_leave_requests WHERE employee_id = $1 AND status IN ('pending','approved') AND date_from <= $3 AND date_to >= $2 LIMIT 1`,
+      [employeeId, from, to],
+    );
+    if (rows.length) throw new ConflictException('Bu sanalarda ta‘til so‘rovi allaqachon bor');
+  }
+
+  /** Xodim (Mini App) o'z so'rovini yozadi. */
+  async createOwn(employeeId: number, dto: LeaveRequestDto, today: string) {
+    this.validateRange(dto, today, false);
+    await this.assertNoOverlap(employeeId, dto.dateFrom, dto.dateTo);
+    const [row] = await this.dataSource.query(
+      `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null],
+    );
+    return { id: row.id };
+  }
+
+  async listOwn(employeeId: number) {
+    return this.dataSource.query(
+      `SELECT id, kind, to_char(date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(date_to, 'YYYY-MM-DD') AS "dateTo", reason, status,
+              decision_note AS "decisionNote", created_at AS "createdAt"
+         FROM hr_leave_requests WHERE employee_id = $1 ORDER BY created_at DESC LIMIT 20`,
+      [employeeId],
+    );
+  }
+
+  async cancelOwn(employeeId: number, id: number) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_leave_requests SET status = 'cancelled' WHERE id = $1 AND employee_id = $2 AND status = 'pending' RETURNING id`,
+      [id, employeeId],
+    ));
+    if (!rows.length) throw new NotFoundException('So‘rov topilmadi yoki allaqachon ko‘rib chiqilgan');
+    return { id };
+  }
+
+  async listAll(scope: FilialScope, status?: string, filialId?: number) {
+    if (filialId && !scope.ids.includes(filialId)) throw new NotFoundException('Filial topilmadi');
+    const ids = filialId ? [filialId] : scope.ids;
+    const rows = await this.dataSource.query(
+      `SELECT l.id, l.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
+              l.kind, to_char(l.date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(l.date_to, 'YYYY-MM-DD') AS "dateTo",
+              (l.date_to - l.date_from + 1) AS days, l.reason, l.status, l.decision_note AS "decisionNote", l.created_at AS "createdAt"
+         FROM hr_leave_requests l
+         JOIN employees e ON e.id = l.employee_id
+         LEFT JOIN filials f ON f.id = e.filial_id
+         LEFT JOIN hr_positions p ON p.id = e.position_id
+        WHERE ${this.scopeSql(scope, '$1')} AND ($2::text IS NULL OR l.status = $2)
+        ORDER BY (l.status = 'pending') DESC, l.date_from DESC LIMIT 300`,
+      [ids, status || null],
+    );
+    const counts = await this.dataSource.query(
+      `SELECT l.status, count(*)::int AS n FROM hr_leave_requests l JOIN employees e ON e.id = l.employee_id
+        WHERE ${this.scopeSql(scope, '$1')} GROUP BY l.status`, [ids]);
+    return { items: rows, counts: Object.fromEntries(counts.map((c: { status: string; n: number }) => [c.status, c.n])) };
+  }
+
+  async decide(id: number, dto: LeaveDecisionDto, userId: number, scope: FilialScope) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_leave_requests l SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4
+         FROM employees e WHERE l.id = $1 AND e.id = l.employee_id AND ${this.scopeSql(scope, '$5')} AND l.status = 'pending'
+       RETURNING l.id`,
+      [id, dto.decision, userId, dto.note || null, scope.ids],
+    ));
+    if (!rows.length) throw new NotFoundException('So‘rov topilmadi yoki allaqachon ko‘rib chiqilgan');
+    return { id, status: dto.decision };
+  }
+
+  /** HR xodim nomidan ta'til yozadi: darhol tasdiqlangan. */
+  async createByHr(dto: HrLeaveCreateDto, userId: number, scope: FilialScope, today: string) {
+    const emp = await this.dataSource.query(`SELECT e.id FROM employees e WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')}`, [dto.employeeId, scope.ids]);
+    if (!emp.length) throw new NotFoundException('Xodim topilmadi');
+    this.validateRange(dto, today, true);
+    await this.assertNoOverlap(dto.employeeId, dto.dateFrom, dto.dateTo);
+    const [row] = await this.dataSource.query(
+      `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason, status, decided_by, decided_at)
+       VALUES ($1, $2, $3, $4, $5, 'approved', $6, now()) RETURNING id`,
+      [dto.employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null, userId],
+    );
+    return { id: row.id };
+  }
+
+  // ---- Oylik hisob ----
+
+  private async approvedLeaves(employeeId: number, month: string): Promise<LeaveSpan[]> {
+    const rows = await this.dataSource.query(
+      `SELECT to_char(date_from, 'YYYY-MM-DD') AS "from", to_char(date_to, 'YYYY-MM-DD') AS "to", kind
+         FROM hr_leave_requests
+        WHERE employee_id = $1 AND status = 'approved'
+          AND date_from <= (($2 || '-01')::date + interval '1 month' - interval '1 day') AND date_to >= ($2 || '-01')::date`,
+      [employeeId, month],
+    );
+    return rows as LeaveSpan[];
+  }
+
+  /** Oyni hisoblab, har faol xodim uchun qoralama yozadi. Tasdiqlangan va to'langanlarga tegilmaydi. */
+  async generate(dto: GeneratePayrollDto, scope: FilialScope, today: string) {
+    if (dto.filialId && !scope.ids.includes(dto.filialId)) throw new NotFoundException('Filial topilmadi');
+    const ids = dto.filialId ? [dto.filialId] : scope.ids;
+    const employees = await this.dataSource.query(
+      `SELECT e.id, to_char(e.hire_date, 'YYYY-MM-DD') AS "hireDate", s.work_days AS "workDays"
+         FROM employees e LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active
+        WHERE ${this.scopeSql(scope, '$1')} AND e.status IN ('active', 'leave')`,
+      [ids],
+    );
+    let created = 0;
+    let skipped = 0;
+    for (const emp of employees as EmployeeRow[]) {
+      if (await this.recalc(emp, dto.month, today)) created += 1; else skipped += 1;
+    }
+    return { month: dto.month, calculated: created, skipped };
+  }
+
+  /** Bitta xodim hisobini qayta hisoblaydi. Tasdiqlangan yoki to'langan bo'lsa false qaytaradi. */
+  private async recalc(emp: EmployeeRow, month: string, today: string): Promise<boolean> {
+    const exists = await this.dataSource.query(`SELECT id, status FROM hr_payroll WHERE employee_id = $1 AND month = $2`, [emp.id, month]);
+    if (exists.length && exists[0].status !== 'draft') return false;
+    const pay = await this.probation.resolveForEmployee(emp.id);
+    const attendance = await this.dataSource.query(
+      `SELECT to_char(work_date, 'YYYY-MM-DD') AS date, check_in_at AS "checkInAt", late_min AS "lateMin"
+         FROM hr_attendance WHERE employee_id = $1 AND to_char(work_date, 'YYYY-MM') = $2 AND review_status <> 'rejected'`,
+      [emp.id, month],
+    );
+    const adjustments = exists.length
+      ? await this.dataSource.query(`SELECT kind, amount::float8 AS amount FROM hr_payroll_adjustments WHERE payroll_id = $1`, [exists[0].id])
+      : [];
+    const [advance] = await this.dataSource.query(
+      `SELECT COALESCE(sum(amount), 0)::float8 AS total FROM hr_probation_payments
+        WHERE employee_id = $1 AND (deducted_month IS NULL OR to_char(deducted_month, 'YYYY-MM') = $2)`,
+      [emp.id, month],
+    );
+    const base = pay.monthlySalary.value ?? 0;
+    const result = computePayroll({
+      month, today, base, workDays: emp.workDays, since: emp.hireDate,
+      presentDates: attendance.filter((a: { checkInAt: string | null }) => a.checkInAt).map((a: { date: string }) => a.date),
+      lateMinutes: attendance.reduce((sum: number, a: { lateMin: number }) => sum + (a.lateMin || 0), 0),
+      leaves: await this.approvedLeaves(emp.id, month), probationDeduction: advance.total, adjustments,
+    });
+    await this.dataSource.query(
+      `INSERT INTO hr_payroll (employee_id, month, base, planned_days, present_days, paid_leave_days, unpaid_leave_days, absent_days, late_min,
+                               day_rate, absent_deduction, unpaid_deduction, probation_deduction, adjustments_total, net)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+       ON CONFLICT (employee_id, month) DO UPDATE SET base = EXCLUDED.base, planned_days = EXCLUDED.planned_days,
+         present_days = EXCLUDED.present_days, paid_leave_days = EXCLUDED.paid_leave_days, unpaid_leave_days = EXCLUDED.unpaid_leave_days,
+         absent_days = EXCLUDED.absent_days, late_min = EXCLUDED.late_min, day_rate = EXCLUDED.day_rate,
+         absent_deduction = EXCLUDED.absent_deduction, unpaid_deduction = EXCLUDED.unpaid_deduction,
+         probation_deduction = EXCLUDED.probation_deduction, adjustments_total = EXCLUDED.adjustments_total, net = EXCLUDED.net, updated_at = now()`,
+      [emp.id, month, base, result.planned, result.present, result.paidLeave, result.unpaidLeave, result.absent,
+        result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.probationDeduction, result.adjustmentsTotal, result.net],
+    );
+    return true;
+  }
+
+  private async recalcEmployee(employeeId: number, month: string, today: string) {
+    const [emp] = await this.dataSource.query(
+      `SELECT e.id, to_char(e.hire_date, 'YYYY-MM-DD') AS "hireDate", s.work_days AS "workDays"
+         FROM employees e LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active WHERE e.id = $1`, [employeeId]);
+    if (emp) await this.recalc(emp as EmployeeRow, month, today);
+  }
+
+  async list(month: string, scope: FilialScope, filialId?: number) {
+    if (filialId && !scope.ids.includes(filialId)) throw new NotFoundException('Filial topilmadi');
+    const ids = filialId ? [filialId] : scope.ids;
+    const items = await this.dataSource.query(
+      `SELECT r.id, r.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
+              r.base::float8 AS base, r.planned_days AS "plannedDays", r.present_days AS "presentDays", r.paid_leave_days AS "paidLeaveDays",
+              r.unpaid_leave_days AS "unpaidLeaveDays", r.absent_days AS "absentDays", r.late_min AS "lateMin", r.day_rate::float8 AS "dayRate",
+              r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction",
+              r.probation_deduction::float8 AS "probationDeduction", r.adjustments_total::float8 AS "adjustmentsTotal",
+              r.net::float8 AS net, r.status, r.paid_at AS "paidAt"
+         FROM hr_payroll r JOIN employees e ON e.id = r.employee_id
+         LEFT JOIN filials f ON f.id = e.filial_id LEFT JOIN hr_positions p ON p.id = e.position_id
+        WHERE r.month = $2 AND ${this.scopeSql(scope, '$1')} ORDER BY "fullName"`,
+      [ids, month],
+    );
+    const sum = (key: string) => items.reduce((s: number, r: Record<string, number>) => s + (r[key] || 0), 0);
+    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('absentDeduction') + sum('unpaidDeduction') + sum('probationDeduction') } };
+  }
+
+  async detail(id: number, scope: FilialScope) {
+    const [row] = await this.dataSource.query(
+      `SELECT r.id, r.status, r.month FROM hr_payroll r JOIN employees e ON e.id = r.employee_id WHERE r.id = $1 AND ${this.scopeSql(scope, '$2')}`,
+      [id, scope.ids],
+    );
+    if (!row) throw new NotFoundException('Hisob topilmadi');
+    const adjustments = await this.dataSource.query(
+      `SELECT id, kind, amount::float8 AS amount, note, created_at AS "createdAt" FROM hr_payroll_adjustments WHERE payroll_id = $1 ORDER BY id`, [id]);
+    return { ...row, adjustments };
+  }
+
+  private async draftOf(id: number, scope: FilialScope) {
+    const [row] = await this.dataSource.query(
+      `SELECT r.id, r.status, r.month, r.employee_id AS "employeeId" FROM hr_payroll r JOIN employees e ON e.id = r.employee_id
+        WHERE r.id = $1 AND ${this.scopeSql(scope, '$2')}`, [id, scope.ids]);
+    if (!row) throw new NotFoundException('Hisob topilmadi');
+    if (row.status !== 'draft') throw new ConflictException('Tasdiqlangan hisobni o‘zgartirib bö‘lmaydi');
+    return row as { id: number; status: string; month: string; employeeId: number };
+  }
+
+  async addAdjustment(id: number, dto: PayrollAdjustmentDto, userId: number, scope: FilialScope, today: string) {
+    const row = await this.draftOf(id, scope);
+    await this.dataSource.query(`INSERT INTO hr_payroll_adjustments (payroll_id, kind, amount, note, created_by) VALUES ($1,$2,$3,$4,$5)`,
+      [id, dto.kind, dto.amount, dto.note, userId]);
+    await this.recalcEmployee(row.employeeId, row.month, today);
+    return this.detail(id, scope);
+  }
+
+  async removeAdjustment(id: number, adjustmentId: number, scope: FilialScope, today: string) {
+    const row = await this.draftOf(id, scope);
+    const rows = returnedRows(await this.dataSource.query(`DELETE FROM hr_payroll_adjustments WHERE id = $1 AND payroll_id = $2 RETURNING id`, [adjustmentId, id]));
+    if (!rows.length) throw new NotFoundException('Yozuv topilmadi');
+    await this.recalcEmployee(row.employeeId, row.month, today);
+    return this.detail(id, scope);
+  }
+
+  /** Tasdiqlash: sinov avanslari shu oyga bog'lanadi (keyingi oyda qayta ushlanmaydi). */
+  async approve(id: number, userId: number, scope: FilialScope) {
+    const row = await this.draftOf(id, scope);
+    await this.dataSource.transaction(async (m) => {
+      await m.query(`UPDATE hr_payroll SET status = 'approved', approved_by = $2, approved_at = now(), updated_at = now() WHERE id = $1`, [id, userId]);
+      await m.query(
+        `UPDATE hr_probation_payments SET deducted_month = ($2 || '-01')::date WHERE employee_id = $1 AND deducted_month IS NULL`,
+        [row.employeeId, row.month],
+      );
+    });
+    return { id, status: 'approved' };
+  }
+
+  async pay(id: number, scope: FilialScope) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_payroll r SET status = 'paid', paid_at = now(), updated_at = now()
+         FROM employees e WHERE r.id = $1 AND e.id = r.employee_id AND ${this.scopeSql(scope, '$2')} AND r.status = 'approved' RETURNING r.id`,
+      [id, scope.ids],
+    ));
+    if (!rows.length) throw new ConflictException('Hisob topilmadi yoki tasdiqlanmagan');
+    return { id, status: 'paid' };
+  }
+
+  /** Xodimning o'z oylik varaqasi: oxirgi tasdiqlangan hisob. */
+  async myLatest(employeeId: number) {
+    const [row] = await this.dataSource.query(
+      `SELECT month, base::float8 AS base, present_days AS "presentDays", planned_days AS "plannedDays", absent_days AS "absentDays",
+              paid_leave_days AS "paidLeaveDays", unpaid_leave_days AS "unpaidLeaveDays", absent_deduction::float8 AS "absentDeduction",
+              unpaid_deduction::float8 AS "unpaidDeduction", probation_deduction::float8 AS "probationDeduction",
+              adjustments_total::float8 AS "adjustmentsTotal", net::float8 AS net, status
+         FROM hr_payroll WHERE employee_id = $1 AND status IN ('approved','paid') ORDER BY month DESC LIMIT 1`,
+      [employeeId],
+    );
+    return row ?? null;
+  }
+}

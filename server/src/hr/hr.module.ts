@@ -10,14 +10,16 @@ import { HrApplicationsController, HrPublicVacancyController } from './hr-applic
 import { HrApplicationsService } from './hr-applications.service.js';
 import { HrTestsController } from './hr-tests.controller.js';
 import { HrTestsService } from './hr-tests.service.js';
+import { HrPayrollController } from './hr-payroll.controller.js';
+import { HrPayrollService } from './hr-payroll.service.js';
 import { HrProbationController } from './hr-probation.controller.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { HrService } from './hr.service.js';
 
 @Module({
   imports: [AuthModule],
-  controllers: [HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController],
-  providers: [HrService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrApplicationsService, HrMeGuard],
+  controllers: [HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController],
+  providers: [HrService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrApplicationsService, HrPayrollService, HrMeGuard],
   exports: [HrAttendanceService],
 })
 export class HrModule {}
