@@ -322,6 +322,12 @@ export class HrAttendanceService {
     };
   }
 
+  /** HR/menejer ko'rishi uchun: xodim filial doirasida bo'lsa ruxsat (bo'shatilgan xodim ham ko'rinadi). */
+  async assertVisible(employeeId: number, scope: FilialScope): Promise<void> {
+    const rows = await this.dataSource.query(`SELECT 1 FROM employees e WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')}`, [employeeId, scope.ids]);
+    if (!rows.length) throw new NotFoundException('Xodim topilmadi');
+  }
+
   async month(employeeId: number, month: string | undefined, now = new Date()) {
     const clock = tashkentClock(now);
     const target = month ?? clock.date.slice(0, 7);

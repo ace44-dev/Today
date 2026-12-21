@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { FileSpreadsheet, UserPlus, UsersRound } from "lucide-react";
 import { hrPath } from "../services/subdomains";
 import {
@@ -8,22 +8,15 @@ import {
   listEmployees,
   type EmployeeListItem,
   type EmployeeStats,
-  type EmployeeStatus,
   type HrDepartment,
 } from "../services/hrApi";
 import EmployeeDialog from "./EmployeeDialog";
+import { STATUS_LABEL, STATUS_STYLE } from "./employeeStatus";
 import { SearchBox, FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { Badge, EmptyState, PageHeader, money, primaryButton, secondaryButton } from "./ui";
 import { useDebounced } from "./usePagedList";
 
-const STATUS_STYLE: Record<EmployeeStatus, string> = {
-  active: "bg-emerald-50 text-emerald-700",
-  probation: "bg-sky-50 text-sky-700",
-  leave: "bg-amber-50 text-amber-700",
-  dismissed: "bg-gray-100 text-gray-600",
-};
-const STATUS_LABEL = Object.fromEntries(STATUS_OPTIONS.map((item) => [item.value, item.label])) as Record<EmployeeStatus, string>;
 const PAY_SUFFIX = { monthly: "/ oy", daily: "/ kun", hourly: "/ soat" } as const;
 
 const fmtDate = (iso: string | null) => (iso ? iso.split("-").reverse().join(".") : "—");
@@ -41,6 +34,7 @@ export default function EmployeesPage() {
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<{ id: number | null } | null>(null);
   const search = useDebounced(query.trim());
+  const navigate = useNavigate();
 
   const loadStructure = useCallback(() => {
     getHrStructure().then(setStructure).catch(() => undefined);
@@ -110,8 +104,8 @@ export default function EmployeesPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {items.map((item) => (
-                <tr key={item.id} tabIndex={0} onClick={() => setDialog({ id: item.id })}
-                  onKeyDown={(event) => { if (event.key === "Enter") setDialog({ id: item.id }); }}
+                <tr key={item.id} tabIndex={0} onClick={() => navigate(hrPath(`/employees/${item.id}`))}
+                  onKeyDown={(event) => { if (event.key === "Enter") navigate(hrPath(`/employees/${item.id}`)); }}
                   className="cursor-pointer transition hover:bg-green-50/50 focus:bg-green-50/50 focus:outline-none">
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-3">

@@ -35,6 +35,7 @@ import EmployeesImportPage from './admin/EmployeesImportPage';
 import HrAttendancePage from './admin/HrAttendancePage';
 import HrTestsPage from './admin/HrTestsPage';
 import HrApplicationsPage from './admin/HrApplicationsPage';
+import EmployeeProfilePage from './admin/EmployeeProfilePage';
 import VacancyPage from './vacancy/VacancyPage';
 import HrSettingsPage from './admin/HrSettingsPage';
 import BooksPage from './admin/BooksPage';
@@ -247,6 +248,7 @@ function hrRoutes(prefix: string) {
         <Route index element={<Navigate to="employees" replace />} />
         <Route path="employees" element={<EmployeesPage />} />
         <Route path="employees/import" element={<EmployeesImportPage />} />
+        <Route path="employees/:id" element={<EmployeeProfilePage />} />
         <Route path="attendance" element={<HrAttendancePage />} />
         <Route path="applications" element={<HrApplicationsPage />} />
         <Route path="tests" element={<HrTestsPage />} />

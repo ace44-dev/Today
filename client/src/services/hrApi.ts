@@ -228,7 +228,8 @@ export const createTestQuestion = (body: TestQuestionInput) =>
 export const updateTestQuestion = (id: number, body: TestQuestionInput) =>
   adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 export const removeTestQuestion = (id: number) => adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "DELETE" });
-export const listTestResults = () => adminApi<TestResult[]>("/hr/tests/results?limit=100");
+export const listTestResults = (employeeId?: number) =>
+  adminApi<TestResult[]>(`/hr/tests/results${buildQuery({ employeeId: employeeId ? String(employeeId) : undefined, limit: "100" })}`);
 
 // ---- Ishga kirish arizalari ----
 export type ApplicationStatus = "new" | "review" | "invited" | "rejected";
@@ -243,3 +244,12 @@ export const updateApplication = (id: number, body: { status?: "new" | "review" 
   adminApi<{ id: number }>(`/hr/applications/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 export const inviteApplication = (id: number) =>
   adminApi<{ employeeId: number; probationStarted: boolean }>(`/hr/applications/${id}/invite`, { method: "POST" });
+
+// ---- Xodim oyi (davomat) ----
+export interface EmployeeMonthDay { date: string; checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; workedMin: number; flags: string[]; reviewStatus: string | null }
+export interface EmployeeMonth {
+  month: string; today: string; since: string; days: EmployeeMonthDay[];
+  summary: { plannedDays: number; presentDays: number; lateDays: number; absentDays: number; lateMinutes: number; workedMinutes: number };
+}
+export const getEmployeeMonth = (employeeId: number, month: string) =>
+  adminApi<EmployeeMonth>(`/hr/attendance/employees/${employeeId}/month${buildQuery({ month })}`);

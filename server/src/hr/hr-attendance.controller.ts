@@ -77,6 +77,13 @@ export class HrAttendanceController {
   }
 
   @Roles('superadmin', 'hr')
+  @Get('employees/:id/month')
+  async employeeMonth(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope, @Query('month') month?: string) {
+    await this.attendance.assertVisible(id, scope);
+    return this.attendance.month(id, month);
+  }
+
+  @Roles('superadmin', 'hr')
   @Get('filial-geo')
   filialGeo() {
     return this.attendance.listFilialGeo();
