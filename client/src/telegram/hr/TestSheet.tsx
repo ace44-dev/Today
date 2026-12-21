@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { hrTestFinish, hrTestStart, type HrTestKind, type HrTestResult, type HrTestStart } from './hrApi';
 import { haptic } from '../mobile/telegramChrome';
 
@@ -10,21 +10,35 @@ export default function TestSheet({ token, kind, onClose }: { token: string; kin
   const [result, setResult] = useState<HrTestResult | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [left, setLeft] = useState<number | null>(null);
+  const sent = useRef(false);
 
   const begin = async () => {
     setBusy(true); setError('');
     try {
       const started = await hrTestStart(token, kind);
       setTest(started); setAnswers(started.items.map(() => null)); setIndex(0);
+      setLeft(started.durationMin ? Math.max(0, started.durationMin * 60 - started.elapsedSec) : null);
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
 
   const finish = async () => {
-    if (!test) return;
+    if (!test || sent.current) return;
+    sent.current = true;
     setBusy(true); setError('');
     try { setResult(await hrTestFinish(token, test.id, answers)); haptic.tap(); }
-    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+    catch (err) { setError((err as Error).message); sent.current = false; } finally { setBusy(false); }
   };
+
+  // Vaqt tugasa, javoblar shu holatda avtomatik yuboriladi.
+  const finishRef = useRef(finish);
+  useEffect(() => { finishRef.current = finish; });
+  useEffect(() => {
+    if (left === null || result) return;
+    if (left <= 0) { void finishRef.current(); return; }
+    const timer = setTimeout(() => setLeft((value) => (value === null ? null : value - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [left, result]);
 
   const title = kind === 'probation' ? 'Yakuniy test' : 'Davriy test';
 
@@ -39,6 +53,21 @@ export default function TestSheet({ token, kind, onClose }: { token: string; kin
           <p className={`hr-quiz-verdict ${result.passed ? 'ok' : 'no'}`}>
             {result.passed ? 'Testdan o‘tdingiz' : `O‘tmadingiz (kerak: ${result.passPercent}%)`}
           </p>
+          {result.mistakes.length > 0 && (
+            <details className="hr-quiz-mistakes">
+              <summary>Xatolar ({result.mistakes.length})</summary>
+              <ul>
+                {result.mistakes.map((m, i) => (
+                  <li key={i}>
+                    <b>{m.text}</b>
+                    <span className="no">Sizning javobingiz: {m.yourAnswer ?? 'belgilanmagan'}</span>
+                    <span className="ok">To‘g‘ri javob: {m.correctAnswer}</span>
+                    {m.explanation && <em>{m.explanation}</em>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
         <button className="hr-go in" onClick={onClose}>Yopiş</button>
       </div>
@@ -70,6 +99,7 @@ export default function TestSheet({ token, kind, onClose }: { token: string; kin
     <div className="hr-sheet light" role="dialog" aria-label={title}>
       <div className="hr-quiz-top">
         <span>{index + 1} / {test.items.length}</span>
+        {left !== null && <span className={`hr-quiz-timer${left <= 60 ? ' low' : ''}`} role="timer" aria-label="Qolgan vaqt">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
         <div className="hr-quiz-bar" role="progressbar" aria-valuemin={0} aria-valuemax={test.items.length} aria-valuenow={index + 1}>
           <i style={{ width: `${((index + 1) / test.items.length) * 100}%` }} />
         </div>
@@ -77,6 +107,7 @@ export default function TestSheet({ token, kind, onClose }: { token: string; kin
       <div className="hr-quiz-body">
         {item.level && <span className="hr-quiz-tag">{item.level}</span>}
         <h2 className="hr-quiz-q">{item.text}</h2>
+        {item.imageUrl && <img className="hr-quiz-img" src={item.imageUrl} alt="" />}
         <div className="hr-quiz-options" role="radiogroup" aria-label="Variantlar">
           {item.options.map((option, i) => (
             <button key={i} role="radio" aria-checked={picked === i} className={`hr-quiz-opt${picked === i ? ' on' : ''}`} onClick={() => pick(i)}>

@@ -34,6 +34,7 @@ import EmployeesPage from './admin/EmployeesPage';
 import EmployeesImportPage from './admin/EmployeesImportPage';
 import HrAttendancePage from './admin/HrAttendancePage';
 import HrTestsPage from './admin/HrTestsPage';
+import HrTestEditorPage from './admin/HrTestEditorPage';
 import HrLeavesPage from './admin/HrLeavesPage';
 import HrPayrollPage from './admin/HrPayrollPage';
 import HrApplicationsPage from './admin/HrApplicationsPage';
@@ -256,6 +257,7 @@ function hrRoutes(prefix: string) {
         <Route path="leaves" element={<HrLeavesPage />} />
         <Route path="payroll" element={<HrPayrollPage />} />
         <Route path="tests" element={<HrTestsPage />} />
+        <Route path="tests/:id" element={<HrTestEditorPage />} />
         <Route path="settings" element={<HrSettingsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>

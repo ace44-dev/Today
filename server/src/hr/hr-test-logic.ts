@@ -2,8 +2,8 @@
 
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 export type Level = (typeof LEVELS)[number];
-export type BankQuestion = { id: number; level: string | null; text: string; options: string[]; correct: number };
-export type TestItem = { qid: number; level: string | null; text: string; options: string[]; correct: number };
+export type BankQuestion = { id: number; level: string | null; text: string; options: string[]; correct: number; imageUrl?: string | null; explanation?: string | null };
+export type TestItem = { qid: number; level: string | null; text: string; options: string[]; correct: number; imageUrl?: string | null; explanation?: string | null };
 export type Rng = () => number;
 
 export function shuffle<T>(input: readonly T[], rng: Rng = Math.random): T[] {
@@ -49,7 +49,7 @@ export function pickQuestions(bank: readonly BankQuestion[], n: number, seen: Re
 export function buildItems(questions: readonly BankQuestion[], rng: Rng = Math.random): TestItem[] {
   return questions.map((q) => {
     const order = shuffle(q.options.map((_, index) => index), rng);
-    return { qid: q.id, level: q.level, text: q.text, options: order.map((i) => q.options[i]), correct: order.indexOf(q.correct) };
+    return { qid: q.id, level: q.level, text: q.text, options: order.map((i) => q.options[i]), correct: order.indexOf(q.correct), imageUrl: q.imageUrl ?? null, explanation: q.explanation ?? null };
   });
 }
 

@@ -215,19 +215,31 @@ export const markProbationPaid = (paymentId: number, paid: boolean) =>
 /** `A0` = birinchi darajadan ham o'tmagan. */
 export const levelLabel = (level: string | null) => (level === "A0" ? "A1 dan past" : level ?? "—");
 export const TEST_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
-export interface TestQuestion { id: number; departmentId: number; departmentName: string; level: string | null; text: string; options: string[]; correct: number; isActive: boolean }
-export interface TestQuestionInput { departmentId: number; level: string | null; text: string; options: string[]; correct: number }
-export interface TestSummaryRow { departmentId: number; departmentName: string; level: string | null; count: number }
-export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; kind: "probation" | "periodic"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
+export type PaperStatus = "draft" | "published" | "archived";
+export interface TestPaper {
+  id: number; departmentId: number; departmentName: string; title: string; description: string | null; status: PaperStatus;
+  durationMin: number | null; passPercent: number | null; questionCount: number | null; updatedAt: string;
+  /** Ro'yxatda savollar soni; to'liq ma'lumotda `TestPaperFull.questions` massiv. */
+  questions?: number; taken?: number; avgPercent?: number | null;
+}
+export interface PaperQuestion { id?: number; level: string | null; text: string; options: string[]; correct: number; imageUrl: string | null; explanation: string | null }
+export interface TestPaperFull extends Omit<TestPaper, "questions"> { questions: Array<PaperQuestion & { id: number }> }
+export interface PaperStats { taken: number; avgPercent: number | null; passRate: number | null; questions: Array<{ qid: number; shown: number; correctRate: number }> }
+export interface PaperMeta { title?: string; description?: string; status?: PaperStatus; durationMin?: number | null; passPercent?: number | null; questionCount?: number | null }
+export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
 
-export const listTestQuestions = (params: { departmentId?: number; level?: string }) =>
-  adminApi<TestQuestion[]>(`/hr/tests/questions${buildQuery({ departmentId: params.departmentId ? String(params.departmentId) : undefined, level: params.level })}`);
-export const getTestSummary = () => adminApi<TestSummaryRow[]>("/hr/tests/summary");
-export const createTestQuestion = (body: TestQuestionInput) =>
-  adminApi<{ id: number }>("/hr/tests/questions", { method: "POST", body: JSON.stringify(body) });
-export const updateTestQuestion = (id: number, body: TestQuestionInput) =>
-  adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "PATCH", body: JSON.stringify(body) });
-export const removeTestQuestion = (id: number) => adminApi<{ id: number }>(`/hr/tests/questions/${id}`, { method: "DELETE" });
+export const listTestDepartments = () => adminApi<Array<{ id: number; name: string; papers: number; published: number }>>("/hr/tests/departments");
+export const listTestPapers = (params: { departmentId?: number; status?: string }) =>
+  adminApi<TestPaper[]>(`/hr/tests/papers${buildQuery({ departmentId: params.departmentId ? String(params.departmentId) : undefined, status: params.status })}`);
+export const createTestPaper = (body: PaperMeta & { departmentId: number; title: string }) =>
+  adminApi<{ id: number }>("/hr/tests/papers", { method: "POST", body: JSON.stringify(body) });
+export const getTestPaper = (id: number) => adminApi<TestPaperFull>(`/hr/tests/papers/${id}`);
+export const updateTestPaper = (id: number, body: PaperMeta) => adminApi<{ id: number }>(`/hr/tests/papers/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const saveTestPaperQuestions = (id: number, questions: PaperQuestion[]) =>
+  adminApi<TestPaperFull>(`/hr/tests/papers/${id}/questions`, { method: "PUT", body: JSON.stringify({ questions }) });
+export const duplicateTestPaper = (id: number) => adminApi<{ id: number }>(`/hr/tests/papers/${id}/duplicate`, { method: "POST" });
+export const deleteTestPaper = (id: number) => adminApi<{ id: number }>(`/hr/tests/papers/${id}`, { method: "DELETE" });
+export const getTestPaperStats = (id: number) => adminApi<PaperStats>(`/hr/tests/papers/${id}/stats`);
 export const listTestResults = (employeeId?: number) =>
   adminApi<TestResult[]>(`/hr/tests/results${buildQuery({ employeeId: employeeId ? String(employeeId) : undefined, limit: "100" })}`);
 

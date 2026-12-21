@@ -1,38 +1,54 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { UpsertQuestionDto } from './dto/test.dto.js';
+import { CreatePaperDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
+import { HrTestPapersService } from './hr-test-papers.service.js';
 import { HrTestsService } from './hr-tests.service.js';
 
 const num = (value?: string) => { const n = Number(value); return Number.isInteger(n) && n > 0 ? n : undefined; };
 
-/** HR: xodim testlari banki va natijalari. */
+/** HR: xodim testlari (varaqlar), savol muharriri, statistika va natijalar. */
 @ApiTags('HR testlar')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Roles('superadmin', 'hr')
 @Controller('hr/tests')
 export class HrTestsController {
-  constructor(private readonly tests: HrTestsService) {}
+  constructor(private readonly tests: HrTestsService, private readonly papers: HrTestPapersService) {}
 
-  @Get('questions')
-  questions(@Query('departmentId') departmentId?: string, @Query('level') level?: string, @Query('all') all?: string) {
-    return this.tests.listQuestions({ departmentId: num(departmentId), level: level || undefined, includeInactive: all === '1' });
+  @Get('departments')
+  departments() { return this.papers.departments(); }
+
+  @Get('papers')
+  list(@Query('departmentId') departmentId?: string, @Query('status') status?: string) {
+    return this.papers.list({ departmentId: num(departmentId), status: status || undefined });
   }
 
-  @Get('summary')
-  summary() { return this.tests.summary(); }
-
-  @Post('questions')
+  @Post('papers')
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() dto: UpsertQuestionDto, @Req() request: AuthenticatedRequest) { return this.tests.createQuestion(dto, request.user!.sub); }
+  create(@Body() dto: CreatePaperDto, @Req() request: AuthenticatedRequest) { return this.papers.create(dto, request.user!.sub); }
 
-  @Patch('questions/:id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpsertQuestionDto) { return this.tests.updateQuestion(id, dto); }
+  @Get('papers/:id')
+  get(@Param('id', ParseIntPipe) id: number) { return this.papers.get(id); }
 
-  @Delete('questions/:id')
-  remove(@Param('id', ParseIntPipe) id: number) { return this.tests.deactivateQuestion(id); }
+  @Patch('papers/:id')
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePaperDto) { return this.papers.update(id, dto); }
+
+  @Put('papers/:id/questions')
+  replaceQuestions(@Param('id', ParseIntPipe) id: number, @Body() dto: ReplaceQuestionsDto, @Req() request: AuthenticatedRequest) {
+    return this.papers.replaceQuestions(id, dto.questions, request.user!.sub);
+  }
+
+  @Post('papers/:id/duplicate')
+  @HttpCode(HttpStatus.CREATED)
+  duplicate(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) { return this.papers.duplicate(id, request.user!.sub); }
+
+  @Get('papers/:id/stats')
+  stats(@Param('id', ParseIntPipe) id: number) { return this.papers.stats(id); }
+
+  @Delete('papers/:id')
+  remove(@Param('id', ParseIntPipe) id: number) { return this.papers.remove(id); }
 
   @Get('results')
   results(@Query('employeeId') employeeId?: string, @Query('limit') limit?: string) {

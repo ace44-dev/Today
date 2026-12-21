@@ -142,8 +142,8 @@
 .hr-test-card p { margin:0; font-size:15px; font-weight:600; }
 .hr-test-card span { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--hr-muted); }
 .hr-test-card button { flex:none; min-height:44px; padding:0 18px; border:0; border-radius:12px; background:var(--hr-accent); color:var(--hr-accent-ink); font-weight:650; font-size:15px; }
-.hr-quiz-top { padding:16px 20px 0; display:grid; gap:10px; font-size:14px; color:var(--hr-muted); font-variant-numeric:tabular-nums; }
-.hr-quiz-bar { height:4px; border-radius:2px; background:rgba(127,127,127,.2); overflow:hidden; }
+.hr-quiz-top { padding:16px 20px 0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; font-size:14px; color:var(--hr-muted); font-variant-numeric:tabular-nums; }
+.hr-quiz-bar { flex-basis:100%; height:4px; border-radius:2px; background:rgba(127,127,127,.2); overflow:hidden; }
 .hr-quiz-bar i { display:block; height:100%; background:var(--hr-accent); transition:width .25s; }
 .hr-quiz-body { flex:1; overflow-y:auto; padding:28px 22px 12px; max-width:640px; width:100%; margin:0 auto; box-sizing:border-box; }
 .hr-quiz-tag { display:inline-block; margin-bottom:12px; padding:2px 8px; border-radius:6px; font-size:12px; font-weight:650; background:color-mix(in srgb, var(--hr-accent) 14%, transparent); color:var(--hr-accent); }
@@ -193,3 +193,15 @@
 .hr-leave-list .s.pending { color:var(--hr-late); }
 .hr-leave-list .n { flex-basis:100%; font-size:13px; color:var(--hr-muted); }
 .hr-leave-list .empty { color:var(--hr-muted); border:0; }
+
+/* test: vaqt, rasm, xatolar */
+.hr-quiz-timer { margin-left:auto; font-variant-numeric:tabular-nums; font-weight:650; font-size:15px; }
+.hr-quiz-timer.low { color:var(--hr-bad); }
+.hr-quiz-img { display:block; max-width:100%; max-height:220px; margin:0 0 16px; border-radius:14px; object-fit:contain; }
+.hr-quiz-mistakes { margin-top:18px; text-align:left; font-size:14px; }
+.hr-quiz-mistakes summary { cursor:pointer; font-weight:600; padding:6px 0; }
+.hr-quiz-mistakes ul { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:12px; max-height:38vh; overflow:auto; }
+.hr-quiz-mistakes li { display:grid; gap:3px; padding-bottom:12px; border-bottom:1px solid var(--hr-line); }
+.hr-quiz-mistakes .no { color:var(--hr-bad); }
+.hr-quiz-mistakes .ok { color:var(--hr-accent); }
+.hr-quiz-mistakes em { color:var(--hr-muted); font-style:normal; }

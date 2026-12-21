@@ -83,8 +83,9 @@ export type HrTestDue = {
   inProgress: { id: number; kind: HrTestKind } | null;
   last: { kind: HrTestKind; percent: number; level: string | null; passed: boolean; date: string } | null;
 };
-export type HrTestStart = { id: number; kind: HrTestKind; items: Array<{ text: string; options: string[]; level: string | null }> };
-export type HrTestResult = { id: number; correct: number; total: number; percent: number; level: string | null; passed: boolean; passPercent: number };
+export type HrTestStart = { id: number; kind: HrTestKind; paperTitle: string | null; durationMin: number | null; elapsedSec: number; items: Array<{ text: string; options: string[]; level: string | null; imageUrl: string | null }> };
+export type HrTestMistake = { text: string; yourAnswer: string | null; correctAnswer: string; explanation: string | null };
+export type HrTestResult = { id: number; correct: number; total: number; percent: number; level: string | null; passed: boolean; passPercent: number; mistakes: HrTestMistake[] };
 
 const json = { 'Content-Type': 'application/json' };
 export const hrTestsDue = (token: string) => request<HrTestDue>('/hr/me/tests/due', token);

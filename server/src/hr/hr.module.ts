@@ -8,6 +8,7 @@ import { HrMeGuard } from './hr-session.js';
 import { HrImportService } from './hr-import.service.js';
 import { HrApplicationsController, HrPublicVacancyController } from './hr-applications.controller.js';
 import { HrApplicationsService } from './hr-applications.service.js';
+import { HrTestPapersService } from './hr-test-papers.service.js';
 import { HrTestsController } from './hr-tests.controller.js';
 import { HrTestsService } from './hr-tests.service.js';
 import { HrPayrollController } from './hr-payroll.controller.js';
@@ -19,7 +20,7 @@ import { HrService } from './hr.service.js';
 @Module({
   imports: [AuthModule],
   controllers: [HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController],
-  providers: [HrService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrApplicationsService, HrPayrollService, HrMeGuard],
+  providers: [HrService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrTestPapersService, HrApplicationsService, HrPayrollService, HrMeGuard],
   exports: [HrAttendanceService],
 })
 export class HrModule {}
