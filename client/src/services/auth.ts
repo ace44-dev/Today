@@ -57,7 +57,7 @@ export async function loginAdmin(
   }
 
   const responseText = await response.text();
-  let data: { accessToken?: string; user?: AdminUser; message?: string | string[] } = {};
+  let data: { accessToken?: string; user?: AdminUser; message?: string | string[]; retryAfterSeconds?: number } = {};
 
   if (responseText.trim()) {
     try {
@@ -75,7 +75,7 @@ export async function loginAdmin(
           ? 'Serverda xatolik. Backend va ma’lumotlar bazasini tekşiring.'
           : 'Login yoki parol notöğri.'),
     );
-    Object.assign(error, { status: response.status });
+    Object.assign(error, { status: response.status, retryAfterSeconds: data.retryAfterSeconds });
     throw error;
   }
 

@@ -791,10 +791,17 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(ok.status).toBe(200);
     expect(ok.data.user).toMatchObject({ role: 'branch', branchName: `${filialName} filiali` });
     await db.query(`UPDATE users SET failed_logins = 4 WHERE id = $1`, [branch.data.id]);
-    expect((await login('xato-parol')).status).toBe(401);
+    const tripped = await login('xato-parol');
+    expect(tripped.status).toBe(401);
+    expect(tripped.data.retryAfterSeconds, 'timer starts on the attempt that trips the lock').toBeGreaterThan(0);
     const locked = await login('ProfilPass123');
     expect(locked.status, 'locked even with the right password').toBe(401);
     expect(locked.data.message).toContain('bloklangan');
+    expect(locked.data.retryAfterSeconds).toBeGreaterThan(0);
+    expect(locked.data.retryAfterSeconds).toBeLessThanOrEqual(60);
+    // Blok davomidagi urinish blokni uzaytirmaydi: qolgan vaqt kamayadi, oshmaydi.
+    const again = await login('xato-parol');
+    expect(again.data.retryAfterSeconds).toBeLessThanOrEqual(locked.data.retryAfterSeconds);
     const listed = await call('GET', `/users?q=e2e-prof3`, 'superadmin');
     const row = (Array.isArray(listed.data) ? listed.data : listed.data.items)[0];
     expect(row.lockedUntil).not.toBeNull();

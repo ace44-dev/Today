@@ -16,9 +16,20 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LOGIN_ROLES } from './roles.js';
 import { returnedRows } from '../common/returned-rows.js';
 
-/** Ketma-ket shuncha xato paroldan keyin akkaunt vaqtincha bloklanadi. */
+/**
+ * Ketma-ket xato urinishlar: 1–4 — blok yo'q; 5 — 1 daqiqa; 6 — 5 daqiqa; 7 — 15 daqiqa; 8 va undan keyin har safar 1 soat.
+ * To'g'ri kirishda (yoki administrator qulfni ochganda) hisoblagich nolga tushadi.
+ * Qo'shimcha himoya — IP/email bo'yicha daqiqasiga 8 ta urinish cheklovi (login limiter).
+ */
 const MAX_FAILED_LOGINS = 5;
-const LOCK_MINUTES = 15;
+const LOCK_STEPS_SECONDS = [60, 5 * 60, 15 * 60, 60 * 60];
+
+/** Blok qolgan vaqtini foydalanuvchiga tushunarli ko'rsatadi ("3 daqiqa", "59 soniya"). */
+function formatWait(seconds: number): string {
+  if (seconds >= 3600) return `${Math.ceil(seconds / 3600)} soat`;
+  if (seconds >= 60) return `${Math.ceil(seconds / 60)} daqiqa`;
+  return `${seconds} soniya`;
+}
 
 @Injectable()
 export class AuthService {
@@ -83,9 +94,12 @@ export class AuthService {
     }
 
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-      throw new UnauthorizedException(
-        `Köp marta xato uriniş. Hisob vaqtinça bloklangan, ${LOCK_MINUTES} daqiqadan söng qayta urinib köring yoki administratorga murojaat qiling.`,
-      );
+      const seconds = Math.max(1, Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000));
+      // Blok davomidagi urinishlar parolni tekshirmaydi va blokni uzaytirmaydi; klient `retryAfterSeconds` bilan taymer ko'rsatadi.
+      throw new UnauthorizedException({
+        message: `Köp marta xato uriniş. Hisob vaqtinça bloklangan, ${formatWait(seconds)}dan söng qayta urinib köring.`,
+        retryAfterSeconds: seconds,
+      });
     }
 
     const passwordMatches = await bcrypt.compare(
@@ -96,10 +110,16 @@ export class AuthService {
     if (!passwordMatches) {
       user.failedLogins += 1;
       if (user.failedLogins >= MAX_FAILED_LOGINS) {
-        user.lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60_000);
-        user.failedLogins = 0;
+        const step = Math.min(user.failedLogins - MAX_FAILED_LOGINS, LOCK_STEPS_SECONDS.length - 1);
+        user.lockedUntil = new Date(Date.now() + LOCK_STEPS_SECONDS[step] * 1000);
       }
       await this.userRepository.save(user);
+      if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+        throw new UnauthorizedException({
+          message: wrongCredentials,
+          retryAfterSeconds: Math.max(1, Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000)),
+        });
+      }
       throw new UnauthorizedException(wrongCredentials);
     }
 
