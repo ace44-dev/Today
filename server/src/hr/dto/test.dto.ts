@@ -149,3 +149,7 @@ export class AssignExamDto {
 export class SubmitExamDto {
   @IsObject() answers!: Record<string, number | string>;
 }
+
+export class GradeExamDto {
+  @IsObject() scores!: Record<string, number>;
+}

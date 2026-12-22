@@ -9,11 +9,12 @@ import { ExamPapersService } from '../exam-papers/exam-papers.service.js';
 import { RECORDINGS_DIR, RECORDING_MAX_BYTES } from '../exam-events/speaking-recordings.service.js';
 import { sniffRecording } from '../speaking/recording-format.js';
 import {
-  MAX_OPEN_ANSWER, buildSnapshot, examStages, isOralSection, openQuestions, scoreSitting, shuffleOrder, unsupportedReason,
+  MAX_OPEN_ANSWER, buildSnapshot, countWords, parseManualScores, type ManualScores, examStages, isOralSection, openQuestions, scoreSitting, shuffleOrder, unsupportedReason,
   type PaperSnapshot, type SittingAnswers, type SourcePaper,
 } from '../exam-events/exam-event-logic.js';
 import { HrNotifyService } from './hr-notify.service.js';
-import { examAssignedText } from './hr-notify-logic.js';
+import { examAssignedText, examResultText } from './hr-notify-logic.js';
+import { ExamAiGraderService } from '../exam-events/exam-ai-grader.service.js';
 
 const MAX_DURATION_SEC = 15 * 60;
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name, e.middle_name))`;
@@ -25,6 +26,7 @@ export class HrExamsService {
     private readonly dataSource: DataSource,
     private readonly papers: ExamPapersService,
     private readonly notify: HrNotifyService,
+    private readonly aiGrader: ExamAiGraderService,
   ) {}
 
   private scopeSql(scope: FilialScope, param: string) {
@@ -163,6 +165,92 @@ export class HrExamsService {
         [attemptId, JSON.stringify(answers), result.score, result.maxScore, JSON.stringify(result.sections), attempt.late ? 'time' : 'completed', result.pending > 0]);
       await manager.query(`UPDATE hr_exam_assignments SET status = 'done' WHERE attempt_id = $1`, [attemptId]);
       return { saved: true, score: result.score, maxScore: result.maxScore, needsGrading: result.pending > 0, openCount: openQuestions(snapshot).length };
+    });
+  }
+
+  /** Baholash navbati: topshirilgan, yozma yoki og'zaki qismi baholanmagan urinishlar. */
+  async gradingQueue(scope: FilialScope) {
+    return this.dataSource.query(
+      `SELECT t.id, ${FULL_NAME} AS "employeeName", t.title, t.subject, t.submitted_at AS "submittedAt", t.score, t.max_score AS "maxScore"
+       FROM hr_exam_attempts t JOIN employees e ON e.id = t.employee_id
+       WHERE t.status = 'submitted' AND t.needs_grading AND ${this.scopeSql(scope, '$1')} ORDER BY t.submitted_at LIMIT 100`, [scope.ids]);
+  }
+
+  private async scopedAttempt(id: number, scope: FilialScope) {
+    const [row] = await this.dataSource.query(
+      `SELECT t.id, t.status, t.title, t.snapshot, t.answers, t.manual_scores AS "manualScores", t.score, t.max_score AS "maxScore", t.needs_grading AS "needsGrading",
+              t.section_scores AS "sectionScores", t.employee_id AS "employeeId", ${FULL_NAME} AS "fullName"
+       FROM hr_exam_attempts t JOIN employees e ON e.id = t.employee_id WHERE t.id = $1 AND ${this.scopeSql(scope, '$2')}`, [id, scope.ids]);
+    if (!row) throw new NotFoundException('Imtihon topilmadi.');
+    if (row.status !== 'submitted') throw new ConflictException('Faqat topşirilgan imtihonni baholaş mumkin.');
+    return row;
+  }
+
+  async gradingSheet(id: number, scope: FilialScope) {
+    const row = await this.scopedAttempt(id, scope);
+    const answers = (row.answers ?? {}) as SittingAnswers;
+    const manual = (row.manualScores ?? {}) as ManualScores;
+    const recordings = new Map<number, number | null>((await this.dataSource.query(`SELECT question_id AS "questionId", duration_sec AS "durationSec" FROM hr_exam_recordings WHERE attempt_id = $1`, [id]))
+      .map((r: { questionId: number; durationSec: number | null }) => [r.questionId, r.durationSec]));
+    const items = openQuestions(row.snapshot as PaperSnapshot).map(({ sectionTitle, oral, question }) => {
+      const given = answers[String(question.id)];
+      const text = typeof given === 'string' ? given : '';
+      return {
+        questionId: question.id, sectionTitle, oral, prompt: question.prompt, imageUrl: question.imageUrl ?? null, points: question.points,
+        answer: oral ? '' : text, words: oral ? 0 : countWords(text), score: typeof manual[String(question.id)] === 'number' ? manual[String(question.id)] : null,
+        hasRecording: oral ? recordings.has(question.id) : false, durationSec: oral ? recordings.get(question.id) ?? null : null,
+      };
+    });
+    return { fullName: row.fullName as string, title: row.title as string, score: row.score, maxScore: row.maxScore, needsGrading: row.needsGrading as boolean, sections: row.sectionScores, items };
+  }
+
+  /** AI yozma javoblarga ball taklif qiladi (saqlanmaydi). Og'zaki javoblarni baholovchi tinglab o'zi baholaydi. */
+  async suggest(id: number, scope: FilialScope) {
+    const sheet = await this.gradingSheet(id, scope);
+    const written = sheet.items.filter((item) => !item.oral && item.answer.trim() !== '');
+    if (written.length === 0) return { suggestions: [] };
+    const suggestions = await this.aiGrader.suggest(written.map(({ questionId, sectionTitle, prompt, points, answer }) => ({ questionId, sectionTitle, prompt, points, answer, speaking: false })));
+    return { suggestions };
+  }
+
+  async grade(id: number, scope: FilialScope, userId: number, rawScores: unknown) {
+    const result = await this.dataSource.transaction(async (manager) => {
+      const [row] = await manager.query(
+        `SELECT t.status, t.snapshot, t.answers, t.manual_scores AS "manualScores", t.title, t.employee_id AS "employeeId"
+         FROM hr_exam_attempts t JOIN employees e ON e.id = t.employee_id WHERE t.id = $1 AND ${this.scopeSql(scope, '$2')} FOR UPDATE OF t`, [id, scope.ids]);
+      if (!row) throw new NotFoundException('Imtihon topilmadi.');
+      if (row.status !== 'submitted') throw new ConflictException('Faqat topşirilgan imtihonni baholaş mumkin.');
+      const snapshot = row.snapshot as PaperSnapshot;
+      const parsed = parseManualScores(snapshot, rawScores);
+      if ('error' in parsed) throw new BadRequestException(parsed.error);
+      const merged: ManualScores = { ...((row.manualScores ?? {}) as ManualScores), ...parsed.scores };
+      const scored = scoreSitting(snapshot, (row.answers ?? {}) as SittingAnswers, merged);
+      await manager.query(
+        `UPDATE hr_exam_attempts SET manual_scores = $2, score = $3, section_scores = $4, needs_grading = $5, graded_by = $6 WHERE id = $1`,
+        [id, JSON.stringify(merged), scored.score, JSON.stringify(scored.sections), scored.pending > 0, userId]);
+      return { score: scored.score, maxScore: scored.maxScore, needsGrading: scored.pending > 0, employeeId: row.employeeId as number, title: row.title as string };
+    });
+    if (!result.needsGrading) void this.notify.toEmployees([result.employeeId], examResultText(result.title, result.score, result.maxScore));
+    return { score: result.score, maxScore: result.maxScore, needsGrading: result.needsGrading };
+  }
+
+  async recordingFile(id: number, questionId: number, scope: FilialScope) {
+    await this.scopedAttempt(id, scope);
+    const [row] = await this.dataSource.query(`SELECT file_name AS "fileName", mime FROM hr_exam_recordings WHERE attempt_id = $1 AND question_id = $2`, [id, questionId]);
+    if (!row || row.fileName !== row.fileName.replace(/[^\w.-]/g, '')) throw new NotFoundException('Yozuv topilmadi.');
+    return { path: join(RECORDINGS_DIR, row.fileName as string), mime: row.mime as string };
+  }
+
+  /** Xodim kartasi: shu xodimning fan imtihonlari natijalari. */
+  async employeeExams(employeeId: number, scope: FilialScope) {
+    const rows = await this.dataSource.query(
+      `SELECT t.id, t.title, t.subject, t.status, t.submitted_at AS "submittedAt", t.score, t.max_score AS "maxScore", t.needs_grading AS "needsGrading", t.section_scores AS "sectionScores", t.snapshot
+       FROM hr_exam_attempts t JOIN employees e ON e.id = t.employee_id WHERE t.employee_id = $1 AND t.status = 'submitted' AND ${this.scopeSql(scope, '$2')} ORDER BY t.submitted_at DESC LIMIT 30`, [employeeId, scope.ids]);
+    return rows.map((r: { snapshot: PaperSnapshot; sectionScores: { sectionId: number; score: number; max: number }[] } & Record<string, unknown>) => {
+      const titles = new Map(r.snapshot.sections.map((s) => [s.id, { title: s.title, skill: s.skill }]));
+      const { snapshot: _unused, ...rest } = r;
+      void _unused;
+      return { ...rest, sections: (r.sectionScores ?? []).map((s) => ({ ...s, title: titles.get(s.sectionId)?.title ?? '', skill: titles.get(s.sectionId)?.skill ?? '' })) };
     });
   }
 

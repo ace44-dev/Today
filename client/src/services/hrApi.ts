@@ -1,4 +1,4 @@
-import { adminApi, buildQuery } from "./adminApi";
+import { adminApi, adminBlob, buildQuery } from "./adminApi";
 
 export type EmployeeStatus = "active" | "probation" | "leave" | "dismissed";
 export type PayType = "monthly" | "daily" | "hourly";
@@ -350,6 +350,27 @@ export const listExamAssignments = () => adminApi<ExamAssignment[]>("/hr/tests/e
 export const assignExam = (paperId: number, employeeIds: number[]) =>
   adminApi<{ created: number; skipped: number }>("/hr/tests/exam-assignments", { method: "POST", body: JSON.stringify({ paperId, employeeIds }) });
 export const cancelExamAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/exam-assignments/${id}`, { method: "DELETE" });
+
+export interface ExamGradingQueueItem { id: number; employeeName: string; title: string; subject: string; submittedAt: string; score: number; maxScore: number }
+export interface ExamGradingItem {
+  questionId: number; sectionTitle: string; oral: boolean; prompt: string; imageUrl: string | null; points: number; answer: string; words: number;
+  score: number | null; hasRecording: boolean; durationSec: number | null;
+}
+export interface ExamGradingSheet {
+  fullName: string; title: string; score: number; maxScore: number; needsGrading: boolean; items: ExamGradingItem[];
+  sections: { sectionId: number; score: number; max: number }[];
+}
+export interface EmployeeExam {
+  id: number; title: string; subject: string; submittedAt: string; score: number; maxScore: number; needsGrading: boolean;
+  sections: { sectionId: number; title: string; skill: string; score: number; max: number }[];
+}
+export const listExamGradingQueue = () => adminApi<ExamGradingQueueItem[]>("/hr/tests/exam-grading");
+export const getExamGradingSheet = (id: number) => adminApi<ExamGradingSheet>(`/hr/tests/exam-attempts/${id}`);
+export const suggestExamGrades = (id: number) => adminApi<{ suggestions: { questionId: number; score: number | null; comment: string }[] }>(`/hr/tests/exam-attempts/${id}/ai-suggest`, { method: "POST" });
+export const gradeExam = (id: number, scores: Record<string, number>) =>
+  adminApi<{ score: number; maxScore: number; needsGrading: boolean }>(`/hr/tests/exam-attempts/${id}/grade`, { method: "POST", body: JSON.stringify({ scores }) });
+export const getExamRecording = (id: number, questionId: number) => adminBlob(`/hr/tests/exam-attempts/${id}/recording/${questionId}`);
+export const listEmployeeExams = (employeeId: number) => adminApi<EmployeeExam[]>(`/hr/tests/employee-exams/${employeeId}`);
 
 // ---- Bosh sahifa ----
 export interface DashboardPerson { employeeId: number; fullName: string; positionName: string | null; filialName: string | null; startTime: string | null; lateMin: number | null; checkInAt: string | null }

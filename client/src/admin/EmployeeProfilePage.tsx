@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Banknote, CalendarCheck, ClipboardCheck, Pencil, Phone, UserRound } from "lucide-react";
 import {
-  getEmployee, getEmployeeMonth, getHrStructure, getProbation, levelLabel, listTestResults,
-  type EmployeeCard, type EmployeeMonth, type HrDepartment, type ProbationOverview, type TestResult,
+  getEmployee, getEmployeeMonth, getHrStructure, getProbation, levelLabel, listEmployeeExams, listTestResults,
+  type EmployeeCard, type EmployeeExam, type EmployeeMonth, type HrDepartment, type ProbationOverview, type TestResult,
 } from "../services/hrApi";
 import { displayPhone, telHref } from "../lib/phone";
 import { hrPath } from "../services/subdomains";
@@ -118,7 +118,7 @@ export default function EmployeeProfilePage() {
         {tab === "general" && <General e={employee} monthly={monthly} />}
         {tab === "pay" && <div className={`${card} p-5`}><ProbationPanel employeeId={id} onChanged={() => void load()} /></div>}
         {tab === "attendance" && <Attendance employeeId={id} />}
-        {tab === "tests" && <Tests employeeId={id} />}
+        {tab === "tests" && <><Tests employeeId={id} /><ExamResults employeeId={id} /></>}
       </div>
 
       {editing && (
@@ -209,6 +209,31 @@ function Attendance({ employeeId }: { employeeId: number }) {
         </>
       )}
     </div>
+  );
+}
+
+function ExamResults({ employeeId }: { employeeId: number }) {
+  const [rows, setRows] = useState<EmployeeExam[]>([]);
+  useEffect(() => { listEmployeeExams(employeeId).then(setRows).catch(() => setRows([])); }, [employeeId]);
+  if (rows.length === 0) return null;
+  return (
+    <section className="mt-5">
+      <h3 className="mb-2 text-sm font-semibold text-gray-700">Fan imtihonlari</h3>
+      <ul className="space-y-2">
+        {rows.map((r) => (
+          <li key={r.id} className={`${card} px-4 py-3 text-sm`}>
+            <div className="flex flex-wrap items-center gap-3">
+              <b className="text-lg text-gray-900">{r.score} / {r.maxScore}</b>
+              {r.maxScore > 0 && <span className="text-gray-500">{Math.round((r.score / r.maxScore) * 100)}%</span>}
+              {r.needsGrading && <Badge className="bg-blue-50 text-blue-700">Baholanmoqda</Badge>}
+              <span className="text-gray-600">{r.title} · {r.subject}</span>
+              <span className="ml-auto text-xs text-gray-400">{r.submittedAt.slice(0, 10)}</span>
+            </div>
+            {r.sections.length > 0 && <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">{r.sections.map((s) => <span key={s.sectionId}>{s.title || s.skill}: {s.score}/{s.max}</span>)}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

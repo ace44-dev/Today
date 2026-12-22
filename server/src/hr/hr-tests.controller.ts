@@ -1,11 +1,12 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query, Req, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { createReadStream } from 'node:fs';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { AssignExamDto, AssignTestDto, CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
+import { AssignExamDto, GradeExamDto, AssignTestDto, CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { PDF_MAX_BYTES } from '../common/pdf-text.js';
 import { HrTestImportService } from './hr-test-import.service.js';
@@ -114,6 +115,40 @@ export class HrTestsController {
   @Roles('superadmin', 'hr', 'examiner')
   @Delete('exam-assignments/:id')
   cancelExamAssignment(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.exams.cancel(id, scope); }
+
+  /** Fan imtihonlari: yozma va og'zaki qismlarni baholash. */
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('exam-grading')
+  examGradingQueue(@CurrentFilial() scope: FilialScope) { return this.exams.gradingQueue(scope); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('exam-attempts/:id')
+  examGradingSheet(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.exams.gradingSheet(id, scope); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Post('exam-attempts/:id/ai-suggest')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(20, 600)
+  @HttpCode(HttpStatus.OK)
+  examAiSuggest(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.exams.suggest(id, scope); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Post('exam-attempts/:id/grade')
+  @HttpCode(HttpStatus.OK)
+  examGrade(@Param('id', ParseIntPipe) id: number, @Body() dto: GradeExamDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.exams.grade(id, scope, request.user!.sub, dto.scores);
+  }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('exam-attempts/:id/recording/:questionId')
+  async examRecording(@Param('id', ParseIntPipe) id: number, @Param('questionId', ParseIntPipe) questionId: number, @CurrentFilial() scope: FilialScope) {
+    const { path, mime } = await this.exams.recordingFile(id, questionId, scope);
+    return new StreamableFile(createReadStream(path), { type: mime, disposition: 'inline' });
+  }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('employee-exams/:employeeId')
+  employeeExams(@Param('employeeId', ParseIntPipe) employeeId: number, @CurrentFilial() scope: FilialScope) { return this.exams.employeeExams(employeeId, scope); }
 
   /** Yozma javoblari baholanishini kutayotgan testlar. */
   @Roles('superadmin', 'hr', 'examiner')

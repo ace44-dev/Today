@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ClipboardCheck, Copy, Plus, Trash2 } from "lucide-react";
 import {
-  PURPOSE_LABEL, createTestPaper, deleteTestPaper, duplicateTestPaper, getHrStructure, levelLabel, listGradingQueue, listTestDepartments, listTestPapers, listTestResults,
+  PURPOSE_LABEL, createTestPaper, deleteTestPaper, duplicateTestPaper, getHrStructure, levelLabel, listExamGradingQueue, listGradingQueue, listTestDepartments, listTestPapers, listTestResults,
   updateTestPaper,
-  type GradingQueueItem, type PaperPurpose, type PaperStatus, type TestDepartment, type TestPaper, type TestResult,
+  type ExamGradingQueueItem, type GradingQueueItem, type PaperPurpose, type PaperStatus, type TestDepartment, type TestPaper, type TestResult,
 } from "../services/hrApi";
 import { getUserRole } from "../services/auth";
 import { hrPath } from "../services/subdomains";
 import HrAssign from "./HrAssign";
 import { GradingDialog, GradingList } from "./HrGrading";
+import { ExamGradingDialog, ExamGradingList } from "./HrExamGrading";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
@@ -30,6 +31,8 @@ export default function HrTestsPage() {
   const [departments, setDepartments] = useState<TestDepartment[]>([]);
   const [queue, setQueue] = useState<GradingQueueItem[]>([]);
   const [grading, setGrading] = useState<number | null>(null);
+  const [examQueue, setExamQueue] = useState<ExamGradingQueueItem[]>([]);
+  const [examGrading, setExamGrading] = useState<number | null>(null);
   const [departmentId, setDepartmentId] = useState<number | null>(null);
   const [status, setStatus] = useState<"" | PaperStatus>("");
   const [papers, setPapers] = useState<TestPaper[] | null>(null);
@@ -40,10 +43,10 @@ export default function HrTestsPage() {
   const purpose: PaperPurpose | null = tab === "hiring" || tab === "periodic" ? tab : null;
   const load = useCallback(async () => {
     try {
-      const [deps, list, waiting] = await Promise.all([
-        listTestDepartments(), purpose ? listTestPapers({ departmentId: departmentId ?? undefined, status: status || undefined, purpose }) : Promise.resolve(null), listGradingQueue(),
+      const [deps, list, waiting, exams] = await Promise.all([
+        listTestDepartments(), purpose ? listTestPapers({ departmentId: departmentId ?? undefined, status: status || undefined, purpose }) : Promise.resolve(null), listGradingQueue(), listExamGradingQueue(),
       ]);
-      setDepartments(deps); if (list) setPapers(list); setQueue(waiting); setError("");
+      setDepartments(deps); if (list) setPapers(list); setQueue(waiting); setExamQueue(exams); setError("");
     } catch (err) { setError((err as Error).message); }
   }, [departmentId, status, purpose]);
   useEffect(() => { void load(); }, [load]);
@@ -61,7 +64,7 @@ export default function HrTestsPage() {
         {([...(isExaminer ? [] : [["hiring", PURPOSE_LABEL.hiring], ["periodic", PURPOSE_LABEL.periodic]] as const), ["assign", "Imtihon boşlaş"], ["grading", "Baholaş"], ["results", "Natijalar"]] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => { setTab(id); setPapers(null); }}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
-            {label}{id === "grading" && queue.length > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs text-gray-900">{queue.length}</span>}
+            {label}{id === "grading" && queue.length + examQueue.length > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs text-gray-900">{queue.length + examQueue.length}</span>}
           </button>
         ))}
       </div>
@@ -126,7 +129,7 @@ export default function HrTestsPage() {
 
       {tab === "assign" && <HrAssign />}
 
-      {tab === "grading" && <GradingList queue={queue} onOpen={setGrading} />}
+      {tab === "grading" && <><GradingList queue={queue} onOpen={setGrading} /><ExamGradingList queue={examQueue} onOpen={setExamGrading} /></>}
 
       {tab === "results" && (
         results.length === 0 ? (
@@ -155,6 +158,7 @@ export default function HrTestsPage() {
         )
       )}
 
+      {examGrading !== null && <ExamGradingDialog id={examGrading} onClose={() => setExamGrading(null)} onDone={() => { setExamGrading(null); void load(); }} />}
       {grading !== null && <GradingDialog id={grading} onClose={() => setGrading(null)} onDone={() => { setGrading(null); void load(); }} />}
       {creating && <CreateDialog departments={departments} initialDepartment={departmentId} initialPurpose={purpose ?? "hiring"} onClose={() => setCreating(false)}
         onCreated={(id) => { setCreating(false); open(id); }} />}
