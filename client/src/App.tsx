@@ -43,6 +43,7 @@ import HrPayrollPage from './admin/HrPayrollPage';
 import HrPeoplePage from './admin/HrPeoplePage';
 import EmployeeProfilePage from './admin/EmployeeProfilePage';
 import VacancyPage from './vacancy/VacancyPage';
+import StaffExamKiosk from './hr/StaffExamKiosk';
 import HrSettingsPage from './admin/HrSettingsPage';
 import BooksPage from './admin/BooksPage';
 import SitePage from './admin/SitePage';
@@ -397,6 +398,7 @@ export default function App() {
         <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />
         <Route path="/telegram/hr" element={<TelegramHrApp />} />
         <Route path="/vakansiya" element={<VacancyPage />} />
+        <Route path="/xodim-imtihon" element={<StaffExamKiosk />} />
         <Route path="/telegram/student" element={<StudentApp />} />
         {isPublisherSubdomain ? (
           <>

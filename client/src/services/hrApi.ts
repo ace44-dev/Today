@@ -364,6 +364,7 @@ export interface ExamResults { items: ExamResultRow[]; summary: { total: number;
 export const listExamResults = (subject: string, q: string) =>
   adminApi<ExamResults>(`/hr/tests/exam-results?${new URLSearchParams({ ...(subject ? { subject } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`);
 /** Qurilmada (planşet yoki kompyuter) HR nazoratida topşirish: boşlash, varaq, topşirish va Speaking yozuvi. */
+export const getExamCredentials = (assignmentId: number) => adminApi<{ code: string; password: string; status: string }>(`/hr/tests/exam-assignments/${assignmentId}/credentials`);
 export const startExamOnDevice = (assignmentId: number) => adminApi<{ attemptId: number }>(`/hr/tests/exam-assignments/${assignmentId}/start-device`, { method: "POST" });
 export const deviceExamPaper = (attemptId: number) => adminApi<import("./examEventsApi").SittingPaper>(`/hr/tests/exam-device/${attemptId}/paper`);
 export const deviceSubmitExam = (attemptId: number, answers: Record<string, number | string>) =>

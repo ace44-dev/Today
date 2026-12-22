@@ -132,6 +132,10 @@ export class HrTestsController {
   @Delete('exam-assignments/:id')
   cancelExamAssignment(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.exams.cancel(id, scope); }
 
+  /** Imtihon kodi va paroli: HR xodimga aytadi yoki yozib beradi (planşetda xodim o‘zi kiradi). */
+  @Get('exam-assignments/:id/credentials')
+  examCredentials(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.exams.credentials(id, scope); }
+
   /** Qurilmada topşirish (planşet yoki kompyuter, HR nazoratida): boşlash, varaq, topşirish va Speaking yozuvi. */
   @Post('exam-assignments/:id/start-device')
   @HttpCode(HttpStatus.OK)

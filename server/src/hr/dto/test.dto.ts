@@ -158,3 +158,8 @@ export class SubmitExamDto {
 export class GradeExamDto {
   @IsObject() scores!: Record<string, number>;
 }
+
+export class KioskLoginDto {
+  @IsString() @MaxLength(40) code!: string;
+  @IsString() @MaxLength(80) password!: string;
+}

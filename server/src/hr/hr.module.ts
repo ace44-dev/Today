@@ -7,6 +7,7 @@ import { HrMeController } from './hr-me.controller.js';
 import { HrMeGuard } from './hr-session.js';
 import { HrImportService } from './hr-import.service.js';
 import { HrApplicationsController, HrPublicVacancyController } from './hr-applications.controller.js';
+import { HrExamKioskController } from './hr-exam-kiosk.controller.js';
 import { HrApplicationsService } from './hr-applications.service.js';
 import { HrTestPapersService } from './hr-test-papers.service.js';
 import { HrTestImportService } from './hr-test-import.service.js';
@@ -27,7 +28,7 @@ import { HrService } from './hr.service.js';
 
 @Module({
   imports: [AuthModule, ExamPapersModule],
-  controllers: [HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
+  controllers: [HrExamKioskController, HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
   providers: [ExamAiGraderService, HrExamsService, HrService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrTestPapersService, HrTestImportService, HrPracticeService, HrApplicationsService, HrPayrollService, HrDashboardService, HrNotifyService, HrMeGuard],
   exports: [HrAttendanceService],
 })
