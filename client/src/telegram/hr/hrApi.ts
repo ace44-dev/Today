@@ -93,12 +93,15 @@ export type HrTestResult = { id: number; status: 'done' | 'grading'; correct: nu
 
 const json = { 'Content-Type': 'application/json' };
 /* ---------------- Fan va til imtihonlari (savol tuzuvchi varaqlari) ---------------- */
-export type HrExamItem = { id: number; status: 'pending' | 'started' | 'done'; title: string; subject: string; durationMin: number | null; attemptId: number | null; attemptStatus: 'in_progress' | 'submitted' | null; score: number | null; maxScore: number | null; needsGrading: boolean | null };
+export type HrExamItem = { id: number; status: 'pending' | 'started' | 'done'; title: string; subject: string; durationMin: number | null; attemptId: number | null; attemptStatus: 'in_progress' | 'submitted' | null; score: number | null; maxScore: number | null; needsGrading: boolean | null; level: { level: string; scale: string; points: string } | null };
+export type HrPracticeExam = { id: number; title: string; subject: string; durationMin: number | null; skills: string[]; tries: number; best: number | null };
+export const hrExamPractice = (token: string) => request<HrPracticeExam[]>('/hr/me/exam-practice', token);
+export const hrStartExamPractice = (token: string, paperId: number) => request<{ attemptId: number }>(`/hr/me/exam-practice/${paperId}/start`, token, { method: 'POST' });
 export const hrMyExams = (token: string) => request<HrExamItem[]>('/hr/me/exams', token);
 export const hrStartExam = (token: string, assignmentId: number) => request<{ attemptId: number }>(`/hr/me/exams/${assignmentId}/start`, token, { method: 'POST' });
 export const hrExamPaper = (token: string, attemptId: number) => request<import('../../services/examEventsApi').SittingPaper>(`/hr/me/exam-attempts/${attemptId}/paper`, token);
 export const hrSubmitExam = (token: string, attemptId: number, answers: Record<string, number | string>) =>
-  request<{ saved: boolean; score: number; maxScore: number; needsGrading: boolean }>(`/hr/me/exam-attempts/${attemptId}/submit`, token, { method: 'POST', body: JSON.stringify({ answers }) }, { 'Content-Type': 'application/json' });
+  request<{ saved: boolean; practice?: boolean; score: number; maxScore: number; needsGrading: boolean; openCount?: number }>(`/hr/me/exam-attempts/${attemptId}/submit`, token, { method: 'POST', body: JSON.stringify({ answers }) }, { 'Content-Type': 'application/json' });
 export const hrUploadExamRecording = (token: string, attemptId: number, questionId: number, audio: Blob, durationSec: number) => {
   const form = new FormData();
   form.append('durationSec', String(durationSec));

@@ -6,7 +6,7 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles } from '../auth/roles.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { AssignExamDto, GradeExamDto, AssignTestDto, CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
+import { AssignExamDto, AssignRandomExamDto, GradeExamDto, AssignTestDto, CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { PDF_MAX_BYTES } from '../common/pdf-text.js';
 import { HrTestImportService } from './hr-test-import.service.js';
@@ -100,6 +100,21 @@ export class HrTestsController {
   @Roles('superadmin', 'hr', 'examiner')
   @Get('exam-papers')
   examPapers() { return this.exams.papersForAssign(); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('exam-subjects')
+  examSubjects() { return this.exams.subjectsForAssign(); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Post('exam-assignments/random')
+  @HttpCode(HttpStatus.CREATED)
+  assignRandomExam(@Body() dto: AssignRandomExamDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.exams.assignRandom(request.user!.sub, scope, dto.subject, dto.employeeIds);
+  }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('exam-results')
+  examResults(@CurrentFilial() scope: FilialScope, @Query('subject') subject?: string, @Query('q') q?: string) { return this.exams.results(scope, subject, q); }
 
   @Roles('superadmin', 'hr', 'examiner')
   @Get('exam-assignments')

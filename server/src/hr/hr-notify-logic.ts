@@ -26,8 +26,8 @@ export const suspiciousReasons = (flags: string[]) => Object.keys(FLAG_TEXT).fil
 export const suspiciousText = (s: { fullName: string; filialName?: string | null; time: string; reasons: string[]; distanceM?: number | null }) =>
   `<b>Shubhali davomat</b>\n${esc(line(s.fullName, s.filialName))}\n${esc(line(`Kiriş ${s.time}`, ...s.reasons, s.distanceM ? `${s.distanceM} m` : null))}\nHR panelidagi «Davomat» bölimida tekşiring.`;
 
-export const examResultText = (title: string, score: number, max: number) =>
-  `<b>Imtihon natijasi</b>\n${esc(title)}\n${score} / ${max} ball`;
+export const examResultText = (title: string, score: number, max: number, level?: { level: string; scale: string } | null) =>
+  `<b>Imtihon natijasi</b>\n${esc(title)}\n${score} / ${max} ball${level ? `\nDaraja: <b>${esc(level.level)}</b> (${esc(level.scale)})` : ''}`;
 
 export const examAssignedText = (paperTitle: string) =>
   `<b>Sizga imtihon tayinlandi</b>\n${esc(paperTitle)}\nTelegram ilovasining bosh sahifasidan topşiring.`;

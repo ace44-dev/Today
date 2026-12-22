@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Search, Send, X } from "lucide-react";
 import {
-  assignExam, cancelExamAssignment, listAssignableEmployees, listExamAssignments, listExamPapers,
-  type AssignableEmployee, type ExamAssignment, type ExamPaperChoice,
+  assignExamRandom, cancelExamAssignment, listAssignableEmployees, listExamAssignments, listExamSubjects,
+  type AssignableEmployee, type ExamAssignment, type ExamSubjectChoice,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, inputClass, primaryButton, secondaryButton } from "./ui";
@@ -11,15 +11,15 @@ const stateOf = (a: ExamAssignment) => {
   if (a.status === "pending") return { label: "Kutilmoqda", cls: "bg-amber-50 text-amber-700" };
   if (a.status === "started") return { label: "Topşirmoqda", cls: "bg-blue-50 text-blue-700" };
   if (a.needsGrading) return { label: "Baholanmoqda", cls: "bg-blue-50 text-blue-700" };
-  return { label: `${a.score ?? 0} / ${a.maxScore ?? 0} ball`, cls: "bg-green-50 text-green-700" };
+  return { label: `${a.level ? `${a.level.level} · ` : ""}${a.score ?? 0} / ${a.maxScore ?? 0} ball`, cls: "bg-green-50 text-green-700" };
 };
 
-/** Fan va til imtihoni: savol tuzuvchi varag‘ini xodimlarga tayinlaydi; xodim Telegram Mini App'da topşiradi. */
+/** Imtihon boşlaş: fan tanlanadi, har xodimga nashr qilingan varaqlardan tasodifiy, oldin ishlamagani tüşadi. */
 export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) {
-  const [papers, setPapers] = useState<ExamPaperChoice[]>([]);
+  const [subjects, setSubjects] = useState<ExamSubjectChoice[]>([]);
   const [employees, setEmployees] = useState<AssignableEmployee[]>([]);
   const [assignments, setAssignments] = useState<ExamAssignment[]>([]);
-  const [paperId, setPaperId] = useState<number | null>(null);
+  const [subject, setSubject] = useState("");
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -28,7 +28,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
 
   const load = useCallback(() => listExamAssignments().then(setAssignments).catch((err: Error) => setError(err.message)), []);
   useEffect(() => {
-    void listExamPapers().then(setPapers).catch((err: Error) => setError(err.message));
+    void listExamSubjects().then(setSubjects).catch((err: Error) => setError(err.message));
     void load();
   }, [load]);
   useEffect(() => {
@@ -36,16 +36,15 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const paper = papers.find((p) => p.id === paperId) ?? null;
-  const subjects = useMemo(() => [...new Set(papers.map((p) => p.subject))], [papers]);
+  const chosen = subjects.find((s) => s.subject === subject) ?? null;
   const toggle = (id: number) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   const submit = async () => {
-    if (!paperId || picked.size === 0) return;
+    if (!subject || picked.size === 0) return;
     setBusy(true); setError(""); setNote("");
     try {
-      const r = await assignExam(paperId, [...picked]);
-      setNote(`${r.created} ta xodimga tayinlandi${r.skipped ? `, ${r.skipped} tasida bu imtihon allaqachon kutilmoqda` : ""}.`);
+      const r = await assignExamRandom(subject, [...picked]);
+      setNote(`${r.created} ta xodimga tayinlandi${r.skipped ? `, ${r.skipped} tasida ${subject} imtihoni allaqachon kutilmoqda` : ""}${r.repeated ? `. ${r.repeated} tasida hamma varaq ishlangan, eng eskisi qaytarildi` : ""}.`);
       setPicked(new Set()); await load(); onChanged?.();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
@@ -59,17 +58,13 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
         <h2 className="mb-3 text-base font-semibold text-gray-900">Fan imtihonini tayinlaş</h2>
         <ErrorNote message={error} />
         {note && <p className="mb-3 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">{note}</p>}
-        <label className="mb-1 block text-sm font-semibold text-gray-700" htmlFor="exam-paper">Imtihon varag‘i</label>
-        <select id="exam-paper" className={`${inputClass} mb-1`} value={paperId ?? ""} onChange={(e) => { setPaperId(e.target.value ? Number(e.target.value) : null); setPicked(new Set()); }}>
-          <option value="">Nashr qilingan varaqni tanlang</option>
-          {subjects.map((subject) => (
-            <optgroup key={subject} label={subject}>
-              {papers.filter((p) => p.subject === subject).map((p) => <option key={p.id} value={p.id} disabled={Boolean(p.unsupported)}>{p.title}{p.durationMin ? ` · ${p.durationMin} daq` : ""}</option>)}
-            </optgroup>
-          ))}
+        <label className="mb-1 block text-sm font-semibold text-gray-700" htmlFor="exam-subject">Fan</label>
+        <select id="exam-subject" className={`${inputClass} mb-1`} value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <option value="">Fanni tanlang</option>
+          {subjects.map((s) => <option key={s.subject} value={s.subject}>{s.subject} · {s.papers} ta varaq</option>)}
         </select>
-        {papers.length === 0 && <p className="mb-3 text-xs text-gray-500">Nashr qilingan xodim varag‘i yo‘q. «Fan imtihonlari» bölimida varaq yarating va nashr qiling.</p>}
-        {paper && <p className="mb-3 text-xs text-gray-500">{paper.skills.join(", ")}{paper.unsupported ? ` · ${paper.unsupported}` : ""}</p>}
+        {subjects.length === 0 && <p className="mb-3 text-xs text-gray-500">Nashr qilingan xodim varag‘i yöq. «Fan imtihonlari» bölimida varaq yarating va nashr qiling.</p>}
+        {chosen && <p className="mb-3 text-xs text-gray-500">Har xodimga {chosen.papers} ta varaqdan tasodifiy biri tüşadi. Xodim avval ishlagan varaq (imtihon yoki mashq) takrorlanmaydi.</p>}
         <div className="relative mb-3 mt-3">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input className={`${inputClass} pl-9`} placeholder="Xodim ismi bo‘yicha qidirish" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Xodimni qidirish" />
@@ -86,7 +81,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
             </li>
           ))}
         </ul>
-        <button type="button" className={primaryButton} disabled={busy || !paperId || picked.size === 0} onClick={() => void submit()}>
+        <button type="button" className={primaryButton} disabled={busy || !subject || picked.size === 0} onClick={() => void submit()}>
           <Send size={16} />Imtihonni tayinlaş{picked.size > 0 ? ` (${picked.size})` : ""}
         </button>
       </section>

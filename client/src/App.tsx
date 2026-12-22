@@ -39,6 +39,7 @@ import HrTestsPage from './admin/HrTestsPage';
 import { StaffExamEditorPage, StaffExamsPage } from './hr/StaffExams';
 import HrTestEditorPage from './admin/HrTestEditorPage';
 import HrLeavesPage from './admin/HrLeavesPage';
+import HrExamResultsPage from './admin/HrExamResults';
 import HrPayrollPage from './admin/HrPayrollPage';
 import HrApplicationsPage from './admin/HrApplicationsPage';
 import EmployeeProfilePage from './admin/EmployeeProfilePage';
@@ -261,6 +262,7 @@ function hrRoutes(prefix: string) {
         <Route path="applications" element={<HrApplicationsPage />} />
         <Route path="leaves" element={<HrLeavesPage />} />
         <Route path="payroll" element={<HrPayrollPage />} />
+        <Route path="results" element={<HrExamResultsPage />} />
         <Route path="exams" element={<StaffExamsPage />} />
         <Route path="exams/:slug" element={<StaffExamsPage />} />
         <Route path="exams/:slug/:id" element={<StaffExamEditorPage />} />

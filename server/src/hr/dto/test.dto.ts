@@ -146,6 +146,11 @@ export class AssignExamDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsInt({ each: true }) employeeIds!: number[];
 }
 
+export class AssignRandomExamDto {
+  @IsString() @MinLength(1) @MaxLength(100) subject!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsInt({ each: true }) employeeIds!: number[];
+}
+
 export class SubmitExamDto {
   @IsObject() answers!: Record<string, number | string>;
 }

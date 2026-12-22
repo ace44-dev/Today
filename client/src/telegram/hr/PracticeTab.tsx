@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { haptic } from '../mobile/telegramChrome';
-import { hrPractice, hrPracticeCheck, hrPracticeStart, type HrPracticeCheck, type HrPracticeItem, type HrPracticePaper } from './hrApi';
+import ExamSheet from './ExamSheet';
+import { hrExamPractice, hrPractice, hrPracticeCheck, hrPracticeStart, hrStartExamPractice, type HrPracticeCheck, type HrPracticeExam, type HrPracticeItem, type HrPracticePaper } from './hrApi';
 
 type Run = { paperId: number; title: string; items: HrPracticeItem[] };
 
 /** Mashq: bölimingiz testlarini istalgan vaqt ishlang. Natija saqlanmaydi, har savoldan keyin to'g'ri javob ko'rsatiladi. */
 export default function PracticeTab({ token }: { token: string }) {
   const [papers, setPapers] = useState<HrPracticePaper[] | null>(null);
+  const [exams, setExams] = useState<HrPracticeExam[]>([]);
+  const [examAttempt, setExamAttempt] = useState<number | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [index, setIndex] = useState(0);
   const [text, setText] = useState('');
@@ -19,6 +22,12 @@ export default function PracticeTab({ token }: { token: string }) {
   const [error, setError] = useState('');
 
   useEffect(() => { hrPractice(token).then(setPapers).catch((e: Error) => { setError(e.message); setPapers([]); }); }, [token]);
+  useEffect(() => { hrExamPractice(token).then(setExams).catch(() => setExams([])); }, [token, examAttempt]);
+
+  const beginExam = async (paper: HrPracticeExam) => {
+    setBusy(true); setError('');
+    try { setExamAttempt((await hrStartExamPractice(token, paper.id)).attemptId); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
 
   const begin = async (paper: HrPracticePaper) => {
     setBusy(true); setError('');
@@ -126,7 +135,7 @@ export default function PracticeTab({ token }: { token: string }) {
       <p className="hr-sub">Bölimingiz testlarini istalgan vaqt ishlang. Natija hisobga kirmaydi, xatolaringizni darhol körasiz.</p>
       {error && <p className="hr-error">{error}</p>}
       {papers === null && <p className="hr-sub">Yuklanmoqda…</p>}
-      {papers && papers.length === 0 && !error && <p className="hr-sub">Hozircha bölimingiz uçun nashr qilingan test yöq.</p>}
+      {papers && papers.length === 0 && exams.length === 0 && !error && <p className="hr-sub">Hozircha mashq uçun nashr qilingan test yöq.</p>}
       <ul className="hr-practice-list">
         {(papers ?? []).map((p) => (
           <li key={p.id} className="hr-practice-card">
@@ -138,6 +147,24 @@ export default function PracticeTab({ token }: { token: string }) {
           </li>
         ))}
       </ul>
+      {exams.length > 0 && (
+        <>
+          <h3 className="hr-leave-title">Fan imtihonlari</h3>
+          <p className="hr-sub">Imtihondagi varaqlarni oldindan ishlab körasiz. Natija hisobga kirmaydi.</p>
+          <ul className="hr-practice-list">
+            {exams.map((p) => (
+              <li key={p.id} className="hr-practice-card">
+                <div>
+                  <b>{p.title}</b>
+                  <span>{p.subject}{p.durationMin ? ` · ${p.durationMin} daq` : ''}{p.tries > 0 ? ` · ${p.tries} marta ishlangan${p.best !== null ? `, eng yaxşisi ${p.best} %` : ''}` : ' · yangi'}</span>
+                </div>
+                <button onClick={() => void beginExam(p)} disabled={busy}>Boşlaş</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {examAttempt !== null && <ExamSheet token={token} attemptId={examAttempt} practice onClose={() => setExamAttempt(null)} />}
     </section>
   );
 }

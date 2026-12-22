@@ -180,7 +180,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         <div className="hr-exam-list">
           {exams.map((item) => item.status === 'done' ? (
             <div key={item.id} className="hr-test-card is-done">
-              <p>{item.title}<span>{item.needsGrading ? 'Yozma va og‘zaki qismlar baholanmoqda' : `Natija: ${item.score ?? 0} / ${item.maxScore ?? 0} ball`}</span></p>
+              <p>{item.title}<span>{item.needsGrading ? 'Yozma va og‘zaki qismlar baholanmoqda' : `Natija: ${item.score ?? 0} / ${item.maxScore ?? 0} ball${item.level ? ` · Daraja: ${item.level.level}` : ''}`}</span></p>
             </div>
           ) : (
             <div key={item.id} className="hr-test-card">

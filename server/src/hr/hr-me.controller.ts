@@ -32,6 +32,12 @@ export class HrMeController {
   @Get('exams')
   myExams(@Req() request: HrSessionRequest) { return this.exams.mine(request.hrEmployeeId!); }
 
+  @Get('exam-practice')
+  examPractice(@Req() request: HrSessionRequest) { return this.exams.practiceList(request.hrEmployeeId!); }
+
+  @Post('exam-practice/:paperId/start')
+  startExamPractice(@Req() request: HrSessionRequest, @Param('paperId', ParseIntPipe) paperId: number) { return this.exams.startPractice(request.hrEmployeeId!, paperId); }
+
   @Post('exams/:id/start')
   startExam(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) { return this.exams.start(request.hrEmployeeId!, id); }
 

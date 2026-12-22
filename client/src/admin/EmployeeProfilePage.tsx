@@ -225,6 +225,7 @@ function ExamResults({ employeeId }: { employeeId: number }) {
             <div className="flex flex-wrap items-center gap-3">
               <b className="text-lg text-gray-900">{r.score} / {r.maxScore}</b>
               {r.maxScore > 0 && <span className="text-gray-500">{Math.round((r.score / r.maxScore) * 100)}%</span>}
+              {r.level && <span title={`${r.level.scale}: ${r.level.points}`} className="whitespace-nowrap rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">Daraja: {r.level.level} · {r.level.scale}</span>}
               {r.needsGrading && <Badge className="bg-blue-50 text-blue-700">Baholanmoqda</Badge>}
               <span className="text-gray-600">{r.title} · {r.subject}</span>
               <span className="ml-auto text-xs text-gray-400">{r.submittedAt.slice(0, 10)}</span>
