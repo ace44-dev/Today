@@ -7,7 +7,7 @@ import { KioskLoginDto, SubmitExamDto } from './dto/test.dto.js';
 import { HrExamsService } from './hr-exams.service.js';
 
 /**
- * Ochiq (login'siz) xodim imtihon sahifasi: planşetda kod va parol bilan kiriladi, so‘ng «Boşlaş» bosiladi.
+ * Ochiq (login'siz) xodim imtihon sahifasi: xodim o‘zining doimiy kodi va paroli bilan kiradi, tayinlangan imtihonini tanlab «Boşlaş» bosadi.
  * Kirish urinishlari cheklangan; keyingi so‘rovlar `x-exam-token` sarlavhasi bilan.
  */
 @ApiTags('Xodim imtihoni (planşet)')
@@ -21,25 +21,33 @@ export class HrExamKioskController {
   @RateLimit(30, 60)
   login(@Body() dto: KioskLoginDto) { return this.exams.kioskLogin(dto.code, dto.password); }
 
-  @Post('start')
+  @Get('exams')
+  examList(@Headers('x-exam-token') token?: string) { return this.exams.kioskExams(token); }
+
+  @Post('logout')
   @HttpCode(HttpStatus.OK)
-  start(@Headers('x-exam-token') token?: string) { return this.exams.kioskStart(token); }
+  logout(@Headers('x-exam-token') token?: string) { return this.exams.kioskLogout(token); }
 
-  @Get('paper')
-  paper(@Headers('x-exam-token') token?: string) { return this.exams.kioskPaper(token); }
-
-  @Post('submit')
+  @Post('start/:assignmentId')
   @HttpCode(HttpStatus.OK)
-  submit(@Headers('x-exam-token') token: string | undefined, @Body() dto: SubmitExamDto) { return this.exams.kioskSubmit(token, dto.answers); }
+  start(@Headers('x-exam-token') token: string | undefined, @Param('assignmentId', ParseIntPipe) assignmentId: number) { return this.exams.kioskStart(token, assignmentId); }
 
-  @Post('speaking/:questionId')
+  @Get('paper/:attemptId')
+  paper(@Headers('x-exam-token') token: string | undefined, @Param('attemptId', ParseIntPipe) attemptId: number) { return this.exams.kioskPaper(token, attemptId); }
+
+  @Post('submit/:attemptId')
+  @HttpCode(HttpStatus.OK)
+  submit(@Headers('x-exam-token') token: string | undefined, @Param('attemptId', ParseIntPipe) attemptId: number, @Body() dto: SubmitExamDto) { return this.exams.kioskSubmit(token, attemptId, dto.answers); }
+
+  @Post('speaking/:attemptId/:questionId')
   @UseGuards(RateLimitGuard)
   @RateLimit(120, 60)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: RECORDING_MAX_BYTES, files: 1 } }))
   recording(
     @Headers('x-exam-token') token: string | undefined,
+    @Param('attemptId', ParseIntPipe) attemptId: number,
     @Param('questionId', ParseIntPipe) questionId: number,
     @UploadedFile() file?: Express.Multer.File,
     @Body('durationSec') durationSec?: string,
-  ) { return this.exams.kioskRecording(token, questionId, file, durationSec); }
+  ) { return this.exams.kioskRecording(token, attemptId, questionId, file, durationSec); }
 }

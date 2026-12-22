@@ -3,7 +3,8 @@ import PaperTestRunner, { type PaperRunnerSource } from "../qabul/PaperTestRunne
 import "../qabul/exam-test.css";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
-type Session = { token: string; fullName: string; title: string; subject: string; durationMin: number | null; started: boolean };
+type ExamItem = { id: number; status: "pending" | "started"; title: string; subject: string; durationMin: number | null };
+type Session = { token: string; fullName: string; exams: ExamItem[] };
 type Done = { score: number; maxScore: number; needsGrading: boolean };
 
 async function call<T>(path: string, token: string | null, init: RequestInit = {}): Promise<T> {
@@ -15,14 +16,15 @@ async function call<T>(path: string, token: string | null, init: RequestInit = {
 }
 
 const field = "w-full rounded-2xl border border-gray-300 bg-white px-5 py-4 text-lg text-gray-900 outline-none transition focus:border-gray-900 focus:ring-4 focus:ring-gray-900/10";
+const shell = "fixed inset-0 z-[300] overflow-y-auto bg-gray-50";
 
 /**
- * Xodim imtihoni, planşet yoki kompyuterda: login'siz ochiq sahifa. Xodim HR bergan kod va parol bilan kiradi,
- * «Boşlaş» bosadi va topşiradi. HR hisobi kerak emas.
+ * Xodim imtihoni, planşet yoki kompyuterda: login'siz ochiq sahifa. Xodim o‘zining doimiy kodi va paroli bilan kiradi
+ * (o‘quvchi kabineti kabi), o‘ziga tayinlangan imtihonni tanlab «Boşlaş» bosadi va topşiradi. HR hisobi kerak emas.
  */
 export default function StaffExamKiosk() {
   const [session, setSession] = useState<Session | null>(null);
-  const [attemptId, setAttemptId] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState<number | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -30,8 +32,16 @@ export default function StaffExamKiosk() {
   const [error, setError] = useState("");
 
   useEffect(() => { document.title = "Xodim imtihoni — Today Ta’lim"; }, []);
+  const token = session?.token ?? "";
 
-  const reset = () => { setSession(null); setAttemptId(null); setDone(null); setCode(""); setPassword(""); setError(""); };
+  const leave = () => {
+    if (token) void call("/logout", token, { method: "POST" }).catch(() => undefined);
+    setSession(null); setAttempt(null); setDone(null); setCode(""); setPassword(""); setError("");
+  };
+  const backToList = async () => {
+    setAttempt(null); setDone(null); setError("");
+    try { const exams = await call<ExamItem[]>("/exams", token); setSession((s) => (s ? { ...s, exams } : s)); } catch { leave(); }
+  };
 
   const login = async (event: FormEvent) => {
     event.preventDefault();
@@ -42,19 +52,18 @@ export default function StaffExamKiosk() {
     finally { setBusy(false); }
   };
 
-  const start = async () => {
-    if (!session || busy) return;
+  const start = async (exam: ExamItem) => {
+    if (busy) return;
     setBusy(true); setError("");
-    try { const { attemptId: id } = await call<{ attemptId: number }>("/start", session.token, { method: "POST" }); setAttemptId(id); }
+    try { const { attemptId } = await call<{ attemptId: number }>(`/start/${exam.id}`, token, { method: "POST" }); setAttempt(attemptId); }
     catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   };
 
-  const token = session?.token ?? "";
   const source = useMemo<PaperRunnerSource>(() => ({
-    getPaper: () => call("/paper", token),
+    getPaper: () => call(`/paper/${attempt}`, token),
     submit: async (answers) => {
-      const result = await call<Done>("/submit", token, { method: "POST", body: JSON.stringify({ answers }) });
+      const result = await call<Done>(`/submit/${attempt}`, token, { method: "POST", body: JSON.stringify({ answers }) });
       setDone({ score: result.score, maxScore: result.maxScore, needsGrading: result.needsGrading });
       return result;
     },
@@ -62,13 +71,11 @@ export default function StaffExamKiosk() {
       const body = new FormData();
       body.append("durationSec", String(durationSec));
       body.append("file", audio, "answer");
-      return call(`/speaking/${questionId}`, token, { method: "POST", body });
+      return call(`/speaking/${attempt}/${questionId}`, token, { method: "POST", body });
     },
-  }), [token]);
+  }), [token, attempt]);
 
-  const shell = "fixed inset-0 z-[300] overflow-y-auto bg-gray-50";
-
-  if (session && attemptId && done) {
+  if (session && attempt && done) {
     return (
       <main className={shell}>
         <div className="mx-auto flex min-h-full max-w-lg flex-col items-center justify-center gap-4 px-6 text-center">
@@ -78,36 +85,38 @@ export default function StaffExamKiosk() {
             {done.needsGrading ? "Yozma va og‘zaki qismlaringiz tekşirilmoqda. Natijani HR e’lon qiladi." : "Natijangiz:"}
             {done.maxScore > 0 && !done.needsGrading && <> <b>{done.score} / {done.maxScore}</b></>}
           </p>
-          <button type="button" onClick={reset} className="mt-3 rounded-2xl bg-gray-900 px-8 py-4 text-lg font-semibold text-white">Tamom</button>
+          <button type="button" onClick={() => void backToList()} className="mt-3 rounded-2xl bg-gray-900 px-8 py-4 text-lg font-semibold text-white">Tamom</button>
         </div>
       </main>
     );
   }
 
-  if (session && attemptId) {
-    return (
-      <main className={shell}>
-        <PaperTestRunner sittingId={-attemptId} source={source} onSubmitted={() => undefined} />
-      </main>
-    );
+  if (session && attempt) {
+    return <main className={shell}><PaperTestRunner sittingId={-attempt} source={source} onSubmitted={() => undefined} /></main>;
   }
 
   if (session) {
     return (
       <main className={shell}>
-        <div className="mx-auto flex min-h-full max-w-lg flex-col items-center justify-center gap-5 px-6 text-center">
-          <p className="text-lg text-gray-500">Salom,</p>
-          <h1 className="text-4xl font-semibold text-gray-900">{session.fullName}</h1>
-          <div className="w-full rounded-3xl bg-white p-6 text-left shadow-sm ring-1 ring-gray-200">
-            <p className="text-sm text-gray-500">{session.subject}</p>
-            <p className="mt-1 text-xl font-semibold text-gray-900">{session.title}</p>
-            {session.durationMin && <p className="mt-3 text-gray-600">Umumiy vaqt: <b>{session.durationMin} daqiqa</b>. Har bölim o‘z vaqti bilan, orqaga qaytib bö‘lmaydi.</p>}
+        <div className="mx-auto flex min-h-full max-w-lg flex-col justify-center gap-4 px-6 py-10">
+          <div className="text-center">
+            <p className="text-lg text-gray-500">Salom,</p>
+            <h1 className="text-4xl font-semibold text-gray-900">{session.fullName}</h1>
           </div>
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
-          <button type="button" onClick={() => void start()} disabled={busy} className="w-full rounded-2xl bg-gray-900 px-8 py-5 text-xl font-semibold text-white disabled:opacity-60">
-            {busy ? "Ochilmoqda…" : session.started ? "Davom ettiriş" : "Boşlaş"}
-          </button>
-          <button type="button" onClick={reset} className="text-sm text-gray-500 underline">Boşqa xodim</button>
+          {session.exams.length === 0 ? (
+            <p className="rounded-3xl bg-white p-6 text-center text-gray-600 shadow-sm ring-1 ring-gray-200">Sizga tayinlangan imtihon yö‘q. HR bilan bog‘laning.</p>
+          ) : session.exams.map((exam) => (
+            <div key={exam.id} className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+              <p className="text-sm text-gray-500">{exam.subject}</p>
+              <p className="mt-1 text-xl font-semibold text-gray-900">{exam.title}</p>
+              {exam.durationMin && <p className="mt-2 text-gray-600">Umumiy vaqt: <b>{exam.durationMin} daqiqa</b>. Har bölim o‘z vaqti bilan, orqaga qaytib bö‘lmaydi.</p>}
+              <button type="button" onClick={() => void start(exam)} disabled={busy} className="mt-4 w-full rounded-2xl bg-gray-900 px-8 py-4 text-lg font-semibold text-white disabled:opacity-60">
+                {busy ? "Ochilmoqda…" : exam.status === "started" ? "Davom ettiriş" : "Boşlaş"}
+              </button>
+            </div>
+          ))}
+          <button type="button" onClick={leave} className="text-sm text-gray-500 underline">Chiqiş</button>
         </div>
       </main>
     );
@@ -117,9 +126,9 @@ export default function StaffExamKiosk() {
     <main className={shell}>
       <form onSubmit={(e) => void login(e)} className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 px-6">
         <h1 className="text-3xl font-semibold text-gray-900">Xodim imtihoni</h1>
-        <p className="-mt-2 text-gray-600">HR bergan kod va parolni kiriting.</p>
-        <label className="block"><span className="mb-1.5 block text-sm font-medium text-gray-700">Imtihon kodi</span>
-          <input className={`${field} uppercase tracking-widest`} value={code} onChange={(e) => setCode(e.target.value)} placeholder="XM-XXXXX" autoCapitalize="characters" autoComplete="off" autoFocus required /></label>
+        <p className="-mt-2 text-gray-600">O‘zingizning kodingiz va parolingiz bilan kiring.</p>
+        <label className="block"><span className="mb-1.5 block text-sm font-medium text-gray-700">Kod</span>
+          <input className={`${field} uppercase tracking-widest`} value={code} onChange={(e) => setCode(e.target.value)} placeholder="XD-XXXXX" autoCapitalize="characters" autoComplete="off" autoFocus required /></label>
         <label className="block"><span className="mb-1.5 block text-sm font-medium text-gray-700">Parol</span>
           <input className={field} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" required /></label>
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}

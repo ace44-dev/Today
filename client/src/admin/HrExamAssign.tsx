@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink, KeyRound, Monitor, Search, Send, X } from "lucide-react";
 import {
-  assignExamRandom, cancelExamAssignment, listAssignableEmployees, getExamCredentials, listExamAssignments, listExamSubjects, startExamOnDevice,
+  assignExamRandom, cancelExamAssignment, listAssignableEmployees, getEmployeeExamAccess, listExamAssignments, listExamSubjects, startExamOnDevice,
   type AssignableEmployee, type ExamAssignment, type ExamSubjectChoice,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import StaffExamDevice from "./StaffExamDevice";
+import { kioskUrl } from "./kioskUrl";
 import { Badge, Dialog, inputClass, primaryButton, secondaryButton } from "./ui";
 
-/** Planşetda ochiladigan xodim imtihoni sahifasi: doim asosiy saytda (hr. subdomenida emas). */
-const kioskUrl = () => `${window.location.origin.replace(/\/\/hr\./, "//")}/xodim-imtihon`;
+
 
 const stateOf = (a: ExamAssignment) => {
   if (a.status === "pending") return { label: "Kutilmoqda", cls: "bg-amber-50 text-amber-700" };
@@ -60,7 +60,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
     catch (err) { setError((err as Error).message); }
   };
   const showCredentials = async (a: ExamAssignment) => {
-    try { const c = await getExamCredentials(a.id); setCreds({ name: a.employeeName, title: a.paperTitle, code: c.code, password: c.password }); setError(""); }
+    try { const c = await getEmployeeExamAccess(a.employeeId); setCreds({ name: a.employeeName, title: a.paperTitle, code: c.code, password: c.password }); setError(""); }
     catch (err) { setError((err as Error).message); }
   };
   const copyLink = () => { void navigator.clipboard?.writeText(kioskUrl()).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }); };
@@ -105,7 +105,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
       <section className="rounded-2xl border border-gray-200 bg-white p-4">
         <h2 className="mb-1 text-base font-semibold text-gray-900">Tayinlangan fan imtihonlari</h2>
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-600">
-          Xodim planşet yoki kompyuterda <b className="break-all">{kioskUrl()}</b> sahifasini ochib, o‘z kodi bilan kiradi.
+          Xodim planşet yoki kompyuterda <b className="break-all">{kioskUrl()}</b> sahifasini ochib, o‘zining doimiy kodi bilan kiradi (kodni xodim kartasidan ham ko‘rasiz).
           <button type="button" className={secondaryButton} onClick={copyLink}><Copy size={14} />{copied ? "Nusxalandi" : "Havolani nusxalash"}</button>
           <a href={kioskUrl()} target="_blank" rel="noreferrer" className={secondaryButton}><ExternalLink size={14} />Ochish</a>
         </p>
@@ -122,7 +122,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
                   <Badge className={st.cls}>{st.label}</Badge>
                   {(a.status === "pending" || a.status === "started") && (
                     <>
-                      <button type="button" className={primaryButton} onClick={() => void showCredentials(a)}><KeyRound size={14} />Kod va parol</button>
+                      <button type="button" className={primaryButton} onClick={() => void showCredentials(a)}><KeyRound size={14} />Kodi</button>
                       <button type="button" className={secondaryButton} title="HR nomidan shu qurilmada topşirish" onClick={() => void startHere(a)}><Monitor size={14} />{a.status === "started" ? "Davom" : "Shu qurilmada"}</button>
                     </>
                   )}
@@ -138,7 +138,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
           <div className="space-y-3 text-center">
             <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-gray-500">Imtihon kodi</p><p className="mt-1 select-all font-mono text-3xl font-semibold tracking-widest text-gray-900">{creds.code}</p></div>
             <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-gray-500">Parol</p><p className="mt-1 select-all font-mono text-3xl font-semibold tracking-widest text-gray-900">{creds.password}</p></div>
-            <p className="text-sm text-gray-600">Xodim <b>{kioskUrl()}</b> sahifasida shu kod va parol bilan kiradi va «Boşlaş» bosadi.</p>
+            <p className="text-sm text-gray-600">Bu xodimning doimiy kodi: <b>{kioskUrl()}</b> sahifasida shu kod va parol bilan kiradi, tayinlangan imtihonni tanlab «Boşlaş» bosadi.</p>
             <button type="button" className={secondaryButton} onClick={() => setCreds(null)}>Yopiş</button>
           </div>
         </Dialog>

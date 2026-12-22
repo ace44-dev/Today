@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import ExamAccessCard from "./ExamAccessCard";
 import { ArrowLeft, Banknote, CalendarCheck, ClipboardCheck, Pencil, Phone, UserRound } from "lucide-react";
 import {
   getEmployee, getEmployeeMonth, getHrStructure, getProbation, levelLabel, listEmployeeExams, listTestResults,
@@ -118,7 +119,7 @@ export default function EmployeeProfilePage() {
         {tab === "general" && <General e={employee} monthly={monthly} />}
         {tab === "pay" && <div className={`${card} p-5`}><ProbationPanel employeeId={id} onChanged={() => void load()} /></div>}
         {tab === "attendance" && <Attendance employeeId={id} />}
-        {tab === "tests" && <><Tests employeeId={id} /><ExamResults employeeId={id} /></>}
+        {tab === "tests" && <><ExamAccessCard employeeId={id} /><Tests employeeId={id} /><ExamResults employeeId={id} /></>}
       </div>
 
       {editing && (

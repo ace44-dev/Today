@@ -16,7 +16,7 @@ import {
 import { HrNotifyService } from './hr-notify.service.js';
 import { examAssignedText, examResultText } from './hr-notify-logic.js';
 import { examLevel, type ExamLevel } from './hr-exam-levels.js';
-import { issueAssignmentCredentials } from './hr-exam-credentials.js';
+import { issueEmployeeCredentials } from './hr-exam-credentials.js';
 import { decryptPassword } from '../students/password-vault.js';
 import { ExamAiGraderService } from '../exam-events/exam-ai-grader.service.js';
 
@@ -84,13 +84,12 @@ export class HrExamsService {
       `SELECT e.id FROM employees e WHERE e.id = ANY($1::int[]) AND e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$2')}`, [employeeIds, scope.ids]);
     if (allowed.length !== new Set(employeeIds).size) throw new NotFoundException('Xodim topilmadi yoki faol emas.');
     const created: number[] = [];
-    const assignmentIds: number[] = [];
     for (const row of allowed as { id: number }[]) {
       const inserted = returnedRows(await this.dataSource.query(
         `INSERT INTO hr_exam_assignments (employee_id, paper_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id`, [row.id, paperId, userId]));
-      if (inserted.length) { created.push(row.id); assignmentIds.push(inserted[0].id as number); }
+      if (inserted.length) created.push(row.id);
     }
-    await issueAssignmentCredentials(this.dataSource, assignmentIds);
+    await issueEmployeeCredentials(this.dataSource, created);
     if (created.length) void this.notify.toEmployees(created, examAssignedText(paper.title));
     return { created: created.length, skipped: allowed.length - created.length };
   }
@@ -123,15 +122,15 @@ export class HrExamsService {
     return this.saveRecording(await this.deviceEmployee('attempt', attemptId, scope), attemptId, questionId, file, durationSec);
   }
 
-  /** HR: imtihon kodi va paroli (xodimga aytiladi yoki yozib beriladi). Yö‘q bö‘lsa yangi beradi. */
-  async credentials(assignmentId: number, scope: FilialScope) {
+  /** HR: xodimning doimiy imtihon kirish kodi va paroli (xodim kartasida). Yö‘q bö‘lsa beradi; `reset` parolni yangilaydi. */
+  async employeeAccess(employeeId: number, scope: FilialScope, reset = false) {
     const find = () => this.dataSource.query(
-      `SELECT a.login_code AS code, a.password_enc AS enc, a.status FROM hr_exam_assignments a JOIN employees e ON e.id = a.employee_id
-       WHERE a.id = $1 AND a.status <> 'cancelled' AND ${this.scopeSql(scope, '$2')}`, [assignmentId, scope.ids]);
+      `SELECT e.exam_code AS code, e.exam_password_enc AS enc FROM employees e WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')}`, [employeeId, scope.ids]);
     let [row] = await find();
-    if (!row) throw new NotFoundException('Imtihon topilmadi.');
-    if (!row.code) { await issueAssignmentCredentials(this.dataSource, [assignmentId]); [row] = await find(); }
-    return { code: row.code as string, password: decryptPassword(row.enc) ?? '', status: row.status as string };
+    if (!row) throw new NotFoundException('Xodim topilmadi.');
+    if (!row.code) { await issueEmployeeCredentials(this.dataSource, [employeeId]); [row] = await find(); }
+    else if (reset) { await issueEmployeeCredentials(this.dataSource, [employeeId], true); [row] = await find(); }
+    return { code: row.code as string, password: decryptPassword(row.enc) ?? '' };
   }
 
   private lockedError(ms: number) {
@@ -139,15 +138,22 @@ export class HrExamsService {
     return new HttpException({ statusCode: HttpStatus.TOO_MANY_REQUESTS, message: `Ko‘p marta xato kiritildi. ${Math.ceil(seconds / 60)} daqiqadan keyin urinib kö‘ring.`, retryAfterSec: seconds }, HttpStatus.TOO_MANY_REQUESTS);
   }
 
-  /** Xodim planşetda kod va parol bilan kiradi: ochiq (login'siz) sahifa, urinishlar cheklangan. */
+  /** Xodimning tayinlangan, hali topşirilmagan imtihonlari (planşet ro‘yxati). */
+  private kioskExamList(employeeId: number) {
+    return this.dataSource.query(
+      `SELECT a.id, a.status, p.title, p.subject, p.duration_min AS "durationMin", a.attempt_id AS "attemptId"
+       FROM hr_exam_assignments a JOIN exam_papers p ON p.id = a.paper_id
+       WHERE a.employee_id = $1 AND a.status IN ('pending', 'started') ORDER BY a.created_at`, [employeeId]);
+  }
+
+  /** Xodim planşetda o‘z kodi va paroli bilan kiradi (o‘quvchi kabineti kabi): ochiq sahifa, urinishlar cheklangan. */
   async kioskLogin(rawCode: string, password: string) {
     const code = String(rawCode ?? '').trim().toUpperCase();
     const lock = this.loginFailures.get(code);
     if (lock && lock.until > Date.now() && lock.count >= LOGIN_MAX_FAILURES) throw this.lockedError(lock.until - Date.now());
     const [row] = await this.dataSource.query(
-      `SELECT a.id, a.status, a.password_hash AS "passwordHash", p.title, p.subject, p.duration_min AS "durationMin", ${FULL_NAME} AS "fullName"
-       FROM hr_exam_assignments a JOIN employees e ON e.id = a.employee_id JOIN exam_papers p ON p.id = a.paper_id
-       WHERE upper(a.login_code) = $1 AND a.status IN ('pending', 'started') AND e.status IN ('active', 'probation')`, [code]);
+      `SELECT e.id, e.exam_password_hash AS "passwordHash", ${FULL_NAME} AS "fullName" FROM employees e
+       WHERE upper(e.exam_code) = $1 AND e.status IN ('active', 'probation')`, [code]);
     const ok = Boolean(row?.passwordHash) && (await bcrypt.compare(String(password ?? ''), row.passwordHash));
     if (!ok) {
       const previous = this.loginFailures.get(code);
@@ -158,35 +164,30 @@ export class HrExamsService {
     }
     this.loginFailures.delete(code);
     const token = randomBytes(24).toString('base64url');
-    await this.dataSource.query(`UPDATE hr_exam_assignments SET kiosk_token_hash = $2, kiosk_token_at = now() WHERE id = $1`, [row.id, sha256(token)]);
-    return { token, fullName: row.fullName as string, title: row.title as string, subject: row.subject as string, durationMin: row.durationMin as number | null, started: row.status === 'started' };
+    await this.dataSource.query(`UPDATE employees SET kiosk_token_hash = $2, kiosk_token_at = now() WHERE id = $1`, [row.id, sha256(token)]);
+    return { token, fullName: row.fullName as string, exams: await this.kioskExamList(row.id) };
   }
 
-  /** Planşet sessiyasi: token tayinlashga bog‘langan, 12 soat amal qiladi va imtihon topşirilgach yopiladi. */
-  private async kioskSession(token: string | undefined) {
+  /** Planşet sessiyasi: token xodimga bog‘langan va 12 soat amal qiladi. */
+  private async kioskEmployee(token: string | undefined): Promise<number> {
     if (!token) throw new UnauthorizedException('Qaytadan kiring.');
     const [row] = await this.dataSource.query(
-      `SELECT id AS "assignmentId", employee_id AS "employeeId", attempt_id AS "attemptId" FROM hr_exam_assignments
-       WHERE kiosk_token_hash = $1 AND kiosk_token_at > now() - make_interval(hours => $2::int) AND status IN ('pending', 'started')`, [sha256(token), KIOSK_TOKEN_HOURS]);
+      `SELECT id FROM employees WHERE kiosk_token_hash = $1 AND kiosk_token_at > now() - make_interval(hours => $2::int) AND status IN ('active', 'probation')`, [sha256(token), KIOSK_TOKEN_HOURS]);
     if (!row) throw new UnauthorizedException('Sessiya tugagan. Qaytadan kiring.');
-    return row as { assignmentId: number; employeeId: number; attemptId: number | null };
+    return row.id as number;
   }
 
-  async kioskStart(token: string | undefined) { const s = await this.kioskSession(token); return this.start(s.employeeId, s.assignmentId); }
-  async kioskPaper(token: string | undefined) {
-    const s = await this.kioskSession(token);
-    if (!s.attemptId) throw new ConflictException('Imtihon hali boşlanmagan.');
-    return this.getPaper(s.employeeId, s.attemptId);
+  async kioskExams(token: string | undefined) { return this.kioskExamList(await this.kioskEmployee(token)); }
+  async kioskLogout(token: string | undefined) {
+    const id = await this.kioskEmployee(token);
+    await this.dataSource.query(`UPDATE employees SET kiosk_token_hash = NULL WHERE id = $1`, [id]);
+    return { ok: true };
   }
-  async kioskSubmit(token: string | undefined, answers: Record<string, number | string>) {
-    const s = await this.kioskSession(token);
-    if (!s.attemptId) throw new ConflictException('Imtihon hali boşlanmagan.');
-    return this.submit(s.employeeId, s.attemptId, answers);
-  }
-  async kioskRecording(token: string | undefined, questionId: number, file: Express.Multer.File | undefined, durationSec?: unknown) {
-    const s = await this.kioskSession(token);
-    if (!s.attemptId) throw new ConflictException('Imtihon hali boşlanmagan.');
-    return this.saveRecording(s.employeeId, s.attemptId, questionId, file, durationSec);
+  async kioskStart(token: string | undefined, assignmentId: number) { return this.start(await this.kioskEmployee(token), assignmentId); }
+  async kioskPaper(token: string | undefined, attemptId: number) { return this.getPaper(await this.kioskEmployee(token), attemptId); }
+  async kioskSubmit(token: string | undefined, attemptId: number, answers: Record<string, number | string>) { return this.submit(await this.kioskEmployee(token), attemptId, answers); }
+  async kioskRecording(token: string | undefined, attemptId: number, questionId: number, file: Express.Multer.File | undefined, durationSec?: unknown) {
+    return this.saveRecording(await this.kioskEmployee(token), attemptId, questionId, file, durationSec);
   }
 
   /** Xodimning o'z imtihonlari (Mini App bosh sahifasi). */
@@ -292,7 +293,7 @@ export class HrExamsService {
       }
       const inserted = returnedRows(await this.dataSource.query(
         `INSERT INTO hr_exam_assignments (employee_id, paper_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id`, [id, chosen.id, userId]));
-      if (inserted.length) { created += 1; await issueAssignmentCredentials(this.dataSource, [inserted[0].id as number]); void this.notify.toEmployees([id], examAssignedText(chosen.title)); }
+      if (inserted.length) { created += 1; await issueEmployeeCredentials(this.dataSource, [id]); void this.notify.toEmployees([id], examAssignedText(chosen.title)); }
     }
     return { created, skipped: ids.length - created, repeated };
   }
