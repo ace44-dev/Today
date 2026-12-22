@@ -56,7 +56,7 @@ const DEFAULT_BRANCH = 'Markaz';
 
 const BOOK_SELECT = `
   SELECT id, title, subject, grade, pages, description,
-         price::float8 AS price, category,
+         price::float8 AS price, sale_price::float8 AS "salePrice", category,
          cover_image AS "coverImage", file_url AS "fileUrl",
          is_active AS "isActive", created_at AS "createdAt"
   FROM books`;
@@ -114,8 +114,8 @@ export class BooksService {
 
   async createBook(dto: CreateBookDto) {
     const rows = await this.dataSource.query(
-      `INSERT INTO books (title, subject, grade, pages, description, price, category, cover_image, file_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      `INSERT INTO books (title, subject, grade, pages, description, price, category, cover_image, file_url, sale_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
       [
         dto.title.trim(),
         dto.subject?.trim() ?? '',
@@ -126,6 +126,7 @@ export class BooksService {
         dto.category?.trim() ?? '',
         dto.coverImage || null,
         dto.fileUrl || null,
+        dto.salePrice ?? null,
       ],
     );
     const [book] = await this.dataSource.query(`${BOOK_SELECT} WHERE id = $1`, [rows[0].id]);
@@ -144,7 +145,7 @@ export class BooksService {
         `UPDATE books
          SET title = $2, subject = $3, grade = $4, pages = $5,
              description = $6, is_active = $7, price = $8, category = $9,
-             cover_image = $10, file_url = $11
+             cover_image = $10, file_url = $11, sale_price = $12
          WHERE id = $1
          RETURNING id`,
         [
@@ -159,6 +160,7 @@ export class BooksService {
           dto.category?.trim() ?? current.category,
           dto.coverImage === undefined ? current.cover_image : dto.coverImage || null,
           dto.fileUrl === undefined ? current.file_url : dto.fileUrl || null,
+          dto.salePrice === undefined ? current.sale_price : dto.salePrice,
         ],
       ),
     );

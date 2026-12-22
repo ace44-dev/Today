@@ -75,7 +75,7 @@ export default function BooksPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[750px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-4">Kitob</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Narxi</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
+                <tr><th className="px-5 py-4">Kitob</th><th className="px-5 py-4">Fan</th><th className="px-5 py-4">Olish / sotish narxi</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {books.map((book) => (
@@ -94,7 +94,15 @@ export default function BooksPage() {
                       </div>
                     </td>
                     <td className="px-5 py-4 text-gray-700">{book.subject || "—"}</td>
-                    <td className="whitespace-nowrap px-5 py-4 text-gray-700">{book.price === null ? "—" : `${new Intl.NumberFormat("uz-UZ").format(book.price)} söm`}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-gray-700">
+                      {book.price === null ? "—" : (
+                        <>
+                          <div>{new Intl.NumberFormat("uz-UZ").format(book.price)} söm <span className="text-xs text-gray-400">olish</span></div>
+                          <div className="font-semibold text-gray-900">{new Intl.NumberFormat("uz-UZ").format(book.salePrice ?? book.price)} söm <span className="text-xs font-normal text-gray-400">sotish</span></div>
+                          {book.salePrice != null && book.salePrice !== book.price && <div className={`text-xs font-semibold ${book.salePrice > book.price ? "text-green-700" : "text-red-600"}`}>Foyda {new Intl.NumberFormat("uz-UZ").format(book.salePrice - book.price)} söm{book.salePrice > 0 ? ` · ${Math.round(((book.salePrice - book.price) / book.salePrice) * 100)}%` : ""}</div>}
+                        </>
+                      )}
+                    </td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${book.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{book.isActive ? "Faol" : "Arxivda"}</span>
                     </td>
@@ -131,6 +139,7 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
   const [title, setTitle] = useState(book?.title ?? "");
   const [subject, setSubject] = useState(book?.subject ?? "");
   const [price, setPrice] = useState(book?.price != null ? String(book.price) : "");
+  const [salePrice, setSalePrice] = useState(book?.salePrice != null ? String(book.salePrice) : "");
   const [coverImage, setCoverImage] = useState(book?.coverImage?.startsWith("/uploads/") ? book.coverImage : "");
   const [fileUrl, setFileUrl] = useState(book?.fileUrl ?? "");
   const [saving, setSaving] = useState(false);
@@ -147,6 +156,7 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
       ...(coverImage || book?.coverImage?.startsWith("/uploads/") ? { coverImage } : {}),
       fileUrl,
       ...(price !== "" ? { price: Number(price) } : {}),
+      ...(salePrice !== "" ? { salePrice: Number(salePrice) } : {}),
     };
     try {
       if (book) await updateBook(book.id, input);
@@ -169,10 +179,24 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
           <label className="block text-sm font-semibold text-gray-700">Fan
             <input maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} className={`mt-1.5 ${inputClass}`} />
           </label>
-          <label className="block text-sm font-semibold text-gray-700">Narxi (söm)
-            <MoneyInput decimals min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Katalog narxi" className={`mt-1.5 ${inputClass}`} />
+          <label className="block text-sm font-semibold text-gray-700">Nashriyotdan olish narxi (söm)
+            <MoneyInput decimals min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Nashriyotga to‘lanadi" className={`mt-1.5 ${inputClass}`} />
           </label>
         </div>
+        <label className="block text-sm font-semibold text-gray-700">Öquvçiga sotiş narxi (söm)
+          <MoneyInput decimals min={0} value={salePrice} onChange={(e) => setSalePrice(e.target.value)} placeholder="Bölsa olish narxiga teng" className={`mt-1.5 ${inputClass}`} />
+        </label>
+        {(() => {
+          const cost = Number(price) || 0;
+          const sale = salePrice !== "" ? Number(salePrice) : cost;
+          if (cost <= 0 || sale <= 0) return null;
+          const profit = sale - cost;
+          return (
+            <p className={`rounded-lg px-3 py-2 text-sm font-semibold ${profit > 0 ? "bg-green-50 text-green-800" : profit < 0 ? "bg-red-50 text-red-700" : "bg-gray-50 text-gray-600"}`}>
+              Bir nusxadan foyda: {profit.toLocaleString("ru-RU")} söm · {Math.round((profit / sale) * 100)}%
+            </p>
+          );
+        })()}
         <FileUpload kind="document" label="Kitob fayli (PDF)" value={fileUrl} onChange={setFileUrl} />
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
           {saving ? "Saqlanmoqda…" : "Saqlaş"}

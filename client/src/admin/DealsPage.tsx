@@ -5,6 +5,7 @@ import { getCoursePrices } from "../services/academicApi";
 import { Check, Handshake, Phone, Sparkles, UsersRound, X } from "lucide-react";
 import {
   decideDeal,
+  markStudentDataWrong,
   getDealCounts,
   getDealsPage,
   type DealCounts,
@@ -56,6 +57,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
   const [counts, setCounts] = useState<DealCounts | null>(null);
   const [deciding, setDeciding] = useState<{ student: Student; decision: "agreed" | "declined" } | null>(null);
   const [assigning, setAssigning] = useState<Student | null>(null);
+  const [wrongData, setWrongData] = useState<Student | null>(null);
   const search = useDebounced(query.trim());
 
   const list = usePagedList<Student>(
@@ -143,6 +145,12 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                       {student.dealFirstMonth != null && <span className="font-medium text-gray-600"> · birinçi oy {money(student.dealFirstMonth)}</span>}
                     </p>
                   )}
+                  {student.dataWrongAt && (
+                    <p className="mt-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700">
+                      Ma’lumot noto‘g‘ri: {student.dataWrongNote}
+                      {student.dataWrongKpi ? ` · menejerdan ${money(student.dataWrongKpi)} KPI qaytarib olindi` : ""}
+                    </p>
+                  )}
                   {tab !== "pending" && (student.dealNote || student.dealByName) && (
                     <p className="mt-1 text-xs text-gray-600">
                       {student.dealByName ? `${student.dealByName}` : "Moliyaçi"}
@@ -154,6 +162,9 @@ export default function DealsPage({ mode }: { mode: Mode }) {
                 <div className="flex flex-wrap items-center gap-2">
                   {mode === "accountant" && tab !== "agreed" && (
                     <button type="button" className={primaryButton} onClick={() => setDeciding({ student, decision: "agreed" })}><Check size={16} /> Kelişildi</button>
+                  )}
+                  {mode === "accountant" && tab !== "declined" && !student.dataWrongAt && student.status !== "grouped" && (
+                    <button type="button" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-red-200 bg-red-50 px-3 text-sm font-semibold text-red-700 hover:bg-red-100" onClick={() => setWrongData(student)}>Ma’lumot noto‘g‘ri</button>
                   )}
                   {mode === "accountant" && tab !== "declined" && (
                     <button type="button" className={secondaryButton} onClick={() => setDeciding({ student, decision: "declined" })}><X size={16} /> Rad etdi</button>
@@ -181,6 +192,16 @@ export default function DealsPage({ mode }: { mode: Mode }) {
           }}
         />
       )}
+      {wrongData && (
+        <DataWrongDialog
+          student={wrongData}
+          onClose={() => setWrongData(null)}
+          onSaved={() => {
+            setWrongData(null);
+            changed();
+          }}
+        />
+      )}
       {assigning && (
         <AssignGroupDialog
           student={assigning}
@@ -192,6 +213,44 @@ export default function DealsPage({ mode }: { mode: Mode }) {
   );
 }
 
+
+function DataWrongDialog({ student, onClose, onSaved }: { student: Student; onClose: () => void; onSaved: () => void }) {
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await markStudentDataWrong(student.id, note.trim());
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Saqlanmadi.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title="Ma’lumot noto‘g‘ri" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-gray-600">
+          <b>{student.fullName}</b> anketasidagi ma’lumot noto‘g‘ri bölsa, anketani töldirgan menejerga berilgan KPI qaytarib olinadi va unga sabab bilan xabar boradi.
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-sm font-semibold text-gray-700">Nima noto‘g‘ri?</span>
+          <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} maxLength={300} required minLength={3} className={`${inputClass} h-auto py-2`} placeholder="Masalan: telefon raqami xato, ota-ona boshqa raqam berdi" />
+        </label>
+        {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>
+          <button type="submit" disabled={saving || note.trim().length < 3} className={primaryButton}>{saving ? "Saqlanmoqda…" : "KPI’ni qaytarib oliş"}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
 
 function DecisionDialog({ student, decision, onClose, onSaved }: { student: Student; decision: "agreed" | "declined"; onClose: () => void; onSaved: () => void }) {
   const [note, setNote] = useState("");

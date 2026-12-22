@@ -11,6 +11,6 @@ import { TeacherPayrollService } from './teacher-payroll.service.js';
   imports: [AuthModule, UploadsModule, CourseCatalogModule],
   controllers: [FinanceController],
   providers: [FinanceService, FinanceReportService, TeacherPayrollService],
-  exports: [FinanceService],
+  exports: [FinanceService, TeacherPayrollService],
 })
 export class FinanceModule {}

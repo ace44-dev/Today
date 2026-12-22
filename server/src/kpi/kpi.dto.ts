@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 /** KPI beriladigan rollar: tipografiya (publisher), planshet, talaba va superadmin hisobga olinmaydi. */
 export const KPI_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher'] as const;
@@ -15,6 +15,12 @@ export class KpiLevelDto {
 export class UpdateKpiRuleDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(MAX_SUM) amount: number;
   @IsBoolean() active: boolean;
+  /** Faqat plan qoidasi uchun: summa valyutasi, dollar kursi (so'm) va oy tugagach qolgan to'lovni hisoblash muddati (kun). */
+  @IsOptional() @IsIn(['UZS', 'USD']) currency?: 'UZS' | 'USD';
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1_000_000) usdRate?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(31) graceDays?: number;
+  /** Faqat "kelishildi" qoidasi uchun: summa chegirma foizi qadar kamayadi. */
+  @IsOptional() @IsBoolean() discountScaled?: boolean;
   /** Faqat natija qoidalari uchun: daraja jadvali (bo'sh bo'lsa bitta umumiy summa). */
   @IsOptional() @IsArray() @ArrayMaxSize(15) @ValidateNested({ each: true }) @Type(() => KpiLevelDto) levels?: KpiLevelDto[];
 }

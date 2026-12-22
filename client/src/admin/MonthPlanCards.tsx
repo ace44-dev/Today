@@ -21,7 +21,8 @@ function Card({ value, label, tone = "text-gray-900", onClick }: { value: string
 }
 
 /**
- * Moliya tepasidagi 4 ta karta: oylik reja (guruhlardagi hamma o'quvchining kelishilgan to'lovi), shu oy kirimi,
+ * Moliya tepasidagi 4 ta karta: oylik reja (guruhlardagi hamma o'quvchining kelishilgan to'lovi), rejadan yig'ilgani
+ * (foiz shu summadan chiqadi),
  * bajarilgan foiz va mukofot (KPI). Mukofotni bosganda KPI tarixi ochiladi. `refreshKey` o'zgarsa qayta yuklanadi.
  */
 export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
@@ -49,7 +50,7 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Card value={num(data.plan)} label="Oylik plan" />
-        <Card value={num(data.income)} label="Jami kirim" tone="text-green-700" />
+        <Card value={num(data.collected)} label="Yig'ilgan" tone="text-green-700" />
         <Card value={`${data.percent.toFixed(1)}%`} label="Bajarilgan" tone={done ? "text-green-700" : "text-gray-900"} />
         <Card value={num(data.reward)} label="Mukofot" onClick={isAccountant ? () => void showHistory() : undefined} />
       </div>

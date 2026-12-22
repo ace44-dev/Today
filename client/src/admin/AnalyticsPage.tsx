@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Download, GraduationCap, Minus, RefreshCw
 import { getAnalytics, type Analytics } from "../services/academicApi";
 import { downloadCsv } from "./ui";
 import { AreaChart, Columns, Donut, Funnel, Num, Ring, Shares } from "./analytics-charts";
+import { BooksSection, ExpensesSection } from "./AnalyticsBooksExpenses";
 import { compact, pctText, share } from "./analytics-utils";
 import "./analytics.css";
 
@@ -165,6 +166,8 @@ export default function AnalyticsPage() {
       ) : (
         <div key={`${data.range.from}|${data.range.to}`} className={`an-body${loading ? " is-loading" : ""}`}>
           <OverviewTab data={data} view={view} multi={multi} />
+          <BooksSection from={data.range.from} to={data.range.to} />
+          <ExpensesSection from={data.range.from} to={data.range.to} />
         </div>
       )}
     </div>

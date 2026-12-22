@@ -34,7 +34,7 @@ import { IMPORT_MAX_BYTES, StudentImportService } from './import/student-import.
 import { ImportCommitDto } from './dto/import-commit.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
-import { DealDecisionDto } from './dto/deal.dto.js';
+import { DataWrongDto, DealDecisionDto } from './dto/deal.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
 import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 
@@ -193,6 +193,18 @@ export class StudentsController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.studentsService.decideDeal(id, dto, request.user!.sub);
+  }
+
+  @Post(':id/data-wrong')
+  @Roles('superadmin', 'accountant')
+  @ApiOperation({ summary: "Moliyaçi suhbatda öquvçi ma'lumoti noto'g'ri ekanini belgilaydi; menejerning anketa KPI'si qaytarib olinadi" })
+  markDataWrong(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DataWrongDto,
+    @Req() request: AuthenticatedRequest,
+    @CurrentFilial() scope: FilialScope,
+  ) {
+    return this.studentsService.markDataWrong(id, dto.note, request.user!.sub, scope);
   }
 
   // ---- Bitta o'quvchi ----

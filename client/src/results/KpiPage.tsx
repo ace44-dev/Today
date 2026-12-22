@@ -3,13 +3,14 @@ import { ArrowLeft, ChevronDown, Gauge, TrendingDown, TrendingUp } from 'lucide-
 import { getMyKpiHistory, getMyKpiRules, type KpiHistoryItem, type MyKpi } from '../services/kpiApi';
 import { currentPeriod, num, PARTS, periodLabel, signed, sum, type MonthKpi } from './kpiFormat';
 
-type Rule = { key: string; label: string; amount: number; levels: { label: string; amount: number }[] };
+type Rule = { key: string; label: string; amount: number; levels: { label: string; amount: number }[]; kind?: string; currency?: 'UZS' | 'USD' };
 
 const dayLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('uz-UZ', { day: 'numeric', month: 'long', weekday: 'short', timeZone: 'Asia/Tashkent' }) : 'Sanasiz');
 const timeLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' }) : '');
 const dayKey = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tashkent' }) : '—');
 
 const amountOf = (rule: Rule) => {
+  if (rule.kind === 'plan') return `${rule.currency === 'USD' ? `${num(rule.amount)} $` : sum(rule.amount)} / oy`;
   if (rule.levels.length === 0) return sum(rule.amount);
   const values = rule.levels.map((level) => level.amount);
   const low = Math.min(...values); const high = Math.max(...values);

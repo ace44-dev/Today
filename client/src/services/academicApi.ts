@@ -120,7 +120,7 @@ export const createPaymentMethod = (label: string) =>
 export const updatePaymentMethod = (key: string, input: Partial<{ label: string; active: boolean }>) =>
   adminApi<PaymentMethodItem>(`/finance/payment-methods/${key}`, { method: "PATCH", body: JSON.stringify(input) });
 
-export type MonthPlan = { month: string; plan: number; students: number; income: number; percent: number; reward: number };
+export type MonthPlan = { month: string; plan: number; students: number; income: number; collected: number; percent: number; reward: number };
 export const getMonthPlan = (month?: string) => adminApi<MonthPlan>(`/finance/plan${month ? `?month=${month}` : ""}`);
 export type CoursePrice = { course: string; price: number };
 export const getCoursePrices = () => adminApi<CoursePrice[]>("/finance/course-prices");
@@ -262,6 +262,33 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
   });
 
 // ---- Rahbar (CEO) bosh sahifasi ----
+
+export interface BookEconomicsRow {
+  id: number; title: string; active: boolean; buyPrice: number; salePrice: number;
+  boughtQty: number; boughtCost: number; soldQty: number; revenue: number; collected: number; cogs: number;
+  profit: number; margin: number | null; stockQty: number; stockCost: number; stockSale: number; neverSold: boolean; idle: boolean;
+}
+export interface BookEconomics {
+  range: { from: string; to: string };
+  /** false: bitta filial ko'rinishida olish va qoldiq (markaziy) hisoblanmaydi. */
+  central: boolean;
+  totals: {
+    boughtQty: number; boughtCost: number; soldQty: number; revenue: number; collected: number; cogs: number; profit: number; margin: number | null;
+    stockQty: number; stockCost: number; stockSale: number; idleCount: number; supplierPaid: number | null; supplierOwed: number | null;
+  };
+  books: BookEconomicsRow[];
+}
+export const getBookEconomics = (from: string, to: string) => adminApi<BookEconomics>(`/reports/books${range(from, to)}`);
+
+export interface ExpenseStats {
+  range: { from: string; to: string };
+  total: number; prevTotal: number; count: number;
+  categories: { label: string; count: number; amount: number; share: number | null; prev: number }[];
+  top: { id: number; date: string; category: string; note: string; amount: number }[];
+  months: { month: string; amount: number }[];
+  byFilial: { id: number; name: string; amount: number }[];
+}
+export const getExpenseStats = (from: string, to: string) => adminApi<ExpenseStats>(`/reports/expenses${range(from, to)}`);
 
 export interface CeoOverview {
   /** income = kurs + kitob to'lovlari; balance = income − xarajat − xodim oyligi − KPI. */

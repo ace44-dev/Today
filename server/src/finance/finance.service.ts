@@ -13,6 +13,7 @@ import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, type Paged } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
+import { settlePlanNow } from '../kpi/kpi-hooks.js';
 import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CourseCatalogService } from '../course-catalog/course-catalog.service.js';
@@ -130,6 +131,7 @@ export class FinanceService {
       ],
     );
     await awardKpi(this.dataSource, { userId, ruleKey: 'payment_recorded', refType: 'payment', refId: rows[0].id, label: `Tölov: ${student.fullName}` });
+    await settlePlanNow({ filialId: student.filialId });
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
     return payment;
   }
@@ -185,7 +187,13 @@ export class FinanceService {
   async monthPlan(monthParam: string | undefined, userId: number, role: string, scope: FilialScope) {
     const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam ?? '') ? (monthParam as string) : isoDate(new Date()).slice(0, 7);
     const start = `${month}-01`;
-    const owner: GroupOwner = { role, userId };
+    // Filialda bir nechta moliyachi bo'lsa, faqat o'ziga biriktirilgan guruhlar hisoblanadi (moliyachi KPI'si bilan bir xil).
+    let strict = false;
+    if (role === 'accountant') {
+      const [{ count }] = await this.dataSource.query(`SELECT count(*)::int AS count FROM users WHERE role = 'accountant' AND is_active AND filial_id = ANY($1::int[])`, [scope.ids]);
+      strict = count > 1;
+    }
+    const owner: GroupOwner = { role, userId, strict };
     const [plan] = await this.dataSource.query(
       `SELECT COALESCE(SUM(CASE
                 WHEN date_trunc('month', m.joined_at AT TIME ZONE 'Asia/Tashkent')::date = $1::date
@@ -205,6 +213,7 @@ export class FinanceService {
           AND (p.group_id IS NULL OR ${groupOwnerSql('g', owner)})`,
       [start, scope.ids],
     );
+    if (role === 'accountant') await settlePlanNow({ userId });
     // Mukofot: moliyachining o'z KPI'si; superadmin va boshqalar ko'rganda hamma moliyachilar yig'indisi.
     const [reward] = await this.dataSource.query(
       `SELECT COALESCE(SUM(e.amount), 0)::float8 AS reward
@@ -213,17 +222,9 @@ export class FinanceService {
           AND (e.filial_id IS NULL OR e.filial_id = ANY($4::int[]))`,
       [month, role !== 'accountant', userId, scope.ids],
     );
-    // Reja va bajarilishi guruhlar sahifasi bilan bir xil hisobdan olinadi: har o'quvchi uchun to'lov kutilgan summadan oshmaydi.
-    const course = await this.payroll.groupStatus(month, scope, owner);
-    const [book] = scope.all
-      ? await this.dataSource.query(
-          `SELECT COALESCE(SUM(t.total), 0)::float8 AS expected, COALESCE(SUM(LEAST(t.paid, t.total)), 0)::float8 AS collected
-             FROM (SELECT s.unit_price * s.quantity AS total, COALESCE((SELECT SUM(p.amount) FROM bf_sale_payments p WHERE p.sale_id = s.id), 0) AS paid
-                     FROM bf_sales s WHERE s.voided_at IS NULL AND s.created_at >= $1::date AND s.created_at < ($1::date + interval '1 month')) t`,
-          [start],
-        )
-      : [{ expected: 0, collected: 0 }];
-    // "Jami kirim" reja bilan bir xil qamrovda: kurs to'lovlari + (markaz ko'rinishida) shu oy kitob uchun olingan pul.
+    // Reja va bajarilishi moliyachi KPI'si bilan bir xil hisobdan olinadi (planTotals).
+    const totals = await this.planTotals(month, scope, owner);
+    // "Jami kirim": shu oy qabul qilingan to'lovlar + (markaz ko'rinishida) shu oy kitob uchun olingan pul.
     const [bookCash] = scope.all
       ? await this.dataSource.query(
           `SELECT COALESCE(SUM(amount), 0)::float8 AS income FROM book_income
@@ -231,10 +232,37 @@ export class FinanceService {
           [start],
         )
       : [{ income: 0 }];
-    const total = course.expected + book.expected;
-    const collected = course.paid + book.collected;
+    const total = totals.expected;
+    const collected = totals.paid;
     const percent = total > 0 ? Math.round((collected / total) * 1000) / 10 : 0;
     return { month, plan: total, students: plan.students, income: income.income + bookCash.income, collected, percent, reward: reward.reward };
+  }
+
+  /**
+   * Oylik plan va undan yig'ilgani: kurs puli (guruhlar bo'yicha, har o'quvchi uchun kutilgandan oshmaydi) + shu filial(lar) kitob savdosi.
+   * Kitob savdosi guruhga bog'lanmagan, shuning uchun u faqat guruhlari ajratilmagan ko'rinishga kiradi (moliyachiga qat'iy biriktirilgan
+   * guruhlar bilan ishlaganda kitob hisobga olinmaydi). Moliya kartalari va moliyachi KPI'si shu yagona hisobdan foydalanadi.
+   */
+  async planTotals(period: string, scope: FilialScope, owner?: GroupOwner, extraDays = 0): Promise<{ expected: number; paid: number; courseExpected: number; coursePaid: number; bookExpected: number; bookPaid: number }> {
+    const course = await this.payroll.groupStatus(period, scope, owner, extraDays);
+    const [book] = owner?.strict
+      ? [{ expected: 0, collected: 0 }]
+      : await this.dataSource.query(
+          `SELECT COALESCE(SUM(t.total), 0)::float8 AS expected, COALESCE(SUM(LEAST(t.paid, t.total)), 0)::float8 AS collected
+             FROM (SELECT s.unit_price * s.quantity AS total, COALESCE((SELECT SUM(p.amount) FROM bf_sale_payments p WHERE p.sale_id = s.id), 0) AS paid
+                     FROM bf_sales s
+                    WHERE s.voided_at IS NULL AND s.created_at >= $1::date AND s.created_at < ($1::date + interval '1 month')
+                      AND s.branch_id IN (SELECT book_key FROM filials WHERE id = ANY($2::int[]))) t`,
+          [`${period}-01`, scope.ids],
+        );
+    return {
+      expected: course.expected + book.expected,
+      paid: course.paid + book.collected,
+      courseExpected: course.expected,
+      coursePaid: course.paid,
+      bookExpected: book.expected,
+      bookPaid: book.collected,
+    };
   }
 
   async coursePrices() {
@@ -270,6 +298,7 @@ export class FinanceService {
     if (!deleted[0]) throw new NotFoundException('Tölov topilmadi.');
     await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'payment_recorded' AND ref_type = 'payment' AND ref_id = $1`, [String(id)]);
     await this.uploads.remove((deleted[0] as { receipt_url?: string }).receipt_url);
+    await settlePlanNow();
     return { message: 'Tölov öçirildi.' };
   }
 

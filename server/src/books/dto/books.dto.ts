@@ -58,7 +58,15 @@ export class CreateBookDto {
   @MaxLength(2000)
   description?: string;
 
-  /** Katalog narxi (bir nusxa). Buyurtma berilganda shu narx qayd etiladi. */
+  /** O'quvchiga sotish narxi (bir nusxa). Bo'sh bo'lsa olish narxiga teng hisoblanadi. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  salePrice?: number;
+
+  /** Nashriyotdan olish narxi (bir nusxa). Buyurtma berilganda shu narx qayd etiladi. */
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })

@@ -82,13 +82,13 @@ export class TeacherPayrollService {
   }
 
   /** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan (kelishilgan narxga nisbatan). */
-  async groupStatus(periodInput: string | undefined, scope: FilialScope, owner?: GroupOwner): Promise<{ period: string; groups: StatusGroup[]; expected: number; paid: number }> {
+  async groupStatus(periodInput: string | undefined, scope: FilialScope, owner?: GroupOwner, extraDays = 0): Promise<{ period: string; groups: StatusGroup[]; expected: number; paid: number }> {
     const period = periodOrNow(periodInput);
     const members: MemberRow[] = await this.dataSource.query(`${MEMBERS} AND ${groupOwnerSql('g', owner)} ORDER BY g.name, s.full_name`, [scope.ids]);
     const payments: { studentId: string; groupId: number | null; amount: number }[] = await this.dataSource.query(
       `SELECT student_id AS "studentId", group_id AS "groupId", amount::float8 AS amount FROM payments
-       WHERE paid_at >= $1::date AND paid_at < $2::date AND filial_id = ANY($3::int[])`,
-      [`${period}-01`, `${nextPeriod(period)}-01`, scope.ids]);
+       WHERE paid_at >= $1::date AND paid_at < ($2::date + $4::int) AND filial_id = ANY($3::int[])`,
+      [`${period}-01`, `${nextPeriod(period)}-01`, scope.ids, Math.max(0, Math.trunc(extraDays))]);
 
     const byStudent = new Map<string, MemberRow[]>();
     for (const row of members) byStudent.set(row.studentId, [...(byStudent.get(row.studentId) ?? []), row]);

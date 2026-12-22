@@ -144,7 +144,7 @@ function RulesTab({ rules }: { rules: KpiRule[] | null }) {
                     <tr><th className="px-5 pb-1 pt-3 font-semibold">Qaysi iş uçun</th><th className="px-3 pb-1 pt-3 text-right font-semibold">KPI summasi</th><th className="px-5 pb-1 pt-3 font-semibold">Holat</th></tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {items.map((rule) => <RuleRows key={rule.key} rule={rule} />)}
+                    {items.map((rule) => (rule.kind === "plan" ? <PlanRuleRows key={rule.key} rule={rule} /> : <RuleRows key={rule.key} rule={rule} />))}
                   </tbody>
                 </table>
               </div>
@@ -174,6 +174,98 @@ function LevelsEditor({ levels, onChange }: { levels: KpiLevel[]; onChange: (lev
   );
 }
 
+/** Moliyachi plan KPI'si: belgilangan summa (so'm yoki dollar), oy tugagach qolgan to'lovni hisoblash muddati. */
+function PlanRuleRows({ rule }: { rule: KpiRule }) {
+  const [saved, setSaved] = useState({ amount: rule.amount, active: rule.active, currency: rule.currency, usdRate: rule.usdRate, graceDays: rule.graceDays });
+  const [amount, setAmount] = useState(String(rule.amount));
+  const [currency, setCurrency] = useState<"UZS" | "USD">(rule.currency);
+  const [usdRate, setUsdRate] = useState(String(rule.usdRate || ""));
+  const [graceDays, setGraceDays] = useState(String(rule.graceDays));
+  const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState("");
+
+  const next = { amount: Number(amount) || 0, active: saved.active, currency, usdRate: currency === "USD" ? Number(usdRate) || 0 : saved.usdRate, graceDays: Math.min(31, Math.max(0, Math.floor(Number(graceDays) || 0))) };
+  const dirty = next.amount !== saved.amount || next.currency !== saved.currency || next.usdRate !== saved.usdRate || next.graceDays !== saved.graceDays;
+
+  const persist = async (body: typeof next) => {
+    if (body.currency === "USD" && body.amount > 0 && body.active && body.usdRate <= 0) return setError("Dollar kursini (söm) yozing.");
+    setStatus("saving");
+    setError("");
+    try {
+      await updateKpiRule(rule.key, body);
+      setSaved(body);
+      setStatus("saved");
+      window.setTimeout(() => setStatus((current) => (current === "saved" ? "idle" : current)), 2200);
+    } catch (err) {
+      setStatus("idle");
+      setError(err instanceof Error ? err.message : "Saqlanmadi.");
+    }
+  };
+  const toggle = (checked: boolean) => void persist({ ...saved, active: checked });
+  const shown = saved.currency === "USD" ? `${saved.amount} $` : `${saved.amount.toLocaleString("ru-RU")} söm`;
+
+  return (
+    <>
+      <tr className={saved.active ? "" : "bg-gray-50/40"}>
+        <td className={`px-5 py-4 ${saved.active ? "" : "opacity-60"}`}>
+          <div className="font-semibold text-gray-900">{rule.label}</div>
+          {rule.hint && <div className="text-xs text-gray-500">{rule.hint}</div>}
+          {error && <div className="mt-1 text-xs font-semibold text-red-600">{error}</div>}
+        </td>
+        <td className="px-3 py-4 text-right text-sm font-semibold text-gray-900">{shown} <span className="font-normal text-gray-500">/ oy</span></td>
+        <td className="px-5 py-4">
+          <label className="inline-flex cursor-pointer items-center gap-2.5" title={saved.active ? "KPI beriladi" : "KPI berilmaydi"}>
+            <input type="checkbox" checked={saved.active} onChange={(event) => toggle(event.target.checked)} className="peer sr-only" aria-label={`${rule.label}: faol`} />
+            <span className="relative h-5 w-9 rounded-full bg-gray-300 transition peer-checked:bg-green-600 peer-focus-visible:ring-2 peer-focus-visible:ring-green-600/40 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-4" />
+            <span className="text-xs font-semibold text-gray-600">{saved.active ? "Beriladi" : "Öçiq"}</span>
+          </label>
+        </td>
+      </tr>
+      <tr className="bg-gray-50/60">
+        <td colSpan={3} className="px-5 py-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-gray-600">Belgilangan summa (oyiga)</span>
+              <MoneyInput min={0} value={amount} onChange={(event) => setAmount(event.target.value)} className={`${inputClass} text-right`} style={{ width: 150 }} aria-label="Belgilangan KPI summasi" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-gray-600">Valyuta</span>
+              <select value={currency} onChange={(event) => setCurrency(event.target.value as "UZS" | "USD")} className={inputClass} style={{ width: 110 }} aria-label="Valyuta">
+                <option value="UZS">Söm</option>
+                <option value="USD">Dollar ($)</option>
+              </select>
+            </label>
+            {currency === "USD" && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-gray-600">1 $ necha söm</span>
+                <MoneyInput min={0} value={usdRate} onChange={(event) => setUsdRate(event.target.value)} className={`${inputClass} text-right`} style={{ width: 120 }} aria-label="Dollar kursi" />
+              </label>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-gray-600">Oy tugagach qolganini olish (kun)</span>
+              <input type="number" min={0} max={31} value={graceDays} onChange={(event) => setGraceDays(event.target.value)} className={`${inputClass} text-right`} style={{ width: 120 }} aria-label="Muddat (kun)" />
+            </label>
+            <button type="button" disabled={!dirty || status === "saving"} onClick={() => void persist(next)} className={`${primaryButton} disabled:opacity-40`}>{status === "saving" ? "Saqlanmoqda…" : status === "saved" ? "Saqlandi ✓" : "Saqlaş"}</button>
+          </div>
+          {(() => {
+            const total = next.currency === "USD" ? next.amount * next.usdRate : next.amount;
+            const lowRate = next.currency === "USD" && next.usdRate > 0 && next.usdRate < 1000;
+            return (
+              <p className={`mt-2 text-xs font-semibold ${lowRate ? "text-amber-700" : "text-gray-700"}`}>
+                {next.amount > 0 ? `Oyiga jami: ${total.toLocaleString("ru-RU")} söm` : "Summa yozilmagan"}
+                {lowRate ? " · dollar kursi juda kam, 1 $ odatda 12 000 sömdan yuqori" : ""}
+              </p>
+            );
+          })()}
+          <p className="mt-2 text-xs text-gray-500">
+            Moliyachi o‘z guruhlaridagi oylik rejaning necha foizini yig‘sa, belgilangan summaning shuncha foizini oladi (50 % = yarmi, 0 % = 0). Oy tugagach {saved.graceDays} kun ichida qolgan to‘lov yig‘ilsa, qolgan qismi ham hisoblanadi. Natija “Oy hisobi”da har soatda yangilanadi.
+          </p>
+        </td>
+      </tr>
+    </>
+  );
+}
+
 type Saved = { amount: number; active: boolean; levels: KpiLevel[] };
 
 function RuleRows({ rule }: { rule: KpiRule }) {
@@ -185,6 +277,19 @@ function RuleRows({ rule }: { rule: KpiRule }) {
   const [showLevels, setShowLevels] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState("");
+  const scalable = rule.key === "deal_agreed";
+  const [discountScaled, setDiscountScaled] = useState(rule.discountScaled);
+
+  const saveScaled = async (value: boolean) => {
+    setDiscountScaled(value);
+    setError("");
+    try {
+      await updateKpiRule(rule.key, { amount: saved.amount, active, discountScaled: value });
+    } catch (err) {
+      setDiscountScaled(!value);
+      setError(err instanceof Error ? err.message : "Saqlanmadi.");
+    }
+  };
 
   const persist = async (next: Saved) => {
     if (next.levels.some((level) => !level.label.trim())) return setError("Daraja nomini yozing yoki qatorni olib taşlang.");
@@ -219,6 +324,12 @@ function RuleRows({ rule }: { rule: KpiRule }) {
           <div className="font-semibold text-gray-900">{rule.label}</div>
           {rule.hint && <div className="text-xs text-gray-500">{rule.hint}</div>}
           {supportsLevels && !byLevel && <button type="button" onClick={() => { setShowLevels(true); setLevels([{ label: "", amount: 0 }]); }} className="mt-1 text-xs font-semibold text-gray-600 hover:underline">Daraja böyiça belgilaş</button>}
+          {scalable && (
+            <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs text-gray-600">
+              <input type="checkbox" checked={discountScaled} onChange={(event) => void saveScaled(event.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-green-600" />
+              <span>Chegirmaga qarab kamaytirish: chegirma qançalik katta bölsa, KPI şunçalik kam beriladi{discountScaled && (Number(amount) || 0) > 0 ? ` (masalan 25 % çegirmada ${Math.round((Number(amount) || 0) * 0.75).toLocaleString("ru-RU")} söm, çegirmasiz ${(Number(amount) || 0).toLocaleString("ru-RU")} söm)` : ""}</span>
+            </label>
+          )}
           {error && <div className="mt-1 text-xs font-semibold text-red-600">{error}</div>}
         </td>
         <td className="px-3 py-4 text-right">
@@ -293,7 +404,7 @@ function ReportTab() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("role");
   const [open, setOpen] = useState<number | null>(null);
-  const [penalizeTarget, setPenalizeTarget] = useState<KpiEmployee | null>(null);
+  const [penalizeTarget, setPenalizeTarget] = useState<{ employee: KpiEmployee; initial?: { amount: number; reason: string } } | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -389,7 +500,7 @@ function ReportTab() {
                     {expanded && (
                       <tr className="bg-gray-50/70">
                         <td colSpan={2} className="px-5 py-4">
-                          <EmployeeDetail employee={employee} period={period} version={version} onPenalize={() => setPenalizeTarget(employee)} onChanged={() => setVersion((value) => value + 1)} />
+                          <EmployeeDetail employee={employee} period={period} version={version} onPenalize={(initial) => setPenalizeTarget({ employee, initial })} onChanged={() => setVersion((value) => value + 1)} />
                         </td>
                       </tr>
                     )}
@@ -402,13 +513,13 @@ function ReportTab() {
       )}
       <p className="text-xs text-gray-500">Xodimni bossangiz, KPI qayerdan kelgani oçiladi.</p>
 
-      {penalizeTarget && <PenalizeDialog key={penalizeTarget.id} employee={penalizeTarget} onClose={() => setPenalizeTarget(null)} onSaved={() => { setPenalizeTarget(null); setVersion((value) => value + 1); }} />}
+      {penalizeTarget && <PenalizeDialog key={`${penalizeTarget.employee.id}-${penalizeTarget.initial?.reason ?? ""}`} employee={penalizeTarget.employee} initial={penalizeTarget.initial} onClose={() => setPenalizeTarget(null)} onSaved={() => { setPenalizeTarget(null); setVersion((value) => value + 1); }} />}
     </div>
   );
 }
 
 /** Xodim ochilganda: KPI manbalari bo'yicha jamlama va shu oyda yozilgan har bir KPI (qayerdan kelgani). */
-function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { employee: KpiEmployee; period: string; version: number; onPenalize: () => void; onChanged: () => void }) {
+function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { employee: KpiEmployee; period: string; version: number; onPenalize: (initial?: { amount: number; reason: string }) => void; onChanged: () => void }) {
   const [items, setItems] = useState<KpiHistoryItem[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -434,7 +545,7 @@ function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { 
         ))}
         {employee.penaltyAmount !== 0 && <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-xs"><span className="h-2 w-2 rounded-full bg-red-500" /><span className="text-red-700">Olib qöyilgan:</span><b className="text-red-600">{signed(employee.penaltyAmount)}</b></span>}
         {employee.kpiAmount === 0 && employee.penaltyAmount === 0 && <span className="text-xs text-gray-500">Bu oyda KPI yozilmagan.</span>}
-        <button type="button" className={`${secondaryButton} ml-auto`} onClick={onPenalize}><MinusCircle size={14} /> KPI olib qöyiş</button>
+        <button type="button" className={`${secondaryButton} ml-auto`} onClick={() => onPenalize()}><MinusCircle size={14} /> KPI olib qöyiş</button>
       </div>
       {error && <ErrorNote message={error} />}
       {items === null ? <p className="text-xs text-gray-500">Yuklanmoqda…</p> : items.length > 0 && (
@@ -445,6 +556,7 @@ function EmployeeDetail({ employee, period, version, onPenalize, onChanged }: { 
               <span className="min-w-0 flex-1 truncate"><span className="font-semibold text-gray-800">{item.source}</span>{item.detail && <span className="text-gray-500"> · {item.detail}</span>}</span>
               <span className={`shrink-0 font-bold ${item.amount < 0 ? "text-red-600" : "text-green-700"}`}>{signed(item.amount)}</span>
               {item.penalty && item.entryId !== null && <button type="button" onClick={() => void revert(item.entryId as number)} className="shrink-0 text-xs font-semibold text-gray-600 hover:underline">Qaytariş</button>}
+              {!item.penalty && item.entryId !== null && item.amount > 0 && <button type="button" onClick={() => onPenalize({ amount: item.amount, reason: `Bekor qilindi: ${item.source}${item.detail ? ` · ${item.detail}` : ""}`.slice(0, 300) })} className="shrink-0 text-xs font-semibold text-red-600 hover:underline">Olib qöyiş</button>}
             </li>
           ))}
         </ul>
@@ -547,9 +659,9 @@ function HistoryTab() {
   );
 }
 
-function PenalizeDialog({ employee, onClose, onSaved }: { employee: KpiEmployee; onClose: () => void; onSaved: () => void }) {
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
+function PenalizeDialog({ employee, initial, onClose, onSaved }: { employee: KpiEmployee; initial?: { amount: number; reason: string }; onClose: () => void; onSaved: () => void }) {
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
+  const [reason, setReason] = useState(initial?.reason ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

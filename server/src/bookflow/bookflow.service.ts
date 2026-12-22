@@ -114,7 +114,7 @@ export class BookflowService {
     const p = scope ? [own] : [];
     const branchFilter = (column: string) => (scope ? `WHERE ${column} = $1` : '');
 
-    const books = await this.dataSource.query(`SELECT id::text AS id, title, COALESCE(NULLIF(btrim(category), ''), 'Kitob') AS category, price::float8 AS price, is_active AS active FROM books ORDER BY title`);
+    const books = await this.dataSource.query(`SELECT id::text AS id, title, COALESCE(NULLIF(btrim(category), ''), 'Kitob') AS category, COALESCE(sale_price, price)::float8 AS price, is_active AS active FROM books ORDER BY title`);
     const branches = await this.branchNames();
 
     const stockRows: { loc: string; book: string; qty: number }[] = await this.dataSource.query(
@@ -344,7 +344,7 @@ export class BookflowService {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       const bookId = Number(dto.bookId);
-      const [book] = await manager.query(`SELECT title, price::float8 AS price FROM books WHERE id = $1`, [bookId]);
+      const [book] = await manager.query(`SELECT title, COALESCE(sale_price, price)::float8 AS price FROM books WHERE id = $1`, [bookId]);
       if (!book) throw new BadRequestException('Kitob katalogda topilmadi.');
       const have = await this.stockOf(manager, dto.branchId, bookId);
       if (dto.quantity > have) throw new BadRequestException(`Filialda faqat ${have} ta bor.`);
@@ -443,7 +443,7 @@ export class BookflowService {
         [id, request.branch_id, dto.dueDate]);
       for (const line of lines) {
         await manager.query(
-          `INSERT INTO bf_shipment_lines (shipment_id, book_id, quantity, unit_price) SELECT $1, $2, $3, price FROM books WHERE id = $2`,
+          `INSERT INTO bf_shipment_lines (shipment_id, book_id, quantity, unit_price) SELECT $1, $2, $3, COALESCE(sale_price, price) FROM books WHERE id = $2`,
           [shipment.id, line.bookId, line.quantity]);
         await this.move(manager, WAREHOUSE, line.bookId, -line.quantity, 'shipment_out', `${shipment.number} · ${request.number} sörovi`);
       }

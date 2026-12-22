@@ -62,11 +62,20 @@ export interface KpiRule {
   sort: number;
   /** Natija qoidalari uchun daraja jadvali; bo'sh bo'lsa bitta umumiy summa. */
   levels: KpiLevel[];
+  /** `plan` — belgilangan summa plan foiziga qarab beriladi (moliyachi). */
+  kind: string;
+  currency: "UZS" | "USD";
+  /** 1 dollar necha so'm (faqat currency = USD). */
+  usdRate: number;
+  /** Oy tugagach qolgan to'lov hisoblanadigan kunlar soni. */
+  graceDays: number;
+  /** Faqat «kelishildi» qoidasi: summa chegirma foizi qadar kamayadi. */
+  discountScaled: boolean;
 }
 
 export const getKpiRules = () => adminApi<KpiRule[]>("/kpi/rules");
 
-export const updateKpiRule = (key: string, body: { amount: number; active: boolean; levels?: KpiLevel[] }) =>
+export const updateKpiRule = (key: string, body: { amount: number; active: boolean; levels?: KpiLevel[]; currency?: "UZS" | "USD"; usdRate?: number; graceDays?: number; discountScaled?: boolean }) =>
   adminApi<{ ok: true }>(`/kpi/rules/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify(body) });
 
 /** KPI olib qo'yish: sabab majburiy; summa musbat son, tizim uni manfiy yozadi. */
@@ -76,7 +85,7 @@ export const penalizeKpi = (body: { userId: number; amount: number; reason: stri
 export const removeKpiPenalty = (entryId: number) => adminApi<{ ok: true }>(`/kpi/penalties/${entryId}`, { method: "DELETE" });
 
 /** Xodim o'z rolidagi faol qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
-export const getMyKpiRules = () => adminApi<{ key: string; label: string; hint: string; amount: number; levels: KpiLevel[] }[]>("/kpi/rules/mine");
+export const getMyKpiRules = () => adminApi<{ key: string; label: string; hint: string; amount: number; levels: KpiLevel[]; kind?: string; currency?: "UZS" | "USD"; usdRate?: number; graceDays?: number }[]>("/kpi/rules/mine");
 
 export const getMyKpiHistory = (period: string) => adminApi<KpiHistoryItem[]>(`/kpi/me/history?period=${encodeURIComponent(period)}`);
 

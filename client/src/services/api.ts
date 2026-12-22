@@ -310,6 +310,10 @@ export interface Student {
   status: StudentStatus;
   dealStatus?: DealStatus;
   dealNote?: string;
+  /** Moliyachi suhbatda ma'lumot noto'g'ri deb belgilagan (anketa KPI'si menejerdan qaytarib olingan). */
+  dataWrongAt?: string | null;
+  dataWrongNote?: string | null;
+  dataWrongKpi?: number | null;
   dealAt?: string | null;
   dealByName?: string | null;
   /** Suhbatda kelishilgan narx (faqat "kelishildi" bo'lsa). */
@@ -432,6 +436,8 @@ export type DealInput = {
 };
 export const decideDeal = (id: string, input: DealInput) =>
   adminApi<Student>(`/students/${id}/deal`, { method: "POST", body: JSON.stringify(input) });
+export const markStudentDataWrong = (id: string, note: string) =>
+  adminApi<Student>(`/students/${id}/data-wrong`, { method: "POST", body: JSON.stringify({ note }) });
 export const getStudentStats = () => adminApi<StudentStats>("/students/stats");
 export const getStudent = (id: string) => adminApi<Student>(`/students/${id}`);
 export const getGroupSuggestions = (id: string) =>

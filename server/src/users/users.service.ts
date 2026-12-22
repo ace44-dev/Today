@@ -1,4 +1,4 @@
-import { reassignGroupsOf } from '../groups/group-owner.js';
+import { reassignGroupsOf, rebalanceGroupOwners } from '../groups/group-owner.js';
 import {
   BadRequestException,
   ConflictException,
@@ -150,6 +150,8 @@ export class UsersService {
             [saved.id],
           );
         }
+        // Filialga yangi menejer/moliyachi qo'shildi: guruhlar teng bo'linadi.
+        if (saved.isActive) await rebalanceGroupOwners(manager, saved.role, saved.filialId);
         const shown = publicUser(saved, { filialName: placement.filialName, filialIds: placement.filialIds });
         return generated ? { ...shown, generatedPassword: generated } : shown;
       });
@@ -185,6 +187,7 @@ export class UsersService {
 
     const previousRole = user.role;
     const previousFilialId = user.filialId;
+    const previousActive = user.isActive;
     const previousAvatar = user.avatarUrl;
     // Filial: rol almashtirish yon ta'sirlaridan oldin tekshiriladi (markaziy bo'lmagan rolda filial şart).
     const nextRole = dto.role ?? user.role;
@@ -252,6 +255,8 @@ export class UsersService {
         // Menejer/moliyachi ketsa (o'chirilsa, roli yoki filiali o'zgarsa) guruhlari filialdagi birinchi faol xodimga o'tadi.
         const left = !row.isActive || row.role !== previousRole || row.filialId !== previousFilialId;
         if (left) await reassignGroupsOf(manager, row.id, previousRole);
+        // Menejer/moliyachi filialga qo'shilsa (yangi rol, filial yoki qayta faollashtirilsa) guruhlar teng qayta bo'linadi.
+        if (row.isActive && (row.role !== previousRole || row.filialId !== previousFilialId || !previousActive)) await rebalanceGroupOwners(manager, row.role, row.filialId);
         return row;
       });
       this.scope.invalidate(saved.id);

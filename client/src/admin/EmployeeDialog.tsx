@@ -107,6 +107,9 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
 }) {
   const [form, setForm] = useState<Form>(EMPTY);
   const [tab, setTab] = useState<Tab>("personal");
+  const [more, setMore] = useState(false);
+  /** Yangi xodim: faqat eng kerakli maydonlar; qolganlari "Boşqa maydonlar" orqali yoki karta ochilgandan keyin. */
+  const simple = employeeId === null && !more;
   const [filials, setFilials] = useState<FilialLite[]>([]);
   const [users, setUsers] = useState<LinkableUser[]>([]);
   const [loading, setLoading] = useState(employeeId !== null);
@@ -184,7 +187,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
 
   return (
     <Dialog title={employeeId === null ? "Yangi xodim qöşiş" : "Xodim kartasi"} onClose={onClose} onSubmit={submit} wide>
-      <div className="-mt-2 flex gap-1 border-b border-gray-100" role="tablist">
+      {!simple && <div className="-mt-2 flex gap-1 border-b border-gray-100" role="tablist">
         {TABS.filter((item) => item.key !== "probation" || employeeId !== null).map((item) => (
           <button
             key={item.key}
@@ -197,28 +200,28 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
             {item.label}
           </button>
         ))}
-      </div>
+      </div>}
       <ErrorNote message={error} />
       {loading ? <p className="py-10 text-center text-sm text-gray-500">Yuklanmoqda…</p> : (
         <>
-          {tab === "personal" && (
+          {(tab === "personal" || simple) && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Familiya" required><input className={inputClass} value={form.lastName} onChange={(e) => set("lastName", e.target.value)} maxLength={80} /></Field>
               <Field label="Ism" required><input className={inputClass} value={form.firstName} onChange={(e) => set("firstName", e.target.value)} maxLength={80} /></Field>
-              <Field label="Otasining ismi" className="sm:col-span-2"><input className={inputClass} value={form.middleName} onChange={(e) => set("middleName", e.target.value)} maxLength={80} /></Field>
-              <Field label="Tuğilgan sana"><input type="date" className={inputClass} value={form.birthDate} onChange={(e) => set("birthDate", e.target.value)} /></Field>
-              <Field label="Jinsi">
+              {!simple && <Field label="Otasining ismi" className="sm:col-span-2"><input className={inputClass} value={form.middleName} onChange={(e) => set("middleName", e.target.value)} maxLength={80} /></Field>}
+              {!simple && <Field label="Tuğilgan sana"><input type="date" className={inputClass} value={form.birthDate} onChange={(e) => set("birthDate", e.target.value)} /></Field>}
+              {!simple && (<Field label="Jinsi">
                 <select className={inputClass} value={form.gender} onChange={(e) => set("gender", e.target.value)}>
                   <option value="">Tanlang</option><option value="male">Erkak</option><option value="female">Ayol</option>
                 </select>
-              </Field>
-              <Field label="Pasport seriyasi"><input className={inputClass} placeholder="AA 1234567" value={form.passportSeries} onChange={(e) => set("passportSeries", e.target.value.toUpperCase())} maxLength={20} /></Field>
-              <Field label="PINFL"><input className={inputClass} inputMode="numeric" placeholder="14 ta raqam" value={form.pinfl} onChange={(e) => set("pinfl", e.target.value.replace(/\D/g, "").slice(0, 14))} /></Field>
+              </Field>)}
+              {!simple && <Field label="Pasport seriyasi"><input className={inputClass} placeholder="AA 1234567" value={form.passportSeries} onChange={(e) => set("passportSeries", e.target.value.toUpperCase())} maxLength={20} /></Field>}
+              {!simple && <Field label="PINFL"><input className={inputClass} inputMode="numeric" placeholder="14 ta raqam" value={form.pinfl} onChange={(e) => set("pinfl", e.target.value.replace(/\D/g, "").slice(0, 14))} /></Field>}
               <Field label="Telefon"><PhoneInput className={inputClass} value={form.phone} onChange={(value) => set("phone", value)} /></Field>
-              <Field label="Email"><input type="email" className={inputClass} value={form.email} onChange={(e) => set("email", e.target.value)} maxLength={255} /></Field>
+              {!simple && <Field label="Email"><input type="email" className={inputClass} value={form.email} onChange={(e) => set("email", e.target.value)} maxLength={255} /></Field>}
             </div>
           )}
-          {tab === "work" && (
+          {(tab === "work" || simple) && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Filial" className="sm:col-span-2">
                 <select className={inputClass} value={form.filialId} onChange={(e) => set("filialId", e.target.value)}>
@@ -254,13 +257,13 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
                   <button type="button" className={secondaryButton} onClick={() => setAdding("")}>Bekor</button>
                 </div>
               )}
-              <Field label="Iş boşlagan sana"><input type="date" className={inputClass} value={form.hireDate} onChange={(e) => set("hireDate", e.target.value)} /></Field>
-              <Field label="Holat" required>
+              {!simple && <Field label="Iş boşlagan sana"><input type="date" className={inputClass} value={form.hireDate} onChange={(e) => set("hireDate", e.target.value)} /></Field>}
+              {!simple && (<Field label="Holat" required>
                 <select className={inputClass} value={form.status} onChange={(e) => set("status", e.target.value)}>
                   {STATUS_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
-              </Field>
-              <Field label="Iş haqi turi">
+              </Field>)}
+              {!simple && (<Field label="Iş haqi turi">
                 <div className="grid grid-cols-3 gap-1 rounded-[10px] border border-gray-200 bg-gray-50 p-1" role="radiogroup" aria-label="Iş haqi turi">
                   {PAY_TYPE_OPTIONS.map((item) => (
                     <button key={item.value} type="button" role="radio" aria-checked={form.payType === item.value} onClick={() => set("payType", item.value)}
@@ -269,14 +272,14 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
                     </button>
                   ))}
                 </div>
-              </Field>
-              <Field label="Iş haqi (söm)"><MoneyInput className={inputClass} value={form.payAmount} onChange={(e) => set("payAmount", e.target.value)} /></Field>
-              <Field label="Tizim hisobi (ixtiyoriy)" className="sm:col-span-2">
+              </Field>)}
+              {!simple && <Field label="Iş haqi (söm)"><MoneyInput className={inputClass} value={form.payAmount} onChange={(e) => set("payAmount", e.target.value)} /></Field>}
+              {!simple && (<Field label="Tizim hisobi (ixtiyoriy)" className="sm:col-span-2">
                 <select className={inputClass} value={form.userId} onChange={(e) => set("userId", e.target.value)}>
                   <option value="">Boğlanmagan</option>
                   {userOptions.map((user) => <option key={user.id} value={user.id}>{user.fullName}{user.role ? ` (${user.role})` : ""}</option>)}
                 </select>
-              </Field>
+              </Field>)}
               {form.status === "dismissed" && (
                 <>
                   <Field label="Böşatilgan sana"><input type="date" className={inputClass} value={form.dismissedAt} onChange={(e) => set("dismissedAt", e.target.value)} /></Field>
@@ -296,6 +299,12 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
             </div>
           )}
         </>
+      )}
+      {simple && (
+        <p className="text-xs text-gray-500">
+          Iş haqi, sinov kunlari va boşqa shartlar Sozlamalardagi umumiy qiymatdan olinadi. Pasport, manzil va qolgan ma’lumotni keyin karta ichida to‘ldirasiz.{" "}
+          <button type="button" className="font-semibold text-green-700 underline" onClick={() => setMore(true)}>Hozir boşqa maydonlarni ham ko‘rsatiş</button>
+        </p>
       )}
       <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
         <button type="button" className={secondaryButton} onClick={onClose}>Bekor qilış</button>

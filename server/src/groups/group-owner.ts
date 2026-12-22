@@ -2,6 +2,8 @@
 export interface GroupOwner {
   role: string;
   userId: number;
+  /** `true` bo'lsa faqat o'ziga biriktirilgan guruhlar (biriktirilmaganlar sanalmaydi). KPI hisobi uchun. */
+  strict?: boolean;
 }
 
 export const GROUP_OWNER_ROLES = ['manager', 'accountant'] as const;
@@ -21,7 +23,7 @@ export function groupOwnerSql(alias: string, owner?: GroupOwner | null): string 
   const id = Math.trunc(Number(owner.userId));
   if (!Number.isInteger(id)) return 'FALSE';
   const column = `${alias}.${ownerColumn(owner.role)}`;
-  return `(${column} IS NULL OR ${column} = ${id})`;
+  return owner.strict ? `(${column} = ${id})` : `(${column} IS NULL OR ${column} = ${id})`;
 }
 
 /** Xodim ketganda (o'chirilganda, roli yoki filiali o'zgarganda) guruhlari shu filialdagi birinchi faol xodimga, u bo'lmasa hech kimga biriktirilmagan holatga o'tadi. */
@@ -53,4 +55,55 @@ export async function isHeadManager(
     [filialId],
   )) as { id: number }[];
   return rows[0]?.id === userId;
+}
+
+/**
+ * Guruhlarni xodimlar orasida teng taqsimlash rejasi (sof funksiya): egasi yo'q yoki ro'yxatda bo'lmagan guruhlar eng kam yuklangan
+ * xodimga beriladi, so'ng eng ko'p va eng kam yuklangan orasidagi farq 1 dan oshmaguncha guruhlar ko'chiriladi.
+ * Natija: faqat egasi o'zgargan guruhlar (guruh id → yangi xodim id).
+ */
+export function planGroupRebalance(peopleIds: number[], groups: { id: number; owner: number | null }[]): Map<number, number> {
+  const changes = new Map<number, number>();
+  if (peopleIds.length < 2) return changes;
+  const load = new Map<number, number[]>(peopleIds.map((id) => [id, []]));
+  const free: number[] = [];
+  for (const group of groups) {
+    const list = group.owner === null ? undefined : load.get(group.owner);
+    if (list) list.push(group.id);
+    else free.push(group.id);
+  }
+  const order = () => [...load.entries()].sort((a, b) => a[1].length - b[1].length || a[0] - b[0]);
+  for (const id of free) {
+    const [personId, list] = order()[0];
+    list.push(id);
+    changes.set(id, personId);
+  }
+  for (;;) {
+    const sorted = order();
+    const [lightId, light] = sorted[0];
+    const [, heavy] = sorted[sorted.length - 1];
+    if (heavy.length - light.length <= 1) break;
+    const moved = heavy.pop() as number;
+    light.push(moved);
+    changes.set(moved, lightId);
+  }
+  // Boshida kimga tegishli bo'lsa, o'shaning o'zida qolgan guruhlar o'zgarish emas.
+  for (const group of groups) if (changes.get(group.id) === group.owner) changes.delete(group.id);
+  return changes;
+}
+
+/** Filialda yangi menejer/moliyachi paydo bo'lganda yoki guruhlar ajratilmaganda: shu rol bo'yicha guruhlarni teng bo'ladi. */
+export async function rebalanceGroupOwners(
+  db: { query: (sql: string, params?: unknown[]) => Promise<any> }, // eslint-disable-line @typescript-eslint/no-explicit-any
+  role: string,
+  filialId: number | null | undefined,
+): Promise<number> {
+  if (!isGroupOwnerRole(role) || filialId === null || filialId === undefined) return 0;
+  const column = ownerColumn(role);
+  const people: { id: number }[] = await db.query(`SELECT id FROM users WHERE role = $1 AND is_active AND filial_id = $2 ORDER BY id`, [role, filialId]);
+  if (people.length < 2) return 0;
+  const groups: { id: number; owner: number | null }[] = await db.query(`SELECT id, ${column} AS owner FROM groups WHERE filial_id = $1 AND is_active ORDER BY id`, [filialId]);
+  const changes = planGroupRebalance(people.map((person) => person.id), groups);
+  for (const [groupId, personId] of changes) await db.query(`UPDATE groups SET ${column} = $2 WHERE id = $1`, [groupId, personId]);
+  return changes.size;
 }
