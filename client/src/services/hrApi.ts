@@ -201,6 +201,9 @@ export interface ProbationOverview {
   rounds: ProbationRound[];
   payments: ProbationPayment[];
   tests: Array<{ id: number; kind: "probation" | "periodic" | "assigned"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }>;
+  /** Fan va til imtihonlari (mashq kirmaydi) va hali topşirilmagan tayinlashlar soni. */
+  exams: Array<{ id: number; title: string; subject: string; score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string; level: ExamLevel | null }>;
+  pendingExams: number;
   totals: { earned: number; toDeduct: number; firstMonth: { net: number; shortfall: number } };
 }
 export const getProbation = (employeeId: number) => adminApi<ProbationOverview>(`/hr/employees/${employeeId}/probation`);

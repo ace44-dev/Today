@@ -1,3 +1,4 @@
+import { groupOwnerSql, type GroupOwner } from '../groups/group-owner.js';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
@@ -81,9 +82,9 @@ export class TeacherPayrollService {
   }
 
   /** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan (kelishilgan narxga nisbatan). */
-  async groupStatus(periodInput: string | undefined, scope: FilialScope): Promise<{ period: string; groups: StatusGroup[]; expected: number; paid: number }> {
+  async groupStatus(periodInput: string | undefined, scope: FilialScope, owner?: GroupOwner): Promise<{ period: string; groups: StatusGroup[]; expected: number; paid: number }> {
     const period = periodOrNow(periodInput);
-    const members: MemberRow[] = await this.dataSource.query(`${MEMBERS} ORDER BY g.name, s.full_name`, [scope.ids]);
+    const members: MemberRow[] = await this.dataSource.query(`${MEMBERS} AND ${groupOwnerSql('g', owner)} ORDER BY g.name, s.full_name`, [scope.ids]);
     const payments: { studentId: string; groupId: number | null; amount: number }[] = await this.dataSource.query(
       `SELECT student_id AS "studentId", group_id AS "groupId", amount::float8 AS amount FROM payments
        WHERE paid_at >= $1::date AND paid_at < $2::date AND filial_id = ANY($3::int[])`,

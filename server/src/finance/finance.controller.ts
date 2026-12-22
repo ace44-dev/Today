@@ -32,6 +32,11 @@ import { CreateExpenseDto, CreatePaymentDto, PaymentMethodDto, SaveCoursePricesD
 import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
+import type { GroupOwner } from '../groups/group-owner.js';
+
+/** So'rov egasi: menejer/moliyachi faqat o'z guruhlarini ko'radi. */
+const owner = (request?: AuthenticatedRequest): GroupOwner | undefined =>
+  request?.user ? { role: request.user.role, userId: request.user.sub } : undefined;
 
 @ApiTags('Finance')
 @ApiBearerAuth()
@@ -55,6 +60,7 @@ export class FinanceController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @CurrentFilial() scope?: FilialScope,
+    @Req() request?: AuthenticatedRequest,
   ) {
     const group = Math.floor(Number(groupId));
     return this.financeService.listPayments(from, to, {
@@ -62,7 +68,7 @@ export class FinanceController {
       method,
       groupId: group >= 1 ? group : undefined,
       paging: parsePage(page, pageSize),
-    }, scope!);
+    }, scope!, owner(request));
   }
 
   @Post('payments')
@@ -149,19 +155,20 @@ export class FinanceController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @CurrentFilial() scope?: FilialScope,
+    @Req() request?: AuthenticatedRequest,
   ) {
     const parsed = Math.floor(Number(groupId));
     return this.financeService.debts(parsed >= 1 ? parsed : undefined, {
       q,
       paging: parsePage(page, pageSize),
-    }, scope!);
+    }, scope!, owner(request));
   }
 
   /** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan. */
   @Get('group-status')
   @Roles('superadmin', 'manager', 'accountant')
-  groupStatus(@CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
-    return this.payroll.groupStatus(period, scope);
+  groupStatus(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('period') period?: string) {
+    return this.payroll.groupStatus(period, scope, owner(request));
   }
 
   /** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi. */
@@ -193,7 +200,7 @@ export class FinanceController {
     @Query('to') to?: string,
     @CurrentFilial() scope?: FilialScope,
   ) {
-    const { buffer, filename } = await this.report.build(from, to, request.user!.sub, scope!);
+    const { buffer, filename } = await this.report.build(from, to, request.user!.sub, scope!, owner(request));
     response.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -204,8 +211,8 @@ export class FinanceController {
 
   @Get('summary')
   @Roles('superadmin', 'accountant')
-  summary(@CurrentFilial() scope: FilialScope, @Query('months') months?: string) {
+  summary(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('months') months?: string) {
     const parsed = Math.floor(Number(months));
-    return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12, scope);
+    return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12, scope, owner(request));
   }
 }

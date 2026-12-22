@@ -1,3 +1,4 @@
+import { groupOwnerSql, type GroupOwner } from '../groups/group-owner.js';
 import { rankGroups, type GroupCandidate } from './group-fit.js';
 import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import {
@@ -126,6 +127,7 @@ export class StudentsService {
       paging?: PageParams | null;
     },
     scope: FilialScope,
+    owner?: GroupOwner,
   ) {
     const term = likeTerm(filters.q);
     const where = new WhereBuilder()
@@ -140,6 +142,12 @@ export class StudentsService {
             OR s.extra_phones::text LIKE ${p})`,
         term,
       );
+    // Menejer/moliyachi guruhga qo'yilgan o'quvchilardan faqat o'z guruhlarinikini ko'radi; guruhsiz (qabul bosqichidagi) o'quvchilar hammaga ochiq.
+    const ownerSql = groupOwnerSql('og', owner);
+    if (ownerSql !== 'TRUE') {
+      where.raw(`(NOT EXISTS (SELECT 1 FROM group_members om WHERE om.student_id = s.id)
+        OR EXISTS (SELECT 1 FROM group_members om JOIN groups og ON og.id = om.group_id WHERE om.student_id = s.id AND ${ownerSql}))`);
+    }
     if (filters.view === 'enrolled') where.raw(`(s.status = 'grouped' OR ${TRANSFERRED_IN})`);
     else if (filters.view === 'untested') where.raw(OVERDUE_UNTESTED);
     else if (filters.view === 'admission') where.raw(`s.status <> 'grouped' AND NOT ${TRANSFERRED_IN} AND NOT (${OVERDUE_UNTESTED})`);
@@ -169,8 +177,18 @@ export class StudentsService {
    * O'quvchi kartasi: qabul ma'lumoti, imtihon natijalari, guruhlar va dars jadvali,
    * jurnal (baho + davomat) hamda to'lovlar — bitta so'rovda.
    */
-  async profile(id: string, scope?: FilialScope) {
+  async profile(id: string, scope?: FilialScope, owner?: GroupOwner) {
     const student = await this.findOne(id);
+    // Guruhga qo'yilgan o'quvchi faqat o'z guruhi menejeri/moliyachisiga ochiq; guruhsiz o'quvchi hammaga.
+    const ownerSql = groupOwnerSql('og', owner);
+    if (ownerSql !== 'TRUE') {
+      const [visible] = await this.dataSource.query(
+        `SELECT (NOT EXISTS (SELECT 1 FROM group_members om WHERE om.student_id = $1)
+            OR EXISTS (SELECT 1 FROM group_members om JOIN groups og ON og.id = om.group_id WHERE om.student_id = $1 AND ${ownerSql})) AS ok`,
+        [id],
+      );
+      if (!visible?.ok) throw new NotFoundException('Öquvçi topilmadi.');
+    }
     const [moved] = await this.dataSource.query(
       `SELECT EXISTS (SELECT 1 FROM student_intakes s WHERE s.id = $1 AND ${TRANSFERRED_IN}) AS "transferredIn"`,
       [id],

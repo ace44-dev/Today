@@ -1,3 +1,4 @@
+import { reassignGroupsOf } from '../groups/group-owner.js';
 import {
   BadRequestException,
   ConflictException,
@@ -183,6 +184,7 @@ export class UsersService {
     }
 
     const previousRole = user.role;
+    const previousFilialId = user.filialId;
     const previousAvatar = user.avatarUrl;
     // Filial: rol almashtirish yon ta'sirlaridan oldin tekshiriladi (markaziy bo'lmagan rolda filial şart).
     const nextRole = dto.role ?? user.role;
@@ -247,6 +249,9 @@ export class UsersService {
       const saved = await this.dataSource.transaction(async (manager) => {
         const row = await manager.save(User, user);
         await this.saveFilialIds(manager, row.id, placement.filialIds);
+        // Menejer/moliyachi ketsa (o'chirilsa, roli yoki filiali o'zgarsa) guruhlari filialdagi birinchi faol xodimga o'tadi.
+        const left = !row.isActive || row.role !== previousRole || row.filialId !== previousFilialId;
+        if (left) await reassignGroupsOf(manager, row.id, previousRole);
         return row;
       });
       this.scope.invalidate(saved.id);

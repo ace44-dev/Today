@@ -5,15 +5,20 @@ import { Link } from "react-router-dom";
 import { History, IdCard, Plus, RefreshCw, UserMinus, UsersRound } from "lucide-react";
 import FilialTag from "../components/FilialTag";
 import { panelPath } from "../services/subdomains";
+import { getUserRole } from "../services/auth";
 import {
   createGroup,
+  distributeGroupOwners,
   getGroup,
+  getGroupCanAssign,
+  getGroupOwners,
   getGroupsPage,
   getGroupTeachers,
   removeGroupMember,
   updateGroup,
   type Group,
   type GroupDetail,
+  type GroupOwner,
   type DepartureReason,
   type GroupSlot,
 } from "../services/api";
@@ -32,6 +37,10 @@ const SUBJECTS = [
 
 export default function GroupsPage() {
   const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [owners, setOwners] = useState<GroupOwner[]>([]);
+  const role = getUserRole();
+  const [canAssign, setCanAssign] = useState(role === "superadmin");
   const [creating, setCreating] = useState(false);
   const [leaving, setLeaving] = useState<{ groupId: number; studentId: string; studentName: string; groupName: string } | null>(null);
   const [showDepartures, setShowDepartures] = useState(false);
@@ -53,7 +62,24 @@ export default function GroupsPage() {
 
   useEffect(() => {
     getGroupTeachers().then(setTeachers).catch(() => undefined);
-  }, []);
+    if (role === "manager") getGroupCanAssign().then((result) => setCanAssign(result.canAssign)).catch(() => undefined);
+  }, [role]);
+
+  useEffect(() => {
+    if (canAssign) getGroupOwners().then(setOwners).catch(() => undefined);
+  }, [canAssign]);
+
+  async function distribute() {
+    setActionError("");
+    if (!window.confirm("Biriktirilmagan guruhlar filialdagi menejerlar va moliyachilar orasida teng taqsimlansinmi? Qo‘lda biriktirilganlarga tegilmaydi.")) return;
+    try {
+      const result = await distributeGroupOwners();
+      setNotice(result.assigned > 0 ? `${result.assigned} ta biriktirish bajarildi.` : "Taqsimlanadigan guruh yoki bir nechta xodim topilmadi.");
+      await load();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Taqsimlab bölmadi.");
+    }
+  }
 
   async function open(id: number) {
     setActionError("");
@@ -94,6 +120,11 @@ export default function GroupsPage() {
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
             <RefreshCw size={16} /> Yangilaş
           </button>
+          {canAssign && (
+            <button type="button" onClick={() => void distribute()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:border-green-500 hover:bg-green-50">
+              <UsersRound size={16} /> Teng taqsimlaş
+            </button>
+          )}
           <button type="button" onClick={() => setShowDepartures(true)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:border-green-500 hover:bg-green-50">
             <History size={16} /> Ketganlar
           </button>
@@ -104,6 +135,7 @@ export default function GroupsPage() {
       </div>
 
       <ErrorNote message={error} />
+      {notice && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-sm text-green-800">{notice}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidiriş" />
@@ -123,9 +155,9 @@ export default function GroupsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-[1040px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">Öqituvçi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Öquvçilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
+                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">Öqituvçi</th><th className="whitespace-nowrap px-3 py-3.5">Menejer / Moliyachi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Öquvçilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
@@ -136,6 +168,7 @@ export default function GroupsPage() {
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>
                     <td className="px-3 py-3.5"><TeacherCell group={group} teachers={teachers} onSaved={() => void load()} onError={setActionError} /></td>
+                    <td className="min-w-[190px] px-3 py-3.5"><OwnerCells group={group} owners={owners} canAssign={canAssign} onSaved={() => void load()} onError={setActionError} /></td>
                     <td className="min-w-[170px] px-3 py-3.5"><ScheduleCell group={group} onSaved={() => void load()} onError={setActionError} /></td>
                     <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-gray-900">{group.memberCount} <span className="font-normal text-gray-500">/ {group.capacity}</span></td>
                                         <td className="px-3 py-3.5">
@@ -213,6 +246,34 @@ function TeacherCell({ group, teachers, onSaved, onError }: { group: Group; teac
       <option value="">Biriktirilmagan</option>
       {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
     </select>
+  );
+}
+
+function OwnerCells({ group, owners, canAssign, onSaved, onError }: { group: Group; owners: GroupOwner[]; canAssign: boolean; onSaved: () => void; onError: (message: string) => void }) {
+  async function change(kind: "manager" | "accountant", value: string) {
+    try {
+      await updateGroup(group.id, kind === "manager" ? { managerId: value ? Number(value) : null } : { accountantId: value ? Number(value) : null });
+      onSaved();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : "Biriktirib bölmadi.");
+    }
+  }
+  const field = (kind: "manager" | "accountant", label: string, currentId: number | null, currentName: string | null) => {
+    const list = owners.filter((owner) => owner.role === kind && owner.filialId === group.filialId);
+    if (!canAssign) return <span className="block text-xs text-gray-600">{label}: {currentName ?? "hammaga ochiq"}</span>;
+    return (
+      <select aria-label={`${group.name} ${label.toLowerCase()}i`} value={currentId ?? ""} onChange={(event) => void change(kind, event.target.value)} className="h-9 w-full max-w-[200px] rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-green-500">
+        <option value="">{label}: hammaga ochiq</option>
+        {list.map((owner) => <option key={owner.id} value={owner.id}>{owner.fullName}</option>)}
+        {currentId && !list.some((owner) => owner.id === currentId) && <option value={currentId}>{currentName}</option>}
+      </select>
+    );
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      {field("manager", "Menejer", group.managerId, group.managerName)}
+      {field("accountant", "Moliyachi", group.accountantId, group.accountantName)}
+    </div>
   );
 }
 

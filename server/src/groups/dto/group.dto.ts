@@ -65,6 +65,20 @@ export class CreateGroupDto {
   @Min(1)
   teacherId?: number | null;
 
+  /** Guruh menejeri (foydalanuvchi id). null — hech kimga biriktirilmagan (filialdagi hamma menejerga ochiq). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  managerId?: number | null;
+
+  /** Guruh moliyachisi (foydalanuvchi id). null — hech kimga biriktirilmagan. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  accountantId?: number | null;
+
   /** Haftalik dars jadvali (bo'sh massiv — jadval yo'q). O'qituvchi jurnaliga ham ko'chadi. */
   @IsOptional()
   @IsArray()

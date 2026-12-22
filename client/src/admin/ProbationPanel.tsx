@@ -93,6 +93,35 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
         </div>
       )}
 
+      {(data.exams.length > 0 || data.pendingExams > 0) && (
+        <div>
+          <h4 className="mb-2 text-sm font-bold text-gray-800">Fan imtihonlari</h4>
+          {data.pendingExams > 0 && <p className="mb-2 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">Tayinlangan, hali topşirilmagan imtihon: <b>{data.pendingExams}</b></p>}
+          <ul className="space-y-1.5">
+            {data.exams.map((x) => {
+              const percent = x.score !== null && x.maxScore ? Math.round((x.score / x.maxScore) * 100) : null;
+              return (
+                <li key={x.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm">
+                  <b className="text-gray-900">{x.title}</b>
+                  <span className="text-gray-500">{x.subject}</span>
+                  {x.needsGrading
+                    ? <Badge className="bg-amber-50 text-amber-700">Baholanmoqda</Badge>
+                    : <>
+                        {percent !== null && <b className="text-gray-900">{percent}%</b>}
+                        <span className="text-gray-500">{x.score}/{x.maxScore}</span>
+                        {x.level && <Badge className="bg-blue-50 text-blue-700" >{x.level.level} · {x.level.scale}</Badge>}
+                      </>}
+                  <span className="ml-auto text-xs text-gray-400">{x.submittedAt.slice(0, 10)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          {active && data.exams[0] && !data.exams[0].needsGrading && data.exams[0].level && (
+            <p className="mt-2 text-sm font-semibold text-gray-700">Oxirgi imtihon: {data.exams[0].level.level} · {data.exams[0].level.scale}. Qaror chiqarishda hisobga oling.</p>
+          )}
+        </div>
+      )}
+
       {data.tests.length > 0 && (
         <div>
           <h4 className="mb-2 text-sm font-bold text-gray-800">Test natijalari</h4>

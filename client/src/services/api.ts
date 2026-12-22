@@ -356,6 +356,10 @@ export interface Group {
   roomName: string | null;
   teacherId: number | null;
   teacherName: string | null;
+  managerId: number | null;
+  managerName: string | null;
+  accountantId: number | null;
+  accountantName: string | null;
   schedule: GroupSlot[];
   isActive: boolean;
   createdAt: string;
@@ -375,9 +379,17 @@ export interface GroupSuggestion {
   }[];
 }
 
-export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; schedule?: GroupSlot[] };
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; managerId?: number | null; accountantId?: number | null; schedule?: GroupSlot[] };
 
 export const getGroupTeachers = () => adminApi<Array<{ id: number; fullName: string }>>("/groups/teachers");
+
+export interface GroupOwner { id: number; fullName: string; role: "manager" | "accountant"; filialId: number }
+/** Guruhga biriktiriladigan faol menejerlar va moliyachilar. */
+export const getGroupOwners = () => adminApi<GroupOwner[]>("/groups/owners");
+/** Guruhlarga menejer/moliyachi biriktirish huquqi: superadmin yoki filial bosh menejeri. */
+export const getGroupCanAssign = () => adminApi<{ canAssign: boolean }>("/groups/owners/can-assign");
+/** Biriktirilmagan guruhlarni menejerlar va moliyachilar orasida teng taqsimlaydi. */
+export const distributeGroupOwners = () => adminApi<{ assigned: number }>("/groups/owners/distribute", { method: "POST" });
 
 export interface StaffUser {
   id: number;

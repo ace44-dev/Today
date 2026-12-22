@@ -65,11 +65,16 @@ export class StudentsController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @CurrentFilial() scope?: FilialScope,
+    @Req() request?: AuthenticatedRequest,
   ) {
     if (status && !(STUDENT_STATUSES as string[]).includes(status)) {
       throw new BadRequestException('Notöğri holat.');
     }
-    return this.studentsService.list({ status, view, q, grade, subject, psych, paging: parsePage(page, pageSize) }, scope!);
+    return this.studentsService.list(
+      { status, view, q, grade, subject, psych, paging: parsePage(page, pageSize) },
+      scope!,
+      request?.user ? { role: request.user.role, userId: request.user.sub } : undefined,
+    );
   }
 
   @Get('stats')
@@ -223,8 +228,8 @@ export class StudentsController {
   @Get(':id/profile')
   @Roles('superadmin', 'manager')
   @ApiOperation({ summary: 'Öquvçi kartasi: ma’lumot, natijalar, jurnal, tölovlar' })
-  profile(@Param('id', ParseUUIDPipe) id: string, @CurrentFilial() scope: FilialScope) {
-    return this.studentsService.profile(id, scope);
+  profile(@Param('id', ParseUUIDPipe) id: string, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.studentsService.profile(id, scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Get(':id/group-suggestions')

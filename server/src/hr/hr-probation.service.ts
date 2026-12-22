@@ -6,6 +6,7 @@ import {
   canAccrue, canStartRound, netFirstMonth, resolvePay, type PayLayer, type ResolvedPay,
 } from './hr-pay-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { examLevel } from './hr-exam-levels.js';
 
 const LAYER_COLUMNS = `
   monthly_salary::float8 AS "monthlySalary", probation_days AS "probationDays", probation_daily_pay::float8 AS "probationDailyPay",
@@ -130,6 +131,16 @@ export class HrProbationService {
     const tests = await this.dataSource.query(
       `SELECT id, kind, percent, level, passed, correct_count AS "correct", total, finished_at AS "finishedAt"
          FROM hr_tests WHERE employee_id = $1 AND status = 'done' ORDER BY finished_at DESC LIMIT 5`, [employeeId]);
+    /** Fan va til imtihonlari: sinovdagi xodimning rasmiy (mashq emas) natijalari va hali topşirilmagan tayinlashlar. */
+    const examRows: Array<{ id: number; title: string; subject: string; score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string }> = await this.dataSource.query(
+      `SELECT id, title, subject, score::float8 AS score, max_score::float8 AS "maxScore", needs_grading AS "needsGrading", submitted_at AS "submittedAt"
+         FROM hr_exam_attempts WHERE employee_id = $1 AND status = 'submitted' AND practice = false ORDER BY submitted_at DESC LIMIT 5`, [employeeId]);
+    const exams = examRows.map((row) => ({
+      ...row,
+      level: !row.needsGrading && row.score !== null && row.maxScore !== null ? examLevel(row.subject, row.score, row.maxScore) : null,
+    }));
+    const [{ count: pendingExams }] = await this.dataSource.query(
+      `SELECT count(*)::int AS count FROM hr_exam_assignments WHERE employee_id = $1 AND status IN ('pending', 'started')`, [employeeId]);
     const total = payments.reduce((sum: number, p: { amount: number }) => sum + p.amount, 0);
     const pending = payments
       .filter((p: { deductedMonth: string | null }) => !p.deductedMonth)
@@ -141,6 +152,8 @@ export class HrProbationService {
       rounds,
       payments,
       tests,
+      exams,
+      pendingExams: pendingExams as number,
       totals: { earned: total, toDeduct: pending, firstMonth: netFirstMonth({ monthly, advance: pending }) },
     };
   }

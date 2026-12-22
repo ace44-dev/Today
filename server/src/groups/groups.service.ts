@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -12,17 +13,22 @@ import { CreateGroupDto, RemoveGroupMemberDto, UpdateGroupDto } from './dto/grou
 import { DEPARTURE_REASONS } from './departure-reasons.js';
 import { refreshLessonPlans } from '../school/lesson-plan-generator.js';
 import { buildTeacherNotice } from './teacher-notice.js';
+import { groupOwnerSql, isHeadManager, ownerColumn, type GroupOwner, type GroupOwnerRole } from './group-owner.js';
 import { issueStudentCredentials, type StudentCredentials } from '../students/student-credentials.js';
 
 const SELECT = `
   SELECT g.id, g.filial_id AS "filialId", g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
          g.room_id AS "roomId", r.name AS "roomName",
          g.teacher_user_id AS "teacherId", t.full_name AS "teacherName",
+         g.manager_user_id AS "managerId", mu.full_name AS "managerName",
+         g.accountant_user_id AS "accountantId", au.full_name AS "accountantName",
          g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt",
          (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
   FROM groups g
   LEFT JOIN rooms r ON r.id = g.room_id
-  LEFT JOIN users t ON t.id = g.teacher_user_id`;
+  LEFT JOIN users t ON t.id = g.teacher_user_id
+  LEFT JOIN users mu ON mu.id = g.manager_user_id
+  LEFT JOIN users au ON au.id = g.accountant_user_id`;
 
 @Injectable()
 export class GroupsService {
@@ -37,9 +43,11 @@ export class GroupsService {
       paging?: PageParams | null;
     },
     scope: FilialScope,
+    owner?: GroupOwner,
   ) {
     const where = new WhereBuilder()
       .add((p) => `g.filial_id = ANY(${p}::int[])`, scope.ids)
+      .raw(groupOwnerSql('g', owner))
       .add((p) => `g.subject = ${p}`, filters.subject)
       .add((p) => `g.level = ${p}::int`, filters.level)
       .add((p) => `g.is_active = ${p}::boolean`, filters.active)
@@ -80,6 +88,63 @@ export class GroupsService {
     );
   }
 
+  /** Guruhga biriktiriladigan faol menejerlar va moliyachilar (tanlash ro'yxati uchun). */
+  owners(scope: FilialScope) {
+    return this.dataSource.query(
+      `SELECT id, full_name AS "fullName", role, filial_id AS "filialId" FROM users
+        WHERE role IN ('manager', 'accountant') AND is_active = true AND filial_id = ANY($1::int[])
+        ORDER BY role, full_name`,
+      [scope.ids],
+    );
+  }
+
+  /** Biriktirilmagan guruhlarni filialdagi menejerlar va moliyachilar orasida teng taqsimlaydi (qo'lda biriktirilganlarga tegmaydi). */
+  async distribute(scope: FilialScope, actor?: GroupOwner) {
+    for (const filialId of scope.ids) await this.assertCanAssign(actor, filialId);
+    let assigned = 0;
+    for (const role of ['manager', 'accountant'] as GroupOwnerRole[]) {
+      const column = ownerColumn(role);
+      for (const filialId of scope.ids) {
+        const people: { id: number }[] = await this.dataSource.query(
+          `SELECT id FROM users WHERE role = $1 AND is_active = true AND filial_id = $2 ORDER BY id`,
+          [role, filialId],
+        );
+        if (people.length < 2) continue;
+        const groups: { id: number }[] = await this.dataSource.query(
+          `SELECT id FROM groups WHERE filial_id = $1 AND is_active = true AND ${column} IS NULL ORDER BY id`,
+          [filialId],
+        );
+        for (const [index, group] of groups.entries()) {
+          await this.dataSource.query(`UPDATE groups SET ${column} = $2 WHERE id = $1`, [group.id, people[index % people.length].id]);
+          assigned += 1;
+        }
+      }
+    }
+    return { assigned };
+  }
+
+  /** Menejer va moliyachini guruhlarga faqat superadmin yoki shu filial bosh menejeri biriktiradi. */
+  async canAssign(actor: GroupOwner | undefined, filialId: number): Promise<boolean> {
+    if (!actor || actor.role === 'superadmin') return true;
+    return actor.role === 'manager' && (await isHeadManager(this.dataSource, actor.userId, filialId));
+  }
+
+  private async assertCanAssign(actor: GroupOwner | undefined, filialId: number) {
+    if (!(await this.canAssign(actor, filialId))) {
+      throw new ForbiddenException('Menejer va moliyachini faqat filial bosh menejeri biriktiradi.');
+    }
+  }
+
+  /** Menejer/moliyachi shu filialdagi faol xodim bo'lishi shart. */
+  private async assertOwner(userId: number | null | undefined, role: GroupOwnerRole, filialId: number) {
+    if (userId === undefined || userId === null) return;
+    const rows = await this.dataSource.query(
+      `SELECT 1 FROM users WHERE id = $1 AND role = $2 AND is_active = true AND filial_id = $3`,
+      [userId, role, filialId],
+    );
+    if (!rows.length) throw new BadRequestException(role === 'manager' ? 'Tanlangan menejer topilmadi.' : 'Tanlangan moliyachi topilmadi.');
+  }
+
   /** O'qituvchi va xona guruh bilan bir filialda bo'lishi shart. */
   private async assertTeacher(teacherId: number | null | undefined, filialId: number) {
     if (teacherId === undefined || teacherId === null) return;
@@ -112,8 +177,13 @@ export class GroupsService {
       .map(({ day_of_week, start_time, end_time }) => ({ day_of_week, start_time, end_time }));
   }
 
-  async create(dto: CreateGroupDto, scope: FilialScope) {
+  async create(dto: CreateGroupDto, scope: FilialScope, actor?: GroupOwner) {
     const filialId = writeFilial(scope);
+    // Menejer o'zi ochgan guruh avtomatik unga biriktiriladi (boshqasi tanlanmagan bo'lsa).
+    if (dto.managerId !== undefined || dto.accountantId !== undefined) await this.assertCanAssign(actor, filialId);
+    const managerId = dto.managerId === undefined && actor?.role === 'manager' ? actor.userId : dto.managerId;
+    await this.assertOwner(managerId, 'manager', filialId);
+    await this.assertOwner(dto.accountantId, 'accountant', filialId);
     await this.assertTeacher(dto.teacherId, filialId);
     await this.assertRoom(dto.roomId, filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? [];
@@ -122,8 +192,8 @@ export class GroupsService {
     );
     const defaultCapacity = Number(setting?.value);
     const rows = await this.dataSource.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule, filial_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9) RETURNING id`,
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule, filial_id, manager_user_id, accountant_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11) RETURNING id`,
       [
         dto.name.trim(),
         dto.subject.trim(),
@@ -134,6 +204,8 @@ export class GroupsService {
         dto.teacherId ?? null,
         JSON.stringify(schedule),
         filialId,
+        managerId ?? null,
+        dto.accountantId ?? null,
       ],
     );
     const id = rows[0].id as number;
@@ -141,8 +213,11 @@ export class GroupsService {
     return this.findOne(id);
   }
 
-  async update(id: number, dto: UpdateGroupDto) {
+  async update(id: number, dto: UpdateGroupDto, actor?: GroupOwner) {
     const current = await this.findOne(id);
+    if (dto.managerId !== undefined || dto.accountantId !== undefined) await this.assertCanAssign(actor, current.filialId);
+    await this.assertOwner(dto.managerId, 'manager', current.filialId);
+    await this.assertOwner(dto.accountantId, 'accountant', current.filialId);
     await this.assertTeacher(dto.teacherId, current.filialId);
     await this.assertRoom(dto.roomId, current.filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? current.schedule ?? [];
@@ -156,7 +231,8 @@ export class GroupsService {
       await manager.query(
         `UPDATE groups
          SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
-             room_id = $7, monthly_fee = $8, teacher_user_id = $9, schedule = $10::jsonb
+             room_id = $7, monthly_fee = $8, teacher_user_id = $9, schedule = $10::jsonb,
+             manager_user_id = $11, accountant_user_id = $12
          WHERE id = $1`,
         [
           id,
@@ -169,6 +245,8 @@ export class GroupsService {
           dto.monthlyFee ?? current.monthlyFee,
           dto.teacherId === undefined ? current.teacherId : dto.teacherId,
           JSON.stringify(schedule),
+          dto.managerId === undefined ? current.managerId : dto.managerId,
+          dto.accountantId === undefined ? current.accountantId : dto.accountantId,
         ],
       );
       // O'qituvchi yoki nom o'zgarsa, o'qituvchi jurnali ham moslanadi (mavjud a'zolar qo'shiladi).
