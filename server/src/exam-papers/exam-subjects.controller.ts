@@ -13,7 +13,7 @@ export class ExamSubjectsController {
   constructor(private readonly subjects: ExamSubjectsService) {}
 
   @Get()
-  @Roles('superadmin', 'author', 'examiner')
+  @Roles('superadmin', 'author', 'examiner', 'hr')
   list() {
     return this.subjects.list(true);
   }

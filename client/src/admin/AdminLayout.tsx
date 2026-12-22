@@ -27,6 +27,7 @@ import {
   Globe,
   LineChart,
   CalendarRange,
+  UsersRound,
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
@@ -51,6 +52,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   author: "Savol tuzuvçi",
   yurist: "Yurist",
   accountant: "Buxgalter",
+  hr: "HR",
   support_teacher: "Support teacher",
   warehouse: "Ombor mudiri",
   branch: "Filial",
@@ -161,6 +163,12 @@ export default function AdminLayout() {
             <a className="mg-side-btn" href={moduleUrl('author', '/')} title="Savol tuzuvçi paneli">
               <CircleHelp size={18} />
               <span>Savol tuzuvçi paneli</span>
+            </a>
+          )}
+          {(role === 'examiner' || role === 'superadmin') && (
+            <a className="mg-side-btn" href={moduleUrl('hr', role === 'examiner' ? '/tests' : '/')} title={role === 'examiner' ? 'Xodim imtihonlari' : 'HR paneli'}>
+              <UsersRound size={18} />
+              <span>{role === 'examiner' ? 'Xodim imtihonlari' : 'HR paneli'}</span>
             </a>
           )}
           {(role === 'publisher' || role === 'superadmin') && (

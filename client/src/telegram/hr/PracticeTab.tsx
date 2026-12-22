@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useState } from 'react';
+import { haptic } from '../mobile/telegramChrome';
+import ExamSheet from './ExamSheet';
+import { hrExamPractice, hrPractice, hrPracticeCheck, hrPracticeStart, hrStartExamPractice, type HrPracticeCheck, type HrPracticeExam, type HrPracticeItem, type HrPracticePaper } from './hrApi';
+
+type Run = { paperId: number; title: string; items: HrPracticeItem[] };
+
+/** Mashq: bölimingiz testlarini istalgan vaqt ishlang. Natija saqlanmaydi, har savoldan keyin to'g'ri javob ko'rsatiladi. */
+export default function PracticeTab({ token }: { token: string }) {
+  const [papers, setPapers] = useState<HrPracticePaper[] | null>(null);
+  const [exams, setExams] = useState<HrPracticeExam[]>([]);
+  const [examAttempt, setExamAttempt] = useState<number | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
+  const [index, setIndex] = useState(0);
+  const [text, setText] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
+  const [checked, setChecked] = useState<HrPracticeCheck | null>(null);
+  const [right, setRight] = useState(0);
+  const [graded, setGraded] = useState(0);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => { hrPractice(token).then(setPapers).catch((e: Error) => { setError(e.message); setPapers([]); }); }, [token]);
+  useEffect(() => { hrExamPractice(token).then(setExams).catch(() => setExams([])); }, [token, examAttempt]);
+
+  const beginExam = async (paper: HrPracticeExam) => {
+    setBusy(true); setError('');
+    try { setExamAttempt((await hrStartExamPractice(token, paper.id)).attemptId); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
+  const begin = async (paper: HrPracticePaper) => {
+    setBusy(true); setError('');
+    try {
+      const started = await hrPracticeStart(token, paper.id);
+      setRun({ paperId: paper.id, title: started.title, items: started.items });
+      setIndex(0); setText(''); setPicked(null); setChecked(null); setRight(0); setGraded(0); setDone(false);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
+  const check = useCallback(async (answer: string) => {
+    if (!run || checked) return;
+    setBusy(true); setError('');
+    try {
+      const result = await hrPracticeCheck(token, run.paperId, run.items[index].qid, answer);
+      setChecked(result); haptic.tap();
+      if (result.correct !== null) { setGraded((n) => n + 1); if (result.correct) setRight((n) => n + 1); }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }, [run, checked, index, token]);
+
+  const next = () => {
+    if (!run) return;
+    if (index === run.items.length - 1) { setDone(true); return; }
+    setIndex(index + 1); setText(''); setPicked(null); setChecked(null);
+  };
+  const close = () => { setRun(null); setDone(false); };
+
+  if (run && done) {
+    return (
+      <div className="hr-sheet done" role="dialog" aria-label="Mashq yakuni">
+        <div className="hr-quiz-result">
+          <p className="hr-quiz-kicker">Mashq · {run.title}</p>
+          <p className="hr-quiz-score">{graded ? `${right} / ${graded}` : 'Tayyor'}</p>
+          <p className="hr-quiz-line">{graded ? 'to‘g‘ri javob. Bu natija hisobga kirmaydi.' : 'Bu natija hisobga kirmaydi.'}{graded < run.items.length ? ' Yozma savollar ballanmaydi.' : ''}</p>
+        </div>
+        <div className="hr-quiz-actions">
+          <button className="hr-go in" onClick={() => { const p = papers?.find((x) => x.id === run.paperId); if (p) void begin(p); }} disabled={busy}>Yana ishlaş</button>
+          <button className="hr-quiz-ghost" onClick={close}>Yopiş</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (run) {
+    const item = run.items[index];
+    const isText = item.kind !== 'mcq';
+    const last = index === run.items.length - 1;
+    return (
+      <div className="hr-sheet light" role="dialog" aria-label={`Mashq: ${run.title}`}>
+        <div className="hr-quiz-top">
+          <span>{index + 1} / {run.items.length}</span>
+          <button className="hr-quiz-ghost" onClick={close}>Chiqiş</button>
+          <div className="hr-quiz-bar" role="progressbar" aria-valuemin={0} aria-valuemax={run.items.length} aria-valuenow={index + 1}>
+            <i style={{ width: `${((index + 1) / run.items.length) * 100}%` }} />
+          </div>
+        </div>
+        <div className="hr-quiz-body">
+          {item.level && <span className="hr-quiz-tag">{item.level}</span>}
+          <h2 className="hr-quiz-q">{item.text}</h2>
+          {item.imageUrl && <img className="hr-quiz-img" src={item.imageUrl} alt="" />}
+          {item.kind === 'short' && (
+            <input className="hr-quiz-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} disabled={!!checked}
+              placeholder="Javobingizni yozing" aria-label="Javob" autoComplete="off" />
+          )}
+          {item.kind === 'open' && (
+            <textarea className="hr-quiz-text area" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} disabled={!!checked}
+              placeholder="Javobingizni yozing" aria-label="Yozma javob" rows={7} />
+          )}
+          {!isText && (
+            <div className="hr-quiz-options" role="radiogroup" aria-label="Variantlar">
+              {item.options.map((option, i) => {
+                const state = checked ? (option === checked.correctAnswer ? ' right' : option === picked ? ' wrong' : '') : picked === option ? ' on' : '';
+                return (
+                  <button key={i} role="radio" aria-checked={picked === option} className={`hr-quiz-opt${state}`} disabled={!!checked || busy}
+                    onClick={() => { setPicked(option); void check(option); }}>
+                    <span>{String.fromCharCode(65 + i)}</span>{option}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {checked && (
+            <div className={`hr-quiz-fb${checked.correct === true ? ' ok' : checked.correct === false ? ' no' : ''}`} role="status">
+              {checked.correct === true && <b>To‘g‘ri!</b>}
+              {checked.correct === false && <b>Noto‘g‘ri.{checked.correctAnswer ? ` To‘g‘ri javob: ${checked.correctAnswer}` : ''}</b>}
+              {checked.correct === null && <b>Namuna javob{checked.sample ? `: ${checked.sample}` : ' ko‘rsatilmagan'}</b>}
+              {checked.explanation && <em>{checked.explanation}</em>}
+            </div>
+          )}
+          {error && <p className="hr-note" role="alert">{error}</p>}
+        </div>
+        <div className="hr-quiz-nav">
+          <span />
+          {!checked && isText
+            ? <button className="hr-quiz-next" onClick={() => void check(text)} disabled={busy || (item.kind === 'short' && !text.trim())}>Tekşiriş</button>
+            : <button className="hr-quiz-next" onClick={next} disabled={!checked}>{last ? 'Yakunlaş' : 'Keyingisi'}</button>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className="hr-leave">
+      <h2 className="hr-leave-title">Mashq</h2>
+      <p className="hr-sub">Bölimingiz testlarini istalgan vaqt ishlang. Natija hisobga kirmaydi, xatolaringizni darhol körasiz.</p>
+      {error && <p className="hr-error">{error}</p>}
+      {papers === null && <p className="hr-sub">Yuklanmoqda…</p>}
+      {papers && papers.length === 0 && exams.length === 0 && !error && <p className="hr-sub">Hozircha mashq uçun nashr qilingan test yöq.</p>}
+      <ul className="hr-practice-list">
+        {(papers ?? []).map((p) => (
+          <li key={p.id} className="hr-practice-card">
+            <div>
+              <b>{p.title}</b>
+              <span>{p.questions} savol · {p.purpose === 'hiring' ? 'Ishga qabul testi' : 'Davriy test'}</span>
+            </div>
+            <button onClick={() => void begin(p)} disabled={busy}>Boşlaş</button>
+          </li>
+        ))}
+      </ul>
+      {exams.length > 0 && (
+        <>
+          <h3 className="hr-leave-title">Fan imtihonlari</h3>
+          <p className="hr-sub">Imtihondagi varaqlarni oldindan ishlab körasiz. Natija hisobga kirmaydi.</p>
+          <ul className="hr-practice-list">
+            {exams.map((p) => (
+              <li key={p.id} className="hr-practice-card">
+                <div>
+                  <b>{p.title}</b>
+                  <span>{p.subject}{p.durationMin ? ` · ${p.durationMin} daq` : ''}{p.tries > 0 ? ` · ${p.tries} marta ishlangan${p.best !== null ? `, eng yaxşisi ${p.best} %` : ''}` : ' · yangi'}</span>
+                </div>
+                <button onClick={() => void beginExam(p)} disabled={busy}>Boşlaş</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {examAttempt !== null && <ExamSheet token={token} attemptId={examAttempt} practice onClose={() => setExamAttempt(null)} />}
+    </section>
+  );
+}

@@ -191,3 +191,13 @@
   .an-kpi, .an-card, .an-line, .an-area-fill, .an-col-bar, .an-arc, .an-funnel-track u, .an-shares u, .an-meter u, .an-live i { animation: none !important; }
   .an-line { stroke-dashoffset: 0; }
 }
+
+/* Kitoblar va xarajatlar bo'limlari */
+.an-section-title { margin: 22px 0 -2px; font-size: 15px; font-weight: 700; color: #0f1b33; }
+.an-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #eef1f6; color: #4a5875; white-space: nowrap; }
+.an-tag.is-warn { background: #fbefd6; color: #8a5b00; }
+.an-tag.is-bad { background: #f9e1db; color: #9b3320; }
+.an-pos { color: #12724c; font-weight: 600; }
+.an-neg { color: #b4402a; font-weight: 600; }
+.an-scroll { overflow-x: auto; }
+.an-scroll .an-table { min-width: 860px; }

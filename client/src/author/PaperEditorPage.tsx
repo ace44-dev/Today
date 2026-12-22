@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronDown, ChevronUp, CircleCheck, ClipboardPaste, FileAudio, ImagePlus, LoaderCircle, Plus, Save, Send, TriangleAlert, Trash2, Wand2 } from "lucide-react";
 import { getPaper, savePaper, setPaperStatus, type Paper, type PaperKind, type PaperQuestion, type PaperQuestionKind, type PaperSection, type PaperSkill } from "../services/academicApi";
 import { assetUrl, uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
-import { isModuleSubdomain } from "../services/subdomains";
 import RichText from "../components/RichText";
 import { hasMath } from "../lib/mathText";
 import { Dialog, inputClass, primaryButton, secondaryButton } from "../admin/ui";
@@ -14,6 +13,7 @@ import { KIND_NAME, answerText, kindsFor, questionProblem } from "./kinds";
 import McqFields from "./kinds/McqFields";
 import MultiFields from "./kinds/MultiFields";
 import ShortFields from "./kinds/ShortFields";
+import { useAuthorScope } from "./authorScope";
 import { pageOfPaper, pageOfSubject, paperPath, usePaperPages } from "./paperPages";
 
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
@@ -333,7 +333,7 @@ function TemplatePicker({ subject, onPick }: { subject: string; onPick: (id: str
 export default function PaperEditorPage() {
   const { id, slug } = useParams();
   const navigate = useNavigate();
-  const base = isModuleSubdomain("author") ? "" : "/author";
+  const { base } = useAuthorScope();
   usePaperPages();
   const [paper, setPaper] = useState<Paper | null>(null);
   const [dirty, setDirty] = useState(false);

@@ -11,10 +11,11 @@ const partsOf = (item: MyKpi['months'][number]) =>
   ([['natijalar', item.resultsAmount], ['tadbirlar', item.eventsAmount], ['davomat', item.attendanceAmount], ['anketa va varaq', item.ledgerAmount], ['vazifalar', item.tasksAmount], ['olib qöyilgan', item.penaltyAmount]] as [string, number][])
     .filter(([, value]) => value !== 0);
 
-type Rule = { key: string; label: string; amount: number; levels: { label: string; amount: number }[] };
+type Rule = { key: string; label: string; amount: number; levels: { label: string; amount: number }[]; kind?: string; currency?: 'UZS' | 'USD' };
 const RULES_SHOWN = 8;
 const MONTHS_SHOWN = 3;
 const amountOf = (rule: Rule) => {
+  if (rule.kind === 'plan') return { text: rule.currency === 'USD' ? `${num(rule.amount)} $` : sum(rule.amount), hint: 'oyiga, plan foiziga qarab' };
   if (rule.levels.length === 0) return { text: sum(rule.amount), hint: '' };
   const values = rule.levels.map((level) => level.amount);
   const low = Math.min(...values);

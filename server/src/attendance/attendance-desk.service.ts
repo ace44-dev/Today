@@ -1,4 +1,5 @@
 import type { FilialScope } from '../filials/filial-scope.js';
+import { groupOwnerSql, type GroupOwner } from '../groups/group-owner.js';
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { generateLessonPlans } from '../school/lesson-plan-generator.js';
@@ -52,11 +53,12 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
   /** Bugungi jadval bo'yicha darsi bor va davomati olinmagan guruhlar uchun menejerlarga xabar (bir marta). */
   async alertMissing(): Promise<void> {
     const { graceMinutes } = await this.getSettings();
-    const rows: { groupId: number; groupName: string; teacherName: string; start: string; date: string; filialId: number }[] = await this.dataSource.query(
+    const rows: { groupId: number; groupName: string; teacherName: string; start: string; date: string; filialId: number; managerId: number | null }[] = await this.dataSource.query(
       `WITH t AS (SELECT now() AT TIME ZONE 'Asia/Tashkent' AS ts)
        SELECT g.id AS "groupId", g.filial_id AS "filialId", g.name AS "groupName", u.full_name AS "teacherName", t.ts::date::text AS date,
-              to_char((slot->>'start_time')::time, 'HH24:MI') AS start
+              to_char((slot->>'start_time')::time, 'HH24:MI') AS start, ag.manager_user_id AS "managerId"
        FROM school_groups g
+       LEFT JOIN groups ag ON ag.id = g.admin_group_id
        CROSS JOIN t
        CROSS JOIN LATERAL jsonb_array_elements(g.schedule) AS slot
        JOIN teachers tc ON tc.id = g.teacher_id
@@ -77,11 +79,13 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
       if (!claimed.length) continue;
       await this.dataSource.query(
         `INSERT INTO user_notifications (user_id, kind, title, body)
-         SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true AND u.filial_id = $3`,
+         SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true AND u.filial_id = $3
+            AND ($4::int IS NULL OR u.id = $4::int OR NOT EXISTS (SELECT 1 FROM users m WHERE m.id = $4::int AND m.is_active = true))`,
         [
           `Davomat olinmadi: ${row.groupName}`,
           `${row.teacherName} ning soat ${row.start} dagi darsi boşlanganiga ${graceMinutes} daqiqadan oşdi, davomat hali olinmagan. “Davomat” bölimidan davomatni oling.`,
           row.filialId,
+          row.managerId,
         ],
       );
     }
@@ -105,7 +109,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Berilgan kundagi jadvalli darslar: kim va qachon davomat olgani yoki kechikayotgani. */
-  async pending(date: string | undefined, scope: FilialScope) {
+  async pending(date: string | undefined, scope: FilialScope, owner?: GroupOwner) {
     const day = date ?? (await this.today());
     await this.checkDate(day);
     const { graceMinutes } = await this.getSettings();
@@ -132,6 +136,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
        LEFT JOIN users tb ON tb.id = l.attendance_by
        WHERE g.admin_group_id IS NOT NULL AND (slot->>'day_of_week')::int = extract(isodow FROM $1::date)::int
          AND g.filial_id = ANY($3::int[])
+         AND ${groupOwnerSql('ag', owner)}
          AND EXISTS (SELECT 1 FROM school_students s WHERE s.group_id = g.id AND s.is_active = true)
        ORDER BY (l.attendance_at IS NOT NULL), (slot->>'start_time')::time, g.name`,
       [day, graceMinutes, scope.ids],

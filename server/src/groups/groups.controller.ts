@@ -45,6 +45,7 @@ export class GroupsController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @CurrentFilial() scope?: FilialScope,
+    @Req() request?: AuthenticatedRequest,
   ) {
     const parsedLevel = Math.floor(Number(level));
     return this.groupsService.list({
@@ -53,13 +54,33 @@ export class GroupsController {
       level: parsedLevel >= 1 && parsedLevel <= 4 ? parsedLevel : undefined,
       active: active === 'true' ? true : active === 'false' ? false : undefined,
       paging: parsePage(page, pageSize),
-    }, scope!);
+    }, scope!, request?.user ? { role: request.user.role, userId: request.user.sub } : undefined);
   }
 
   @Get('teachers')
   @Roles('superadmin', 'manager')
   teachers(@CurrentFilial() scope: FilialScope) {
     return this.groupsService.teachers(scope);
+  }
+
+  @Get('owners')
+  @Roles('superadmin', 'manager')
+  owners(@CurrentFilial() scope: FilialScope) {
+    return this.groupsService.owners(scope);
+  }
+
+  @Get('owners/can-assign')
+  @Roles('superadmin', 'manager')
+  async canAssign(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    const actor = { role: request.user!.role, userId: request.user!.sub };
+    for (const filialId of scope.ids) if (!(await this.groupsService.canAssign(actor, filialId))) return { canAssign: false };
+    return { canAssign: scope.ids.length > 0 };
+  }
+
+  @Post('owners/distribute')
+  @Roles('superadmin', 'manager')
+  distribute(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.groupsService.distribute(scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Get('departures')
@@ -77,14 +98,14 @@ export class GroupsController {
 
   @Post()
   @Roles('superadmin', 'manager')
-  create(@Body() dto: CreateGroupDto, @CurrentFilial() scope: FilialScope) {
-    return this.groupsService.create(dto, scope);
+  create(@Body() dto: CreateGroupDto, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.groupsService.create(dto, scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Patch(':id')
   @Roles('superadmin', 'manager')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGroupDto) {
-    return this.groupsService.update(id, dto);
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGroupDto, @Req() request: AuthenticatedRequest) {
+    return this.groupsService.update(id, dto, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Post(':id/members')

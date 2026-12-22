@@ -1,7 +1,10 @@
+import { registerPlanSettler, type PlanSettleOptions } from './kpi-hooks.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { userInScope } from '../filials/user-scope.js';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { FinanceService } from '../finance/finance.service.js';
+import { fixedPlanAmount, openPlanPeriods, planKpiAmount } from './kpi-plan.js';
 import { recordKpi } from './kpi-rules.js';
 import { KPI_ROLES, PERIOD_PATTERN, type PenalizeKpiDto, type UpdateKpiRuleDto } from './kpi.dto.js';
 
@@ -55,9 +58,72 @@ type Auto = {
 const autoTotal = (row?: Partial<Auto>) =>
   (row?.resultsAmount ?? 0) + (row?.eventsAmount ?? 0) + (row?.attendanceAmount ?? 0) + (row?.ledgerAmount ?? 0) + (row?.tasksAmount ?? 0) + (row?.penaltyAmount ?? 0);
 
+const SETTLE_EVERY_MS = 30 * 60_000;
+
 @Injectable()
-export class KpiService {
-  constructor(private readonly dataSource: DataSource) {}
+export class KpiService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(KpiService.name);
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly finance: FinanceService,
+  ) {}
+
+  onModuleInit() {
+    registerPlanSettler((options) => this.settleAccountantPlans(options));
+    this.timer = setInterval(() => void this.settleAccountantPlans().catch((error) => this.logger.warn(`Moliyachi plan KPI: ${error instanceof Error ? error.message : error}`)), SETTLE_EVERY_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    registerPlanSettler(null);
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /**
+   * Moliyachi oylik plan KPI'si: o'z guruhlari rejasining yig'ilgan foiziga qarab belgilangan summaning shuncha foizi.
+   * Joriy oy va (muddat ichida) o'tgan oy qayta hisoblanadi; muddat o'tgach yozuv o'zgarmaydi.
+   * Faqat o'ziga biriktirilgan guruhlar sanaladi; filialda yagona moliyachi bo'lsa biriktirilmagan guruhlar ham uniki.
+   */
+  async settleAccountantPlans(options: PlanSettleOptions = {}): Promise<void> {
+    const [rule] = await this.dataSource.query(
+      `SELECT amount, currency, usd_rate AS "usdRate", grace_days AS "graceDays" FROM kpi_rules WHERE key = 'accountant_plan' AND active`,
+    );
+    if (!rule) return;
+    const fixed = fixedPlanAmount(rule);
+    if (fixed <= 0) return;
+    const [{ today }] = await this.dataSource.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS today`);
+    const periods = openPlanPeriods(today, rule.graceDays);
+    const accountants: { id: number; filialId: number; sole: boolean }[] = await this.dataSource.query(
+      `SELECT u.id, u.filial_id AS "filialId",
+              (SELECT count(*) FROM users x WHERE x.role = 'accountant' AND x.is_active AND x.filial_id = u.filial_id) = 1 AS sole
+         FROM users u WHERE u.role = 'accountant' AND u.is_active AND u.filial_id IS NOT NULL
+          AND ($1::int IS NULL OR u.id = $1) AND ($2::int IS NULL OR u.filial_id = $2)`,
+      [options.userId ?? null, options.filialId ?? null],
+    );
+    for (const accountant of accountants) {
+      const scope = { ids: [accountant.filialId], allowed: [accountant.filialId], all: true, writeId: accountant.filialId };
+      for (const period of periods) {
+        const status = await this.finance.planTotals(period, scope, { role: 'accountant', userId: accountant.id, strict: !accountant.sole }, period === periods[periods.length - 1] ? 0 : rule.graceDays);
+        const percent = status.expected > 0 ? (status.paid / status.expected) * 100 : 0;
+        const amount = planKpiAmount(fixed, percent);
+        const label = `${period} oy plani: ${Math.round(percent * 10) / 10}% yig‘ildi`;
+        const refId = `${accountant.id}:${period}`;
+        if (amount > 0) {
+          await this.dataSource.query(
+            `INSERT INTO kpi_entries (user_id, rule_key, amount, period, ref_type, ref_id, label, filial_id)
+             VALUES ($1, 'accountant_plan', $2, $3, 'plan', $4, $5, $6)
+             ON CONFLICT (rule_key, ref_type, ref_id) DO UPDATE SET amount = EXCLUDED.amount, label = EXCLUDED.label`,
+            [accountant.id, amount, period, refId, label, accountant.filialId],
+          );
+        } else {
+          // Plan foizi 0 ga tushsa (masalan guruhlari boshqaga o'tsa) oldingi yozuv olib tashlanadi.
+          await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'accountant_plan' AND ref_type = 'plan' AND ref_id = $1`, [refId]);
+        }
+      }
+    }
+  }
 
   private async currentPeriod(): Promise<string> {
     const [{ period }] = await this.dataSource.query(`SELECT to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') AS period`);
@@ -72,6 +138,7 @@ export class KpiService {
   async overview(periodParam: string | undefined, scope: FilialScope) {
     const period = periodParam || (await this.currentPeriod());
     this.checkPeriod(period);
+    await this.settleAccountantPlans().catch((error) => this.logger.warn(`Moliyachi plan KPI: ${error instanceof Error ? error.message : error}`));
     const employees = await this.dataSource.query(
       `SELECT u.id, u.full_name AS "fullName", u.role, COALESCE(u.monthly_salary, 0)::float8 AS "monthlySalary"
        FROM users u
@@ -102,6 +169,7 @@ export class KpiService {
   /** Xodim o'z oyligi va oylar bo'yicha KPI'sini ko'radi (oxirgi 12 oy). */
   async mine(userId: number, role: string) {
     if (!(KPI_ROLES as readonly string[]).includes(role)) throw new NotFoundException('Sizga KPI berilmaydi.');
+    if (role === 'accountant') await this.settleAccountantPlans().catch((error) => this.logger.warn(`Moliyachi plan KPI: ${error instanceof Error ? error.message : error}`));
     const [user] = await this.dataSource.query(`SELECT COALESCE(monthly_salary, 0)::float8 AS salary FROM users WHERE id = $1`, [userId]);
     const monthlySalary: number = user?.salary ?? 0;
     const auto: Auto[] = await this.dataSource.query(AUTO_KPI_SQL, [userId, null]);
@@ -117,30 +185,43 @@ export class KpiService {
 
   async rules() {
     return this.dataSource.query(
-      `SELECT key, role, label, hint, amount, active, sort, levels, updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
+      `SELECT key, role, label, hint, amount, active, sort, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", discount_scaled AS "discountScaled", updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
     );
   }
 
   /** Xodim o'z rolidagi qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
   async rulesForRole(role: string) {
     return this.dataSource.query(
-      `SELECT key, label, hint, amount, levels FROM kpi_rules
+      `SELECT key, label, hint, amount, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", discount_scaled AS "discountScaled" FROM kpi_rules
        WHERE role = $1 AND active AND (amount > 0 OR jsonb_array_length(levels) > 0) ORDER BY sort, key`,
       [role],
     );
   }
 
   async updateRule(key: string, dto: UpdateKpiRuleDto) {
-    const [rule] = await this.dataSource.query(`SELECT key FROM kpi_rules WHERE key = $1`, [key]);
+    const [rule] = await this.dataSource.query(`SELECT key, kind, currency, usd_rate AS "usdRate" FROM kpi_rules WHERE key = $1`, [key]);
     if (!rule) throw new NotFoundException('Bunday KPI qoidasi yöq.');
+    const isPlan = rule.kind === 'plan';
+    if (!isPlan && (dto.currency !== undefined || dto.usdRate !== undefined || dto.graceDays !== undefined)) {
+      throw new BadRequestException('Valyuta, kurs va muddat faqat plan qoidasi uçun.');
+    }
+    if (dto.discountScaled !== undefined && key !== 'deal_agreed') {
+      throw new BadRequestException('Chegirmaga qarab kamaytirish faqat \u00abkelişildi\u00bb qoidasi uçun.');
+    }
+    const currency = dto.currency ?? rule.currency;
+    const usdRate = dto.usdRate ?? rule.usdRate;
+    if (isPlan && dto.active && dto.amount > 0 && currency === 'USD' && usdRate <= 0) {
+      throw new BadRequestException('Dollar kursini (söm) kiriting.');
+    }
     if (dto.levels !== undefined) {
       if (!key.startsWith('result_')) throw new BadRequestException('Daraja jadvali faqat natija qoidalari uçun.');
       const labels = dto.levels.map((level) => level.label.trim().toLowerCase());
       if (new Set(labels).size !== labels.length) throw new BadRequestException('Darajalar nomi takrorlanmasin.');
     }
     await this.dataSource.query(
-      `UPDATE kpi_rules SET amount = $2, active = $3, levels = COALESCE($4::jsonb, levels), updated_at = now() WHERE key = $1`,
-      [key, dto.amount, dto.active, dto.levels ? JSON.stringify(dto.levels.map((level) => ({ label: level.label.trim(), amount: level.amount }))) : null],
+      `UPDATE kpi_rules SET amount = $2, active = $3, levels = COALESCE($4::jsonb, levels),
+              currency = COALESCE($5, currency), usd_rate = COALESCE($6, usd_rate), grace_days = COALESCE($7, grace_days), discount_scaled = COALESCE($8, discount_scaled), updated_at = now() WHERE key = $1`,
+      [key, dto.amount, dto.active, dto.levels ? JSON.stringify(dto.levels.map((level) => ({ label: level.label.trim(), amount: level.amount }))) : null, dto.currency ?? null, dto.usdRate ?? null, dto.graceDays ?? null, dto.discountScaled ?? null],
     );
     return { ok: true };
   }

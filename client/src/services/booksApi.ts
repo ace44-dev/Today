@@ -7,8 +7,10 @@ export interface Book {
   grade: string;
   pages: number | null;
   description: string;
-  /** Katalog narxi (bir nusxa); buyurtmada shu narx qayd etiladi. */
+  /** Nashriyotdan olish narxi (bir nusxa); buyurtmada shu narx qayd etiladi. */
   price: number | null;
+  /** O'quvchiga sotish narxi; bo'sh bo'lsa olish narxiga teng. */
+  salePrice: number | null;
   category: string;
   /** Yuklangan muqova rasmi (`/uploads/...`) yoki nashriyot kiritgan data URL. */
   coverImage: string | null;
@@ -25,6 +27,7 @@ export type BookInput = {
   pages?: number;
   description?: string;
   price?: number;
+  salePrice?: number;
   category?: string;
   /** Bo'sh qator — olib tashlash. */
   coverImage?: string;

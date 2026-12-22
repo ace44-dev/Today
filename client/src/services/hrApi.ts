@@ -1,0 +1,419 @@
+import { adminApi, adminBlob, buildQuery } from "./adminApi";
+
+export type EmployeeStatus = "active" | "probation" | "leave" | "dismissed";
+export type PayType = "monthly" | "daily" | "hourly";
+
+export const STATUS_OPTIONS: Array<{ value: EmployeeStatus; label: string }> = [
+  { value: "active", label: "Faol" },
+  { value: "probation", label: "Sinov muddati" },
+  { value: "leave", label: "Ta’tilda" },
+  { value: "dismissed", label: "Işdan böşatilgan" },
+];
+export const PAY_TYPE_OPTIONS: Array<{ value: PayType; label: string }> = [
+  { value: "monthly", label: "Oylik" },
+  { value: "daily", label: "Kunlik" },
+  { value: "hourly", label: "Soatlik" },
+];
+
+export interface EmployeeListItem {
+  id: number;
+  fullName: string;
+  lastName: string;
+  firstName: string;
+  middleName: string | null;
+  filialId: number | null;
+  filialName: string | null;
+  departmentId: number | null;
+  departmentName: string | null;
+  positionId: number | null;
+  positionName: string | null;
+  phone: string | null;
+  email: string | null;
+  birthDate: string | null;
+  hireDate: string | null;
+  status: EmployeeStatus;
+  payType: PayType;
+  payAmount: number;
+  userId: number | null;
+  shiftId: number | null;
+  shiftName: string | null;
+  userName: string | null;
+}
+
+export interface EmployeeCard extends EmployeeListItem {
+  gender: "male" | "female" | null;
+  passportSeries: string | null;
+  pinfl: string | null;
+  address: string | null;
+  emergencyName: string | null;
+  emergencyPhone: string | null;
+  education: string | null;
+  notes: string | null;
+  dismissedAt: string | null;
+  dismissedReason: string | null;
+}
+
+export type EmployeeInput = Partial<Omit<EmployeeCard, "id" | "fullName" | "filialName" | "departmentName" | "positionName" | "userName">>;
+
+export interface EmployeeStats { total: number; active: number; probation: number; leave: number; dismissed: number }
+export interface HrDepartment { id: number; name: string; employeeCount: number; positions: Array<{ id: number; name: string }> }
+export interface LinkableUser { id: number; fullName: string; role: string; phone: string | null }
+
+export const listEmployees = (params: { q?: string; status?: string; departmentId?: string }) =>
+  adminApi<{ items: EmployeeListItem[]; stats: EmployeeStats }>(`/hr/employees${buildQuery(params)}`);
+export const getEmployee = (id: number) => adminApi<EmployeeCard>(`/hr/employees/${id}`);
+export const createEmployee = (body: EmployeeInput) =>
+  adminApi<EmployeeCard>("/hr/employees", { method: "POST", body: JSON.stringify(body) });
+export const updateEmployee = (id: number, body: EmployeeInput) =>
+  adminApi<EmployeeCard>(`/hr/employees/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const getHrStructure = () => adminApi<HrDepartment[]>("/hr/structure");
+export const createDepartment = (name: string) =>
+  adminApi<{ id: number; name: string }>("/hr/departments", { method: "POST", body: JSON.stringify({ name }) });
+export const createPosition = (departmentId: number, name: string) =>
+  adminApi<{ id: number; name: string }>("/hr/positions", { method: "POST", body: JSON.stringify({ departmentId, name }) });
+export const getLinkableUsers = () => adminApi<LinkableUser[]>("/hr/linkable-users");
+
+// ---- Excel import ----
+export interface HrImportedFields {
+  last_name: string;
+  first_name: string;
+  middle_name?: string;
+  filial?: string;
+  department?: string;
+  position?: string;
+  phone?: string;
+  email?: string;
+  birth_date?: string;
+  gender?: "male" | "female";
+  passport_series?: string;
+  pinfl?: string;
+  hire_date?: string;
+  status: EmployeeStatus;
+  pay_type: PayType;
+  pay_amount: number;
+  address?: string;
+}
+export interface HrImportMappingColumn { column: number; header: string; field: string; label: string; sample: string[] }
+export interface HrImportRow {
+  row: number;
+  fields: HrImportedFields;
+  level: "ready" | "attention" | "error";
+  issues: string[];
+  duplicate: string | null;
+  userName: string | null;
+}
+export interface HrImportPreview {
+  mapping: HrImportMappingColumn[];
+  rows: HrImportRow[];
+  filials: { ours: Array<{ id: number; name: string }>; source: Array<{ source: string; count: number; filialId: number | null }> };
+  summary: { total: number; ready: number; attention: number; errors: number; duplicates: number };
+  ai: { mapping: boolean };
+}
+export interface HrImportResult { created: number; total: number; skipped: Array<{ index: number; name: string; reason: string }> }
+
+export const HR_IMPORT_FIELD_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "", label: "— Işlatilmaydi —" },
+  { value: "full_name", label: "F.I.O (bitta katakda)" },
+  { value: "last_name", label: "Familiya" },
+  { value: "first_name", label: "Ism" },
+  { value: "middle_name", label: "Otasining ismi" },
+  { value: "filial", label: "Filial" },
+  { value: "department", label: "Bölim" },
+  { value: "position", label: "Lavozim" },
+  { value: "phone", label: "Telefon" },
+  { value: "email", label: "Email" },
+  { value: "birth_date", label: "Tuğilgan sana" },
+  { value: "gender", label: "Jins" },
+  { value: "passport_series", label: "Pasport seriyasi" },
+  { value: "pinfl", label: "PINFL" },
+  { value: "hire_date", label: "Iş boşlagan sana" },
+  { value: "status", label: "Holat" },
+  { value: "pay_type", label: "Iş haqi turi" },
+  { value: "pay_amount", label: "Iş haqi" },
+  { value: "address", label: "Manzil" },
+];
+
+export function previewEmployeeImport(file: File, mapping?: string[]): Promise<HrImportPreview> {
+  const body = new FormData();
+  body.append("file", file);
+  if (mapping) body.append("mapping", JSON.stringify(mapping));
+  return adminApi("/hr/import/preview", { method: "POST", body });
+}
+export const commitEmployeeImport = (rows: Array<HrImportedFields & { filialId: number | null }>): Promise<HrImportResult> =>
+  adminApi("/hr/import/commit", { method: "POST", body: JSON.stringify({ rows }) });
+
+/* ---- Davomat, smenalar, filial joylaşuvi ---- */
+
+export interface Shift {
+  id: number; name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive: boolean; employeeCount: number;
+}
+export interface ShiftInput { name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive?: boolean }
+export interface FilialGeo { id: number; name: string; lat: number | null; lng: number | null; radiusM: number }
+
+export type DayStatus = "working" | "done" | "late" | "absent" | "upcoming" | "off" | "leave" | "rejected";
+export interface AttendanceItem {
+  id: number; fullName: string; status: string; filialId: number | null; filialName: string | null; positionName: string | null;
+  shiftName: string | null; startTime: string | null; endTime: string | null; hasShift: boolean; dayStatus: DayStatus;
+  attendanceId: number | null; checkInAt: string | null; checkOutAt: string | null; lateMin: number | null; earlyLeaveMin: number | null;
+  flags: string[]; suspicious: boolean; reviewStatus: "pending" | "ok" | "rejected" | null; reviewNote: string | null;
+  checkInDistM: number | null; checkInPhoto: string | null; checkOutPhoto: string | null; source: "app" | "manual" | null;
+}
+export interface AttendanceDay {
+  date: string; isToday: boolean; summary: Record<string, number>; items: AttendanceItem[];
+}
+
+export const getAttendanceDay = (date: string, filialId?: string) =>
+  adminApi<AttendanceDay>(`/hr/attendance/day${buildQuery({ date, filialId })}`);
+export const reviewAttendance = (id: number, status: "ok" | "rejected", note?: string) =>
+  adminApi<{ id: number }>(`/hr/attendance/${id}/review`, { method: "PATCH", body: JSON.stringify({ status, note }) });
+export const manualCheck = (employeeId: number, kind: "check-in" | "check-out") =>
+  adminApi<{ id: number }>(`/hr/attendance/employees/${employeeId}/${kind}`, { method: "POST" });
+
+export const listShifts = () => adminApi<Shift[]>("/hr/attendance/shifts");
+export const createShift = (body: ShiftInput) => adminApi<{ id: number }>("/hr/attendance/shifts", { method: "POST", body: JSON.stringify(body) });
+export const updateShift = (id: number, body: ShiftInput) =>
+  adminApi<{ id: number }>(`/hr/attendance/shifts/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const assignShift = (employeeId: number, shiftId: number | null) =>
+  adminApi<{ id: number }>(`/hr/attendance/employees/${employeeId}/shift`, { method: "PATCH", body: JSON.stringify({ shiftId }) });
+
+export const listFilialGeo = () => adminApi<FilialGeo[]>("/hr/attendance/filial-geo");
+export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radiusM: number }) =>
+  adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+
+// ---- Maosh sozlamalari va sinov muddati ----
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear"] as const;
+export type PayField = (typeof PAY_FIELDS)[number];
+export type PayLayer = Record<PayField, number | null>;
+export type PayScope = "global" | "position" | "employee";
+export interface PaySettingRow extends PayLayer { id: number; scope: PayScope; refId: number | null; refName: string | null; departmentName: string | null }
+export interface PaySettings { global: PaySettingRow | null; positions: PaySettingRow[]; employees: PaySettingRow[] }
+
+export const getPaySettings = () => adminApi<PaySettings>("/hr/pay-settings");
+export const savePaySettings = (scope: PayScope, refId: number | null, layer: PayLayer) =>
+  adminApi<{ removed: boolean }>("/hr/pay-settings", { method: "PUT", body: JSON.stringify({ scope, refId: refId ?? undefined, ...layer }) });
+
+// ---- Xodim sinovi ----
+export interface ProbationRound { id: number; round: number; startDate: string; days: number; dailyPay: number; status: "active" | "hired" | "left" | "failed"; endedAt: string | null; note: string | null }
+export interface ProbationPayment { id: number; probationId: number; workDate: string; amount: number; paidAt: string | null; deductedMonth: string | null }
+export interface ProbationOverview {
+  status: EmployeeStatus;
+  effective: Record<PayField, { value: number | null; source: PayScope | null }>;
+  rounds: ProbationRound[];
+  payments: ProbationPayment[];
+  tests: Array<{ id: number; kind: "probation" | "periodic" | "assigned"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }>;
+  /** Fan va til imtihonlari (mashq kirmaydi) va hali topşirilmagan tayinlashlar soni. */
+  exams: Array<{ id: number; title: string; subject: string; score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string; level: ExamLevel | null }>;
+  pendingExams: number;
+  totals: { earned: number; toDeduct: number; firstMonth: { net: number; shortfall: number } };
+}
+export const getProbation = (employeeId: number) => adminApi<ProbationOverview>(`/hr/employees/${employeeId}/probation`);
+export const startProbation = (employeeId: number, body: { days?: number; dailyPay?: number }) =>
+  adminApi<{ id: number }>(`/hr/employees/${employeeId}/probation/start`, { method: "POST", body: JSON.stringify(body) });
+export const probationAction = (employeeId: number, action: "hire" | "fail" | "leave", reason?: string) =>
+  adminApi<{ status: string }>(`/hr/employees/${employeeId}/probation/${action}`, { method: "POST", body: JSON.stringify({ reason }) });
+export const markProbationPaid = (paymentId: number, paid: boolean) =>
+  adminApi<{ id: number }>(`/hr/probation-payments/${paymentId}`, { method: "PATCH", body: JSON.stringify({ paid }) });
+
+// ---- Xodim testlari ----
+/** `A0` = birinchi darajadan ham o'tmagan. */
+export const levelLabel = (level: string | null) => (level === "A0" ? "A1 dan past" : level ?? "—");
+export const TEST_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+export type PaperStatus = "draft" | "published" | "archived";
+export type PaperPurpose = "hiring" | "periodic";
+export const PURPOSE_LABEL: Record<PaperPurpose, string> = { hiring: "Ishga qabul", periodic: "Davriy" };
+export type QuestionKind = "mcq" | "short" | "open";
+export interface TestPaper {
+  id: number; departmentId: number; departmentName: string; title: string; description: string | null; status: PaperStatus;
+  purpose: PaperPurpose; positionId: number | null; positionName: string | null;
+  durationMin: number | null; passPercent: number | null; questionCount: number | null; updatedAt: string;
+  /** Ro'yxatda savollar soni; to'liq ma'lumotda `TestPaperFull.questions` massiv. */
+  questions?: number; taken?: number; avgPercent?: number | null;
+}
+export interface PaperQuestion { id?: number; level: string | null; text: string; options: string[]; correct: number; imageUrl: string | null; explanation: string | null; kind?: QuestionKind; answer?: string | null }
+export interface TestPaperFull extends Omit<TestPaper, "questions"> { questions: Array<PaperQuestion & { id: number }> }
+export interface PaperStats { taken: number; avgPercent: number | null; passRate: number | null; questions: Array<{ qid: number; shown: number; correctRate: number }> }
+export interface PaperMeta { title?: string; description?: string; status?: PaperStatus; purpose?: PaperPurpose; positionId?: number | null; durationMin?: number | null; passPercent?: number | null; questionCount?: number | null }
+export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic" | "assigned"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
+
+export interface TestDepartment { id: number; name: string; papers: number; published: number; hiring: number; periodic: number }
+export const listTestDepartments = () => adminApi<TestDepartment[]>("/hr/tests/departments");
+export const listTestPapers = (params: { departmentId?: number; status?: string; purpose?: PaperPurpose }) =>
+  adminApi<TestPaper[]>(`/hr/tests/papers${buildQuery({ departmentId: params.departmentId ? String(params.departmentId) : undefined, status: params.status, purpose: params.purpose })}`);
+export const createTestPaper = (body: PaperMeta & { departmentId: number; title: string }) =>
+  adminApi<{ id: number }>("/hr/tests/papers", { method: "POST", body: JSON.stringify(body) });
+export const getTestPaper = (id: number) => adminApi<TestPaperFull>(`/hr/tests/papers/${id}`);
+export const updateTestPaper = (id: number, body: PaperMeta) => adminApi<{ id: number }>(`/hr/tests/papers/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export interface ImportedTestQuestion { text: string; options: string[]; correct: number; level: string | null; explanation: string | null; needsReview: boolean }
+export interface TestImportResult { questions: ImportedTestQuestion[]; skipped: number; source: "ai" | "excel"; needsReview: number }
+export function importTestQuestions(file: File): Promise<TestImportResult> {
+  const body = new FormData();
+  body.append("file", file);
+  return adminApi("/hr/tests/import", { method: "POST", body });
+}
+export const saveTestPaperQuestions = (id: number, questions: PaperQuestion[]) =>
+  adminApi<TestPaperFull>(`/hr/tests/papers/${id}/questions`, { method: "PUT", body: JSON.stringify({ questions }) });
+export const duplicateTestPaper = (id: number) => adminApi<{ id: number }>(`/hr/tests/papers/${id}/duplicate`, { method: "POST" });
+export const deleteTestPaper = (id: number) => adminApi<{ id: number }>(`/hr/tests/papers/${id}`, { method: "DELETE" });
+export interface GradingQueueItem { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic" | "assigned"; finishedAt: string; openCount: number }
+export interface GradingDetail { id: number; status: string; employeeName: string; paperTitle: string | null; open: Array<{ index: number; text: string; imageUrl: string | null; rubric: string | null; answer: string | null }> }
+export const listGradingQueue = () => adminApi<GradingQueueItem[]>("/hr/tests/grading");
+export const getGradingDetail = (id: number) => adminApi<GradingDetail>(`/hr/tests/grading/${id}`);
+export const submitGrading = (id: number, grades: Array<{ index: number; score: number; comment?: string }>) =>
+  adminApi<{ id: number; percent: number; passed: boolean }>(`/hr/tests/grading/${id}`, { method: "POST", body: JSON.stringify({ grades }) });
+export const getTestPaperStats = (id: number) => adminApi<PaperStats>(`/hr/tests/papers/${id}/stats`);
+export const listTestResults = (employeeId?: number) =>
+  adminApi<TestResult[]>(`/hr/tests/results${buildQuery({ employeeId: employeeId ? String(employeeId) : undefined, limit: "100" })}`);
+
+// ---- Ishga kirish arizalari ----
+export type ApplicationStatus = "new" | "review" | "invited" | "rejected";
+export interface HrApplication {
+  id: number; fullName: string; phone: string; birthDate: string | null; education: string | null; experience: string | null; about: string | null;
+  status: ApplicationStatus; note: string | null; employeeId: number | null; createdAt: string;
+  filialId: number; filialName: string; departmentId: number | null; departmentName: string | null;
+}
+export const listApplications = (params: { status?: string; q?: string }) =>
+  adminApi<{ items: HrApplication[]; stats: Record<ApplicationStatus, number> }>(`/hr/applications${buildQuery(params)}`);
+export const updateApplication = (id: number, body: { status?: "new" | "review" | "rejected"; note?: string }) =>
+  adminApi<{ id: number }>(`/hr/applications/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const inviteApplication = (id: number) =>
+  adminApi<{ employeeId: number; probationStarted: boolean }>(`/hr/applications/${id}/invite`, { method: "POST" });
+
+// ---- Xodim oyi (davomat) ----
+export interface EmployeeMonthDay { date: string; checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; workedMin: number; flags: string[]; reviewStatus: string | null }
+export interface EmployeeMonth {
+  month: string; today: string; since: string; days: EmployeeMonthDay[];
+  summary: { plannedDays: number; presentDays: number; lateDays: number; absentDays: number; lateMinutes: number; workedMinutes: number };
+}
+export const getEmployeeMonth = (employeeId: number, month: string) =>
+  adminApi<EmployeeMonth>(`/hr/attendance/employees/${employeeId}/month${buildQuery({ month })}`);
+
+// ---- Ta'til so'rovlari va oylik hisob ----
+
+export type LeaveKind = "vacation" | "sick" | "day_off" | "unpaid";
+export type LeaveStatus = "pending" | "approved" | "rejected" | "cancelled";
+export const LEAVE_KINDS: Array<{ value: LeaveKind; label: string; paid: boolean }> = [
+  { value: "vacation", label: "Yillik ta’til", paid: true },
+  { value: "sick", label: "Kasallik", paid: true },
+  { value: "day_off", label: "Dam olish kuni", paid: true },
+  { value: "unpaid", label: "Haqsiz ta’til", paid: false },
+];
+export interface HrLeave {
+  id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
+  kind: LeaveKind; dateFrom: string; dateTo: string; days: number; reason: string | null; status: LeaveStatus;
+  decisionNote: string | null; createdAt: string;
+}
+export const listLeaves = (params: { status?: string }) =>
+  adminApi<{ items: HrLeave[]; counts: Partial<Record<LeaveStatus, number>> }>(`/hr/leaves${buildQuery(params)}`);
+export const decideLeave = (id: number, body: { decision: "approved" | "rejected"; note?: string }) =>
+  adminApi<{ id: number }>(`/hr/leaves/${id}/decide`, { method: "POST", body: JSON.stringify(body) });
+export const createLeave = (body: { employeeId: number; kind: LeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>
+  adminApi<{ id: number }>(`/hr/leaves`, { method: "POST", body: JSON.stringify(body) });
+
+export type PayrollStatus = "draft" | "approved" | "paid";
+export interface PayrollRow {
+  id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
+  base: number; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
+  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number; probationDeduction: number;
+  adjustmentsTotal: number; net: number; status: PayrollStatus; paidAt: string | null;
+}
+export interface PayrollList { month: string; items: PayrollRow[]; totals: { base: number; net: number; deductions: number } }
+export interface PayrollAdjustment { id: number; kind: "bonus" | "deduction"; amount: number; note: string }
+export const listPayroll = (month: string) => adminApi<PayrollList>(`/hr/payroll${buildQuery({ month })}`);
+export const generatePayroll = (month: string) =>
+  adminApi<{ month: string; calculated: number; skipped: number }>(`/hr/payroll/generate`, { method: "POST", body: JSON.stringify({ month }) });
+export const getPayroll = (id: number) =>
+  adminApi<{ id: number; status: PayrollStatus; month: string; adjustments: PayrollAdjustment[] }>(`/hr/payroll/${id}`);
+export const addPayrollAdjustment = (id: number, body: { kind: "bonus" | "deduction"; amount: number; note: string }) =>
+  adminApi<{ id: number; adjustments: PayrollAdjustment[] }>(`/hr/payroll/${id}/adjustments`, { method: "POST", body: JSON.stringify(body) });
+export const removePayrollAdjustment = (id: number, adjustmentId: number) =>
+  adminApi<{ id: number; adjustments: PayrollAdjustment[] }>(`/hr/payroll/${id}/adjustments/${adjustmentId}`, { method: "DELETE" });
+export const approvePayroll = (id: number) => adminApi<{ id: number }>(`/hr/payroll/${id}/approve`, { method: "POST" });
+export const payPayroll = (id: number) => adminApi<{ id: number }>(`/hr/payroll/${id}/pay`, { method: "POST" });
+
+// ---- Imtihon boshlaş (xodimga varaq tayinlash) ----
+export interface AssignableEmployee { id: number; name: string; departmentId: number | null; departmentName: string | null; filialName: string | null }
+export interface TestAssignment {
+  id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string; status: "pending" | "started";
+  createdAt: string; testStatus: "active" | "grading" | "done" | null; percent: number | null; passed: boolean | null;
+}
+export const listAssignableEmployees = (search?: string) => adminApi<AssignableEmployee[]>(`/hr/tests/assignable-employees${buildQuery({ search: search || undefined })}`);
+export const listTestAssignments = () => adminApi<TestAssignment[]>("/hr/tests/assignments");
+export const assignTest = (paperId: number, employeeIds: number[]) =>
+  adminApi<{ created: number; skipped: number; missing: number }>("/hr/tests/assignments", { method: "POST", body: JSON.stringify({ paperId, employeeIds }) });
+export const cancelTestAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/assignments/${id}`, { method: "DELETE" });
+
+// ---- Fan va til imtihonlari (savol tuzuvchi varaqlari) ----
+/** Fan o'z tizimida daraja: CEFR, IELTS band, TOPIK, Goethe, milliy sertifikat. */
+export interface ExamLevel { level: string; scale: string; points: string }
+export interface ExamPaperChoice { id: number; title: string; subject: string; kind: string; durationMin: number | null; skills: string[]; unsupported: string | null }
+export interface ExamAssignment {
+  id: number; status: "pending" | "started" | "done"; createdAt: string; employeeId: number; employeeName: string; paperTitle: string; subject: string;
+  attemptId: number | null; attemptStatus: "in_progress" | "submitted" | null; score: number | null; maxScore: number | null; needsGrading: boolean | null; level: ExamLevel | null;
+}
+export const listExamPapers = () => adminApi<ExamPaperChoice[]>("/hr/tests/exam-papers");
+export const listExamAssignments = () => adminApi<ExamAssignment[]>("/hr/tests/exam-assignments");
+export const assignExam = (paperId: number, employeeIds: number[]) =>
+  adminApi<{ created: number; skipped: number }>("/hr/tests/exam-assignments", { method: "POST", body: JSON.stringify({ paperId, employeeIds }) });
+export interface ExamSubjectChoice { subject: string; papers: number }
+export const listExamSubjects = () => adminApi<ExamSubjectChoice[]>("/hr/tests/exam-subjects");
+/** Imtihon boshlash: har xodimga fan bo'yicha tasodifiy, oldin ishlamagan varaq tushadi. */
+export const assignExamRandom = (subject: string, employeeIds: number[]) =>
+  adminApi<{ created: number; skipped: number; repeated: number }>("/hr/tests/exam-assignments/random", { method: "POST", body: JSON.stringify({ subject, employeeIds }) });
+export interface ExamResultRow {
+  id: number; employeeId: number; employeeName: string; filialName: string | null; subject: string; title: string;
+  score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string; level: ExamLevel | null;
+}
+export interface ExamResults { items: ExamResultRow[]; summary: { total: number; graded: number; pending: number; averagePercent: number | null } }
+export const listExamResults = (subject: string, q: string) =>
+  adminApi<ExamResults>(`/hr/tests/exam-results?${new URLSearchParams({ ...(subject ? { subject } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`);
+/** Qurilmada (planşet yoki kompyuter) HR nazoratida topşirish: boşlash, varaq, topşirish va Speaking yozuvi. */
+/** Xodimning doimiy imtihon kirish kodi va paroli (planşetda `/xodim-imtihon` sahifasiga kirish uchun). */
+export interface ExamAccess { code: string; password: string }
+export const getEmployeeExamAccess = (employeeId: number) => adminApi<ExamAccess>(`/hr/tests/employee-access/${employeeId}`);
+export const resetEmployeeExamAccess = (employeeId: number) => adminApi<ExamAccess>(`/hr/tests/employee-access/${employeeId}/reset`, { method: "POST" });
+export const startExamOnDevice = (assignmentId: number) => adminApi<{ attemptId: number }>(`/hr/tests/exam-assignments/${assignmentId}/start-device`, { method: "POST" });
+export const deviceExamPaper = (attemptId: number) => adminApi<import("./examEventsApi").SittingPaper>(`/hr/tests/exam-device/${attemptId}/paper`);
+export const deviceSubmitExam = (attemptId: number, answers: Record<string, number | string>) =>
+  adminApi<{ saved: boolean; score: number; maxScore: number; needsGrading: boolean; openCount?: number }>(`/hr/tests/exam-device/${attemptId}/submit`, { method: "POST", body: JSON.stringify({ answers }) });
+export function deviceUploadExamRecording(attemptId: number, questionId: number, audio: Blob, durationSec: number) {
+  const body = new FormData();
+  body.append("durationSec", String(durationSec));
+  body.append("file", audio, "answer");
+  return adminApi<{ saved: boolean }>(`/hr/tests/exam-device/${attemptId}/speaking/${questionId}`, { method: "POST", body });
+}
+export const cancelExamAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/exam-assignments/${id}`, { method: "DELETE" });
+
+export interface ExamGradingQueueItem { id: number; employeeName: string; title: string; subject: string; submittedAt: string; score: number; maxScore: number }
+export interface ExamGradingItem {
+  questionId: number; sectionTitle: string; oral: boolean; prompt: string; imageUrl: string | null; points: number; answer: string; words: number;
+  score: number | null; hasRecording: boolean; durationSec: number | null;
+}
+export interface ExamGradingSheet {
+  fullName: string; title: string; score: number; maxScore: number; needsGrading: boolean; items: ExamGradingItem[];
+  sections: { sectionId: number; score: number; max: number }[];
+}
+export interface EmployeeExam {
+  id: number; title: string; subject: string; submittedAt: string; score: number; maxScore: number; needsGrading: boolean; level: ExamLevel | null;
+  sections: { sectionId: number; title: string; skill: string; score: number; max: number }[];
+}
+export const listExamGradingQueue = () => adminApi<ExamGradingQueueItem[]>("/hr/tests/exam-grading");
+export const getExamGradingSheet = (id: number) => adminApi<ExamGradingSheet>(`/hr/tests/exam-attempts/${id}`);
+export const suggestExamGrades = (id: number) => adminApi<{ suggestions: { questionId: number; score: number | null; comment: string }[] }>(`/hr/tests/exam-attempts/${id}/ai-suggest`, { method: "POST" });
+export const gradeExam = (id: number, scores: Record<string, number>) =>
+  adminApi<{ score: number; maxScore: number; needsGrading: boolean; level: ExamLevel | null }>(`/hr/tests/exam-attempts/${id}/grade`, { method: "POST", body: JSON.stringify({ scores }) });
+export const getExamRecording = (id: number, questionId: number) => adminBlob(`/hr/tests/exam-attempts/${id}/recording/${questionId}`);
+export const listEmployeeExams = (employeeId: number) => adminApi<EmployeeExam[]>(`/hr/tests/employee-exams/${employeeId}`);
+
+// ---- Bosh sahifa ----
+export interface DashboardPerson { employeeId: number; fullName: string; positionName: string | null; filialName: string | null; startTime: string | null; lateMin: number | null; checkInAt: string | null }
+export interface HrDashboard {
+  date: string;
+  attendance: { summary: Record<string, number>; late: DashboardPerson[]; absent: DashboardPerson[] };
+  leaves: { pending: number; upcoming: Array<{ id: number; fullName: string; kind: string; dateFrom: string; dateTo: string }> };
+  applications: { new: number };
+  probation: Array<{ employeeId: number; fullName: string; positionName: string | null; days: number; paidDays: number }>;
+  tests: { grading: number; pendingAssignments: number };
+  birthdays: Array<{ employeeId: number; fullName: string; date: string; inDays: number; turns: number }>;
+  employees: { total: number; active: number; probation: number; leave: number };
+}
+export const getHrDashboard = (filialId?: string) => adminApi<HrDashboard>(`/hr/dashboard${buildQuery({ filialId })}`);

@@ -11,8 +11,11 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/roles.js';
 import {
@@ -27,9 +30,11 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import { CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { ExtractIntakeDto } from './dto/extract-intake.dto.js';
 import { IntakeExtractService } from './intake-extract.service.js';
+import { IMPORT_MAX_BYTES, StudentImportService } from './import/student-import.service.js';
+import { ImportCommitDto } from './dto/import-commit.dto.js';
 import { CreateStudentTestResultDto } from './dto/create-student-test-result.dto.js';
 import { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
-import { DealDecisionDto } from './dto/deal.dto.js';
+import { DataWrongDto, DealDecisionDto } from './dto/deal.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
 import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 
@@ -42,6 +47,7 @@ export class StudentsController {
   constructor(
     private readonly studentsService: StudentsService,
     private readonly intakeExtract: IntakeExtractService,
+    private readonly studentImport: StudentImportService,
   ) {}
 
   // ---- Qabul (menejer) ----
@@ -59,17 +65,48 @@ export class StudentsController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @CurrentFilial() scope?: FilialScope,
+    @Req() request?: AuthenticatedRequest,
   ) {
     if (status && !(STUDENT_STATUSES as string[]).includes(status)) {
       throw new BadRequestException('Notöğri holat.');
     }
-    return this.studentsService.list({ status, view, q, grade, subject, psych, paging: parsePage(page, pageSize) }, scope!);
+    return this.studentsService.list(
+      { status, view, q, grade, subject, psych, paging: parsePage(page, pageSize) },
+      scope!,
+      request?.user ? { role: request.user.role, userId: request.user.sub } : undefined,
+    );
   }
 
   @Get('stats')
   @Roles('superadmin', 'manager', 'examiner')
   stats(@CurrentFilial() scope: FilialScope) {
     return this.studentsService.stats(scope);
+  }
+
+  @Post('import/preview')
+  @Roles('superadmin')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(8, 60)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: IMPORT_MAX_BYTES, files: 1 } }))
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Excel/CSV dan öquvçilar: ustunlar AI bilan moslanadi, saqlamasdan köriş' })
+  importPreview(
+    @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined,
+    @Body('mapping') mapping: string | undefined,
+    @CurrentFilial() scope: FilialScope,
+  ) {
+    if (!file?.buffer?.length) throw new BadRequestException('Fayl yuborilmadi.');
+    return this.studentImport.preview(file.buffer, file.originalname || 'oquvchilar.xlsx', scope, mapping);
+  }
+
+  @Post('import/commit')
+  @Roles('superadmin')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(8, 60)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Köriş tasdiqlangach öquvçilarni saqlaydi' })
+  importCommit(@Body() dto: ImportCommitDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.studentImport.commit(dto.rows, request.user!.sub, scope);
   }
 
   @Post('intake/extract')
@@ -158,6 +195,18 @@ export class StudentsController {
     return this.studentsService.decideDeal(id, dto, request.user!.sub);
   }
 
+  @Post(':id/data-wrong')
+  @Roles('superadmin', 'accountant')
+  @ApiOperation({ summary: "Moliyaçi suhbatda öquvçi ma'lumoti noto'g'ri ekanini belgilaydi; menejerning anketa KPI'si qaytarib olinadi" })
+  markDataWrong(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DataWrongDto,
+    @Req() request: AuthenticatedRequest,
+    @CurrentFilial() scope: FilialScope,
+  ) {
+    return this.studentsService.markDataWrong(id, dto.note, request.user!.sub, scope);
+  }
+
   // ---- Bitta o'quvchi ----
 
   @Get(':id')
@@ -191,8 +240,8 @@ export class StudentsController {
   @Get(':id/profile')
   @Roles('superadmin', 'manager')
   @ApiOperation({ summary: 'Öquvçi kartasi: ma’lumot, natijalar, jurnal, tölovlar' })
-  profile(@Param('id', ParseUUIDPipe) id: string, @CurrentFilial() scope: FilialScope) {
-    return this.studentsService.profile(id, scope);
+  profile(@Param('id', ParseUUIDPipe) id: string, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.studentsService.profile(id, scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Get(':id/group-suggestions')

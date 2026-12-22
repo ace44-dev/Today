@@ -1,3 +1,4 @@
+import { groupOwnerSql, type GroupOwner } from '../groups/group-owner.js';
 import { rankGroups, type GroupCandidate } from './group-fit.js';
 import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import {
@@ -35,6 +36,7 @@ function timeExpired(intake: TimedIntake): boolean {
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
+import { returnedRows } from '../common/returned-rows.js';
 import { intakeCompleteness, missingRequired } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
 import { validatePricing, type DealPricing } from './deal-pricing.js';
@@ -75,6 +77,7 @@ const SELECT = `
          COALESCE((SELECT count(*) FROM jsonb_array_elements(s.psych_snapshot) a WHERE a->>'flag' = 'true'), 0)::int AS "psychFlags",
          u.full_name AS "registeredByName",
          s.deal_status AS "dealStatus", s.deal_note AS "dealNote", s.deal_at AS "dealAt", du.full_name AS "dealByName",
+         s.data_wrong_at AS "dataWrongAt", s.data_wrong_note AS "dataWrongNote", s.data_wrong_kpi AS "dataWrongKpi",
          s.deal_price::float8 AS "dealPrice", s.deal_discount_type AS "dealDiscountType", s.deal_discount_value::float8 AS "dealDiscountValue",
          s.deal_monthly::float8 AS "dealMonthly", s.deal_start_date::text AS "dealStartDate", s.deal_first_month::float8 AS "dealFirstMonth",
          ${GROUPS_SUBQUERY} AS groups
@@ -126,6 +129,7 @@ export class StudentsService {
       paging?: PageParams | null;
     },
     scope: FilialScope,
+    owner?: GroupOwner,
   ) {
     const term = likeTerm(filters.q);
     const where = new WhereBuilder()
@@ -140,6 +144,12 @@ export class StudentsService {
             OR s.extra_phones::text LIKE ${p})`,
         term,
       );
+    // Menejer/moliyachi guruhga qo'yilgan o'quvchilardan faqat o'z guruhlarinikini ko'radi; guruhsiz (qabul bosqichidagi) o'quvchilar hammaga ochiq.
+    const ownerSql = groupOwnerSql('og', owner);
+    if (ownerSql !== 'TRUE') {
+      where.raw(`(NOT EXISTS (SELECT 1 FROM group_members om WHERE om.student_id = s.id)
+        OR EXISTS (SELECT 1 FROM group_members om JOIN groups og ON og.id = om.group_id WHERE om.student_id = s.id AND ${ownerSql}))`);
+    }
     if (filters.view === 'enrolled') where.raw(`(s.status = 'grouped' OR ${TRANSFERRED_IN})`);
     else if (filters.view === 'untested') where.raw(OVERDUE_UNTESTED);
     else if (filters.view === 'admission') where.raw(`s.status <> 'grouped' AND NOT ${TRANSFERRED_IN} AND NOT (${OVERDUE_UNTESTED})`);
@@ -169,8 +179,18 @@ export class StudentsService {
    * O'quvchi kartasi: qabul ma'lumoti, imtihon natijalari, guruhlar va dars jadvali,
    * jurnal (baho + davomat) hamda to'lovlar — bitta so'rovda.
    */
-  async profile(id: string, scope?: FilialScope) {
+  async profile(id: string, scope?: FilialScope, owner?: GroupOwner) {
     const student = await this.findOne(id);
+    // Guruhga qo'yilgan o'quvchi faqat o'z guruhi menejeri/moliyachisiga ochiq; guruhsiz o'quvchi hammaga.
+    const ownerSql = groupOwnerSql('og', owner);
+    if (ownerSql !== 'TRUE') {
+      const [visible] = await this.dataSource.query(
+        `SELECT (NOT EXISTS (SELECT 1 FROM group_members om WHERE om.student_id = $1)
+            OR EXISTS (SELECT 1 FROM group_members om JOIN groups og ON og.id = om.group_id WHERE om.student_id = $1 AND ${ownerSql})) AS ok`,
+        [id],
+      );
+      if (!visible?.ok) throw new NotFoundException('Öquvçi topilmadi.');
+    }
     const [moved] = await this.dataSource.query(
       `SELECT EXISTS (SELECT 1 FROM student_intakes s WHERE s.id = $1 AND ${TRANSFERRED_IN}) AS "transferredIn"`,
       [id],
@@ -362,6 +382,25 @@ export class StudentsService {
           : null,
       preferredTimes: dto.preferred_times ?? [],
     };
+  }
+
+  /** Excel importi: tekshirilgan qatorlar bir tranzaksiyada saqlanadi (to'liqlik majburiy emas, KPI berilmaydi). */
+  async importMany(rows: CreateStudentIntakeDto[], registeredBy: number, scope: FilialScope) {
+    const catalog = await this.courseCatalog.defs();
+    const filialId = writeFilial(scope);
+    const entities = rows.map((dto) => this.studentIntakes.create({
+      ...this.intakeFields(dto, catalog),
+      status: 'waiting',
+      registeredBy,
+      filialId,
+      examStatus: 'waiting',
+      testSubject: null,
+      testQuestions: null,
+    }));
+    await this.dataSource.transaction(async (manager) => {
+      for (let start = 0; start < entities.length; start += 100) await manager.save(entities.slice(start, start + 100));
+    });
+    return entities.length;
   }
 
   async create(dto: CreateStudentIntakeDto, registeredBy: number, scope: FilialScope) {
@@ -604,6 +643,44 @@ export class StudentsService {
     return result;
   }
 
+  /**
+   * Moliyachi o'quvchi/ota-ona bilan telefonda gaplashganda anketa ma'lumoti noto'g'ri ekanini aniqlasa: belgi qo'yiladi,
+   * anketani to'ldirgan menejerga berilgan KPI qaytarib olinadi va menejerga sabab bilan xabar boradi.
+   */
+  async markDataWrong(id: string, note: string, userId: number, scope: FilialScope) {
+    const text = note.trim();
+    if (text.length < 3) throw new BadRequestException('Sababni yozing.');
+    await this.dataSource.transaction(async (manager) => {
+      const [student] = await manager.query(
+        `SELECT full_name AS "fullName", status, registered_by AS "registeredBy", data_wrong_at AS "dataWrongAt"
+           FROM student_intakes WHERE id = $1 AND filial_id = ANY($2::int[]) FOR UPDATE`,
+        [id, scope.ids],
+      );
+      if (!student) throw new NotFoundException('Öquvçi topilmadi.');
+      if (student.status === 'grouped') throw new ConflictException('Öquvçi guruhga qöyilgan, ma’lumotni belgilab bölmaydi.');
+      if (student.dataWrongAt) throw new ConflictException('Bu öquvçi ma’lumoti allaqaçon noto‘g‘ri deb belgilangan.');
+      const revoked = returnedRows<{ user_id: number; amount: number }>(
+        await manager.query(
+          `DELETE FROM kpi_entries WHERE rule_key = 'intake_complete' AND ref_type = 'intake' AND ref_id = $1 RETURNING user_id, amount`,
+          [id],
+        ),
+      );
+      const taken = revoked.reduce((sum, row) => sum + Number(row.amount), 0);
+      await manager.query(
+        `UPDATE student_intakes SET data_wrong_at = now(), data_wrong_by = $2, data_wrong_note = $3, data_wrong_kpi = $4 WHERE id = $1`,
+        [id, userId, text, taken],
+      );
+      const recipient = student.registeredBy ?? revoked[0]?.user_id ?? null;
+      if (recipient) {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'data_wrong', 'Anketa ma’lumoti noto‘g‘ri', $2)`,
+          [recipient, `${student.fullName}: ${text}.${taken > 0 ? ` Anketa uçun berilgan KPI (${taken.toLocaleString('ru-RU')} söm) qaytarib olindi.` : ''}`],
+        );
+      }
+    });
+    return this.findOne(id);
+  }
+
   async dealCounts(scope: FilialScope) {
     const [row] = await this.dataSource.query(
       `SELECT COUNT(*) FILTER (WHERE deal_status = 'pending' AND status = 'tested')::int AS pending,
@@ -665,7 +742,7 @@ export class StudentsService {
           pricing?.startDate ?? null, pricing?.firstMonth ?? null],
       );
       if (value.decision === 'agreed') {
-        await awardKpi(manager, { userId, ruleKey: 'deal_agreed', refType: 'deal', refId: id, label: student.fullName });
+        await awardKpi(manager, { userId, ruleKey: 'deal_agreed', refType: 'deal', refId: id, label: student.fullName, discountPercent: pricing && pricing.price > 0 ? (pricing.discount / pricing.price) * 100 : 0 });
         await manager.query(
           `INSERT INTO user_notifications (user_id, kind, title, body)
            SELECT id, 'deal_agreed', 'O‘quvchi guruh kutmoqda', $1 FROM users WHERE role = 'manager' AND is_active

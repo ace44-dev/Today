@@ -26,9 +26,9 @@ export class AttendanceController {
 
   /** Davomat stoli: bugungi jadvaldagi darslar va davomat holati. */
   @Get('desk')
-  deskList(@CurrentFilial() scope: FilialScope, @Query('date') date?: string) {
+  deskList(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('date') date?: string) {
     if (date !== undefined && !DATE.test(date)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölsin.');
-    return this.desk.pending(date, scope);
+    return this.desk.pending(date, scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Get('desk/sheet')

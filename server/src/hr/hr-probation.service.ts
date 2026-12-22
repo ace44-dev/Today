@@ -1,0 +1,312 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, type EntityManager } from 'typeorm';
+import type { FilialScope } from '../filials/filial-scope.js';
+import type { StartProbationDto, UpsertPaySettingsDto } from './dto/probation.dto.js';
+import {
+  canAccrue, canStartRound, netFirstMonth, resolvePay, type PayLayer, type ResolvedPay,
+} from './hr-pay-logic.js';
+import { returnedRows } from '../common/returned-rows.js';
+import { examLevel } from './hr-exam-levels.js';
+
+const LAYER_COLUMNS = `
+  monthly_salary::float8 AS "monthlySalary", probation_days AS "probationDays", probation_daily_pay::float8 AS "probationDailyPay",
+  test_question_count AS "testQuestionCount", pass_percent AS "passPercent", max_retries AS "maxRetries",
+  test_interval_days AS "testIntervalDays", late_penalty_per_min::float8 AS "latePenaltyPerMin", late_free_min AS "lateFreeMin", vacation_days_per_year AS "vacationDaysPerYear"`;
+
+type EmployeeRef = { id: number; status: string; position_id: number | null; hire_date: string | null };
+
+@Injectable()
+export class HrProbationService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  private scopeSql(scope: FilialScope, param: string): string {
+    return scope.all ? `(filial_id = ANY(${param}::int[]) OR filial_id IS NULL)` : `filial_id = ANY(${param}::int[])`;
+  }
+
+  // ---- Sozlamalar (3 qatlam) ----
+
+  async listSettings() {
+    const rows = await this.dataSource.query(`
+      SELECT s.id, s.scope, s.ref_id AS "refId", ${LAYER_COLUMNS},
+             CASE s.scope WHEN 'position' THEN p.name
+                          WHEN 'employee' THEN trim(concat_ws(' ', e.last_name, e.first_name)) END AS "refName",
+             CASE s.scope WHEN 'position' THEN d.name END AS "departmentName"
+        FROM hr_pay_settings s
+        LEFT JOIN hr_positions p ON s.scope = 'position' AND p.id = s.ref_id
+        LEFT JOIN hr_departments d ON d.id = p.department_id
+        LEFT JOIN employees e ON s.scope = 'employee' AND e.id = s.ref_id
+       ORDER BY s.scope, "refName"`);
+    return {
+      global: rows.find((r: { scope: string }) => r.scope === 'global') ?? null,
+      positions: rows.filter((r: { scope: string }) => r.scope === 'position'),
+      employees: rows.filter((r: { scope: string }) => r.scope === 'employee'),
+    };
+  }
+
+  async upsertSettings(dto: UpsertPaySettingsDto, userId: number) {
+    const values = [
+      dto.monthlySalary ?? null, dto.probationDays ?? null, dto.probationDailyPay ?? null,
+      dto.testQuestionCount ?? null, dto.passPercent ?? null, dto.maxRetries ?? null, dto.testIntervalDays ?? null,
+      dto.latePenaltyPerMin ?? null, dto.lateFreeMin ?? null, dto.vacationDaysPerYear ?? null,
+    ];
+    const refId = dto.scope === 'global' ? null : dto.refId ?? null;
+    if (dto.scope === 'position') await this.mustExist('hr_positions', refId, 'Lavozim topilmadi');
+    if (dto.scope === 'employee') await this.mustExist('employees', refId, 'Xodim topilmadi');
+    // Hamma maydon bo'sh bo'lsa, qatlam butunlay olib tashlanadi (umumiy qatlam bundan mustasno).
+    if (dto.scope !== 'global' && values.every((v) => v === null)) {
+      await this.dataSource.query(`DELETE FROM hr_pay_settings WHERE scope = $1 AND ref_id = $2`, [dto.scope, refId]);
+      return { removed: true };
+    }
+    await this.dataSource.query(
+      `INSERT INTO hr_pay_settings (scope, ref_id, monthly_salary, probation_days, probation_daily_pay, test_question_count,
+                                    pass_percent, max_retries, test_interval_days, late_penalty_per_min, late_free_min, vacation_days_per_year, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
+       ON CONFLICT (scope, COALESCE(ref_id, 0)) DO UPDATE SET
+         monthly_salary = EXCLUDED.monthly_salary, probation_days = EXCLUDED.probation_days,
+         probation_daily_pay = EXCLUDED.probation_daily_pay, test_question_count = EXCLUDED.test_question_count,
+         pass_percent = EXCLUDED.pass_percent, max_retries = EXCLUDED.max_retries,
+         test_interval_days = EXCLUDED.test_interval_days, late_penalty_per_min = EXCLUDED.late_penalty_per_min,
+         late_free_min = EXCLUDED.late_free_min, vacation_days_per_year = EXCLUDED.vacation_days_per_year,
+         updated_by = EXCLUDED.updated_by, updated_at = now()`,
+      [dto.scope, refId, ...values, userId],
+    );
+    return { removed: false };
+  }
+
+  private async mustExist(table: 'hr_positions' | 'employees', id: number | null, message: string) {
+    if (!id) throw new BadRequestException(message);
+    const rows = await this.dataSource.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id]);
+    if (!rows.length) throw new NotFoundException(message);
+  }
+
+  /** Xodim uchun samarali sozlamalar (testlar xizmati ham ishlatadi). */
+  async resolveForEmployee(employeeId: number): Promise<ResolvedPay> {
+    const rows = await this.dataSource.query(`SELECT id, status, position_id, NULL AS hire_date FROM employees WHERE id = $1`, [employeeId]);
+    if (!rows.length) throw new NotFoundException('Xodim topilmadi');
+    return this.resolveFor(rows[0] as EmployeeRef);
+  }
+
+  private async resolveFor(employee: EmployeeRef, manager?: EntityManager): Promise<ResolvedPay> {
+    const run = (sql: string, params: unknown[]) => (manager ?? this.dataSource).query(sql, params);
+    const rows: (PayLayer & { scope: string })[] = await run(
+      `SELECT scope, ${LAYER_COLUMNS} FROM hr_pay_settings
+        WHERE scope = 'global' OR (scope = 'employee' AND ref_id = $1) OR (scope = 'position' AND ref_id = $2)`,
+      [employee.id, employee.position_id],
+    );
+    const pick = (scope: string) => rows.find((r) => r.scope === scope);
+    // Xodim kartasidagi "Iş haqi" (oylik) xodim qatlamidagi oylik bölib hisoblanadi: alohida sozlama kiritilmagan bölsa shu ishlatiladi.
+    const [card] = await run(`SELECT pay_type AS "payType", pay_amount::float8 AS amount FROM employees WHERE id = $1`, [employee.id]);
+    const own = pick('employee');
+    const cardSalary = card?.payType === 'monthly' && Number(card.amount) > 0 ? Number(card.amount) : null;
+    const employeeLayer = own?.monthlySalary != null || cardSalary === null ? own : ({ ...(own ?? {}), monthlySalary: cardSalary } as PayLayer);
+    return resolvePay({ global: pick('global'), position: pick('position'), employee: employeeLayer });
+  }
+
+  // ---- Xodim: sinov holati ----
+
+  private async loadEmployee(id: number, scope: FilialScope): Promise<EmployeeRef> {
+    const rows = await this.dataSource.query(
+      `SELECT id, status, position_id, to_char(hire_date, 'YYYY-MM-DD') AS hire_date FROM employees
+        WHERE id = $1 AND ${this.scopeSql(scope, '$2')}`,
+      [id, scope.ids],
+    );
+    if (!rows.length) throw new NotFoundException('Xodim topilmadi');
+    return rows[0] as EmployeeRef;
+  }
+
+  /** Karta uchun: samarali sozlamalar (manba bilan), sinov davrlari va to'lovlar. */
+  async overview(employeeId: number, scope: FilialScope) {
+    const employee = await this.loadEmployee(employeeId, scope);
+    const [effective, rounds, payments] = await Promise.all([
+      this.resolveFor(employee),
+      this.dataSource.query(
+        `SELECT id, round, to_char(start_date, 'YYYY-MM-DD') AS "startDate", days, daily_pay::float8 AS "dailyPay", status,
+                ended_at AS "endedAt", note
+           FROM hr_probations WHERE employee_id = $1 ORDER BY round`, [employeeId]),
+      this.dataSource.query(
+        `SELECT id, probation_id AS "probationId", to_char(work_date, 'YYYY-MM-DD') AS "workDate", amount::float8 AS amount,
+                paid_at AS "paidAt", to_char(deducted_month, 'YYYY-MM') AS "deductedMonth"
+           FROM hr_probation_payments WHERE employee_id = $1 ORDER BY work_date`, [employeeId]),
+    ]);
+    const tests = await this.dataSource.query(
+      `SELECT id, kind, percent, level, passed, correct_count AS "correct", total, finished_at AS "finishedAt"
+         FROM hr_tests WHERE employee_id = $1 AND status = 'done' ORDER BY finished_at DESC LIMIT 5`, [employeeId]);
+    /** Fan va til imtihonlari: sinovdagi xodimning rasmiy (mashq emas) natijalari va hali topşirilmagan tayinlashlar. */
+    const examRows: Array<{ id: number; title: string; subject: string; score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string }> = await this.dataSource.query(
+      `SELECT id, title, subject, score::float8 AS score, max_score::float8 AS "maxScore", needs_grading AS "needsGrading", submitted_at AS "submittedAt"
+         FROM hr_exam_attempts WHERE employee_id = $1 AND status = 'submitted' AND practice = false ORDER BY submitted_at DESC LIMIT 5`, [employeeId]);
+    const exams = examRows.map((row) => ({
+      ...row,
+      level: !row.needsGrading && row.score !== null && row.maxScore !== null ? examLevel(row.subject, row.score, row.maxScore) : null,
+    }));
+    const [{ count: pendingExams }] = await this.dataSource.query(
+      `SELECT count(*)::int AS count FROM hr_exam_assignments WHERE employee_id = $1 AND status IN ('pending', 'started')`, [employeeId]);
+    const total = payments.reduce((sum: number, p: { amount: number }) => sum + p.amount, 0);
+    const pending = payments
+      .filter((p: { deductedMonth: string | null }) => !p.deductedMonth)
+      .reduce((sum: number, p: { amount: number }) => sum + p.amount, 0);
+    const monthly = effective.monthlySalary.value ?? 0;
+    return {
+      status: employee.status,
+      effective,
+      rounds,
+      payments,
+      tests,
+      exams,
+      pendingExams: pendingExams as number,
+      totals: { earned: total, toDeduct: pending, firstMonth: netFirstMonth({ monthly, advance: pending }) },
+    };
+  }
+
+  async start(employeeId: number, dto: StartProbationDto, userId: number, scope: FilialScope, today: string) {
+    const employee = await this.loadEmployee(employeeId, scope);
+    if (employee.status === 'dismissed' || employee.status === 'leave') {
+      throw new BadRequestException('Ishdan bo‘shatilgan yoki ta‘tildagi xodim uchun sinov boşlanmaydi');
+    }
+    return this.dataSource.transaction(async (m) => {
+      const active = await m.query(`SELECT 1 FROM hr_probations WHERE employee_id = $1 AND status = 'active'`, [employeeId]);
+      if (active.length) throw new ConflictException('Sinov davri allaqachon davom etmoqda');
+      if (employee.status === 'active') {
+        const hired = await m.query(`SELECT 1 FROM hr_probations WHERE employee_id = $1 AND status = 'hired'`, [employeeId]);
+        if (hired.length) throw new BadRequestException('Xodim ishga olingan, qayta sinov boşlab bölmaydi');
+      }
+      const effective = await this.resolveFor(employee, m);
+      const rounds = Number((await m.query(`SELECT count(*)::int AS n FROM hr_probations WHERE employee_id = $1`, [employeeId]))[0].n);
+      if (!canStartRound({ rounds, maxRetries: effective.maxRetries.value ?? 0 })) {
+        throw new BadRequestException('Qayta urinişlar limiti tugagan, qarorni HR qabul qiladi');
+      }
+      const days = dto.days ?? effective.probationDays.value;
+      const dailyPay = dto.dailyPay ?? effective.probationDailyPay.value;
+      if (!days || dailyPay === null || dailyPay === undefined) {
+        throw new BadRequestException('Sinov kunlari va kunlik summa sozlanmagan (HR → Sozlamalar)');
+      }
+      const created = await m.query(
+        `INSERT INTO hr_probations (employee_id, round, start_date, days, daily_pay, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, round`,
+        [employeeId, rounds + 1, today, days, dailyPay, userId],
+      );
+      await m.query(`UPDATE employees SET status = 'probation', updated_at = now() WHERE id = $1`, [employeeId]);
+      return { id: created[0].id as number, round: created[0].round as number, days, dailyPay };
+    });
+  }
+
+  private async activeRound(employeeId: number, manager: EntityManager) {
+    const rows = await manager.query(`SELECT id FROM hr_probations WHERE employee_id = $1 AND status = 'active' FOR UPDATE`, [employeeId]);
+    if (!rows.length) throw new BadRequestException('Faol sinov davri yo‘q');
+    return rows[0].id as number;
+  }
+
+  /** Test o'tilmadi yoki HR "yaramadi" dedi: davr yopiladi, xodim sinovda qoladi (ketadi yoki qayta urinadi). */
+  async fail(employeeId: number, reason: string | undefined, scope: FilialScope) {
+    await this.loadEmployee(employeeId, scope);
+    return this.dataSource.transaction(async (m) => {
+      const id = await this.activeRound(employeeId, m);
+      await m.query(`UPDATE hr_probations SET status = 'failed', ended_at = now(), note = $2 WHERE id = $1`, [id, reason ?? null]);
+      return { id, status: 'failed' };
+    });
+  }
+
+  /** Ishga qabul: xodim faol bo'ladi, oylik samarali sozlamadan olinadi. */
+  async hire(employeeId: number, scope: FilialScope, today: string) {
+    const employee = await this.loadEmployee(employeeId, scope);
+    return this.dataSource.transaction(async (m) => {
+      const id = await this.activeRound(employeeId, m);
+      const effective = await this.resolveFor(employee, m);
+      const monthly = effective.monthlySalary.value;
+      await m.query(`UPDATE hr_probations SET status = 'hired', ended_at = now() WHERE id = $1`, [id]);
+      await m.query(
+        `UPDATE employees SET status = 'active', hire_date = COALESCE(hire_date, $2),
+                pay_type = CASE WHEN $3::numeric IS NULL THEN pay_type ELSE 'monthly' END,
+                pay_amount = COALESCE($3::numeric, pay_amount), updated_at = now()
+          WHERE id = $1`,
+        [employeeId, today, monthly],
+      );
+      return { id, status: 'hired', monthlySalary: monthly };
+    });
+  }
+
+  /** Xodim ketdi: olgan kunlik pullari o'zida qoladi (ushlab qolinmaydi), karta yopiladi. */
+  async leave(employeeId: number, reason: string | undefined, scope: FilialScope, today: string) {
+    await this.loadEmployee(employeeId, scope);
+    return this.dataSource.transaction(async (m) => {
+      await m.query(
+        `UPDATE hr_probations SET status = 'left', ended_at = now(), note = COALESCE($2, note)
+          WHERE employee_id = $1 AND status = 'active'`,
+        [employeeId, reason ?? null],
+      );
+      await m.query(
+        `UPDATE employees SET status = 'dismissed', dismissed_at = $2, dismissed_reason = $3, updated_at = now() WHERE id = $1`,
+        [employeeId, today, reason ?? 'Sinovdan keyin ketdi'],
+      );
+      return { status: 'dismissed' };
+    });
+  }
+
+  async markPaid(paymentId: number, paid: boolean, userId: number, scope: FilialScope) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_probation_payments pay
+          SET paid_at = CASE WHEN $2 THEN now() ELSE NULL END, paid_by = CASE WHEN $2 THEN $3::int ELSE NULL END
+         FROM employees e
+        WHERE pay.id = $1 AND e.id = pay.employee_id AND ${this.scopeSql(scope, '$4').replace(/filial_id/g, 'e.filial_id')}
+          AND pay.deducted_month IS NULL
+        RETURNING pay.id`,
+      [paymentId, paid, userId, scope.ids],
+    ));
+    if (!rows.length) throw new NotFoundException('To‘lov topilmadi yoki oylikdan allaqachon ushlab qolingan');
+    return { id: paymentId, paid };
+  }
+
+  /** Xodimning o'z ko'rinishi (Mini App) uchun: faol sinov davri bo'lsa qisqa xulosa. */
+  async mini(employeeId: number) {
+    const rows = await this.dataSource.query(
+      `SELECT p.round, p.days, p.daily_pay::float8 AS "dailyPay", to_char(p.start_date, 'YYYY-MM-DD') AS "startDate",
+              count(x.id)::int AS "paidDays", COALESCE(sum(x.amount), 0)::float8 AS earned
+         FROM hr_probations p LEFT JOIN hr_probation_payments x ON x.probation_id = p.id
+        WHERE p.employee_id = $1 AND p.status = 'active'
+        GROUP BY p.id`,
+      [employeeId],
+    );
+    return rows[0] ?? null;
+  }
+
+  // ---- Davomatdan avtomatik yozuv ----
+
+  /** Kirish belgilanganda: sinovdagi xodimga shu kun uchun kunlik pul yoziladi (bir kunga bir marta). */
+  async accrueForCheckIn(employeeId: number, workDate: string): Promise<void> {
+    await this.dataSource.transaction(async (m) => {
+      const rounds = await m.query(
+        `SELECT p.id, p.days, p.daily_pay, (SELECT count(*)::int FROM hr_probation_payments x WHERE x.probation_id = p.id) AS paid_days
+           FROM hr_probations p JOIN employees e ON e.id = p.employee_id
+          WHERE p.employee_id = $1 AND p.status = 'active' AND e.status = 'probation' AND p.start_date <= $2::date
+          FOR UPDATE OF p`,
+        [employeeId, workDate],
+      );
+      if (!rounds.length) return;
+      const r = rounds[0];
+      if (!canAccrue({ active: true, paidDays: r.paid_days, days: r.days })) return;
+      await m.query(
+        `INSERT INTO hr_probation_payments (probation_id, employee_id, work_date, amount)
+         VALUES ($1, $2, $3, $4) ON CONFLICT (probation_id, work_date) DO NOTHING`,
+        [r.id, employeeId, workDate, r.daily_pay],
+      );
+    });
+  }
+
+  /** Menejer kirishni rad etsa, hali to'lanmagan kunlik pul bekor qilinadi; qayta tasdiqlansa yana yoziladi. */
+  async syncReview(attendanceId: number, status: 'ok' | 'rejected'): Promise<void> {
+    const rows = await this.dataSource.query(
+      `SELECT employee_id AS "employeeId", to_char(work_date, 'YYYY-MM-DD') AS "workDate" FROM hr_attendance WHERE id = $1`,
+      [attendanceId],
+    );
+    if (!rows.length) return;
+    const { employeeId, workDate } = rows[0] as { employeeId: number; workDate: string };
+    if (status === 'rejected') {
+      await this.dataSource.query(
+        `DELETE FROM hr_probation_payments WHERE employee_id = $1 AND work_date = $2 AND paid_at IS NULL AND deducted_month IS NULL`,
+        [employeeId, workDate],
+      );
+    } else {
+      await this.accrueForCheckIn(employeeId, workDate);
+    }
+  }
+}

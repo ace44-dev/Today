@@ -8,6 +8,7 @@ import { SetMetadata } from '@nestjs/common';
  * `yurist` — yuridik bo'lim xodimi (moliyadan kelgan shikoyatlarni hal qiladi).
  * `support_teacher` — yordamchi o'qituvchi: o'quvchi kelmagan darslarni o'tib beradi va shu dars puli unga hisoblanadi.
  * `accountant` — buxgalter (to'lovlar, qarzdorlar, xarajatlar va moliyaviy xulosa).
+ * `hr` — kadrlar bo'limi: xodimlar kartasi, davomat va smenalar (markaziy rol).
  */
 export const STAFF_ROLES = [
   'superadmin',
@@ -22,6 +23,7 @@ export const STAFF_ROLES = [
   'yurist',
   'accountant',
   'support_teacher',
+  'hr',
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 

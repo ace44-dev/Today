@@ -3,11 +3,11 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-r
 import { Archive, ArchiveRestore, Copy, FilePlus2, FileText, FolderOpen, Headphones, KeyRound, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
 import { uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
 import { createPaper, deletePaper, duplicatePaper, getPapers, importPaperPdfs, setPaperStatus, type PaperKind, type PaperSkill, type PaperStatus, type PaperSummary } from "../services/academicApi";
-import { isModuleSubdomain } from "../services/subdomains";
+import { useAuthorScope } from "./authorScope";
 import { Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
 import { isEnglishSubject, KIND_LABEL, SKILL_LABEL, STATUS_LABEL } from "./authorUi";
-import { PAPER_TEMPLATES, templateById } from "./paperTemplates";
+import { PAPER_TEMPLATES, durationOf, templateById } from "./paperTemplates";
 import { pageBySlug, usePaperPages, type PaperPage } from "./paperPages";
 import { AUDIO_FILE, DOC_FILE, compareDocs, guessSkill, pairAudio, roleOf, type FileRole } from "./folderImport";
 
@@ -20,9 +20,9 @@ type PdfEntry = { file: File; skill: PaperSkill; role: FileRole };
 const pathOf = (file: File) => (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
 
 /** Tanlangan shablonga mos davomiylik (fan sahifadan olinadi, tanlanmaydi). */
-function withTemplate(templateId: string, durationMin: string) {
-  const chosen = templateById(templateId);
-  return { templateId, durationMin: chosen?.durationMin ? String(chosen.durationMin) : durationMin };
+function withTemplate(templateId: string, durationMin: string, subject?: string) {
+  const minutes = durationOf(templateById(templateId), subject);
+  return { templateId, durationMin: minutes ? String(minutes) : durationMin };
 }
 
 /** `/exams/:slug`: har imtihon turi o'z sahifasiga ega. Noma'lum manzil birinchi sahifaga yo'naltiriladi. */
@@ -30,28 +30,30 @@ export default function PapersPage() {
   const { slug } = useParams();
   const { pages, ready } = usePaperPages();
   const page = pageBySlug(slug);
-  const base = isModuleSubdomain("author") ? "" : "/author";
+  const { base } = useAuthorScope();
   if (!ready) return <div className="au-page"><p className="au-empty">Yuklanmoqda…</p></div>;
   if (!page) return pages[0] ? <Navigate to={`${base}/exams/${pages[0].slug}`} replace /> : <Navigate to={`${base}/subjects`} replace />;
   return <PapersList key={slug} page={page} />;
 }
 
 function PapersList({ page }: { page: PaperPage }) {
-  const base = isModuleSubdomain("author") ? "" : "/author";
+  const { base, audience } = useAuthorScope();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind") ?? "";
-  const templates = PAPER_TEMPLATES.filter((item) => page.formats.includes(item.id));
-  const firstTemplate = templates[0]?.id ?? "";
+  const staff = audience === "staff";
+  const templates = PAPER_TEMPLATES.filter((item) => page.formats.includes(item.id) && !(staff && item.id === "entrance"));
+  /** Xodim imtihonida til fanlari o‘z imtihon tuzilmasi, maktab va gumanitar fanlar milliy sertifikat tuzilmasi bilan ochiladi. */
+  const firstTemplate = (staff ? (templates.find((item) => item.id === "cefr-ielts") ?? templates.find((item) => item.id === "national-certificate"))?.id : undefined) ?? templates[0]?.id ?? "";
   const [papers, setPapers] = useState<PaperSummary[] | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [creating, setCreating] = useState(params.get("new") === "1");
-  const [form, setForm] = useState({ kind: (kind || "mock") as PaperKind, title: "", ...withTemplate(firstTemplate, "") });
+  const [form, setForm] = useState({ kind: (kind || "mock") as PaperKind, title: "", ...withTemplate(firstTemplate, "", page.subject) });
   const [busy, setBusy] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [pdfFiles, setPdfFiles] = useState<PdfEntry[]>([]);
-  const [pdfForm, setPdfForm] = useState({ kind: "mock" as PaperKind, title: "", ...withTemplate(firstTemplate, "") });
+  const [pdfForm, setPdfForm] = useState({ kind: "mock" as PaperKind, title: "", ...withTemplate(firstTemplate, "", page.subject) });
   const [pdfAudio, setPdfAudio] = useState<File[]>([]);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState("");
@@ -63,7 +65,7 @@ function PapersList({ page }: { page: PaperPage }) {
   const [sort, setSort] = useState<"updated" | "title" | "questions">("updated");
 
   async function load() {
-    try { setPapers(await getPapers({ kind: kind || undefined, format: formatChoice || formatFilter, subject: page.subject })); setError(""); }
+    try { setPapers(await getPapers({ audience, kind: kind || undefined, format: formatChoice || formatFilter, subject: page.subject })); setError(""); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Röyxatni yuklab bölmadi."); }
   }
   useEffect(() => { void load(); }, [kind, formatFilter, formatChoice]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,8 +110,8 @@ function PapersList({ page }: { page: PaperPage }) {
       const audioMap = audioPairs.map((index) => (index === null ? null : uploaded[index]));
       const audioUrls = uploaded.filter((_, index) => !audioPairs.includes(index));
       const firstName = (pdfFiles.find((item) => item.role === "questions") ?? pdfFiles[0]).file.name.replace(/\.[a-z0-9]+$/i, "");
-      const result = await importPaperPdfs(pdfFiles, { audioUrls, audioMap, title: pdfForm.title.trim() || firstName, subject: page.subject, kind: pdfForm.kind, format: pdfForm.templateId || undefined });
-      setPdfOpen(false); setPdfFiles([]); setPdfAudio([]); setPdfForm({ kind: "mock", title: "", ...withTemplate(firstTemplate, "") });
+      const result = await importPaperPdfs(pdfFiles, { audioUrls, audioMap, title: pdfForm.title.trim() || firstName, subject: page.subject, kind: pdfForm.kind, format: pdfForm.templateId || undefined, audience });
+      setPdfOpen(false); setPdfFiles([]); setPdfAudio([]); setPdfForm({ kind: "mock", title: "", ...withTemplate(firstTemplate, "", page.subject) });
       setNotice(`${result.files > 1 ? `${result.files} ta fayl` : "Fayl"} qabul qilindi (${result.pages} sahifa). AI savollarni öqimoqda, tugagaç varaq qoralama bölib çiqadi.`);
       await load();
     } catch (cause) { setPdfError(cause instanceof Error ? cause.message : "Fayllarni yuklab bölmadi."); }
@@ -122,7 +124,7 @@ function PapersList({ page }: { page: PaperPage }) {
     try {
       const chosen = templateById(form.templateId);
       const paper = await createPaper({
-        kind: form.kind, format: chosen?.id ?? null, title: form.title, subject: page.subject,
+        audience, kind: form.kind, format: chosen?.id ?? null, title: form.title, subject: page.subject,
         durationMin: form.durationMin ? Number(form.durationMin) : null, sections: chosen ? chosen.sections(page.subject) : [],
       });
       navigate(`${base}/exams/${page.slug}/${paper.id}`);
@@ -142,7 +144,7 @@ function PapersList({ page }: { page: PaperPage }) {
   }
 
   const setKind = (value: string) => setParams(value ? { kind: value } : {});
-  const showTemplateSelect = templates.length > 1;
+  const showTemplateSelect = !staff && templates.length > 1;
   const PageIcon = page.icon;
   /** Bir sahifada bir necha shablon bo'lsa (SAT) yoki hammasi ko'rinsa, har varaqda shablon nomi chiqadi. */
   const showFormat = page.formats.length > 1;
@@ -180,15 +182,17 @@ function PapersList({ page }: { page: PaperPage }) {
       <ErrorNote message={error} />
       {notice && <p className="au-notice" role="status">{notice}</p>}
 
-      <div className="au-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={!kind} className={!kind ? "is-on" : ""} onClick={() => setKind("")}>Hammasi</button>
-        {KINDS.map((k) => <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "is-on" : ""} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}
-      </div>
+      {!staff && (
+        <div className="au-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={!kind} className={!kind ? "is-on" : ""} onClick={() => setKind("")}>Hammasi</button>
+          {KINDS.map((k) => <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "is-on" : ""} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}
+        </div>
+      )}
 
       {(total > 0 || filtering) && (
         <div className="au-toolbar">
           {(manyPapers || search) && <label className="au-search"><Search size={16} aria-hidden /><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Varaq nomi böyiça qidiriş" aria-label="Qidiriş" /></label>}
-          {templates.length > 1 && (formatsPresent || formatChoice) && (
+          {!staff && templates.length > 1 && (formatsPresent || formatChoice) && (
             <select className="au-select" value={formatChoice} onChange={(e) => setFormatChoice(e.target.value)} aria-label="Format böyiça">
               <option value="">Barça formatlar</option>
               {templates.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -289,13 +293,15 @@ function PapersList({ page }: { page: PaperPage }) {
               )}
               {pdfAudio.length > 0 && <span className="au-hint">Audio nomi savollar fayli bilan bir xil bölsa (part1.docx ↔ part1.mp3) shu bölimga ulanadi. Ulanmagan audio: bittasi bölsa hamma Listening bölimiga, bir nechta bölsa tartib bilan qöyiladi.</span>}
             </div>
+            {!staff && (
             <label>Imtihon turi
               <select className={inputClass} value={pdfForm.kind} onChange={(e) => setPdfForm({ ...pdfForm, kind: e.target.value as PaperKind })}>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
             </label>
+            )}
             <label>Nomi<input className={inputClass} value={pdfForm.title} onChange={(e) => setPdfForm({ ...pdfForm, title: e.target.value })} placeholder="Masalan: Matematika Mock 1" /></label>
             {showTemplateSelect && (
               <label>Şablon
-                <select className={inputClass} value={pdfForm.templateId} onChange={(e) => setPdfForm({ ...pdfForm, ...withTemplate(e.target.value, pdfForm.durationMin) })}>
+                <select className={inputClass} value={pdfForm.templateId} onChange={(e) => setPdfForm({ ...pdfForm, ...withTemplate(e.target.value, pdfForm.durationMin, page.subject) })}>
                   {templates.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </select>
               </label>
@@ -310,13 +316,15 @@ function PapersList({ page }: { page: PaperPage }) {
       {creating && (
         <Dialog title={`Yangi varaq: ${page.label}`} description={`Fan: ${page.subject}. Keyin bo‘limlar va savollarni tahrirlash oynasida qo‘shasiz.`} onClose={() => setCreating(false)} onSubmit={create}>
           <div className="au-form">
+            {!staff && (
             <label>Imtihon turi
               <select className={inputClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as PaperKind })}>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
             </label>
+            )}
             <label>Nomi<input className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Masalan: IELTS Mock 1" required minLength={2} autoFocus /></label>
             {showTemplateSelect && (
               <label>Şablon
-                <select className={inputClass} value={form.templateId} onChange={(e) => setForm({ ...form, ...withTemplate(e.target.value, form.durationMin) })}>
+                <select className={inputClass} value={form.templateId} onChange={(e) => setForm({ ...form, ...withTemplate(e.target.value, form.durationMin, page.subject) })}>
                   {templates.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </select>
               </label>

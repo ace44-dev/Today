@@ -47,8 +47,8 @@ export default function FilialSwitch() {
     );
   }
 
-  // Superadmin va yurist uchun chap chetdagi `FilialRail` tanlaydi; bu yerda faqat joriy tanlov ko'rsatiladi.
-  if (role === 'superadmin' || role === 'yurist') {
+  // Superadmin, yurist va HR uchun chap chetdagi `FilialRail` tanlaydi; bu yerda faqat joriy tanlov ko'rsatiladi.
+  if (role === 'superadmin' || role === 'yurist' || role === 'hr') {
     const current = filials.find((item) => String(item.id) === active);
     return (
       <div className="mg-filial" title="Joriy filial">

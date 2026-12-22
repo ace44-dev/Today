@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { MAX_PRICE } from '../deal-pricing.js';
 
 export class DealDecisionDto {
@@ -26,4 +26,12 @@ export class DealDecisionDto {
 
   @IsOptional() @IsInt() @Min(0) @Max(MAX_PRICE)
   firstMonth?: number;
+}
+
+/** Suhbatda o'quvchi ma'lumoti noto'g'ri bo'lib çiqsa: sabab majburiy. */
+export class DataWrongDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(300)
+  note: string;
 }

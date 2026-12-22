@@ -1,0 +1,43 @@
+/** Maosh va sinov sozlamalari: 3 qatlam (xodim → lavozim → umumiy). Sof mantiq, bazasiz. */
+
+export const PAY_FIELDS = [
+  'monthlySalary', 'probationDays', 'probationDailyPay', 'testQuestionCount', 'passPercent', 'maxRetries', 'testIntervalDays',
+  'latePenaltyPerMin', 'lateFreeMin', 'vacationDaysPerYear',
+] as const;
+export type PayField = (typeof PAY_FIELDS)[number];
+export type PayLayer = Partial<Record<PayField, number | null>>;
+export type PaySource = 'employee' | 'position' | 'global' | null;
+export type ResolvedPay = Record<PayField, { value: number | null; source: PaySource }>;
+
+/** Har maydon uchun eng pastdagi (xodim → lavozim → umumiy) bo'sh bo'lmagan qiymatni oladi. */
+export function resolvePay(layers: { employee?: PayLayer; position?: PayLayer; global?: PayLayer }): ResolvedPay {
+  const order: [PaySource, PayLayer | undefined][] = [
+    ['employee', layers.employee], ['position', layers.position], ['global', layers.global],
+  ];
+  const out = {} as ResolvedPay;
+  for (const field of PAY_FIELDS) {
+    let found: { value: number | null; source: PaySource } = { value: null, source: null };
+    for (const [source, layer] of order) {
+      const value = layer?.[field];
+      if (value !== null && value !== undefined) { found = { value: Number(value), source }; break; }
+    }
+    out[field] = found;
+  }
+  return out;
+}
+
+/** Sinov davrida yana to'lov yozish mumkinmi: faqat davr faol va kunlar limiti to'lmagan bo'lsa. */
+export function canAccrue(input: { active: boolean; paidDays: number; days: number }): boolean {
+  return input.active && input.paidDays < input.days;
+}
+
+/** Qayta urinishlar chegarasi: 1-davr + maxRetries ta qo'shimcha davr. */
+export function canStartRound(input: { rounds: number; maxRetries: number }): boolean {
+  return input.rounds < 1 + input.maxRetries;
+}
+
+/** Birinchi oy oyligidan sinov avansi ushlab qolinadi. Natija 0 dan past bo'lmaydi, yetmagan qismi `shortfall` da qoladi. */
+export function netFirstMonth(input: { monthly: number; advance: number }): { net: number; shortfall: number } {
+  const net = Math.max(0, input.monthly - input.advance);
+  return { net, shortfall: Math.max(0, input.advance - input.monthly) };
+}

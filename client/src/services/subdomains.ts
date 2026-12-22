@@ -1,6 +1,6 @@
-export type ModuleSubdomain = 'superadmin' | 'manager' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist' | 'accountant' | 'support' | 'author';
+export type ModuleSubdomain = 'superadmin' | 'manager' | 'qabul' | 'teacher' | 'publisher' | 'examiner' | 'warehouse' | 'branch' | 'yurist' | 'accountant' | 'hr' | 'support' | 'author';
 
-const MODULE_PREFIX = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|accountant|support|author)\./i;
+const MODULE_PREFIX = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|accountant|hr|support|author)\./i;
 /** Admin modulidagi bo'limlar (admin. subdomenida ildizdan boshlanadi). */
 const ADMIN_SECTIONS =
   /^\/(?:manager|examiner|students|exam|groups|rooms|books|book-orders|finance|reports|users|settings|courses|applications|schedule|teachers|tasks|attendance|messages|results|events|makeups|attendance-desk)(?:\/|$)/;
@@ -99,6 +99,13 @@ export function modulePath(module: ModuleSubdomain, sourcePath?: string): string
     return appendQueryAndHash(pathname, route);
   }
 
+  if (module === 'hr') {
+    const pathname = path === '/hr' || path.startsWith('/hr/')
+      ? path.slice('/hr'.length) || '/'
+      : '/';
+    return appendQueryAndHash(pathname, route);
+  }
+
   if (module === 'support') {
     const pathname = path === '/support' || path.startsWith('/support/')
       ? path.slice('/support'.length) || '/'
@@ -155,7 +162,9 @@ export function moduleUrl(module: ModuleSubdomain, path = '/'): string {
                 ? (import.meta.env as Record<string, string | undefined>).VITE_YURIST_URL
                 : module === 'accountant'
                   ? (import.meta.env as Record<string, string | undefined>).VITE_ACCOUNTANT_URL
-                  : module === 'support'
+                  : module === 'hr'
+                    ? (import.meta.env as Record<string, string | undefined>).VITE_HR_URL
+                    : module === 'support'
                     ? (import.meta.env as Record<string, string | undefined>).VITE_SUPPORT_URL
                     : module === 'author'
                       ? (import.meta.env as Record<string, string | undefined>).VITE_AUTHOR_URL
@@ -191,6 +200,7 @@ export function moduleForRole(role: string | null | undefined): ModuleSubdomain 
   switch (role) {
     case 'yurist': return 'yurist';
     case 'accountant': return 'accountant';
+    case 'hr': return 'hr';
     case 'support_teacher': return 'support';
     case 'author': return 'author';
     case 'teacher': return 'teacher';
@@ -212,7 +222,12 @@ export function canEnterModule(role: string | null | undefined, module: ModuleSu
   return moduleForRole(role) === module;
 }
 
-const MODULES: readonly string[] = ['superadmin', 'manager', 'qabul', 'teacher', 'publisher', 'examiner', 'warehouse', 'branch', 'yurist', 'accountant', 'support', 'author'];
+const MODULES: readonly string[] = ['superadmin', 'manager', 'qabul', 'teacher', 'publisher', 'examiner', 'warehouse', 'branch', 'yurist', 'accountant', 'hr', 'support', 'author'];
 export function isModuleName(value: string | null | undefined): value is ModuleSubdomain {
   return Boolean(value && MODULES.includes(value));
+}
+
+/** HR moduli ichidagi yo'l: `hr.` subdomenida ildizdan, asosiy saytda `/hr` ostida. */
+export function hrPath(path: string): string {
+  return isModuleSubdomain('hr') ? path : `/hr${path === '/' ? '' : path}`;
 }

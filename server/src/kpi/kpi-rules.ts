@@ -13,21 +13,24 @@ export async function ruleAmount(db: Db, key: string): Promise<number> {
   return row?.amount ?? 0;
 }
 
-export type KpiAward = { userId: number; ruleKey: string; refType: string; refId: string | number; label: string };
+export type KpiAward = { userId: number; ruleKey: string; refType: string; refId: string | number; label: string; discountPercent?: number };
 
 /**
  * Ish bajarilganda KPI yozadi. Summa shu paytdagi qoidadan olinadi; qoida o'chiq yoki 0 bo'lsa hech narsa yozilmaydi.
  * Bir ish uchun bir marta (qayta chaqirilsa e'tiborsiz).
+ * `discountPercent` faqat qoida "chegirmaga qarab kamaytirish" yoqilgan bo'lsa ta'sir qiladi (summa shu foizga kamayadi).
  * KPI faqat qoidadagi rolga tegishli xodimga yoziladi (masalan, to'lovni superadmin kiritsa, moliyachi KPI'si yozilmaydi).
  */
 export async function awardKpi(db: Db, award: KpiAward): Promise<void> {
   await db.query(
     `INSERT INTO kpi_entries (user_id, rule_key, amount, period, ref_type, ref_id, label)
-     SELECT $1, r.key, r.amount, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), $3, $4, $5
-     FROM kpi_rules r WHERE r.key = $2 AND r.active AND r.amount > 0
+     SELECT $1, r.key, x.amount, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM'), $3, $4, $5
+     FROM kpi_rules r
+     CROSS JOIN LATERAL (SELECT CASE WHEN r.discount_scaled THEN round(r.amount * greatest(0, 100 - $6::numeric) / 100)::int ELSE r.amount END AS amount) x
+     WHERE r.key = $2 AND r.active AND r.amount > 0 AND x.amount > 0
        AND EXISTS (SELECT 1 FROM users u WHERE u.id = $1 AND u.role = r.role)
      ON CONFLICT (rule_key, ref_type, ref_id) DO NOTHING`,
-    [award.userId, award.ruleKey, award.refType, award.refId, award.label.slice(0, 300)],
+    [award.userId, award.ruleKey, award.refType, award.refId, award.label.slice(0, 300), Math.min(100, Math.max(0, award.discountPercent ?? 0))],
   );
 }
 

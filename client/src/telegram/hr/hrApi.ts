@@ -1,0 +1,146 @@
+const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
+
+export type HrEmployee = { id: number; fullName: string; positionName: string; filialName: string };
+export type HrLogin =
+  | { linked: false; message: string }
+  | { linked: true; token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
+
+export type HrToday = { checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; flags: string[]; reviewStatus: string };
+export type HrMe = {
+  id: number; fullName: string; filialName: string | null; positionName: string | null;
+  shiftName: string | null; startTime: string | null; endTime: string | null; graceMin: number | null; workDays: number[] | null;
+  geoReady: boolean; radiusM: number | null; date: string; serverTime: string; isWorkDay: boolean | null;
+  today: HrToday | null; state: 'ready' | 'working' | 'done';
+  probation: { round: number; days: number; dailyPay: number; startDate: string; paidDays: number; earned: number } | null;
+};
+export type HrMonthDay = { date: string; checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; workedMin: number; flags: string[]; reviewStatus: string };
+export type HrMonth = {
+  month: string; today: string; since: string; days: HrMonthDay[];
+  summary: { plannedDays: number; presentDays: number; lateDays: number; absentDays: number; lateMinutes: number; workedMinutes: number };
+};
+export type HrMarkResult = { checkInAt?: string; checkOutAt?: string; lateMin?: number; earlyLeaveMin?: number; workedMin?: number; flags: string[] };
+
+export type DayStatus = 'working' | 'done' | 'late' | 'absent' | 'upcoming' | 'off' | 'leave' | 'rejected';
+export type MgItem = {
+  id: number; fullName: string; filialName: string | null; positionName: string | null; dayStatus: DayStatus;
+  startTime: string | null; endTime: string | null; attendanceId: number | null; checkInAt: string | null; checkOutAt: string | null;
+  lateMin: number | null; earlyLeaveMin: number | null; flags: string[]; suspicious: boolean; reviewStatus: string | null; reviewNote: string | null;
+  checkInDistM: number | null; checkInPhoto: string | null; checkOutPhoto: string | null;
+};
+export type MgDay = { date: string; isToday: boolean; summary: Record<string, number>; items: MgItem[] };
+
+async function request<T>(path: string, token: string, init: RequestInit = {}, extra: Record<string, string> = {}): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, ...extra, ...(init.headers ?? {}) } });
+  const payload = await response.json().catch(() => ({})) as T & { message?: string | string[] };
+  if (!response.ok) {
+    const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
+    const error = new Error(message || 'So‘rov bajarilmadi.') as Error & { status: number };
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+export async function hrLogin(initData: string): Promise<HrLogin> {
+  const response = await fetch(`${API_URL}/telegram/hr/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData }),
+  });
+  const payload = await response.json().catch(() => ({})) as HrLogin & { message?: string | string[] };
+  if (!response.ok) {
+    const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
+    throw new Error(message || 'Telegram orqali kirib bölmadi.');
+  }
+  return payload;
+}
+
+export const hrMe = (token: string) => request<HrMe>('/hr/me', token);
+export const hrMonth = (token: string, month: string) => request<HrMonth>(`/hr/me/month?month=${month}`, token);
+
+export function hrMark(token: string, kind: 'check-in' | 'check-out', photo: Blob, coords: { lat: number; lng: number } | null) {
+  const form = new FormData();
+  if (coords) { form.append('lat', String(coords.lat)); form.append('lng', String(coords.lng)); }
+  form.append('photo', photo, 'selfie.jpg');
+  return request<HrMarkResult>(`/hr/me/${kind}`, token, { method: 'POST', body: form });
+}
+
+const managerHeaders = { 'X-Filial': 'all' };
+export const mgDay = (token: string, date: string) => request<MgDay>(`/hr/attendance/day?date=${date}`, token, {}, managerHeaders);
+export const mgReview = (token: string, id: number, status: 'ok' | 'rejected', note?: string) =>
+  request<{ id: number }>(`/hr/attendance/${id}/review`, token, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, note }),
+  }, managerHeaders);
+
+/** Selfi himoyalangan, shuning uchun `<img src>` o'rniga token bilan olib, vaqtinchalik manzilga aylantiramiz. */
+export async function mgSelfieUrl(token: string, id: number, kind: 'in' | 'out'): Promise<string> {
+  const response = await fetch(`${API_URL}/hr/attendance/${id}/photo/${kind}`, { headers: { Authorization: `Bearer ${token}`, ...managerHeaders } });
+  if (!response.ok) throw new Error('Selfi topilmadi');
+  return URL.createObjectURL(await response.blob());
+}
+
+export type HrTestKind = 'probation' | 'periodic' | 'assigned';
+export type HrTestDue = {
+  hasBank: boolean; probationFinal: boolean; periodic: boolean;
+  /** Imtihonchi yoki HR tayinlagan aniq imtihon. */
+  assigned: { id: number; paperTitle: string; durationMin: number | null } | null;
+  /** Yozma javoblari baholanishini kutayotgan test bor. */
+  grading: boolean;
+  inProgress: { id: number; kind: HrTestKind } | null;
+  last: { kind: HrTestKind; percent: number; level: string | null; passed: boolean; date: string } | null;
+};
+export type HrTestStart = { id: number; kind: HrTestKind; paperTitle: string | null; durationMin: number | null; elapsedSec: number; items: Array<{ text: string; options: string[]; level: string | null; imageUrl: string | null; kind: 'mcq' | 'short' | 'open' }> };
+export type HrTestMistake = { text: string; yourAnswer: string | null; correctAnswer: string; explanation: string | null };
+export type HrTestResult = { id: number; status: 'done' | 'grading'; correct: number; total: number; open: number; percent: number | null; level: string | null; passed: boolean | null; passPercent: number; mistakes: HrTestMistake[] };
+
+const json = { 'Content-Type': 'application/json' };
+/* ---------------- Fan va til imtihonlari (savol tuzuvchi varaqlari) ---------------- */
+export type HrExamItem = { id: number; status: 'pending' | 'started' | 'done'; title: string; subject: string; durationMin: number | null; attemptId: number | null; attemptStatus: 'in_progress' | 'submitted' | null; score: number | null; maxScore: number | null; needsGrading: boolean | null; level: { level: string; scale: string; points: string } | null };
+export type HrPracticeExam = { id: number; title: string; subject: string; durationMin: number | null; skills: string[]; tries: number; best: number | null };
+export const hrExamPractice = (token: string) => request<HrPracticeExam[]>('/hr/me/exam-practice', token);
+export const hrStartExamPractice = (token: string, paperId: number) => request<{ attemptId: number }>(`/hr/me/exam-practice/${paperId}/start`, token, { method: 'POST' });
+export const hrMyExams = (token: string) => request<HrExamItem[]>('/hr/me/exams', token);
+export const hrStartExam = (token: string, assignmentId: number) => request<{ attemptId: number }>(`/hr/me/exams/${assignmentId}/start`, token, { method: 'POST' });
+export const hrExamPaper = (token: string, attemptId: number) => request<import('../../services/examEventsApi').SittingPaper>(`/hr/me/exam-attempts/${attemptId}/paper`, token);
+export const hrSubmitExam = (token: string, attemptId: number, answers: Record<string, number | string>) =>
+  request<{ saved: boolean; practice?: boolean; score: number; maxScore: number; needsGrading: boolean; openCount?: number }>(`/hr/me/exam-attempts/${attemptId}/submit`, token, { method: 'POST', body: JSON.stringify({ answers }) }, { 'Content-Type': 'application/json' });
+export const hrUploadExamRecording = (token: string, attemptId: number, questionId: number, audio: Blob, durationSec: number) => {
+  const form = new FormData();
+  form.append('durationSec', String(durationSec));
+  form.append('file', audio, 'answer');
+  return request<{ saved: boolean }>(`/hr/me/exam-attempts/${attemptId}/speaking/${questionId}`, token, { method: 'POST', body: form });
+};
+
+export const hrTestsDue = (token: string) => request<HrTestDue>('/hr/me/tests/due', token);
+export const hrTestStart = (token: string, kind: HrTestKind) =>
+  request<HrTestStart>('/hr/me/tests/start', token, { method: 'POST', headers: json, body: JSON.stringify({ kind }) });
+export const hrTestFinish = (token: string, id: number, answers: Array<number | string | null>) =>
+  request<HrTestResult>(`/hr/me/tests/${id}/finish`, token, { method: 'POST', headers: json, body: JSON.stringify({ answers }) });
+
+// ---- Ta'til va oylik varaqa ----
+export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid';
+export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null };
+export type HrPayslip = {
+  month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
+  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
+} | null;
+export type HrLeaveBalance = { year: number; quota: number | null; used: number; pending: number; remaining: number | null };
+export const hrLeaveBalance = (token: string) => request<HrLeaveBalance>('/hr/me/leave-balance', token);
+
+// ---- Mashq (natijasiz, istalgan vaqt) ----
+export type HrPracticePaper = { id: number; title: string; description: string | null; purpose: 'hiring' | 'periodic'; durationMin: number | null; questions: number };
+export type HrPracticeItem = { qid: number; text: string; options: string[]; level: string | null; imageUrl: string | null; kind: 'mcq' | 'short' | 'open' };
+export type HrPracticeCheck = { correct: boolean | null; correctAnswer: string | null; sample: string | null; explanation: string | null };
+export const hrPractice = (token: string) => request<HrPracticePaper[]>('/hr/me/practice', token);
+export const hrPracticeStart = (token: string, paperId: number) =>
+  request<{ paperId: number; title: string; items: HrPracticeItem[] }>(`/hr/me/practice/${paperId}/start`, token, { method: 'POST' });
+export const hrPracticeCheck = (token: string, paperId: number, qid: number, answer: string) =>
+  request<HrPracticeCheck>(`/hr/me/practice/${paperId}/check`, token, { method: 'POST', headers: json, body: JSON.stringify({ qid, answer }) });
+
+export const hrLeaves = (token: string) => request<HrLeave[]>('/hr/me/leaves', token);
+export const hrLeaveCreate = (token: string, body: { kind: HrLeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>
+  request<{ id: number }>('/hr/me/leaves', token, { method: 'POST', headers: json, body: JSON.stringify(body) });
+export const hrLeaveCancel = (token: string, id: number) => request<{ id: number }>(`/hr/me/leaves/${id}/cancel`, token, { method: 'POST' });
+// Hisob yo'q bo'lsa server bo'sh javob qaytaradi: request() uni `{}` ga aylantiradi.
+export const hrPayslip = async (token: string): Promise<HrPayslip> => {
+  const slip = await request<NonNullable<HrPayslip> | Record<string, never>>('/hr/me/payslip', token);
+  return 'month' in slip ? (slip as NonNullable<HrPayslip>) : null;
+};

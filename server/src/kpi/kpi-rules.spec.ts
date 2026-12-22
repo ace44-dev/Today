@@ -13,9 +13,18 @@ describe('awardKpi', () => {
     const { db, calls } = fakeDb();
     await awardKpi(db, { userId: 4, ruleKey: 'deal_agreed', refType: 'deal', refId: '3f2c0a1e-1111-4222-8333-444455556666', label: 'Rahimov Jasur' });
     expect(calls).toHaveLength(1);
-    expect(calls[0].params).toEqual([4, 'deal_agreed', 'deal', '3f2c0a1e-1111-4222-8333-444455556666', 'Rahimov Jasur']);
+    expect(calls[0].params).toEqual([4, 'deal_agreed', 'deal', '3f2c0a1e-1111-4222-8333-444455556666', 'Rahimov Jasur', 0]);
     expect(calls[0].sql).toContain('u.role = r.role');
     expect(calls[0].sql).toContain('r.active AND r.amount > 0');
+  });
+
+  it('chegirma foizini 0..100 oralig\'ida uzatadi', async () => {
+    const { db, calls } = fakeDb();
+    await awardKpi(db, { userId: 4, ruleKey: 'deal_agreed', refType: 'deal', refId: 'a', label: 'A', discountPercent: 25 });
+    await awardKpi(db, { userId: 4, ruleKey: 'deal_agreed', refType: 'deal', refId: 'b', label: 'B', discountPercent: 140 });
+    expect(calls[0].params?.[5]).toBe(25);
+    expect(calls[1].params?.[5]).toBe(100);
+    expect(calls[0].sql).toContain('r.discount_scaled');
   });
 });
 

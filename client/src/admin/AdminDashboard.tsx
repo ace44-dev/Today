@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BookOpen, ClipboardList, FileCheck2, Gavel, Hourglass, ListChecks, Target, TrendingUp, Users, Wallet } from "lucide-react";
+import { ArrowUpRight, BookOpen, ClipboardList, FileCheck2, Gavel, ListChecks, Target, TrendingUp, Users, Wallet } from "lucide-react";
 import { getApplicationStats, getStudentStats, type StudentStats } from "../services/api";
 import { getCeoOverview, type CeoOverview } from "../services/academicApi";
 import { getTaskStats, type TaskStats } from "../services/tasksApi";
@@ -106,7 +106,6 @@ export default function AdminDashboard() {
   // Reja = shu oy o'quvchilardan kutilgan pul (markaz boshqa yo'l bilan daromad olmaydi). Oy qancha o'tgan bo'lsa, shuncha bajarilgan bo'lishi kerak.
   const plan = ceo?.plan ?? null;
   const planPct = plan && plan.expected > 0 ? Math.round((plan.collected / plan.expected) * 100) : null;
-  const missing = plan ? Math.max(0, plan.expected - plan.collected) : 0;
   const now = new Date();
   const monthPct = Math.round((now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) * 100);
   const planTone = planPct === null ? "navy" : planPct >= monthPct ? "green" : planPct >= monthPct - 15 ? "amber" : "red";
@@ -146,7 +145,6 @@ export default function AdminDashboard() {
       <section className="cd-kpis" aria-label="Şu oy rejasi va asosiy körsatkiçlar">
         <Kpi to="/admin/finance" icon={<Wallet size={20} />} label="Şu oy tuşişi kerak pul" value={plan ? som(plan.expected) : "—"} hint="Faol guruhlardagi öquvçilarning şu oylik tölovi" />
         <Kpi tone="green" to="/admin/finance" icon={<TrendingUp size={20} />} label="Şundan tuşgani" value={plan ? som(plan.collected) : "—"} hint="Şu oy tuşgan kurs tölovlari" />
-        <Kpi tone={missing > 0 ? "red" : "green"} to="/admin/finance" icon={<Hourglass size={20} />} label="Hali tuşmagani" value={plan ? som(missing) : "—"} hint="Kutilgan pulning tölanmagan qismi" />
         <Kpi tone={planTone} to="/admin/finance" icon={<Target size={20} />} label="Reja bajarilişi" value={planPct === null ? "—" : planPct > 100 ? "100%+" : `${planPct}%`} hint={`Oy ${monthPct}% öttdi`}>
           {plan && plan.expected > 0 && <span className="cd-plan-bar" aria-hidden="true"><em style={{ width: `${Math.min(100, planPct ?? 0)}%` }} /><u style={{ left: `${monthPct}%` }} /></span>}
         </Kpi>

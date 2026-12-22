@@ -55,7 +55,7 @@ export default function AdminLogin() {
       // Qaytish manzili berilmasa, rolning o'z bosh sahifasiga o'tiladi.
       const destination = target === 'warehouse' || target === 'branch' || target === 'qabul' || target === 'publisher'
         ? undefined
-        : from ?? (target === 'superadmin' || target === 'manager' || target === 'yurist' || target === 'accountant' || target === 'support' ? homePathFor(account.user.role) : undefined);
+        : from ?? (target === 'superadmin' || target === 'manager' || target === 'yurist' || target === 'accountant' || target === 'hr' || target === 'support' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);
       if (!isModuleSubdomain(target)) {
         window.location.assign(freshSessionUrl(moduleUrl(target, path)));

@@ -310,6 +310,10 @@ export interface Student {
   status: StudentStatus;
   dealStatus?: DealStatus;
   dealNote?: string;
+  /** Moliyachi suhbatda ma'lumot noto'g'ri deb belgilagan (anketa KPI'si menejerdan qaytarib olingan). */
+  dataWrongAt?: string | null;
+  dataWrongNote?: string | null;
+  dataWrongKpi?: number | null;
   dealAt?: string | null;
   dealByName?: string | null;
   /** Suhbatda kelishilgan narx (faqat "kelishildi" bo'lsa). */
@@ -356,6 +360,10 @@ export interface Group {
   roomName: string | null;
   teacherId: number | null;
   teacherName: string | null;
+  managerId: number | null;
+  managerName: string | null;
+  accountantId: number | null;
+  accountantName: string | null;
   schedule: GroupSlot[];
   isActive: boolean;
   createdAt: string;
@@ -375,16 +383,24 @@ export interface GroupSuggestion {
   }[];
 }
 
-export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; schedule?: GroupSlot[] };
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; managerId?: number | null; accountantId?: number | null; schedule?: GroupSlot[] };
 
 export const getGroupTeachers = () => adminApi<Array<{ id: number; fullName: string }>>("/groups/teachers");
+
+export interface GroupOwner { id: number; fullName: string; role: "manager" | "accountant"; filialId: number }
+/** Guruhga biriktiriladigan faol menejerlar va moliyachilar. */
+export const getGroupOwners = () => adminApi<GroupOwner[]>("/groups/owners");
+/** Guruhlarga menejer/moliyachi biriktirish huquqi: superadmin yoki filial bosh menejeri. */
+export const getGroupCanAssign = () => adminApi<{ canAssign: boolean }>("/groups/owners/can-assign");
+/** Biriktirilmagan guruhlarni menejerlar va moliyachilar orasida teng taqsimlaydi. */
+export const distributeGroupOwners = () => adminApi<{ assigned: number }>("/groups/owners/distribute", { method: "POST" });
 
 export interface StaffUser {
   id: number;
   fullName: string;
   email: string;
   phone: string | null;
-  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher";
+  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher" | "hr";
   isActive: boolean;
   position: string | null;
   /** Xodim filiali (markaziy rollarda va yuristda null; yurist uchun `filialIds`). */
@@ -420,6 +436,8 @@ export type DealInput = {
 };
 export const decideDeal = (id: string, input: DealInput) =>
   adminApi<Student>(`/students/${id}/deal`, { method: "POST", body: JSON.stringify(input) });
+export const markStudentDataWrong = (id: string, note: string) =>
+  adminApi<Student>(`/students/${id}/data-wrong`, { method: "POST", body: JSON.stringify({ note }) });
 export const getStudentStats = () => adminApi<StudentStats>("/students/stats");
 export const getStudent = (id: string) => adminApi<Student>(`/students/${id}`);
 export const getGroupSuggestions = (id: string) =>

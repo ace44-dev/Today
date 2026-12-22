@@ -120,7 +120,7 @@ export const createPaymentMethod = (label: string) =>
 export const updatePaymentMethod = (key: string, input: Partial<{ label: string; active: boolean }>) =>
   adminApi<PaymentMethodItem>(`/finance/payment-methods/${key}`, { method: "PATCH", body: JSON.stringify(input) });
 
-export type MonthPlan = { month: string; plan: number; students: number; income: number; percent: number; reward: number };
+export type MonthPlan = { month: string; plan: number; students: number; income: number; collected: number; percent: number; reward: number };
 export const getMonthPlan = (month?: string) => adminApi<MonthPlan>(`/finance/plan${month ? `?month=${month}` : ""}`);
 export type CoursePrice = { course: string; price: number };
 export const getCoursePrices = () => adminApi<CoursePrice[]>("/finance/course-prices");
@@ -263,6 +263,33 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
 
 // ---- Rahbar (CEO) bosh sahifasi ----
 
+export interface BookEconomicsRow {
+  id: number; title: string; active: boolean; buyPrice: number; salePrice: number;
+  boughtQty: number; boughtCost: number; soldQty: number; revenue: number; collected: number; cogs: number;
+  profit: number; margin: number | null; stockQty: number; stockCost: number; stockSale: number; neverSold: boolean; idle: boolean;
+}
+export interface BookEconomics {
+  range: { from: string; to: string };
+  /** false: bitta filial ko'rinishida olish va qoldiq (markaziy) hisoblanmaydi. */
+  central: boolean;
+  totals: {
+    boughtQty: number; boughtCost: number; soldQty: number; revenue: number; collected: number; cogs: number; profit: number; margin: number | null;
+    stockQty: number; stockCost: number; stockSale: number; idleCount: number; supplierPaid: number | null; supplierOwed: number | null;
+  };
+  books: BookEconomicsRow[];
+}
+export const getBookEconomics = (from: string, to: string) => adminApi<BookEconomics>(`/reports/books${range(from, to)}`);
+
+export interface ExpenseStats {
+  range: { from: string; to: string };
+  total: number; prevTotal: number; count: number;
+  categories: { label: string; count: number; amount: number; share: number | null; prev: number }[];
+  top: { id: number; date: string; category: string; note: string; amount: number }[];
+  months: { month: string; amount: number }[];
+  byFilial: { id: number; name: string; amount: number }[];
+}
+export const getExpenseStats = (from: string, to: string) => adminApi<ExpenseStats>(`/reports/expenses${range(from, to)}`);
+
 export interface CeoOverview {
   /** income = kurs + kitob to'lovlari; balance = income − xarajat − xodim oyligi − KPI. */
   series: { month: string; course: number; book: number; income: number; expenses: number; payroll: number; kpi: number; balance: number; students: number }[];
@@ -392,6 +419,7 @@ export interface PaperSection {
   questions: PaperQuestion[];
 }
 export interface PaperInput {
+  audience?: "student" | "staff";
   kind: PaperKind;
   /** Shablon id (`author/paperTemplates.ts`): varaq qaysi sahifada ko'rinishini belgilaydi. */
   format?: string | null;
@@ -433,7 +461,7 @@ export interface PaperSummary {
   skills: PaperSkill[];
 }
 
-export const getPapers = (filter: { kind?: string; subject?: string; status?: string; format?: string } = {}) => {
+export const getPapers = (filter: { kind?: string; subject?: string; status?: string; format?: string; audience?: "student" | "staff" } = {}) => {
   const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
   return adminApi<PaperSummary[]>(`/exam-papers${query ? `?${query}` : ""}`);
 };
@@ -463,9 +491,10 @@ export async function importPaperPdf(file: File, meta: { title: string; subject:
 /** Butun papka (PDF, Word, matn) bitta varaqqa: har fayl o'z bo'limiga, javoblar kaliti va audio fayl nomi bo'yicha ulanadi. */
 export async function importPaperPdfs(
   files: { file: File; skill: PaperSkill; role?: "questions" | "key" }[],
-  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[]; audioMap?: Array<string | null> },
+  meta: { title: string; subject: string; kind: PaperKind; format?: string; audioUrls?: string[]; audioMap?: Array<string | null>; audience?: "student" | "staff" },
 ): Promise<{ id: number; pages: number; files: number }> {
   const body = new FormData();
+  if (meta.audience) body.append("audience", meta.audience);
   for (const { file } of files) body.append("files", file);
   body.append("skills", JSON.stringify(files.map((item) => item.skill)));
   body.append("roles", JSON.stringify(files.map((item) => item.role ?? "questions")));

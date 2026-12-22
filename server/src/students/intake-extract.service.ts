@@ -127,3 +127,6 @@ export class IntakeExtractService {
     return { fields, uncertain };
   }
 }
+
+/** Import va boshqa joylarda ishlatiladigan ruxsat etilgan qiymatlar. */
+export { GRADES as INTAKE_GRADES, DISTRICTS as INTAKE_DISTRICTS, MEDIUMS as INTAKE_MEDIUMS, SOURCES as INTAKE_SOURCES };

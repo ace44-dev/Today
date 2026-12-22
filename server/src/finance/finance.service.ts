@@ -1,3 +1,4 @@
+import { groupOwnerSql, type GroupOwner } from '../groups/group-owner.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
 import { writeFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
@@ -12,6 +13,7 @@ import { daysAgo, isoDate, parseDate } from '../common/dates.js';
 import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, type Paged } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
+import { settlePlanNow } from '../kpi/kpi-hooks.js';
 import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CourseCatalogService } from '../course-catalog/course-catalog.service.js';
@@ -60,10 +62,12 @@ export class FinanceService {
     to: string | undefined,
     filters: { q?: string; method?: string; groupId?: number; paging?: PageParams | null },
     scope: FilialScope,
+    owner?: GroupOwner,
   ) {
     const range = this.range(from, to);
     const where = new WhereBuilder()
       .add((p) => `p.filial_id = ANY(${p}::int[])`, scope.ids)
+      .raw(`(p.group_id IS NULL OR ${groupOwnerSql('g', owner)})`)
       .add((p) => `p.paid_at >= ${p}::date`, range.from)
       .add((p) => `p.paid_at <= ${p}::date`, range.to)
       .add((p) => `p.method = ${p}`, filters.method)
@@ -72,7 +76,8 @@ export class FinanceService {
     const result = await queryPaged(this.dataSource, {
       select: PAYMENT_SELECT,
       countFrom: `SELECT COUNT(*)::int AS n FROM payments p
-                  JOIN student_intakes s ON s.id = p.student_id`,
+                  JOIN student_intakes s ON s.id = p.student_id
+                  LEFT JOIN groups g ON g.id = p.group_id`,
       where,
       orderBy: 'p.paid_at DESC, p.id DESC',
       paging: filters.paging ?? null,
@@ -81,7 +86,8 @@ export class FinanceService {
     if (Array.isArray(result)) return result;
     const [sum] = await this.dataSource.query(
       `SELECT COALESCE(SUM(p.amount), 0)::float8 AS total FROM payments p
-       JOIN student_intakes s ON s.id = p.student_id ${where.sql}`,
+       JOIN student_intakes s ON s.id = p.student_id
+       LEFT JOIN groups g ON g.id = p.group_id ${where.sql}`,
       where.params,
     );
     return { ...result, totalAmount: sum.total as number };
@@ -125,6 +131,7 @@ export class FinanceService {
       ],
     );
     await awardKpi(this.dataSource, { userId, ruleKey: 'payment_recorded', refType: 'payment', refId: rows[0].id, label: `Tölov: ${student.fullName}` });
+    await settlePlanNow({ filialId: student.filialId });
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
     return payment;
   }
@@ -180,6 +187,13 @@ export class FinanceService {
   async monthPlan(monthParam: string | undefined, userId: number, role: string, scope: FilialScope) {
     const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam ?? '') ? (monthParam as string) : isoDate(new Date()).slice(0, 7);
     const start = `${month}-01`;
+    // Filialda bir nechta moliyachi bo'lsa, faqat o'ziga biriktirilgan guruhlar hisoblanadi (moliyachi KPI'si bilan bir xil).
+    let strict = false;
+    if (role === 'accountant') {
+      const [{ count }] = await this.dataSource.query(`SELECT count(*)::int AS count FROM users WHERE role = 'accountant' AND is_active AND filial_id = ANY($1::int[])`, [scope.ids]);
+      strict = count > 1;
+    }
+    const owner: GroupOwner = { role, userId, strict };
     const [plan] = await this.dataSource.query(
       `SELECT COALESCE(SUM(CASE
                 WHEN date_trunc('month', m.joined_at AT TIME ZONE 'Asia/Tashkent')::date = $1::date
@@ -188,14 +202,18 @@ export class FinanceService {
                 ELSE 0 END), 0)::float8 AS plan,
               COUNT(*) FILTER (WHERE (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month'))::int AS students
        FROM group_members m JOIN groups g ON g.id = m.group_id
-       WHERE g.is_active AND g.filial_id = ANY($2::int[]) AND (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month')`,
+       WHERE g.is_active AND g.filial_id = ANY($2::int[]) AND ${groupOwnerSql('g', owner)}
+         AND (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month')`,
       [start, scope.ids],
     );
     const [income] = await this.dataSource.query(
-      `SELECT COALESCE(SUM(amount), 0)::float8 AS income FROM payments
-        WHERE filial_id = ANY($2::int[]) AND paid_at >= $1::date AND paid_at < ($1::date + interval '1 month')`,
+      `SELECT COALESCE(SUM(p.amount), 0)::float8 AS income FROM payments p
+        LEFT JOIN groups g ON g.id = p.group_id
+        WHERE p.filial_id = ANY($2::int[]) AND p.paid_at >= $1::date AND p.paid_at < ($1::date + interval '1 month')
+          AND (p.group_id IS NULL OR ${groupOwnerSql('g', owner)})`,
       [start, scope.ids],
     );
+    if (role === 'accountant') await settlePlanNow({ userId });
     // Mukofot: moliyachining o'z KPI'si; superadmin va boshqalar ko'rganda hamma moliyachilar yig'indisi.
     const [reward] = await this.dataSource.query(
       `SELECT COALESCE(SUM(e.amount), 0)::float8 AS reward
@@ -204,17 +222,9 @@ export class FinanceService {
           AND (e.filial_id IS NULL OR e.filial_id = ANY($4::int[]))`,
       [month, role !== 'accountant', userId, scope.ids],
     );
-    // Reja va bajarilishi guruhlar sahifasi bilan bir xil hisobdan olinadi: har o'quvchi uchun to'lov kutilgan summadan oshmaydi.
-    const course = await this.payroll.groupStatus(month, scope);
-    const [book] = scope.all
-      ? await this.dataSource.query(
-          `SELECT COALESCE(SUM(t.total), 0)::float8 AS expected, COALESCE(SUM(LEAST(t.paid, t.total)), 0)::float8 AS collected
-             FROM (SELECT s.unit_price * s.quantity AS total, COALESCE((SELECT SUM(p.amount) FROM bf_sale_payments p WHERE p.sale_id = s.id), 0) AS paid
-                     FROM bf_sales s WHERE s.voided_at IS NULL AND s.created_at >= $1::date AND s.created_at < ($1::date + interval '1 month')) t`,
-          [start],
-        )
-      : [{ expected: 0, collected: 0 }];
-    // "Jami kirim" reja bilan bir xil qamrovda: kurs to'lovlari + (markaz ko'rinishida) shu oy kitob uchun olingan pul.
+    // Reja va bajarilishi moliyachi KPI'si bilan bir xil hisobdan olinadi (planTotals).
+    const totals = await this.planTotals(month, scope, owner);
+    // "Jami kirim": shu oy qabul qilingan to'lovlar + (markaz ko'rinishida) shu oy kitob uchun olingan pul.
     const [bookCash] = scope.all
       ? await this.dataSource.query(
           `SELECT COALESCE(SUM(amount), 0)::float8 AS income FROM book_income
@@ -222,10 +232,37 @@ export class FinanceService {
           [start],
         )
       : [{ income: 0 }];
-    const total = course.expected + book.expected;
-    const collected = course.paid + book.collected;
+    const total = totals.expected;
+    const collected = totals.paid;
     const percent = total > 0 ? Math.round((collected / total) * 1000) / 10 : 0;
     return { month, plan: total, students: plan.students, income: income.income + bookCash.income, collected, percent, reward: reward.reward };
+  }
+
+  /**
+   * Oylik plan va undan yig'ilgani: kurs puli (guruhlar bo'yicha, har o'quvchi uchun kutilgandan oshmaydi) + shu filial(lar) kitob savdosi.
+   * Kitob savdosi guruhga bog'lanmagan, shuning uchun u faqat guruhlari ajratilmagan ko'rinishga kiradi (moliyachiga qat'iy biriktirilgan
+   * guruhlar bilan ishlaganda kitob hisobga olinmaydi). Moliya kartalari va moliyachi KPI'si shu yagona hisobdan foydalanadi.
+   */
+  async planTotals(period: string, scope: FilialScope, owner?: GroupOwner, extraDays = 0): Promise<{ expected: number; paid: number; courseExpected: number; coursePaid: number; bookExpected: number; bookPaid: number }> {
+    const course = await this.payroll.groupStatus(period, scope, owner, extraDays);
+    const [book] = owner?.strict
+      ? [{ expected: 0, collected: 0 }]
+      : await this.dataSource.query(
+          `SELECT COALESCE(SUM(t.total), 0)::float8 AS expected, COALESCE(SUM(LEAST(t.paid, t.total)), 0)::float8 AS collected
+             FROM (SELECT s.unit_price * s.quantity AS total, COALESCE((SELECT SUM(p.amount) FROM bf_sale_payments p WHERE p.sale_id = s.id), 0) AS paid
+                     FROM bf_sales s
+                    WHERE s.voided_at IS NULL AND s.created_at >= $1::date AND s.created_at < ($1::date + interval '1 month')
+                      AND s.branch_id IN (SELECT book_key FROM filials WHERE id = ANY($2::int[]))) t`,
+          [`${period}-01`, scope.ids],
+        );
+    return {
+      expected: course.expected + book.expected,
+      paid: course.paid + book.collected,
+      courseExpected: course.expected,
+      coursePaid: course.paid,
+      bookExpected: book.expected,
+      bookPaid: book.collected,
+    };
   }
 
   async coursePrices() {
@@ -261,6 +298,7 @@ export class FinanceService {
     if (!deleted[0]) throw new NotFoundException('Tölov topilmadi.');
     await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'payment_recorded' AND ref_type = 'payment' AND ref_id = $1`, [String(id)]);
     await this.uploads.remove((deleted[0] as { receipt_url?: string }).receipt_url);
+    await settlePlanNow();
     return { message: 'Tölov öçirildi.' };
   }
 
@@ -325,7 +363,7 @@ export class FinanceService {
    * Narxi belgilanmagan (0) guruhlar hisobga olinmaydi.
    */
   /** Birinchi oy summasi hali kiritilmagan a'zolar (so'nggi 90 kun) va kunlar/darslar bo'yicha taklif. */
-  async debts(groupId: number | undefined, filters: { q?: string; paging?: PageParams | null }, scope: FilialScope) {
+  async debts(groupId: number | undefined, filters: { q?: string; paging?: PageParams | null }, scope: FilialScope, owner?: GroupOwner) {
     const rows: {
       studentId: string;
       fullName: string;
@@ -346,6 +384,7 @@ export class FinanceService {
          JOIN groups g ON g.id = m.group_id
          WHERE g.is_active AND ${MEMBER_FEE} > 0
            AND g.filial_id = ANY($2::int[])
+           AND ${groupOwnerSql('g', owner)}
            AND ($1::int IS NULL OR g.id = $1::int)
        ),
        owed AS (
@@ -408,20 +447,20 @@ export class FinanceService {
   // ---- Excel hisobot uchun ma'lumot ----
 
   /** Davr bo'yicha barcha to'lov va xarajatlar (sahifalashsiz, har biri 20 000 tagacha), joriy qarzlar va 12 oylik xulosa. */
-  async reportData(from: string | undefined, to: string | undefined, scope: FilialScope) {
+  async reportData(from: string | undefined, to: string | undefined, scope: FilialScope, owner?: GroupOwner) {
     const range = this.range(from, to);
     if (range.from > range.to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
     const MAX_ROWS = 20_000;
     const payments: ReportPayment[] = await this.dataSource.query(
-      `${PAYMENT_SELECT} WHERE p.paid_at >= $1::date AND p.paid_at <= $2::date AND p.filial_id = ANY($3::int[]) ORDER BY p.paid_at, p.id LIMIT ${MAX_ROWS + 1}`,
+      `${PAYMENT_SELECT} WHERE p.paid_at >= $1::date AND p.paid_at <= $2::date AND p.filial_id = ANY($3::int[]) AND (p.group_id IS NULL OR ${groupOwnerSql('g', owner)}) ORDER BY p.paid_at, p.id LIMIT ${MAX_ROWS + 1}`,
       [range.from, range.to, scope.ids],
     );
     const expenses: ReportExpense[] = await this.dataSource.query(
       `${EXPENSE_SELECT} WHERE e.spent_at >= $1::date AND e.spent_at <= $2::date AND e.filial_id = ANY($3::int[]) ORDER BY e.spent_at, e.id LIMIT ${MAX_ROWS + 1}`,
       [range.from, range.to, scope.ids],
     );
-    const debts = (await this.debts(undefined, {}, scope)) as { items: ReportDebt[]; totals: { students: number; debt: number } };
-    const summary = await this.summary(12, scope);
+    const debts = (await this.debts(undefined, {}, scope, owner)) as { items: ReportDebt[]; totals: { students: number; debt: number } };
+    const summary = await this.summary(12, scope, owner);
     const truncated = payments.length > MAX_ROWS || expenses.length > MAX_ROWS;
     return {
       range,
@@ -439,7 +478,7 @@ export class FinanceService {
    * Oxirgi `months` oy bo'yicha tushum, xarajat va kitob buyurtmalariga
    * to'langan summa. Kitob buyurtmasi buyurtma sanasi oyiga qo'shiladi.
    */
-  async summary(months: number, scope: FilialScope) {
+  async summary(months: number, scope: FilialScope, owner?: GroupOwner) {
     // Kitob buyurtmalari filialga bog'lanmagan (4-bosqich): faqat hamma filial ko'rinib turganda hisobga olinadi.
     const [{ n: filialCount }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM filials WHERE is_active`);
     const everyFilial = scope.ids.length >= Number(filialCount);
@@ -454,8 +493,9 @@ export class FinanceService {
          FROM generate_series(0, $1::int - 1) n
        )
        SELECT to_char(m, 'YYYY-MM') AS month,
-         COALESCE((SELECT SUM(amount) FROM payments
-                   WHERE filial_id = ANY($2::int[]) AND date_trunc('month', paid_at) = m), 0)::float8 AS income,
+         COALESCE((SELECT SUM(p.amount) FROM payments p LEFT JOIN groups g ON g.id = p.group_id
+                   WHERE p.filial_id = ANY($2::int[]) AND date_trunc('month', p.paid_at) = m
+                     AND (p.group_id IS NULL OR ${groupOwnerSql('g', owner)})), 0)::float8 AS income,
          COALESCE((SELECT SUM(amount) FROM expenses
                    WHERE filial_id = ANY($2::int[]) AND date_trunc('month', spent_at) = m), 0)::float8 AS expenses,
          COALESCE((SELECT SUM(paid_amount) FROM book_orders

@@ -10,7 +10,7 @@ import { getStudentTransfers } from '../services/studentTransfersApi';
 import { panelPath } from '../services/subdomains';
 import './filial-rail.css';
 
-const RAIL_ROLES = ['superadmin', 'yurist'];
+const RAIL_ROLES = ['superadmin', 'yurist', 'hr'];
 /** Kirish va Telegram sahifalarida panel emas, shuning uchun filial ustuni chiqmaydi (eski sessiya qolgan bo'lsa ham). */
 const NO_RAIL_PATH = /^\/(?:login|telegram)(?:\/|$)/;
 
@@ -35,6 +35,8 @@ export default function FilialRail() {
     }
     let alive = true;
     getMyFilials().then((list) => alive && setFilials(list)).catch(() => alive && setFilials([]));
+    // Ko'chirish so'rovlari HR'ga yopiq: ular uchun ustun faqat filial tanlaydi.
+    if (role === 'hr') return () => { alive = false; };
     getStudentTransfers('incoming')
       .then((rows) => {
         if (!alive) return;
@@ -45,7 +47,7 @@ export default function FilialRail() {
       .catch(() => undefined);
     return () => { alive = false; };
     // Sahifa almashganda qayta yuklanadi: yangi so'rov yoki yangi filial ustunda ko'rinadi.
-  }, [eligible, location.pathname]);
+  }, [eligible, role, location.pathname]);
 
   const visible = eligible && filials.length > 1;
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function FilialRail() {
 
   return (
     <nav className={`filial-rail${isGlobalPage(location.pathname) ? ' is-global' : ''}`} aria-label="Filiallar" title={isGlobalPage(location.pathname) ? 'Bu bo‘lim umumiy: filial tanlovi unga ta’sir qilmaydi' : undefined}>
-      {role === 'superadmin' && (
+      {(role === 'superadmin' || role === 'hr') && (
         <button type="button" className={`filial-rail-item filial-rail-all${active === 'all' ? ' is-active' : ''}`} title="Barcha filiallar" aria-label="Barcha filiallar" aria-pressed={active === 'all'} onClick={() => choose('all')}>
           <Layers size={20} />
         </button>

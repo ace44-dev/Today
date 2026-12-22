@@ -31,6 +31,7 @@ const ROLE_LABELS: Record<string, string> = {
   branch: "Filial",
   yurist: "Yurist",
   accountant: "Buxgalter",
+  hr: "HR",
   support_teacher: "Support teacher",
 };
 
