@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { haptic, telegram } from '../mobile/telegramChrome';
 import {
-  hrLogin, hrMark, hrMe, hrMonth, hrTestsDue, mgDay, mgReview, mgSelfieUrl,
-  type DayStatus, type HrEmployee, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type MgDay, type MgItem,
+  hrLogin, hrMark, hrMe, hrMonth, hrMyExams, hrStartExam, hrTestsDue, mgDay, mgReview, mgSelfieUrl,
+  type DayStatus, type HrEmployee, type HrExamItem, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type MgDay, type MgItem,
 } from './hrApi';
 import { clockText, dateKey, durationText, longDate, monthTitle, shiftDate, shiftMonth, timeOf } from './hrTime';
 import LeaveTab from './LeaveTab';
 import PracticeTab from './PracticeTab';
 import TestSheet from './TestSheet';
+import ExamSheet from './ExamSheet';
 import './telegram-hr.css';
 
 type Session = { token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
@@ -113,7 +114,15 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
   const [capture, setCapture] = useState<'check-in' | 'check-out' | null>(null);
   const [due, setDue] = useState<HrTestDue | null>(null);
   const [quiz, setQuiz] = useState<HrTestKind | null>(null);
+  const [exams, setExams] = useState<HrExamItem[]>([]);
+  const [attempt, setAttempt] = useState<number | null>(null);
+  const [examError, setExamError] = useState('');
   const today = me.today;
+  useEffect(() => { hrMyExams(session.token).then(setExams).catch(() => setExams([])); }, [session.token, attempt]);
+  const startExam = async (item: HrExamItem) => {
+    setExamError('');
+    try { setAttempt(item.attemptId ?? (await hrStartExam(session.token, item.id)).attemptId); } catch (err) { setExamError((err as Error).message); }
+  };
   useEffect(() => { hrTestsDue(session.token).then(setDue).catch(() => setDue(null)); }, [session.token, me.state, quiz]);
   const dueKind: HrTestKind | null = due?.inProgress?.kind ?? (due?.assigned ? 'assigned' : due?.probationFinal ? 'probation' : due?.periodic ? 'periodic' : null);
   const first = session.employee.fullName.split(' ')[1] ?? session.employee.fullName;
@@ -167,6 +176,22 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         </div>
       )}
 
+      {exams.length > 0 && (
+        <div className="hr-exam-list">
+          {exams.map((item) => item.status === 'done' ? (
+            <div key={item.id} className="hr-test-card is-done">
+              <p>{item.title}<span>{item.needsGrading ? 'Yozma va og‘zaki qismlar baholanmoqda' : `Natija: ${item.score ?? 0} / ${item.maxScore ?? 0} ball`}</span></p>
+            </div>
+          ) : (
+            <div key={item.id} className="hr-test-card">
+              <p>{item.title}<span>{item.status === 'started' ? 'Boşlangan imtihon, davom ettiring' : `Fan imtihoni${item.durationMin ? ` · ${item.durationMin} daqiqa` : ''}`}</span></p>
+              <button onClick={() => { haptic.tap(); void startExam(item); }}>{item.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>
+            </div>
+          ))}
+          {examError && <p className="hr-note">{examError}</p>}
+        </div>
+      )}
+
       {today && today.flags.filter((f) => f !== 'manual').length > 0 && (
         <ul className="hr-flags">
           {today.flags.filter((f) => FLAG_TEXT[f]).map((flag) => <li key={flag}>{FLAG_TEXT[flag]}{flag === 'late' && today.lateMin ? ` · ${today.lateMin} daq` : ''}</li>)}
@@ -181,6 +206,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
       </div>
 
       {quiz && <TestSheet token={session.token} kind={quiz} onClose={() => setQuiz(null)} />}
+      {attempt !== null && <ExamSheet token={session.token} attemptId={attempt} onClose={() => setAttempt(null)} />}
       {capture && (
         <CaptureSheet
           kind={capture}

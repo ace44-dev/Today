@@ -5,12 +5,13 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles } from '../auth/roles.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { AssignTestDto, CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
+import { AssignExamDto, AssignTestDto, CreatePaperDto, GradeTestDto, ReplaceQuestionsDto, UpdatePaperDto } from './dto/test.dto.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { PDF_MAX_BYTES } from '../common/pdf-text.js';
 import { HrTestImportService } from './hr-test-import.service.js';
 import { HrTestPapersService } from './hr-test-papers.service.js';
 import { HrTestsService } from './hr-tests.service.js';
+import { HrExamsService } from './hr-exams.service.js';
 
 const num = (value?: string) => { const n = Number(value); return Number.isInteger(n) && n > 0 ? n : undefined; };
 
@@ -21,7 +22,7 @@ const num = (value?: string) => { const n = Number(value); return Number.isInteg
 @Roles('superadmin', 'hr')
 @Controller('hr/tests')
 export class HrTestsController {
-  constructor(private readonly tests: HrTestsService, private readonly papers: HrTestPapersService, private readonly importer: HrTestImportService) {}
+  constructor(private readonly tests: HrTestsService, private readonly papers: HrTestPapersService, private readonly importer: HrTestImportService, private readonly exams: HrExamsService) {}
 
   /** Fayldan savollarni o'qiydi (Excel yoki PDF/Word/TXT + AI). Saqlamaydi: muharrir ko'rib chiqib, o'zi saqlaydi. */
   @Post('import')
@@ -93,6 +94,26 @@ export class HrTestsController {
   @Roles('superadmin', 'hr', 'examiner')
   @Delete('assignments/:id')
   cancelAssignment(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.tests.cancelAssignment(id, scope); }
+
+  /** Fan va til imtihonlari (savol tuzuvchi varaqlari): tayinlash. */
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('exam-papers')
+  examPapers() { return this.exams.papersForAssign(); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Get('exam-assignments')
+  examAssignments(@CurrentFilial() scope: FilialScope) { return this.exams.assignments(scope); }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Post('exam-assignments')
+  @HttpCode(HttpStatus.CREATED)
+  assignExam(@Body() dto: AssignExamDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.exams.assign(request.user!.sub, scope, dto.paperId, dto.employeeIds);
+  }
+
+  @Roles('superadmin', 'hr', 'examiner')
+  @Delete('exam-assignments/:id')
+  cancelExamAssignment(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.exams.cancel(id, scope); }
 
   /** Yozma javoblari baholanishini kutayotgan testlar. */
   @Roles('superadmin', 'hr', 'examiner')

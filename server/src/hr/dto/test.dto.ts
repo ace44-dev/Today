@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsObject, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value);
@@ -139,4 +139,13 @@ export class GradeItemDto {
 export class GradeTestDto {
   @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => GradeItemDto)
   grades: GradeItemDto[];
+}
+
+export class AssignExamDto {
+  @IsInt() @Min(1) paperId!: number;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsInt({ each: true }) employeeIds!: number[];
+}
+
+export class SubmitExamDto {
+  @IsObject() answers!: Record<string, number | string>;
 }

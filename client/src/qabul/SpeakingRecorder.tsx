@@ -19,8 +19,10 @@ function pickMime(): string | undefined {
  * Speaking savoli: AI ovozi savolni o'qiydi, o'quvchi javobini mikrofonga gapirib yozadi.
  * Mikrofon faqat HTTPS (yoki localhost) da ishlaydi. Yozuv to'xtatilishi bilan serverga yuboriladi.
  */
-export default function SpeakingRecorder({ sittingId, questionId, audioUrl, recorded, onChange }: {
+export default function SpeakingRecorder({ sittingId, questionId, audioUrl, recorded, onChange, upload: send }: {
 	sittingId: number
+	/** Xodim imtihoni: yozuvni boshqa joyga yuborish. Berilmasa o'quvchi imtihoni uchun. */
+	upload?: (questionId: number, audio: Blob, durationSec: number) => Promise<unknown>
 	questionId: number
 	audioUrl?: string | null
 	recorded: boolean
@@ -52,13 +54,13 @@ export default function SpeakingRecorder({ sittingId, questionId, audioUrl, reco
 	const upload = useCallback(async (blob: Blob, duration: number) => {
 		report('uploading')
 		try {
-			await uploadSpeakingRecording(sittingId, questionId, blob, duration)
+			await (send ? send(questionId, blob, duration) : uploadSpeakingRecording(sittingId, questionId, blob, duration))
 			report('done')
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : 'Yozuvni yuborib bölmadi. Qayta yozing.')
 			report('idle')
 		}
-	}, [sittingId, questionId, report])
+	}, [sittingId, questionId, report, send])
 
 	const stop = useCallback(() => {
 		const recorder = recorderRef.current

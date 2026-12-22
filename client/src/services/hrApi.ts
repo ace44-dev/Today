@@ -339,6 +339,18 @@ export const assignTest = (paperId: number, employeeIds: number[]) =>
   adminApi<{ created: number; skipped: number; missing: number }>("/hr/tests/assignments", { method: "POST", body: JSON.stringify({ paperId, employeeIds }) });
 export const cancelTestAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/assignments/${id}`, { method: "DELETE" });
 
+// ---- Fan va til imtihonlari (savol tuzuvchi varaqlari) ----
+export interface ExamPaperChoice { id: number; title: string; subject: string; kind: string; durationMin: number | null; skills: string[]; unsupported: string | null }
+export interface ExamAssignment {
+  id: number; status: "pending" | "started" | "done"; createdAt: string; employeeId: number; employeeName: string; paperTitle: string; subject: string;
+  attemptId: number | null; attemptStatus: "in_progress" | "submitted" | null; score: number | null; maxScore: number | null; needsGrading: boolean | null;
+}
+export const listExamPapers = () => adminApi<ExamPaperChoice[]>("/hr/tests/exam-papers");
+export const listExamAssignments = () => adminApi<ExamAssignment[]>("/hr/tests/exam-assignments");
+export const assignExam = (paperId: number, employeeIds: number[]) =>
+  adminApi<{ created: number; skipped: number }>("/hr/tests/exam-assignments", { method: "POST", body: JSON.stringify({ paperId, employeeIds }) });
+export const cancelExamAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/exam-assignments/${id}`, { method: "DELETE" });
+
 // ---- Bosh sahifa ----
 export interface DashboardPerson { employeeId: number; fullName: string; positionName: string | null; filialName: string | null; startTime: string | null; lateMin: number | null; checkInAt: string | null }
 export interface HrDashboard {

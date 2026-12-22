@@ -92,6 +92,20 @@ export type HrTestMistake = { text: string; yourAnswer: string | null; correctAn
 export type HrTestResult = { id: number; status: 'done' | 'grading'; correct: number; total: number; open: number; percent: number | null; level: string | null; passed: boolean | null; passPercent: number; mistakes: HrTestMistake[] };
 
 const json = { 'Content-Type': 'application/json' };
+/* ---------------- Fan va til imtihonlari (savol tuzuvchi varaqlari) ---------------- */
+export type HrExamItem = { id: number; status: 'pending' | 'started' | 'done'; title: string; subject: string; durationMin: number | null; attemptId: number | null; attemptStatus: 'in_progress' | 'submitted' | null; score: number | null; maxScore: number | null; needsGrading: boolean | null };
+export const hrMyExams = (token: string) => request<HrExamItem[]>('/hr/me/exams', token);
+export const hrStartExam = (token: string, assignmentId: number) => request<{ attemptId: number }>(`/hr/me/exams/${assignmentId}/start`, token, { method: 'POST' });
+export const hrExamPaper = (token: string, attemptId: number) => request<import('../../services/examEventsApi').SittingPaper>(`/hr/me/exam-attempts/${attemptId}/paper`, token);
+export const hrSubmitExam = (token: string, attemptId: number, answers: Record<string, number | string>) =>
+  request<{ saved: boolean; score: number; maxScore: number; needsGrading: boolean }>(`/hr/me/exam-attempts/${attemptId}/submit`, token, { method: 'POST', body: JSON.stringify({ answers }) }, { 'Content-Type': 'application/json' });
+export const hrUploadExamRecording = (token: string, attemptId: number, questionId: number, audio: Blob, durationSec: number) => {
+  const form = new FormData();
+  form.append('durationSec', String(durationSec));
+  form.append('file', audio, 'answer');
+  return request<{ saved: boolean }>(`/hr/me/exam-attempts/${attemptId}/speaking/${questionId}`, token, { method: 'POST', body: form });
+};
+
 export const hrTestsDue = (token: string) => request<HrTestDue>('/hr/me/tests/due', token);
 export const hrTestStart = (token: string, kind: HrTestKind) =>
   request<HrTestStart>('/hr/me/tests/start', token, { method: 'POST', headers: json, body: JSON.stringify({ kind }) });

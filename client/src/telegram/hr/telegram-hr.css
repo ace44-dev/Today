@@ -226,3 +226,10 @@
 .hr-balance-main b { font-size:26px; }
 .hr-balance-main span { font-size:13px; color:var(--hr-muted); }
 .hr-quiz-opt.right:disabled, .hr-quiz-opt.wrong:disabled { opacity:1; }
+
+/* Fan va til imtihoni: to'liq ekran */
+.hr-exam-sheet { position:fixed; inset:0; z-index:60; overflow:auto; background:var(--hr-bg, #fff); -webkit-overflow-scrolling:touch; }
+.hr-exam-leave { display:block; margin:4px auto 24px; border:0; border-radius:12px; padding:10px 16px; font:inherit; font-size:13px; font-weight:600; background:rgba(15,23,42,.82); color:#fff; }
+.hr-exam-list { margin:12px 0 0; display:grid; gap:10px; }
+.hr-exam-list .hr-test-card { margin:0; }
+.hr-exam-list .hr-test-card.is-done { background:color-mix(in srgb, var(--hr-muted) 10%, transparent); }

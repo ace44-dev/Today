@@ -56,7 +56,14 @@ function loadAnswers(sittingId: number): Answers {
  * Guruh imtihoni (oraliq, yakuniy, mock): butun varaq bir sahifada. Vaqt serverdagi muddatga qarab sanaladi,
  * javoblar qurilmada saqlanadi (sahifa yangilansa yo'qolmaydi), muddat tugasa o'zi topshiriladi.
  */
-export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }: { sittingId: number; onSubmitted: () => void; lock?: boolean }) {
+/** Varaqni qayerdan olish va javobni qayerga yuborish: o'quvchi imtihoni (standart) yoki xodim imtihoni (Mini App). */
+export type PaperRunnerSource = {
+	getPaper: () => Promise<SittingPaper>
+	submit: (answers: Answers) => Promise<unknown>
+	upload?: (questionId: number, audio: Blob, durationSec: number) => Promise<unknown>
+}
+
+export default function PaperTestRunner({ sittingId, onSubmitted, lock = false, source }: { sittingId: number; onSubmitted: () => void; lock?: boolean; source?: PaperRunnerSource }) {
 	const [paper, setPaper] = useState<SittingPaper | null>(null)
 	const [loadError, setLoadError] = useState('')
 	const [answers, setAnswers] = useState<Answers>(() => loadAnswers(sittingId))
@@ -86,7 +93,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 
 	const load = useCallback(() => {
 		setLoadError('')
-		getSittingPaper(sittingId).then(
+		;(source ? source.getPaper() : getSittingPaper(sittingId)).then(
 			loaded => {
 				deadlineRef.current = loaded.remainingSec === null ? null : Date.now() + loaded.remainingSec * 1000
 				setSecondsLeft(loaded.remainingSec)
@@ -95,7 +102,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 			},
 			cause => setLoadError(cause instanceof Error ? cause.message : 'Varaqni yuklab bölmadi.'),
 		)
-	}, [sittingId])
+	}, [sittingId, source])
 	useEffect(load, [load])
 
 	useEffect(() => {
@@ -110,7 +117,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 		setSending(true)
 		setError('')
 		try {
-			await submitSitting(sittingId, answers)
+			await (source ? source.submit(answers) : submitSitting(sittingId, answers))
 			try {
 				window.localStorage.removeItem(storeKey(sittingId))
 				window.localStorage.removeItem(stageKey(sittingId))
@@ -124,7 +131,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 		} finally {
 			setSending(false)
 		}
-	}, [sittingId, answers, onSubmitted])
+	}, [sittingId, answers, onSubmitted, source])
 
 	const examLock = useExamLock({
 		enabled: lock && Boolean(paper) && !sent,
@@ -370,7 +377,7 @@ export default function PaperTestRunner({ sittingId, onSubmitted, lock = false }
 											))}
 										</div>
 									) : question.kind === 'open' && section.skill === 'speaking' ? (
-										<SpeakingRecorder sittingId={sittingId} questionId={question.id} audioUrl={question.audioUrl} recorded={recordedIds.has(question.id)} onChange={state => markSpeaking(question.id, state)} />
+										<SpeakingRecorder sittingId={sittingId} upload={source?.upload} questionId={question.id} audioUrl={question.audioUrl} recorded={recordedIds.has(question.id)} onChange={state => markSpeaking(question.id, state)} />
 									) : question.kind === 'open' ? (
 										<div className="paper-open">
 											<textarea value={typeof given === 'string' ? given : ''} maxLength={8000} rows={12} spellCheck={false} placeholder="Javobingizni şu yerga yozing" aria-label={`${number}-topşiriq javobi`} onChange={event => setAnswer(question, event.target.value)} />

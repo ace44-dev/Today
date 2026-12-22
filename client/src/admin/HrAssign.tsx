@@ -5,6 +5,7 @@ import {
   type AssignableEmployee, type TestAssignment, type TestPaper,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
+import HrExamAssign from "./HrExamAssign";
 import { Badge, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const stateOf = (a: TestAssignment) => {
@@ -16,6 +17,7 @@ const stateOf = (a: TestAssignment) => {
 
 /** Imtihon boşlaş: aniq varaqni bir yoki bir nechta xodimga tayinlaydi; xodim Telegram Mini App'da topşiradi. */
 export default function HrAssign({ onChanged }: { onChanged?: () => void }) {
+  const [mode, setMode] = useState<"test" | "exam">("test");
   const [papers, setPapers] = useState<TestPaper[]>([]);
   const [employees, setEmployees] = useState<AssignableEmployee[]>([]);
   const [assignments, setAssignments] = useState<TestAssignment[]>([]);
@@ -53,7 +55,19 @@ export default function HrAssign({ onChanged }: { onChanged?: () => void }) {
     try { await cancelTestAssignment(id); await loadAssignments(); } catch (err) { setError((err as Error).message); }
   };
 
+  const switcher = (
+    <div className="mb-4 inline-flex rounded-xl bg-white p-1" role="tablist" aria-label="Imtihon turi">
+      {([["test", "Test varag‘i"], ["exam", "Fan imtihoni"]] as const).map(([key, label]) => (
+        <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)}
+          className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold ${mode === key ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-50"}`}>{label}</button>
+      ))}
+    </div>
+  );
+  if (mode === "exam") return <div>{switcher}<HrExamAssign onChanged={onChanged} /></div>;
+
   return (
+    <div>
+    {switcher}
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="rounded-2xl border border-gray-200 bg-white p-4">
         <h2 className="mb-3 text-base font-semibold text-gray-900">Imtihon boşlaş</h2>
@@ -106,6 +120,7 @@ export default function HrAssign({ onChanged }: { onChanged?: () => void }) {
           </ul>
         )}
       </section>
+    </div>
     </div>
   );
 }

@@ -3,14 +3,16 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { MarkBodyDto } from './dto/me.dto.js';
-import { FinishTestDto, PracticeCheckDto, StartTestDto } from './dto/test.dto.js';
+import { FinishTestDto, PracticeCheckDto, StartTestDto, SubmitExamDto } from './dto/test.dto.js';
 import { HrPracticeService } from './hr-practice.service.js';
+import { HrExamsService } from './hr-exams.service.js';
 import { LeaveRequestDto } from './dto/payroll.dto.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { HrPayrollService } from './hr-payroll.service.js';
 import { HrTestsService } from './hr-tests.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrMeGuard, type HrSessionRequest } from './hr-session.js';
+import { RECORDING_MAX_BYTES } from '../exam-events/speaking-recordings.service.js';
 import { removeSelfie, saveSelfie, SELFIE_MAX_BYTES } from './hr-selfie.storage.js';
 
 /** Xodimning o'z davomati: faqat Telegram Mini App sessiyasi bilan (`HrMeGuard`). */
@@ -23,7 +25,32 @@ export class HrMeController {
     private readonly tests: HrTestsService,
     private readonly payroll: HrPayrollService,
     private readonly practice: HrPracticeService,
+    private readonly exams: HrExamsService,
   ) {}
+
+  /** Fan va til imtihonlari: tayinlanganlar, boshlash, varaq, topshirish va Speaking yozuvi. */
+  @Get('exams')
+  myExams(@Req() request: HrSessionRequest) { return this.exams.mine(request.hrEmployeeId!); }
+
+  @Post('exams/:id/start')
+  startExam(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) { return this.exams.start(request.hrEmployeeId!, id); }
+
+  @Get('exam-attempts/:id/paper')
+  examPaper(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) { return this.exams.getPaper(request.hrEmployeeId!, id); }
+
+  @Post('exam-attempts/:id/submit')
+  @HttpCode(HttpStatus.OK)
+  submitExam(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number, @Body() dto: SubmitExamDto) { return this.exams.submit(request.hrEmployeeId!, id, dto.answers); }
+
+  @Post('exam-attempts/:id/speaking/:questionId')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: RECORDING_MAX_BYTES, files: 1 } }))
+  examRecording(
+    @Req() request: HrSessionRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('questionId', ParseIntPipe) questionId: number,
+    @UploadedFile() file?: Express.Multer.File,
+    @Body('durationSec') durationSec?: string,
+  ) { return this.exams.saveRecording(request.hrEmployeeId!, id, questionId, file, durationSec); }
 
   @Get('leaves')
   leaves(@Req() request: HrSessionRequest) {
