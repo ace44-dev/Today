@@ -30,7 +30,6 @@ import ExamEventsPage from './admin/ExamEventsPage';
 import GroupsPage from './admin/GroupsPage';
 import UsersPage from './admin/UsersPage';
 import SalariesPage from './admin/SalariesPage';
-import EmployeesPage from './admin/EmployeesPage';
 import EmployeesImportPage from './admin/EmployeesImportPage';
 import HrAttendancePage from './admin/HrAttendancePage';
 import HrGradingPage from './admin/HrGrading';
@@ -39,9 +38,9 @@ import HrTestsPage from './admin/HrTestsPage';
 import { StaffExamEditorPage, StaffExamsPage } from './hr/StaffExams';
 import HrTestEditorPage from './admin/HrTestEditorPage';
 import HrLeavesPage from './admin/HrLeavesPage';
-import HrExamResultsPage from './admin/HrExamResults';
+import HrResultsPage from './admin/HrExamResults';
 import HrPayrollPage from './admin/HrPayrollPage';
-import HrApplicationsPage from './admin/HrApplicationsPage';
+import HrPeoplePage from './admin/HrPeoplePage';
 import EmployeeProfilePage from './admin/EmployeeProfilePage';
 import VacancyPage from './vacancy/VacancyPage';
 import HrSettingsPage from './admin/HrSettingsPage';
@@ -255,14 +254,14 @@ function hrRoutes(prefix: string) {
         <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'tests' : 'dashboard'} replace />} />
         <Route path="dashboard" element={<HrDashboardPage />} />
         <Route path="grading" element={<HrGradingPage />} />
-        <Route path="employees" element={<EmployeesPage />} />
+        <Route path="employees" element={<HrPeoplePage />} />
         <Route path="employees/import" element={<EmployeesImportPage />} />
         <Route path="employees/:id" element={<EmployeeProfilePage />} />
         <Route path="attendance" element={<HrAttendancePage />} />
-        <Route path="applications" element={<HrApplicationsPage />} />
+        <Route path="applications" element={<Navigate to={`${prefix}/employees?view=applications`} replace />} />
         <Route path="leaves" element={<HrLeavesPage />} />
         <Route path="payroll" element={<HrPayrollPage />} />
-        <Route path="results" element={<HrExamResultsPage />} />
+        <Route path="results" element={<HrResultsPage />} />
         <Route path="exams" element={<StaffExamsPage />} />
         <Route path="exams/:slug" element={<StaffExamsPage />} />
         <Route path="exams/:slug/:id" element={<StaffExamEditorPage />} />

@@ -21,7 +21,7 @@ const publicOrigin = () => window.location.origin.replace(/\/\/hr\./, "//");
 const applyLink = (filialId: number) => `${publicOrigin()}/vakansiya?f=${filialId}`;
 
 /** HR: ishga kirish arizalari. Nomzod QR kod orqali ochiq sahifani to'ldiradi. */
-export default function HrApplicationsPage() {
+export default function HrApplicationsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [items, setItems] = useState<HrApplication[]>([]);
   const [stats, setStats] = useState<Record<ApplicationStatus, number>>({ new: 0, review: 0, invited: 0, rejected: 0 });
   const [status, setStatus] = useState<"" | ApplicationStatus>("");
@@ -40,8 +40,12 @@ export default function HrApplicationsPage() {
 
   return (
     <div>
-      <PageHeader icon={<Inbox size={20} />} title="Arizalar" description="Ishga kirmoqchi bölganlar QR kod orqali ariza qoldiradi. Yaroqli nomzodni sinovga taklif qiling."
+      {embedded ? (
+        <div className="mb-4 flex justify-end"><button type="button" className={secondaryButton} onClick={() => setQr(true)}><QrCode size={16} />QR kod</button></div>
+      ) : (
+        <PageHeader icon={<Inbox size={20} />} title="Arizalar" description="Ishga kirmoqchi bölganlar QR kod orqali ariza qoldiradi. Yaroqli nomzodni sinovga taklif qiling."
         actions={<button type="button" className={secondaryButton} onClick={() => setQr(true)}><QrCode size={16} />QR kod</button>} />
+      )}
       <ErrorNote message={error} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (

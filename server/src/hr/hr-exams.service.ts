@@ -92,6 +92,26 @@ export class HrExamsService {
     return { ok: true };
   }
 
+  /**
+   * Qurilmada (planşet yoki kompyuter) HR nazoratida topşirish: HR hisobi xodim nomidan imtihonni boşlaydi va topşiradi.
+   * Xodim filial doirasida topiladi; boşqa filial xodimiga tegib bö‘lmaydi.
+   */
+  private async deviceEmployee(table: 'attempt' | 'assignment', id: number, scope: FilialScope): Promise<number> {
+    const sql = table === 'attempt'
+      ? `SELECT t.employee_id AS id FROM hr_exam_attempts t JOIN employees e ON e.id = t.employee_id WHERE t.id = $1 AND ${this.scopeSql(scope, '$2')}`
+      : `SELECT a.employee_id AS id FROM hr_exam_assignments a JOIN employees e ON e.id = a.employee_id WHERE a.id = $1 AND ${this.scopeSql(scope, '$2')}`;
+    const [row] = await this.dataSource.query(sql, [id, scope.ids]);
+    if (!row) throw new NotFoundException('Imtihon topilmadi.');
+    return row.id as number;
+  }
+
+  async startOnDevice(assignmentId: number, scope: FilialScope) { return this.start(await this.deviceEmployee('assignment', assignmentId, scope), assignmentId); }
+  async devicePaper(attemptId: number, scope: FilialScope) { return this.getPaper(await this.deviceEmployee('attempt', attemptId, scope), attemptId); }
+  async deviceSubmit(attemptId: number, scope: FilialScope, answers: Record<string, number | string>) { return this.submit(await this.deviceEmployee('attempt', attemptId, scope), attemptId, answers); }
+  async deviceRecording(attemptId: number, questionId: number, scope: FilialScope, file: Express.Multer.File | undefined, durationSec?: unknown) {
+    return this.saveRecording(await this.deviceEmployee('attempt', attemptId, scope), attemptId, questionId, file, durationSec);
+  }
+
   /** Xodimning o'z imtihonlari (Mini App bosh sahifasi). */
   async mine(employeeId: number) {
     const rows = await this.dataSource.query(

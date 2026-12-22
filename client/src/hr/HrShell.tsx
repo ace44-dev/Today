@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, Inbox, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet } from 'lucide-react';
+import { ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
-const ROLE_LABEL = { hr: 'HR', superadmin: 'Superadmin', examiner: 'Imtihonçi' } as const;
+const ROLE_LABEL = { hr: 'HR', superadmin: 'Superadmin' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
@@ -28,17 +28,15 @@ export default function HrShell() {
   const allItems = [
     { label: 'Bosh sahifa', path: `${base}/dashboard`, icon: Home },
     { label: 'Xodimlar', path: `${base}/employees`, icon: UsersRound },
-    { label: 'Arizalar', path: `${base}/applications`, icon: Inbox },
     { label: 'Davomat', path: `${base}/attendance`, icon: CalendarCheck },
     { label: 'Ta‘tillar', path: `${base}/leaves`, icon: CalendarOff },
     { label: 'Oylik', path: `${base}/payroll`, icon: Wallet },
-    { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck, examiner: true },
-    { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn, examiner: true },
+    { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck },
     { label: 'Fan imtihonlari', path: `${base}/exams`, icon: GraduationCap },
+    { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
   ];
-  // Imtihonchi HR panelida bitta joyda ishlaydi: Testlar (imtihon boşlaş, baholaş, natijalar). Xodimlar, oylik va sozlamalar unga yopiq.
-  const items = user?.role === 'examiner' ? allItems.filter((item) => 'examiner' in item) : allItems;
+  const items = allItems;
   const current = items.find((item) => pathname.startsWith(item.path));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 

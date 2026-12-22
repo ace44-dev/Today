@@ -1,14 +1,60 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChartColumn, Search } from "lucide-react";
-import { listExamResults, listExamSubjects, type ExamResults, type ExamSubjectChoice } from "../services/hrApi";
+import { levelLabel, listExamResults, listExamSubjects, listTestResults, type ExamResults, type ExamSubjectChoice, type TestResult } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, PageHeader, inputClass } from "./ui";
 
 const fmt = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`; };
 
-/** Natijalar: xodimlar topşirgan fan imtihonlari (mashq kirmaydi). Fan, xodim ismi bo‘yiça qidiriş, daraja va baholanish holati. */
-export default function HrExamResultsPage() {
+/** Natijalar: ikki tab, Fan imtihonlari va Testlar (bölim testlari). Mashq natijalari körinmaydi. */
+export default function HrResultsPage() {
+  const [view, setView] = useState<"exams" | "tests">("exams");
+  return (
+    <div className="space-y-5">
+      <PageHeader icon={<ChartColumn size={20} />} title="Natijalar" description="Xodimlar topşirgan imtihon va testlar natijalari. Mashq natijalari bu yerda körinmaydi." />
+      <div className="flex gap-2" role="tablist">
+        {([["exams", "Fan imtihonlari"], ["tests", "Testlar"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>{label}</button>
+        ))}
+      </div>
+      {view === "exams" ? <ExamResultsView /> : <TestResultsView />}
+    </div>
+  );
+}
+
+function TestResultsView() {
+  const [results, setResults] = useState<TestResult[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { listTestResults().then(setResults).catch((err: Error) => setError(err.message)); }, []);
+  if (error) return <ErrorNote message={error} />;
+  if (results && results.length === 0) return <p className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-12 text-center text-sm text-gray-500">Hali topşirilgan test yöq.</p>;
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+      <table className="w-full min-w-[720px] text-left text-sm">
+        <thead className="border-b border-gray-100 text-xs text-gray-500"><tr>
+          <th className="px-4 py-3 font-semibold">Xodim</th><th className="px-3 py-3 font-semibold">Test</th><th className="px-3 py-3 font-semibold">Tür</th>
+          <th className="px-3 py-3 text-right font-semibold">Natija</th><th className="px-3 py-3 font-semibold">Daraja</th><th className="px-3 py-3 font-semibold">Sana</th>
+        </tr></thead>
+        <tbody>
+          {(results ?? []).map((r) => (
+            <tr key={r.id} className="border-b border-gray-50 last:border-0">
+              <td className="px-4 py-3"><span className="block font-semibold text-gray-900">{r.employeeName}</span><span className="block text-xs text-gray-500">{r.departmentName}</span></td>
+              <td className="px-3 py-3 text-gray-700">{r.paperTitle ?? "—"}</td>
+              <td className="px-3 py-3 text-gray-700">{r.kind === "probation" ? "Yakuniy" : r.kind === "assigned" ? "Tayinlangan" : "Davriy"}</td>
+              <td className="px-3 py-3 text-right tabular-nums"><Badge className={r.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}>{r.percent}% · {r.correct}/{r.total}</Badge></td>
+              <td className="px-3 py-3 text-gray-700">{r.level ? levelLabel(r.level) : "—"}</td>
+              <td className="px-3 py-3 text-gray-500">{r.finishedAt.slice(0, 10)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ExamResultsView() {
   const [subjects, setSubjects] = useState<ExamSubjectChoice[]>([]);
   const [subject, setSubject] = useState("");
   const [search, setSearch] = useState("");
@@ -31,7 +77,6 @@ export default function HrExamResultsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader icon={<ChartColumn size={20} />} title="Natijalar" description="Xodimlar topşirgan fan va til imtihonlari natijalari. Mashq natijalari bu yerda körinmaydi." />
       <ErrorNote message={error} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {cards.map((card) => (

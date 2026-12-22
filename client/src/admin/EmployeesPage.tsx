@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FileSpreadsheet, UserPlus, UsersRound } from "lucide-react";
+import { FileSpreadsheet, Timer, UserPlus, UsersRound } from "lucide-react";
 import { hrPath } from "../services/subdomains";
 import {
   STATUS_OPTIONS,
@@ -11,6 +11,7 @@ import {
   type HrDepartment,
 } from "../services/hrApi";
 import EmployeeDialog from "./EmployeeDialog";
+import ProbationQuickAdd from "./ProbationQuickAdd";
 import { STATUS_LABEL, STATUS_STYLE } from "./employeeStatus";
 import { SearchBox, FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
@@ -23,9 +24,9 @@ const fmtDate = (iso: string | null) => (iso ? iso.split("-").reverse().join("."
 const initials = (item: EmployeeListItem) => `${item.lastName.charAt(0)}${item.firstName.charAt(0)}`.toUpperCase();
 
 /** HR: xodimlar kartalari ro'yxati. Qo'shish, tahrirlash va Excel'dan yuklash. */
-export default function EmployeesPage() {
+export default function EmployeesPage({ embedded = false, lockStatus }: { embedded?: boolean; lockStatus?: string } = {}) {
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(lockStatus ?? "");
   const [department, setDepartment] = useState("");
   const [items, setItems] = useState<EmployeeListItem[]>([]);
   const [stats, setStats] = useState<EmployeeStats | null>(null);
@@ -33,6 +34,7 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<{ id: number | null } | null>(null);
+  const [quick, setQuick] = useState(false);
   const search = useDebounced(query.trim());
   const navigate = useNavigate();
 
@@ -53,18 +55,28 @@ export default function EmployeesPage() {
 
   return (
     <div>
-      <PageHeader
-        icon={<UsersRound size={20} />}
-        title="Xodimlar (HR)"
-        description="Kadrlar kartasi: şaxsiy va iş ma’lumotlari. Tizimga kirmaydigan xodimlar ham şu yerda."
-        actions={(
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
           <>
             <Link to={hrPath("/employees/import")} className={secondaryButton}><FileSpreadsheet size={16} /> Excel’dan yuklaş</Link>
-            <button type="button" className={primaryButton} onClick={() => setDialog({ id: null })}><UserPlus size={16} /> Xodim qöşiş</button>
+            <button type="button" className={secondaryButton} onClick={() => setDialog({ id: null })}><UserPlus size={16} /> Xodim qöşiş</button>
+            <button type="button" className={primaryButton} onClick={() => setQuick(true)}><Timer size={16} /> Sinovdagi xodim</button>
           </>
-        )}
-      />
-
+        </div>
+      ) : (
+        <PageHeader
+          icon={<UsersRound size={20} />}
+          title="Xodimlar (HR)"
+          description="Kadrlar kartasi: şaxsiy va iş ma’lumotlari. Tizimga kirmaydigan xodimlar ham şu yerda."
+          actions={(
+          <>
+            <Link to={hrPath("/employees/import")} className={secondaryButton}><FileSpreadsheet size={16} /> Excel’dan yuklaş</Link>
+            <button type="button" className={secondaryButton} onClick={() => setDialog({ id: null })}><UserPlus size={16} /> Xodim qöşiş</button>
+            <button type="button" className={primaryButton} onClick={() => setQuick(true)}><Timer size={16} /> Sinovdagi xodim</button>
+          </>
+          )}
+        />
+      )}
 
       {stats && (
         <div className="mb-4 flex flex-wrap gap-2 text-sm">
@@ -78,7 +90,7 @@ export default function EmployeesPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Ism, telefon yoki PINFL" className="md:w-80" />
-        <FilterSelect label="Holat" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
+        {!lockStatus && <FilterSelect label="Holat" value={status} onChange={setStatus} options={STATUS_OPTIONS} />}
         <FilterSelect label="Bölim" value={department} onChange={setDepartment} options={structure.map((item) => ({ value: String(item.id), label: item.name }))} />
       </div>
 
@@ -131,6 +143,7 @@ export default function EmployeesPage() {
         {loading && <p className="p-6 text-center text-sm text-gray-500">Yuklanmoqda…</p>}
       </div>
 
+      {quick && <ProbationQuickAdd structure={structure} onClose={() => setQuick(false)} />}
       {dialog && (
         <EmployeeDialog
           employeeId={dialog.id}

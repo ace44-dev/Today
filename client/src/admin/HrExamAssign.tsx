@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Search, Send, X } from "lucide-react";
+import { Monitor, Search, Send, X } from "lucide-react";
 import {
-  assignExamRandom, cancelExamAssignment, listAssignableEmployees, listExamAssignments, listExamSubjects,
+  assignExamRandom, cancelExamAssignment, listAssignableEmployees, listExamAssignments, listExamSubjects, startExamOnDevice,
   type AssignableEmployee, type ExamAssignment, type ExamSubjectChoice,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
+import StaffExamDevice from "./StaffExamDevice";
 import { Badge, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const stateOf = (a: ExamAssignment) => {
@@ -25,6 +26,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [device, setDevice] = useState<{ attemptId: number; name: string } | null>(null);
 
   const load = useCallback(() => listExamAssignments().then(setAssignments).catch((err: Error) => setError(err.message)), []);
   useEffect(() => {
@@ -47,6 +49,10 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
       setNote(`${r.created} ta xodimga tayinlandi${r.skipped ? `, ${r.skipped} tasida ${subject} imtihoni allaqachon kutilmoqda` : ""}${r.repeated ? `. ${r.repeated} tasida hamma varaq ishlangan, eng eskisi qaytarildi` : ""}.`);
       setPicked(new Set()); await load(); onChanged?.();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  };
+  const startHere = async (a: ExamAssignment) => {
+    try { const { attemptId } = await startExamOnDevice(a.id); setDevice({ attemptId, name: a.employeeName }); setError(""); }
+    catch (err) { setError((err as Error).message); }
   };
   const cancel = async (id: number) => {
     try { await cancelExamAssignment(id); await load(); } catch (err) { setError((err as Error).message); }
@@ -99,6 +105,9 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
                   <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-gray-900">{a.employeeName}</span>
                     <span className="block truncate text-xs text-gray-500">{a.paperTitle} · {a.subject} · {a.createdAt.slice(0, 10)}</span></span>
                   <Badge className={st.cls}>{st.label}</Badge>
+                  {(a.status === "pending" || a.status === "started") && (
+                    <button type="button" className={primaryButton} onClick={() => void startHere(a)}><Monitor size={14} />{a.status === "started" ? "Davom ettiriş" : "Shu qurilmada"}</button>
+                  )}
                   {a.status === "pending" && <button type="button" className={secondaryButton} onClick={() => void cancel(a.id)} aria-label={`${a.employeeName} imtihonini bekor qilish`}><X size={14} /></button>}
                 </li>
               );
@@ -106,6 +115,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
           </ul>
         )}
       </section>
+      {device && <StaffExamDevice attemptId={device.attemptId} employeeName={device.name} onClose={() => { setDevice(null); void load(); }} />}
     </div>
   );
 }

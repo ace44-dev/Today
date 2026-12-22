@@ -363,6 +363,17 @@ export interface ExamResultRow {
 export interface ExamResults { items: ExamResultRow[]; summary: { total: number; graded: number; pending: number; averagePercent: number | null } }
 export const listExamResults = (subject: string, q: string) =>
   adminApi<ExamResults>(`/hr/tests/exam-results?${new URLSearchParams({ ...(subject ? { subject } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`);
+/** Qurilmada (planşet yoki kompyuter) HR nazoratida topşirish: boşlash, varaq, topşirish va Speaking yozuvi. */
+export const startExamOnDevice = (assignmentId: number) => adminApi<{ attemptId: number }>(`/hr/tests/exam-assignments/${assignmentId}/start-device`, { method: "POST" });
+export const deviceExamPaper = (attemptId: number) => adminApi<import("./examEventsApi").SittingPaper>(`/hr/tests/exam-device/${attemptId}/paper`);
+export const deviceSubmitExam = (attemptId: number, answers: Record<string, number | string>) =>
+  adminApi<{ saved: boolean; score: number; maxScore: number; needsGrading: boolean; openCount?: number }>(`/hr/tests/exam-device/${attemptId}/submit`, { method: "POST", body: JSON.stringify({ answers }) });
+export function deviceUploadExamRecording(attemptId: number, questionId: number, audio: Blob, durationSec: number) {
+  const body = new FormData();
+  body.append("durationSec", String(durationSec));
+  body.append("file", audio, "answer");
+  return adminApi<{ saved: boolean }>(`/hr/tests/exam-device/${attemptId}/speaking/${questionId}`, { method: "POST", body });
+}
 export const cancelExamAssignment = (id: number) => adminApi<{ ok: boolean }>(`/hr/tests/exam-assignments/${id}`, { method: "DELETE" });
 
 export interface ExamGradingQueueItem { id: number; employeeName: string; title: string; subject: string; submittedAt: string; score: number; maxScore: number }

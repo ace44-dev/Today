@@ -12,7 +12,7 @@ import { PDF_MAX_BYTES, PdfImportService } from './pdf-import.service.js';
 @ApiTags('Exam papers')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('superadmin', 'author', 'hr', 'examiner')
+@Roles('superadmin', 'author', 'hr')
 @Controller('exam-papers')
 export class ExamPapersController {
   constructor(
@@ -23,7 +23,7 @@ export class ExamPapersController {
   /** Qaysi varaqlar bilan ishlash mumkin: HR va imtihonchi faqat xodim varaqlari, muallif faqat o'quvchi varaqlari, superadmin ikkalasi (so'rovda `audience`). */
   private audienceFor(request: AuthenticatedRequest, requested?: string): PaperAudience {
     const role = request.user!.role;
-    if (role === 'hr' || role === 'examiner') return 'staff';
+    if (role === 'hr') return 'staff';
     if (role === 'author') return 'student';
     return requested === 'staff' ? 'staff' : 'student';
   }
