@@ -5,6 +5,8 @@ export interface PlanRule {
   currency: string;
   usdRate: number;
   graceDays: number;
+  /** Reja kamida shu foiz yig'ilmasa KPI berilmaydi (0 = chegara yo'q). */
+  minPercent: number;
 }
 
 /** Qoidadagi summa so'mda (dollar bo'lsa kursga ko'paytiriladi). */
@@ -13,9 +15,13 @@ export function fixedPlanAmount(rule: Pick<PlanRule, 'amount' | 'currency' | 'us
   return Math.max(0, Math.round(rule.amount * factor));
 }
 
-/** Plan foiziga mos KPI (so'm): foiz 0 dan 100 gacha cheklanadi, 100 dan oshganda ortiqcha berilmaydi. */
-export function planKpiAmount(fixed: number, percent: number): number {
+/**
+ * Plan foiziga mos KPI (so'm): foiz 0 dan 100 gacha cheklanadi, 100 dan oshganda ortiqcha berilmaydi.
+ * `minPercent` dan kam bajarilsa KPI berilmaydi; chegaradan o'tgach oddiy hisob davom etadi.
+ */
+export function planKpiAmount(fixed: number, percent: number, minPercent = 0): number {
   if (!Number.isFinite(percent) || fixed <= 0) return 0;
+  if (percent < Math.max(0, minPercent)) return 0;
   return Math.round((fixed * Math.min(100, Math.max(0, percent))) / 100);
 }
 

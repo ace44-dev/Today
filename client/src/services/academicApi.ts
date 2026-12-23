@@ -120,7 +120,7 @@ export const createPaymentMethod = (label: string) =>
 export const updatePaymentMethod = (key: string, input: Partial<{ label: string; active: boolean }>) =>
   adminApi<PaymentMethodItem>(`/finance/payment-methods/${key}`, { method: "PATCH", body: JSON.stringify(input) });
 
-export type MonthPlan = { month: string; plan: number; students: number; income: number; collected: number; percent: number; reward: number };
+export type MonthPlan = { month: string; plan: number; students: number; income: number; collected: number; percent: number; reward: number; groups: number; kpiMax: number; minPercent: number; kpiNow: number; kpiCurrency: "UZS" | "USD"; kpiUsdRate: number };
 export const getMonthPlan = (month?: string) => adminApi<MonthPlan>(`/finance/plan${month ? `?month=${month}` : ""}`);
 export type CoursePrice = { course: string; price: number };
 export const getCoursePrices = () => adminApi<CoursePrice[]>("/finance/course-prices");
@@ -583,11 +583,11 @@ export interface GroupStatus {
 export const getGroupStatus = (period: string) =>
   adminApi<{ period: string; groups: GroupStatus[]; expected: number; paid: number }>(`/finance/group-status?period=${encodeURIComponent(period)}`);
 
-export interface PayrollStudent { studentId: string; fullName: string; fee: number; pct: number; share: number }
+export interface PayrollStudent { studentId: string; fullName: string; fee: number; pct: number; share: number; perLesson: number; attended: number; missed: number }
 export interface PayrollGroup { groupId: number; name: string; fee: number; share: number; students: PayrollStudent[] }
-export interface PayrollTeacher { userId: number; fullName: string; share: number; studentCount: number; groups: PayrollGroup[] }
+export interface PayrollTeacher { userId: number; fullName: string; share: number; studentCount: number; attended: number; missed: number; groups: PayrollGroup[] }
 /** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi (faqat superadmin). */
 export const getTeacherPayroll = (period: string) =>
-  adminApi<{ period: string; teachers: PayrollTeacher[]; total: number }>(`/finance/teacher-payroll?period=${encodeURIComponent(period)}`);
+  adminApi<{ period: string; teachers: PayrollTeacher[]; total: number; supports: PayrollTeacher[]; supportTotal: number }>(`/finance/teacher-payroll?period=${encodeURIComponent(period)}`);
 export const setTeacherShare = (groupId: number, studentId: string, pct: number) =>
   adminApi<{ pct: number }>(`/finance/teacher-payroll/groups/${groupId}/students/${studentId}`, { method: "PUT", body: JSON.stringify({ pct }) });

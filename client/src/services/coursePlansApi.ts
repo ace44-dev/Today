@@ -2,7 +2,8 @@ import { adminApi } from './adminApi';
 
 export type PlanStatus = 'none' | 'draft' | 'active';
 
-export type PlanUnit = { id?: number; position?: number; title: string; level: number | null };
+/** howToTeach: mavzu qanday o'tiladi; doneCriteria: dars qachon o'tilgan hisoblanadi (examiner yozadi). */
+export type PlanUnit = { id?: number; position?: number; title: string; level: number | null; howToTeach?: string; doneCriteria?: string };
 
 export type CoursePlanSummary = { subject: string; status: PlanStatus; unitCount: number; sourceName: string; updatedAt: string | null };
 
@@ -23,7 +24,7 @@ export function importCoursePlan(subject: string, file: File): Promise<CoursePla
   return adminApi<CoursePlan>('/course-plans/import', { method: 'POST', body });
 }
 
-export type GroupPlan = { subject: string; status: PlanStatus; units: Array<{ id: number; position: number; title: string; level: number | null }>; total: number; done: number; lastTitle: string | null };
+export type GroupPlan = { subject: string; status: PlanStatus; units: Array<{ id: number; position: number; title: string; level: number | null; howToTeach?: string; doneCriteria?: string }>; total: number; done: number; lastTitle: string | null };
 
 export const getGroupPlan = (groupId: number) => adminApi<GroupPlan>(`/course-plans/group/${groupId}`);
 export const setLessonUnit = (lessonId: number, unitId: number | null) =>

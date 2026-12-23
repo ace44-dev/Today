@@ -11,6 +11,7 @@ export type TelegramWebApp = {
   disableVerticalSwipes?: () => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
+  openLink?: (url: string) => void;
   BackButton?: { show: () => void; hide: () => void; onClick: (callback: () => void) => void; offClick: (callback: () => void) => void };
   HapticFeedback?: { impactOccurred?: (style: Impact) => void; selectionChanged?: () => void; notificationOccurred?: (type: Notification) => void };
 };

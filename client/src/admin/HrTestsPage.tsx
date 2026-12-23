@@ -65,13 +65,13 @@ export default function HrTestsPage() {
 
   return (
     <div>
-      <PageHeader icon={<ClipboardCheck size={20} />} title="Testlar" description="Har lavozim uchun ikki xil test: ishga qabul (sinov yakunida) va davriy. Xodimga lavozimiga mos nashr qilingan testlardan biri tasodifiy tüşadi."
+      <PageHeader icon={<ClipboardCheck size={20} />} title="Sinov testlari" description="Har lavozim uchun ikki xil test: ishga qabul (sinov yakunida) va davriy. Xodimga lavozimiga mos nashr qilingan testlardan biri tasodifiy tüşadi."
         actions={tab === "positions" && dep ? <button type="button" className={primaryButton} onClick={() => setCreating({ purpose: "hiring" })}><Plus size={16} />Yangi test</button> : undefined} />
       <ErrorNote message={error} />
-      <div className="mb-4 flex gap-2" role="tablist">
+      <div className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
         {([["positions", "Lavozimlar"], ["assign", "Tayinlaş"], ["grading", "Baholaş"]] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => setTab(id)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
             {label}{id === "grading" && queue.length > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs text-gray-900">{queue.length}</span>}
           </button>
         ))}

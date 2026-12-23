@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import { FileSpreadsheet, Timer, UserPlus, UsersRound } from "lucide-react";
 import { hrPath } from "../services/subdomains";
@@ -24,7 +25,8 @@ const fmtDate = (iso: string | null) => (iso ? iso.split("-").reverse().join("."
 const initials = (item: EmployeeListItem) => `${item.lastName.charAt(0)}${item.firstName.charAt(0)}`.toUpperCase();
 
 /** HR: xodimlar kartalari ro'yxati. Qo'shish, tahrirlash va Excel'dan yuklash. */
-export default function EmployeesPage({ embedded = false, lockStatus }: { embedded?: boolean; lockStatus?: string } = {}) {
+/** `actionsTarget`: ichki ko'rinishda qo'shish tugmalari ota sahifa sarlavhasiga chiqariladi. */
+export default function EmployeesPage({ embedded = false, lockStatus, actionsTarget }: { embedded?: boolean; lockStatus?: string; actionsTarget?: HTMLElement | null } = {}) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(lockStatus ?? "");
   const [department, setDepartment] = useState("");
@@ -55,14 +57,12 @@ export default function EmployeesPage({ embedded = false, lockStatus }: { embedd
 
   return (
     <div>
-      {embedded ? (
-        <div className="mb-4 flex flex-wrap justify-end gap-2">
-          <>
-            <Link to={hrPath("/employees/import")} className={secondaryButton}><FileSpreadsheet size={16} /> Excel’dan yuklaş</Link>
-            <button type="button" className={secondaryButton} onClick={() => setDialog({ id: null })}><UserPlus size={16} /> Xodim qöşiş</button>
-            <button type="button" className={primaryButton} onClick={() => setQuick(true)}><Timer size={16} /> Sinovdagi xodim</button>
-          </>
-        </div>
+      {embedded ? (actionsTarget ? createPortal(
+        <>
+          <Link to={hrPath("/employees/import")} className={secondaryButton}><FileSpreadsheet size={16} /> Excel’dan yuklaş</Link>
+          <button type="button" className={secondaryButton} onClick={() => setDialog({ id: null })}><UserPlus size={16} /> Xodim qöşiş</button>
+          <button type="button" className={primaryButton} onClick={() => setQuick(true)}><Timer size={16} /> Sinovdagi xodim</button>
+        </>, actionsTarget) : null
       ) : (
         <PageHeader
           icon={<UsersRound size={20} />}

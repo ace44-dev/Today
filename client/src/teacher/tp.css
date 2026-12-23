@@ -559,3 +559,8 @@ a.tp-btn { text-decoration: none; }
 .tp-unitpick { display: grid; gap: 4px; margin-top: 6px; }
 .tp-unitpick select { height: 32px; max-width: 360px; padding: 0 8px; border: 1px solid var(--tp-line); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 13px; }
 .tp-unitpick small { color: var(--tp-muted); font-size: 12px; }
+
+/* Mavzu yo'riqnomasi (examiner yozadi) */
+.tp-unitguide { margin-top: 8px; display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: #f0fdf4; font-size: 13px; line-height: 1.45; color: #374151; }
+.tp-unitguide p { margin: 0; }
+.tp-unitguide b { color: #065f46; }

@@ -9,7 +9,8 @@ export type HrToday = { checkInAt: string | null; checkOutAt: string | null; lat
 export type HrMe = {
   id: number; fullName: string; filialName: string | null; positionName: string | null;
   shiftName: string | null; startTime: string | null; endTime: string | null; graceMin: number | null; workDays: number[] | null;
-  geoReady: boolean; radiusM: number | null; date: string; serverTime: string; isWorkDay: boolean | null;
+  breakStart?: string | null; breakEnd?: string | null;
+  hasFace: boolean; geoReady: boolean; radiusM: number | null; date: string; serverTime: string; isWorkDay: boolean | null;
   today: HrToday | null; state: 'ready' | 'working' | 'done';
   probation: { round: number; days: number; dailyPay: number; startDate: string; paidDays: number; earned: number } | null;
 };
@@ -56,11 +57,18 @@ export async function hrLogin(initData: string): Promise<HrLogin> {
 export const hrMe = (token: string) => request<HrMe>('/hr/me', token);
 export const hrMonth = (token: string, month: string) => request<HrMonth>(`/hr/me/month?month=${month}`, token);
 
-export function hrMark(token: string, kind: 'check-in' | 'check-out', photo: Blob, coords: { lat: number; lng: number } | null) {
+export function hrMark(token: string, kind: 'check-in' | 'check-out', photo: Blob, coords: { lat: number; lng: number; accuracy?: number } | null) {
   const form = new FormData();
-  if (coords) { form.append('lat', String(coords.lat)); form.append('lng', String(coords.lng)); }
+  if (coords) { form.append('lat', String(coords.lat)); form.append('lng', String(coords.lng)); if (coords.accuracy != null) form.append('accuracy', String(Math.round(coords.accuracy))); }
   form.append('photo', photo, 'selfie.jpg');
   return request<HrMarkResult>(`/hr/me/${kind}`, token, { method: 'POST', body: form });
+}
+
+/** O'zi ro'yxatdan o'tish: jonli tekshiruvdan keyin olingan 1–3 kadr. */
+export function hrRegisterFace(token: string, photos: Blob[]) {
+  const form = new FormData();
+  photos.forEach((photo, i) => form.append('photos', photo, `face-${i + 1}.jpg`));
+  return request<{ ok: boolean }>('/hr/me/face', token, { method: 'POST', body: form });
 }
 
 const managerHeaders = { 'X-Filial': 'all' };
@@ -120,7 +128,7 @@ export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid';
 export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null };
 export type HrPayslip = {
   month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
-  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
+  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
 } | null;
 export type HrLeaveBalance = { year: number; quota: number | null; used: number; pending: number; remaining: number | null };
 export const hrLeaveBalance = (token: string) => request<HrLeaveBalance>('/hr/me/leave-balance', token);
@@ -130,6 +138,12 @@ export type HrPracticePaper = { id: number; title: string; description: string |
 export type HrPracticeItem = { qid: number; text: string; options: string[]; level: string | null; imageUrl: string | null; kind: 'mcq' | 'short' | 'open' };
 export type HrPracticeCheck = { correct: boolean | null; correctAnswer: string | null; sample: string | null; explanation: string | null };
 export const hrPractice = (token: string) => request<HrPracticePaper[]>('/hr/me/practice', token);
+export type HrGuideItem = {
+  id: number; title: string; description: string | null; body: string | null; videoUrl: string | null; fileUrl: string | null;
+  audience: 'all' | 'probation' | 'active'; testPaperId: number | null; testTitle: string | null; viewed: boolean; updatedAt: string;
+};
+export const hrGuides = (token: string) => request<HrGuideItem[]>('/hr/me/guides', token);
+export const hrGuideViewed = (token: string, id: number) => request<{ ok: boolean }>(`/hr/me/guides/${id}/view`, token, { method: 'POST' });
 export const hrPracticeStart = (token: string, paperId: number) =>
   request<{ paperId: number; title: string; items: HrPracticeItem[] }>(`/hr/me/practice/${paperId}/start`, token, { method: 'POST' });
 export const hrPracticeCheck = (token: string, paperId: number, qid: number, answer: string) =>

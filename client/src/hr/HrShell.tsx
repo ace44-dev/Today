@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet } from 'lucide-react';
+import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -28,11 +28,12 @@ export default function HrShell() {
   const allItems = [
     { label: 'Bosh sahifa', path: `${base}/dashboard`, icon: Home },
     { label: 'Xodimlar', path: `${base}/employees`, icon: UsersRound },
-    { label: 'Davomat', path: `${base}/attendance`, icon: CalendarCheck },
+    { label: 'Xodimlar davomati', path: `${base}/attendance`, icon: CalendarCheck },
     { label: 'Ta‘tillar', path: `${base}/leaves`, icon: CalendarOff },
     { label: 'Oylik', path: `${base}/payroll`, icon: Wallet },
-    { label: 'Testlar', path: `${base}/tests`, icon: ClipboardCheck },
-    { label: 'Fan imtihonlari', path: `${base}/exams`, icon: GraduationCap },
+    { label: 'Sinov testlari', hint: 'Sinovdagi xodimlar uçun', path: `${base}/tests`, icon: ClipboardCheck },
+    { label: 'Fan imtihonlari', hint: 'Işdagi xodimlar uçun', path: `${base}/exams`, icon: GraduationCap },
+    { label: 'Yo‘riqnoma', path: `${base}/guides`, icon: BookOpen },
     { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
   ];
@@ -54,10 +55,10 @@ export default function HrShell() {
         <nav className="mg-nav" aria-label="HR menyusi">
           <div className="mg-nav-group">
             <div className="mg-nav-title">KADRLAR</div>
-            {items.map(({ label, path, icon: Icon }) => (
-              <NavLink key={path} to={path} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
+            {items.map(({ label, hint, path, icon: Icon }) => (
+              <NavLink key={path} to={path} title={hint ? `${label}: ${hint}` : label} className={({ isActive }) => `mg-nav-link${hint ? ' has-hint' : ''}${isActive ? ' is-active' : ''}`}>
                 <Icon size={20} />
-                <span>{label}</span>
+                <span className="mg-nav-text">{label}{hint && <small>{hint}</small>}</span>
               </NavLink>
             ))}
           </div>

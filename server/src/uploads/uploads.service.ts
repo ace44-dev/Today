@@ -7,6 +7,16 @@ export const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR ?? join(process.cwd(), 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
 export const AUDIO_MAX_BYTES = 30 * 1024 * 1024;
+/** Yo'riqnoma videolari (MP4, WEBM). Kattaroq videolar uchun YouTube havolasi tavsiya etiladi. */
+export const VIDEO_MAX_BYTES = 150 * 1024 * 1024;
+
+/** Video imzosi: MP4/MOV (`ftyp`) yoki WEBM (EBML). */
+function sniffVideo(buffer: Buffer): string | null {
+  if (buffer.length < 12) return null;
+  if (buffer.subarray(4, 8).toString('latin1') === 'ftyp') return 'mp4';
+  if (buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) return 'webm';
+  return null;
+}
 
 /** Kengaytma emas, fayl ichidagi imzo (magic bytes) bo'yicha turini aniqlaymiz. */
 function sniff(buffer: Buffer): { ext: string; kind: 'image' | 'document' | 'audio' } | null {
@@ -26,8 +36,14 @@ function sniff(buffer: Buffer): { ext: string; kind: 'image' | 'document' | 'aud
 @Injectable()
 export class UploadsService {
   /** Faylni tekshirib diskka saqlaydi va uning URL yo'lini (`/uploads/<nom>`) qaytaradi. */
-  async save(file: Express.Multer.File | undefined, kind: 'image' | 'document' | 'audio') {
+  async save(file: Express.Multer.File | undefined, kind: 'image' | 'document' | 'audio' | 'video') {
     if (!file) throw new BadRequestException('Fayl tanlanmagan.');
+    if (kind === 'video') {
+      const ext = sniffVideo(file.buffer);
+      if (!ext) throw new BadRequestException('Faqat MP4 yoki WEBM video yuklaş mumkin.');
+      if (file.size > VIDEO_MAX_BYTES) throw new BadRequestException(`Video hajmi ${VIDEO_MAX_BYTES / 1024 / 1024} MB dan oşmasligi kerak. Katta video uçun YouTube havolasini qöying.`);
+      return this.write(file, ext);
+    }
     const found = sniff(file.buffer);
     if (!found || found.kind !== kind) {
       throw new BadRequestException(
@@ -37,8 +53,12 @@ export class UploadsService {
     const limit = kind === 'image' ? IMAGE_MAX_BYTES : kind === 'audio' ? AUDIO_MAX_BYTES : DOCUMENT_MAX_BYTES;
     if (file.size > limit) throw new BadRequestException(`Fayl hajmi ${limit / 1024 / 1024} MB dan oşmasligi kerak.`);
 
+    return this.write(file, found.ext);
+  }
+
+  private async write(file: Express.Multer.File, ext: string) {
     await mkdir(UPLOAD_DIR, { recursive: true });
-    const name = `${Date.now().toString(36)}-${randomBytes(8).toString('hex')}.${found.ext}`;
+    const name = `${Date.now().toString(36)}-${randomBytes(8).toString('hex')}.${ext}`;
     await writeFile(join(UPLOAD_DIR, name), file.buffer);
     return { url: `/uploads/${name}`, size: file.size, name: file.originalname };
   }

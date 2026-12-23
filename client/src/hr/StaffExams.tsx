@@ -1,3 +1,5 @@
+import { GraduationCap } from "lucide-react";
+import { PageHeader } from "../admin/ui";
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { hrPath } from "../services/subdomains";
@@ -34,10 +36,11 @@ export function StaffExamsPage() {
 
   return (
     <AuthorScopeContext.Provider value={SCOPE}>
-      <div className="mb-4 flex gap-2" role="tablist">
+      <PageHeader icon={<GraduationCap size={20} />} title="Fan imtihonlari" description="Işdagi xodimlar uçun: fan va til bo‘yiça imtihon varaqlari, imtihon boşlaş va baholaş." />
+      <div className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => go(id)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
             {label}{id === "grading" && queue.length > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs text-gray-900">{queue.length}</span>}
           </button>
         ))}
@@ -50,7 +53,7 @@ export function StaffExamsPage() {
           <nav className="mb-4 flex flex-wrap gap-2" aria-label="Fanlar">
             {pages.map((page) => (
               <NavLink key={page.slug} to={`${SCOPE.base}/exams/${page.slug}`}
-                className={({ isActive }) => `inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold ${isActive ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+                className={({ isActive }) => `inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold ${isActive ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
                 <page.icon size={15} />{page.label}
               </NavLink>
             ))}

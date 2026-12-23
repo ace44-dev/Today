@@ -105,7 +105,7 @@ export default function AttendanceToday() {
           <EmptyState icon={<ClipboardCheck size={22} />} title="Bu kunda dars yöq" text="Jadvalda şu kun uçun faol öquvçisi bor dars topilmadi." />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="hr-att-table att-lessons w-full min-w-[760px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr><th className="px-4 py-3">Vaqt</th><th className="px-4 py-3">Xona</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3">Öqituvçi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3 text-right">Amal</th></tr>
               </thead>
@@ -113,17 +113,17 @@ export default function AttendanceToday() {
                 {lessons.map((lesson) => {
                   const canTake = lesson.state === "overdue" || lesson.state === "taken" || isAdmin;
                   return (
-                    <tr key={`${lesson.groupId}-${lesson.start}`} className={lesson.state === "overdue" ? "bg-red-50/60" : undefined}>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold text-gray-900">{lesson.start}–{lesson.end}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-gray-700">{lesson.roomName ?? <span className="text-gray-400">—</span>}</td>
-                      <td className="px-4 py-3 text-gray-900">{lesson.groupName}<div className="text-xs text-gray-400">{lesson.studentCount} ta öquvçi</div></td>
-                      <td className="px-4 py-3 text-gray-600">{lesson.teacherName}</td>
-                      <td className="px-4 py-3">
+                    <tr key={`${lesson.groupId}-${lesson.start}`} className={`hr-att-row${lesson.state === "overdue" ? " bg-red-50/60" : ""}`}>
+                      <td data-label="Vaqt" className="whitespace-nowrap px-4 py-3 font-semibold text-gray-900">{lesson.start}–{lesson.end}</td>
+                      <td data-label="Xona" className="whitespace-nowrap px-4 py-3 text-gray-700">{lesson.roomName ?? <span className="text-gray-400">—</span>}</td>
+                      <td data-label="Guruh" className="px-4 py-3 text-gray-900">{lesson.groupName}<div className="text-xs text-gray-400">{lesson.studentCount} ta öquvçi</div></td>
+                      <td data-label="Öqituvçi" className="px-4 py-3 text-gray-600">{lesson.teacherName}</td>
+                      <td data-label="Holat" className="px-4 py-3">
                         <Badge className={STATE[lesson.state].badge}>{STATE[lesson.state].label}</Badge>
                         {lesson.state === "taken" && lesson.takenByName && <div className="mt-1 text-xs text-gray-500">{lesson.takenByName} ({ROLE[lesson.takenByRole ?? ""] ?? lesson.takenByRole})</div>}
                         {isToday && settings && (lesson.state === "started" || lesson.state === "upcoming") && <div className="mt-1 text-xs text-gray-500">Öqituvçi {deadlineText(lesson.start, settings.graceMinutes)} gaça oladi</div>}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td data-label="Amal" className="px-4 py-3 text-right">
                         {canTake ? (
                           <button type="button" className={lesson.state === "overdue" ? primaryButton : secondaryButton} onClick={() => setTarget(lesson)}>
                             {lesson.state === "taken" ? "Köriş / tuzatiş" : "Davomat oliş"}
@@ -214,12 +214,12 @@ function SheetDialog({ lesson, date, onClose, onSaved }: { lesson: DeskLesson; d
           </div>
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
             {sheet.students.map((student) => (
-              <li key={student.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <li key={student.id} className="att-student flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <span className="text-sm font-semibold text-gray-900">{student.fullName}</span>
-                <span className="flex gap-1.5">
+                <span className="att-marks flex gap-1.5">
                   {MARKS.map((mark) => (
                     <button key={mark.value} type="button" onClick={() => setMarks((current) => ({ ...current, [student.id]: mark.value }))}
-                      className={`h-8 rounded-lg border px-3 text-xs font-semibold transition ${marks[student.id] === mark.value ? mark.active : "border-gray-200 bg-white text-gray-600 hover:border-gray-400"}`}>{mark.label}</button>
+                      className={`att-mark h-8 rounded-lg border px-3 text-xs font-semibold transition ${marks[student.id] === mark.value ? mark.active : "border-gray-200 bg-white text-gray-600 hover:border-gray-400"}`}>{mark.label}</button>
                   ))}
                 </span>
               </li>

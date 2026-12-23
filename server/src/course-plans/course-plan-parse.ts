@@ -1,7 +1,9 @@
 export const MAX_UNITS = 300;
 export const MAX_TITLE = 240;
 
-export type UnitInput = { id?: number; title: string; level: number | null };
+/** howToTeach / doneCriteria: examiner yozadi (qanday o'tiladi, qachon o'tilgan hisoblanadi). */
+export type UnitInput = { id?: number; title: string; level: number | null; howToTeach?: string; doneCriteria?: string };
+const MAX_GUIDE = 4000;
 
 const clean = (value: unknown) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
 const titleKey = (title: string) => title.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -18,12 +20,13 @@ function levelOf(value: unknown): number | null {
 export function normalizeUnits(raw: unknown): UnitInput[] {
   if (!Array.isArray(raw)) throw new Error('Mavzular röyxati notöğri.');
   const units: UnitInput[] = [];
-  for (const item of raw as { id?: unknown; title?: unknown; level?: unknown }[]) {
+  for (const item of raw as { id?: unknown; title?: unknown; level?: unknown; howToTeach?: unknown; doneCriteria?: unknown }[]) {
     const title = clean(item?.title);
     if (!title) continue;
     if (title.length > MAX_TITLE) throw new Error(`Mavzu nomi ${MAX_TITLE} belgidan oşmasin.`);
     const id = Number.isInteger(item.id) && (item.id as number) > 0 ? (item.id as number) : undefined;
-    units.push({ ...(id ? { id } : {}), title, level: levelOf(item.level) });
+    const guide = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_GUIDE) : undefined);
+    units.push({ ...(id ? { id } : {}), title, level: levelOf(item.level), howToTeach: guide(item.howToTeach), doneCriteria: guide(item.doneCriteria) });
   }
   if (units.length === 0) throw new Error('Kamida bitta mavzu kerak.');
   if (units.length > MAX_UNITS) throw new Error(`Mavzular ${MAX_UNITS} tadan oşmasin.`);

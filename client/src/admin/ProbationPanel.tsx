@@ -1,3 +1,4 @@
+import { getUserRole } from "../services/auth";
 import { useCallback, useEffect, useState } from "react";
 import {
   getProbation, levelLabel, markProbationPaid, probationAction, startProbation,
@@ -20,6 +21,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
   const [data, setData] = useState<ProbationOverview | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const canMarkPaid = ["superadmin", "accountant"].includes(getUserRole() ?? "");
   const [days, setDays] = useState("");
   const [dailyPay, setDailyPay] = useState("");
 
@@ -154,7 +156,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
                   <td className="px-4 py-2 text-gray-700">{p.workDate}</td>
                   <td className="px-2 py-2 font-semibold text-gray-900">{money(p.amount)}</td>
                   <td className="px-2 py-2 text-xs text-gray-500">{p.deductedMonth ? `${p.deductedMonth} oyligidan ushlangan` : p.paidAt ? "Berilgan" : "Berilmagan"}</td>
-                  <td className="px-4 py-2 text-right">{!p.deductedMonth && <button type="button" className="text-xs font-semibold text-green-700 hover:underline" disabled={busy} onClick={() => run(() => markProbationPaid(p.id, !p.paidAt))}>{p.paidAt ? "Bekor qiliş" : "Berildi"}</button>}</td>
+                  <td className="px-4 py-2 text-right">{!p.deductedMonth && canMarkPaid && <button type="button" className="text-xs font-semibold text-green-700 hover:underline" disabled={busy} onClick={() => run(() => markProbationPaid(p.id, !p.paidAt))}>{p.paidAt ? "Bekor qiliş" : "Berildi"}</button>}</td>
                 </tr>
               ))}
             </tbody></table>

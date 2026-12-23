@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { ConfirmSheet, Empty, Loading, Notice, ScreenHeader, Section, Sheet, TabBar } from '../telegram/mobile/ui';
 import { homeworkKind, subjectInfo } from './subjects';
+import StudentTopicTests from './StudentTopicTests';
 import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
 import '../telegram/telegram-teacher.css';
 import {
@@ -363,6 +364,7 @@ export default function StudentApp() {
 
     {view === 'homework' && <div className="m-stage" key="homework">
       <ScreenHeader eyebrow={pendingHomework ? `${pendingHomework} ta bajarilmagan` : 'Hammasi topşirilgan'} title="Vazifalar" />
+      <StudentTopicTests />
       <div className="m-chips" role="tablist" aria-label="Vazifa filtri">
         {homeworkFilters.map((filter) => <button key={filter.id} type="button" role="tab" aria-selected={hwFilter === filter.id} className={hwFilter === filter.id ? 'is-on' : ''} onClick={() => setHwFilter(filter.id)}>{filter.label}<i>{filter.count}</i></button>)}
       </div>

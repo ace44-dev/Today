@@ -180,3 +180,16 @@ export interface StudentAccount {
   cefr: { claimed: string; confirmed: boolean } | null;
 }
 export const getStudentAccount = () => request<StudentAccount>('/student/account');
+
+/* ---- Mavzu bo'yicha uy vazifasi testlari (3 daraja) ---- */
+export type TopicTestLevel = {
+  testId: number; level: number; passPercent: number; questionCount: number; locked: boolean;
+  done: boolean; percent: number | null; passed: boolean | null; fault: 'teacher' | 'student' | null; correct: number | null; total: number | null;
+};
+export type TopicTestUnit = { unitId: number; title: string; lessonDate: string; levels: TopicTestLevel[] };
+export type TopicTestOpen = { testId: number; level: number; title: string; passPercent: number; questions: Array<{ text: string; options: string[] }> };
+export type TopicTestResult = { correct: number; total: number; percent: number; passed: boolean; fault: 'teacher' | 'student' | null; passPercent: number };
+export const getTopicTests = () => request<TopicTestUnit[]>('/student/topic-tests');
+export const openTopicTest = (testId: number) => request<TopicTestOpen>(`/student/topic-tests/${testId}`);
+export const submitTopicTest = (testId: number, answers: Array<number | null>) =>
+  request<TopicTestResult>(`/student/topic-tests/${testId}/submit`, { method: 'POST', body: JSON.stringify({ answers }) });

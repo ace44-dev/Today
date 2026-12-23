@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarRange, ExternalLink, GraduationCap, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
+import { Banknote, CalendarRange, ExternalLink, GraduationCap, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
@@ -29,6 +29,7 @@ export default function SupportShell() {
   const base = isModuleSubdomain('support') ? '' : '/support';
   const items = [
     { label: 'Qoldirilgan darslar', path: base || '/', icon: RotateCcw, end: true },
+    { label: 'Oyligim', path: `${base}/earnings`, icon: Banknote },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';

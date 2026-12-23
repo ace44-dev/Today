@@ -45,7 +45,7 @@ export class CoursePlansService {
   }
 
   private async assertRead(subject: string, actor: Actor) {
-    if (actor.role === 'superadmin' || actor.role === 'manager' || actor.role === 'author') return;
+    if (actor.role === 'superadmin' || actor.role === 'manager' || actor.role === 'author' || actor.role === 'examiner') return;
     if (!(await this.teacherSubjects(actor.sub)).includes(subject)) throw new ForbiddenException('Bu fan sizning guruhlaringizga tegişli emas.');
   }
 
@@ -70,7 +70,7 @@ export class CoursePlansService {
          FROM course_plans p`,
       ),
       this.dataSource.query(
-        actor.role === 'author' || actor.role === 'superadmin'
+        actor.role === 'author' || actor.role === 'superadmin' || actor.role === 'examiner'
           ? `SELECT DISTINCT subject FROM groups WHERE is_active UNION SELECT DISTINCT subject FROM exam_papers WHERE btrim(subject) <> ''`
           : `SELECT DISTINCT subject FROM groups WHERE is_active`,
       ),
@@ -94,7 +94,7 @@ export class CoursePlansService {
     );
     if (!plan) return { subject, status: 'none' as const, sourceName: '', updatedAt: null, units: [] };
     const units = await this.dataSource.query(
-      `SELECT id, position, title, level FROM course_plan_units WHERE plan_id = $1 ORDER BY position`,
+      `SELECT id, position, title, level, how_to_teach AS "howToTeach", done_criteria AS "doneCriteria" FROM course_plan_units WHERE plan_id = $1 ORDER BY position`,
       [plan.id],
     );
     return { subject, status: plan.status as 'draft' | 'active', sourceName: plan.sourceName, updatedAt: plan.updatedAt, units };
@@ -167,7 +167,7 @@ export class CoursePlansService {
     if (!subject) return empty;
     const [plan] = await this.dataSource.query(`SELECT id, status FROM course_plans WHERE subject = $1`, [subject]);
     if (!plan || plan.status !== 'active') return { ...empty, status: (plan?.status ?? 'none') as PlanStatus };
-    const units = await this.dataSource.query(`SELECT id, position, title, level FROM course_plan_units WHERE plan_id = $1 ORDER BY position`, [plan.id]);
+    const units = await this.dataSource.query(`SELECT id, position, title, level, how_to_teach AS "howToTeach", done_criteria AS "doneCriteria" FROM course_plan_units WHERE plan_id = $1 ORDER BY position`, [plan.id]);
     const [last] = await this.dataSource.query(
       `SELECT u.position, u.title FROM lesson_plans l JOIN course_plan_units u ON u.id = l.unit_id
        WHERE l.group_id = $1 AND l.lesson_date <= CURRENT_DATE AND u.plan_id = $2 ORDER BY u.position DESC LIMIT 1`,
@@ -207,9 +207,15 @@ export class CoursePlansService {
       for (let index = 0; index < matched.length; index += 1) {
         const unit = matched[index];
         if (unit.id) {
-          await manager.query(`UPDATE course_plan_units SET position = $2, title = $3, level = $4 WHERE id = $1`, [unit.id, index + 1, unit.title, unit.level]);
+          // Yo'riqnoma maydonlari yuborilmasa (masalan fayldan import), mavjudi saqlanadi.
+          await manager.query(
+            `UPDATE course_plan_units SET position = $2, title = $3, level = $4,
+                    how_to_teach = COALESCE($5, how_to_teach), done_criteria = COALESCE($6, done_criteria) WHERE id = $1`,
+            [unit.id, index + 1, unit.title, unit.level, unit.howToTeach ?? null, unit.doneCriteria ?? null]);
         } else {
-          await manager.query(`INSERT INTO course_plan_units (plan_id, position, title, level) VALUES ($1, $2, $3, $4)`, [plan.id, index + 1, unit.title, unit.level]);
+          await manager.query(
+            `INSERT INTO course_plan_units (plan_id, position, title, level, how_to_teach, done_criteria) VALUES ($1, $2, $3, $4, $5, $6)`,
+            [plan.id, index + 1, unit.title, unit.level, unit.howToTeach ?? '', unit.doneCriteria ?? '']);
         }
       }
       await manager.query(

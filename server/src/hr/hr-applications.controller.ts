@@ -45,7 +45,8 @@ export class HrApplicationsController {
 
   @Post(':id/invite')
   @HttpCode(HttpStatus.OK)
-  invite(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
-    return this.applications.invite(id, request.user!.sub, scope);
+  invite(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope, @Body() body?: { positionId?: number }) {
+    const positionId = Number(body?.positionId);
+    return this.applications.invite(id, request.user!.sub, scope, Number.isInteger(positionId) && positionId > 0 ? positionId : null);
   }
 }

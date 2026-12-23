@@ -1,9 +1,9 @@
 import {
-  BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors,
+  BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CurrentFilial } from '../filials/current-filial.js';
@@ -14,6 +14,10 @@ import {
 } from './dto/employee.dto.js';
 import { HrImportService } from './hr-import.service.js';
 import { HrService } from './hr.service.js';
+import { HrSyncService } from './hr-sync.service.js';
+
+/** Oylik (iş haqi turi va summasi) faqat superadmin tomonidan o'zgartiriladi; HR faqat ko'radi. */
+const canSetPay = (request: AuthenticatedRequest) => request.user?.role === 'superadmin';
 
 /** HR: xodimlar kartasi. Shaxsiy ma'lumotlar (pasport, PINFL) bo'lgani uchun faqat HR va superadmin. */
 @ApiTags('HR')
@@ -22,15 +26,24 @@ import { HrService } from './hr.service.js';
 @Roles('superadmin', 'hr')
 @Controller('hr')
 export class HrController {
-  constructor(private readonly hr: HrService, private readonly importer: HrImportService) {}
+  constructor(private readonly hr: HrService, private readonly importer: HrImportService, private readonly sync: HrSyncService) {}
+
+  /** Tizim hisoblari (o'qituvchi, menejer...) uchun karta yo'q bo'lsa, ro'yxat ochilganda o'zi yaratiladi. */
+  private async ensureSynced() {
+    if ((await this.sync.pendingCount()) > 0) await this.sync.syncUsers();
+  }
+
+  @Post('employees/sync-users')
+  syncUsers() { return this.sync.syncUsers(); }
 
   @Get('employees')
-  list(
+  async list(
     @CurrentFilial() scope: FilialScope,
     @Query('q') q?: string,
     @Query('status') status?: string,
     @Query('departmentId') departmentId?: string,
   ) {
+    await this.ensureSynced();
     const department = Number(departmentId);
     return this.hr.list({ q, status, departmentId: Number.isInteger(department) && department > 0 ? department : undefined }, scope);
   }
@@ -41,17 +54,18 @@ export class HrController {
   }
 
   @Post('employees')
-  create(@Body() dto: CreateEmployeeDto, @CurrentFilial() scope: FilialScope) {
-    return this.hr.create(dto, scope);
+  create(@Body() dto: CreateEmployeeDto, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.hr.create(dto, scope, canSetPay(request));
   }
 
   @Patch('employees/:id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEmployeeDto, @CurrentFilial() scope: FilialScope) {
-    return this.hr.update(id, dto, scope);
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEmployeeDto, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.hr.update(id, dto, scope, canSetPay(request));
   }
 
   @Get('structure')
-  structure() {
+  async structure() {
+    await this.ensureSynced();
     return this.hr.structure();
   }
 
@@ -89,7 +103,7 @@ export class HrController {
   @UseGuards(RateLimitGuard)
   @RateLimit(8, 60)
   @HttpCode(HttpStatus.OK)
-  importCommit(@Body() dto: ImportEmployeesCommitDto, @CurrentFilial() scope: FilialScope) {
-    return this.importer.commit(dto.rows, scope);
+  importCommit(@Body() dto: ImportEmployeesCommitDto, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.importer.commit(dto.rows, scope, canSetPay(request));
   }
 }

@@ -19,6 +19,7 @@ import { copyText } from "../lib/copyText";
 import { Dialog } from "./ui";
 import { ROLE_OPTIONS, roleLabel } from "./staffRoles";
 import { ErrorNote, formatDate } from "./studentUi";
+import { TEACHING_SUBJECTS } from './subjects';
 
 
 /** Rolga xos qisqa tavsif: filial, fan, planshet raqami, lavozim. */
@@ -244,8 +245,12 @@ function ProfileFields({ role, value, onChange, filials }: { role: StaffUser["ro
         </label>
       )}
       {role === "teacher" && (
-        <label className="block text-sm font-semibold text-gray-700">Fan
-          <input maxLength={100} value={value.subject} onChange={(e) => set({ subject: e.target.value })} className={`mt-1.5 ${inputClass}`} />
+        <label className="block text-sm font-semibold text-gray-700">Qaysi fandan dars beradi
+          <select required value={value.subject} onChange={(e) => set({ subject: e.target.value })} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Fanni tanlang</option>
+            {[...TEACHING_SUBJECTS, ...(value.subject && !(TEACHING_SUBJECTS as readonly string[]).includes(value.subject) ? [value.subject] : [])].map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">Imtihon va mashq testlari shu fan bo‘yicha chiqadi.</span>
         </label>
       )}
     </>

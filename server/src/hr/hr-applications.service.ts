@@ -93,15 +93,22 @@ export class HrApplicationsService {
   }
 
   /** Nomzodni xodim kartasiga o'tkazadi (sinovda) va, sozlama yetarli bo'lsa, sinov davrini boshlaydi. */
-  async invite(id: number, userId: number, scope: FilialScope) {
+  async invite(id: number, userId: number, scope: FilialScope, positionId?: number | null) {
     const app = await this.load(id, scope);
     if (app.status === 'invited') throw new ConflictException('Bu nomzod allaqachon sinovga taklif qilingan');
     const name = splitFullName(String(app.full_name));
+    // Istalgan lavozim tanlanishi mumkin: bo'lim shu lavozimdan olinadi (arizada boshqa bo'lim yozilgan bo'lsa ham).
+    let departmentId = (app.department_id as number | null) ?? null;
+    if (positionId) {
+      const [pos] = await this.dataSource.query(`SELECT department_id FROM hr_positions WHERE id = $1`, [positionId]);
+      if (!pos) throw new BadRequestException('Lavozim topilmadi');
+      departmentId = pos.department_id as number;
+    }
     const created = await this.dataSource.transaction(async (m) => {
       const rows = await m.query(
-        `INSERT INTO employees (last_name, first_name, middle_name, phone, birth_date, education, filial_id, department_id, status, pay_type, pay_amount)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'probation', 'monthly', 0) RETURNING id`,
-        [name.lastName, name.firstName, name.middleName, app.phone, app.birth_date, app.education, app.filial_id, app.department_id],
+        `INSERT INTO employees (last_name, first_name, middle_name, phone, birth_date, education, filial_id, department_id, position_id, status, pay_type, pay_amount)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'probation', 'monthly', 0) RETURNING id`,
+        [name.lastName, name.firstName, name.middleName, app.phone, app.birth_date, app.education, app.filial_id, departmentId, positionId ?? null],
       );
       await m.query(`UPDATE hr_applications SET status = 'invited', employee_id = $2, reviewed_by = $3, updated_at = now() WHERE id = $1`, [id, rows[0].id, userId]);
       return rows[0].id as number;

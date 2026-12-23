@@ -88,7 +88,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
    */
   async settleAccountantPlans(options: PlanSettleOptions = {}): Promise<void> {
     const [rule] = await this.dataSource.query(
-      `SELECT amount, currency, usd_rate AS "usdRate", grace_days AS "graceDays" FROM kpi_rules WHERE key = 'accountant_plan' AND active`,
+      `SELECT amount, currency, usd_rate AS "usdRate", grace_days AS "graceDays", min_percent AS "minPercent" FROM kpi_rules WHERE key = 'accountant_plan' AND active`,
     );
     if (!rule) return;
     const fixed = fixedPlanAmount(rule);
@@ -107,7 +107,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
       for (const period of periods) {
         const status = await this.finance.planTotals(period, scope, { role: 'accountant', userId: accountant.id, strict: !accountant.sole }, period === periods[periods.length - 1] ? 0 : rule.graceDays);
         const percent = status.expected > 0 ? (status.paid / status.expected) * 100 : 0;
-        const amount = planKpiAmount(fixed, percent);
+        const amount = planKpiAmount(fixed, percent, rule.minPercent);
         const label = `${period} oy plani: ${Math.round(percent * 10) / 10}% yig‘ildi`;
         const refId = `${accountant.id}:${period}`;
         if (amount > 0) {
@@ -185,14 +185,14 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
 
   async rules() {
     return this.dataSource.query(
-      `SELECT key, role, label, hint, amount, active, sort, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", discount_scaled AS "discountScaled", updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
+      `SELECT key, role, label, hint, amount, active, sort, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", min_percent AS "minPercent", discount_scaled AS "discountScaled", updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
     );
   }
 
   /** Xodim o'z rolidagi qoidalarni ko'radi (qaysi ish uchun qancha KPI). */
   async rulesForRole(role: string) {
     return this.dataSource.query(
-      `SELECT key, label, hint, amount, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", discount_scaled AS "discountScaled" FROM kpi_rules
+      `SELECT key, label, hint, amount, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", min_percent AS "minPercent", discount_scaled AS "discountScaled" FROM kpi_rules
        WHERE role = $1 AND active AND (amount > 0 OR jsonb_array_length(levels) > 0) ORDER BY sort, key`,
       [role],
     );
@@ -202,8 +202,8 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
     const [rule] = await this.dataSource.query(`SELECT key, kind, currency, usd_rate AS "usdRate" FROM kpi_rules WHERE key = $1`, [key]);
     if (!rule) throw new NotFoundException('Bunday KPI qoidasi yöq.');
     const isPlan = rule.kind === 'plan';
-    if (!isPlan && (dto.currency !== undefined || dto.usdRate !== undefined || dto.graceDays !== undefined)) {
-      throw new BadRequestException('Valyuta, kurs va muddat faqat plan qoidasi uçun.');
+    if (!isPlan && (dto.currency !== undefined || dto.usdRate !== undefined || dto.graceDays !== undefined || dto.minPercent !== undefined)) {
+      throw new BadRequestException('Valyuta, kurs, muddat va minimal foiz faqat plan qoidasi uçun.');
     }
     if (dto.discountScaled !== undefined && key !== 'deal_agreed') {
       throw new BadRequestException('Chegirmaga qarab kamaytirish faqat \u00abkelişildi\u00bb qoidasi uçun.');
@@ -220,8 +220,8 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
     }
     await this.dataSource.query(
       `UPDATE kpi_rules SET amount = $2, active = $3, levels = COALESCE($4::jsonb, levels),
-              currency = COALESCE($5, currency), usd_rate = COALESCE($6, usd_rate), grace_days = COALESCE($7, grace_days), discount_scaled = COALESCE($8, discount_scaled), updated_at = now() WHERE key = $1`,
-      [key, dto.amount, dto.active, dto.levels ? JSON.stringify(dto.levels.map((level) => ({ label: level.label.trim(), amount: level.amount }))) : null, dto.currency ?? null, dto.usdRate ?? null, dto.graceDays ?? null, dto.discountScaled ?? null],
+              currency = COALESCE($5, currency), usd_rate = COALESCE($6, usd_rate), grace_days = COALESCE($7, grace_days), discount_scaled = COALESCE($8, discount_scaled), min_percent = COALESCE($9, min_percent), updated_at = now() WHERE key = $1`,
+      [key, dto.amount, dto.active, dto.levels ? JSON.stringify(dto.levels.map((level) => ({ label: level.label.trim(), amount: level.amount }))) : null, dto.currency ?? null, dto.usdRate ?? null, dto.graceDays ?? null, dto.discountScaled ?? null, dto.minPercent ?? null],
     );
     return { ok: true };
   }

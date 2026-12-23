@@ -1,3 +1,7 @@
+import PositionSelect from "./PositionSelect";
+import FacePhotoField from "./FacePhotoField";
+import { toJpeg } from "../lib/faceImage";
+import { uploadEmployeeFace } from "../services/hrApi";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import MoneyInput from "../components/MoneyInput";
@@ -33,6 +37,7 @@ export default function ProbationQuickAdd({ structure, onClose }: { structure: H
   const [dailyPay, setDailyPay] = useState("");
   const [filials, setFilials] = useState<FilialLite[]>([]);
   const [busy, setBusy] = useState(false);
+  const [faceFile, setFaceFile] = useState<File | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -41,7 +46,6 @@ export default function ProbationQuickAdd({ structure, onClose }: { structure: H
     return () => { alive = false; };
   }, []);
 
-  const positions = structure.find((d) => String(d.id) === departmentId)?.positions ?? [];
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -56,6 +60,7 @@ export default function ProbationQuickAdd({ structure, onClose }: { structure: H
         hireDate: new Date().toISOString().slice(0, 10),
       });
       createdId = (created as { id: number }).id;
+      await uploadFaceAfterCreate(createdId, faceFile);
       await startProbation(createdId, { days: days ? Number(days) : undefined, dailyPay: dailyPay ? Number(dailyPay) : undefined });
       navigate(hrPath(`/employees/${createdId}`));
     } catch (err) {
@@ -78,18 +83,11 @@ export default function ProbationQuickAdd({ structure, onClose }: { structure: H
             {filials.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </Field>
-        <Field label="Bölim">
-          <select className={inputClass} value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setPositionId(""); }} required>
-            <option value="">Tanlang</option>
-            {structure.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-        </Field>
         <Field label="Lavozim">
-          <select className={inputClass} value={positionId} onChange={(e) => setPositionId(e.target.value)} disabled={!departmentId} required>
-            <option value="">Tanlang</option>
-            {positions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          <PositionSelect structure={structure} value={positionId} required
+            onChange={(pos, dep) => { setPositionId(pos); setDepartmentId(dep); }} />
         </Field>
+        <div className="sm:col-span-2"><FacePhotoField file={faceFile} onChange={setFaceFile} /></div>
         <Field label="Sinov kunlari"><input type="number" min={1} max={60} className={inputClass} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Sozlamadan" /></Field>
         <Field label="Kunlik pul (söm)"><MoneyInput className={inputClass} value={dailyPay} onChange={(e) => setDailyPay(e.target.value)} placeholder="Sozlamadan" /></Field>
       </div>
@@ -100,4 +98,11 @@ export default function ProbationQuickAdd({ structure, onClose }: { structure: H
       </div>
     </Dialog>
   );
+}
+
+/** Yangi xodimga yuz rasmini yuklaydi; xato bo'lsa xodim baribir qo'shilgan, xabar beriladi. */
+async function uploadFaceAfterCreate(employeeId: number, file: File | null) {
+  if (!file) return;
+  try { await uploadEmployeeFace(employeeId, [await toJpeg(file)]); }
+  catch (e) { window.alert(`Xodim qöşildi, lekin yuz rasmi yuklanmadi: ${(e as Error).message} Kartadagi «Davomat» tabidan qayta yuklang.`); }
 }

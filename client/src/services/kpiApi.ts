@@ -69,13 +69,15 @@ export interface KpiRule {
   usdRate: number;
   /** Oy tugagach qolgan to'lov hisoblanadigan kunlar soni. */
   graceDays: number;
+  /** Faqat plan qoidasi: reja kamida shu foiz yig'ilganda KPI beriladi (0 = chegara yo'q). */
+  minPercent: number;
   /** Faqat «kelishildi» qoidasi: summa chegirma foizi qadar kamayadi. */
   discountScaled: boolean;
 }
 
 export const getKpiRules = () => adminApi<KpiRule[]>("/kpi/rules");
 
-export const updateKpiRule = (key: string, body: { amount: number; active: boolean; levels?: KpiLevel[]; currency?: "UZS" | "USD"; usdRate?: number; graceDays?: number; discountScaled?: boolean }) =>
+export const updateKpiRule = (key: string, body: { amount: number; active: boolean; levels?: KpiLevel[]; currency?: "UZS" | "USD"; usdRate?: number; graceDays?: number; minPercent?: number; discountScaled?: boolean }) =>
   adminApi<{ ok: true }>(`/kpi/rules/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify(body) });
 
 /** KPI olib qo'yish: sabab majburiy; summa musbat son, tizim uni manfiy yozadi. */

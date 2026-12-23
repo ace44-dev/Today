@@ -79,4 +79,36 @@ describe('kech qolish jarimasi', () => {
     expect(r.lateDeduction).toBe(2_100_000);
     expect(r.net).toBe(0);
   });
+
+  describe('jarimalar', () => {
+    const allDays = monthDates('2026-11').filter((d) => WEEK.includes(((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1));
+    it('oyiga 3 kundan oshgan ta\'til kunlari uchun jarima (kasallik hisobga olinmaydi)', () => {
+      const leaves = [{ from: '2026-11-02', to: '2026-11-06', kind: 'vacation' as const }, { from: '2026-11-09', to: '2026-11-10', kind: 'sick' as const }];
+      const present = allDays.filter((d) => !(d >= '2026-11-02' && d <= '2026-11-10'));
+      const r = computePayroll({ ...base, presentDates: present, leaves, leaveFreeDays: 3, leavePenaltyPerDay: 50_000 });
+      expect(r.leaveExtraDays).toBe(2);
+      expect(r.leaveFine).toBe(100_000);
+      expect(r.net).toBe(2_000_000);
+    });
+    it('cheklov belgilanmagan bo\'lsa ta\'til jarimasi yo\'q', () => {
+      const leaves = [{ from: '2026-11-02', to: '2026-11-13', kind: 'vacation' as const }];
+      expect(computePayroll({ ...base, presentDates: allDays, leaves, leaveFreeDays: null, leavePenaltyPerDay: 50_000 }).leaveFine).toBe(0);
+    });
+    it('past imtihon va har kechikish uchun qat\'iy jarima', () => {
+      const r = computePayroll({ ...base, presentDates: allDays, examFails: 2, examPenalty: 30_000, lateTimes: 3, latePenaltyPerTime: 10_000 });
+      expect(r.examFine).toBe(60_000);
+      expect(r.lateDeduction).toBe(30_000);
+      expect(r.net).toBe(2_100_000 - 90_000);
+    });
+    it('ruxsatsiz kelmagan kun uchun jarima, bekor qilingani hisobga olinmaydi', () => {
+      const present = allDays.slice(2);
+      const r = computePayroll({ ...base, presentDates: present, absentPenaltyPerDay: 40_000, examFails: 1, examPenalty: 30_000 });
+      expect(r.absent).toBe(2);
+      expect(r.absentFine).toBe(80_000);
+      const w = computePayroll({ ...base, presentDates: present, absentPenaltyPerDay: 40_000, examFails: 1, examPenalty: 30_000, waived: ['absent'] });
+      expect(w.absentFine).toBe(0);
+      expect(w.fines.absent).toBe(80_000);
+      expect(r.net - w.net).toBe(-80_000);
+    });
+  });
 });

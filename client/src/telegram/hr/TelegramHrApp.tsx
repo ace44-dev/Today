@@ -1,23 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, Clock, GraduationCap, Plane, UserRound, Users, Wallet } from 'lucide-react';
 import { haptic, telegram } from '../mobile/telegramChrome';
 import {
-  hrLogin, hrMark, hrMe, hrMonth, hrMyExams, hrStartExam, hrTestsDue, mgDay, mgReview, mgSelfieUrl,
+  hrLogin, hrMark, hrMe, hrRegisterFace, hrMonth, hrMyExams, hrStartExam, hrTestsDue, mgDay, mgSelfieUrl,
   type DayStatus, type HrEmployee, type HrExamItem, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type MgDay, type MgItem,
 } from './hrApi';
 import { clockText, dateKey, durationText, longDate, monthTitle, shiftDate, shiftMonth, timeOf } from './hrTime';
 import LeaveTab from './LeaveTab';
+import { latestCoords, onCoords, startLocation, takeCamera, waitCoords, warmCamera, type Coords } from './hrDevice';
+import PayTab from './PayTab';
+import ProfileTab from './ProfileTab';
 import PracticeTab from './PracticeTab';
+import { GUIDE_TEXT, preloadFaceGuide, useFaceGuide } from './faceGuide';
 import TestSheet from './TestSheet';
 import ExamSheet from './ExamSheet';
 import './telegram-hr.css';
+import { minutesText } from '../../lib/duration';
 
 type Session = { token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
 type Phase = 'loading' | 'outside' | 'unlinked' | 'error' | 'ready';
-type Tab = 'today' | 'month' | 'leave' | 'practice' | 'team';
+const TABS: Array<{ id: Tab; label: string; Icon: typeof Clock }> = [
+  { id: 'today', label: 'Bugun', Icon: Clock },
+  { id: 'month', label: 'Oy', Icon: CalendarDays },
+  { id: 'pay', label: 'Oylik', Icon: Wallet },
+  { id: 'leave', label: 'Ta’til', Icon: Plane },
+  { id: 'practice', label: 'O‘qiş', Icon: GraduationCap },
+  { id: 'profile', label: 'Profil', Icon: UserRound },
+  { id: 'team', label: 'Nazorat', Icon: Users },
+];
+
+type Tab = 'today' | 'month' | 'pay' | 'leave' | 'practice' | 'profile' | 'team';
 
 const FLAG_TEXT: Record<string, string> = {
   outside_geofence: 'Joylaşuv filialdan tashqarida',
   no_geo: 'Joylaşuv aniqlanmadi',
+  geo_weak: 'Joylaşuv aniq emas',
   no_photo: 'Selfi yöq',
   late: 'Kech qoldi',
   early_leave: 'Erta ketdi',
@@ -64,7 +81,7 @@ export default function TelegramHrApp() {
         if (!result.linked) { setMessage(result.message); setPhase('unlinked'); return; }
         setSession({ token: result.token, employee: result.employee, manager: result.manager });
         await loadMe(result.token);
-        setPhase('ready');
+        startLocation(); void warmCamera(); setPhase('ready');
       })
       .catch((error: Error) => { setMessage(error.message); setPhase('error'); });
   }, [loadMe]);
@@ -76,16 +93,19 @@ export default function TelegramHrApp() {
       <main className="hr-main">
         {tab === 'today' && <TodayTab session={session} me={me} offset={offset} reload={() => loadMe(session.token)} />}
         {tab === 'month' && <MonthTab session={session} me={me} />}
+        {tab === 'pay' && <PayTab token={session.token} />}
         {tab === 'leave' && <LeaveTab token={session.token} today={me.date} />}
         {tab === 'practice' && <PracticeTab token={session.token} />}
+        {tab === 'profile' && <ProfileTab me={me} />}
         {tab === 'team' && session.manager && <TeamTab token={session.manager.accessToken} today={me.date} />}
       </main>
       <nav className="hr-tabs" aria-label="Bölimlar">
-        <button className={tab === 'today' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('today'); }}>Bugun</button>
-        <button className={tab === 'month' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('month'); }}>Oy</button>
-        <button className={tab === 'leave' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('leave'); }}>Ta’til</button>
-        <button className={tab === 'practice' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('practice'); }}>Mashq</button>
-        {session.manager && <button className={tab === 'team' ? 'on' : ''} onClick={() => { haptic.tap(); setTab('team'); }}>Nazorat</button>}
+        {TABS.filter((item) => item.id !== 'team' || session.manager).map(({ id, label, Icon }) => (
+          <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => { haptic.tap(); setTab(id); }}>
+            <Icon size={21} strokeWidth={tab === id ? 2.3 : 1.8} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
       </nav>
     </div>
   );
@@ -111,7 +131,8 @@ function Gate({ phase, message }: { phase: Phase; message: string }) {
 
 function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe; offset: number; reload: () => Promise<void> }) {
   const now = useNow(offset);
-  const [capture, setCapture] = useState<'check-in' | 'check-out' | null>(null);
+  const [capture, setCapture] = useState<'check-in' | 'check-out' | 'face' | null>(null);
+  useEffect(() => { if (me.hasFace) preloadFaceGuide(); }, [me.hasFace]);
   const [due, setDue] = useState<HrTestDue | null>(null);
   const [quiz, setQuiz] = useState<HrTestKind | null>(null);
   const [exams, setExams] = useState<HrExamItem[]>([]);
@@ -127,6 +148,12 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
   const dueKind: HrTestKind | null = due?.inProgress?.kind ?? (due?.assigned ? 'assigned' : due?.probationFinal ? 'probation' : due?.periodic ? 'periodic' : null);
   const first = session.employee.fullName.split(' ')[1] ?? session.employee.fullName;
 
+  const clockMinutes = (() => { const text = clockText(now); const [h, m] = text.split(':').map(Number); return h * 60 + m; })();
+  const toMinutes = (value: string | null) => (value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5)) : null);
+  const startMin = toMinutes(me.startTime);
+  const endMin = toMinutes(me.endTime);
+  const dayProgress = startMin !== null && endMin !== null && endMin > startMin ? Math.round(Math.min(100, Math.max(0, ((clockMinutes - startMin) / (endMin - startMin)) * 100))) : null;
+
   let status = '';
   if (!me.startTime) status = 'Smena belgilanmagan. HR bölimi bilan boğlaning.';
   else if (me.state === 'ready') status = me.isWorkDay === false ? 'Bugun dam olış küni' : `Ish ${me.startTime} da boşlanadi`;
@@ -135,23 +162,39 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
 
   return (
     <section className="hr-today">
-      <header>
-        <p className="hr-hello">Salom, {first}</p>
-        <p className="hr-sub">{[me.positionName, me.filialName].filter(Boolean).join(' · ')}</p>
+      <header className="hr-head">
+        <span className="hr-avatar" aria-hidden="true">{session.employee.fullName.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+        <div>
+          <p className="hr-hello">Salom, {first}</p>
+          <p className="hr-sub">{[me.positionName, me.filialName].filter(Boolean).join(' · ')}</p>
+        </div>
       </header>
 
-      <div className="hr-clock" aria-live="off">
-        <time>{clockText(now, true)}</time>
-        <span>{longDate(dateKey(now))}</span>
+      <div className={`hr-hero ${me.state}`}>
+        <p className={`hr-status ${me.state}`}><i aria-hidden="true" />{status}</p>
+        <div className="hr-clock" aria-live="off">
+          <time>{clockText(now, true)}</time>
+          <span>{longDate(dateKey(now))}</span>
+        </div>
+        {dayProgress !== null && (
+          <div className="hr-day" role="progressbar" aria-label="Ish kuni" aria-valuemin={0} aria-valuemax={100} aria-valuenow={dayProgress}>
+            <i style={{ width: `${dayProgress}%` }} />
+            <span>{me.startTime?.slice(0, 5)}</span><span>{me.endTime?.slice(0, 5)}</span>
+          </div>
+        )}
       </div>
-
-      <p className={`hr-status ${me.state}`}>{status}</p>
 
       <dl className="hr-times">
         <div><dt>Kiriş</dt><dd>{timeOf(today?.checkInAt ?? null)}</dd></div>
         <div><dt>Çiqiş</dt><dd>{timeOf(today?.checkOutAt ?? null)}</dd></div>
         <div><dt>Smena</dt><dd>{me.startTime ? `${me.startTime}–${me.endTime}` : '—'}</dd></div>
       </dl>
+      {me.breakStart && me.breakEnd && (() => {
+        // Tanaffus: ovqatlanish vaqti. Hozir shu vaqt bo'lsa ajratib ko'rsatiladi.
+        const hm = clockText(now);
+        const onBreak = hm >= me.breakStart && hm < me.breakEnd;
+        return <p className={`hr-note${onBreak ? ' hr-break-now' : ''}`}>{onBreak ? 'Hozir tanaffus vaqti' : 'Tanaffus (ovqatlaniş)'}: {me.breakStart}–{me.breakEnd}</p>;
+      })()}
 
       {me.probation && (
         <div className="hr-probation">
@@ -194,15 +237,17 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
 
       {today && today.flags.filter((f) => f !== 'manual').length > 0 && (
         <ul className="hr-flags">
-          {today.flags.filter((f) => FLAG_TEXT[f]).map((flag) => <li key={flag}>{FLAG_TEXT[flag]}{flag === 'late' && today.lateMin ? ` · ${today.lateMin} daq` : ''}</li>)}
+          {today.flags.filter((f) => FLAG_TEXT[f]).map((flag) => <li key={flag}>{FLAG_TEXT[flag]}{flag === 'late' && today.lateMin ? ` · ${minutesText(today.lateMin)}` : ''}</li>)}
         </ul>
       )}
+      {!me.hasFace && <p className="hr-note hr-warn-box">Yuzingiz hali ro‘yxatdan ötmagan. Pastdagi tugmani bosing: kamera yuzingizni tekşiradi va saqlaydi. Keyin kiriş va çiqişni belgilay olasiz.</p>}
       {!me.geoReady && <p className="hr-note">Filial joylaşuvi hali kiritilmagan, kiriş menejer tekşiruviga tüşadi.</p>}
 
       <div className="hr-action">
-        {me.state === 'ready' && <button className="hr-go in" onClick={() => setCapture('check-in')}>Kiriş</button>}
-        {me.state === 'working' && <button className="hr-go out" onClick={() => setCapture('check-out')}>Çiqiş</button>}
-        {me.state === 'done' && <button className="hr-go done" disabled>Bugun yakunlandi</button>}
+        {!me.hasFace && <button className="hr-go in" onClick={() => setCapture('face')}>Yuzni ro‘yxatdan ötkaziş</button>}
+        {me.hasFace && me.state === 'ready' && <button className="hr-go in" onClick={() => setCapture('check-in')}>Kiriş</button>}
+        {me.hasFace && me.state === 'working' && <button className="hr-go out" onClick={() => setCapture('check-out')}>Çiqiş</button>}
+        {me.hasFace && me.state === 'done' && <button className="hr-go done" disabled>Bugun yakunlandi</button>}
       </div>
 
       {quiz && <TestSheet token={session.token} kind={quiz} onClose={() => setQuiz(null)} />}
@@ -219,9 +264,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
   );
 }
 
-type Coords = { lat: number; lng: number; accuracy: number };
-
-function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'check-out'; token: string; onClose: () => void; onDone: () => void }) {
+function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'check-out' | 'face'; token: string; onClose: () => void; onDone: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const [camera, setCamera] = useState<'starting' | 'live' | 'denied'>('starting');
@@ -231,11 +274,12 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<HrMarkResult | null>(null);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
 
   const startCamera = useCallback(async () => {
     setCamera('starting');
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
+      const media = await takeCamera();
       stream.current = media;
       if (video.current) { video.current.srcObject = media; await video.current.play().catch(() => undefined); }
       setCamera('live');
@@ -246,47 +290,130 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
 
   useEffect(() => {
     void startCamera();
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => { coords.current = { lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy }; setGeo('ok'); },
-        () => setGeo('off'),
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
-      );
-    } else {
-      setGeo('off');
-    }
-    return () => stream.current?.getTracks().forEach((track) => track.stop());
+    const ready = latestCoords();
+    if (ready) { coords.current = ready; setGeo('ok'); setAccuracy(Math.round(ready.accuracy)); }
+    const off = onCoords((value) => { coords.current = value; setGeo('ok'); setAccuracy(Math.round(value.accuracy)); });
+    void waitCoords(12_000).then((value) => { if (!value && !coords.current) setGeo('off'); });
+    return () => { off(); stream.current?.getTracks().forEach((track) => track.stop()); };
   }, [startCamera]);
 
-  const snap = () => {
+  const [faceDone, setFaceDone] = useState(false);
+  const isFace = kind === 'face';
+
+  /** Kamera kadrini JPEG ga oladi (ko'rinish kabi akslantirilgan). */
+  const grab = (): Promise<Blob | null> => new Promise((resolve) => {
+    const el = video.current;
+    if (!el || !el.videoWidth) { resolve(null); return; }
+    const scale = Math.min(1, 720 / el.videoWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(el.videoWidth * scale);
+    canvas.height = Math.round(el.videoHeight * scale);
+    const context = canvas.getContext('2d');
+    context?.translate(canvas.width, 0);
+    context?.scale(-1, 1);
+    context?.drawImage(el, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.9);
+  });
+
+  /** Ro'yxatdan o'tish: jonli tekshiruvdan keyin 3 ta kadr (0,3 soniya oralig'ida) olinadi va saqlanadi. */
+  const captureFace = async () => {
+    const frames: Blob[] = [];
+    for (let i = 0; i < 3; i++) {
+      const blob = await grab();
+      if (blob) frames.push(blob);
+      if (i < 2) await new Promise((r) => setTimeout(r, 300));
+    }
+    if (!frames.length) return;
+    haptic.light();
+    setShot({ blob: frames[0], url: URL.createObjectURL(frames[0]) });
+    setSending(true);
+    setError('');
+    try {
+      await hrRegisterFace(token, frames);
+      haptic.success();
+      stream.current?.getTracks().forEach((track) => track.stop());
+      setFaceDone(true);
+    } catch (e) {
+      haptic.error();
+      setError((e as Error).message);
+      setShot(null);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const snap = (auto = false) => {
     const el = video.current;
     if (!el || !el.videoWidth) return;
     const scale = Math.min(1, 720 / el.videoWidth);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(el.videoWidth * scale);
     canvas.height = Math.round(el.videoHeight * scale);
-    canvas.getContext('2d')?.drawImage(el, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => { if (blob) { haptic.light(); setShot({ blob, url: URL.createObjectURL(blob) }); } }, 'image/jpeg', 0.82);
+    const context = canvas.getContext('2d');
+    // Ko'rinish (oyna kabi) bilan bir xil: old kamera tasviri akslantirilgan ko'rsatiladi, rasm ham shunday saqlanadi.
+    context?.translate(canvas.width, 0);
+    context?.scale(-1, 1);
+    context?.drawImage(el, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      haptic.light();
+      const next = { blob, url: URL.createObjectURL(blob) };
+      setShot(next);
+      // Jonli tekshiruvdan o'tgan surat darhol yuboriladi: tugma bosish shart emas.
+      if (auto) void send(next);
+    }, 'image/jpeg', 0.85);
+  };
+  const guide = useFaceGuide(video, camera === 'live' && !shot && !sending, () => { if (isFace) void captureFace(); else snap(true); });
+
+  /** Brauzer kamerasi ruxsat bermasa: telefonning o'z kamera ilovasi orqali (ruxsat so'ralmaydi). */
+  const fromFile = (file: File | undefined) => {
+    if (!file) return;
+    const image = new Image();
+    const src = URL.createObjectURL(file);
+    image.onload = () => {
+      const scale = Math.min(1, 720 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(src);
+      canvas.toBlob((blob) => { if (blob) setShot({ blob, url: URL.createObjectURL(blob) }); }, 'image/jpeg', 0.82);
+    };
+    image.src = src;
   };
 
-  const send = async () => {
-    if (!shot) return;
+  async function send(photo = shot) {
+    if (!photo) return;
     setSending(true);
     setError('');
     try {
-      const value = await hrMark(token, kind, shot.blob, coords.current);
+      if (kind === 'face') { await hrRegisterFace(token, [photo.blob]); haptic.success(); stream.current?.getTracks().forEach((track) => track.stop()); setFaceDone(true); return; }
+      const value = await hrMark(token, kind, photo.blob, coords.current);
       haptic.success();
       stream.current?.getTracks().forEach((track) => track.stop());
       setResult(value);
     } catch (e) {
       haptic.error();
       setError((e as Error).message);
+      setShot(null);
     } finally {
       setSending(false);
     }
-  };
+  }
 
-  const label = kind === 'check-in' ? 'Kiriş' : 'Çiqiş';
+  const label = kind === 'check-in' ? 'Kiriş' : kind === 'check-out' ? 'Çiqiş' : 'Yuzni ro‘yxatdan ötkaziş';
+  if (faceDone) {
+    return (
+      <div className="hr-sheet done">
+        <div className="hr-done">
+          <svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" strokeWidth="3" /><path d="M14 25l7 7 13-15" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <h2>Yuz ro‘yxatdan ötdi</h2>
+          <p>Endi kiriş va çiqişni belgilaşingiz mumkin.</p>
+        </div>
+        <button className="hr-go in" onClick={onDone}>Tayyor</button>
+      </div>
+    );
+  }
   if (result) {
     const at = result.checkInAt ?? result.checkOutAt ?? null;
     const flags = result.flags.filter((flag) => FLAG_TEXT[flag] && flag !== 'manual');
@@ -296,8 +423,8 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
           <svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" strokeWidth="3" /><path d="M14 25l7 7 13-15" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <h2>{label} belgilandi</h2>
           <p className="hr-done-time">{timeOf(at)}</p>
-          {result.lateMin ? <p>Kechikiş: {result.lateMin} daq</p> : null}
-          {result.earlyLeaveMin ? <p>Erta ketiş: {result.earlyLeaveMin} daq</p> : null}
+          {result.lateMin ? <p>Kechikiş: {minutesText(result.lateMin)}</p> : null}
+          {result.earlyLeaveMin ? <p>Erta ketiş: {minutesText(result.earlyLeaveMin)}</p> : null}
           {flags.filter((flag) => flag !== 'late' && flag !== 'early_leave').map((flag) => <p key={flag} className="hr-warn">{FLAG_TEXT[flag]}: menejer tekşiradi</p>)}
         </div>
         <button className="hr-go in" onClick={onDone}>Tayyor</button>
@@ -310,32 +437,40 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
       <div className="hr-sheet-bar">
         <button className="hr-ghost" onClick={onClose}>Yopiş</button>
         <span>{label}</span>
-        <span className={`hr-geo ${geo}`}>{geo === 'wait' ? 'Joylaşuv…' : geo === 'ok' ? 'Joylaşuv tayyor' : 'Joylaşuv yöq'}</span>
+        {!isFace && <span className={`hr-geo ${geo === 'ok' && accuracy !== null && accuracy > 150 ? 'wait' : geo}`}>{geo === 'wait' ? 'Joylaşuv…' : geo === 'ok' ? (accuracy !== null && accuracy > 150 ? `Joylaşuv aniq emas (±${accuracy} m)` : `Joylaşuv tayyor${accuracy !== null ? ` (±${accuracy} m)` : ''}`) : 'Joylaşuv yöq'}</span>}
       </div>
       <div className="hr-view">
-        {camera === 'denied' ? (
+        {camera === 'denied' && !shot ? (
           <div className="hr-denied">
             <p>Kameraga ruxsat berilmadi.</p>
             <p>Telegram sozlamalarida kameraga ruxsat bering va qayta urinib körıng.</p>
             <button className="hr-ghost solid" onClick={() => void startCamera()}>Qayta urinış</button>
+            {/* Ro'yxatdan o'tishda faqat jonli kamera: galereyadagi rasm bilan o'tib bo'lmaydi. */}
+            {!isFace && <label className="hr-ghost solid hr-file">Telefon kamerasi bilan olış
+              <input type="file" accept="image/*" capture="user" hidden onChange={(event) => fromFile(event.target.files?.[0])} />
+            </label>}
           </div>
         ) : (
           <>
             <video ref={video} playsInline muted className={shot ? 'hidden' : ''} />
             {shot && <img src={shot.url} alt="Olingan selfi" />}
-            <div className="hr-oval" aria-hidden="true" />
+            <div className={`hr-oval ${guide === 'blink' ? 'good' : ''}`} aria-hidden="true" />
+            {camera === 'live' && <p className={`hr-guide-tip ${guide === 'blink' ? 'good' : ''}`} aria-live="polite">{sending ? 'Yuz tekşirilmoqda…' : shot ? 'Surat olindi' : GUIDE_TEXT[guide]}</p>}
           </>
         )}
       </div>
       {error && <p className="hr-error">{error}</p>}
-      {geo === 'off' && !error && <p className="hr-note light">Joylaşuv aniqlanmadi: kiriş menejer tekşiruviga tüşadi.</p>}
+      {!isFace && geo === 'ok' && accuracy !== null && accuracy > 150 && !error && <p className="hr-note light">Joylaşuv aniq emas: telefonda GPS ni yoqing yoki ochiq joyga çiqing.</p>}
+      {!isFace && geo === 'off' && !error && <p className="hr-note light">Joylaşuv aniqlanmadi: kiriş menejer tekşiruviga tüşadi.</p>}
       <div className="hr-sheet-foot">
         {!shot ? (
-          <button className="hr-shutter" onClick={snap} disabled={camera !== 'live'} aria-label="Suratga olış" />
-        ) : (
+          guide === 'unavailable'
+            ? <button className="hr-shutter" onClick={() => snap()} disabled={camera !== 'live'} aria-label="Suratga olış" />
+            : <p className="hr-note light">Surat o‘zi olinadi va yuboriladi.</p>
+        ) : !sending && (
           <>
-            <button className="hr-ghost solid" onClick={() => { setShot(null); setError(''); }} disabled={sending}>Qayta olış</button>
-            <button className="hr-go in compact" onClick={() => void send()} disabled={sending}>{sending ? 'Yuborilmoqda…' : 'Yuborış'}</button>
+            <button className="hr-ghost solid" onClick={() => { setShot(null); setError(''); }}>Qayta olış</button>
+            <button className="hr-go in compact" onClick={() => void send()}>Yuborış</button>
           </>
         )}
       </div>
@@ -410,7 +545,7 @@ function MonthTab({ session, me }: { session: Session; me: HrMe }) {
             <span className="d">{Number(day.date.slice(8))}</span>
             <span className="t">{timeOf(day.checkInAt)} – {timeOf(day.checkOutAt)}</span>
             <span className="m">
-              {day.lateMin > 0 && <b className="late">+{day.lateMin} daq</b>}
+              {day.lateMin > 0 && <b className="late">+{minutesText(day.lateMin)}</b>}
               {day.workedMin > 0 && <em>{durationText(day.workedMin)}</em>}
               {day.reviewStatus === 'rejected' && <b className="bad">Rad etilgan</b>}
             </span>
@@ -476,7 +611,7 @@ function TeamTab({ token, today }: { token: string; today: string }) {
       ))}
       {data && data.items.length === 0 && <p className="hr-note">Bu filialda faol xodim yöq.</p>}
 
-      {open && <ReviewSheet token={token} item={open} onClose={() => setOpen(null)} onSaved={async () => { setOpen(null); await load(); }} />}
+      {open && <ReviewSheet token={token} item={open} onClose={() => setOpen(null)} />}
     </section>
   );
 }
@@ -495,10 +630,8 @@ function TeamRow({ item, onOpen }: { item: MgItem; onOpen: (item: MgItem) => voi
   );
 }
 
-function ReviewSheet({ token, item, onClose, onSaved }: { token: string; item: MgItem; onClose: () => void; onSaved: () => Promise<void> }) {
+function ReviewSheet({ token, item, onClose }: { token: string; item: MgItem; onClose: () => void }) {
   const [photos, setPhotos] = useState<{ in?: string; out?: string }>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const id = item.attendanceId!;
 
   useEffect(() => {
@@ -513,12 +646,6 @@ function ReviewSheet({ token, item, onClose, onSaved }: { token: string; item: M
     return () => { alive = false; urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [token, id, item.checkInPhoto, item.checkOutPhoto]);
 
-  const decide = async (status: 'ok' | 'rejected') => {
-    setBusy(true);
-    setError('');
-    try { await mgReview(token, id, status); haptic.success(); await onSaved(); } catch (e) { setError((e as Error).message); setBusy(false); }
-  };
-
   return (
     <div className="hr-sheet light" role="dialog" aria-label={item.fullName}>
       <div className="hr-sheet-bar"><button className="hr-ghost" onClick={onClose}>Yopiş</button><span>{item.fullName}</span><span /></div>
@@ -530,12 +657,7 @@ function ReviewSheet({ token, item, onClose, onSaved }: { token: string; item: M
         <ul className="hr-flags">
           {item.flags.filter((flag) => FLAG_TEXT[flag]).map((flag) => <li key={flag}>{FLAG_TEXT[flag]}{flag === 'outside_geofence' && item.checkInDistM ? ` · ${item.checkInDistM} m` : ''}{flag === 'late' && item.lateMin ? ` · ${item.lateMin} daq` : ''}</li>)}
         </ul>
-        {item.reviewStatus && item.reviewStatus !== 'pending' && <p className="hr-note light">Holat: {item.reviewStatus === 'ok' ? 'tasdiqlangan' : 'rad etilgan'}</p>}
-        {error && <p className="hr-error">{error}</p>}
-      </div>
-      <div className="hr-sheet-foot split">
-        <button className="hr-ghost solid bad" onClick={() => void decide('rejected')} disabled={busy}>Rad etiş</button>
-        <button className="hr-go in compact" onClick={() => void decide('ok')} disabled={busy}>Tasdiqlaş</button>
+        <p className="hr-note light">Davomat avtomatik tekşiriladi: yuz va joylaşuvdan ötmagan kiriş yozilmaydi.</p>
       </div>
     </div>
   );

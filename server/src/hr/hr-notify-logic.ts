@@ -19,7 +19,7 @@ export const leaveRequestText = (l: { fullName: string; positionName?: string | 
 export const leaveDecisionText = (l: { kind: string; dateFrom: string; dateTo: string; decision: 'approved' | 'rejected'; note?: string | null }) =>
   `<b>Ta‘til so‘rovingiz ${l.decision === 'approved' ? 'tasdiqlandi' : 'rad etildi'}</b>\n${esc(line(leaveKindLabel(l.kind), range(l.dateFrom, l.dateTo)))}${l.note ? `\nIzoh: ${esc(l.note)}` : ''}`;
 
-const FLAG_TEXT: Record<string, string> = { outside_geofence: 'Joylaşuv filialdan tashqarida', no_geo: 'Joylaşuv yuborilmagan', no_photo: 'Selfi yöq' };
+const FLAG_TEXT: Record<string, string> = { outside_geofence: 'Joylaşuv filialdan tashqarida', geo_weak: 'Joylaşuv aniq emas (taxminiy)', no_geo: 'Joylaşuv yuborilmagan', no_photo: 'Selfi yöq' };
 /** Menejerga ko'rsatiladigan shubhali belgilar; bo'sh bo'lsa xabar yuborilmaydi. */
 export const suspiciousReasons = (flags: string[]) => Object.keys(FLAG_TEXT).filter((f) => flags.includes(f)).map((f) => FLAG_TEXT[f]);
 

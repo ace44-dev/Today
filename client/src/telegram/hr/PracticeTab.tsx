@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { haptic } from '../mobile/telegramChrome';
 import ExamSheet from './ExamSheet';
-import { hrExamPractice, hrPractice, hrPracticeCheck, hrPracticeStart, hrStartExamPractice, type HrPracticeCheck, type HrPracticeExam, type HrPracticeItem, type HrPracticePaper } from './hrApi';
+import GuideSheet from './GuideSheet';
+import { guideVideo } from '../../lib/guideMedia';
+import { hrExamPractice, hrGuides, hrPractice, hrPracticeCheck, hrPracticeStart, hrStartExamPractice, type HrGuideItem, type HrPracticeCheck, type HrPracticeExam, type HrPracticeItem, type HrPracticePaper } from './hrApi';
 
 type Run = { paperId: number; title: string; items: HrPracticeItem[] };
 
@@ -20,16 +22,21 @@ export default function PracticeTab({ token }: { token: string }) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [guides, setGuides] = useState<HrGuideItem[]>([]);
+  const [guide, setGuide] = useState<HrGuideItem | null>(null);
+  /** O'qiş bo'limi ikkiga bo'lingan: tepada almashtirgich (Maşq / Yo'riqnoma), pastda tanlangani. */
+  const [view, setView] = useState<'practice' | 'guides'>('practice');
 
   useEffect(() => { hrPractice(token).then(setPapers).catch((e: Error) => { setError(e.message); setPapers([]); }); }, [token]);
   useEffect(() => { hrExamPractice(token).then(setExams).catch(() => setExams([])); }, [token, examAttempt]);
+  useEffect(() => { hrGuides(token).then(setGuides).catch(() => setGuides([])); }, [token, guide]);
 
   const beginExam = async (paper: HrPracticeExam) => {
     setBusy(true); setError('');
     try { setExamAttempt((await hrStartExamPractice(token, paper.id)).attemptId); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
-  const begin = async (paper: HrPracticePaper) => {
+  const begin = async (paper: Pick<HrPracticePaper, 'id'>) => {
     setBusy(true); setError('');
     try {
       const started = await hrPracticeStart(token, paper.id);
@@ -129,42 +136,83 @@ export default function PracticeTab({ token }: { token: string }) {
     );
   }
 
+  const newGuides = guides.filter((g) => !g.viewed).length;
+
   return (
     <section className="hr-leave">
-      <h2 className="hr-leave-title">Mashq</h2>
-      <p className="hr-sub">Bölimingiz testlarini istalgan vaqt ishlang. Natija hisobga kirmaydi, xatolaringizni darhol körasiz.</p>
-      {error && <p className="hr-error">{error}</p>}
-      {papers === null && <p className="hr-sub">Yuklanmoqda…</p>}
-      {papers && papers.length === 0 && exams.length === 0 && !error && <p className="hr-sub">Hozircha mashq uçun nashr qilingan test yöq.</p>}
-      <ul className="hr-practice-list">
-        {(papers ?? []).map((p) => (
-          <li key={p.id} className="hr-practice-card">
-            <div>
-              <b>{p.title}</b>
-              <span>{p.questions} savol · {p.purpose === 'hiring' ? 'Ishga qabul testi' : 'Davriy test'}</span>
-            </div>
-            <button onClick={() => void begin(p)} disabled={busy}>Boşlaş</button>
-          </li>
-        ))}
-      </ul>
-      {exams.length > 0 && (
+      <h2 className="hr-leave-title">O‘qiş</h2>
+      <div className="hr-seg" role="tablist" aria-label="O‘qiş bölimlari">
+        <button role="tab" aria-selected={view === 'practice'} className={view === 'practice' ? 'on' : ''} onClick={() => { haptic.tap(); setView('practice'); }}>Maşq</button>
+        <button role="tab" aria-selected={view === 'guides'} className={view === 'guides' ? 'on' : ''} onClick={() => { haptic.tap(); setView('guides'); }}>
+          Yo‘riqnoma{newGuides > 0 && <i aria-label={`${newGuides} ta yangi`}>{newGuides}</i>}
+        </button>
+      </div>
+      {view === 'guides' && (
         <>
-          <h3 className="hr-leave-title">Fan imtihonlari</h3>
-          <p className="hr-sub">Imtihondagi varaqlarni oldindan ishlab körasiz. Natija hisobga kirmaydi.</p>
-          <ul className="hr-practice-list">
-            {exams.map((p) => (
-              <li key={p.id} className="hr-practice-card">
-                <div>
-                  <b>{p.title}</b>
-                  <span>{p.subject}{p.durationMin ? ` · ${p.durationMin} daq` : ''}{p.tries > 0 ? ` · ${p.tries} marta ishlangan${p.best !== null ? `, eng yaxşisi ${p.best} %` : ''}` : ' · yangi'}</span>
-                </div>
-                <button onClick={() => void beginExam(p)} disabled={busy}>Boşlaş</button>
-              </li>
-            ))}
+          <p className="hr-sub">Işingiz uçun video va qöllanmalar. Istalgan payt qayta körişingiz mumkin.</p>
+          {guides.length === 0 && <p className="hr-sub hr-learn-empty">Hozircha siz uçun qöllanma yöq.</p>}
+          <ul className="hr-guide-list big">
+            {guides.map((g) => {
+              const video = guideVideo(g.videoUrl);
+              return (
+                <li key={g.id}>
+                  <button className="hr-guide-card" onClick={() => { haptic.tap(); setGuide(g); }}>
+                    <span className="hr-guide-thumb">
+                      {video?.kind === 'youtube' ? <img src={video.thumb} alt="" loading="lazy" /> : <span aria-hidden="true">{video ? '▶' : '📄'}</span>}
+                    </span>
+                    <span className="hr-guide-meta">
+                      <b>{g.title}</b>
+                      <span>{[video ? 'Video' : null, g.body ? 'Matn' : null, g.fileUrl ? 'PDF' : null, g.testPaperId ? 'Test' : null].filter(Boolean).join(' · ')}</span>
+                    </span>
+                    {!g.viewed && <span className="hr-guide-new">Yangi</span>}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
+      {view === 'practice' && (
+        <>
+          <p className="hr-sub">Bölimingiz testlarini istalgan vaqt işlang. Natija hisobga kirmaydi, xatolaringizni darhol körasiz.</p>
+          {error && <p className="hr-error">{error}</p>}
+          {papers === null && <p className="hr-sub">Yuklanmoqda…</p>}
+          {papers && papers.length === 0 && exams.length === 0 && !error && <p className="hr-sub">Hozircha mashq uçun nashr qilingan test yöq.</p>}
+          <ul className="hr-practice-list">
+            {(papers ?? []).map((p) => (
+              <li key={p.id} className="hr-practice-card">
+                <div>
+                  <b>{p.title}</b>
+                  <span>{p.questions} savol · {p.purpose === 'hiring' ? 'Ishga qabul testi' : 'Davriy test'}</span>
+                </div>
+                <button onClick={() => void begin(p)} disabled={busy}>Boşlaş</button>
+              </li>
+            ))}
+          </ul>
+          {exams.length > 0 && (
+            <>
+              <h3 className="hr-leave-title">Fan imtihonlari</h3>
+              <p className="hr-sub">Imtihondagi varaqlarni oldindan ishlab körasiz. Natija hisobga kirmaydi.</p>
+              <ul className="hr-practice-list">
+                {exams.map((p) => (
+                  <li key={p.id} className="hr-practice-card">
+                    <div>
+                      <b>{p.title}</b>
+                      <span>{p.subject}{p.durationMin ? ` · ${p.durationMin} daq` : ''}{p.tries > 0 ? ` · ${p.tries} marta ishlangan${p.best !== null ? `, eng yaxşisi ${p.best} %` : ''}` : ' · yangi'}</span>
+                    </div>
+                    <button onClick={() => void beginExam(p)} disabled={busy}>Boşlaş</button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
       {examAttempt !== null && <ExamSheet token={token} attemptId={examAttempt} practice onClose={() => setExamAttempt(null)} />}
+      {guide && (
+        <GuideSheet token={token} guide={guide} onClose={() => setGuide(null)}
+          onStartTest={(paperId) => { setGuide(null); void begin({ id: paperId }); }} />
+      )}
     </section>
   );
 }

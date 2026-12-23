@@ -38,6 +38,7 @@ import { TeacherResultsModule } from './teacher-results/teacher-results.module.j
 import { BookflowModule } from './bookflow/bookflow.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { PushModule } from './push/push.module.js';
+import { TopicTestsModule } from './topic-tests/topic-tests.module.js';
 import { ShopModule } from './shop/shop.module.js';
 import { PsychModule } from './psych/psych.module.js';
 import { KpiModule } from './kpi/kpi.module.js';
@@ -103,6 +104,7 @@ import { HealthController } from './health.controller.js';
     AiModule,
     TelegramModule,
     PushModule,
+    TopicTestsModule,
     ShopModule,
     UploadsModule,
     SiteModule,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import ExamAccessCard from "./ExamAccessCard";
+import FaceReferenceCard from "./FaceReferenceCard";
 import { ArrowLeft, Banknote, CalendarCheck, ClipboardCheck, Pencil, Phone, UserRound } from "lucide-react";
 import {
   getEmployee, getEmployeeMonth, getHrStructure, getProbation, levelLabel, listEmployeeExams, listTestResults,
@@ -13,6 +14,7 @@ import { STATUS_LABEL, STATUS_STYLE } from "./employeeStatus";
 import ProbationPanel from "./ProbationPanel";
 import { ErrorNote } from "./studentUi";
 import { Badge, money, secondaryButton } from "./ui";
+import { minutesText } from "../lib/duration";
 
 type Tab = "general" | "pay" | "attendance" | "tests";
 const TABS: Array<{ id: Tab; label: string; icon: ReactNode }> = [
@@ -118,7 +120,7 @@ export default function EmployeeProfilePage() {
       <div role="tabpanel">
         {tab === "general" && <General e={employee} monthly={monthly} />}
         {tab === "pay" && <div className={`${card} p-5`}><ProbationPanel employeeId={id} onChanged={() => void load()} /></div>}
-        {tab === "attendance" && <Attendance employeeId={id} />}
+        {tab === "attendance" && <><FaceReferenceCard employeeId={id} hasFace={!!employee.hasFace} samples={employee.faceSamples ?? 0} source={employee.faceSource} onChanged={() => void load()} /><Attendance employeeId={id} /></>}
         {tab === "tests" && <><ExamAccessCard employeeId={id} /><Tests employeeId={id} /><ExamResults employeeId={id} /></>}
       </div>
 
@@ -182,7 +184,7 @@ function Attendance({ employeeId }: { employeeId: number }) {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Kelgan kunlar" value={data.summary.plannedDays ? `${data.summary.presentDays}/${data.summary.plannedDays}` : data.summary.presentDays} hint={data.summary.plannedDays ? undefined : "Smena belgilanmagan"} />
-            <Stat label="Kech qolgan" value={data.summary.lateDays} hint={data.summary.lateMinutes ? `${data.summary.lateMinutes} daqiqa` : undefined} tone={data.summary.lateDays ? "text-amber-600" : undefined} />
+            <Stat label="Kech qolgan" value={data.summary.lateDays} hint={data.summary.lateMinutes ? minutesText(data.summary.lateMinutes) : undefined} tone={data.summary.lateDays ? "text-amber-600" : undefined} />
             <Stat label="Kelmagan" value={data.summary.absentDays} tone={data.summary.absentDays ? "text-red-600" : undefined} />
             <Stat label="Jami ish vaqti" value={hours(data.summary.workedMinutes)} />
           </div>
@@ -199,7 +201,7 @@ function Attendance({ employeeId }: { employeeId: number }) {
                       <td className="px-4 py-2.5 tabular-nums">{clock(d.checkInAt)}</td>
                       <td className="px-4 py-2.5 tabular-nums">{clock(d.checkOutAt)}</td>
                       <td className="px-4 py-2.5 text-gray-600">{d.workedMin ? hours(d.workedMin) : "—"}</td>
-                      <td className="px-4 py-2.5">{d.lateMin ? <span className="font-semibold text-amber-600">{d.lateMin} daq</span> : "—"}</td>
+                      <td className="px-4 py-2.5">{d.lateMin ? <span className="font-semibold text-amber-600">{minutesText(d.lateMin)}</span> : "—"}</td>
                       <td className="px-4 py-2.5 text-xs text-gray-500">{d.reviewStatus === "rejected" ? <Badge className="bg-red-50 text-red-700">Rad etilgan</Badge> : d.flags.includes("manual") ? "Qo‘lda" : d.flags.includes("outside_radius") ? "Radiusdan tashqari" : ""}</td>
                     </tr>
                   ))}

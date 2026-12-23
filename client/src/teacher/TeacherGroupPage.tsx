@@ -283,6 +283,15 @@ export default function TeacherGroupPage() {
                 {plan.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.position}. {unit.title}</option>)}
               </select>
               <small>{plan.done}/{plan.total} mavzu ötilgan{plan.lastTitle ? ` · oxirgisi: ${plan.lastTitle}` : ''}</small>
+              {(() => {
+                // Examiner yozgan yo'riqnoma: mavzu qanday o'tiladi va qachon o'tilgan hisoblanadi.
+                const unit = plan.units.find((u) => u.id === selected.unitId);
+                if (!unit || (!unit.howToTeach && !unit.doneCriteria)) return null;
+                return <div className="tp-unitguide">
+                  {unit.howToTeach && <p><b>Qanday ötiladi:</b> {unit.howToTeach}</p>}
+                  {unit.doneCriteria && <p><b>Ötilgan hisoblanadi:</b> {unit.doneCriteria}</p>}
+                </div>;
+              })()}
             </div>}
           </div>
           <label className="tp-hw"><small>Uyga vazifa</small><textarea value={selected.homework} maxLength={2000} rows={3} placeholder="Vazifani yozing yoki PDF dan AI bilan töldiring…" onChange={(event) => setHomework(selected.id, event.target.value)} disabled={selected.lessonDate > today || lockFor(selected.id) === 'all'} /></label>

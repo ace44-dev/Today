@@ -15,7 +15,9 @@ const LIST_COLUMNS = `
   e.department_id AS "departmentId", d.name AS "departmentName", e.position_id AS "positionId", p.name AS "positionName",
   e.phone, e.email, to_char(e.birth_date, 'YYYY-MM-DD') AS "birthDate", to_char(e.hire_date, 'YYYY-MM-DD') AS "hireDate",
   e.status, e.pay_type AS "payType", e.pay_amount::float8 AS "payAmount", e.user_id AS "userId",
-  e.shift_id AS "shiftId", sh.name AS "shiftName"`;
+  e.shift_id AS "shiftId", sh.name AS "shiftName",
+  to_char(COALESCE(e.shift_start_override, sh.start_time), 'HH24:MI') AS "shiftStart", to_char(COALESCE(e.shift_end_override, sh.end_time), 'HH24:MI') AS "shiftEnd",
+  (e.shift_start_override IS NOT NULL) AS "shiftCustom"`;
 
 const JOINS = `
   FROM employees e
@@ -80,7 +82,8 @@ export class HrService {
       `SELECT ${LIST_COLUMNS}, e.gender, e.passport_series AS "passportSeries", e.pinfl, e.address,
               e.emergency_name AS "emergencyName", e.emergency_phone AS "emergencyPhone", e.education, e.notes,
               to_char(e.dismissed_at, 'YYYY-MM-DD') AS "dismissedAt", e.dismissed_reason AS "dismissedReason",
-              (SELECT u.full_name FROM users u WHERE u.id = e.user_id) AS "userName"
+              (SELECT u.full_name FROM users u WHERE u.id = e.user_id) AS "userName",
+              (e.face_embeddings IS NOT NULL) AS "hasFace", COALESCE(jsonb_array_length(e.face_embeddings), 0)::int AS "faceSamples", e.face_source AS "faceSource"
        ${JOINS} WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')}`,
       [id, scope.ids],
     );
@@ -88,10 +91,20 @@ export class HrService {
     return row;
   }
 
-  async create(dto: CreateEmployeeDto, scope: FilialScope) {
+  async create(dto: CreateEmployeeDto, scope: FilialScope, canSetPay = true) {
+    // Oylikni faqat superadmin qo'yadi: boshqalar yaratganda summa 0, ishga qabulda sozlamadan olinadi.
+    if (!canSetPay) dto = { ...dto, payType: 'monthly', payAmount: 0 };
     this.assertFilialAllowed(dto.filialId ?? null, scope);
     const id = await this.dataSource.transaction(async (manager) => {
       await this.assertRefs(manager, dto);
+      // Bir odamga ikkinchi karta ochilmasin: Telegram, davomat va yuz namunasi bitta kartaga bog'lanadi.
+      const digits = String(dto.phone ?? '').replace(/\D/g, '').slice(-9);
+      if (digits.length === 9) {
+        const [dup] = await manager.query(
+          `SELECT id, trim(concat_ws(' ', last_name, first_name)) AS name FROM employees
+           WHERE status <> 'dismissed' AND right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = $1 LIMIT 1`, [digits]);
+        if (dup) throw new ConflictException(`Bu telefon raqamli xodim allaqachon bor: ${dup.name} (karta №${dup.id}). Yangi karta ochmang, uning kartasini tahrirlang.`);
+      }
       const values = this.toColumns(dto as unknown as Record<string, unknown>);
       if (dto.status === 'dismissed') values.dismissed_at ??= new Date().toISOString().slice(0, 10);
       const columns = Object.keys(values);
@@ -108,7 +121,11 @@ export class HrService {
     return this.get(id, scope);
   }
 
-  async update(id: number, dto: UpdateEmployeeDto, scope: FilialScope) {
+  async update(id: number, dto: UpdateEmployeeDto, scope: FilialScope, canSetPay = true) {
+    if (!canSetPay) {
+      const { payType: _payType, payAmount: _payAmount, ...rest } = dto;
+      dto = rest;
+    }
     const current = await this.get(id, scope);
     if (dto.filialId !== undefined) this.assertFilialAllowed(dto.filialId ?? null, scope);
     await this.dataSource.transaction(async (manager) => {
@@ -140,7 +157,7 @@ export class HrService {
     return this.dataSource.query(`
       SELECT d.id, d.name,
         (SELECT count(*)::int FROM employees e WHERE e.department_id = d.id) AS "employeeCount",
-        COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name) ORDER BY p.name)
+        COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name, 'shiftId', p.shift_id) ORDER BY p.name)
                   FROM hr_positions p WHERE p.department_id = d.id), '[]'::json) AS positions
       FROM hr_departments d ORDER BY d.name`);
   }

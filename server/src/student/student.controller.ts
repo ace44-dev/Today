@@ -6,6 +6,7 @@ import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { StudentAuthGuard, type StudentRequestUser } from './student-auth.guard.js';
 import { IsUploadPath } from '../uploads/upload-path.js';
 import { StudentService } from './student.service.js';
+import { TopicTestsService } from '../topic-tests/topic-tests.service.js';
 import type { Request } from 'express';
 
 class StudentLoginDto {
@@ -35,7 +36,7 @@ type StudentRequest = Request & { user?: StudentRequestUser };
 @ApiTags('Student')
 @Controller('student')
 export class StudentController {
-  constructor(private readonly studentService: StudentService) {}
+  constructor(private readonly studentService: StudentService, private readonly topicTestsService: TopicTestsService) {}
 
   @Post('login')
   @UseGuards(RateLimitGuard)
@@ -79,6 +80,26 @@ export class StudentController {
   @UseGuards(StudentAuthGuard)
   homework(@Req() request: StudentRequest) {
     return this.studentService.homework(request.user!.sub);
+  }
+
+  /** Uy vazifasi testlari: guruhda o'tilgan mavzular bo'yicha 3 daraja, o'z natijalari bilan. */
+  @Get('topic-tests')
+  @UseGuards(StudentAuthGuard)
+  topicTests(@Req() request: StudentRequest) {
+    return this.topicTestsService.forStudent(request.user!.sub);
+  }
+
+  @Get('topic-tests/:testId')
+  @UseGuards(StudentAuthGuard)
+  openTopicTest(@Req() request: StudentRequest, @Param('testId', ParseIntPipe) testId: number) {
+    return this.topicTestsService.open(request.user!.sub, testId);
+  }
+
+  @Post('topic-tests/:testId/submit')
+  @UseGuards(StudentAuthGuard, RateLimitGuard)
+  @RateLimit(20, 60)
+  submitTopicTest(@Req() request: StudentRequest, @Param('testId', ParseIntPipe) testId: number, @Body() body: { answers?: unknown }) {
+    return this.topicTestsService.submit(request.user!.sub, testId, body?.answers);
   }
 
   @Post('homework/:lessonId/submit')

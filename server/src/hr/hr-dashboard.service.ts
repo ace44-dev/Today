@@ -17,9 +17,11 @@ export class HrDashboardService {
     const ids = filialId ? [filialId] : scope.ids;
     const today = tashkentClock(now).date;
     const day = await this.attendance.day(today, scope, filialId, now);
-    const mine = (alias: string) => `${alias}.filial_id = ANY($1::int[])`;
+    // Barcha filiallar tanlangan bo'lsa markaz (filialsiz) xodimlari ham hisoblanadi: Xodimlar ro'yxati bilan bir xil son.
+    const withCenter = scope.all && !filialId;
+    const mine = (alias: string) => withCenter ? `(${alias}.filial_id = ANY($1::int[]) OR ${alias}.filial_id IS NULL)` : `${alias}.filial_id = ANY($1::int[])`;
 
-    const [leavePending, leaveUpcoming, applications, probation, grading, assignments, birthdays, people] = await Promise.all([
+    const [leavePending, leaveUpcoming, applications, probation, grading, assignments, birthdays, people, noFace] = await Promise.all([
       this.dataSource.query(`SELECT count(*)::int AS n FROM hr_leave_requests l JOIN employees e ON e.id = l.employee_id WHERE l.status = 'pending' AND ${mine('e')}`, [ids]),
       this.dataSource.query(
         `SELECT l.id, ${NAME} AS "fullName", l.kind, to_char(l.date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(l.date_to, 'YYYY-MM-DD') AS "dateTo"
@@ -45,6 +47,7 @@ export class HrDashboardService {
                 extract(year FROM age(next_date, birth_date))::int AS turns
            FROM b WHERE next_date - $2::date <= 7 ORDER BY next_date, "fullName" LIMIT ${TOP}`, [ids, today]),
       this.dataSource.query(`SELECT status, count(*)::int AS n FROM employees e WHERE ${mine('e')} AND status <> 'dismissed' GROUP BY status`, [ids]),
+      this.dataSource.query(`SELECT count(*)::int AS n FROM employees e WHERE ${mine('e')} AND status IN ('active', 'probation') AND face_embeddings IS NULL`, [ids]),
     ]);
 
     const byStatus = Object.fromEntries((people as { status: string; n: number }[]).map((r) => [r.status, r.n]));
@@ -58,6 +61,7 @@ export class HrDashboardService {
       probation,
       tests: { grading: grading[0].n as number, pendingAssignments: assignments[0].n as number },
       birthdays,
+      noFace: noFace[0].n as number,
       employees: { total: Object.values(byStatus).reduce((a, b) => a + b, 0), active: byStatus.active ?? 0, probation: byStatus.probation ?? 0, leave: byStatus.leave ?? 0 },
     };
   }

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { HrSyncService } from '../hr/hr-sync.service.js';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
@@ -19,7 +20,7 @@ export class TelegramHrBotService implements OnModuleInit, OnModuleDestroy {
   private offset = 0;
   private readonly bootStamp = Date.now().toString(36);
 
-  constructor(private readonly config: ConfigService, private readonly dataSource: DataSource) {}
+  constructor(private readonly config: ConfigService, private readonly dataSource: DataSource, private readonly sync: HrSyncService) {}
 
   onModuleInit() {
     if (!this.config.get<string>('TELEGRAM_HR_BOT_TOKEN')) {
@@ -85,6 +86,8 @@ export class TelegramHrBotService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    // Yangi qo'shilgan hisoblar (o'qituvchi, menejer…) uchun karta va telefon raqami shu zahoti tayyorlanadi.
+    await this.sync.syncUsers().catch((error: unknown) => this.logger.warn(`HR sinxronlash: ${(error as Error).message}`));
     const matches = await this.dataSource.query(
       `SELECT id, trim(concat_ws(' ', last_name, first_name)) AS "fullName", telegram_user_id AS "telegramUserId"
        FROM employees
@@ -142,12 +145,15 @@ export class TelegramHrBotService implements OnModuleInit, OnModuleDestroy {
       await this.sendText(chatId, `${text}\n\nMini App manzili sozlanmagan. Administrator HTTPS manzil kiritişi kerak.`);
       return;
     }
+    // Doimiy klaviatura tugmasi orqali ochilgan Mini App imzolangan initData olmaydi (kirish ishlamaydi),
+    // shuning uchun xabar ichidagi (inline) tugma ishlatiladi. Eski «Raqamni ulaşiş» klaviaturasi ham yig'iştiriladi.
     await this.call('sendMessage', {
       chat_id: chatId,
       text,
       parse_mode: 'HTML',
-      reply_markup: { keyboard: [[{ text: 'Davomatni oçiş', web_app: { url } }]], resize_keyboard: true, is_persistent: true },
+      reply_markup: { inline_keyboard: [[{ text: 'Davomatni oçiş', web_app: { url } }]] },
     });
+    await this.call('sendMessage', { chat_id: chatId, text: '⬆️ Davomat uçun yuqoridagi tugmani bosing.', reply_markup: { remove_keyboard: true } }).catch(() => undefined);
   }
 
   private async sendText(chatId: number, text: string) {
@@ -159,8 +165,9 @@ export class TelegramHrBotService implements OnModuleInit, OnModuleDestroy {
       await this.call('setMyCommands', { commands: [{ command: 'start', description: 'Boşlaş va davomatni oçiş' }] });
       await this.call('setMyShortDescription', { short_description: 'Today HR: ishga kelgan va ketgan vaqtni belgilaş.' });
       await this.call('setMyDescription', { description: 'Today HR: ishga kelganingizda va ketayotganingizda selfi bilan davomatni belgilang. Boşlaş uçun «Start» tugmasini bosing.' });
-      const url = this.appUrl();
-      if (url) await this.call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Davomat', web_app: { url } } });
+      // Menyu tugmasi manzilning yo'lini (/telegram/hr) saqlamaydi va bosh sahifani ochib, o'qituvchi paneliga tushiradi.
+      // Shuning uchun u o'chiriladi; Mini App «Davomatni oçiş» tugmasi orqali ochiladi (u to'liq manzilni saqlaydi).
+      await this.call('setChatMenuButton', { menu_button: { type: 'commands' } });
     } catch (error) {
       this.logger.warn(`HR bot profilini sozlab bölmadi: ${this.errorMessage(error)}`);
     }

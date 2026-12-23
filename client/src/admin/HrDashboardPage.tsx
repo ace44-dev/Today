@@ -41,12 +41,12 @@ export default function HrDashboardPage() {
 
   const s = data.attendance.summary;
   const working = (s.working ?? 0) + (s.done ?? 0);
-  const late = s.late ?? 0, absent = s.absent ?? 0, suspicious = s.suspicious ?? 0;
+  const late = s.late ?? 0, absent = s.absent ?? 0;
   const tracked = working + late + absent || 1;
   const todo: Array<{ label: string; n: number; to: string; icon: ReactNode }> = [
     { label: "Ta‘til so‘rovlari", n: data.leaves.pending, to: "/leaves", icon: <CalendarOff size={18} /> },
     { label: "Yangi arizalar", n: data.applications.new, to: "/applications", icon: <Inbox size={18} /> },
-    { label: "Shubhali davomat", n: suspicious, to: "/attendance", icon: <ShieldAlert size={18} /> },
+    { label: "Yuz rasmi yöq", n: data.noFace ?? 0, to: "/employees", icon: <ShieldAlert size={18} /> },
     { label: "Baholash kutmoqda", n: data.tests.grading, to: "/tests", icon: <ClipboardCheck size={18} /> },
   ];
 

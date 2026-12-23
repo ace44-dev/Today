@@ -6,6 +6,7 @@ import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type AttendanceWindow, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import MyKpiCard from '../results/MyKpiCard';
+import MyEarningsCard from '../teacher/MyEarningsCard';
 import { currentMonthKey, kpiLedger, monthKey } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
 import { eventKpiEntries } from '../results/eventsStore';
@@ -395,6 +396,7 @@ export default function TelegramTeacherApp() {
 
     {view === 'kpi' && <>
       {backButton(() => setView('profile'))}
+      <section className="tg-kpi-block"><MyEarningsCard /></section>
       <section className="tg-kpi-block"><MyKpiCard /></section>
     </>}
 

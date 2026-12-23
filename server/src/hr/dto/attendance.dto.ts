@@ -25,11 +25,24 @@ export class UpsertShiftDto {
 
   @IsOptional() @IsBoolean()
   isActive?: boolean;
+
+  /** Tanaffus (ovqatlanish) vaqti, ixtiyoriy: ikkalasi birga beriladi yoki ikkalasi ham bo'sh. */
+  @ValidateIf((_o, v) => v != null && v !== '') @Matches(TIME, { message: 'Tanaffus boşlanişi SS:DD ko‘rinişida bölişi kerak' })
+  breakStart?: string | null;
+
+  @ValidateIf((_o, v) => v != null && v !== '') @Matches(TIME, { message: 'Tanaffus tugaşi SS:DD ko‘rinişida bölişi kerak' })
+  breakEnd?: string | null;
 }
 
 export class AssignShiftDto {
   @ValidateIf((_o, v) => v !== null) @Type(() => Number) @IsInt() @Min(1)
   shiftId: number | null;
+
+  @IsOptional() @ValidateIf((_o, v) => v !== null) @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Vaqt HH:MM körinişida bölişi kerak' })
+  startTime?: string | null;
+
+  @IsOptional() @ValidateIf((_o, v) => v !== null) @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Vaqt HH:MM körinişida bölişi kerak' })
+  endTime?: string | null;
 }
 
 export class FilialGeoDto {

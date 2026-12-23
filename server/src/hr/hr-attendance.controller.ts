@@ -1,15 +1,17 @@
 import {
-  Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, Req, Res, StreamableFile, UseGuards,
+  Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, Req, Res, StreamableFile, UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { Response } from 'express';
-import { AssignShiftDto, FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
+import { AssignShiftDto, FilialGeoDto, UpsertShiftDto } from './dto/attendance.dto.js';
+import { HrFaceService } from './hr-face.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
-import { readSelfie } from './hr-selfie.storage.js';
+import { readSelfie, SELFIE_MAX_BYTES } from './hr-selfie.storage.js';
 
 /** HR davomat: superadmin va HR hamma filialni, menejer faqat o'z filialini ko'radi. Sozlamalar faqat superadmin va HR uchun. */
 @ApiTags('HR davomat')
@@ -17,23 +19,17 @@ import { readSelfie } from './hr-selfie.storage.js';
 @UseGuards(JwtAuthGuard)
 @Controller('hr/attendance')
 export class HrAttendanceController {
-  constructor(private readonly attendance: HrAttendanceService) {}
+  constructor(private readonly attendance: HrAttendanceService, private readonly face: HrFaceService) {}
 
-  @Roles('superadmin', 'manager', 'hr')
-  @Get('day')
-  day(@CurrentFilial() scope: FilialScope, @Query('date') date?: string, @Query('filialId') filialId?: string) {
-    return this.attendance.day(date, scope, filialId ? Number(filialId) || undefined : undefined);
+  /** Menejer markaziy (filialsiz) xodimlarni ko'rmaydi: faqat o'z filiali. */
+  private ownFilialOnly(scope: FilialScope, request: AuthenticatedRequest): FilialScope {
+    return request.user?.role === 'manager' ? { ...scope, all: false } : scope;
   }
 
   @Roles('superadmin', 'manager', 'hr')
-  @Patch(':id/review')
-  review(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: ReviewAttendanceDto,
-    @Req() request: AuthenticatedRequest,
-    @CurrentFilial() scope: FilialScope,
-  ) {
-    return this.attendance.review(id, dto, request.user!.sub, scope);
+  @Get('day')
+  day(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('date') date?: string, @Query('filialId') filialId?: string) {
+    return this.attendance.day(date, this.ownFilialOnly(scope, request), filialId ? Number(filialId) || undefined : undefined);
   }
 
   @Roles('superadmin', 'manager', 'hr')
@@ -73,7 +69,36 @@ export class HrAttendanceController {
   @Roles('superadmin', 'hr')
   @Patch('employees/:id/shift')
   assignShift(@Param('id', ParseIntPipe) id: number, @Body() dto: AssignShiftDto, @CurrentFilial() scope: FilialScope) {
-    return this.attendance.assignShift(id, dto.shiftId, scope);
+    return this.attendance.assignShift(id, dto.shiftId, scope, { startTime: dto.startTime, endTime: dto.endTime });
+  }
+
+  /** HR xodim kartasiga yuz namunasini yuklaydi (1–3 ta JPEG, har birida bitta yuz). Namunasiz xodim davomat qila olmaydi. */
+  @Roles('superadmin', 'hr')
+  @Post('employees/:id/face')
+  @UseInterceptors(FilesInterceptor('photos', 3, { limits: { fileSize: SELFIE_MAX_BYTES } }))
+  uploadFace(@Param('id', ParseIntPipe) id: number, @UploadedFiles() files: Array<{ buffer: Buffer }> | undefined, @CurrentFilial() scope: FilialScope) {
+    return this.face.uploadReferences(id, (files ?? []).map((f) => f.buffer), scope);
+  }
+
+  @Roles('superadmin', 'hr')
+  @Get('employees/:id/face-photo')
+  async facePhoto(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope, @Res({ passthrough: true }) res: Response) {
+    const data = await readSelfie(await this.attendance.faceRefName(id, scope));
+    if (!data) throw new NotFoundException('Namuna rasm yöq');
+    res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-cache' });
+    return new StreamableFile(data);
+  }
+
+  @Roles('superadmin', 'hr')
+  @Post('employees/:id/reset-face')
+  resetFace(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
+    return this.attendance.resetFace(id, scope);
+  }
+
+  @Roles('superadmin', 'hr')
+  @Patch('positions/:id/shift')
+  assignPositionShift(@Param('id', ParseIntPipe) id: number, @Body() dto: AssignShiftDto, @CurrentFilial() scope: FilialScope) {
+    return this.attendance.assignPositionShift(id, dto.shiftId, scope);
   }
 
   @Roles('superadmin', 'hr')
@@ -93,20 +118,5 @@ export class HrAttendanceController {
   @Patch('filial-geo/:id')
   setFilialGeo(@Param('id', ParseIntPipe) id: number, @Body() dto: FilialGeoDto) {
     return this.attendance.setFilialGeo(id, dto);
-  }
-
-  /** Qo'lda belgilash (HR): xodimning telefoni ishlamagan kun uchun. */
-  @Roles('superadmin', 'hr')
-  @Post('employees/:id/check-in')
-  @HttpCode(HttpStatus.CREATED)
-  manualCheckIn(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
-    return this.attendance.checkIn(id, { source: 'manual' }, scope);
-  }
-
-  @Roles('superadmin', 'hr')
-  @Post('employees/:id/check-out')
-  @HttpCode(HttpStatus.OK)
-  manualCheckOut(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
-    return this.attendance.checkOut(id, { source: 'manual' }, scope);
   }
 }

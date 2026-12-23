@@ -7,6 +7,16 @@ import { Dialog, money } from "./ui";
 
 const num = (value: number) => new Intl.NumberFormat("uz-UZ").format(Math.round(value));
 
+/** KPI summasini qoida valyutasida yozadi: dollar bo'lsa kurs bilan bo'linadi, aks holda so'm. */
+function kpiMoney(data: MonthPlan, som: number, withUnit = true): string {
+  if (data.kpiCurrency === "USD" && data.kpiUsdRate > 0) {
+    const usd = som / data.kpiUsdRate;
+    const text = new Intl.NumberFormat("en-US", { maximumFractionDigits: usd < 10 ? 2 : 0 }).format(usd);
+    return withUnit ? `${text} $` : `$${text}`;
+  }
+  return withUnit ? `${num(som)} söm` : num(som);
+}
+
 function Card({ value, label, tone = "text-gray-900", onClick }: { value: string; label: string; tone?: string; onClick?: () => void }) {
   const body = (
     <>
@@ -18,6 +28,30 @@ function Card({ value, label, tone = "text-gray-900", onClick }: { value: string
   return onClick
     ? <button type="button" onClick={onClick} className={`${cls} transition hover:border-green-300 hover:bg-green-50/40`}>{body}</button>
     : <div className={cls}>{body}</div>;
+}
+
+/** Moliyachi KPI'si haqida qisqa xabar: chegaraga yetmagan bo'lsa ogohlantirish, aks holda keyingi qadam. */
+function KpiNote({ data }: { data: MonthPlan }) {
+  const locked = data.minPercent > 0 && data.percent < data.minPercent;
+  const needSum = Math.max(0, Math.ceil((data.minPercent / 100) * data.plan - data.collected));
+  const perPercent = Math.round(data.kpiMax / 100);
+  let tone = "border-green-200 bg-green-50 text-green-800";
+  let text: string;
+  if (data.groups === 0) {
+    tone = "border-gray-200 bg-gray-50 text-gray-700";
+    text = "Sizga hali guruh biriktirilmagan. Filial bosh menejeri guruhlarni biriktirgach, reja va KPI shu yerda ko‘rinadi.";
+  } else if (data.kpiMax <= 0) {
+    tone = "border-gray-200 bg-gray-50 text-gray-700";
+    text = "KPI summasi hali belgilanmagan. Uni superadmin KPI bölimida qöyadi.";
+  } else if (locked) {
+    tone = "border-amber-200 bg-amber-50 text-amber-900";
+    text = `Diqqat: reja kamida ${data.minPercent} % bajarilsagina KPI olasiz (eng ko‘pi ${kpiMoney(data, data.kpiMax)}). Hozir ${data.percent.toFixed(1)} %, yana ${num(needSum)} söm yig‘ing. ${data.minPercent} % dan keyin har 1 % uçun +${kpiMoney(data, perPercent)}.`;
+  } else if (data.percent >= 100) {
+    text = `Reja bajarildi: ${kpiMoney(data, data.kpiMax)} KPI'ning hammasi sizniki.`;
+  } else {
+    text = `Reja ${data.percent.toFixed(1)} % bajarildi, KPI ${kpiMoney(data, data.kpiNow)} / ${kpiMoney(data, data.kpiMax)}. Har yana 1 % uçun +${kpiMoney(data, perPercent)}.${data.minPercent > 0 ? ` KPI ${data.minPercent} % dan boshlanadi.` : ""}`;
+  }
+  return <p className={`mb-4 rounded-2xl border px-4 py-3 text-sm font-semibold ${tone}`}>{text}</p>;
 }
 
 /**
@@ -52,8 +86,14 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
         <Card value={num(data.plan)} label="Oylik plan" />
         <Card value={num(data.collected)} label="Yig'ilgan" tone="text-green-700" />
         <Card value={`${data.percent.toFixed(1)}%`} label="Bajarilgan" tone={done ? "text-green-700" : "text-gray-900"} />
-        <Card value={num(data.reward)} label="Mukofot" onClick={isAccountant ? () => void showHistory() : undefined} />
+        <Card
+          value={isAccountant && data.kpiMax > 0 ? `${kpiMoney(data, data.kpiNow, false)} / ${kpiMoney(data, data.kpiMax, false)}` : num(data.reward)}
+          label={isAccountant && data.kpiMax > 0 ? "KPI: olinadigan / eng ko‘pi" : "Mukofot"}
+          tone={isAccountant && data.minPercent > 0 && data.percent < data.minPercent ? "text-amber-700" : "text-gray-900"}
+          onClick={isAccountant ? () => void showHistory() : undefined}
+        />
       </div>
+      {isAccountant && <KpiNote data={data} />}
       {open && (
         <Dialog title="KPI tarixi" onClose={() => setOpen(false)}>
           <p className="text-sm text-gray-500">{data.month} · jami {money(data.reward)}</p>

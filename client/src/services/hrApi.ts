@@ -37,6 +37,9 @@ export interface EmployeeListItem {
   userId: number | null;
   shiftId: number | null;
   shiftName: string | null;
+  shiftStart: string | null;
+  shiftEnd: string | null;
+  shiftCustom: boolean;
   userName: string | null;
 }
 
@@ -51,12 +54,17 @@ export interface EmployeeCard extends EmployeeListItem {
   notes: string | null;
   dismissedAt: string | null;
   dismissedReason: string | null;
+  /** Yuz namunasi yuklanganmi (namunasiz xodim davomat qila olmaydi) va nechta rasm. */
+  hasFace?: boolean;
+  faceSamples?: number;
+  /** Namunani kim yuklagan: HR yoki xodimning o'zi (Mini App). */
+  faceSource?: "hr" | "self" | null;
 }
 
-export type EmployeeInput = Partial<Omit<EmployeeCard, "id" | "fullName" | "filialName" | "departmentName" | "positionName" | "userName">>;
+export type EmployeeInput = Partial<Omit<EmployeeCard, "id" | "fullName" | "filialName" | "departmentName" | "positionName" | "userName" | "hasFace" | "faceSamples" | "faceSource">>;
 
 export interface EmployeeStats { total: number; active: number; probation: number; leave: number; dismissed: number }
-export interface HrDepartment { id: number; name: string; employeeCount: number; positions: Array<{ id: number; name: string }> }
+export interface HrDepartment { id: number; name: string; employeeCount: number; positions: Array<{ id: number; name: string; shiftId: number | null }> }
 export interface LinkableUser { id: number; fullName: string; role: string; phone: string | null }
 
 export const listEmployees = (params: { q?: string; status?: string; departmentId?: string }) =>
@@ -146,8 +154,10 @@ export const commitEmployeeImport = (rows: Array<HrImportedFields & { filialId: 
 
 export interface Shift {
   id: number; name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive: boolean; employeeCount: number;
+  /** Tanaffus (ovqatlanish) vaqti, bo'lmasa null. */
+  breakStart: string | null; breakEnd: string | null;
 }
-export interface ShiftInput { name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive?: boolean }
+export interface ShiftInput { name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive?: boolean; breakStart?: string | null; breakEnd?: string | null }
 export interface FilialGeo { id: number; name: string; lat: number | null; lng: number | null; radiusM: number }
 
 export type DayStatus = "working" | "done" | "late" | "absent" | "upcoming" | "off" | "leave" | "rejected";
@@ -156,7 +166,7 @@ export interface AttendanceItem {
   shiftName: string | null; startTime: string | null; endTime: string | null; hasShift: boolean; dayStatus: DayStatus;
   attendanceId: number | null; checkInAt: string | null; checkOutAt: string | null; lateMin: number | null; earlyLeaveMin: number | null;
   flags: string[]; suspicious: boolean; reviewStatus: "pending" | "ok" | "rejected" | null; reviewNote: string | null;
-  checkInDistM: number | null; checkInPhoto: string | null; checkOutPhoto: string | null; source: "app" | "manual" | null;
+  checkInDistM: number | null; faceStatus: "match" | "mismatch" | "unsure" | "no_ref" | null; hasReference: boolean; checkInPhoto: string | null; checkOutPhoto: string | null; source: "app" | "manual" | null;
 }
 export interface AttendanceDay {
   date: string; isToday: boolean; summary: Record<string, number>; items: AttendanceItem[];
@@ -164,6 +174,16 @@ export interface AttendanceDay {
 
 export const getAttendanceDay = (date: string, filialId?: string) =>
   adminApi<AttendanceDay>(`/hr/attendance/day${buildQuery({ date, filialId })}`);
+export function uploadEmployeeFace(employeeId: number, photos: Blob[]) {
+  const body = new FormData();
+  photos.forEach((photo, i) => body.append("photos", photo, `face-${i + 1}.jpg`));
+  return adminApi<{ ok: boolean; photos: number }>(`/hr/attendance/employees/${employeeId}/face`, { method: "POST", body });
+}
+export const employeeFacePhotoPath = (employeeId: number) => `/hr/attendance/employees/${employeeId}/face-photo`;
+export const resetEmployeeFace = (employeeId: number) =>
+  adminApi<{ ok: boolean }>(`/hr/attendance/employees/${employeeId}/reset-face`, { method: "POST" });
+export const setAttendanceReference = (id: number) =>
+  adminApi<{ employeeId: number }>(`/hr/attendance/${id}/reference`, { method: "POST" });
 export const reviewAttendance = (id: number, status: "ok" | "rejected", note?: string) =>
   adminApi<{ id: number }>(`/hr/attendance/${id}/review`, { method: "PATCH", body: JSON.stringify({ status, note }) });
 export const manualCheck = (employeeId: number, kind: "check-in" | "check-out") =>
@@ -173,17 +193,23 @@ export const listShifts = () => adminApi<Shift[]>("/hr/attendance/shifts");
 export const createShift = (body: ShiftInput) => adminApi<{ id: number }>("/hr/attendance/shifts", { method: "POST", body: JSON.stringify(body) });
 export const updateShift = (id: number, body: ShiftInput) =>
   adminApi<{ id: number }>(`/hr/attendance/shifts/${id}`, { method: "PATCH", body: JSON.stringify(body) });
-export const assignShift = (employeeId: number, shiftId: number | null) =>
-  adminApi<{ id: number }>(`/hr/attendance/employees/${employeeId}/shift`, { method: "PATCH", body: JSON.stringify({ shiftId }) });
+export const assignPositionShift = (positionId: number, shiftId: number | null) =>
+  adminApi<{ updated: number }>(`/hr/attendance/positions/${positionId}/shift`, { method: "PATCH", body: JSON.stringify({ shiftId }) });
+export const assignShift = (employeeId: number, shiftId: number | null, times?: { startTime: string; endTime: string }) =>
+  adminApi<{ id: number }>(`/hr/attendance/employees/${employeeId}/shift`, { method: "PATCH", body: JSON.stringify({ shiftId, ...(times ?? {}) }) });
 
 export const listFilialGeo = () => adminApi<FilialGeo[]>("/hr/attendance/filial-geo");
 export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radiusM: number }) =>
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
+/** Jarimalar sahifasidagi maydonlar (faqat superadmin). */
+export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay"];
+/** Maoş va sinov sahifasidagi maydonlar. */
+export const SALARY_FIELDS: readonly PayField[] = PAY_FIELDS.filter((f) => !FINE_FIELDS.includes(f));
 export type PayScope = "global" | "position" | "employee";
 export interface PaySettingRow extends PayLayer { id: number; scope: PayScope; refId: number | null; refName: string | null; departmentName: string | null }
 export interface PaySettings { global: PaySettingRow | null; positions: PaySettingRow[]; employees: PaySettingRow[] }
@@ -275,8 +301,8 @@ export const listApplications = (params: { status?: string; q?: string }) =>
   adminApi<{ items: HrApplication[]; stats: Record<ApplicationStatus, number> }>(`/hr/applications${buildQuery(params)}`);
 export const updateApplication = (id: number, body: { status?: "new" | "review" | "rejected"; note?: string }) =>
   adminApi<{ id: number }>(`/hr/applications/${id}`, { method: "PATCH", body: JSON.stringify(body) });
-export const inviteApplication = (id: number) =>
-  adminApi<{ employeeId: number; probationStarted: boolean }>(`/hr/applications/${id}/invite`, { method: "POST" });
+export const inviteApplication = (id: number, positionId?: number) =>
+  adminApi<{ employeeId: number; probationStarted: boolean }>(`/hr/applications/${id}/invite`, { method: "POST", body: JSON.stringify({ positionId }) });
 
 // ---- Xodim oyi (davomat) ----
 export interface EmployeeMonthDay { date: string; checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; workedMin: number; flags: string[]; reviewStatus: string | null }
@@ -313,7 +339,8 @@ export type PayrollStatus = "draft" | "approved" | "paid";
 export interface PayrollRow {
   id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
   base: number; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
-  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number; probationDeduction: number;
+  lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number;
+  lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; probationDeduction: number;
   adjustmentsTotal: number; net: number; status: PayrollStatus; paidAt: string | null;
 }
 export interface PayrollList { month: string; items: PayrollRow[]; totals: { base: number; net: number; deductions: number } }
@@ -408,6 +435,8 @@ export const listEmployeeExams = (employeeId: number) => adminApi<EmployeeExam[]
 export interface DashboardPerson { employeeId: number; fullName: string; positionName: string | null; filialName: string | null; startTime: string | null; lateMin: number | null; checkInAt: string | null }
 export interface HrDashboard {
   date: string;
+  /** Yuz namunasi yuklanmagan (davomat qila olmaydigan) faol va sinovdagi xodimlar. */
+  noFace?: number;
   attendance: { summary: Record<string, number>; late: DashboardPerson[]; absent: DashboardPerson[] };
   leaves: { pending: number; upcoming: Array<{ id: number; fullName: string; kind: string; dateFrom: string; dateTo: string }> };
   applications: { new: number };
@@ -417,3 +446,38 @@ export interface HrDashboard {
   employees: { total: number; active: number; probation: number; leave: number };
 }
 export const getHrDashboard = (filialId?: string) => adminApi<HrDashboard>(`/hr/dashboard${buildQuery({ filialId })}`);
+
+// ---- Yo'riqnoma: video, matn, PDF va test (xodim Telegram Mini App'da ko'radi) ----
+export type GuideAudience = "all" | "probation" | "active";
+export interface HrGuide {
+  id: number; title: string; description: string | null; body: string | null; videoUrl: string | null; fileUrl: string | null;
+  audience: GuideAudience; departmentId: number | null; departmentName: string | null; positionId: number | null; positionName: string | null;
+  testPaperId: number | null; testTitle: string | null; published: boolean; sort: number; updatedAt: string; views: number;
+}
+export interface GuideInput {
+  title: string; description: string | null; body: string | null; videoUrl: string | null; fileUrl: string | null;
+  audience: GuideAudience; departmentId: number | null; positionId: number | null; testPaperId: number | null; published: boolean; sort?: number;
+}
+export interface GuideViewer { id: number; fullName: string; status: string; filialName: string | null; firstViewedAt: string; lastViewedAt: string }
+export const listGuides = () => adminApi<HrGuide[]>("/hr/guides");
+export const createGuide = (body: GuideInput) => adminApi<HrGuide>("/hr/guides", { method: "POST", body: JSON.stringify(body) });
+export const updateGuide = (id: number, body: GuideInput) => adminApi<HrGuide>(`/hr/guides/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const deleteGuide = (id: number) => adminApi<{ ok: boolean }>(`/hr/guides/${id}`, { method: "DELETE" });
+export const listGuideViewers = (id: number) => adminApi<GuideViewer[]>(`/hr/guides/${id}/viewers`);
+/** Video (MP4/WEBM, 150 MB gacha) yoki PDF yuklaydi, `/uploads/...` manzilini qaytaradi. */
+export const uploadGuideFile = (kind: "video" | "document", file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return adminApi<{ url: string; size: number; name: string }>(`/uploads/${kind}`, { method: "POST", body: form });
+};
+
+/* ---- Jarimalar tarixi (superadmin) ---- */
+export type FineKind = "late" | "leave" | "exam" | "absent";
+export interface HrFine {
+  id: number; employeeId: number; fullName: string; positionName: string | null; filialName: string | null;
+  month: string; kind: FineKind; amount: number; details: string | null;
+  cancelledAt: string | null; cancelReason: string | null; cancelledBy: string | null; payrollStatus: string;
+}
+export const listFines = (month?: string) => adminApi<HrFine[]>(`/hr/fines${month ? `?month=${month}` : ""}`);
+export const cancelFine = (id: number, reason: string) => adminApi<{ ok: boolean }>(`/hr/fines/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) });
+export const restoreFine = (id: number) => adminApi<{ ok: boolean }>(`/hr/fines/${id}/restore`, { method: "POST" });

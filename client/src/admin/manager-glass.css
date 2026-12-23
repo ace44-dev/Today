@@ -271,3 +271,49 @@
 /* Filialga bog'liq bo'lmagan (umumiy) bo'lim belgisi */
 .mg-t-glass .mg-global-pill { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgb(79 209 161 / 45%); background: rgb(79 209 161 / 14%); color: var(--mg-forest); font-size: 13px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .mg-t-glass .mg-global-pill { display: none; } }
+
+/* ---- Telefon: yon menyu chiqib keladigan panelga aylanadi, jadvallar kartaga ---- */
+.mg-menu-btn { display: none; flex: none; width: 40px; height: 40px; place-items: center; border: 1px solid var(--mg-line); border-radius: 10px; background: rgb(255 255 255 / 70%); color: var(--mg-text); cursor: pointer; }
+.mg-backdrop { display: none; }
+@media (max-width: 720px) {
+  .mg-menu-btn { display: grid; }
+  .mg-app.mg-t-glass { grid-template-columns: minmax(0, 1fr); }
+  .mg-app.mg-t-glass .mg-sidebar { position: fixed; z-index: 60; inset: 0 auto 0 0; width: min(300px, 86vw); height: 100dvh; margin: 0; border-radius: 0 20px 20px 0; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; transform: translateX(-108%); transition: transform .22s ease; box-shadow: none; }
+  .mg-app.mg-t-glass .mg-sidebar.is-open { transform: none; box-shadow: 0 0 40px rgb(15 27 51 / 28%); }
+  .mg-app.mg-t-glass .mg-brand { justify-content: flex-start; padding: 0 20px; }
+  .mg-app.mg-t-glass .mg-brand > span:last-child, .mg-app.mg-t-glass .mg-nav-title { display: block; }
+  .mg-app.mg-t-glass .mg-nav-link > span, .mg-app.mg-t-glass .mg-side-btn > span { display: inline; }
+  .mg-app.mg-t-glass .mg-nav-link, .mg-app.mg-t-glass .mg-side-btn { justify-content: flex-start; padding: 0 12px; height: 44px; }
+  .mg-app.mg-t-glass .mg-nav { padding: 12px; }
+  .mg-app.mg-t-glass .mg-user { flex-direction: row; padding: 8px 4px 8px 8px; background: rgb(15 27 51 / 6%); }
+  .mg-app.mg-t-glass .mg-user div:not(.mg-avatar) { display: block; }
+  .mg-backdrop { position: fixed; z-index: 55; inset: 0; border: 0; background: rgb(15 27 51 / 42%); }
+  .mg-app.has-drawer .mg-backdrop { display: block; }
+}
+
+/* Xodimlar davomati jadvali: telefonda har xodim alohida karta */
+@media (max-width: 720px) {
+  .hr-att-table { min-width: 0 !important; }
+  .hr-att-table thead { display: none; }
+  .hr-att-table, .hr-att-table tbody { display: block; }
+  .hr-att-table tr.hr-att-group, .hr-att-table tr.hr-att-group td { display: block; }
+  .hr-att-table tr.hr-att-group td { padding: 12px 4px 6px !important; background: transparent; }
+  .hr-att-table tr.hr-att-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 0 0 10px; padding: 12px; border: 1px solid var(--mg-line); border-radius: 14px; background: #fff; }
+  .hr-att-table tr.hr-att-row td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; }
+  .hr-att-table tr.hr-att-row td::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--mg-text-3); }
+  .hr-att-table tr.hr-att-row td[data-label="Xodim"], .hr-att-table tr.hr-att-row td[data-label="Belgilar"], .hr-att-table tr.hr-att-row td[data-label="Amal"] { grid-column: 1 / -1; }
+  .hr-att-table tr.hr-att-row td[data-label="Xodim"]::before, .hr-att-table tr.hr-att-row td[data-label="Amal"]::before { display: none; }
+  .hr-att-table tr.hr-att-row td[data-label="Amal"] { text-align: left; }
+  .hr-att-table tr.hr-att-row td[data-label="Amal"] button { min-height: 40px; }
+}
+
+/* Bugungi darslar jadvali va davomat oynasi: telefonda qulay */
+@media (max-width: 720px) {
+  .att-lessons tr.hr-att-row td[data-label="Vaqt"] { font-size: 16px; }
+  .att-lessons tr.hr-att-row td[data-label="Guruh"], .att-lessons tr.hr-att-row td[data-label="Holat"], .att-lessons tr.hr-att-row td[data-label="Amal"] { grid-column: 1 / -1; }
+  .att-lessons tr.hr-att-row td[data-label="Vaqt"]::before, .att-lessons tr.hr-att-row td[data-label="Guruh"]::before { display: none; }
+  .att-lessons tr.hr-att-row td[data-label="Amal"] button { width: 100%; }
+  .att-student { flex-direction: column; align-items: stretch !important; gap: 8px !important; padding: 12px !important; }
+  .att-marks { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 8px !important; }
+  .att-mark { height: 44px !important; font-size: 14px !important; }
+}

@@ -231,9 +231,20 @@ export class HrExamsService {
     return attempt.id as number;
   }
 
+  /** Xodim dars beradigan fanlar: o'z guruhlari, hisobidagi fan va lavozimning fani. Fan imtihonlari faqat shu fanlar bo'yicha chiqadi. */
+  async employeeSubjects(employeeId: number): Promise<string[]> {
+    const rows = await this.dataSource.query(
+      `SELECT DISTINCT s AS subject FROM (
+         SELECT g.subject AS s FROM groups g JOIN employees e ON e.user_id = g.teacher_user_id WHERE e.id = $1 AND g.is_active
+         UNION SELECT u.subject FROM employees e JOIN users u ON u.id = e.user_id WHERE e.id = $1
+       ) x WHERE s IS NOT NULL AND btrim(s) <> ''`, [employeeId]);
+    return rows.map((row: { subject: string }) => row.subject.trim());
+  }
+
   /** Mashq: xodim mavjud varaqlarni istalgan vaqt ishlaydi. Rasmiy natijaga kirmaydi, lekin varaq "ishlangan" hisoblanadi. */
   async practiceList(employeeId: number) {
-    const papers = (await this.papersForAssign()).filter((p) => !p.unsupported);
+    const mine = (await this.employeeSubjects(employeeId)).map((subject) => subject.toLowerCase());
+    const papers = (await this.papersForAssign()).filter((p) => !p.unsupported && mine.includes(p.subject.toLowerCase()));
     const stats = await this.dataSource.query(
       `SELECT paper_id AS "paperId", count(*)::int AS tries, max(CASE WHEN max_score > 0 THEN score / max_score END) AS best
        FROM hr_exam_attempts WHERE employee_id = $1 AND status = 'submitted' GROUP BY paper_id`, [employeeId]);
@@ -247,6 +258,8 @@ export class HrExamsService {
     if (open) return { attemptId: open.id as number };
     const paper = (await this.papers.getWithSpeakingAudio(paperId)) as SourcePaper & { status: string; audience?: string };
     if (paper.audience !== 'staff' || paper.status !== 'published') throw new NotFoundException('Varaq topilmadi.');
+    const mine = (await this.employeeSubjects(employeeId)).map((subject) => subject.toLowerCase());
+    if (!mine.includes(String((paper as { subject?: string }).subject ?? '').toLowerCase())) throw new NotFoundException('Varaq topilmadi.');
     const reason = unsupportedReason(paper);
     if (reason) throw new BadRequestException(reason);
     const snapshot = buildSnapshot(paper);

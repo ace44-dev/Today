@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpenCheck,
@@ -14,6 +14,8 @@ import {
   ArrowRightLeft,
   Users,
   Handshake,
+  Menu,
+  UserCheck,
   PanelLeftClose,
   PanelLeftOpen,
   UserPlus,
@@ -48,7 +50,8 @@ const navigation: NavItem[] = [
   { section: "ÖQUVÇI YÖLI", label: "Guruhga qöyiş", path: "/admin/deals", icon: Handshake },
   { section: "ÖQUVÇI YÖLI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
   { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft },
-  { section: "ÖQUVÇI YÖLI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck },
+  { section: "DAVOMAT", label: "Öquvçilar davomati", path: "/admin/attendance", icon: CalendarCheck },
+  { section: "DAVOMAT", label: "Xodimlar davomati", path: "/admin/staff-attendance", icon: UserCheck },
   { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
   { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
   { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
@@ -69,6 +72,7 @@ function todayLabel() {
 export default function ManagerLayout() {
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [drawer, setDrawer] = useState(false);
   const user = getAdminUser();
   const branch = user?.branchName?.trim();
   const { pathname } = useLocation();
@@ -76,10 +80,12 @@ export default function ManagerLayout() {
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
   const sections = Array.from(new Set(navigation.map((item) => item.section)));
   const untested = useUntestedCount(true);
+  useEffect(() => { setDrawer(false); }, [pathname]);
 
   return (
-    <div className={`mg-app mg-t-glass${collapsed ? " is-collapsed" : ""}`}>
-      <aside className="mg-sidebar">
+    <div className={`mg-app mg-t-glass${collapsed ? " is-collapsed" : ""}${drawer ? " has-drawer" : ""}`}>
+      <button type="button" className="mg-backdrop" aria-label="Menyuni yopiş" onClick={() => setDrawer(false)} />
+      <aside className={`mg-sidebar${drawer ? " is-open" : ""}`}>
         <a href={panelPath(navigation[0].path)} className="mg-brand" title="Today Ta’lim — Menejer paneli">
           <span className="mg-brand-mark"><GraduationCap size={22} /></span>
           <span>
@@ -115,6 +121,7 @@ export default function ManagerLayout() {
       <main className="mg-main">
         <header className="mg-topbar">
           <div className="mg-topbar-left">
+            <button type="button" className="mg-menu-btn" aria-label="Menyuni oçiş" aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={20} /></button>
             <button
               type="button"
               className="mg-collapse"

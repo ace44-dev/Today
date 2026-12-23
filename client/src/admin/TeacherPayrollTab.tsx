@@ -45,10 +45,13 @@ function ShareEditor({ groupId, student, onSaved }: { groupId: number; student: 
   );
 }
 
-/** Superadmin: o'qituvchi oyligi = guruhidagi o'quvchilarning kelishilgan narxi × foiz (to'lagan-to'lamaganiga bog'liq emas). */
+/**
+ * Superadmin: o'qituvchi oyligi = o'quvchi kelgan har dars × (kurs narxi ÷ 12,5 × o'quvchi foizi).
+ * Kelmagan kun hisoblanmaydi: o'sha darsni support o'tsa, xuddi shu summa supportga yoziladi.
+ */
 export default function TeacherPayrollTab() {
   const [period, setPeriod] = useState(currentMonth());
-  const [data, setData] = useState<{ teachers: PayrollTeacher[]; total: number } | null>(null);
+  const [data, setData] = useState<{ teachers: PayrollTeacher[]; total: number; supports: PayrollTeacher[]; supportTotal: number } | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<Set<number>>(new Set());
 
@@ -64,7 +67,7 @@ export default function TeacherPayrollTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <MonthSwitch value={period} onChange={setPeriod} />
-        <p className="text-sm text-gray-500">Foiz o‘quvçining kelişilgan narxidan hisoblanadi. Foizni özgartirsangiz, hisob barça oylar uçun yangilanadi.</p>
+        <p className="text-sm text-gray-500">Bir dars = kurs narxi ÷ 12,5 × öquvçi foizi. Öquvçi kelgan darslar hisoblanadi, kelmagan kunni support ötsa, puli supportga yoziladi.</p>
       </div>
       <ErrorNote message={error} />
 
@@ -72,7 +75,7 @@ export default function TeacherPayrollTab() {
         <section className="rounded-2xl border border-gray-200 bg-white p-5">
           <div className="text-xs font-bold uppercase tracking-wide text-gray-500">O‘qituvçilarga jami oylik</div>
           <div className="mt-1 text-3xl font-extrabold tabular-nums text-gray-900">{money(data.total)}</div>
-          <div className="mt-1 text-sm text-gray-500">{data.teachers.length} ta o‘qituvçi · KPI alohida hisoblanadi va ustiga qöşiladi</div>
+          <div className="mt-1 text-sm text-gray-500">{data.teachers.length} ta o‘qituvçi · support: {money(data.supportTotal ?? 0)} · KPI alohida hisoblanadi va ustiga qöşiladi</div>
         </section>
       )}
 
@@ -85,7 +88,7 @@ export default function TeacherPayrollTab() {
               <li key={teacher.userId} className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
                 <button type="button" onClick={() => toggle(teacher.userId)} aria-expanded={isOpen} className="flex w-full flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4 text-left hover:bg-gray-50">
                   <ChevronDown size={18} className={`text-gray-400 transition ${isOpen ? "" : "-rotate-90"}`} />
-                  <span className="min-w-0 flex-1 basis-48"><b className="block truncate text-gray-900">{teacher.fullName}</b><small className="text-gray-500">{teacher.groups.length} ta guruh · {teacher.studentCount} ta öquvçi</small></span>
+                  <span className="min-w-0 flex-1 basis-48"><b className="block truncate text-gray-900">{teacher.fullName}</b><small className="text-gray-500">{teacher.groups.length} ta guruh · {teacher.studentCount} ta öquvçi · {teacher.attended ?? 0} dars hisoblandi{teacher.missed ? `, ${teacher.missed} ta kelmagan` : ""}</small></span>
                   <b className="text-lg tabular-nums text-emerald-700">{money(teacher.share)}</b>
                 </button>
                 {isOpen && (
@@ -93,14 +96,15 @@ export default function TeacherPayrollTab() {
                     {teacher.groups.map((group) => (
                       <div key={group.groupId}>
                         <div className="mb-1 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-gray-400">
-                          <span>{group.name}</span><span>narx {money(group.fee)} → ulüş {money(group.share)}</span>
+                          <span>{group.name}</span><span>shu oy: {money(group.share)}</span>
                         </div>
                         <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100">
                           {group.students.map((student) => (
-                            <li key={student.studentId} className="grid items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm md:grid-cols-[minmax(0,1fr)_130px_minmax(0,auto)_130px]">
+                            <li key={student.studentId} className="grid items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm md:grid-cols-[minmax(0,1fr)_110px_minmax(0,auto)_150px_120px]">
                               <b className="truncate text-gray-900">{student.fullName}</b>
-                              <span className="text-gray-500 tabular-nums md:text-right">{money(student.fee)}</span>
+                              <span className="text-gray-500 tabular-nums md:text-right" title="Kurs narxi">{money(student.fee)}</span>
                               <ShareEditor groupId={group.groupId} student={student} onSaved={load} />
+                              <span className="text-xs text-gray-500 tabular-nums md:text-right">1 dars {money(student.perLesson ?? 0)} · {student.attended ?? 0} keldi{student.missed ? ` · ${student.missed} kelmadi` : ""}</span>
                               <b className="tabular-nums text-gray-900 md:text-right">{money(student.share)}</b>
                             </li>
                           ))}
@@ -113,6 +117,26 @@ export default function TeacherPayrollTab() {
             );
           })}
         </ul>}
+
+      {data && (
+        <section className="rounded-2xl border border-gray-200 bg-white p-5">
+          <h3 className="text-sm font-bold text-gray-900">Support teacherlar</h3>
+          <p className="mt-0.5 text-sm text-gray-500">O‘zlari ötgan qoldirilgan darslar uçun: har dars kurs narxi ÷ 12,5 × şu öquvçining foizi.</p>
+          {data.supports.length === 0
+            ? <p className="mt-3 text-sm text-gray-500">Bu oyda support ötgan qoldirilgan dars yöq.</p>
+            : <ul className="mt-3 divide-y divide-gray-100 rounded-xl border border-gray-100">
+              {data.supports.map((sp) => (
+                <li key={sp.userId} className="px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <b className="text-gray-900">{sp.fullName}</b>
+                    <b className="tabular-nums text-emerald-700">{money(sp.share)}</b>
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500">{sp.attended} ta dars ötdi · {sp.groups.map((g) => g.name).join(", ")}</p>
+                </li>
+              ))}
+            </ul>}
+        </section>
+      )}
     </div>
   );
 }

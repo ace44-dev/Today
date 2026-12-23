@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Req, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { HrFaceService } from './hr-face.service.js';
 import { ApiTags } from '@nestjs/swagger';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { MarkBodyDto } from './dto/me.dto.js';
@@ -11,6 +12,7 @@ import { tashkentClock } from './hr-attendance-logic.js';
 import { HrPayrollService } from './hr-payroll.service.js';
 import { HrTestsService } from './hr-tests.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
+import { HrGuidesService } from './hr-guides.service.js';
 import { HrMeGuard, type HrSessionRequest } from './hr-session.js';
 import { RECORDING_MAX_BYTES } from '../exam-events/speaking-recordings.service.js';
 import { removeSelfie, saveSelfie, SELFIE_MAX_BYTES } from './hr-selfie.storage.js';
@@ -21,12 +23,28 @@ import { removeSelfie, saveSelfie, SELFIE_MAX_BYTES } from './hr-selfie.storage.
 @Controller('hr/me')
 export class HrMeController {
   constructor(
+    private readonly face: HrFaceService,
     private readonly attendance: HrAttendanceService,
     private readonly tests: HrTestsService,
     private readonly payroll: HrPayrollService,
     private readonly practice: HrPracticeService,
     private readonly exams: HrExamsService,
+    private readonly guides: HrGuidesService,
   ) {}
+
+  /** Yo'riqnoma: xodimga tegishli video, matn va testlar (yangilari tepada). */
+  @Get('guides')
+  guideList(@Req() request: HrSessionRequest) {
+    return this.guides.forEmployee(request.hrEmployeeId!);
+  }
+
+  @Post('guides/:id/view')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(60, 60)
+  guideViewed(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) {
+    return this.guides.markViewed(request.hrEmployeeId!, id);
+  }
 
   /** Fan va til imtihonlari: tayinlanganlar, boshlash, varaq, topshirish va Speaking yozuvi. */
   @Get('exams')
@@ -136,6 +154,16 @@ export class HrMeController {
     return this.attendance.month(request.hrEmployeeId!, month);
   }
 
+  /** HR namuna yuklamagan bo'lsa, xodim o'zi jonli tekshiruv bilan ro'yxatdan o'tadi (1–3 kadr). */
+  @Post('face')
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(5, 60)
+  @UseInterceptors(FilesInterceptor('photos', 3, { limits: { fileSize: SELFIE_MAX_BYTES } }))
+  registerFace(@Req() request: HrSessionRequest, @UploadedFiles() files: Array<{ buffer: Buffer }> | undefined) {
+    return this.face.registerSelf(request.hrEmployeeId!, (files ?? []).map((f) => f.buffer));
+  }
+
   @Post('check-in')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(RateLimitGuard)
@@ -144,7 +172,7 @@ export class HrMeController {
   async checkIn(@Req() request: HrSessionRequest, @UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: MarkBodyDto) {
     const photo = await saveSelfie(file?.buffer);
     try {
-      return await this.attendance.checkIn(request.hrEmployeeId!, { lat: body.lat, lng: body.lng, photo, source: 'app' });
+      return await this.attendance.checkIn(request.hrEmployeeId!, { lat: body.lat, lng: body.lng, accuracy: body.accuracy, photo, source: 'app' });
     } catch (error) {
       await removeSelfie(photo);
       throw error;
@@ -159,7 +187,7 @@ export class HrMeController {
   async checkOut(@Req() request: HrSessionRequest, @UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: MarkBodyDto) {
     const photo = await saveSelfie(file?.buffer);
     try {
-      return await this.attendance.checkOut(request.hrEmployeeId!, { lat: body.lat, lng: body.lng, photo, source: 'app' });
+      return await this.attendance.checkOut(request.hrEmployeeId!, { lat: body.lat, lng: body.lng, accuracy: body.accuracy, photo, source: 'app' });
     } catch (error) {
       await removeSelfie(photo);
       throw error;

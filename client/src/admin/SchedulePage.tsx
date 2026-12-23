@@ -9,6 +9,7 @@ import {
   type Course,
   type Schedule,
 } from "../services/api";
+import TimeInput from "../components/TimeInput";
 
 const DAYS = ["Duşanba", "Seşanba", "Çorşanba", "Payşanba", "Juma", "Şanba", "Yakşanba"];
 
@@ -132,10 +133,10 @@ export default function SchedulePage() {
             </select>
           </label>
           <label className="text-sm font-semibold">Boşlanişi
-            <input type="time" required value={form.startTime} onChange={(e) => set("startTime")(e.target.value)} className={`${field} mt-1.5`} />
+            <TimeInput required value={form.startTime} onChange={set("startTime")} className={`${field} mt-1.5`} />
           </label>
           <label className="text-sm font-semibold">Tugaşi
-            <input type="time" required value={form.endTime} onChange={(e) => set("endTime")(e.target.value)} className={`${field} mt-1.5`} />
+            <TimeInput required value={form.endTime} onChange={set("endTime")} className={`${field} mt-1.5`} />
           </label>
           <label className="text-sm font-semibold sm:col-span-2 lg:col-span-4">Xona (ixtiyoriy)
             <input type="text" maxLength={100} value={form.room} onChange={(e) => set("room")(e.target.value)} placeholder="Masalan: 3-xona" className={`${field} mt-1.5`} />

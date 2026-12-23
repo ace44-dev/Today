@@ -176,16 +176,17 @@ function LevelsEditor({ levels, onChange }: { levels: KpiLevel[]; onChange: (lev
 
 /** Moliyachi plan KPI'si: belgilangan summa (so'm yoki dollar), oy tugagach qolgan to'lovni hisoblash muddati. */
 function PlanRuleRows({ rule }: { rule: KpiRule }) {
-  const [saved, setSaved] = useState({ amount: rule.amount, active: rule.active, currency: rule.currency, usdRate: rule.usdRate, graceDays: rule.graceDays });
+  const [saved, setSaved] = useState({ amount: rule.amount, active: rule.active, currency: rule.currency, usdRate: rule.usdRate, graceDays: rule.graceDays, minPercent: rule.minPercent ?? 0 });
   const [amount, setAmount] = useState(String(rule.amount));
   const [currency, setCurrency] = useState<"UZS" | "USD">(rule.currency);
   const [usdRate, setUsdRate] = useState(String(rule.usdRate || ""));
   const [graceDays, setGraceDays] = useState(String(rule.graceDays));
+  const [minPercent, setMinPercent] = useState(String(rule.minPercent ?? 0));
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState("");
 
-  const next = { amount: Number(amount) || 0, active: saved.active, currency, usdRate: currency === "USD" ? Number(usdRate) || 0 : saved.usdRate, graceDays: Math.min(31, Math.max(0, Math.floor(Number(graceDays) || 0))) };
-  const dirty = next.amount !== saved.amount || next.currency !== saved.currency || next.usdRate !== saved.usdRate || next.graceDays !== saved.graceDays;
+  const next = { amount: Number(amount) || 0, active: saved.active, currency, usdRate: currency === "USD" ? Number(usdRate) || 0 : saved.usdRate, graceDays: Math.min(31, Math.max(0, Math.floor(Number(graceDays) || 0))), minPercent: Math.min(100, Math.max(0, Math.floor(Number(minPercent) || 0))) };
+  const dirty = next.amount !== saved.amount || next.currency !== saved.currency || next.usdRate !== saved.usdRate || next.graceDays !== saved.graceDays || next.minPercent !== saved.minPercent;
 
   const persist = async (body: typeof next) => {
     if (body.currency === "USD" && body.amount > 0 && body.active && body.usdRate <= 0) return setError("Dollar kursini (söm) yozing.");
@@ -245,6 +246,10 @@ function PlanRuleRows({ rule }: { rule: KpiRule }) {
               <span className="mb-1 block text-xs font-semibold text-gray-600">Oy tugagach qolganini olish (kun)</span>
               <input type="number" min={0} max={31} value={graceDays} onChange={(event) => setGraceDays(event.target.value)} className={`${inputClass} text-right`} style={{ width: 120 }} aria-label="Muddat (kun)" />
             </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-gray-600">KPI boshlanish chegarasi (%)</span>
+              <input type="number" min={0} max={100} value={minPercent} onChange={(event) => setMinPercent(event.target.value)} className={`${inputClass} text-right`} style={{ width: 120 }} aria-label="Minimal foiz" />
+            </label>
             <button type="button" disabled={!dirty || status === "saving"} onClick={() => void persist(next)} className={`${primaryButton} disabled:opacity-40`}>{status === "saving" ? "Saqlanmoqda…" : status === "saved" ? "Saqlandi ✓" : "Saqlaş"}</button>
           </div>
           {(() => {
@@ -258,7 +263,7 @@ function PlanRuleRows({ rule }: { rule: KpiRule }) {
             );
           })()}
           <p className="mt-2 text-xs text-gray-500">
-            Moliyachi o‘z guruhlaridagi oylik rejaning necha foizini yig‘sa, belgilangan summaning shuncha foizini oladi (50 % = yarmi, 0 % = 0). Oy tugagach {saved.graceDays} kun ichida qolgan to‘lov yig‘ilsa, qolgan qismi ham hisoblanadi. Natija “Oy hisobi”da har soatda yangilanadi.
+            Moliyachi o‘z guruhlaridagi oylik rejaning necha foizini yig‘sa, belgilangan summaning shuncha foizini oladi (50 % = yarmi, 0 % = 0).{saved.minPercent > 0 ? ` Reja kamida ${saved.minPercent} % yig‘ilmasa KPI berilmaydi, ${saved.minPercent} % dan boshlab yuqoridagi hisob ishlaydi.` : " Chegara 0 bölsa, istalgan foizga KPI beriladi."} Oy tugagach {saved.graceDays} kun ichida qolgan to‘lov yig‘ilsa, qolgan qismi ham hisoblanadi. Natija “Oy hisobi”da har soatda yangilanadi.
           </p>
         </td>
       </tr>

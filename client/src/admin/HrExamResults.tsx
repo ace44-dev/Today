@@ -13,10 +13,10 @@ export default function HrResultsPage() {
   return (
     <div className="space-y-5">
       <PageHeader icon={<ChartColumn size={20} />} title="Natijalar" description="Xodimlar topşirgan imtihon va testlar natijalari. Mashq natijalari bu yerda körinmaydi." />
-      <div className="flex gap-2" role="tablist">
-        {([["exams", "Fan imtihonlari"], ["tests", "Testlar"]] as const).map(([id, label]) => (
+      <div className="inline-flex gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
+        {([["exams", "Fan imtihonlari"], ["tests", "Sinov testlari"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>{label}</button>
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>{label}</button>
         ))}
       </div>
       {view === "exams" ? <ExamResultsView /> : <TestResultsView />}

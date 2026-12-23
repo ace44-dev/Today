@@ -82,14 +82,13 @@ export class UsersService {
     private readonly scope: FilialScopeService,
   ) {}
 
-  async list(filters: { q?: string; role?: string; active?: boolean; filialId?: number; scope?: FilialScope; paging?: PageParams | null } = {}) {
+  async list(filters: { q?: string; role?: string; exclude?: string[]; active?: boolean; filialId?: number; scope?: FilialScope; paging?: PageParams | null } = {}) {
+    // `exclude`: ro'yxatga kirmaydigan rollar (masalan Oyliklar sahifasida superadmin va o'qituvchilar).
+    const base = filters.role && (STAFF_ROLES as readonly string[]).includes(filters.role) ? [filters.role] : [...STAFF_ROLES];
+    const roles = base.filter((r) => !(filters.exclude ?? []).includes(r));
     const query = this.users
       .createQueryBuilder('u')
-      .where('u.role IN (:...roles)', {
-        roles: filters.role && (STAFF_ROLES as readonly string[]).includes(filters.role)
-          ? [filters.role]
-          : [...STAFF_ROLES],
-      })
+      .where('u.role IN (:...roles)', { roles: roles.length ? roles : ['__none__'] })
       .orderBy('u.createdAt', 'DESC')
       .addOrderBy('u.id', 'DESC');
     if (filters.active !== undefined) query.andWhere('u.isActive = :active', { active: filters.active });

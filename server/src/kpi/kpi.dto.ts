@@ -19,6 +19,8 @@ export class UpdateKpiRuleDto {
   @IsOptional() @IsIn(['UZS', 'USD']) currency?: 'UZS' | 'USD';
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1_000_000) usdRate?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(31) graceDays?: number;
+  /** Faqat plan qoidasi uchun: reja kamida shu foiz yig'ilganda KPI beriladi (0 = chegara yo'q). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) minPercent?: number;
   /** Faqat "kelishildi" qoidasi uchun: summa chegirma foizi qadar kamayadi. */
   @IsOptional() @IsBoolean() discountScaled?: boolean;
   /** Faqat natija qoidalari uchun: daraja jadvali (bo'sh bo'lsa bitta umumiy summa). */

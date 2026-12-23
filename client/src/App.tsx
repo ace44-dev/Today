@@ -30,6 +30,7 @@ import ExamEventsPage from './admin/ExamEventsPage';
 import GroupsPage from './admin/GroupsPage';
 import UsersPage from './admin/UsersPage';
 import SalariesPage from './admin/SalariesPage';
+import FinesPage from './admin/FinesPage';
 import EmployeesImportPage from './admin/EmployeesImportPage';
 import HrAttendancePage from './admin/HrAttendancePage';
 import HrGradingPage from './admin/HrGrading';
@@ -45,6 +46,7 @@ import EmployeeProfilePage from './admin/EmployeeProfilePage';
 import VacancyPage from './vacancy/VacancyPage';
 import StaffExamKiosk from './hr/StaffExamKiosk';
 import HrSettingsPage from './admin/HrSettingsPage';
+import HrGuidesPage from './admin/HrGuidesPage';
 import BooksPage from './admin/BooksPage';
 import SitePage from './admin/SitePage';
 import BookOrdersPage from './admin/BookOrdersPage';
@@ -58,6 +60,7 @@ import HrProtectedRoute from './hr/HrProtectedRoute';
 import HrShell from './hr/HrShell';
 import SupportProtectedRoute from './support/SupportProtectedRoute';
 import SupportShell from './support/SupportShell';
+import SupportEarningsPage from './support/SupportEarningsPage';
 import MakeupsPage from './makeups/MakeupsPage';
 import AnalyticsPage from './admin/AnalyticsPage';
 import SettingsPage from './admin/SettingsPage';
@@ -167,12 +170,15 @@ function panelRoutes(base: string) {
         <Route path={root} element={<PanelShell />}>
           <Route index element={<PanelHome dashboard={<AdminDashboard />} base={base} />} />
 
+          <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'examiner']} />}>
+            <Route path="course-plans" element={<CoursePlansAdminPage />} />
+          </Route>
+
           <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
             <Route path="students" element={<StudentsPage />} />
             <Route path="roster" element={<StudentsPage mode="enrolled" />} />
             <Route path="untested" element={<StudentsPage mode="untested" />} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
-            <Route path="course-plans" element={<CoursePlansAdminPage />} />
             <Route path="students/import" element={<StudentsImportPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id/edit" element={<RegisterStudentPage />} />
@@ -183,6 +189,7 @@ function panelRoutes(base: string) {
             <Route path="shop" element={<ShopPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="staff-attendance" element={<HrAttendancePage readOnly />} />
             <Route path="results" element={<ResultsReviewPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="makeups" element={<MakeupsPage mode="manage" />} />
@@ -209,6 +216,7 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="salaries" element={<SalariesPage />} />
+            <Route path="fines" element={<FinesPage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />
@@ -268,6 +276,7 @@ function hrRoutes(prefix: string) {
         <Route path="exams/:slug/:id" element={<StaffExamEditorPage />} />
         <Route path="tests" element={<HrTestsPage />} />
         <Route path="tests/:id" element={<HrTestEditorPage />} />
+        <Route path="guides" element={<HrGuidesPage />} />
         <Route path="settings" element={<HrSettingsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
@@ -297,6 +306,7 @@ function supportRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<SupportShell />}>
         <Route index element={<MakeupsPage mode="support" />} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="earnings" element={<SupportEarningsPage />} />
       </Route>
     </Route>
   );

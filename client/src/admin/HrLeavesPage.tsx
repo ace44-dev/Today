@@ -41,10 +41,10 @@ export default function HrLeavesPage() {
     <div>
       <PageHeader icon={<CalendarOff size={20} />} title="Ta‘tillar" description="Xodimlar Telegram ilovasidan ta‘til so‘raydi. Qarorni shu yerda qabul qiling." />
       <ErrorNote message={error} />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-2xl border border-gray-200 bg-white p-1">
         {FILTERS.map((f) => (
           <button key={f.id || "all"} type="button" onClick={() => setStatus(f.id)}
-            className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors ${status === f.id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${status === f.id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
             {f.label}{f.id && <span className="ml-1.5 opacity-60">{counts[f.id] ?? 0}</span>}
           </button>
         ))}

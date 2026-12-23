@@ -14,6 +14,7 @@ import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, typ
 import { returnedRows } from '../common/returned-rows.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { settlePlanNow } from '../kpi/kpi-hooks.js';
+import { fixedPlanAmount, planKpiAmount } from '../kpi/kpi-plan.js';
 import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CourseCatalogService } from '../course-catalog/course-catalog.service.js';
@@ -235,7 +236,22 @@ export class FinanceService {
     const total = totals.expected;
     const collected = totals.paid;
     const percent = total > 0 ? Math.round((collected / total) * 1000) / 10 : 0;
-    return { month, plan: total, students: plan.students, income: income.income + bookCash.income, collected, percent, reward: reward.reward };
+    // Plan KPI qoidasi: eng ko'pi bilan qancha, qanday chegaradan boshlab va hozirgi foizda qancha (moliyachi o'z kartasida ko'radi).
+    const [rule] = await this.dataSource.query(
+      `SELECT amount, currency, usd_rate AS "usdRate", min_percent AS "minPercent", active FROM kpi_rules WHERE key = 'accountant_plan'`,
+    );
+    const fixed = rule?.active ? fixedPlanAmount(rule) : 0;
+    const minPercent: number = rule?.minPercent ?? 0;
+    const [{ groups }] = await this.dataSource.query(
+      `SELECT count(*)::int AS groups FROM groups g WHERE g.is_active AND g.filial_id = ANY($1::int[]) AND ${groupOwnerSql('g', owner)}`,
+      [scope.ids],
+    );
+    return {
+      month, plan: total, students: plan.students, income: income.income + bookCash.income, collected, percent, reward: reward.reward,
+      groups, kpiMax: fixed, minPercent,
+      // Qoida dollarda bo'lsa karta ham dollarda ko'rsatadi (summalar so'mda keladi, kurs bilan bo'linadi).
+      kpiCurrency: rule?.currency === 'USD' && Number(rule.usdRate) > 0 ? 'USD' : 'UZS', kpiUsdRate: Number(rule?.usdRate) || 0, kpiNow: planKpiAmount(fixed, total > 0 ? (collected / total) * 100 : 0, minPercent),
+    };
   }
 
   /**

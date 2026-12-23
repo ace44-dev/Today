@@ -39,6 +39,14 @@ describe('hr-attendance-logic', () => {
     expect(checkGeofence({ lat: 41.5501, lng: 60.63 }, filial).flag).toBeNull();
     expect(checkGeofence({ lat: 41.56, lng: 60.63 }, filial).flag).toBe('outside_geofence');
     expect(checkGeofence({ lat: null, lng: null }, filial).flag).toBe('no_geo');
+    // Aniqlik xatosi radiusga qo'shiladi: 60 m uzoqlik, 30 m xato, radius 50 → ichida
+    const near = { lat: 41.55, lng: 60.63, radiusM: 50 };
+    const p60 = { lat: 41.55 + 60 / 111_320, lng: 60.63 };
+    expect(checkGeofence(p60, near).flag).toBe('outside_geofence');
+    expect(checkGeofence({ ...p60, accuracyM: 30 }, near).flag).toBeNull();
+    expect(checkGeofence({ ...p60, accuracyM: 5 }, near).flag).toBe('outside_geofence');
+    // Aniqlik juda yomon (taxminiy joylashuv): «tashqarida» emas, «aniq emas»
+    expect(checkGeofence({ lat: 41.55 + 9000 / 111_320, lng: 60.63, accuracyM: 3000 }, near).flag).toBe('geo_weak');
     expect(checkGeofence({ lat: 41.55, lng: 60.63 }, { lat: null, lng: null, radiusM: 150 }).flag).toBe('no_geo');
   });
 

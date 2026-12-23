@@ -28,11 +28,10 @@ import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import { Dialog, inputClass, primaryButton } from "./ui";
 import { DeparturesDialog, RemoveMemberDialog } from "./GroupDepartures";
+import TimeInput from '../components/TimeInput';
+import { TEACHING_SUBJECTS } from './subjects';
 
-const SUBJECTS = [
-  "Ona tili va adabiyoti", "Rus tili va adabiyoti", "IELTS", "Tarix", "Biologiya",
-  "Huquq", "Matematika", "Kimyo", "Ingliz tili", "Turk tili",
-];
+const SUBJECTS: readonly string[] = TEACHING_SUBJECTS;
 
 
 export default function GroupsPage() {
@@ -385,9 +384,9 @@ function ScheduleEditor({ value, onChange }: { value: GroupSlot[]; onChange: (ne
             </label>
             {slot && (
               <>
-                <input type="time" aria-label={`${label} boshlanishi`} value={slot.start_time} onChange={(e) => setTime(day, { start_time: e.target.value })} className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm" />
+                <TimeInput ariaLabel={`${label} boshlanishi`} value={slot.start_time} onChange={(value) => setTime(day, { start_time: value })} className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm" />
                 <span className="text-gray-400">–</span>
-                <input type="time" aria-label={`${label} tugashi`} value={slot.end_time} onChange={(e) => setTime(day, { end_time: e.target.value })} className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm" />
+                <TimeInput ariaLabel={`${label} tugashi`} value={slot.end_time} onChange={(value) => setTime(day, { end_time: value })} className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm" />
               </>
             )}
           </div>

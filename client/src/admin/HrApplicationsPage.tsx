@@ -1,8 +1,9 @@
+import PositionSelect from "./PositionSelect";
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Inbox, QrCode, Search } from "lucide-react";
 import {
-  inviteApplication, listApplications, listFilialGeo, updateApplication,
+  getHrStructure, inviteApplication, type HrDepartment, listApplications, listFilialGeo, updateApplication,
   type ApplicationStatus, type FilialGeo, type HrApplication,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
@@ -50,7 +51,7 @@ export default function HrApplicationsPage({ embedded = false }: { embedded?: bo
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" onClick={() => setStatus(f.id)}
-            className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors ${status === f.id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors ${status === f.id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
             {f.label}{f.id && <span className="ml-1.5 opacity-60">{stats[f.id]}</span>}
           </button>
         ))}
@@ -89,6 +90,11 @@ export default function HrApplicationsPage({ embedded = false }: { embedded?: bo
 
 function ApplicationDialog({ app, onClose, onChanged }: { app: HrApplication; onClose: () => void; onChanged: () => Promise<void> }) {
   const [note, setNote] = useState(app.note ?? "");
+  const [structure, setStructure] = useState<HrDepartment[]>([]);
+  const [positionId, setPositionId] = useState("");
+  useEffect(() => {
+    getHrStructure().then(setStructure).catch(() => setStructure([]));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<string | null>(null);
@@ -100,7 +106,7 @@ function ApplicationDialog({ app, onClose, onChanged }: { app: HrApplication; on
   };
   const save = (next?: "review" | "rejected") => run(async () => { await updateApplication(app.id, { status: next, note: note.trim() || undefined }); await onChanged(); });
   const invite = () => run(async () => {
-    const r = await inviteApplication(app.id);
+    const r = await inviteApplication(app.id, positionId ? Number(positionId) : undefined);
     setResult(r.probationStarted ? "Xodim kartasi yaratildi va sinov muddati boşlandi." : "Xodim kartasi yaratildi. Sinov sozlamasi to‘liq emas, kartadagi «Sinov» tabidan boşlang.");
   });
 
@@ -124,6 +130,11 @@ function ApplicationDialog({ app, onClose, onChanged }: { app: HrApplication; on
           </dl>
           <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">HR izohi</span>
             <textarea className={`${inputClass} h-20 py-2`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} disabled={locked} placeholder="Suhbat natijasi, kelişilgan vaqt…" /></label>
+          {!locked && structure.length > 0 && (
+            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Lavozim (xodim kartasiga yoziladi)</span>
+              <PositionSelect structure={structure} value={positionId} emptyLabel="Keyin belgilanadi" onChange={(pos) => setPositionId(pos)} />
+            </label>
+          )}
           {!locked && (
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className={secondaryButton} disabled={busy} onClick={() => save("rejected")}>Rad etiş</button>

@@ -24,12 +24,18 @@ import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
 import { HrDashboardController } from './hr-dashboard.controller.js';
 import { HrDashboardService } from './hr-dashboard.service.js';
+import { HrFaceService } from './hr-face.service.js';
+import { FaceEngineService } from './face/face-engine.service.js';
+import { HrSyncService } from './hr-sync.service.js';
 import { HrService } from './hr.service.js';
+import { HrGuidesController } from './hr-guides.controller.js';
+import { HrGuidesService } from './hr-guides.service.js';
+import { UploadsModule } from '../uploads/uploads.module.js';
 
 @Module({
-  imports: [AuthModule, ExamPapersModule],
-  controllers: [HrExamKioskController, HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
-  providers: [ExamAiGraderService, HrExamsService, HrService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrTestPapersService, HrTestImportService, HrPracticeService, HrApplicationsService, HrPayrollService, HrDashboardService, HrNotifyService, HrMeGuard],
-  exports: [HrAttendanceService],
+  imports: [AuthModule, ExamPapersModule, UploadsModule],
+  controllers: [HrGuidesController, HrExamKioskController, HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
+  providers: [HrGuidesService, ExamAiGraderService, HrExamsService, HrService, HrSyncService, HrFaceService, FaceEngineService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrTestPapersService, HrTestImportService, HrPracticeService, HrApplicationsService, HrPayrollService, HrDashboardService, HrNotifyService, HrMeGuard],
+  exports: [HrAttendanceService, HrSyncService],
 })
 export class HrModule {}

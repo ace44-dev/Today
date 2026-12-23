@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarCheck, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Eye, Search } from "lucide-react";
 import { adminBlob } from "../services/adminApi";
 import {
-  getAttendanceDay, listFilialGeo, manualCheck, reviewAttendance,
+  getAttendanceDay, listFilialGeo,
   type AttendanceDay, type AttendanceItem, type DayStatus, type FilialGeo,
 } from "../services/hrApi";
 import { FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
-import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
+import { Badge, Dialog, EmptyState, PageHeader, inputClass, secondaryButton } from "./ui";
+import { minutesText } from "../lib/duration";
 
 const nowrapButton = `${secondaryButton} whitespace-nowrap`;
 
@@ -21,10 +22,25 @@ const STATUS: Record<DayStatus, { label: string; style: string }> = {
   leave: { label: "Ta’tilda", style: "bg-sky-50 text-sky-700" },
   rejected: { label: "Rad etilgan", style: "bg-red-50 text-red-600" },
 };
+/** Jadval bo'limlari: avval e'tibor talab qiladiganlar, keyin ishdagilar, oxirida dam va ta'tildagilar. */
+const GROUPS: Array<{ key: string; label: string; match: (item: AttendanceItem) => boolean }> = [
+  { key: "check", label: "Tekşiruv kerak", match: (item) => item.suspicious },
+  { key: "late", label: "Kech qolganlar", match: (item) => item.dayStatus === "late" },
+  { key: "absent", label: "Kelmaganlar", match: (item) => item.dayStatus === "absent" || item.dayStatus === "rejected" },
+  { key: "working", label: "Ishda", match: (item) => item.dayStatus === "working" },
+  { key: "done", label: "Ishni tugatganlar", match: (item) => item.dayStatus === "done" },
+  { key: "upcoming", label: "Hali kelmaganlar (kutilmoqda)", match: (item) => item.dayStatus === "upcoming" },
+  { key: "leave", label: "Ta’tilda", match: (item) => item.dayStatus === "leave" },
+  { key: "noshift", label: "Smena belgilanmagan (xodim kartasidan smena bering)", match: (item) => !item.hasShift },
+  { key: "off", label: "Dam kuni", match: (item) => item.dayStatus === "off" },
+];
 const FLAG_TEXT: Record<string, string> = {
   outside_geofence: "Joylaşuv filialdan tashqarida",
   no_geo: "Joylaşuv aniqlanmadi",
+  geo_weak: "Joylaşuv aniq emas (taxminiy)",
   no_photo: "Selfi yöq",
+  face_mismatch: "Yuz namunaga mos kelmadi",
+  face_unsure: "Yuz aniqlanmadi",
   late: "Kech qoldi",
   early_leave: "Erta ketdi",
   manual: "Qölda belgilangan",
@@ -37,7 +53,8 @@ const shiftDay = (key: string, days: number) => new Date(new Date(`${key}T00:00:
 const timeOf = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + TASHKENT).toISOString().slice(11, 16) : "—");
 
 /** HR: kunlik davomat nazorati. Shubhali yozuvlarni tekşirish va qölda belgilaş. */
-export default function HrAttendancePage() {
+/** `readOnly` — menejer: faqat o'z filiali xodimlarini ko'radi va şubhali yozuvlarni tekşiradi (qölda kiriş/çiqiş va namuna rasm yöq). */
+export default function HrAttendancePage({ readOnly = false }: { readOnly?: boolean }) {
   const [date, setDate] = useState(todayKey);
   const [filial, setFilial] = useState("");
   const [status, setStatus] = useState("");
@@ -47,7 +64,7 @@ export default function HrAttendancePage() {
   const [error, setError] = useState("");
   const [review, setReview] = useState<AttendanceItem | null>(null);
 
-  useEffect(() => { listFilialGeo().then(setFilials).catch(() => undefined); }, []);
+  useEffect(() => { if (!readOnly) listFilialGeo().then(setFilials).catch(() => undefined); }, [readOnly]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,23 +75,28 @@ export default function HrAttendancePage() {
   }, [date, filial]);
   useEffect(() => { void load(); }, [load]);
 
+  const [query, setQuery] = useState("");
   const rows = useMemo(() => {
     const items = data?.items ?? [];
-    const filtered = status ? items.filter((item) => item.dayStatus === status) : items;
-    return [...filtered].sort((a, b) => Number(b.suspicious) - Number(a.suspicious));
-  }, [data, status]);
+    const needle = query.trim().toLowerCase();
+    const filtered = items.filter((item) => (!status || item.dayStatus === status) && (!needle || item.fullName.toLowerCase().includes(needle) || (item.positionName ?? "").toLowerCase().includes(needle)));
+    return [...filtered].sort((a, b) => (a.filialName ?? "").localeCompare(b.filialName ?? "", "uz") || a.fullName.localeCompare(b.fullName, "uz"));
+  }, [data, status, query]);
 
-  const manual = async (item: AttendanceItem, kind: "check-in" | "check-out") => {
-    const text = kind === "check-in" ? "kiriş" : "çiqiş";
-    if (!window.confirm(`${item.fullName} uçun ${text} qölda belgilansinmi?`)) return;
-    try { await manualCheck(item.id, kind); await load(); } catch (e) { setError((e as Error).message); }
-  };
+  const groups = useMemo(() => {
+    const taken = new Set<number>();
+    return GROUPS.map((group) => {
+      const items = rows.filter((item) => !taken.has(item.id) && group.match(item));
+      items.forEach((item) => taken.add(item.id));
+      return { key: group.key, label: group.label, items };
+    }).filter((group) => group.items.length > 0);
+  }, [rows]);
 
   const s = data?.summary;
   const isToday = date === todayKey();
   return (
     <div>
-      <PageHeader icon={<CalendarCheck size={20} />} title="Xodimlar (HR)" description="Telegram orqali selfi bilan belgilangan kelişlar. Şubhali yozuvlarni tekşiring." />
+      <PageHeader icon={<CalendarCheck size={20} />} title="Xodimlar davomati" description="Telegram orqali selfi bilan belgilangan kelişlar. Yuz va joylaşuv avtomatik tekşiriladi." />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
@@ -83,8 +105,12 @@ export default function HrAttendancePage() {
           <button type="button" className={nowrapButton} onClick={() => setDate(shiftDay(date, 1))} disabled={isToday} aria-label="Keyingi kün"><ChevronRight size={16} /></button>
         </div>
         {!isToday && <button type="button" className={nowrapButton} onClick={() => setDate(todayKey())}>Bugun</button>}
-        <FilterSelect label="Filial" value={filial} onChange={setFilial} options={filials.map((f) => ({ value: String(f.id), label: f.name }))} />
+        {!readOnly && <FilterSelect label="Filial" value={filial} onChange={setFilial} options={filials.map((f) => ({ value: String(f.id), label: f.name }))} />}
         <FilterSelect label="Holat" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
+        <label className="relative">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} className={`${inputClass} w-56 pl-9`} placeholder="Ism yoki lavozim" aria-label="Qidirüv" />
+        </label>
       </div>
 
       {s && (
@@ -104,7 +130,7 @@ export default function HrAttendancePage() {
         {!loading && rows.length === 0 ? (
           <EmptyState icon={<CalendarCheck size={32} />} title="Yozuv yöq" text="Bu kün uçun xodim yoki tanlangan holat bo‘yiça yozuv topilmadi." />
         ) : (
-          <table className="w-full min-w-[860px] text-left text-sm">
+          <table className="hr-att-table w-full min-w-[860px] text-left text-sm">
             <thead className="bg-gray-50 text-xs font-semibold text-gray-500">
               <tr>
                 <th className="px-3 py-3">Xodim</th>
@@ -118,52 +144,52 @@ export default function HrAttendancePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {rows.map((item) => {
+              {groups.map((group) => (
+                <Fragment key={group.key}>
+                  <tr className="bg-gray-50 hr-att-group"><td colSpan={8} className="px-3 py-2 text-xs font-semibold text-gray-600">{group.label} · {group.items.length}</td></tr>
+                  {group.items.map((item) => {
                 const st = STATUS[item.dayStatus];
                 const flags = item.flags.filter((flag) => FLAG_TEXT[flag] && flag !== "late");
                 return (
-                  <tr key={item.id} className={item.suspicious ? "bg-amber-50/40" : ""}>
-                    <td className="px-3 py-3">
+                  <tr key={item.id} className={`hr-att-row${item.suspicious ? " bg-amber-50/40" : ""}`}>
+                    <td data-label="Xodim" className="px-3 py-3">
                       <div className="font-semibold text-gray-900">{item.fullName}</div>
                       <div className="text-xs text-gray-500">{item.positionName ?? ""}</div>
                     </td>
-                    <td className="px-3 py-3 text-gray-600">{item.filialName ?? "Markaz"}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-gray-600">{item.startTime ? `${item.startTime}–${item.endTime}` : <span className="text-amber-600">Belgilanmagan</span>}</td>
-                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-gray-800">{timeOf(item.checkInAt)}{item.lateMin ? <span className="ml-1 text-xs text-amber-600">+{item.lateMin}</span> : null}</td>
-                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-gray-800">{timeOf(item.checkOutAt)}</td>
-                    <td className="px-3 py-3"><Badge className={st.style}>{st.label}</Badge></td>
-                    <td className="px-3 py-3">
+                    <td data-label="Filial" className="px-3 py-3 text-gray-600">{item.filialName ?? "Markaz"}</td>
+                    <td data-label="Smena" className="whitespace-nowrap px-3 py-3 text-gray-600">{item.startTime ? `${item.startTime}–${item.endTime}` : <span className="text-amber-600">Belgilanmagan</span>}</td>
+                    <td data-label="Kiriş" className="whitespace-nowrap px-3 py-3 tabular-nums text-gray-800">{timeOf(item.checkInAt)}{item.lateMin ? <span className="ml-1 text-xs text-amber-600">+{minutesText(item.lateMin)}</span> : null}</td>
+                    <td data-label="Çiqiş" className="whitespace-nowrap px-3 py-3 tabular-nums text-gray-800">{timeOf(item.checkOutAt)}</td>
+                    <td data-label="Holat" className="px-3 py-3"><Badge className={st.style}>{st.label}</Badge></td>
+                    <td data-label="Belgilar" className="px-3 py-3">
                       <div className="flex flex-wrap gap-1">
                         {flags.map((flag) => <Badge key={flag} className="bg-amber-50 text-amber-700">{FLAG_TEXT[flag]}</Badge>)}
-                        {item.reviewStatus === "ok" && <Badge className="bg-emerald-50 text-emerald-700">Tasdiqlangan</Badge>}
+                        {item.reviewStatus === "ok" && item.checkInAt && <Badge className="bg-emerald-50 text-emerald-700">Tekşiruvdan ötdi</Badge>}
                       </div>
                     </td>
-                    <td className="px-3 py-3">
+                    <td data-label="Amal" className="px-3 py-3">
                       <div className="flex justify-end gap-2">
                         {item.attendanceId && <button type="button" className={nowrapButton} onClick={() => setReview(item)}><Eye size={15} /> Köriş</button>}
-                        {isToday && (item.dayStatus === "absent" || item.dayStatus === "upcoming") && item.hasShift && <button type="button" className={nowrapButton} onClick={() => void manual(item, "check-in")}>Kiriş qöşiş</button>}
-                        {isToday && (item.dayStatus === "working" || item.dayStatus === "late") && <button type="button" className={nowrapButton} onClick={() => void manual(item, "check-out")}>Çiqiş qöşiş</button>}
                       </div>
                     </td>
                   </tr>
                 );
-              })}
+                  })}
+                </Fragment>
+              ))}
             </tbody>
           </table>
         )}
       </div>
 
-      {review && <ReviewDialog item={review} onClose={() => setReview(null)} onSaved={async () => { setReview(null); await load(); }} />}
+      {review && <ReviewDialog item={review} onClose={() => setReview(null)} />}
     </div>
   );
 }
 
-function ReviewDialog({ item, onClose, onSaved }: { item: AttendanceItem; onClose: () => void; onSaved: () => Promise<void> }) {
+function ReviewDialog({ item, onClose }: { item: AttendanceItem; onClose: () => void }) {
   const id = item.attendanceId!;
   const [photos, setPhotos] = useState<{ in?: string; out?: string }>({});
-  const [note, setNote] = useState(item.reviewNote ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     const urls: string[] = [];
@@ -176,12 +202,6 @@ function ReviewDialog({ item, onClose, onSaved }: { item: AttendanceItem; onClos
     void grab("out", item.checkOutPhoto);
     return () => { alive = false; urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [id, item.checkInPhoto, item.checkOutPhoto]);
-
-  const decide = async (status: "ok" | "rejected") => {
-    setBusy(true);
-    setError("");
-    try { await reviewAttendance(id, status, note.trim() || undefined); await onSaved(); } catch (e) { setError((e as Error).message); setBusy(false); }
-  };
 
   const shot = (url: string | undefined, label: string, at: string | null) => (
     <figure className="m-0">
@@ -199,19 +219,16 @@ function ReviewDialog({ item, onClose, onSaved }: { item: AttendanceItem; onClos
       <div className="mt-3 flex flex-wrap gap-1.5">
         {item.flags.filter((flag) => FLAG_TEXT[flag]).map((flag) => (
           <Badge key={flag} className="bg-amber-50 text-amber-700">
-            {FLAG_TEXT[flag]}{flag === "outside_geofence" && item.checkInDistM ? ` · ${item.checkInDistM} m` : ""}{flag === "late" && item.lateMin ? ` · ${item.lateMin} daq` : ""}
+            {FLAG_TEXT[flag]}{flag === "outside_geofence" && item.checkInDistM ? ` · ${item.checkInDistM} m` : ""}{flag === "late" && item.lateMin ? ` · ${minutesText(item.lateMin)}` : ""}
           </Badge>
         ))}
       </div>
-      <label className="mt-4 block text-sm font-medium text-gray-700">
-        Izoh (ixtiyoriy)
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={`${inputClass} mt-1`} placeholder="Masalan: filial tashqarisida mijoz bilan uçrashuv" />
-      </label>
-      <ErrorNote message={error} />
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" className={nowrapButton} onClick={() => void decide("rejected")} disabled={busy}>Rad etiş</button>
-        <button type="button" className={primaryButton} onClick={() => void decide("ok")} disabled={busy}>Tasdiqlaş</button>
-      </div>
+      {item.checkInPhoto && (
+        <p className="mt-3 text-sm text-gray-600">
+          {item.faceStatus === "match" ? "Yuz namunaga mos (avtomatik tekşirildi)." : item.faceStatus ? "Yuz tekşiruvi: " + item.faceStatus : "Yuz tekşirilmagan (eski yozuv)."}
+        </p>
+      )}
+      <p className="mt-3 text-sm text-gray-500">Davomat tizim tomonidan avtomatik tekşiriladi: yuz va joylaşuvdan ötmagan kiriş yozilmaydi, qölda tasdiqlaş yöq.</p>
     </Dialog>
   );
 }

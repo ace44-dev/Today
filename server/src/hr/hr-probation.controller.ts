@@ -27,7 +27,8 @@ export class HrProbationController {
   @Roles('superadmin', 'hr')
   @Put('pay-settings')
   upsert(@Body() dto: UpsertPaySettingsDto, @Req() request: AuthenticatedRequest) {
-    return this.probation.upsertSettings(dto, request.user!.sub);
+    // Pul maydonlarini (oylik, sinov kunlik puli, kechikish jarimasi) faqat superadmin o'zgartiradi; HR sinov va test qoidalarini sozlaydi.
+    return this.probation.upsertSettings(dto, request.user!.sub, request.user!.role === 'superadmin');
   }
 
   @Roles('superadmin', 'hr', 'accountant')
@@ -67,7 +68,7 @@ export class HrProbationController {
     return this.probation.leave(id, dto.reason, scope, today());
   }
 
-  @Roles('superadmin', 'hr')
+  @Roles('superadmin', 'accountant')
   @Patch('probation-payments/:id')
   markPaid(
     @Param('id', ParseIntPipe) id: number, @Body() dto: MarkPaidDto,

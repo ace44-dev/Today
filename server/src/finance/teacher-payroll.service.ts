@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DataSource } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { allocatePayments, feeForPeriod, isPeriod, payStatus, shareAmount, type PayStatus } from './teacher-share.js';
+import { groupEarnings, lessonShare, type EarningRow } from './teacher-earnings.js';
 
 const currentPeriod = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tashkent' }).slice(0, 7);
 
@@ -16,9 +17,9 @@ const nextPeriod = (period: string) => {
   return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`;
 };
 
-export type PayrollStudent = { studentId: string; fullName: string; fee: number; pct: number; share: number };
+export type PayrollStudent = { studentId: string; fullName: string; fee: number; pct: number; share: number; perLesson: number; attended: number; missed: number };
 export type PayrollGroup = { groupId: number; name: string; fee: number; share: number; students: PayrollStudent[] };
-export type PayrollTeacher = { userId: number; fullName: string; share: number; studentCount: number; groups: PayrollGroup[] };
+export type PayrollTeacher = { userId: number; fullName: string; share: number; studentCount: number; attended: number; missed: number; groups: PayrollGroup[] };
 
 export type StatusStudent = { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: PayStatus };
 export type StatusGroup = {
@@ -48,25 +49,146 @@ const MEMBERS = `
 export class TeacherPayrollService {
   constructor(private readonly dataSource: DataSource) {}
 
-  /** Oylik: har o'quvchining kelishilgan narxi × o'qituvchi foizi (to'lagan-to'lamaganiga bog'liq emas). */
-  async payroll(periodInput: string | undefined, scope: FilialScope): Promise<{ period: string; teachers: PayrollTeacher[]; total: number }> {
+  /**
+   * O'qituvchilar va support oyligi (superadmin):
+   * - o'qituvchi: o'quvchi kelgan har dars × (kurs narxi ÷ 12,5 × o'quvchi foizi); kelmagan kun hisoblanmaydi;
+   * - support: o'zi o'tgan (yakunlangan) qoldirilgan darslar, xuddi shu formula bilan.
+   * Guruhdagi hamma o'quvchi ko'rsatiladi (darsi bo'lmasa ham), foizni shu yerdan o'zgartirish uchun.
+   */
+  async payroll(periodInput: string | undefined, scope: FilialScope): Promise<{ period: string; teachers: PayrollTeacher[]; total: number; supports: PayrollTeacher[]; supportTotal: number }> {
     const period = periodOrNow(periodInput);
     const rows: MemberRow[] = await this.dataSource.query(`${MEMBERS} AND g.teacher_user_id IS NOT NULL ORDER BY u.full_name, g.name, s.full_name`, [scope.ids]);
+    const key = (groupId: number, studentId: string) => `${groupId}:${studentId}`;
+    const att = new Map<string, { attended: number; missed: number }>();
+    for (const r of await this.dataSource.query(
+      `SELECT sg.admin_group_id AS "groupId", ss.intake_id::text AS "studentId",
+              count(*) FILTER (WHERE e.attendance IN ('present', 'late'))::int AS attended,
+              count(*) FILTER (WHERE e.attendance = 'absent')::int AS missed
+         FROM lesson_journal_entries e
+         JOIN lesson_plans l ON l.id = e.lesson_id
+         JOIN school_groups sg ON sg.id = l.group_id
+         JOIN school_students ss ON ss.id = e.student_id
+        WHERE to_char(l.lesson_date, 'YYYY-MM') = $1 AND sg.admin_group_id IS NOT NULL AND ss.intake_id IS NOT NULL
+        GROUP BY sg.admin_group_id, ss.intake_id`, [period]) as Array<{ groupId: number; studentId: string; attended: number; missed: number }>) {
+      att.set(key(r.groupId, r.studentId), { attended: r.attended, missed: r.missed });
+    }
+    const feeOf = (row: MemberRow) => feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee }, period);
+
     const teachers = new Map<number, PayrollTeacher>();
     const groups = new Map<number, PayrollGroup>();
     for (const row of rows) {
-      const fee = feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee }, period);
+      const fee = feeOf(row);
       if (fee <= 0) continue;
-      const teacher = teachers.get(row.teacherId!) ?? { userId: row.teacherId!, fullName: row.teacherName ?? '—', share: 0, studentCount: 0, groups: [] };
+      const teacher = teachers.get(row.teacherId!) ?? { userId: row.teacherId!, fullName: row.teacherName ?? '—', share: 0, studentCount: 0, attended: 0, missed: 0, groups: [] };
       teachers.set(row.teacherId!, teacher);
       let group = groups.get(row.groupId);
       if (!group) { group = { groupId: row.groupId, name: row.groupName, fee: 0, share: 0, students: [] }; groups.set(row.groupId, group); teacher.groups.push(group); }
-      const share = shareAmount(fee, row.pct);
-      group.students.push({ studentId: row.studentId, fullName: row.fullName, fee, pct: row.pct, share });
+      const { attended, missed } = att.get(key(row.groupId, row.studentId)) ?? { attended: 0, missed: 0 };
+      const perLesson = lessonShare(fee, row.pct);
+      const share = perLesson * attended;
+      group.students.push({ studentId: row.studentId, fullName: row.fullName, fee, pct: row.pct, share, perLesson, attended, missed });
       group.fee += fee; group.share += share; teacher.share += share; teacher.studentCount += 1;
+      teacher.attended += attended; teacher.missed += missed;
     }
+
+    // Support: o'zi o'tgan qoldirilgan darslar (yakunlangan oyi bo'yicha), o'sha o'quvchi foizi bilan.
+    const done: Array<{ supportId: number; supportName: string; groupId: number; groupName: string; studentId: string; fullName: string; fee: number; firstMonthFee: number | null; joinedPeriod: string; pct: number; lessons: number }> = await this.dataSource.query(
+      `SELECT mk.support_teacher_id AS "supportId", su.full_name AS "supportName", g.id AS "groupId", g.name AS "groupName",
+              m.student_id::text AS "studentId", si.full_name AS "fullName",
+              COALESCE(m.monthly_fee_override, g.monthly_fee)::float8 AS fee, m.first_month_fee::float8 AS "firstMonthFee",
+              to_char(m.joined_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') AS "joinedPeriod", COALESCE(m.teacher_share_pct, 40)::float8 AS pct,
+              count(*)::int AS lessons
+         FROM makeup_lessons mk
+         JOIN users su ON su.id = mk.support_teacher_id
+         JOIN lesson_plans l ON l.id = mk.lesson_id
+         JOIN school_groups sg ON sg.id = l.group_id
+         JOIN school_students ss ON ss.id = mk.student_id
+         JOIN groups g ON g.id = sg.admin_group_id
+         JOIN group_members m ON m.group_id = g.id AND m.student_id = ss.intake_id
+         JOIN student_intakes si ON si.id = m.student_id
+        WHERE mk.status = 'done' AND to_char(mk.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1 AND g.filial_id = ANY($2::int[])
+        GROUP BY mk.support_teacher_id, su.full_name, g.id, g.name, m.student_id, si.full_name, m.monthly_fee_override, g.monthly_fee, m.first_month_fee, m.joined_at, m.teacher_share_pct
+        ORDER BY su.full_name, g.name, si.full_name`, [period, scope.ids]);
+    const supports = new Map<number, PayrollTeacher>();
+    const sGroups = new Map<string, PayrollGroup>();
+    for (const r of done) {
+      const fee = feeForPeriod({ joinedPeriod: r.joinedPeriod, monthlyFee: r.fee, firstMonthFee: r.firstMonthFee }, period) || r.fee;
+      const sp = supports.get(r.supportId) ?? { userId: r.supportId, fullName: r.supportName, share: 0, studentCount: 0, attended: 0, missed: 0, groups: [] };
+      supports.set(r.supportId, sp);
+      const gk = `${r.supportId}:${r.groupId}`;
+      let group = sGroups.get(gk);
+      if (!group) { group = { groupId: r.groupId, name: r.groupName, fee: 0, share: 0, students: [] }; sGroups.set(gk, group); sp.groups.push(group); }
+      const perLesson = lessonShare(fee, r.pct);
+      const share = perLesson * r.lessons;
+      group.students.push({ studentId: r.studentId, fullName: r.fullName, fee, pct: r.pct, share, perLesson, attended: r.lessons, missed: 0 });
+      group.fee += fee; group.share += share; sp.share += share; sp.studentCount += 1; sp.attended += r.lessons;
+    }
+
     const list = [...teachers.values()].sort((a, b) => b.share - a.share);
-    return { period, teachers: list, total: list.reduce((sum, teacher) => sum + teacher.share, 0) };
+    const supportList = [...supports.values()].sort((a, b) => b.share - a.share);
+    return {
+      period, teachers: list, total: list.reduce((sum, t) => sum + t.share, 0),
+      supports: supportList, supportTotal: supportList.reduce((sum, t) => sum + t.share, 0),
+    };
+  }
+
+  /**
+   * O'qituvchi yoki support teacherning shu oydagi daromadi:
+   * - o'qituvchi: o'z guruhlarida o'quvchi kelgan (keldi/kechikdi) har dars × (kurs narxi ÷ 12,5 × o'quvchi foizi);
+   * - support: o'zi o'tgan (yakunlangan) qoldirilgan darslar, xuddi shu formula bilan;
+   * - KPI: shu oydagi KPI yozuvlari (tarix bilan).
+   */
+  async earnings(userId: number, role: string, periodInput?: string) {
+    const period = periodOrNow(periodInput);
+    const member = `
+      LEFT JOIN groups g ON g.id = sg.admin_group_id
+      LEFT JOIN group_members m ON m.group_id = sg.admin_group_id AND m.student_id = ss.intake_id`;
+    const fee = `COALESCE(m.monthly_fee_override, g.monthly_fee, 0)::float8`;
+    const select = `
+      SELECT sg.admin_group_id AS "groupId", COALESCE(g.name, sg.name) AS "groupName", ss.id::text AS "studentId", ss.full_name AS "studentName",
+             ${fee} AS fee, m.first_month_fee::float8 AS "firstMonthFee",
+             to_char(m.joined_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') AS "joinedPeriod",
+             COALESCE(m.teacher_share_pct, 40)::float8 AS pct`;
+    const raw: Array<EarningRow & { firstMonthFee: number | null; joinedPeriod: string | null }> = role === 'support_teacher'
+      ? await this.dataSource.query(
+        `${select}, count(*)::int AS attended, 0 AS missed
+         FROM makeup_lessons mk
+         JOIN lesson_plans l ON l.id = mk.lesson_id
+         JOIN school_groups sg ON sg.id = l.group_id
+         JOIN school_students ss ON ss.id = mk.student_id
+         ${member}
+         WHERE mk.support_teacher_id = $1 AND mk.status = 'done'
+           AND to_char(mk.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $2
+         GROUP BY sg.admin_group_id, g.name, sg.name, ss.id, ss.full_name, m.monthly_fee_override, g.monthly_fee, m.first_month_fee, m.joined_at, m.teacher_share_pct
+         ORDER BY "groupName", ss.full_name`, [userId, period])
+      : await this.dataSource.query(
+        `${select},
+                count(*) FILTER (WHERE e.attendance IN ('present', 'late'))::int AS attended,
+                count(*) FILTER (WHERE e.attendance = 'absent')::int AS missed
+         FROM lesson_journal_entries e
+         JOIN lesson_plans l ON l.id = e.lesson_id
+         JOIN school_groups sg ON sg.id = l.group_id
+         JOIN teachers tc ON tc.id = sg.teacher_id
+         JOIN school_students ss ON ss.id = e.student_id
+         ${member}
+         WHERE tc.user_id = $1 AND to_char(l.lesson_date, 'YYYY-MM') = $2
+         GROUP BY sg.admin_group_id, g.name, sg.name, ss.id, ss.full_name, m.monthly_fee_override, g.monthly_fee, m.first_month_fee, m.joined_at, m.teacher_share_pct
+         ORDER BY "groupName", ss.full_name`, [userId, period]);
+    // Qo'shilgan oyda birinchi oy summasi (kelishilgan bo'lsa) olinadi.
+    const rows: EarningRow[] = raw.map((r) => ({
+      ...r,
+      fee: r.joinedPeriod ? feeForPeriod({ joinedPeriod: r.joinedPeriod, monthlyFee: r.fee, firstMonthFee: r.firstMonthFee }, period) || r.fee : r.fee,
+    }));
+    const lessons = groupEarnings(rows);
+    const kpi = await this.dataSource.query(
+      `SELECT id, rule_key AS kind, amount::float8 AS amount, label, created_at AS "createdAt"
+         FROM kpi_entries WHERE user_id = $1 AND period = $2 ORDER BY created_at DESC LIMIT 200`, [userId, period]);
+    const kpiTotal = (kpi as Array<{ amount: number }>).reduce((sum, k) => sum + k.amount, 0);
+    return {
+      period, role: role === 'support_teacher' ? 'support' : 'teacher',
+      lessonsTotal: lessons.total, attended: lessons.attended, missed: lessons.missed, groups: lessons.groups,
+      kpiTotal, kpi, total: lessons.total + kpiTotal,
+    };
   }
 
   /** Bir o'quvchi uchun o'qituvchi foizini o'zgartiradi (faqat superadmin). */

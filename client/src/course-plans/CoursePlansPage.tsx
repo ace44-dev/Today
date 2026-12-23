@@ -5,16 +5,19 @@ import {
   type CoursePlan, type CoursePlanSummary, type PlanStatus, type PlanUnit,
 } from '../services/coursePlansApi';
 import './course-plans.css';
+import TopicTestsDialog from './TopicTestsDialog';
+import { getAdminUser } from '../services/auth';
 
 const STATUS_TEXT: Record<PlanStatus, string> = { none: 'Yuklanmagan', draft: 'Qoralama', active: 'Tasdiqlangan' };
 const MAX_FILE_MB = 5;
 
-type Row = { key: string; id?: number; title: string; level: number | null };
+type Row = { key: string; id?: number; title: string; level: number | null; howToTeach: string; doneCriteria: string };
 
 let rowCounter = 0;
-const toRows = (units: CoursePlan['units']): Row[] => units.map((unit) => ({ key: `u${unit.id}`, id: unit.id, title: unit.title, level: unit.level }));
-const sameRows = (a: Row[], b: Row[]) => a.length === b.length && a.every((row, index) => row.id === b[index].id && row.title === b[index].title && row.level === b[index].level);
-const toUnits = (rows: Row[]): PlanUnit[] => rows.filter((row) => row.title.trim()).map((row) => ({ id: row.id, title: row.title.trim(), level: row.level }));
+const toRows = (units: CoursePlan['units']): Row[] => units.map((unit) => ({ key: `u${unit.id}`, id: unit.id, title: unit.title, level: unit.level, howToTeach: unit.howToTeach ?? '', doneCriteria: unit.doneCriteria ?? '' }));
+const sameRows = (a: Row[], b: Row[]) => a.length === b.length && a.every((row, index) => row.id === b[index].id && row.title === b[index].title && row.level === b[index].level
+  && row.howToTeach === b[index].howToTeach && row.doneCriteria === b[index].doneCriteria);
+const toUnits = (rows: Row[]): PlanUnit[] => rows.filter((row) => row.title.trim()).map((row) => ({ id: row.id, title: row.title.trim(), level: row.level, howToTeach: row.howToTeach.trim(), doneCriteria: row.doneCriteria.trim() }));
 const fail = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const dateText = (iso: string | null) => {
@@ -83,7 +86,11 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
       return next;
     });
   }
-  function addRow() { rowCounter += 1; setRows((current) => [...current, { key: `n${rowCounter}`, title: '', level: null }]); }
+  const [guideOpen, setGuideOpen] = useState<string | null>(null);
+  // Uy vazifasi testlarini faqat examiner va superadmin kiritadi.
+  const canTests = ['examiner', 'superadmin'].includes(getAdminUser()?.role ?? '');
+  const [testsFor, setTestsFor] = useState<{ id: number; title: string } | null>(null);
+  function addRow() { rowCounter += 1; setRows((current) => [...current, { key: `n${rowCounter}`, title: '', level: null, howToTeach: '', doneCriteria: '' }]); }
 
   function chooseFile(file: File | undefined) {
     if (fileInput.current) fileInput.current.value = '';
@@ -173,7 +180,10 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
             <span>{readOnly ? 'Öqituvçi yuklagaç, mavzular şu yerda çiqadi.' : 'Excel (.xlsx) yoki PDF yuklang: har mavzu alohida qatorda bölsin. Excel da birinçi qatorga «Mavzu» (ixtiyoriy «Daraja») deb yozing. Yoki mavzularni qölda qöşing.'}</span>
             {!readOnly && <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qöşiş</button>}
           </div> : readOnly ? <ol className="cp-readlist">
-            {rows.map((row, index) => <li key={row.key}><i>{index + 1}</i><span>{row.title}</span>{row.level !== null && <em>{row.level}-daraja</em>}</li>)}
+            {rows.map((row, index) => <li key={row.key}><i>{index + 1}</i><span>{row.title}{(row.howToTeach || row.doneCriteria) && <span className="cp-guide-read">
+              {row.howToTeach && <span><b>Qanday ötiladi:</b> {row.howToTeach}</span>}
+              {row.doneCriteria && <span><b>Ötilgan hisoblanadi:</b> {row.doneCriteria}</span>}
+            </span>}</span>{row.level !== null && <em>{row.level}-daraja</em>}</li>)}
           </ol> : <>
             <div className="cp-listhead" aria-hidden="true"><span>№</span><span>Mavzu</span><span>{levelHint ? 'Daraja' : 'Daraja (ixtiyoriy)'}</span><span /></div>
             <ol className="cp-units">
@@ -184,10 +194,21 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
                   <option value="">—</option>{[1, 2, 3, 4].map((level) => <option key={level} value={level}>{level}</option>)}
                 </select>
                 <span className="cp-row-actions">
+                  <button type="button" className={row.howToTeach || row.doneCriteria ? 'is-on' : ''} onClick={() => setGuideOpen((k) => (k === row.key ? null : row.key))} aria-expanded={guideOpen === row.key}
+                    aria-label="Qanday ötiladi va qaçon ötilgan hisoblanadi" title="Qanday ötiladi va qaçon ötilgan hisoblanadi"><BookOpenCheck size={15} /></button>
+                  {canTests && row.id && <button type="button" className="cp-tests-btn" onClick={() => setTestsFor({ id: row.id!, title: row.title })} title="3 darajali uy vazifasi testi">Test</button>}
                   <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Yuqoriga" title="Yuqoriga"><ArrowUp size={15} /></button>
                   <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label="Pastga" title="Pastga"><ArrowDown size={15} /></button>
                   <button type="button" className="is-danger" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="Öçiriş" title="Öçiriş"><Trash2 size={15} /></button>
                 </span>
+                {guideOpen === row.key && <div className="cp-guide">
+                  <label>Qanday ötiladi
+                    <textarea value={row.howToTeach} maxLength={4000} rows={3} placeholder="Masalan: avval qoidani misollar bilan tuşuntiring, keyin juftlikda maşq, oxirida 5 ta savol" onChange={(event) => update(row.key, { howToTeach: event.target.value })} />
+                  </label>
+                  <label>Qaçon ötilgan hisoblanadi
+                    <textarea value={row.doneCriteria} maxLength={4000} rows={2} placeholder="Masalan: öquvçilar 5 ta gapni xatosiz tuza olsa va uy vazifasi berilgan bölsa" onChange={(event) => update(row.key, { doneCriteria: event.target.value })} />
+                  </label>
+                </div>}
               </li>)}
             </ol>
             <div className="cp-foot">
@@ -198,5 +219,6 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
         </>}
       </section>
     </div>}
+    {testsFor && <TopicTestsDialog unitId={testsFor.id} title={testsFor.title} onClose={() => setTestsFor(null)} />}
   </div>;
 }

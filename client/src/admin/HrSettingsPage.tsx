@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Banknote, Clock, LocateFixed, MapPin, Pencil, Plus, Settings2, Users } from "lucide-react";
 import {
-  assignShift, createShift, listEmployees, listFilialGeo, listShifts, saveFilialGeo, updateShift,
+  assignPositionShift, assignShift, createShift, getHrStructure, listEmployees, listFilialGeo, listShifts, saveFilialGeo, updateShift,
   type EmployeeListItem, type FilialGeo, type Shift, type ShiftInput,
 } from "../services/hrApi";
 import HrPaySettings from "./HrPaySettings";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
+import TimeInput from '../components/TimeInput';
+import { getUserRole } from "../services/auth";
 
 const TABS = [
   { id: "pay", label: "Maoş va sinov", icon: Banknote },
@@ -15,11 +17,13 @@ const TABS = [
   { id: "geo", label: "Filial joylaşuvi", icon: MapPin },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+/** Maoş va sinov sozlamalari faqat superadmin uchun: HR oylik bilan shug'ullanmaydi. */
+const canSeePay = () => getUserRole() === "superadmin";
 
 const nowrapButton = `${secondaryButton} whitespace-nowrap`;
 
 const DAYS = ["Du", "Se", "Çö", "Pa", "Ju", "Şa", "Ya"];
-const emptyShift: ShiftInput = { name: "", startTime: "09:00", endTime: "18:00", graceMin: 10, workDays: [1, 2, 3, 4, 5, 6], isActive: true };
+const emptyShift: ShiftInput = { name: "", startTime: "09:00", endTime: "18:00", graceMin: 10, workDays: [1, 2, 3, 4, 5, 6], isActive: true, breakStart: null, breakEnd: null };
 
 /** HR sozlamalari: smenalar, filial joylaşuvi (davomat radiusi) va xodimlarga smena biriktirish. */
 export default function HrSettingsPage() {
@@ -28,7 +32,7 @@ export default function HrSettingsPage() {
   const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<{ id: number | null; value: ShiftInput } | null>(null);
-  const [tab, setTab] = useState<TabId>("pay");
+  const [tab, setTab] = useState<TabId>(canSeePay() ? "pay" : "shifts");
 
   const load = useCallback(async () => {
     try {
@@ -43,21 +47,21 @@ export default function HrSettingsPage() {
   const activeShifts = shifts.filter((shift) => shift.isActive);
   return (
     <div>
-      <PageHeader icon={<Settings2 size={20} />} title="Xodimlar (HR)" description="Davomat qoidalari: ish vaqti, filial joylaşuvi va kim qaysi smenada ekani." />
+      <PageHeader icon={<Settings2 size={20} />} title="Sozlamalar" description="Davomat qoidalari: ish vaqti, filial joylaşuvi va kim qaysi smenada ekani." />
       <ErrorNote message={error} />
 
-      <div className="mb-5 flex flex-wrap gap-1.5" role="tablist">
-        {TABS.map(({ id, label, icon: Icon }) => (
+      <div className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
+        {TABS.filter((t) => t.id !== "pay" || canSeePay()).map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
             <Icon size={15} />{label}
           </button>
         ))}
       </div>
 
-      {tab === "pay" && <HrPaySettings />}
+      {tab === "pay" && canSeePay() && <HrPaySettings />}
       {tab === "shifts" && (
-        <ShiftsSection shifts={shifts} onAdd={() => setDialog({ id: null, value: emptyShift })} onEdit={(shift) => setDialog({ id: shift.id, value: { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMin: shift.graceMin, workDays: shift.workDays, isActive: shift.isActive } })} />
+        <ShiftsSection shifts={shifts} onAdd={() => setDialog({ id: null, value: emptyShift })} onEdit={(shift) => setDialog({ id: shift.id, value: { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMin: shift.graceMin, workDays: shift.workDays, isActive: shift.isActive, breakStart: shift.breakStart, breakEnd: shift.breakEnd } })} />
       )}
       {tab === "geo" && <GeoSection filials={filials} onSaved={load} onError={setError} />}
       {tab === "assign" && <AssignSection employees={employees} shifts={activeShifts} onChanged={load} onError={setError} />}
@@ -89,13 +93,14 @@ function ShiftsSection({ shifts, onAdd, onEdit }: { shifts: Shift[]; onAdd: () =
         ) : (
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="bg-gray-50 text-xs font-semibold text-gray-500">
-              <tr><th className="px-3 py-3">Nomi</th><th className="px-3 py-3">Vaqt</th><th className="px-3 py-3">Imtiyoz</th><th className="px-3 py-3">Ish künlari</th><th className="px-3 py-3">Xodimlar</th><th className="px-3 py-3" /></tr>
+              <tr><th className="px-3 py-3">Nomi</th><th className="px-3 py-3">Vaqt</th><th className="px-3 py-3">Tanaffus</th><th className="px-3 py-3">Imtiyoz</th><th className="px-3 py-3">Ish künlari</th><th className="px-3 py-3">Xodimlar</th><th className="px-3 py-3" /></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {shifts.map((shift) => (
                 <tr key={shift.id} className={shift.isActive ? "" : "opacity-50"}>
                   <td className="px-3 py-3 font-semibold text-gray-900">{shift.name}{!shift.isActive && <Badge className="ml-2 bg-gray-100 text-gray-500">Öçiq</Badge>}</td>
                   <td className="whitespace-nowrap px-3 py-3 tabular-nums">{shift.startTime}–{shift.endTime}</td>
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums text-gray-600">{shift.breakStart && shift.breakEnd ? `${shift.breakStart}–${shift.breakEnd}` : "—"}</td>
                   <td className="px-3 py-3 text-gray-600">{shift.graceMin} daq</td>
                   <td className="px-3 py-3 text-gray-600">{DAYS.filter((_, i) => shift.workDays.includes(i + 1)).join(", ")}</td>
                   <td className="px-3 py-3 text-gray-600">{shift.employeeCount}</td>
@@ -134,14 +139,31 @@ function ShiftDialog({ id, initial, onClose, onSaved }: { id: number | null; ini
       </label>
       <div className="mt-3 grid grid-cols-3 gap-3">
         <label className="block text-sm font-medium text-gray-700">Boşlanişi
-          <input required type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className={`${inputClass} mt-1`} />
+          <TimeInput required value={form.startTime} onChange={(value) => setForm({ ...form, startTime: value })} className={`${inputClass} mt-1`} />
         </label>
         <label className="block text-sm font-medium text-gray-700">Tugaşi
-          <input required type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className={`${inputClass} mt-1`} />
+          <TimeInput required value={form.endTime} onChange={(value) => setForm({ ...form, endTime: value })} className={`${inputClass} mt-1`} />
         </label>
         <label className="block text-sm font-medium text-gray-700">Imtiyoz, daq
           <input required type="number" min={0} max={120} value={form.graceMin} onChange={(e) => setForm({ ...form, graceMin: Number(e.target.value) })} className={`${inputClass} mt-1`} />
         </label>
+      </div>
+      <div className="mt-3 rounded-xl border border-gray-200 p-3">
+        <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+          <input type="checkbox" checked={!!form.breakStart} onChange={(e) => setForm({ ...form, breakStart: e.target.checked ? "13:00" : null, breakEnd: e.target.checked ? "14:00" : null })} />
+          Tanaffus (ovqatlaniş vaqti)
+        </label>
+        <p className="mt-1 text-xs text-gray-500">Xodim şu vaqtda çiqib ovqatlanib kelişi mumkin. Tanaffus işlangan vaqtdan chiqariladi, kechikiş hisobiga ta’sir qilmaydi.</p>
+        {form.breakStart && (
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            <label className="block text-sm font-medium text-gray-700">Boşlanişi
+              <TimeInput required value={form.breakStart} onChange={(value) => setForm({ ...form, breakStart: value })} className={`${inputClass} mt-1`} />
+            </label>
+            <label className="block text-sm font-medium text-gray-700">Tugaşi
+              <TimeInput required value={form.breakEnd ?? ""} onChange={(value) => setForm({ ...form, breakEnd: value })} className={`${inputClass} mt-1`} />
+            </label>
+          </div>
+        )}
       </div>
       <fieldset className="mt-3">
         <legend className="text-sm font-medium text-gray-700">Ish künlari</legend>
@@ -228,20 +250,84 @@ function GeoSection({ filials, onSaved, onError }: { filials: FilialGeo[]; onSav
   );
 }
 
+type ShiftDraft = { shiftId: string; custom: boolean; start: string; end: string };
+
 function AssignSection({ employees, shifts, onChanged, onError }: { employees: EmployeeListItem[]; shifts: Shift[]; onChanged: () => Promise<void>; onError: (message: string) => void }) {
   const [bulk, setBulk] = useState("");
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [roleShift, setRoleShift] = useState("");
+  const [draft, setDraft] = useState<Record<number, ShiftDraft>>({});
+  const [saved, setSaved] = useState<number | null>(null);
   const without = useMemo(() => employees.filter((item) => item.shiftId === null), [employees]);
+  const positions = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const item of employees) if (item.positionId && item.positionName) map.set(item.positionId, item.positionName);
+    return Array.from(map, ([id, name]) => ({ id: String(id), name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [employees]);
+  const [defaults, setDefaults] = useState<Record<number, number | null>>({});
+  useEffect(() => {
+    getHrStructure().then((all) => setDefaults(Object.fromEntries(all.flatMap((department) => department.positions.map((position) => [position.id, position.shiftId]))))).catch(() => undefined);
+  }, [employees]);
+  const roleName = positions.find((position) => position.id === roleFilter)?.name ?? "";
+  const shiftById = useMemo(() => new Map(shifts.map((shift) => [shift.id, shift])), [shifts]);
+  const needle = query.trim().toLowerCase();
+  const rows = useMemo(() => employees.filter((item) =>
+    (!roleFilter || String(item.positionId) === roleFilter)
+    && (!needle || [item.fullName, item.positionName, item.filialName].some((part) => part?.toLowerCase().includes(needle)))), [employees, roleFilter, needle]);
+  const roleTargets = useMemo(() => employees.filter((item) => String(item.positionId) === roleFilter), [employees, roleFilter]);
 
-  const assign = async (employeeId: number, value: string) => {
-    onError("");
-    try { await assignShift(employeeId, value ? Number(value) : null); await onChanged(); } catch (e) { onError((e as Error).message); }
+  const baseDraft = (item: EmployeeListItem): ShiftDraft => {
+    const base = item.shiftId ? shiftById.get(item.shiftId) : undefined;
+    return { shiftId: item.shiftId ? String(item.shiftId) : "", custom: item.shiftCustom, start: item.shiftStart ?? base?.startTime ?? "09:00", end: item.shiftEnd ?? base?.endTime ?? "18:00" };
   };
+  const current = (item: EmployeeListItem) => draft[item.id] ?? baseDraft(item);
+  const patch = (item: EmployeeListItem, change: Partial<ShiftDraft>) => setDraft((all) => {
+    const next = { ...(all[item.id] ?? baseDraft(item)), ...change };
+    if (change.shiftId !== undefined && change.custom === undefined) {
+      const picked = change.shiftId ? shiftById.get(Number(change.shiftId)) : undefined;
+      next.custom = false;
+      next.start = picked?.startTime ?? next.start;
+      next.end = picked?.endTime ?? next.end;
+    }
+    return { ...all, [item.id]: next };
+  });
+  const cancel = (id: number) => setDraft((all) => { const next = { ...all }; delete next[id]; return next; });
+
+  const save = async (item: EmployeeListItem) => {
+    const value = current(item);
+    onError("");
+    try {
+      await assignShift(item.id, value.shiftId ? Number(value.shiftId) : null, value.shiftId && value.custom ? { startTime: value.start, endTime: value.end } : undefined);
+      await onChanged();
+      cancel(item.id);
+      setSaved(item.id);
+      window.setTimeout(() => setSaved((id) => (id === item.id ? null : id)), 2500);
+    } catch (e) { onError((e as Error).message); }
+  };
+  const isDirty = (item: EmployeeListItem) => {
+    const value = draft[item.id];
+    if (!value) return false;
+    const base = baseDraft(item);
+    return value.shiftId !== base.shiftId || value.custom !== base.custom || (value.custom && (value.start !== base.start || value.end !== base.end));
+  };
+
   const assignAll = async () => {
     if (!bulk || without.length === 0) return;
     setBusy(true);
     onError("");
     try { for (const item of without) await assignShift(item.id, Number(bulk)); await onChanged(); }
+    catch (e) { onError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const assignRole = async () => {
+    if (!roleFilter || !roleShift || roleTargets.length === 0) return;
+    const shift = shiftById.get(Number(roleShift));
+    if (!window.confirm(`«${roleName}» roli: ${roleTargets.length} ta xodimga «${shift?.name ?? ""}» smenasi biriktiriladi (avvalgi smena va alohida vaqtlar almaşadi). Shu roldagi yangi xodimlar ham shu smenani oladi. Davom etasizmi?`)) return;
+    setBusy(true);
+    onError("");
+    try { await assignPositionShift(Number(roleFilter), Number(roleShift)); await onChanged(); setRoleShift(""); }
     catch (e) { onError((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -257,26 +343,76 @@ function AssignSection({ employees, shifts, onChanged, onError }: { employees: E
           <button type="button" className={primaryButton} onClick={() => void assignAll()} disabled={!bulk || busy}>Smenasizlarga biriktirish ({without.length})</button>
         </div>
       ) : undefined}>
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <label className="min-w-[220px] flex-1 text-sm font-medium text-gray-700">Qidiruv
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ism, rol yoki filial" className={`${inputClass} mt-1`} />
+        </label>
+        <label className="w-56 text-sm font-medium text-gray-700">Rol
+          <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setRoleShift(""); }} className={`${inputClass} mt-1`}>
+            <option value="">Hammasi</option>
+            {positions.map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}
+          </select>
+        </label>
+      </div>
+      {roleFilter && shifts.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50/60 p-3 text-sm">
+          <span className="font-semibold text-gray-800">«{roleName}» roli — {roleTargets.length} ta xodim{defaults[Number(roleFilter)] ? ` · odatiy smena: ${shiftById.get(defaults[Number(roleFilter)] as number)?.name ?? "—"}` : ""}:</span>
+          <select value={roleShift} onChange={(e) => setRoleShift(e.target.value)} className={`${inputClass} w-48`} aria-label="Rol uçun smena">
+            <option value="">Smenani tanlang</option>
+            {shifts.map((shift) => <option key={shift.id} value={shift.id}>{shift.name} ({shift.startTime}–{shift.endTime})</option>)}
+          </select>
+          <button type="button" className={primaryButton} onClick={() => void assignRole()} disabled={!roleShift || busy}>Shu roldagi hammaga biriktirish</button>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="bg-gray-50 text-xs font-semibold text-gray-500">
             <tr><th className="px-3 py-3">Xodim</th><th className="px-3 py-3">Filial</th><th className="px-3 py-3">Lavozim</th><th className="px-3 py-3">Smena</th></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {employees.map((item) => (
-              <tr key={item.id}>
-                <td className="px-3 py-2 font-semibold text-gray-900">{item.fullName}</td>
-                <td className="px-3 py-2 text-gray-600">{item.filialName ?? "Markaz"}</td>
-                <td className="px-3 py-2 text-gray-600">{item.positionName ?? "—"}</td>
-                <td className="px-3 py-2">
-                  <select value={item.shiftId ?? ""} onChange={(e) => void assign(item.id, e.target.value)} className={`${inputClass} w-48`} aria-label={`${item.fullName} smenasi`}>
-                    <option value="">Smenasiz</option>
-                    {shifts.concat(shifts.some((s) => s.id === item.shiftId) ? [] : (item.shiftId ? [{ id: item.shiftId, name: item.shiftName ?? "Öçirilgan smena" } as Shift] : [])).map((shift) => <option key={shift.id} value={shift.id}>{shift.name}</option>)}
-                  </select>
-                </td>
-              </tr>
-            ))}
-            {employees.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-500">Xodim yöq. Avval «Xodimlar» tabida qöşing.</td></tr>}
+            {rows.map((item) => {
+              const value = current(item);
+              const dirty = isDirty(item);
+              const options = shifts.concat(shifts.some((s) => s.id === item.shiftId) ? [] : (item.shiftId ? [{ id: item.shiftId, name: item.shiftName ?? "Öçirilgan smena" } as Shift] : []));
+              return (
+                <tr key={item.id} className="align-top">
+                  <td className="px-3 py-2 font-semibold text-gray-900">{item.fullName}</td>
+                  <td className="px-3 py-2 text-gray-600">{item.filialName ?? "Markaz"}</td>
+                  <td className="px-3 py-2 text-gray-600">{item.positionName ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select value={value.shiftId} onChange={(e) => patch(item, { shiftId: e.target.value })} className={`${inputClass} w-48`} aria-label={`${item.fullName} smenasi`}>
+                        <option value="">Smenasiz</option>
+                        {options.map((shift) => <option key={shift.id} value={shift.id}>{shift.name}</option>)}
+                      </select>
+                      {value.shiftId && (
+                        <label className="flex items-center gap-1.5 text-xs text-gray-600">
+                          <input type="checkbox" checked={value.custom} onChange={(e) => patch(item, { custom: e.target.checked })} /> Vaqtini özgartiriş
+                        </label>
+                      )}
+                      {dirty && (
+                        <>
+                          <button type="button" className={primaryButton} onClick={() => void save(item)}>Saqlaş</button>
+                          <button type="button" className={secondaryButton} onClick={() => cancel(item.id)}>Bekor</button>
+                        </>
+                      )}
+                      {saved === item.id && <span className="text-sm font-semibold text-green-600">Saqlandi</span>}
+                    </div>
+                    {value.shiftId && value.custom && (
+                      <div className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+                        <TimeInput ariaLabel="Boşlanişi" value={value.start} onChange={(start) => patch(item, { start, custom: true })} className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm" />
+                        <span>–</span>
+                        <TimeInput ariaLabel="Tugaşi" value={value.end} onChange={(end) => patch(item, { end, custom: true })} className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm" />
+                      </div>
+                    )}
+                    {!dirty && item.shiftId && item.shiftStart && (
+                      <p className="mt-1 text-xs text-gray-500">{item.shiftStart}–{item.shiftEnd}{item.shiftCustom ? " · alohida vaqt" : ""}</p>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-500">{employees.length === 0 ? "Xodim yöq. Avval «Xodimlar» tabida qöşing." : "Qidiruv bo‘yicha xodim topilmadi."}</td></tr>}
           </tbody>
         </table>
       </div>

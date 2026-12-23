@@ -7,6 +7,10 @@ describe('moliyachi plan KPI', () => {
     expect(planKpiAmount(1_000_000, 50)).toBe(500_000);
     expect(planKpiAmount(1_000_000, 0)).toBe(0);
     expect(planKpiAmount(1_000_000, 33.3)).toBe(333_000);
+    // Minimal foizdan kam bajarilsa KPI yo'q, chegaradan o'tgach oddiy hisob.
+    expect(planKpiAmount(1_000_000, 59.9, 60)).toBe(0);
+    expect(planKpiAmount(1_000_000, 60, 60)).toBe(600_000);
+    expect(planKpiAmount(1_000_000, 100, 60)).toBe(1_000_000);
   });
   it('100 % dan oshganda ortiqcha bermaydi, manfiy foiz 0', () => {
     expect(planKpiAmount(1_000_000, 140)).toBe(1_000_000);

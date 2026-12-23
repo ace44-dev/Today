@@ -2,16 +2,21 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { DataSource, type EntityManager } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { StartProbationDto, UpsertPaySettingsDto } from './dto/probation.dto.js';
-import {
-  canAccrue, canStartRound, netFirstMonth, resolvePay, type PayLayer, type ResolvedPay,
-} from './hr-pay-logic.js';
+import { canAccrue, canStartRound, netFirstMonth, resolvePay, type PayLayer, type ResolvedPay, PAY_FIELDS, SUPERADMIN_FIELDS, FINE_FIELDS, type PayField } from './hr-pay-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { examLevel } from './hr-exam-levels.js';
 
-const LAYER_COLUMNS = `
-  monthly_salary::float8 AS "monthlySalary", probation_days AS "probationDays", probation_daily_pay::float8 AS "probationDailyPay",
-  test_question_count AS "testQuestionCount", pass_percent AS "passPercent", max_retries AS "maxRetries",
-  test_interval_days AS "testIntervalDays", late_penalty_per_min::float8 AS "latePenaltyPerMin", late_free_min AS "lateFreeMin", vacation_days_per_year AS "vacationDaysPerYear"`;
+/** Sozlama maydoni → hr_pay_settings ustuni (pul ustunlari float8 sifatida o'qiladi). */
+const COLUMN: Record<PayField, string> = {
+  monthlySalary: 'monthly_salary', probationDays: 'probation_days', probationDailyPay: 'probation_daily_pay',
+  testQuestionCount: 'test_question_count', passPercent: 'pass_percent', maxRetries: 'max_retries',
+  testIntervalDays: 'test_interval_days', latePenaltyPerMin: 'late_penalty_per_min', lateFreeMin: 'late_free_min',
+  vacationDaysPerYear: 'vacation_days_per_year', latePenaltyPerTime: 'late_penalty_per_time',
+  leaveFreeDaysPerMonth: 'leave_free_days_month', leavePenaltyPerDay: 'leave_penalty_per_day',
+  examMinPercent: 'exam_min_percent', examPenalty: 'exam_penalty', absentPenaltyPerDay: 'absent_penalty_per_day',
+};
+const NUMERIC = new Set<PayField>(['monthlySalary', 'probationDailyPay', 'latePenaltyPerMin', 'latePenaltyPerTime', 'leavePenaltyPerDay', 'examPenalty', 'absentPenaltyPerDay']);
+const LAYER_COLUMNS = '\n  ' + PAY_FIELDS.map((f) => `${COLUMN[f]}${NUMERIC.has(f) ? '::float8' : ''} AS "${f}"`).join(', ');
 
 type EmployeeRef = { id: number; status: string; position_id: number | null; hire_date: string | null };
 
@@ -43,31 +48,35 @@ export class HrProbationService {
     };
   }
 
-  async upsertSettings(dto: UpsertPaySettingsDto, userId: number) {
-    const values = [
-      dto.monthlySalary ?? null, dto.probationDays ?? null, dto.probationDailyPay ?? null,
-      dto.testQuestionCount ?? null, dto.passPercent ?? null, dto.maxRetries ?? null, dto.testIntervalDays ?? null,
-      dto.latePenaltyPerMin ?? null, dto.lateFreeMin ?? null, dto.vacationDaysPerYear ?? null,
-    ];
+  /**
+   * Bitta qatlamni saqlaydi. Yuborilmagan maydon (undefined) o'zgarmaydi, null bo'shatadi:
+   * shunda Jarimalar va Sinov sozlamalari alohida sahifalardan bir-biriga tegmasdan saqlanadi.
+   */
+  async upsertSettings(dto: UpsertPaySettingsDto, userId: number, canSetPay = true) {
     const refId = dto.scope === 'global' ? null : dto.refId ?? null;
     if (dto.scope === 'position') await this.mustExist('hr_positions', refId, 'Lavozim topilmadi');
     if (dto.scope === 'employee') await this.mustExist('employees', refId, 'Xodim topilmadi');
+    const [current] = await this.dataSource.query(
+      `SELECT ${LAYER_COLUMNS} FROM hr_pay_settings WHERE scope = $1 AND COALESCE(ref_id, 0) = COALESCE($2::int, 0)`, [dto.scope, refId]);
+    const input = { ...(dto as unknown as Record<PayField, number | null | undefined>) };
+    // Jarima hammaga bitta: lavozim yoki xodim qatlamida jarima maydonlari saqlanmaydi.
+    if (dto.scope !== 'global') for (const f of FINE_FIELDS) input[f] = null;
+    const values = PAY_FIELDS.map((f) => {
+      // HR pul va jarima maydonlarini o'zgartira olmaydi: mavjud qiymat saqlanadi.
+      if (!canSetPay && SUPERADMIN_FIELDS.includes(f)) return (current?.[f] as number | null | undefined) ?? null;
+      return input[f] === undefined ? ((current?.[f] as number | null | undefined) ?? null) : input[f] ?? null;
+    });
     // Hamma maydon bo'sh bo'lsa, qatlam butunlay olib tashlanadi (umumiy qatlam bundan mustasno).
     if (dto.scope !== 'global' && values.every((v) => v === null)) {
       await this.dataSource.query(`DELETE FROM hr_pay_settings WHERE scope = $1 AND ref_id = $2`, [dto.scope, refId]);
       return { removed: true };
     }
+    const cols = PAY_FIELDS.map((f) => COLUMN[f]);
     await this.dataSource.query(
-      `INSERT INTO hr_pay_settings (scope, ref_id, monthly_salary, probation_days, probation_daily_pay, test_question_count,
-                                    pass_percent, max_retries, test_interval_days, late_penalty_per_min, late_free_min, vacation_days_per_year, updated_by, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
+      `INSERT INTO hr_pay_settings (scope, ref_id, ${cols.join(', ')}, updated_by, updated_at)
+       VALUES ($1, $2, ${cols.map((_c, i) => `$${i + 3}`).join(', ')}, $${cols.length + 3}, now())
        ON CONFLICT (scope, COALESCE(ref_id, 0)) DO UPDATE SET
-         monthly_salary = EXCLUDED.monthly_salary, probation_days = EXCLUDED.probation_days,
-         probation_daily_pay = EXCLUDED.probation_daily_pay, test_question_count = EXCLUDED.test_question_count,
-         pass_percent = EXCLUDED.pass_percent, max_retries = EXCLUDED.max_retries,
-         test_interval_days = EXCLUDED.test_interval_days, late_penalty_per_min = EXCLUDED.late_penalty_per_min,
-         late_free_min = EXCLUDED.late_free_min, vacation_days_per_year = EXCLUDED.vacation_days_per_year,
-         updated_by = EXCLUDED.updated_by, updated_at = now()`,
+         ${cols.map((c) => `${c} = EXCLUDED.${c}`).join(', ')}, updated_by = EXCLUDED.updated_by, updated_at = now()`,
       [dto.scope, refId, ...values, userId],
     );
     return { removed: false };

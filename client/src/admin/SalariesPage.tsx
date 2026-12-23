@@ -12,6 +12,9 @@ import TeacherPayrollTab from "./TeacherPayrollTab";
 const toText = (user: StaffUser) => (user.monthlySalary === null ? "" : String(user.monthlySalary));
 
 /** Oylik maosh belgilash: faqat superadmin. Login va parol "Xodimlar" bo'limida. */
+/** Oylik maoşi belgilanmaydigan rollar: superadmin, o'qituvchi (foiz bo'yicha) va support teacher. */
+const SALARY_EXCLUDED: readonly string[] = ["superadmin", "teacher", "support_teacher"];
+
 export default function SalariesPage() {
   const [view, setView] = useState<"staff" | "teachers">("staff");
   const [query, setQuery] = useState("");
@@ -22,10 +25,12 @@ export default function SalariesPage() {
   const search = useDebounced(query.trim());
 
   const list = usePagedList<StaffUser>(
-    (page, pageSize) => getStaffUsersPage({ page, pageSize, q: search, role: roleFilter, active: "true" }),
+    (page, pageSize) => getStaffUsersPage({ page, pageSize, q: search, role: roleFilter, exclude: SALARY_EXCLUDED.join(","), active: "true" }),
     [search, roleFilter],
   );
-  const { items: users, loading, total, reload } = list;
+  const { items: all, loading, total, reload } = list;
+  // Server ham shu rollarni chiqarmaydi; bu yerda eski javob qolib ketsa ham ko'rinmasin.
+  const users = useMemo(() => all.filter((u) => !SALARY_EXCLUDED.includes(u.role)), [all]);
   const pageSum = useMemo(() => users.reduce((sum, user) => sum + (user.monthlySalary ?? 0), 0), [users]);
 
   async function save(user: StaffUser) {
@@ -58,7 +63,7 @@ export default function SalariesPage() {
       {view === "teachers" ? <TeacherPayrollTab /> : <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki email" label="Xodimlarni qidiriş" />
-        <FilterSelect label="Rol" value={roleFilter} onChange={setRoleFilter} options={ROLE_OPTIONS} />
+        <FilterSelect label="Rol" value={roleFilter} onChange={setRoleFilter} options={ROLE_OPTIONS.filter((r) => !SALARY_EXCLUDED.includes(r.value))} />
         <span className="ml-auto text-sm text-gray-600">Şu sahifadagi jami: <b className="text-gray-900">{money(pageSum)}</b></span>
       </div>
       <ErrorNote message={error} />

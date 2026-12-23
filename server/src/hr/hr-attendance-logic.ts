@@ -44,18 +44,29 @@ export function earlyLeaveMinutes(shift: ShiftRule | null, nowMinutes: number): 
   return end - nowMinutes > shift.graceMin ? end - nowMinutes : 0;
 }
 
-export type GeoCheck = { distanceM: number | null; flag: 'outside_geofence' | 'no_geo' | null };
+export type GeoCheck = { distanceM: number | null; flag: 'outside_geofence' | 'geo_weak' | 'no_geo' | null };
 
-/** Joylashuvni filial markaziga solishtiradi. Koordinata yoki filial nuqtasi yo'q bo'lsa `no_geo`. */
+/** Telefon joylashuvi xatosi shu qiymatdan oshmasa ham hisobga olinadi (bino ichida GPS 30–100 m adashadi). */
+export const MAX_GPS_SLACK_M = 120;
+/** Aniqlik shundan yomon bo'lsa (taxminiy joylashuv: tarmoq/kompyuter), «tashqarida» deb hukm chiqarilmaydi — `geo_weak`. */
+export const WEAK_GPS_M = 150;
+
+/**
+ * Joylashuvni filial markaziga solishtiradi. Radius filial chetigacha: telefonning aniqlik xatosi (accuracyM) qadar
+ * qo'shimcha beriladi, shuning uchun bino ichidagi xodim «tashqarida» deb qolmaydi.
+ * Koordinata yoki filial nuqtasi yo'q bo'lsa `no_geo`.
+ */
 export function checkGeofence(
-  point: { lat?: number | null; lng?: number | null },
+  point: { lat?: number | null; lng?: number | null; accuracyM?: number | null },
   filial: { lat: number | null; lng: number | null; radiusM: number } | null,
 ): GeoCheck {
   if (point.lat == null || point.lng == null || !filial || filial.lat == null || filial.lng == null) {
     return { distanceM: null, flag: 'no_geo' };
   }
   const distanceM = distanceMeters(point.lat, point.lng, filial.lat, filial.lng);
-  return { distanceM, flag: distanceM > filial.radiusM ? 'outside_geofence' : null };
+  const slack = Math.min(Math.max(point.accuracyM ?? 0, 0), MAX_GPS_SLACK_M);
+  if (distanceM - slack <= filial.radiusM) return { distanceM, flag: null };
+  return { distanceM, flag: (point.accuracyM ?? 0) > WEAK_GPS_M ? 'geo_weak' : 'outside_geofence' };
 }
 
 export type DayStatus = 'working' | 'done' | 'late' | 'absent' | 'upcoming' | 'off' | 'leave' | 'rejected';
@@ -100,11 +111,11 @@ export function monthSummary(args: { month: string; today: string; workDays: num
     planned += 1;
     if (!byDate.get(date)?.checkInAt) absent += 1;
   }
-  const present = records.filter((r) => r.checkInAt).length;
+  const present = new Set(records.filter((r) => r.checkInAt).map((r) => r.date)).size;
   return {
     plannedDays: planned,
     presentDays: present,
-    lateDays: records.filter((r) => r.lateMin > 0).length,
+    lateDays: new Set(records.filter((r) => r.lateMin > 0).map((r) => r.date)).size,
     absentDays: absent,
     lateMinutes: records.reduce((sum, r) => sum + r.lateMin, 0),
     workedMinutes: records.reduce((sum, r) => sum + r.workedMin, 0),

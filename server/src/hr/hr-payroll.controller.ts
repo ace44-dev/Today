@@ -44,7 +44,7 @@ export class HrPayrollController {
     return this.payroll.list(/^\d{4}-\d{2}$/.test(month ?? '') ? (month as string) : currentMonth(), scope, filialId ? Number(filialId) : undefined);
   }
 
-  @Roles('superadmin', 'hr')
+  @Roles('superadmin')
   @Post('payroll/generate')
   @HttpCode(HttpStatus.OK)
   generate(@Body() dto: GeneratePayrollDto, @CurrentFilial() scope: FilialScope) {
@@ -57,26 +57,45 @@ export class HrPayrollController {
     return this.payroll.detail(id, scope);
   }
 
-  @Roles('superadmin', 'hr')
+  @Roles('superadmin')
   @Post('payroll/:id/adjustments')
   addAdjustment(@Param('id', ParseIntPipe) id: number, @Body() dto: PayrollAdjustmentDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.payroll.addAdjustment(id, dto, request.user!.sub, scope, today());
   }
 
-  @Roles('superadmin', 'hr')
+  @Roles('superadmin')
   @Delete('payroll/:id/adjustments/:adjustmentId')
   removeAdjustment(@Param('id', ParseIntPipe) id: number, @Param('adjustmentId', ParseIntPipe) adjustmentId: number, @CurrentFilial() scope: FilialScope) {
     return this.payroll.removeAdjustment(id, adjustmentId, scope, today());
   }
 
-  @Roles('superadmin', 'hr')
+  /** Jarimalar tarixi: kim, qaysi oy, nima uchun, qancha (faqat superadmin). */
+  @Roles('superadmin')
+  @Get('fines')
+  fines(@CurrentFilial() scope: FilialScope, @Query('month') month?: string) {
+    return this.payroll.listFines(scope, month && /^\d{4}-\d{2}$/.test(month) ? month : undefined);
+  }
+
+  @Roles('superadmin')
+  @Post('fines/:id/cancel')
+  cancelFine(@Param('id', ParseIntPipe) id: number, @Body() body: { reason?: string }, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.payroll.setFineCancelled(id, true, typeof body?.reason === 'string' ? body.reason : null, request.user!.sub, scope, today());
+  }
+
+  @Roles('superadmin')
+  @Post('fines/:id/restore')
+  restoreFine(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.payroll.setFineCancelled(id, false, null, request.user!.sub, scope, today());
+  }
+
+  @Roles('superadmin')
   @Post('payroll/:id/approve')
   @HttpCode(HttpStatus.OK)
   approve(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.payroll.approve(id, request.user!.sub, scope);
   }
 
-  @Roles('superadmin', 'hr', 'accountant')
+  @Roles('superadmin', 'accountant')
   @Post('payroll/:id/pay')
   @HttpCode(HttpStatus.OK)
   pay(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {

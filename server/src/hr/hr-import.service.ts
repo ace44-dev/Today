@@ -104,7 +104,7 @@ export class HrImportService {
   }
 
   /** Tasdiqlangan qatorlarni saqlaydi; har qator qayta tekshiriladi, takrorlar o'tkazib yuboriladi. */
-  async commit(rows: ImportEmployeeRowDto[], scope: FilialScope) {
+  async commit(rows: ImportEmployeeRowDto[], scope: FilialScope, canSetPay = true) {
     const known = await this.knownEmployees();
     const linkable = await this.hr.linkableUsers(scope);
     const used = new Set<number>();
@@ -142,7 +142,7 @@ export class HrImportService {
             user?.id ?? null, item.filialId ?? null, item.last_name, item.first_name, item.middle_name ?? null,
             item.birth_date ?? null, item.gender ?? null, item.passport_series ?? null, item.pinfl ?? null,
             item.phone ?? null, item.email ?? null, departmentId, positionId, item.hire_date ?? null,
-            item.status, item.pay_type, item.pay_amount, item.address ?? null,
+            item.status, canSetPay ? item.pay_type : 'monthly', canSetPay ? item.pay_amount : 0, item.address ?? null,
             item.status === 'dismissed' ? new Date().toISOString().slice(0, 10) : null,
           ],
         );

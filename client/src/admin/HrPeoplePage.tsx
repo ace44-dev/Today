@@ -15,22 +15,24 @@ export default function HrPeoplePage() {
   const raw = params.get("view");
   const view: View = raw === "probation" || raw === "applications" ? raw : "all";
   const [newApplications, setNewApplications] = useState(0);
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const loadBadge = useCallback(() => listApplications({ status: "new" }).then((d) => setNewApplications(d.stats.new)).catch(() => undefined), []);
   useEffect(() => { void loadBadge(); }, [loadBadge, view]);
 
   return (
     <div>
-      <PageHeader icon={<UsersRound size={20} />} title="Xodimlar" description="Xodimlar kartasi, sinovdagilar va ishga kirish arizalari bir joyda." />
-      <div className="mb-4 flex gap-2" role="tablist">
+      <PageHeader icon={<UsersRound size={20} />} title="Xodimlar" description="Xodimlar kartasi, sinovdagilar va ishga kirish arizalari bir joyda."
+        actions={<div ref={setActions} className="flex flex-wrap items-center justify-end gap-2" />} />
+      <div className="mb-5 mt-1 inline-flex gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setParams(id === "all" ? {} : { view: id }, { replace: true })}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
             {label}{id === "applications" && newApplications > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs text-gray-900">{newApplications}</span>}
           </button>
         ))}
       </div>
-      {view === "all" && <EmployeesPage embedded />}
-      {view === "probation" && <EmployeesPage key="probation" embedded lockStatus="probation" />}
+      {view === "all" && <EmployeesPage embedded actionsTarget={actions} />}
+      {view === "probation" && <EmployeesPage key="probation" embedded lockStatus="probation" actionsTarget={actions} />}
       {view === "applications" && <HrApplicationsPage embedded />}
     </div>
   );

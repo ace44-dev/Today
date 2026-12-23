@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { DataSource } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { GeneratePayrollDto, HrLeaveCreateDto, LeaveDecisionDto, LeaveRequestDto, PayrollAdjustmentDto } from './dto/payroll.dto.js';
-import { computePayroll, leaveDays, type LeaveSpan } from './hr-payroll-logic.js';
+import { computePayroll, leaveDays, type FineKind, type LeaveSpan, type PayrollResult } from './hr-payroll-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
 import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
@@ -187,8 +187,9 @@ export class HrPayrollService {
     if (exists.length && exists[0].status !== 'draft') return false;
     const pay = await this.probation.resolveForEmployee(emp.id);
     const attendance = await this.dataSource.query(
-      `SELECT to_char(work_date, 'YYYY-MM-DD') AS date, check_in_at AS "checkInAt", late_min AS "lateMin"
-         FROM hr_attendance WHERE employee_id = $1 AND to_char(work_date, 'YYYY-MM') = $2 AND review_status <> 'rejected'`,
+      `SELECT to_char(work_date, 'YYYY-MM-DD') AS date, min(check_in_at) AS "checkInAt", max(late_min) AS "lateMin"
+         FROM hr_attendance WHERE employee_id = $1 AND to_char(work_date, 'YYYY-MM') = $2 AND review_status <> 'rejected'
+         GROUP BY work_date`,
       [emp.id, month],
     );
     const adjustments = exists.length
@@ -200,26 +201,111 @@ export class HrPayrollService {
       [emp.id, month],
     );
     const base = pay.monthlySalary.value ?? 0;
+    // Jarimalar hammaga bitta: faqat umumiy sozlamadan olinadi.
+    const [fineCfg] = await this.dataSource.query(
+      `SELECT late_penalty_per_min::float8 AS "perMin", late_free_min AS "freeMin", late_penalty_per_time::float8 AS "perTime",
+              leave_free_days_month AS "leaveFree", leave_penalty_per_day::float8 AS "leavePerDay", exam_min_percent AS "examMin",
+              exam_penalty::float8 AS "examPenalty", absent_penalty_per_day::float8 AS "absentPerDay"
+         FROM hr_pay_settings WHERE scope = 'global' LIMIT 1`);
+    const cfg = (fineCfg ?? {}) as Record<string, number | null>;
+    const waived = (await this.dataSource.query(
+      `SELECT kind FROM hr_fines WHERE employee_id = $1 AND month = $2 AND cancelled_at IS NOT NULL`, [emp.id, month],
+    )).map((r: { kind: FineKind }) => r.kind);
+    // Past natija: rasmiy imtihon (mashq emas, baholangan) yoki davriy/qabul testi shu oyda belgilangan foizdan past.
+    const minPercent = cfg.examMin ?? null;
+    const [fails] = minPercent == null ? [{ n: 0 }] : await this.dataSource.query(
+      `SELECT (SELECT count(*) FROM hr_exam_attempts WHERE employee_id = $1 AND NOT practice AND NOT needs_grading AND max_score > 0
+                 AND to_char(submitted_at, 'YYYY-MM') = $2 AND score * 100.0 / max_score < $3)
+            + (SELECT count(*) FROM hr_tests WHERE employee_id = $1 AND status = 'done' AND percent IS NOT NULL
+                 AND to_char(finished_at, 'YYYY-MM') = $2 AND percent < $3) AS n`,
+      [emp.id, month, minPercent],
+    );
     const result = computePayroll({
       month, today, base, workDays: emp.workDays, since: emp.hireDate,
       presentDates: attendance.filter((a: { checkInAt: string | null }) => a.checkInAt).map((a: { date: string }) => a.date),
       lateMinutes: attendance.reduce((sum: number, a: { lateMin: number }) => sum + (a.lateMin || 0), 0),
-      latePenaltyPerMin: pay.latePenaltyPerMin.value ?? 0, lateFreeMin: pay.lateFreeMin.value ?? 0,
+      // Bepul daqiqa yo'q: kechikishning har daqiqasi hisoblanadi.
+      latePenaltyPerMin: cfg.perMin ?? 0, lateFreeMin: 0,
+      lateTimes: attendance.filter((a: { lateMin: number }) => (a.lateMin || 0) > 0).length, latePenaltyPerTime: cfg.perTime ?? 0,
+      leaveFreeDays: cfg.leaveFree ?? null, leavePenaltyPerDay: cfg.leavePerDay ?? 0,
+      examFails: Number(fails?.n ?? 0), examPenalty: cfg.examPenalty ?? 0, absentPenaltyPerDay: cfg.absentPerDay ?? 0, waived,
       leaves: await this.approvedLeaves(emp.id, month), probationDeduction: advance.total, adjustments,
     });
     await this.dataSource.query(
       `INSERT INTO hr_payroll (employee_id, month, base, planned_days, present_days, paid_leave_days, unpaid_leave_days, absent_days, late_min,
-                               day_rate, absent_deduction, unpaid_deduction, late_deduction, probation_deduction, adjustments_total, net)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+                               day_rate, absent_deduction, unpaid_deduction, late_deduction, probation_deduction, adjustments_total, net,
+                               late_times, leave_extra_days, leave_fine, exam_fails, exam_fine, absent_fine)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
        ON CONFLICT (employee_id, month) DO UPDATE SET base = EXCLUDED.base, planned_days = EXCLUDED.planned_days,
          present_days = EXCLUDED.present_days, paid_leave_days = EXCLUDED.paid_leave_days, unpaid_leave_days = EXCLUDED.unpaid_leave_days,
          absent_days = EXCLUDED.absent_days, late_min = EXCLUDED.late_min, day_rate = EXCLUDED.day_rate,
          absent_deduction = EXCLUDED.absent_deduction, unpaid_deduction = EXCLUDED.unpaid_deduction, late_deduction = EXCLUDED.late_deduction,
-         probation_deduction = EXCLUDED.probation_deduction, adjustments_total = EXCLUDED.adjustments_total, net = EXCLUDED.net, updated_at = now()`,
+         probation_deduction = EXCLUDED.probation_deduction, adjustments_total = EXCLUDED.adjustments_total, net = EXCLUDED.net,
+         late_times = EXCLUDED.late_times, leave_extra_days = EXCLUDED.leave_extra_days, leave_fine = EXCLUDED.leave_fine,
+         exam_fails = EXCLUDED.exam_fails, exam_fine = EXCLUDED.exam_fine, absent_fine = EXCLUDED.absent_fine, updated_at = now()`,
       [emp.id, month, base, result.planned, result.present, result.paidLeave, result.unpaidLeave, result.absent,
-        result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.lateDeduction, result.probationDeduction, result.adjustmentsTotal, result.net],
+        result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.lateDeduction, result.probationDeduction, result.adjustmentsTotal, result.net,
+        result.lateTimes, result.leaveExtraDays, result.leaveFine, result.examFails, result.examFine, result.absentFine],
     );
+    await this.saveFines(emp.id, month, result);
     return true;
+  }
+
+  /** Jarimalar tarixini yangilaydi: summa 0 bo'lgan va bekor qilinmagan yozuv olib tashlanadi, bekor qilingani saqlanadi. */
+  private async saveFines(employeeId: number, month: string, result: PayrollResult) {
+    const details: Record<FineKind, string> = {
+      late: `${result.lateTimes} marta, jami ${result.lateMin} daqiqa kech qoldi`,
+      leave: `${result.leaveExtraDays} kun ruxsat etilgandan ortiq ta'til`,
+      exam: `${result.examFails} ta imtihon yoki test belgilangan natijadan past`,
+      absent: `${result.absent} kun ruxsatsiz kelmadi`,
+    };
+    for (const kind of Object.keys(result.fines) as FineKind[]) {
+      const amount = result.fines[kind];
+      if (amount > 0) {
+        await this.dataSource.query(
+          `INSERT INTO hr_fines (employee_id, month, kind, amount, details) VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (employee_id, month, kind) DO UPDATE SET amount = EXCLUDED.amount, details = EXCLUDED.details, updated_at = now()`,
+          [employeeId, month, kind, amount, details[kind]]);
+      } else {
+        await this.dataSource.query(`DELETE FROM hr_fines WHERE employee_id = $1 AND month = $2 AND kind = $3 AND cancelled_at IS NULL`, [employeeId, month, kind]);
+      }
+    }
+  }
+
+  /** Jarimalar tarixi (superadmin). */
+  async listFines(scope: FilialScope, month?: string) {
+    const rows = await this.dataSource.query(
+      `SELECT f.id, f.employee_id AS "employeeId", trim(concat_ws(' ', e.last_name, e.first_name)) AS "fullName",
+              p.name AS "positionName", fl.name AS "filialName", f.month, f.kind, f.amount::float8 AS amount, f.details,
+              f.cancelled_at AS "cancelledAt", f.cancel_reason AS "cancelReason", u.full_name AS "cancelledBy",
+              COALESCE(r.status, 'draft') AS "payrollStatus"
+         FROM hr_fines f JOIN employees e ON e.id = f.employee_id
+         LEFT JOIN hr_positions p ON p.id = e.position_id LEFT JOIN filials fl ON fl.id = e.filial_id
+         LEFT JOIN users u ON u.id = f.cancelled_by
+         LEFT JOIN hr_payroll r ON r.employee_id = f.employee_id AND r.month = f.month
+        WHERE ${this.scopeSql(scope, '$1')} AND ($2::text IS NULL OR f.month = $2)
+        ORDER BY f.month DESC, "fullName", f.kind`,
+      [scope.ids, month ?? null]);
+    return rows;
+  }
+
+  /** Nohaq jarimani bekor qiladi yoki qaytaradi; oylik qoralama bo'lsa qayta hisoblanadi. */
+  async setFineCancelled(id: number, cancel: boolean, reason: string | null, userId: number, scope: FilialScope, today: string) {
+    const [fine] = await this.dataSource.query(
+      `SELECT f.employee_id AS "employeeId", f.month, COALESCE(r.status, 'draft') AS status
+         FROM hr_fines f JOIN employees e ON e.id = f.employee_id
+         LEFT JOIN hr_payroll r ON r.employee_id = f.employee_id AND r.month = f.month
+        WHERE f.id = $1 AND ${this.scopeSql(scope, '$2')}`, [id, scope.ids]);
+    if (!fine) throw new NotFoundException('Jarima topilmadi');
+    if (fine.status !== 'draft') throw new ConflictException('Bu oy oyligi tasdiqlangan: jarimani endi özgartirib bölmaydi');
+    if (cancel && !reason?.trim()) throw new BadRequestException('Bekor qiliş sababini yozing');
+    await this.dataSource.query(
+      cancel
+        ? `UPDATE hr_fines SET cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, updated_at = now() WHERE id = $1`
+        : `UPDATE hr_fines SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL, updated_at = now() WHERE id = $1`,
+      cancel ? [id, userId, reason!.trim().slice(0, 300)] : [id]);
+    await this.recalcEmployee(fine.employeeId as number, fine.month as string, today);
+    return { ok: true };
   }
 
   private async recalcEmployee(employeeId: number, month: string, today: string) {
@@ -236,7 +322,7 @@ export class HrPayrollService {
       `SELECT r.id, r.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
               r.base::float8 AS base, r.planned_days AS "plannedDays", r.present_days AS "presentDays", r.paid_leave_days AS "paidLeaveDays",
               r.unpaid_leave_days AS "unpaidLeaveDays", r.absent_days AS "absentDays", r.late_min AS "lateMin", r.day_rate::float8 AS "dayRate",
-              r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction", r.late_deduction::float8 AS "lateDeduction",
+              r.late_times AS "lateTimes", r.leave_extra_days AS "leaveExtraDays", r.leave_fine::float8 AS "leaveFine", r.exam_fails AS "examFails", r.exam_fine::float8 AS "examFine", r.absent_fine::float8 AS "absentFine", r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction", r.late_deduction::float8 AS "lateDeduction",
               r.probation_deduction::float8 AS "probationDeduction", r.adjustments_total::float8 AS "adjustmentsTotal",
               r.net::float8 AS net, r.status, r.paid_at AS "paidAt"
          FROM hr_payroll r JOIN employees e ON e.id = r.employee_id
@@ -245,7 +331,7 @@ export class HrPayrollService {
       [ids, month],
     );
     const sum = (key: string) => items.reduce((s: number, r: Record<string, number>) => s + (r[key] || 0), 0);
-    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('absentDeduction') + sum('unpaidDeduction') + sum('lateDeduction') + sum('probationDeduction') } };
+    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('leaveFine') + sum('examFine') + sum('absentFine') + sum('absentDeduction') + sum('unpaidDeduction') + sum('lateDeduction') + sum('probationDeduction') } };
   }
 
   async detail(id: number, scope: FilialScope) {
@@ -313,7 +399,7 @@ export class HrPayrollService {
       `SELECT month, base::float8 AS base, present_days AS "presentDays", planned_days AS "plannedDays", absent_days AS "absentDays",
               paid_leave_days AS "paidLeaveDays", unpaid_leave_days AS "unpaidLeaveDays", absent_deduction::float8 AS "absentDeduction",
               unpaid_deduction::float8 AS "unpaidDeduction", late_deduction::float8 AS "lateDeduction", late_min AS "lateMin",
-              probation_deduction::float8 AS "probationDeduction",
+              late_times AS "lateTimes", leave_extra_days AS "leaveExtraDays", leave_fine::float8 AS "leaveFine", exam_fails AS "examFails", exam_fine::float8 AS "examFine", absent_fine::float8 AS "absentFine", probation_deduction::float8 AS "probationDeduction",
               adjustments_total::float8 AS "adjustmentsTotal", net::float8 AS net, status
          FROM hr_payroll WHERE employee_id = $1 AND status IN ('approved','paid') ORDER BY month DESC LIMIT 1`,
       [employeeId],

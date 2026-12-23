@@ -18,14 +18,14 @@ export class CoursePlansController {
   constructor(private readonly service: CoursePlansService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'teacher', 'author')
+  @Roles('superadmin', 'manager', 'teacher', 'author', 'examiner')
   @ApiOperation({ summary: 'Fanlar böyiça kurs rejalari holati' })
   list(@Req() request: AuthenticatedRequest) {
     return this.service.list(actorOf(request));
   }
 
   @Post('import')
-  @Roles('superadmin', 'teacher', 'author')
+  @Roles('superadmin', 'teacher', 'author', 'examiner')
   @UseGuards(RateLimitGuard)
   @RateLimit(8, 600)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PLAN_FILE_MAX_BYTES, files: 1 } }))
@@ -56,20 +56,20 @@ export class CoursePlansController {
   }
 
   @Get(':subject')
-  @Roles('superadmin', 'manager', 'teacher', 'author')
+  @Roles('superadmin', 'manager', 'teacher', 'author', 'examiner')
   get(@Param('subject') subject: string, @Req() request: AuthenticatedRequest) {
     return this.service.get(subject, actorOf(request));
   }
 
   @Put(':subject/units')
-  @Roles('superadmin', 'teacher', 'author')
+  @Roles('superadmin', 'teacher', 'author', 'examiner')
   @ApiOperation({ summary: 'Mavzular röyxatini tahrirlaş (tartib, nom, daraja)' })
   saveUnits(@Param('subject') subject: string, @Body() body: { units?: unknown }, @Req() request: AuthenticatedRequest) {
     return this.service.saveUnits(subject, body?.units, actorOf(request));
   }
 
   @Post(':subject/confirm')
-  @Roles('superadmin', 'teacher', 'author')
+  @Roles('superadmin', 'teacher', 'author', 'examiner')
   confirm(@Param('subject') subject: string, @Req() request: AuthenticatedRequest) {
     return this.service.confirm(subject, actorOf(request));
   }

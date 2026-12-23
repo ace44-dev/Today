@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { DataSource } from 'typeorm';
 import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
+import { HrFaceService, type FaceCheck } from './hr-face.service.js';
+
 import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
@@ -10,21 +12,30 @@ import {
 } from './hr-attendance-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 
-export type MarkInput = { lat?: number | null; lng?: number | null; photo?: string | null; source?: 'app' | 'manual' };
+export type MarkInput = { lat?: number | null; lng?: number | null; accuracy?: number | null; photo?: string | null; source?: 'app' | 'manual' };
 
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name, e.middle_name))`;
 const isUnique = (error: unknown) => (error as { code?: string })?.code === '23505';
 const hhmm = (value: string) => value.slice(0, 5);
 
 type EmployeeRow = {
-  id: number; filial_id: number | null; status: string;
+  id: number; filial_id: number | null; status: string; shift_id: number | null; has_face: boolean;
   shift_start: string | null; shift_end: string | null; shift_grace: number | null; shift_days: number[] | null;
   geo_lat: string | null; geo_lng: string | null; geo_radius: number | null;
 };
 
+/**
+ * Ishlangan daqiqa: kiriş–çiqiş oralig'idan smena tanaffusi (ovqatlanish) bilan kesishgan qism chiqariladi.
+ * Tanaffus mahalliy (Toshkent) vaqtda saqlanadi.
+ */
+const WORKED_MIN_SQL = `COALESCE(GREATEST(0, round(extract(epoch FROM (a.check_out_at - a.check_in_at)) / 60
+  - COALESCE(GREATEST(0, extract(epoch FROM (
+      LEAST(a.check_out_at, (a.work_date + s.break_end) AT TIME ZONE 'Asia/Tashkent')
+      - GREATEST(a.check_in_at, (a.work_date + s.break_start) AT TIME ZONE 'Asia/Tashkent')))), 0) / 60))::int, 0)`;
+
 @Injectable()
 export class HrAttendanceService {
-  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService, private readonly notify: HrNotifyService) {}
+  constructor(private readonly dataSource: DataSource, private readonly probation: HrProbationService, private readonly notify: HrNotifyService, private readonly face: HrFaceService) {}
 
   private scopeSql(scope: FilialScope, param: string): string {
     return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
@@ -36,6 +47,7 @@ export class HrAttendanceService {
     const rows = await this.dataSource.query(
       `SELECT s.id, s.name, to_char(s.start_time, 'HH24:MI') AS "startTime", to_char(s.end_time, 'HH24:MI') AS "endTime",
               s.grace_min AS "graceMin", s.work_days AS "workDays", s.is_active AS "isActive",
+              to_char(s.break_start, 'HH24:MI') AS "breakStart", to_char(s.break_end, 'HH24:MI') AS "breakEnd",
               (SELECT count(*)::int FROM employees e WHERE e.shift_id = s.id) AS "employeeCount"
        FROM hr_shifts s ORDER BY s.id`,
     );
@@ -46,6 +58,13 @@ export class HrAttendanceService {
     if (timeToMinutes(dto.endTime) <= timeToMinutes(dto.startTime)) {
       throw new BadRequestException('Tugaş vaqti boşlanişdan keyin bölişi kerak');
     }
+    const bs = dto.breakStart || null, be = dto.breakEnd || null;
+    if ((bs === null) !== (be === null)) throw new BadRequestException('Tanaffusning boşlaniş va tugaş vaqtini ikkalasini ham kiriting');
+    if (bs && be) {
+      const [s0, s1, b0, b1] = [timeToMinutes(dto.startTime), timeToMinutes(dto.endTime), timeToMinutes(bs), timeToMinutes(be)];
+      if (b1 <= b0) throw new BadRequestException('Tanaffus tugaşi boşlanişidan keyin bölişi kerak');
+      if (b0 < s0 || b1 > s1) throw new BadRequestException('Tanaffus smena vaqti içida bölişi kerak');
+    }
     return [...new Set(dto.workDays)].sort((a, b) => a - b);
   }
 
@@ -53,8 +72,8 @@ export class HrAttendanceService {
     const days = this.checkShift(dto);
     try {
       const rows = await this.dataSource.query(
-        `INSERT INTO hr_shifts (name, start_time, end_time, grace_min, work_days) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [dto.name, dto.startTime, dto.endTime, dto.graceMin, days],
+        `INSERT INTO hr_shifts (name, start_time, end_time, grace_min, work_days, break_start, break_end) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.breakStart || null, dto.breakEnd || null],
       );
       return { id: rows[0].id };
     } catch (error) {
@@ -67,9 +86,10 @@ export class HrAttendanceService {
     const days = this.checkShift(dto);
     try {
       const rows = returnedRows(await this.dataSource.query(
-        `UPDATE hr_shifts SET name = $2, start_time = $3, end_time = $4, grace_min = $5, work_days = $6, is_active = COALESCE($7, is_active)
+        `UPDATE hr_shifts SET name = $2, start_time = $3, end_time = $4, grace_min = $5, work_days = $6, is_active = COALESCE($7, is_active),
+                break_start = $8, break_end = $9
          WHERE id = $1 RETURNING id`,
-        [id, dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.isActive ?? null],
+        [id, dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.isActive ?? null, dto.breakStart || null, dto.breakEnd || null],
       ));
       if (!rows.length) throw new NotFoundException('Smena topilmadi');
       return { id };
@@ -79,17 +99,59 @@ export class HrAttendanceService {
     }
   }
 
-  async assignShift(employeeId: number, shiftId: number | null, scope: FilialScope) {
+  /** Xodimga smena biriktiradi. `times` berilsa, shu xodim uchun smena vaqti o'zgartiriladi (smenaning o'zi o'zgarmaydi). */
+  async assignShift(employeeId: number, shiftId: number | null, scope: FilialScope, times?: { startTime?: string | null; endTime?: string | null }) {
     if (shiftId !== null) {
       const shift = await this.dataSource.query(`SELECT id FROM hr_shifts WHERE id = $1 AND is_active`, [shiftId]);
       if (!shift.length) throw new BadRequestException('Smena topilmadi yoki o‘chirilgan');
     }
+    const start = times?.startTime || null;
+    const end = times?.endTime || null;
+    if ((start === null) !== (end === null)) throw new BadRequestException('Boşlanış va tugaş vaqtini birga kiriting');
+    if (start !== null && start === end) throw new BadRequestException('Boşlanış va tugaş vaqti bir xil bölmasligi kerak');
+    if (shiftId === null && start !== null) throw new BadRequestException('Smenasiz xodimga vaqt berib bölmaydi');
     const rows = returnedRows(await this.dataSource.query(
-      `UPDATE employees e SET shift_id = $1, updated_at = now() WHERE e.id = $2 AND ${this.scopeSql(scope, '$3')} RETURNING e.id`,
-      [shiftId, employeeId, scope.ids],
+      `UPDATE employees e SET shift_id = $1, shift_start_override = $4, shift_end_override = $5, updated_at = now()
+       WHERE e.id = $2 AND ${this.scopeSql(scope, '$3')} RETURNING e.id`,
+      [shiftId, employeeId, scope.ids, start, end],
     ));
     if (!rows.length) throw new NotFoundException('Xodim topilmadi');
     return { id: employeeId, shiftId };
+  }
+
+  /** Lavozim (rol) uchun odatiy smena: shu lavozimdagi hamma xodimga (filial doirasida) biriktiriladi, yangi xodimlar ham oladi. */
+  async assignPositionShift(positionId: number, shiftId: number | null, scope: FilialScope) {
+    const position = await this.dataSource.query(`SELECT id FROM hr_positions WHERE id = $1`, [positionId]);
+    if (!position.length) throw new NotFoundException('Lavozim topilmadi');
+    if (shiftId !== null) {
+      const shift = await this.dataSource.query(`SELECT id FROM hr_shifts WHERE id = $1 AND is_active`, [shiftId]);
+      if (!shift.length) throw new BadRequestException('Smena topilmadi yoki o‘chirilgan');
+    }
+    await this.dataSource.query(`UPDATE hr_positions SET shift_id = $2 WHERE id = $1`, [positionId, shiftId]);
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE employees e SET shift_id = $2, shift_start_override = NULL, shift_end_override = NULL, updated_at = now()
+       WHERE e.position_id = $1 AND e.status <> 'dismissed' AND ${this.scopeSql(scope, '$3')} RETURNING e.id`,
+      [positionId, shiftId, scope.ids],
+    ));
+    return { positionId, shiftId, updated: rows.length };
+  }
+
+  /** Xodim namuna rasmining fayl nomi (HR ko'rishi uchun). */
+  async faceRefName(employeeId: number, scope: FilialScope): Promise<string> {
+    const [row] = await this.dataSource.query(
+      `SELECT e.photo_ref AS ref FROM employees e WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')}`, [employeeId, scope.ids]);
+    if (!row?.ref) throw new NotFoundException('Namuna rasm yöq');
+    return row.ref as string;
+  }
+
+  /** HR/superadmin namuna yuzni o'chiradi: yangi rasm yuklanmaguncha xodim davomat qila olmaydi. */
+  async resetFace(employeeId: number, scope: FilialScope) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE employees e SET photo_ref = NULL, face_embeddings = NULL, face_source = NULL, updated_at = now() WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')} RETURNING e.id`,
+      [employeeId, scope.ids],
+    ));
+    if (!rows.length) throw new NotFoundException('Xodim topilmadi');
+    return { ok: true };
   }
 
   // ---- Filial joylashuvi ----
@@ -120,8 +182,8 @@ export class HrAttendanceService {
       scopeClause = ` AND ${this.scopeSql(scope, '$2')}`;
     }
     const rows: EmployeeRow[] = await this.dataSource.query(
-      `SELECT e.id, e.filial_id, e.status,
-              to_char(s.start_time, 'HH24:MI') AS shift_start, to_char(s.end_time, 'HH24:MI') AS shift_end,
+      `SELECT e.id, e.filial_id, e.status, CASE WHEN s.id IS NULL THEN NULL ELSE e.shift_id END AS shift_id, (e.face_embeddings IS NOT NULL) AS has_face,
+              to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS shift_start, to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS shift_end,
               s.grace_min AS shift_grace, s.work_days AS shift_days,
               f.geo_lat AS geo_lat, f.geo_lng AS geo_lng, f.geo_radius_m AS geo_radius
        FROM employees e
@@ -141,11 +203,19 @@ export class HrAttendanceService {
       : null;
   }
 
+  /** Filial nuqtasi kiritilgan bo'lsa joylashuv majburiy: muammo bo'lsa yozuv rad etiladi (qo'lda tasdiqlash yo'q). */
+  private assertGeo(emp: EmployeeRow, flag: string | null) {
+    const configured = emp.geo_lat !== null && emp.geo_lng !== null;
+    if (!flag || !configured) return;
+    const text: Record<string, string> = { 'outside_geofence': 'Siz filial hududidan tashqaridasiz. Davomatni faqat filial ichida belgilaş mumkin.', 'geo_weak': 'Joylaşuv aniq emas: telefonda GPS ni yoqing va bir oz kutib qayta urining.', 'no_geo': "Joylaşuv olinmadi: telefonda joylaşuvni yoqing va Telegram'ga ruxsat bering."};
+    throw new BadRequestException(text[flag] ?? 'Joylaşuv tekşiruvidan ötmadi.');
+  }
+
   private geoOf(emp: EmployeeRow, input: MarkInput) {
     const filial = emp.filial_id !== null
       ? { lat: emp.geo_lat === null ? null : Number(emp.geo_lat), lng: emp.geo_lng === null ? null : Number(emp.geo_lng), radiusM: emp.geo_radius ?? 150 }
       : null;
-    return checkGeofence({ lat: input.lat, lng: input.lng }, filial);
+    return checkGeofence({ lat: input.lat, lng: input.lng, accuracyM: input.accuracy }, filial);
   }
 
   async checkIn(employeeId: number, input: MarkInput, scope: FilialScope | null = null, now = new Date()) {
@@ -156,28 +226,37 @@ export class HrAttendanceService {
     const late = manual ? 0 : lateMinutes(this.shiftRule(emp), clock.minutes);
     const flags: string[] = [];
     let distance: number | null = null;
+    let face: FaceCheck | null = null;
     if (manual) {
       flags.push('manual');
     } else {
       const geo = this.geoOf(emp, input);
       distance = geo.distanceM;
+      this.assertGeo(emp, geo.flag);
       if (geo.flag) flags.push(geo.flag);
-      if (!input.photo) flags.push('no_photo');
+      if (!emp.has_face) throw new BadRequestException('Rasmingiz tizimga yuklanmagan. Davomat uçun HR bölimiga murojaat qiling: ular kartangizga yuz rasmingizni yuklaydi.');
+      if (!input.photo) throw new BadRequestException('Selfi olinmadi: kiriş uçun yuzingizni suratga oling.');
+      face = await this.face.check(employeeId, input.photo);
+      if (face.status === 'no_ref') throw new BadRequestException('Rasmingiz tizimga yuklanmagan. Davomat uçun HR bölimiga murojaat qiling: ular kartangizga yuz rasmingizni yuklaydi.');
+      if (face.status === 'mismatch') throw new BadRequestException('Yuz namuna rasmingizga mos kelmadi. Qayta urining; takrorlansa HR bölimiga murojaat qiling.');
+      if (face.status === 'unsure') throw new BadRequestException('Yuzni aniq tanib bölmadi: yorug‘ joyda, yuzingizni to‘g‘ri tutib qayta urining.');
     }
     if (late > 0) flags.push('late');
     try {
       const rows = await this.dataSource.query(
         `INSERT INTO hr_attendance (employee_id, filial_id, work_date, check_in_at, check_in_lat, check_in_lng, check_in_dist_m,
-                                    check_in_photo, late_min, flags, source, review_status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-         ON CONFLICT (employee_id, work_date) DO UPDATE
+                                    check_in_photo, late_min, flags, source, review_status, shift_id, face_status, face_score)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         ON CONFLICT (employee_id, work_date, shift_key) DO UPDATE
            SET check_in_at = EXCLUDED.check_in_at, check_in_lat = EXCLUDED.check_in_lat, check_in_lng = EXCLUDED.check_in_lng,
                check_in_dist_m = EXCLUDED.check_in_dist_m, check_in_photo = EXCLUDED.check_in_photo, late_min = EXCLUDED.late_min,
-               flags = EXCLUDED.flags, source = EXCLUDED.source, review_status = EXCLUDED.review_status
+               flags = EXCLUDED.flags, source = EXCLUDED.source, review_status = EXCLUDED.review_status,
+               face_status = EXCLUDED.face_status, face_score = EXCLUDED.face_score
            WHERE hr_attendance.check_in_at IS NULL
          RETURNING id`,
         [employeeId, emp.filial_id, clock.date, now, input.lat ?? null, input.lng ?? null, distance, input.photo ?? null, late,
-          flags, manual ? 'manual' : 'app', manual ? 'ok' : 'pending'],
+          flags, manual ? 'manual' : 'app', 'ok', emp.shift_id,
+          face?.status ?? null, face && 'score' in face ? face.score : null],
       );
       if (!rows.length) throw new ConflictException('Bugun kiriş allaqachon belgilangan');
       await this.probation.accrueForCheckIn(employeeId, clock.date);
@@ -203,8 +282,8 @@ export class HrAttendanceService {
     const emp = await this.loadEmployee(employeeId, scope);
     const clock = tashkentClock(now);
     const current = await this.dataSource.query(
-      `SELECT id, check_in_at, check_out_at, flags FROM hr_attendance WHERE employee_id = $1 AND work_date = $2`,
-      [employeeId, clock.date],
+      `SELECT id, check_in_at, check_out_at, flags FROM hr_attendance WHERE employee_id = $1 AND work_date = $2 AND shift_key = COALESCE($3::int, 0)`,
+      [employeeId, clock.date, emp.shift_id],
     );
     if (!current.length || !current[0].check_in_at) throw new ConflictException('Avval kiriş belgilanişi kerak');
     if (current[0].check_out_at) throw new ConflictException('Bugun chiqiş allaqachon belgilangan');
@@ -215,8 +294,14 @@ export class HrAttendanceService {
     if (!manual) {
       const geo = this.geoOf(emp, input);
       distance = geo.distanceM;
+      this.assertGeo(emp, geo.flag);
       if (geo.flag) flags.add(geo.flag);
-      if (!input.photo) flags.add('no_photo');
+      if (!emp.has_face) throw new BadRequestException('Rasmingiz tizimga yuklanmagan. Davomat uçun HR bölimiga murojaat qiling: ular kartangizga yuz rasmingizni yuklaydi.');
+      if (!input.photo) throw new BadRequestException('Selfi olinmadi: çiqiş uçun yuzingizni suratga oling.');
+      const face = await this.face.check(employeeId, input.photo);
+      if (face.status === 'no_ref') throw new BadRequestException('Rasmingiz tizimga yuklanmagan. Davomat uçun HR bölimiga murojaat qiling: ular kartangizga yuz rasmingizni yuklaydi.');
+      if (face.status === 'mismatch') throw new BadRequestException('Yuz namuna rasmingizga mos kelmadi. Qayta urining; takrorlansa HR bölimiga murojaat qiling.');
+      if (face.status === 'unsure') throw new BadRequestException('Yuzni aniq tanib bölmadi: yorug‘ joyda, yuzingizni to‘g‘ri tutib qayta urining.');
     }
     if (early > 0) flags.add('early_leave');
     await this.dataSource.query(
@@ -224,7 +309,9 @@ export class HrAttendanceService {
               check_out_photo = $6, early_leave_min = $7, flags = $8 WHERE id = $1`,
       [current[0].id, now, input.lat ?? null, input.lng ?? null, distance, input.photo ?? null, early, [...flags]],
     );
-    const worked = Math.round((now.getTime() - new Date(current[0].check_in_at).getTime()) / 60_000);
+    const [w] = await this.dataSource.query(
+      `SELECT ${WORKED_MIN_SQL} AS n FROM hr_attendance a LEFT JOIN hr_shifts s ON s.id = a.shift_id WHERE a.id = $1`, [current[0].id]);
+    const worked = Number(w?.n ?? 0);
     return { id: current[0].id as number, date: clock.date, checkOutAt: now.toISOString(), earlyLeaveMin: early, workedMin: worked, flags: [...flags] };
   }
 
@@ -240,17 +327,17 @@ export class HrAttendanceService {
     const filialIds = filialId ? [filialId] : scope.ids;
     const rows = await this.dataSource.query(
       `SELECT e.id, ${FULL_NAME} AS "fullName", e.status, e.filial_id AS "filialId", f.name AS "filialName", p.name AS "positionName",
-              s.id AS "shiftId", s.name AS "shiftName", to_char(s.start_time, 'HH24:MI') AS "startTime", to_char(s.end_time, 'HH24:MI') AS "endTime",
+              s.id AS "shiftId", s.name AS "shiftName", to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS "startTime", to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS "endTime",
               s.grace_min AS "graceMin", s.work_days AS "workDays",
               a.id AS "attendanceId", a.check_in_at AS "checkInAt", a.check_out_at AS "checkOutAt", a.late_min AS "lateMin",
               a.early_leave_min AS "earlyLeaveMin", a.flags, a.review_status AS "reviewStatus", a.review_note AS "reviewNote",
-              a.check_in_dist_m AS "checkInDistM", a.check_in_photo AS "checkInPhoto", a.check_out_photo AS "checkOutPhoto", a.source,
+              a.check_in_dist_m AS "checkInDistM", a.face_status AS "faceStatus", (e.face_embeddings IS NOT NULL) AS "hasReference", a.check_in_photo AS "checkInPhoto", a.check_out_photo AS "checkOutPhoto", a.source,
               EXISTS (SELECT 1 FROM hr_leave_requests l WHERE l.employee_id = e.id AND l.status = 'approved' AND $2::date BETWEEN l.date_from AND l.date_to) AS "onLeave"
        FROM employees e
        LEFT JOIN filials f ON f.id = e.filial_id
        LEFT JOIN hr_positions p ON p.id = e.position_id
        LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active
-       LEFT JOIN hr_attendance a ON a.employee_id = e.id AND a.work_date = $2
+       LEFT JOIN hr_attendance a ON a.employee_id = e.id AND a.work_date = $2 AND a.shift_key = (CASE WHEN s.id IS NULL THEN 0 ELSE e.shift_id END)
        WHERE ${this.scopeSql(scope, '$1')} AND ${filialId ? 'e.filial_id = ANY($1::int[])' : 'TRUE'}
          AND e.status IN ('active', 'probation', 'leave')
        ORDER BY "fullName"`,
@@ -270,7 +357,7 @@ export class HrAttendanceService {
       counts[status] += 1;
       if (!shift) counts.noShift += 1;
       const flags = (row.flags as string[] | null) ?? [];
-      const suspicious = row.reviewStatus === 'pending' && (flags.includes('outside_geofence') || flags.includes('no_geo') || flags.includes('no_photo'));
+      const suspicious = row.reviewStatus === 'pending' && (flags.includes('outside_geofence') || flags.includes('geo_weak') || flags.includes('no_geo') || flags.includes('no_photo') || flags.includes('face_mismatch') || flags.includes('face_unsure'));
       if (suspicious) counts.suspicious += 1;
       return { ...row, workDays: undefined, hasShift: !!shift, dayStatus: status, flags, suspicious };
     });
@@ -295,6 +382,11 @@ export class HrAttendanceService {
     ));
     if (!rows.length) throw new NotFoundException('Davomat yozuvi topilmadi');
     await this.probation.syncReview(id, dto.status);
+    if (dto.status === 'ok') {
+      await this.dataSource.query(
+        `UPDATE employees e SET photo_ref = a.check_in_photo FROM hr_attendance a
+         WHERE a.id = $1 AND a.employee_id = e.id AND e.photo_ref IS NULL AND a.check_in_photo IS NOT NULL AND a.source = 'app'`, [id]);
+    }
     return { id, status: dto.status };
   }
 
@@ -304,9 +396,10 @@ export class HrAttendanceService {
     const clock = tashkentClock(now);
     const rows = await this.dataSource.query(
       `SELECT e.id, ${FULL_NAME} AS "fullName", e.status, e.filial_id AS "filialId", f.name AS "filialName", p.name AS "positionName",
-              s.name AS "shiftName", to_char(s.start_time, 'HH24:MI') AS "startTime", to_char(s.end_time, 'HH24:MI') AS "endTime",
+              s.name AS "shiftName", to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS "startTime", to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS "endTime",
               s.grace_min AS "graceMin", s.work_days AS "workDays",
-              (f.geo_lat IS NOT NULL AND f.geo_lng IS NOT NULL) AS "geoReady", f.geo_radius_m AS "radiusM"
+              to_char(s.break_start, 'HH24:MI') AS "breakStart", to_char(s.break_end, 'HH24:MI') AS "breakEnd",
+              (f.geo_lat IS NOT NULL AND f.geo_lng IS NOT NULL) AS "geoReady", f.geo_radius_m AS "radiusM", (e.face_embeddings IS NOT NULL) AS "hasFace"
        FROM employees e
        LEFT JOIN filials f ON f.id = e.filial_id
        LEFT JOIN hr_positions p ON p.id = e.position_id
@@ -318,7 +411,8 @@ export class HrAttendanceService {
     const today = await this.dataSource.query(
       `SELECT check_in_at AS "checkInAt", check_out_at AS "checkOutAt", late_min AS "lateMin", early_leave_min AS "earlyLeaveMin",
               flags, review_status AS "reviewStatus"
-       FROM hr_attendance WHERE employee_id = $1 AND work_date = $2`,
+       FROM hr_attendance WHERE employee_id = $1 AND work_date = $2
+         AND shift_key = (SELECT CASE WHEN s.id IS NULL THEN 0 ELSE e.shift_id END FROM employees e LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active WHERE e.id = $1)`,
       [employeeId, clock.date],
     );
     const record = today[0] ?? null;
@@ -356,9 +450,9 @@ export class HrAttendanceService {
     const days = await this.dataSource.query(
       `SELECT to_char(work_date, 'YYYY-MM-DD') AS date, check_in_at AS "checkInAt", check_out_at AS "checkOutAt",
               late_min AS "lateMin", early_leave_min AS "earlyLeaveMin", flags, review_status AS "reviewStatus",
-              COALESCE(GREATEST(0, round(extract(epoch FROM (check_out_at - check_in_at)) / 60))::int, 0) AS "workedMin"
-       FROM hr_attendance
-       WHERE employee_id = $1 AND to_char(work_date, 'YYYY-MM') = $2
+              ${WORKED_MIN_SQL} AS "workedMin"
+       FROM hr_attendance a LEFT JOIN hr_shifts s ON s.id = a.shift_id
+       WHERE a.employee_id = $1 AND to_char(a.work_date, 'YYYY-MM') = $2
        ORDER BY work_date`,
       [employeeId, target],
     );

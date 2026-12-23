@@ -566,3 +566,22 @@ button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;fo
 .st-switch.is-on i{transform:translateX(18px)}
 .st-pwd{display:grid;gap:14px}
 @media (prefers-reduced-motion:reduce){.st-switch,.st-switch i{transition:none}}
+
+/* Mavzu testlari (3 daraja) */
+.st-tt-unit{padding:12px 0;border-top:1px solid var(--m-line)}
+.st-tt-unit:first-of-type{border-top:0}
+.st-tt-unit>b{display:block;font-size:15px;font-weight:700}
+.st-tt-levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.st-tt-level{display:grid;gap:2px;justify-items:center;padding:10px 6px;border:0;border-radius:14px;background:var(--m-fill);color:var(--m-ink);font:inherit;font-size:14px;font-weight:700}
+.st-tt-level small{font-size:12px;font-weight:500;color:var(--m-mute)}
+.st-tt-level.go{background:var(--m-accent-soft);color:var(--m-accent-ink)}
+.st-tt-level.go:disabled{background:var(--m-fill);color:var(--m-mute)}
+.st-tt-level.ok{background:#e9f7d0;color:#2f6b0e}
+.st-tt-level.bad{background:var(--m-danger-soft);color:var(--m-danger)}
+.st-tt-questions{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.st-tt-questions p{margin:0 0 8px;font-weight:650;line-height:1.4}
+.st-tt-questions [role=radiogroup]{display:grid;gap:8px}
+.st-tt-questions button{min-height:48px;padding:10px 14px;border:1px solid var(--m-line);border-radius:14px;background:var(--m-surface);color:var(--m-ink);font:inherit;text-align:left}
+.st-tt-questions button.is-on{border-color:var(--m-accent-lo);background:var(--m-accent-soft);font-weight:650}
+.st-tt-score{margin:8px 0 14px;font-size:40px;font-weight:800;text-align:center}
+.st-tt-score small{display:block;font-size:14px;font-weight:500;color:var(--m-mute)}

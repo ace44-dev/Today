@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { AUDIO_MAX_BYTES, DOCUMENT_MAX_BYTES, IMAGE_MAX_BYTES, UploadsService } from './uploads.service.js';
+import { AUDIO_MAX_BYTES, DOCUMENT_MAX_BYTES, IMAGE_MAX_BYTES, UploadsService, VIDEO_MAX_BYTES } from './uploads.service.js';
 
 @ApiTags('Uploads')
 @ApiBearerAuth()
@@ -11,6 +11,15 @@ import { AUDIO_MAX_BYTES, DOCUMENT_MAX_BYTES, IMAGE_MAX_BYTES, UploadsService } 
 @Controller('uploads')
 export class UploadsController {
   constructor(private readonly uploads: UploadsService) {}
+
+  /** Yo'riqnoma videosi: faqat HR va superadmin. */
+  @Post('video')
+  @Roles('superadmin', 'hr')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: VIDEO_MAX_BYTES, files: 1 } }))
+  video(@UploadedFile() file?: Express.Multer.File) {
+    return this.uploads.save(file, 'video');
+  }
 
   @Post('image')
   @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch', 'accountant', 'support_teacher', 'hr')

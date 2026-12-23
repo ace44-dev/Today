@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import PositionSelect from "./PositionSelect";
+import FacePhotoField from "./FacePhotoField";
+import { toJpeg } from "../lib/faceImage";
+import { uploadEmployeeFace } from "../services/hrApi";
+import { getUserRole } from "../services/auth";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import PhoneInput from "../components/PhoneInput";
@@ -10,23 +15,20 @@ import {
   createEmployee,
   createPosition,
   getEmployee,
-  getLinkableUsers,
   updateEmployee,
   type EmployeeCard,
   type EmployeeInput,
   type HrDepartment,
-  type LinkableUser,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import ProbationPanel from "./ProbationPanel";
 import { Dialog, inputClass, primaryButton, secondaryButton } from "./ui";
 
-type Tab = "personal" | "work" | "probation" | "extra";
+type Tab = "personal" | "work" | "probation";
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "personal", label: "Şaxsiy ma’lumotlar" },
   { key: "work", label: "Iş ma’lumotlari" },
   { key: "probation", label: "Sinov" },
-  { key: "extra", label: "Qöşimça" },
 ];
 
 type Form = {
@@ -106,29 +108,26 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
   onChanged?: () => void;
 }) {
   const [form, setForm] = useState<Form>(EMPTY);
+  const canSetPay = getUserRole() === "superadmin";
   const [tab, setTab] = useState<Tab>("personal");
-  const [more, setMore] = useState(false);
-  /** Yangi xodim: faqat eng kerakli maydonlar; qolganlari "Boşqa maydonlar" orqali yoki karta ochilgandan keyin. */
-  const simple = employeeId === null && !more;
+  /** Qo'shish va tahrirlash bir xil oyna: ikkala holatda ham bir xil tablar va maydonlar. */
+  const simple = false;
   const [filials, setFilials] = useState<FilialLite[]>([]);
-  const [users, setUsers] = useState<LinkableUser[]>([]);
   const [loading, setLoading] = useState(employeeId !== null);
   const [saving, setSaving] = useState(false);
+  const [faceFile, setFaceFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState<"" | "department" | "position">("");
   const [newName, setNewName] = useState("");
-  const [linkedName, setLinkedName] = useState<{ id: number; name: string } | null>(null);
 
   useEffect(() => {
     let alive = true;
     void getMyFilials().then((list) => alive && setFilials(list)).catch(() => undefined);
-    void getLinkableUsers().then((list) => alive && setUsers(list)).catch(() => undefined);
     if (employeeId !== null) {
       getEmployee(employeeId)
         .then((card) => {
           if (!alive) return;
           setForm(fromCard(card));
-          if (card.userId && card.userName) setLinkedName({ id: card.userId, name: card.userName });
         })
         .catch((cause) => alive && setError(cause instanceof Error ? cause.message : "Xodim yuklanmadi."))
         .finally(() => alive && setLoading(false));
@@ -137,7 +136,6 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
   }, [employeeId]);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const positions = useMemo(() => structure.find((item) => String(item.id) === form.departmentId)?.positions ?? [], [structure, form.departmentId]);
 
   async function addStructure() {
     const name = newName.trim();
@@ -171,7 +169,10 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
     setError("");
     try {
       const body = toInput(form);
-      if (employeeId === null) await createEmployee(body);
+      if (employeeId === null) {
+        const created = await createEmployee(body) as { id: number };
+        await uploadFaceAfterCreate(created.id, faceFile);
+      }
       else await updateEmployee(employeeId, body);
       onSaved();
     } catch (cause) {
@@ -180,10 +181,6 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
       setSaving(false);
     }
   }
-
-  const userOptions = linkedName && !users.some((user) => user.id === linkedName.id)
-    ? [{ id: linkedName.id, fullName: linkedName.name, role: "", phone: null }, ...users]
-    : users;
 
   return (
     <Dialog title={employeeId === null ? "Yangi xodim qöşiş" : "Xodim kartasi"} onClose={onClose} onSubmit={submit} wide>
@@ -223,6 +220,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
           )}
           {(tab === "work" || simple) && (
             <div className="grid gap-4 sm:grid-cols-2">
+              {employeeId === null && <div className="sm:col-span-2"><FacePhotoField file={faceFile} onChange={setFaceFile} /></div>}
               <Field label="Filial" className="sm:col-span-2">
                 <select className={inputClass} value={form.filialId} onChange={(e) => set("filialId", e.target.value)}>
                   <option value="">Markaz (filialsiz)</option>
@@ -240,10 +238,8 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
               </Field>
               <Field label="Lavozim">
                 <div className="flex gap-2">
-                  <select className={inputClass} value={form.positionId} disabled={!form.departmentId} onChange={(e) => set("positionId", e.target.value)}>
-                    <option value="">{form.departmentId ? "Tanlang" : "Avval bölimni tanlang"}</option>
-                    {positions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                  </select>
+                  <PositionSelect structure={structure} value={form.positionId}
+                    onChange={(positionId, departmentId) => setForm((c) => ({ ...c, positionId, departmentId: departmentId || c.departmentId }))} />
                   <button type="button" disabled={!form.departmentId} className={`${secondaryButton} px-3`} aria-label="Yangi lavozim" title="Yangi lavozim" onClick={() => { setAdding("position"); setNewName(""); }}><Plus size={16} /></button>
                 </div>
               </Field>
@@ -263,7 +259,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
                   {STATUS_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               </Field>)}
-              {!simple && (<Field label="Iş haqi turi">
+              {!simple && canSetPay && (<Field label="Iş haqi turi">
                 <div className="grid grid-cols-3 gap-1 rounded-[10px] border border-gray-200 bg-gray-50 p-1" role="radiogroup" aria-label="Iş haqi turi">
                   {PAY_TYPE_OPTIONS.map((item) => (
                     <button key={item.value} type="button" role="radio" aria-checked={form.payType === item.value} onClick={() => set("payType", item.value)}
@@ -273,13 +269,8 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
                   ))}
                 </div>
               </Field>)}
-              {!simple && <Field label="Iş haqi (söm)"><MoneyInput className={inputClass} value={form.payAmount} onChange={(e) => set("payAmount", e.target.value)} /></Field>}
-              {!simple && (<Field label="Tizim hisobi (ixtiyoriy)" className="sm:col-span-2">
-                <select className={inputClass} value={form.userId} onChange={(e) => set("userId", e.target.value)}>
-                  <option value="">Boğlanmagan</option>
-                  {userOptions.map((user) => <option key={user.id} value={user.id}>{user.fullName}{user.role ? ` (${user.role})` : ""}</option>)}
-                </select>
-              </Field>)}
+              {!simple && !canSetPay && <p className="rounded-xl bg-gray-50 px-3 py-2 text-sm text-gray-600 sm:col-span-2">Oylikni faqat superadmin belgilaydi. Işga qabulda u Sozlamalardagi lavozim oyligidan olinadi.</p>}
+              {!simple && canSetPay && <Field label="Iş haqi (söm)"><MoneyInput className={inputClass} value={form.payAmount} onChange={(e) => set("payAmount", e.target.value)} /></Field>}
               {form.status === "dismissed" && (
                 <>
                   <Field label="Böşatilgan sana"><input type="date" className={inputClass} value={form.dismissedAt} onChange={(e) => set("dismissedAt", e.target.value)} /></Field>
@@ -289,22 +280,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
             </div>
           )}
           {tab === "probation" && employeeId !== null && <ProbationPanel employeeId={employeeId} onChanged={() => onChanged?.()} />}
-          {tab === "extra" && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Yaşaş manzili" className="sm:col-span-2"><input className={inputClass} value={form.address} onChange={(e) => set("address", e.target.value)} maxLength={300} /></Field>
-              <Field label="Yaqin kişi (ism)"><input className={inputClass} value={form.emergencyName} onChange={(e) => set("emergencyName", e.target.value)} maxLength={120} /></Field>
-              <Field label="Yaqin kişi telefoni"><PhoneInput className={inputClass} value={form.emergencyPhone} onChange={(value) => set("emergencyPhone", value)} /></Field>
-              <Field label="Ma’lumoti" className="sm:col-span-2"><input className={inputClass} placeholder="Masalan: oliy, TDPU" value={form.education} onChange={(e) => set("education", e.target.value)} maxLength={200} /></Field>
-              <Field label="Izoh" className="sm:col-span-2"><textarea className={`${inputClass} h-24 py-2`} value={form.notes} onChange={(e) => set("notes", e.target.value)} maxLength={2000} /></Field>
-            </div>
-          )}
         </>
-      )}
-      {simple && (
-        <p className="text-xs text-gray-500">
-          Iş haqi, sinov kunlari va boşqa shartlar Sozlamalardagi umumiy qiymatdan olinadi. Pasport, manzil va qolgan ma’lumotni keyin karta ichida to‘ldirasiz.{" "}
-          <button type="button" className="font-semibold text-green-700 underline" onClick={() => setMore(true)}>Hozir boşqa maydonlarni ham ko‘rsatiş</button>
-        </p>
       )}
       <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
         <button type="button" className={secondaryButton} onClick={onClose}>Bekor qilış</button>
@@ -312,4 +288,11 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
       </div>
     </Dialog>
   );
+}
+
+/** Yangi xodimga yuz rasmini yuklaydi; xato bo'lsa xodim baribir qo'shilgan, xabar beriladi. */
+async function uploadFaceAfterCreate(employeeId: number, file: File | null) {
+  if (!file) return;
+  try { await uploadEmployeeFace(employeeId, [await toJpeg(file)]); }
+  catch (e) { window.alert(`Xodim qöşildi, lekin yuz rasmi yuklanmadi: ${(e as Error).message} Kartadagi «Davomat» tabidan qayta yuklang.`); }
 }

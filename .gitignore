@@ -30,3 +30,6 @@ docs/*.local.md
 # lokal muhit va selfilar
 /.env
 server/recordings/
+
+# Yuz tanish modellari (OpenCV YuNet + SFace), skript bilan yuklanadi
+server/models/

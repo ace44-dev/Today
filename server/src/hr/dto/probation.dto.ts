@@ -40,6 +40,28 @@ export class UpsertPaySettingsDto {
 
   @ValidateIf((o: UpsertPaySettingsDto) => o.vacationDaysPerYear != null) @Type(() => Number) @IsInt() @Min(0) @Max(120)
   vacationDaysPerYear?: number | null;
+
+  /** Jarimalar: har kechikish uchun qat'iy summa (söm). */
+  @ValidateIf((o: UpsertPaySettingsDto) => o.latePenaltyPerTime != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  latePenaltyPerTime?: number | null;
+
+  /** Jarimalar: oyiga jarimasiz ta'til kunlari va undan oshgan har kun uchun summa. */
+  @ValidateIf((o: UpsertPaySettingsDto) => o.leaveFreeDaysPerMonth != null) @Type(() => Number) @IsInt() @Min(0) @Max(31)
+  leaveFreeDaysPerMonth?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.leavePenaltyPerDay != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  leavePenaltyPerDay?: number | null;
+
+  /** Jarimalar: imtihon yoki davriy test natijasi shu foizdan past bo'lsa, har biri uchun summa. */
+  @ValidateIf((o: UpsertPaySettingsDto) => o.examMinPercent != null) @Type(() => Number) @IsInt() @Min(0) @Max(100)
+  examMinPercent?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.examPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  examPenalty?: number | null;
+
+  /** Jarimalar: ruxsatsiz (ta'til so'ramagan yoki rad etilgan) kelmagan har ish kuni uchun summa. */
+  @ValidateIf((o: UpsertPaySettingsDto) => o.absentPenaltyPerDay != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  absentPenaltyPerDay?: number | null;
 }
 
 export class StartProbationDto {

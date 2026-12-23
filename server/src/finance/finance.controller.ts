@@ -171,6 +171,13 @@ export class FinanceController {
     return this.payroll.groupStatus(period, scope, owner(request));
   }
 
+  /** O'qituvchi yoki support o'z daromadini ko'radi: darslar ulushi, KPI va KPI tarixi. */
+  @Get('teacher-earnings/me')
+  @Roles('teacher', 'support_teacher')
+  myEarnings(@Req() request: AuthenticatedRequest, @Query('period') period?: string) {
+    return this.payroll.earnings(request.user!.sub, request.user!.role, period);
+  }
+
   /** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi. */
   @Get('teacher-payroll')
   @Roles('superadmin')

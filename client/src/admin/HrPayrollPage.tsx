@@ -1,3 +1,4 @@
+import { getUserRole } from "../services/auth";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Wallet } from "lucide-react";
 import {
@@ -6,6 +7,7 @@ import {
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
+import { minutesText } from "../lib/duration";
 
 const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
 const STATUS: Record<PayrollStatus, { label: string; badge: string }> = {
@@ -28,6 +30,10 @@ export default function HrPayrollPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<PayrollRow | null>(null);
+  // Oylikni faqat superadmin hisoblaydi, tuzatadi va tasdiqlaydi; to'landi deb moliyachi ham belgilaydi. HR faqat ko'radi.
+  const role = getUserRole();
+  const canManage = role === "superadmin";
+  const canPay = canManage || role === "accountant";
 
   const load = useCallback(async () => {
     try { setData(await listPayroll(month)); setError(""); } catch (err) { setError((err as Error).message); }
@@ -49,8 +55,8 @@ export default function HrPayrollPage() {
   const items = data?.items ?? [];
   return (
     <div>
-      <PageHeader icon={<Wallet size={20} />} title="Oylik" description="Davomat va ta‘tillar asosida oylik hisoblanadi. Qoralamani tekşirib tasdiqlang."
-        actions={<button type="button" className={primaryButton} disabled={busy} onClick={() => void calculate()}>{busy ? "Hisoblanmoqda…" : "Hisoblaş"}</button>} />
+      <PageHeader icon={<Wallet size={20} />} title="Oylik" description={canManage ? "Davomat va ta‘tillar asosida oylik hisoblanadi. Qoralamani tekşirib tasdiqlang." : "Davomat va ta‘tillar asosida hisoblangan oylik."}
+        actions={canManage ? <button type="button" className={primaryButton} disabled={busy} onClick={() => void calculate()}>{busy ? "Hisoblanmoqda…" : "Hisoblaş"}</button> : <span className="text-sm text-gray-500">Faqat körish: oylikni superadmin hisoblaydi va tasdiqlaydi.</span>} />
       <ErrorNote message={error} />
       <div className="mb-4 mt-4 flex flex-wrap items-center gap-3">
         <div className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white p-1">
@@ -99,12 +105,12 @@ export default function HrPayrollPage() {
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">{money(r.base)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{r.presentDays}/{r.plannedDays}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.lateDeduction + r.probationDeduction)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.lateDeduction + (r.leaveFine ?? 0) + (r.examFine ?? 0) + (r.absentFine ?? 0) + r.probationDeduction)}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{money(r.net)}</td>
                   <td className="px-3 py-3"><Badge className={STATUS[r.status].badge}>{STATUS[r.status].label}</Badge></td>
                   <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                    {r.status === "draft" && <button type="button" className={secondaryButton} onClick={() => void act(() => approvePayroll(r.id))}>Tasdiqlaş</button>}
-                    {r.status === "approved" && <button type="button" className={secondaryButton} onClick={() => void act(() => payPayroll(r.id))}>To‘landi</button>}
+                    {canManage && r.status === "draft" && <button type="button" className={secondaryButton} onClick={() => void act(() => approvePayroll(r.id))}>Tasdiqlaş</button>}
+                    {canPay && r.status === "approved" && <button type="button" className={secondaryButton} onClick={() => void act(() => payPayroll(r.id))}>To‘landi</button>}
                   </td>
                 </tr>
               ))}
@@ -124,7 +130,8 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const locked = row.status !== "draft";
+  // Mukofot va jarimani faqat superadmin qöşadi; HR va moliyachi faqat köradi.
+  const locked = row.status !== "draft" || getUserRole() !== "superadmin";
 
   useEffect(() => { getPayroll(row.id).then((r) => setAdjustments(r.adjustments)).catch((err: Error) => setError(err.message)); }, [row.id]);
 
@@ -143,7 +150,10 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
     ["Oylik", money(row.base)],
     [`Kelmagan ${row.absentDays} kun × ${money(row.dayRate)}`, `− ${money(row.absentDeduction)}`],
     ...(row.unpaidLeaveDays ? [[`Haqsiz ta‘til ${row.unpaidLeaveDays} kun`, `− ${money(row.unpaidDeduction)}`] as [string, string]] : []),
-    ...(row.lateDeduction ? [[`Kech qolish ${row.lateMin} daq`, `− ${money(row.lateDeduction)}`] as [string, string]] : []),
+    ...(row.lateDeduction ? [[`Kechikiş jarimasi: ${minutesText(row.lateMin)}${row.lateTimes ? `, ${row.lateTimes} marta` : ""}`, `− ${money(row.lateDeduction)}`] as [string, string]] : []),
+    ...(row.leaveFine ? [[`Ortiqça ta‘til jarimasi: ${row.leaveExtraDays} kun`, `− ${money(row.leaveFine)}`] as [string, string]] : []),
+    ...(row.examFine ? [[`Imtihon jarimasi: ${row.examFails} ta past natija`, `− ${money(row.examFine)}`] as [string, string]] : []),
+    ...(row.absentFine ? [[`Ruxsatsiz kelmagani uçun jarima: ${row.absentDays} kun`, `− ${money(row.absentFine)}`] as [string, string]] : []),
     ...(row.probationDeduction ? [["Sinov muddatida olingan pul", `− ${money(row.probationDeduction)}`] as [string, string]] : []),
     ...(row.adjustmentsTotal ? [["Mukofot va jarimalar", `${row.adjustmentsTotal > 0 ? "+" : "−"} ${money(Math.abs(row.adjustmentsTotal))}`] as [string, string]] : []),
     ["To‘lanadi", money(row.net), true],
@@ -182,7 +192,7 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
           <button type="button" className={`${primaryButton} col-span-2`} disabled={busy || !text.trim() || !amount} onClick={() => void add()}>Qöşiş</button>
         </div>
       )}
-      {locked && <p className="text-sm text-gray-500">Tasdiqlangan hisobni o‘zgartirib bö‘lmaydi.</p>}
+      {locked && <p className="text-sm text-gray-500">{row.status !== "draft" ? "Tasdiqlangan hisobni o‘zgartirib bö‘lmaydi." : "Mukofot va jarimani faqat superadmin qöşadi."}</p>}
     </Dialog>
   );
 }

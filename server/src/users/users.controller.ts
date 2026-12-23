@@ -35,6 +35,7 @@ export class UsersController {
     @CurrentFilial() scope: FilialScope,
     @Query('q') q?: string,
     @Query('role') role?: string,
+    @Query('exclude') exclude?: string,
     @Query('active') active?: string,
     @Query('filialId') filialId?: string,
     @Query('page') page?: string,
@@ -45,6 +46,7 @@ export class UsersController {
       filialId: Number(filialId) > 0 ? Number(filialId) : undefined,
       q,
       role,
+      exclude: exclude ? exclude.split(',').map((r) => r.trim()).filter(Boolean) : undefined,
       active: active === 'true' ? true : active === 'false' ? false : undefined,
       paging: parsePage(page, pageSize),
     });

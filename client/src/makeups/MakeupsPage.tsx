@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { ErrorNote } from "../admin/studentUi";
-import { Badge, Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
+import { Badge, Dialog, EmptyState, inputClass, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
 import { getUserRole } from "../services/auth";
 import {
   assignMakeup, cancelMakeup, completeMakeup, getLessonPay, getMakeups, getSupportTeachers, releaseMakeup,
@@ -49,14 +49,14 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
       <PageHeader
         icon={<RotateCcw size={22} />}
         title="Qoldirilgan darslar"
-        description="Öquvçi darsga kelmasa, bu dars asosiy öqituvçiga hisoblanmaydi: uni support teacher ötib beradi va dars puli unga beriladi."
+        description="Öquvçi darsga kelmasa, bu dars asosiy öqituvçiga hisoblanmaydi: uni support teacher ötib beradi va şu darsning puli (kurs narxi ÷ 12,5 × öquvçi foizi) unga yoziladi."
       />
       {error && <ErrorNote message={error} />}
 
       {mode === "manage" && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={tab === "list" ? primaryButton : secondaryButton} onClick={() => setTab("list")}>Darslar</button>
-          <button type="button" className={tab === "pay" ? primaryButton : secondaryButton} onClick={() => setTab("pay")}>Dars tölovi</button>
+          <button type="button" className={tab === "pay" ? primaryButton : secondaryButton} onClick={() => setTab("pay")}>Dars tölovi qanday hisoblanadi</button>
         </div>
       )}
 
@@ -180,66 +180,44 @@ function AssignDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: ()
   );
 }
 
+/**
+ * Dars to'lovi endi formula bo'yicha: kurs narxi ÷ 12,5 × o'quvchi foizi (qat'iy stavka emas).
+ * Hisob superadminning Oyliklar → O'qituvchilar sahifasida; bu yerda faqat qoldirilgan darslar hisobi boshlanadigan sana.
+ */
 function PayReport({ canEdit }: { canEdit: boolean }) {
-  const [period, setPeriod] = useState(currentPeriod());
   const [data, setData] = useState<LessonPay | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
-    try { setError(""); setData(await getLessonPay(period)); } catch (err) { setError(err instanceof Error ? err.message : "Yuklanmadi."); }
-  }, [period]);
+    try { setError(""); setData(await getLessonPay(currentPeriod())); } catch (err) { setError(err instanceof Error ? err.message : "Yuklanmadi."); }
+  }, []);
   useEffect(() => { void load(); }, [load]);
 
   return (
     <div className="space-y-4">
       {error && <ErrorNote message={error} />}
-      <div className="flex flex-wrap items-center gap-3">
-        <input type="month" value={period} max={currentPeriod()} onChange={(event) => event.target.value && setPeriod(event.target.value)} className={`${inputClass} w-44`} aria-label="Davr" />
-        {data && <span className="text-sm text-gray-600">Stavka: öqituvçi {money(data.settings.teacherRate)} · qoldirilgan darslar {day(data.settings.makeupFrom)} dan</span>}
-        {canEdit && <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>Stavkalar</button>}
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 text-sm text-gray-700">
+        <p className="font-bold text-gray-900">Dars to‘lovi qanday hisoblanadi</p>
+        <p className="mt-1">Bir dars = kurs narxi ÷ 12,5 × şu öquvçining foizi. Öqituvçi öquvçi kelgan darslar uçun oladi. Öquvçi kelmagan darsni support ötsa, şu summa supportga yoziladi.</p>
+        <p className="mt-1 text-gray-500">Har öqituvçi va support bo‘yiça hisob: Oyliklar → O‘qituvçilar (foiz).</p>
+        {data && <p className="mt-3 text-gray-600">Qoldirilgan darslar hisobi {day(data.settings.makeupFrom)} dan boşlanadi.
+          {canEdit && <button type="button" className={`${secondaryButton} ml-3`} onClick={() => setEditing(true)}>Özgartiriş</button>}</p>}
       </div>
-      {data && (
-        <>
-          <PayTable title="Öqituvçilar (öquvçi qatnaşgan darslar)" head={["Öqituvçi", "Ötgan", "Kelmagan (hisoblanmaydi)", "Summa"]}
-            rows={data.teachers.map((row) => [row.fullName, row.paid, row.unpaid, money(row.amount)])} />
-        </>
-      )}
       {editing && data && <RatesDialog settings={data.settings} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void load(); }} />}
     </div>
   );
 }
 
-function PayTable({ title, head, rows }: { title: string; head: string[]; rows: (string | number)[][] }) {
-  return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-      <div className="border-b border-gray-100 px-4 py-3 text-sm font-bold text-gray-900">{title}</div>
-      {rows.length === 0 ? <p className="px-4 py-4 text-sm text-gray-500">Bu oyda ma’lumot yöq.</p> : (
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500"><tr>{head.map((label) => <th key={label} className="px-4 py-2.5">{label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-gray-100">{rows.map((row, index) => <tr key={index}>{row.map((cell, i) => <td key={i} className={`px-4 py-2.5 ${i === 0 ? "font-semibold text-gray-900" : "text-gray-700"}`}>{cell}</td>)}</tr>)}</tbody>
-        </table>
-      )}
-    </div>
-  );
-}
-
 function RatesDialog({ settings, onClose, onSaved }: { settings: MakeupSettings; onClose: () => void; onSaved: () => void }) {
-  const [teacherRate, setTeacherRate] = useState(String(settings.teacherRate));
   const [makeupFrom, setMakeupFrom] = useState(settings.makeupFrom);
-  const { busy, error, setError, submit } = useSubmit(onSaved);
-  const number = (label: string, value: string, set: (value: string) => void) => (
-    <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">{label}</span><input type="number" min={0} step={1} value={value} onChange={(event) => set(event.target.value)} className={inputClass} /></label>
-  );
+  const { busy, error, submit } = useSubmit(onSaved);
   return (
-    <Dialog title="Dars stavkalari" description="Stavka — bitta öquvçining bitta darsi uçun (söm)." onClose={onClose}
+    <Dialog title="Qoldirilgan darslar" description="Şu sanadan keyingi kelmagan darslar support navbatiga tüşadi." onClose={onClose}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        const teacher = Number(teacherRate);
-        if (!Number.isInteger(teacher) || teacher < 0) return setError("Stavka butun va manfiy bölmagan son bölsin.");
-        void submit(() => saveMakeupSettings({ teacherRate: teacher, makeupFrom }));
+        void submit(() => saveMakeupSettings({ teacherRate: settings.teacherRate, makeupFrom }));
       }}>
-      {number("Öqituvçi (söm)", teacherRate, setTeacherRate)}
       <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qoldirilgan darslar hisobi şu sanadan boşlanadi</span><input type="date" value={makeupFrom} onChange={(event) => setMakeupFrom(event.target.value)} className={inputClass} /></label>
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
