@@ -75,6 +75,8 @@ services:
     volumes:
       - today_talim_uploads:/data/uploads
       - today_talim_recordings:/data/recordings
+      # HR yuz tekshiruvi modellari (yunet.onnx, sface.onnx): repoda yo'q, serverda ./server/models/face ga qo'yiladi.
+      - ./server/models/face:/app/models/face:ro
 
   web:
     build:

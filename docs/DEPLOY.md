@@ -63,6 +63,10 @@ imtihonchi yozuvni tinglab ballni tasdiqlaydi. Hammasi ElevenLabs orqali.
 Anketa to'ldirish, PDF dan savollar va Speaking baholash uchun: `DEEPSEEK_API_KEY` (asosiy) va `GEMINI_API_KEY` (zaxira; Speaking audiosini ham baholaydi va savolni ovozlashtiradi).
 Kalitlar bo'sh bo'lsa AI funksiyalari o'chiq turadi. Tartib: `AI_PROVIDERS=deepseek,gemini`. Gemini audio/ovoz sozlamalari `.env.production.example` da.
 
+## 2d. HR yuz tekshiruvi (ixtiyoriy)
+
+Xodim davomatidagi yuz tekshiruvi serverning o'zida ishlaydi (`onnxruntime-node`). Modellar (`yunet.onnx`, `sface.onnx`, OpenCV Zoo'dan) repoda yo'q: ularni serverda `/srv/today/server/models/face/` ga qo'ying (compose shu papkani konteynerga faqat o'qish uchun ulaydi), so'ng `docker compose ... up -d`. Modellar bo'lmasa yuz tekshiruvi "mavjud emas" deb ishlaydi, qolgan tizim ta'sirlanmaydi. Server rasmi Debian (`node:24-slim`) asosida: `onnxruntime-node` Alpine'da ishlamaydi.
+
 ## 3. Birinchi admin
 
 ```bash
