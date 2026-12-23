@@ -49,6 +49,10 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
       TELEGRAM_WEBAPP_URL: ${TELEGRAM_WEBAPP_URL:-}
+      # HR boti (xodimlar uchun; bo'sh bo'lsa o'chiq). WEBAPP_URL bo'sh bo'lsa o'qituvchi Mini App domenidagi /telegram/hr olinadi.
+      TELEGRAM_HR_BOT_TOKEN: ${TELEGRAM_HR_BOT_TOKEN:-}
+      TELEGRAM_HR_BOT_USERNAME: ${TELEGRAM_HR_BOT_USERNAME:-}
+      TELEGRAM_HR_WEBAPP_URL: ${TELEGRAM_HR_WEBAPP_URL:-}
       # AI: anketa to'ldirish, PDF dan savollar, uyga vazifa (bo'sh bo'lsa AI funksiyalari o'chiq)
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -63,6 +67,7 @@ services:
       # Speaking (ovozli imtihon): savolni AI ovozi o'qiydi, o'quvchi javobi matnga o'giriladi (ElevenLabs). Bo'sh bo'lsa o'chiq.
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
+      ELEVENLABS_TTS_MODEL: ${ELEVENLABS_TTS_MODEL:-}
       # Yuklangan fayllar (cheklar, rasmlar, PDF) doimiy hajmda saqlanadi
       UPLOAD_DIR: /data/uploads
       # O'quvchilarning Speaking ovoz yozuvlari: ochiq berilmaydi, alohida yopiq hajmda
