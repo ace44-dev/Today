@@ -16,7 +16,7 @@ export class ExamTabletsController {
   constructor(private readonly service: ExamTabletsService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   list(@CurrentFilial() scope: FilialScope, @Query('deviceId') deviceId?: string) {
     return this.service.list(deviceId, scope);
   }
@@ -81,7 +81,7 @@ export class ExamTabletsController {
   }
 
   @Delete(':id/assignment')
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   release(@Param('id', ParseIntPipe) id: number) {
     return this.service.release(id);
   }

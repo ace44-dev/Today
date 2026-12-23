@@ -41,7 +41,7 @@ export class TasksController {
   }
 
   @Get('tasks/assignees')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher', 'chief_accountant')
   assignees(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.tasksService.assignees(request.user!.role, scope);
   }
@@ -54,14 +54,14 @@ export class TasksController {
   }
 
   @Post('tasks')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher', 'chief_accountant')
   create(@Body() dto: CreateTaskDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.tasksService.create(dto, request.user!, scope);
   }
 
   @Patch('tasks/:id')
   @FilialOwned('tasks')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher', 'chief_accountant')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTaskDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.tasksService.update(id, dto, request.user!, scope);
   }
@@ -79,7 +79,7 @@ export class TasksController {
 
   @Delete('tasks/:id')
   @FilialOwned('tasks')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher', 'chief_accountant')
   remove(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
     return this.tasksService.remove(id, request.user!);
   }

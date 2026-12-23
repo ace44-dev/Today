@@ -18,6 +18,10 @@ export interface KpiEmployee {
   penaltyAmount: number;
   /** Shu oydagi barcha KPI yig'indisi. */
   kpiAmount: number;
+  /** Menejer: saqlab qolish 90% dan kam bo'lgani uchun oy KPI'si bekor qilingan. */
+  cancelled?: boolean;
+  cancelReason?: string;
+  cancelledAmount?: number;
 }
 
 export interface KpiOverview {
@@ -39,6 +43,8 @@ export interface MyKpi {
     penaltyAmount: number;
     kpiAmount: number;
     total: number;
+    cancelled?: boolean;
+    cancelReason?: string;
   }[];
 }
 
@@ -105,3 +111,47 @@ export interface KpiHistoryItem {
 
 export const getKpiHistory = (period: string, userId?: number) =>
   adminApi<KpiHistoryItem[]>(`/kpi/history?period=${encodeURIComponent(period)}${userId ? `&userId=${userId}` : ""}`);
+
+export type RetentionStatus = "retained" | "unpaid" | "left";
+
+export interface RetentionStudent {
+  studentId: string;
+  fullName: string;
+  groups: string;
+  status: RetentionStatus;
+  required: number;
+  paid: number;
+}
+
+export interface RetentionResult {
+  managerId: number;
+  managerName: string;
+  period: string;
+  total: number;
+  left: number;
+  unpaid: number;
+  retained: number;
+  percent: number | null;
+  passed: boolean;
+  closed: boolean;
+  provisional: boolean;
+  cancelled: boolean;
+  threshold: number;
+  awardAmount: number | null;
+}
+
+export interface RetentionView {
+  period: string;
+  today: string;
+  threshold: number;
+  firstPeriod: string;
+  managers: RetentionResult[];
+  students: RetentionStudent[];
+}
+
+export const getRetention = (period: string, managerId?: number) =>
+  adminApi<RetentionView>(`/retention?period=${encodeURIComponent(period)}${managerId ? `&managerId=${managerId}` : ""}`);
+
+/** Superadmin: saqlab qolish natijasi o'tgan menejerga KPI belgilaydi (0 — olib tashlaydi). */
+export const awardRetention = (body: { userId: number; period: string; amount: number }) =>
+  adminApi<{ ok: true }>("/retention/award", { method: "POST", body: JSON.stringify(body) });

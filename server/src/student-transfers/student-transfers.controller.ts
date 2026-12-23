@@ -9,7 +9,7 @@ import { CreateTransferDto, DecideTransferDto, StudentTransfersService } from '.
 @ApiTags('Student transfers')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('superadmin', 'manager')
+@Roles('superadmin', 'manager', 'head_manager')
 @Controller('student-transfers')
 export class StudentTransfersController {
   constructor(private readonly transfers: StudentTransfersService) {}

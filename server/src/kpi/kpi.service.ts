@@ -7,6 +7,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import { fixedPlanAmount, openPlanPeriods, planKpiAmount } from './kpi-plan.js';
 import { recordKpi } from './kpi-rules.js';
 import { KPI_ROLES, PERIOD_PATTERN, type PenalizeKpiDto, type UpdateKpiRuleDto } from './kpi.dto.js';
+import { RetentionService } from './retention.service.js';
 
 /**
  * Xodimning KPI'si oy bo'yicha manbalarga ajratiladi:
@@ -68,6 +69,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly dataSource: DataSource,
     private readonly finance: FinanceService,
+    private readonly retention: RetentionService,
   ) {}
 
   onModuleInit() {
@@ -148,19 +150,25 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
     );
     const auto: Auto[] = await this.dataSource.query(AUTO_KPI_SQL, [null, period]);
     const autoByUser = new Map(auto.map((row) => [row.userId, row]));
+    // Menejer: saqlab qolish 90% dan kam bo'lgan yopiq oyda KPI bekor (summa saqlanadi, lekin hisobga olinmaydi).
+    const cancelled = await this.retention.cancelledPeriods(employees.filter((employee: { role: string }) => employee.role === 'manager').map((employee: { id: number }) => employee.id), period);
     return {
       period,
       employees: employees.map((employee: { id: number }) => {
         const row = autoByUser.get(employee.id);
+        const cancel = cancelled.get(employee.id)?.get(period);
         return {
           ...employee,
+          cancelled: Boolean(cancel),
+          cancelReason: cancel ? `Saqlab qolish ${cancel.percent ?? 0}% (90% dan kam): shu oy KPI'si bekor qilindi` : null,
+          cancelledAmount: cancel ? autoTotal(row) : 0,
           resultsAmount: row?.resultsAmount ?? 0,
           eventsAmount: row?.eventsAmount ?? 0,
           attendanceAmount: row?.attendanceAmount ?? 0,
           ledgerAmount: row?.ledgerAmount ?? 0,
           tasksAmount: row?.tasksAmount ?? 0,
           penaltyAmount: row?.penaltyAmount ?? 0,
-          kpiAmount: autoTotal(row),
+          kpiAmount: cancel ? 0 : autoTotal(row),
         };
       }),
     };
@@ -173,8 +181,13 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
     const [user] = await this.dataSource.query(`SELECT COALESCE(monthly_salary, 0)::float8 AS salary FROM users WHERE id = $1`, [userId]);
     const monthlySalary: number = user?.salary ?? 0;
     const auto: Auto[] = await this.dataSource.query(AUTO_KPI_SQL, [userId, null]);
+    const cancelled = role === 'manager' ? (await this.retention.cancelledPeriods([userId])).get(userId) : undefined;
     const months = auto
-      .map((row) => ({ ...row, kpiAmount: autoTotal(row), total: monthlySalary + autoTotal(row) }))
+      .map((row) => {
+        const cancel = cancelled?.get(row.period);
+        const kpiAmount = cancel ? 0 : autoTotal(row);
+        return { ...row, kpiAmount, total: monthlySalary + kpiAmount, cancelled: Boolean(cancel), cancelReason: cancel ? `Saqlab qolish ${cancel.percent ?? 0}% (90% dan kam): KPI bekor qilindi` : null };
+      })
       .sort((a, b) => b.period.localeCompare(a.period))
       .slice(0, 12)
       .map(({ userId: _userId, ...rest }) => rest);
@@ -256,7 +269,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
     return this.dataSource.query(
       `SELECT * FROM (
          SELECT e.user_id AS "userId", u.full_name AS "userName", e.created_at AS "at",
-                  COALESCE(r.label, CASE e.rule_key WHEN 'task' THEN 'Vazifa bajarildi' WHEN 'penalty' THEN 'KPI olib qo‘yildi' ELSE e.rule_key END) AS "source",
+                  COALESCE(r.label, CASE e.rule_key WHEN 'task' THEN 'Vazifa bajarildi' WHEN 'penalty' THEN 'KPI olib qo‘yildi' WHEN 'retention' THEN 'Saqlab qolish KPI' ELSE e.rule_key END) AS "source",
                   e.label AS "detail", e.amount, e.id AS "entryId", (e.ref_type = 'penalty') AS "penalty"
            FROM kpi_entries e JOIN users u ON u.id = e.user_id LEFT JOIN kpi_rules r ON r.key = e.rule_key
            WHERE e.period = $1

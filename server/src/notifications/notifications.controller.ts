@@ -38,13 +38,13 @@ export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'yurist', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'yurist', 'accountant', 'chief_accountant')
   list(@CurrentFilial() scope: FilialScope, @Query('limit') limit?: string) {
     return this.notificationsService.list(Number(limit) || 100, scope);
   }
 
   @Post('debt-reminders')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   @UseGuards(RateLimitGuard)
   @RateLimit(10, 60)
   @HttpCode(HttpStatus.OK)

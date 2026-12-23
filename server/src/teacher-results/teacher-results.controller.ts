@@ -16,7 +16,7 @@ export class TeacherResultsController {
   constructor(private readonly results: TeacherResultsService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'teacher')
+  @Roles('superadmin', 'manager', 'head_manager', 'teacher', 'head_teacher')
   list(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.results.list(request.user!, scope);
   }
@@ -35,7 +35,7 @@ export class TeacherResultsController {
 
   @Post(':id/flag')
   @FilialOwned('teacher_results')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
   flag(@Param('id', new ParseIntPipe()) id: number, @Body() dto: FlagResultDto, @Req() request: AuthenticatedRequest) {
     return this.results.flag(id, dto, request.user!);
   }

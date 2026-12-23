@@ -55,6 +55,7 @@ const navigation: NavItem[] = [
   { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
   { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
   { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
+  { section: "NATIJA VA MOLIYA", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck },
   { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
   { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
   { section: "SOZLASH", label: "Dökon", path: "/admin/shop", icon: Gift },
@@ -75,6 +76,7 @@ export default function ManagerLayout() {
   const [drawer, setDrawer] = useState(false);
   const user = getAdminUser();
   const branch = user?.branchName?.trim();
+  const roleName = user?.role === "head_manager" ? "Bosh menejer" : "Menejer";
   const { pathname } = useLocation();
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
@@ -114,7 +116,7 @@ export default function ManagerLayout() {
         </nav>
 
         <div className="mg-side-foot">
-          <UserBlock name={user?.fullName ?? "Menejer"} roleLabel={branch ? `Menejer · ${branch}` : "Menejer"} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
+          <UserBlock name={user?.fullName ?? "Menejer"} roleLabel={branch ? `${roleName} · ${branch}` : roleName} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
         </div>
       </aside>
 
@@ -141,7 +143,7 @@ export default function ManagerLayout() {
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />
-            <span className="mg-role"><i />Menejer</span>
+            <span className="mg-role"><i />{roleName}</span>
           </div>
         </header>
 

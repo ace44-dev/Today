@@ -3,7 +3,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import type { TaskAssignee } from "../services/tasksApi";
 import { inputClass } from "./ui";
 
-const ROLE_ORDER = ["manager", "teacher", "examiner", "accountant", "hr", "support_teacher", "yurist", "author", "publisher", "warehouse", "branch", "superadmin"];
+const ROLE_ORDER = ["head_manager", "chief_accountant", "head_teacher", "manager", "teacher", "examiner", "accountant", "hr", "support_teacher", "yurist", "author", "publisher", "warehouse", "branch", "superadmin"];
 const fold = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const roleRank = (role: string) => { const index = ROLE_ORDER.indexOf(role); return index === -1 ? ROLE_ORDER.length : index; };
 

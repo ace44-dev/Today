@@ -499,6 +499,7 @@ function ReportTab() {
                       </td>
                       <td className="px-5 py-3">
                         <div className={`text-right font-semibold ${employee.kpiAmount < 0 ? "text-red-600" : employee.kpiAmount === 0 ? "text-gray-400" : "text-green-700"}`}>{signed(employee.kpiAmount)}</div>
+                        {employee.cancelled && <div className="mt-0.5 text-right text-xs font-medium text-red-600" title={employee.cancelReason}>Bekor qilingan{employee.cancelledAmount ? ` (${money(employee.cancelledAmount)})` : ""}: saqlab qolish 90% dan kam</div>}
                         <div className="mt-1.5"><SourceBar employee={employee} /></div>
                       </td>
                     </tr>

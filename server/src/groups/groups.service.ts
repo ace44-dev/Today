@@ -125,7 +125,7 @@ export class GroupsService {
 
   /** Menejer va moliyachini guruhlarga faqat superadmin yoki shu filial bosh menejeri biriktiradi. */
   async canAssign(actor: GroupOwner | undefined, filialId: number): Promise<boolean> {
-    if (!actor || actor.role === 'superadmin') return true;
+    if (!actor || actor.role === 'superadmin' || actor.role === 'head_manager') return true;
     return actor.role === 'manager' && (await isHeadManager(this.dataSource, actor.userId, filialId));
   }
 

@@ -26,13 +26,13 @@ export class HrAttendanceController {
     return request.user?.role === 'manager' ? { ...scope, all: false } : scope;
   }
 
-  @Roles('superadmin', 'manager', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'hr', 'head_teacher')
   @Get('day')
   day(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('date') date?: string, @Query('filialId') filialId?: string) {
     return this.attendance.day(date, this.ownFilialOnly(scope, request), filialId ? Number(filialId) || undefined : undefined);
   }
 
-  @Roles('superadmin', 'manager', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'hr', 'head_teacher')
   @Get(':id/photo/:kind')
   async photo(
     @Param('id', ParseIntPipe) id: number,
@@ -48,7 +48,7 @@ export class HrAttendanceController {
     return new StreamableFile(data);
   }
 
-  @Roles('superadmin', 'manager', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'hr', 'head_teacher')
   @Get('shifts')
   shifts() {
     return this.attendance.listShifts();

@@ -53,7 +53,7 @@ export class StudentsController {
   // ---- Qabul (menejer) ----
 
   @Get()
-  @Roles('superadmin', 'manager', 'examiner', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'accountant', 'chief_accountant', 'head_teacher')
   @ApiOperation({ summary: 'Öquvçilar röyxati (holat va qidiruv bilan)' })
   list(
     @Query('status') status?: string,
@@ -78,7 +78,7 @@ export class StudentsController {
   }
 
   @Get('stats')
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner')
   stats(@CurrentFilial() scope: FilialScope) {
     return this.studentsService.stats(scope);
   }
@@ -110,7 +110,7 @@ export class StudentsController {
   }
 
   @Post('intake/extract')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   @UseGuards(RateLimitGuard)
   @RateLimit(20, 60)
   @HttpCode(HttpStatus.OK)
@@ -120,14 +120,14 @@ export class StudentsController {
   }
 
   @Get('intake/duplicates')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   @ApiOperation({ summary: 'Şu telefon bilan oldin yozilgan öquvçilar' })
   duplicates(@CurrentFilial() scope: FilialScope, @Query('phone') phone?: string) {
     return this.studentsService.findByPhone(phone ?? '', scope);
   }
 
   @Post()
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   @UseGuards(RateLimitGuard)
   @RateLimit(20, 60)
   @HttpCode(HttpStatus.CREATED)
@@ -141,14 +141,14 @@ export class StudentsController {
   }
 
   @Get(':id/intake-form')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   @ApiOperation({ summary: 'Anketani tahrirlaş uçun forma ma‘lumoti' })
   intakeForm(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.intakeForm(id);
   }
 
   @Patch(':id/intake')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   @ApiOperation({ summary: 'Çala anketani töldiriş (KPI yozilmaydi)' })
   updateIntake(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateStudentIntakeDto) {
     return this.studentsService.updateIntake(id, dto);
@@ -157,7 +157,7 @@ export class StudentsController {
   // ---- Imtihon: navbat (examiner va menejer) ----
 
   @Get('exam/queue')
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner')
   @ApiOperation({ summary: 'Test navbati: bugungi va davom etayotgan öquvçilar' })
   examQueue(@CurrentFilial() scope: FilialScope) {
     return this.studentsService.getExamQueue(scope);
@@ -166,7 +166,7 @@ export class StudentsController {
   // ---- Kelishuv (moliyachi) ----
 
   @Get('deals')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   @ApiOperation({ summary: 'Kelişuv röyxati: suhbat kutayotganlar, guruh kutayotganlar, rad etilganlar' })
   dealList(
     @Query('deal') deal?: string,
@@ -179,13 +179,13 @@ export class StudentsController {
   }
 
   @Get('deals/counts')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   dealCounts(@CurrentFilial() scope: FilialScope) {
     return this.studentsService.dealCounts(scope);
   }
 
   @Post(':id/deal')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   @ApiOperation({ summary: 'Moliyaçi öquvçi bilan kelişdi yoki rad etdi' })
   decideDeal(
     @Param('id', ParseUUIDPipe) id: string,
@@ -196,7 +196,7 @@ export class StudentsController {
   }
 
   @Post(':id/data-wrong')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   @ApiOperation({ summary: "Moliyaçi suhbatda öquvçi ma'lumoti noto'g'ri ekanini belgilaydi; menejerning anketa KPI'si qaytarib olinadi" })
   markDataWrong(
     @Param('id', ParseUUIDPipe) id: string,
@@ -210,20 +210,20 @@ export class StudentsController {
   // ---- Bitta o'quvchi ----
 
   @Get(':id')
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.findOne(id);
   }
 
   @Get(':id/account')
-  @Roles('manager')
+  @Roles('manager', 'head_manager')
   @ApiOperation({ summary: 'Öquvçi paneli hisobi: kiriş kodi va saqlangan parol (faqat menejer)' })
   studentAccount(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.studentAccount(id);
   }
 
   @Post(':id/account/reset')
-  @Roles('manager')
+  @Roles('manager', 'head_manager')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Öquvçiga yangi parol yaratiş; parol javobda bir marta qaytadi (faqat menejer)' })
   resetStudentAccount(@Param('id', ParseUUIDPipe) id: string) {
@@ -231,21 +231,21 @@ export class StudentsController {
   }
 
   @Get(':id/journey')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   @ApiOperation({ summary: 'Öquvçi yöli: anketadan birinçi tölovgaça qadamlar' })
   journey(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.journey(id);
   }
 
   @Get(':id/profile')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   @ApiOperation({ summary: 'Öquvçi kartasi: ma’lumot, natijalar, jurnal, tölovlar' })
   profile(@Param('id', ParseUUIDPipe) id: string, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
     return this.studentsService.profile(id, scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Get(':id/group-suggestions')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   @ApiOperation({ summary: 'Daraja böyiça mos guruhlar' })
   groupSuggestions(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.groupSuggestions(id);
@@ -263,7 +263,7 @@ export class StudentsController {
   }
 
   @Post(':id/test-begin')
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Öquvçi testni boşladi: taymer işga tuşadi' })
   beginTest(@Param('id', ParseUUIDPipe) id: string) {
@@ -271,7 +271,7 @@ export class StudentsController {
   }
 
   @Post(':id/test-level')
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Daraja tugadi: yetarli töğri javob bölmasa test töxtatiladi' })
   checkLevel(
@@ -282,7 +282,7 @@ export class StudentsController {
   }
 
   @Get(':id/test')
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   @ApiOperation({ summary: 'Oçilgan test savollari (töğri javoblarsiz)' })
   getTest(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentsService.getTest(id);
@@ -297,7 +297,7 @@ export class StudentsController {
   }
 
   @Post(':id/tests')
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   @ApiOperation({ summary: 'Javoblarni yuboriş (server tekşiradi)' })
   saveTestResult(
     @Param('id', ParseUUIDPipe) id: string,
@@ -307,7 +307,7 @@ export class StudentsController {
   }
 
   @Post(':id/cefr-result')
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'CEFR skill testi natijasi (tasdiqlanganlik serverda hisoblanadi)' })
   saveCefrResult(
@@ -319,7 +319,7 @@ export class StudentsController {
   }
 
   @Post(':id/survey')
-  @Roles('superadmin', 'manager', 'examiner', 'tablet')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Psixologik sörovnoma javoblari' })
   saveSurvey(

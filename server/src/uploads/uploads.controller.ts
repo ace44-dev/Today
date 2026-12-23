@@ -22,7 +22,7 @@ export class UploadsController {
   }
 
   @Post('image')
-  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch', 'accountant', 'support_teacher', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch', 'accountant', 'chief_accountant', 'support_teacher', 'hr', 'head_teacher')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: IMAGE_MAX_BYTES, files: 1 } }))
   image(@UploadedFile() file?: Express.Multer.File) {
@@ -30,7 +30,7 @@ export class UploadsController {
   }
 
   @Post('document')
-  @Roles('superadmin', 'manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch', 'accountant', 'support_teacher', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher', 'author', 'warehouse', 'teacher', 'student', 'examiner', 'yurist', 'branch', 'accountant', 'chief_accountant', 'support_teacher', 'hr', 'head_teacher')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1 } }))
   document(@UploadedFile() file?: Express.Multer.File) {

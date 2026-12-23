@@ -18,25 +18,25 @@ export class MakeupsController {
   constructor(private readonly makeups: MakeupsService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'support_teacher')
+  @Roles('superadmin', 'manager', 'head_manager', 'support_teacher', 'head_teacher')
   list(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope, @Query('status') status?: string) {
     return this.makeups.list(request.user!, status, scope);
   }
 
   @Get('support-teachers')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
   supportTeachers(@CurrentFilial() scope: FilialScope) {
     return this.makeups.supportTeachers(scope);
   }
 
   @Get('pay')
-  @Roles('superadmin', 'manager', 'teacher', 'support_teacher')
+  @Roles('superadmin', 'manager', 'head_manager', 'teacher', 'support_teacher', 'head_teacher')
   pay(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
     return this.makeups.pay(request.user!, scope, period);
   }
 
   @Get('settings')
-  @Roles('superadmin', 'manager', 'teacher', 'support_teacher')
+  @Roles('superadmin', 'manager', 'head_manager', 'teacher', 'support_teacher', 'head_teacher')
   settings() {
     return this.makeups.getSettings();
   }
@@ -56,14 +56,14 @@ export class MakeupsController {
 
   @Post(':id/assign')
   @FilialOwned('makeup_lessons')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
   assign(@Param('id', ID) id: number, @Body() dto: AssignMakeupDto, @CurrentFilial() scope: FilialScope) {
     return this.makeups.assign(id, dto, scope);
   }
 
   @Post(':id/release')
   @FilialOwned('makeup_lessons')
-  @Roles('superadmin', 'manager', 'support_teacher')
+  @Roles('superadmin', 'manager', 'head_manager', 'support_teacher', 'head_teacher')
   release(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
     return this.makeups.release(id, request.user!);
   }
@@ -77,7 +77,7 @@ export class MakeupsController {
 
   @Post(':id/cancel')
   @FilialOwned('makeup_lessons')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
   cancel(@Param('id', ID) id: number) {
     return this.makeups.cancel(id);
   }

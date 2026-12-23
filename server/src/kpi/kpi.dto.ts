@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 /** KPI beriladigan rollar: tipografiya (publisher), planshet, talaba va superadmin hisobga olinmaydi. */
 export const KPI_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher'] as const;
@@ -34,3 +34,18 @@ export class PenalizeKpiDto {
   @IsString() @MinLength(3) @MaxLength(300) reason: string;
 }
 
+
+/** Menejerga saqlab qolish uchun KPI belgilash (0 — olib tashlash). */
+export class AwardRetentionDto {
+  @IsInt()
+  @Min(1)
+  userId!: number;
+
+  @Matches(PERIOD_PATTERN, { message: 'Davr YYYY-OO körinişida bölsin.' })
+  period!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000_000)
+  amount!: number;
+}

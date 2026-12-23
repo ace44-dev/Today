@@ -45,12 +45,12 @@ export class CoursePlansService {
   }
 
   private async assertRead(subject: string, actor: Actor) {
-    if (actor.role === 'superadmin' || actor.role === 'manager' || actor.role === 'author' || actor.role === 'examiner') return;
+    if (actor.role === 'superadmin' || actor.role === 'manager' || actor.role === 'head_manager' || actor.role === 'head_teacher' || actor.role === 'author' || actor.role === 'examiner') return;
     if (!(await this.teacherSubjects(actor.sub)).includes(subject)) throw new ForbiddenException('Bu fan sizning guruhlaringizga tegişli emas.');
   }
 
   private async assertEdit(subject: string, actor: Actor) {
-    if (actor.role === 'manager') throw new ForbiddenException('Menejer kurs rejasini faqat köra oladi.');
+    if (actor.role === 'manager' || actor.role === 'head_manager') throw new ForbiddenException('Menejer kurs rejasini faqat köra oladi.');
     await this.assertRead(subject, actor);
   }
 

@@ -166,7 +166,7 @@ export class ExamEventsController {
 
   @Get('exam-students/:studentId/results')
   @FilialOwned('student_intakes', { param: 'studentId', type: 'uuid' })
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'head_teacher')
   studentResults(@Param('studentId', ParseUUIDPipe) studentId: string) {
     return this.service.studentResults(studentId);
   }

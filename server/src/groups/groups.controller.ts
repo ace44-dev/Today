@@ -36,7 +36,7 @@ export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'examiner', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'accountant', 'chief_accountant', 'head_teacher')
   list(
     @Query('q') q?: string,
     @Query('subject') subject?: string,
@@ -58,19 +58,19 @@ export class GroupsController {
   }
 
   @Get('teachers')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
   teachers(@CurrentFilial() scope: FilialScope) {
     return this.groupsService.teachers(scope);
   }
 
   @Get('owners')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   owners(@CurrentFilial() scope: FilialScope) {
     return this.groupsService.owners(scope);
   }
 
   @Get('owners/can-assign')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   async canAssign(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
     const actor = { role: request.user!.role, userId: request.user!.sub };
     for (const filialId of scope.ids) if (!(await this.groupsService.canAssign(actor, filialId))) return { canAssign: false };
@@ -78,38 +78,38 @@ export class GroupsController {
   }
 
   @Post('owners/distribute')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   distribute(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
     return this.groupsService.distribute(scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Get('departures')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   departures(@CurrentFilial() scope: FilialScope, @Query('days') days?: string) {
     const value = Math.floor(Number(days));
     return this.groupsService.departures(Number.isFinite(value) ? Math.min(Math.max(value, 7), 365) : 90, scope);
   }
 
   @Get(':id')
-  @Roles('superadmin', 'manager', 'examiner')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'head_teacher')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.groupsService.findOne(id);
   }
 
   @Post()
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   create(@Body() dto: CreateGroupDto, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
     return this.groupsService.create(dto, scope, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Patch(':id')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGroupDto, @Req() request: AuthenticatedRequest) {
     return this.groupsService.update(id, dto, { role: request.user!.role, userId: request.user!.sub });
   }
 
   @Post(':id/members')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   addMember(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: AddGroupMemberDto,
@@ -119,7 +119,7 @@ export class GroupsController {
   }
 
   @Delete(':id/members/:studentId')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   removeMember(
     @Param('id', ParseIntPipe) id: number,
     @Param('studentId', ParseUUIDPipe) studentId: string,

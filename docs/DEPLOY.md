@@ -75,10 +75,13 @@ Demo ma'lumot productionda yaratilmaydi (`seed-demo.mjs` rad etadi).
 
 ## 4. Domenlar va cookie
 
-Panel subdomenlarda ishlaydi: `admin.`, `qabul.`, `teacher.`, `publisher.` (hammasi bitta `web` ga
-yo'naltiriladi). Sessiya cookie'lari asosiy domenga yoziladi (`VITE_AUTH_COOKIE_DOMAIN`, bo'sh bo'lsa
-domen avtomatik aniqlanadi) va HTTPS da `Secure` bo'ladi. `CORS_ORIGIN` ga barcha to'rt manzilni
-vergul bilan yozing. HTTPS'ni TLS terminatorda majburiy qiling (HSTS ham o'sha yerda).
+Asosiy domen (`today.uz`) — bosh sahifa va yagona kirish. Kirgandan keyin foydalanuvchi o'z rolining subdomeniga o'tadi:
+`superadmin.` (superadmin va boshqa panel xodimlari), `manager.`, `qabul.`, `teacher.`, `publisher.`, `examiner.`,
+`warehouse.`, `branch.`, `yurist.`, `accountant.`, `support.`, `author.` — hammasi bitta `web` ga yo'naltiriladi.
+`admin.` subdomeni ishlatilmaydi. Sessiya cookie'lari asosiy domenga yoziladi (`VITE_AUTH_COOKIE_DOMAIN`, bo'sh bo'lsa
+domen avtomatik aniqlanadi) va HTTPS da `Secure` bo'ladi. `CORS_ORIGIN` ga asosiy domen va ishlatiladigan barcha
+subdomenlarni vergul bilan yozing. DNS'da asosiy domen va `*` (wildcard) A yozuvlarini qo'ying; Caddy'da hamma nomlar
+uchun bitta blok yozing (wildcard sertifikat DNS-challenge talab qiladi, shuning uchun nomlarni alohida sanash ham mumkin). HTTPS'ni TLS terminatorda majburiy qiling (HSTS ham o'sha yerda).
 
 ## 5. Proksi va login cheklovi
 

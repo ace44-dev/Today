@@ -17,7 +17,7 @@ export class BookflowController {
   constructor(private readonly bookflow: BookflowService) {}
 
   @Get('state')
-  @Roles('superadmin', 'manager', 'warehouse', 'branch')
+  @Roles('superadmin', 'manager', 'head_manager', 'warehouse', 'branch')
   state(@Req() request: AuthenticatedRequest, @CurrentFilial() filial: FilialScope) {
     return this.bookflow.state(request.user!, filial);
   }

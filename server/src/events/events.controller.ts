@@ -18,41 +18,41 @@ export class EventsController {
   constructor(private readonly events: EventsService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'teacher')
+  @Roles('superadmin', 'manager', 'head_manager', 'teacher', 'head_teacher')
   list(@Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.events.list(request.user!, scope);
   }
 
   @Post()
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   create(@Body() dto: CreateEventDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.events.create(dto, request.user!.sub, scope);
   }
 
   @Post(':id/complete')
   @FilialOwned('events')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   complete(@Param('id', ID) id: number) {
     return this.events.complete(id);
   }
 
   @Post(':id/cancel')
   @FilialOwned('events')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   cancel(@Param('id', ID) id: number) {
     return this.events.cancel(id);
   }
 
   @Patch(':id/attendance')
   @FilialOwned('events')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   attendance(@Param('id', ID) id: number, @Body() dto: AttendanceDto) {
     return this.events.setAttendance(id, dto);
   }
 
   @Post('appeals/:appealId/resolve')
   @FilialOwned('event_appeals', { param: 'appealId' })
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   resolveAppeal(@Param('appealId', ID) appealId: number, @Body() dto: ResolveAppealDto, @Req() request: AuthenticatedRequest) {
     return this.events.resolveAppeal(appealId, dto, request.user!.sub);
   }

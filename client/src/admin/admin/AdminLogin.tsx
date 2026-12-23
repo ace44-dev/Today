@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -24,6 +24,20 @@ export default function AdminLogin() {
   const [error, setError] = useState('');
   const [pairMode, setPairMode] = useState(false);
   const [pairCode, setPairCode] = useState('');
+  /** Server blok qo'ysa, shuncha soniya yangi so'rov yuborilmaydi (taymer parol maydoni ostida). */
+  const [cooldown, setCooldown] = useState(0);
+  const clock = (total: number) => {
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
 
   /** Kirish muvaffaqiyatli bo'lgach rolga mos modul va sahifaga o'tadi (parol va planshet kodi uchun umumiy). */
   const finishLogin = (account: LoginResponse) => {
@@ -52,11 +66,14 @@ export default function AdminLogin() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (cooldown > 0) return;
     setError('');
     setLoading(true);
     try {
       finishLogin(await loginAdmin(email.trim(), password));
     } catch (err) {
+      const wait = (err as { retryAfterSeconds?: number }).retryAfterSeconds;
+      if (typeof wait === 'number' && wait > 0) setCooldown(Math.ceil(wait));
       setError(
         err instanceof Error
           ? err.message
@@ -117,12 +134,13 @@ export default function AdminLogin() {
               </div>
             </div>
 
+            {cooldown > 0 && <p role="timer" aria-live="polite" className="-mt-2 text-sm font-semibold text-[#b42318]">Qayta urinish uchun {clock(cooldown)} kuting</p>}
             {error && <div role="alert" className="rounded-2xl border border-[#f5c9c4] bg-[#fff5f4]/80 px-4 py-3 text-sm leading-5 text-[#b42318] backdrop-blur">{error}</div>}
 
-            <button type="submit" disabled={loading} className="lg-btn group relative flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-[#14153a] px-5 text-base font-bold text-[#c6f51d] transition active:scale-[.99] disabled:cursor-wait disabled:opacity-70">
+            <button type="submit" disabled={loading || cooldown > 0} className="lg-btn group relative flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-[#14153a] px-5 text-base font-bold text-[#c6f51d] transition active:scale-[.99] disabled:cursor-wait disabled:opacity-70">
               {loading ? <LoaderCircle size={19} className="animate-spin" /> : null}
-              {loading ? 'Tekşirilmoqda…' : 'Tizimga kiriş'}
-              {!loading && <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />}
+              {loading ? 'Tekşirilmoqda…' : cooldown > 0 ? `Kuting: ${clock(cooldown)}` : 'Tizimga kiriş'}
+              {!loading && cooldown <= 0 && <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />}
             </button>
           </form>
 

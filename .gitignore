@@ -18,6 +18,9 @@ config.bat
 server/uploads/
 
 # Maxfiy sozlamalar (faqat *.example repoda)
+.env
+.env.local
+.env.production
 server/.env
 server/.env.*
 !.env.example
@@ -27,8 +30,6 @@ server/.env.*
 # Parollari bor test hujjatlari (hech qachon commit qilinmaydi)
 docs/*.local.md
 
-# lokal muhit va selfilar
-/.env
 server/recordings/
 
 # Yuz tanish modellari (OpenCV YuNet + SFace), skript bilan yuklanadi

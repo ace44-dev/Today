@@ -52,7 +52,7 @@ export class AuthController {
   }
 
   @Post('change-password')
-  @Roles('superadmin', 'manager', 'examiner', 'publisher', 'teacher', 'accountant', 'author', 'warehouse', 'branch', 'yurist', 'support_teacher', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'publisher', 'teacher', 'accountant', 'chief_accountant', 'author', 'warehouse', 'branch', 'yurist', 'support_teacher', 'hr', 'head_teacher')
   @UseGuards(JwtAuthGuard, RateLimitGuard)
   @RateLimit(5, 60)
   @HttpCode(HttpStatus.OK)

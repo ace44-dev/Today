@@ -43,7 +43,7 @@ export class BooksController {
   // ---- Katalog ----
 
   @Get('books')
-  @Roles('superadmin', 'manager', 'publisher', 'warehouse', 'branch')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher', 'warehouse', 'branch')
   listBooks(
     @Query('q') q?: string,
     @Query('category') category?: string,
@@ -60,13 +60,13 @@ export class BooksController {
   }
 
   @Post('books')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   createBook(@Body() dto: CreateBookDto) {
     return this.booksService.createBook(dto);
   }
 
   @Patch('books/:id')
-  @Roles('superadmin', 'manager')
+  @Roles('superadmin', 'manager', 'head_manager')
   updateBook(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateBookDto) {
     return this.booksService.updateBook(id, dto);
   }
@@ -74,7 +74,7 @@ export class BooksController {
   // ---- Buyurtmalar ----
 
   @Get('book-orders')
-  @Roles('superadmin', 'manager', 'publisher', 'warehouse', 'branch')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher', 'warehouse', 'branch')
   listOrders(
     @Req() request: AuthenticatedRequest,
     @Query('status') status?: string,
@@ -93,25 +93,25 @@ export class BooksController {
   }
 
   @Get('book-orders/counts')
-  @Roles('superadmin', 'manager', 'publisher', 'warehouse', 'branch')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher', 'warehouse', 'branch')
   orderCounts(@Req() request: AuthenticatedRequest) {
     return this.booksService.orderCounts(ownerOf(request));
   }
 
   @Get('book-orders/:id')
-  @Roles('superadmin', 'manager', 'publisher', 'warehouse', 'branch')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher', 'warehouse', 'branch')
   findOrder(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
     return this.booksService.findOrder(id, ownerOf(request));
   }
 
   @Post('book-orders')
-  @Roles('superadmin', 'manager', 'warehouse', 'branch')
+  @Roles('superadmin', 'manager', 'head_manager', 'warehouse', 'branch')
   createOrder(@Body() dto: CreateOrderDto, @Req() request: AuthenticatedRequest) {
     return this.booksService.createOrder(dto, request.user!.sub);
   }
 
   @Post('book-orders/:id/status')
-  @Roles('superadmin', 'manager', 'publisher', 'warehouse', 'branch')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher', 'warehouse', 'branch')
   changeStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ChangeStatusDto,
@@ -124,13 +124,13 @@ export class BooksController {
   }
 
   @Patch('book-orders/:id/pricing')
-  @Roles('superadmin', 'manager', 'publisher')
+  @Roles('superadmin', 'manager', 'head_manager', 'publisher')
   setPricing(@Param('id', ParseIntPipe) id: number, @Body() dto: PricingDto) {
     return this.booksService.setPricing(id, dto);
   }
 
   @Patch('book-orders/:id/payment')
-  @Roles('superadmin', 'manager', 'warehouse')
+  @Roles('superadmin', 'manager', 'head_manager', 'warehouse')
   setPayment(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: PaymentDto,
