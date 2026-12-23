@@ -70,8 +70,11 @@ export class CoursePlansService {
          FROM course_plans p`,
       ),
       this.dataSource.query(
-        actor.role === 'author' || actor.role === 'superadmin' || actor.role === 'examiner'
-          ? `SELECT DISTINCT subject FROM groups WHERE is_active UNION SELECT DISTINCT subject FROM exam_papers WHERE btrim(subject) <> ''`
+        // Markaz fanlari katalogi (exam_subjects) hammasi: guruhi yoki varag'i hali bo'lmagan fan ham chiqadi.
+        ['author', 'superadmin', 'examiner', 'head_teacher', 'manager', 'head_manager'].includes(actor.role)
+          ? `SELECT DISTINCT subject FROM groups WHERE is_active
+             UNION SELECT DISTINCT subject FROM exam_papers WHERE btrim(subject) <> ''
+             UNION SELECT name FROM exam_subjects WHERE is_active`
           : `SELECT DISTINCT subject FROM groups WHERE is_active`,
       ),
     ]);
