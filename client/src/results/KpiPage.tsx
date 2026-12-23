@@ -113,6 +113,7 @@ export default function KpiPage({ data, onClose }: { data: MyKpi | null; onClose
                 </ul>
               </>
             )}
+            {month?.cancelled && <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{month.cancelReason || "Saqlab qolish 90% dan kam bölgani uçun bu oy KPI’si bekor qilindi."}</p>}
             {total === 0 && positiveTotal === 0 && <p className="mt-4 text-sm text-slate-500">Bu oyda KPI yozilmagan.</p>}
           </section>
 

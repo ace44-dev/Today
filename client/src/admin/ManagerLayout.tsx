@@ -19,6 +19,7 @@ import {
   UserPlus,
   UsersRound,
   Wallet,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -52,6 +53,7 @@ const navigation: NavItem[] = [
   { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
   { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
   { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
+  { section: "NATIJA VA MOLIYA", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck },
   { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
   { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
   { section: "SOZLASH", label: "Dökon", path: "/admin/shop", icon: Gift },

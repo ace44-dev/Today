@@ -1202,6 +1202,76 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(closed.messages[1]).toMatchObject({ side: 'staff', text: 'Apellyatsiya qabul qilindi. Tiklandi' });
   });
 
+  it('measures manager student retention, lets superadmin award KPI at 90%+ and cancels the month KPI below it', async () => {
+    // Alohida menejer: boshqa testlar yaratgan guruhlar natijaga aralashmasin.
+    const managerId = Number((await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role, filial_id) VALUES ('E2E Saqlash menejer', 'e2e-retention@test.local', $1, 'manager', $2) RETURNING id`,
+      [await bcrypt.hash(PASSWORD, 10), filialId],
+    )).rows[0].id);
+    const login = await call('POST', '/auth/login', undefined, { email: 'e2e-retention@test.local', password: PASSWORD });
+    expect(login.status).toBe(200);
+    tokens.retmgr = login.data.accessToken;
+    const group = (await db.query(
+      `INSERT INTO groups (name, subject, level, monthly_fee, filial_id, manager_user_id) VALUES ('E2E Saqlash', 'E2E Fan', 1, 100000, $1, $2) RETURNING id`,
+      [filialId, managerId],
+    )).rows[0].id as number;
+    const student = async (n: number, joined = '2026-11-05') => {
+      const id: string = (await db.query(`INSERT INTO student_intakes (full_name, phone1, subjects, consent) VALUES ($1, '901112233', ARRAY['E2E Fan'], true) RETURNING id`, [`E2E Saq ${n}`])).rows[0].id;
+      await db.query('INSERT INTO group_members (group_id, student_id, joined_at) VALUES ($1, $2, $3)', [group, id, joined]);
+      return id;
+    };
+    const pay = (id: string, amount: number) => db.query(`INSERT INTO payments (student_id, group_id, amount, paid_at, filial_id) VALUES ($1, $2, $3, CURRENT_DATE, $4)`, [id, group, amount, filialId]);
+    const s1 = await student(1); await pay(s1, 200000); // 2 oylik to'langan
+    const s2 = await student(2); await pay(s2, 200000);
+    const s3 = await student(3); await pay(s3, 100000); // faqat 1 oy: to'lamagan
+    const s4 = await student(4); // ketadi
+    const s5 = await student(5); // boshqa guruhga o'tadi: hisobga kirmaydi
+    const s6 = await student(6); await pay(s6, 200000);
+    await student(7, '2026-12-10'); // oy ichida qo'shilgan: bu oy hisobga kirmaydi
+    for (const [id, reason] of [[s4, 'price'], [s5, 'moved_group']] as const) {
+      await db.query('DELETE FROM group_members WHERE group_id = $1 AND student_id = $2', [group, id]);
+      await db.query('INSERT INTO group_departures (group_id, student_id, reason) VALUES ($1, $2, $3)', [group, id, reason]);
+    }
+    const period = (await db.query(`SELECT to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') AS p`)).rows[0].p as string;
+
+    const mine = await call('GET', `/retention?period=${period}`, 'retmgr');
+    expect(mine.status).toBe(200);
+    const own = mine.data.managers[0];
+    expect(own).toMatchObject({ managerId, total: 5, left: 1, unpaid: 1, retained: 3, percent: 60, passed: false, provisional: true, cancelled: false, threshold: 90 });
+    const statusOf = (name: string) => mine.data.students.find((s: { fullName: string }) => s.fullName === name)?.status;
+    expect([statusOf('E2E Saq 1'), statusOf('E2E Saq 3'), statusOf('E2E Saq 4'), statusOf('E2E Saq 5'), statusOf('E2E Saq 7')]).toEqual(['retained', 'unpaid', 'left', undefined, undefined]);
+
+    // Shart bajarilmagan: KPI belgilab bo'lmaydi; menejer o'zi belgilay olmaydi
+    expect((await call('POST', '/retention/award', 'superadmin', { userId: managerId, period, amount: 500000 })).status).toBe(403);
+    expect((await call('POST', '/retention/award', 'retmgr', { userId: managerId, period, amount: 500000 })).status).toBe(403);
+    expect((await call('GET', '/retention', 'examiner')).status).toBe(403);
+
+    // To'lamagan o'quvchi to'laydi, ketgan yozuv olib tashlanadi: 4/4 = 100%
+    await pay(s3, 100000);
+    await db.query('DELETE FROM group_departures WHERE group_id = $1 AND student_id = $2', [group, s4]);
+    await db.query('INSERT INTO group_members (group_id, student_id, joined_at) VALUES ($1, $2, $3)', [group, s4, '2026-11-05']);
+    await pay(s4, 200000);
+    const full = await call('GET', `/retention?period=${period}`, 'superadmin');
+    expect(full.status).toBe(200);
+    expect(full.data.managers.find((m: { managerId: number }) => m.managerId === managerId)).toMatchObject({ total: 5, retained: 5, percent: 100, passed: true });
+    const award = await call('POST', '/retention/award', 'superadmin', { userId: managerId, period, amount: 500000 });
+    expect(award.status).toBe(201);
+    const afterAward = (await call('GET', `/kpi?period=${period}`, 'superadmin')).data.employees.find((e: { id: number }) => e.id === managerId);
+    expect(afterAward.kpiAmount).toBe(500000);
+    expect((await call('POST', '/retention/award', 'superadmin', { userId: managerId, period, amount: 0 })).data.awardAmount).toBeNull();
+
+    // Yopilgan oy, shart bajarilmagan: menejerning shu oydagi KPI'si bekor
+    await db.query(
+      `INSERT INTO retention_results (period, manager_user_id, total, left_count, unpaid_count, retained_count, percent, passed, closed) VALUES ('2027-03', $1, 10, 2, 1, 7, 70.0, false, true)`,
+      [managerId],
+    );
+    await db.query(`INSERT INTO kpi_entries (user_id, rule_key, amount, period, ref_type, ref_id, label) VALUES ($1, 'task', 150000, '2027-03', 'e2e', $2, 'E2E')`, [managerId, `e2e-${managerId}`]);
+    const cancelled = (await call('GET', '/kpi?period=2027-03', 'superadmin')).data.employees.find((e: { id: number }) => e.id === managerId);
+    expect(cancelled).toMatchObject({ cancelled: true, kpiAmount: 0, cancelledAmount: 150000 });
+    const ownMonths = (await call('GET', '/kpi/me', 'retmgr')).data.months as { period: string; cancelled: boolean; kpiAmount: number }[];
+    expect(ownMonths.find((m) => m.period === '2027-03')).toMatchObject({ cancelled: true, kpiAmount: 0 });
+  });
+
   it('validates input', async () => {
     expect((await call('POST', '/book-orders', 'manager', { items: [] })).status).toBe(400);
     expect((await call('POST', '/books', 'manager', { title: 'E2E x', unknownField: 1 })).status).toBe(400);

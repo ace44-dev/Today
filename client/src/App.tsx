@@ -51,6 +51,7 @@ import BookOrdersPage from './admin/BookOrdersPage';
 import RoomsPage from './admin/RoomsPage';
 import ShopPage from './admin/ShopPage';
 import FinancePage from './admin/FinancePage';
+import RetentionPage from './admin/RetentionPage';
 import AccountantProtectedRoute from './accountant/AccountantProtectedRoute';
 import AccountantShell from './accountant/AccountantShell';
 import AccountantDashboard from './accountant/AccountantDashboard';
@@ -202,6 +203,7 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
             <Route path="messages" element={<MessagesInboxPage />} />
+            <Route path="retention" element={<RetentionPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
