@@ -619,7 +619,7 @@ export default function StudentProfilePage() {
       <div className="flex flex-wrap justify-end gap-2"><TransferStudentButton studentId={student.id} /></div>
       <JourneyTimeline studentId={student.id} />
       <StudentExamResults studentId={student.id} />
-      {getUserRole() === "manager" && <StudentAccountCard studentId={student.id} />}
+      {(getUserRole() === "manager" || getUserRole() === "head_manager") && <StudentAccountCard studentId={student.id} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Davomat" value={attendance.rate === null ? "—" : `${attendance.rate}%`} hint={`${attendance.lessons} ta darsdan`} tone={attendance.rate !== null && attendance.rate < 75 ? "text-red-600" : undefined} />

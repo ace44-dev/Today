@@ -4,7 +4,7 @@ import { readSharedCookie, removeSharedCookie, writeSharedCookie } from './share
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
 /** `publisher` — nashriyot/tipografiya xodimi (kitoblarni bosib chiqaradi). */
-export type StaffRole = 'superadmin' | 'manager' | 'examiner' | 'publisher' | 'yurist' | 'accountant' | 'support_teacher' | 'hr';
+export type StaffRole = 'superadmin' | 'manager' | 'examiner' | 'publisher' | 'yurist' | 'accountant' | 'support_teacher' | 'hr' | 'head_manager' | 'chief_accountant' | 'head_teacher';
 /**
  * `warehouse` — ombor mudiri, `branch` — filialdagi kitob buyurtmachisi.
  * Ular admin paneliga kirmaydi: har biri o'z modulida ishlaydi.
@@ -12,8 +12,8 @@ export type StaffRole = 'superadmin' | 'manager' | 'examiner' | 'publisher' | 'y
 export type AppRole = StaffRole | 'author' | 'teacher' | 'warehouse' | 'branch' | 'tablet';
 
 /** Admin paneliga kira oladigan rollar (yurist o'z `yurist.` modulida ishlaydi). */
-const STAFF_ROLES: StaffRole[] = ['superadmin', 'manager', 'examiner', 'publisher'];
-const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'author', 'yurist', 'accountant', 'support_teacher', 'hr', 'teacher', 'warehouse', 'branch', 'tablet'];
+const STAFF_ROLES: StaffRole[] = ['superadmin', 'manager', 'head_manager', 'head_teacher', 'examiner', 'publisher'];
+const LOGIN_ROLES: AppRole[] = [...STAFF_ROLES, 'author', 'yurist', 'accountant', 'chief_accountant', 'support_teacher', 'hr', 'teacher', 'warehouse', 'branch', 'tablet'];
 
 export interface AdminUser {
   id: number;
@@ -277,14 +277,17 @@ export function getUserRole(): AppRole | null {
   return getAdminUser()?.role ?? null;
 }
 
+/** Menejer paneliga kiradigan rollar: menejer va bosh menejer. */
+export const isManagerRole = (role: AppRole | null | undefined): boolean => role === 'manager' || role === 'head_manager';
+
 /** Rol bo'yicha kirgandan keyin birinchi ochiladigan sahifa (admin moduli ichida). */
 export function homePathFor(role: AppRole): string {
-  if (role === 'manager') return '/admin/tasks';
+  if (role === 'manager' || role === 'head_manager' || role === 'head_teacher') return '/admin/tasks';
   if (role === 'examiner') return '/admin/exam';
   if (role === 'publisher') return '/admin/book-orders';
   if (role === 'author') return '/';
   if (role === 'yurist') return '/';
-  if (role === 'accountant') return '/';
+  if (role === 'accountant' || role === 'chief_accountant') return '/';
   if (role === 'hr') return '/';
   if (role === 'support_teacher') return '/';
   if (role === 'teacher') return '/';

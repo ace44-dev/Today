@@ -20,7 +20,7 @@ export default function TransferStudentButton({ studentId }: { studentId: string
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (role !== "manager" && role !== "superadmin") return;
+    if (role !== "manager" && role !== "head_manager" && role !== "superadmin") return;
     // Menejer faqat öz filialidan boşqasiga ko‘çiradi; superadminda o‘quvçi filialini server tekshiradi.
     Promise.all([getTransferTargets(), role === "manager" ? getMyFilials() : Promise.resolve([])])
       .then(([list, mine]) => setTargets(list.filter((item) => !mine.some((own) => own.id === item.id))))

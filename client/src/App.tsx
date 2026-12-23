@@ -167,25 +167,28 @@ function panelRoutes(base: string) {
         <Route path={root} element={<PanelShell />}>
           <Route index element={<PanelHome dashboard={<AdminDashboard />} base={base} />} />
 
-          <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager', 'head_teacher']} />}>
+            <Route path="course-plans" element={<CoursePlansAdminPage />} />
+            <Route path="groups" element={<GroupsPage />} />
+            <Route path="rooms" element={<RoomsPage />} />
+            <Route path="attendance" element={<AttendancePage />} />
+            <Route path="results" element={<ResultsReviewPage />} />
+            <Route path="events" element={<EventsManagePage />} />
+            <Route path="makeups" element={<MakeupsPage mode="manage" />} />
+          </Route>
+
+          <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
             <Route path="students" element={<StudentsPage />} />
             <Route path="roster" element={<StudentsPage mode="enrolled" />} />
             <Route path="untested" element={<StudentsPage mode="untested" />} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
-            <Route path="course-plans" element={<CoursePlansAdminPage />} />
             <Route path="students/import" element={<StudentsImportPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
             <Route path="students/:id/edit" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="transfers" element={<TransfersPage />} />
-            <Route path="groups" element={<GroupsPage />} />
-            <Route path="rooms" element={<RoomsPage />} />
             <Route path="shop" element={<ShopPage />} />
             <Route path="finance" element={<FinancePage />} />
-            <Route path="attendance" element={<AttendancePage />} />
-            <Route path="results" element={<ResultsReviewPage />} />
-            <Route path="events" element={<EventsManagePage />} />
-            <Route path="makeups" element={<MakeupsPage mode="manage" />} />
             <Route path="attendance-desk" element={<Navigate to={`${base}/attendance`} replace />} />
           </Route>
 
@@ -197,7 +200,7 @@ function panelRoutes(base: string) {
             <Route path="exam/results" element={<ExamResultsPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute roles={['superadmin', 'manager']} />}>
+          <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
             <Route path="messages" element={<MessagesInboxPage />} />
           </Route>
 

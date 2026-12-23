@@ -8,7 +8,7 @@ import { CreateShopItemDto, ShopService, UpdateShopItemDto } from './shop.servic
 @ApiTags('Shop')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('superadmin', 'manager')
+@Roles('superadmin', 'manager', 'head_manager')
 @Controller('shop-items')
 export class ShopController {
   constructor(private readonly shop: ShopService) {}

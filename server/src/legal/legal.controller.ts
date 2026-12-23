@@ -21,14 +21,14 @@ export class LegalController {
   constructor(private readonly legal: LegalService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'yurist', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'yurist', 'accountant', 'chief_accountant')
   list(@CurrentFilial() scope: FilialScope) {
     return this.legal.list(scope);
   }
 
   // Shikoyatni moliya (superadmin/menejer/buxgalter) yuboradi.
   @Post()
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   create(@Body() dto: CreateCaseDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.legal.create(dto, request.user!.sub, scope);
   }
@@ -96,7 +96,7 @@ export class LegalController {
   }
 
   @Post(':id/attachments')
-  @Roles('superadmin', 'yurist', 'manager')
+  @Roles('superadmin', 'yurist', 'manager', 'head_manager')
   attach(@Param('id', ID) id: number, @Body() dto: AttachmentDto, @Req() request: AuthenticatedRequest) {
     return this.legal.addAttachment(id, dto, request.user!.sub);
   }

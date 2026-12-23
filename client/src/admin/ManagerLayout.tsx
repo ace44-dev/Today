@@ -71,6 +71,7 @@ export default function ManagerLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const user = getAdminUser();
   const branch = user?.branchName?.trim();
+  const roleName = user?.role === "head_manager" ? "Bosh menejer" : "Menejer";
   const { pathname } = useLocation();
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
@@ -108,7 +109,7 @@ export default function ManagerLayout() {
         </nav>
 
         <div className="mg-side-foot">
-          <UserBlock name={user?.fullName ?? "Menejer"} roleLabel={branch ? `Menejer · ${branch}` : "Menejer"} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
+          <UserBlock name={user?.fullName ?? "Menejer"} roleLabel={branch ? `${roleName} · ${branch}` : roleName} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
         </div>
       </aside>
 
@@ -134,7 +135,7 @@ export default function ManagerLayout() {
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />
-            <span className="mg-role"><i />Menejer</span>
+            <span className="mg-role"><i />{roleName}</span>
           </div>
         </header>
 

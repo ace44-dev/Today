@@ -18,7 +18,7 @@ const today = () => tashkentClock(new Date()).date;
 export class HrProbationController {
   constructor(private readonly probation: HrProbationService) {}
 
-  @Roles('superadmin', 'hr', 'accountant')
+  @Roles('superadmin', 'hr', 'accountant', 'chief_accountant')
   @Get('pay-settings')
   settings() {
     return this.probation.listSettings();
@@ -30,7 +30,7 @@ export class HrProbationController {
     return this.probation.upsertSettings(dto, request.user!.sub);
   }
 
-  @Roles('superadmin', 'hr', 'accountant')
+  @Roles('superadmin', 'hr', 'accountant', 'chief_accountant')
   @Get('employees/:id/probation')
   overview(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
     return this.probation.overview(id, scope);

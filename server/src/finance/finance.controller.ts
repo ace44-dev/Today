@@ -50,7 +50,7 @@ export class FinanceController {
   ) {}
 
   @Get('payments')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   listPayments(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -72,25 +72,25 @@ export class FinanceController {
   }
 
   @Post('payments')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   createPayment(@Body() dto: CreatePaymentDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.financeService.createPayment(dto, request.user!.sub, scope);
   }
 
   @Get('payment-methods')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   paymentMethods() {
     return this.financeService.listPaymentMethods();
   }
 
   @Post('payment-methods')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   createPaymentMethod(@Body() dto: PaymentMethodDto) {
     return this.financeService.createPaymentMethod(dto.label);
   }
 
   @Patch('payment-methods/:key')
-  @Roles('superadmin')
+  @Roles('superadmin', 'chief_accountant')
   updatePaymentMethod(@Param('key') key: string, @Body() dto: UpdatePaymentMethodDto) {
     return this.financeService.updatePaymentMethod(key, dto);
   }
@@ -103,7 +103,7 @@ export class FinanceController {
   }
 
   @Get('expenses')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   listExpenses(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -117,7 +117,7 @@ export class FinanceController {
   }
 
   @Post('expenses')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.financeService.createExpense(dto, request.user!.sub, scope);
   }
@@ -130,25 +130,25 @@ export class FinanceController {
   }
 
   @Get('plan')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   plan(@Query('month') month: string | undefined, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.financeService.monthPlan(month, request.user!.sub, request.user!.role, scope);
   }
 
   @Get('course-prices')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   coursePrices() {
     return this.financeService.coursePrices();
   }
 
   @Put('course-prices')
-  @Roles('superadmin')
+  @Roles('superadmin', 'chief_accountant')
   saveCoursePrices(@Body() dto: SaveCoursePricesDto) {
     return this.financeService.saveCoursePrices(dto.items);
   }
 
   @Get('debts')
-  @Roles('superadmin', 'manager', 'yurist', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'yurist', 'accountant', 'chief_accountant')
   debts(
     @Query('groupId') groupId?: string,
     @Query('q') q?: string,
@@ -166,14 +166,14 @@ export class FinanceController {
 
   /** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan. */
   @Get('group-status')
-  @Roles('superadmin', 'manager', 'accountant')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant')
   groupStatus(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('period') period?: string) {
     return this.payroll.groupStatus(period, scope, owner(request));
   }
 
   /** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi. */
   @Get('teacher-payroll')
-  @Roles('superadmin')
+  @Roles('superadmin', 'chief_accountant')
   teacherPayroll(@CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
     return this.payroll.payroll(period, scope);
   }
@@ -190,7 +190,7 @@ export class FinanceController {
   }
 
   @Get('report')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   @UseGuards(RateLimitGuard)
   @RateLimit(10, 60)
   async exportReport(
@@ -210,7 +210,7 @@ export class FinanceController {
   }
 
   @Get('summary')
-  @Roles('superadmin', 'accountant')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
   summary(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('months') months?: string) {
     const parsed = Math.floor(Number(months));
     return this.financeService.summary(parsed >= 1 && parsed <= 36 ? parsed : 12, scope, owner(request));

@@ -12,7 +12,7 @@ export default function PanelHome({ dashboard }: { dashboard: ReactNode; base: s
 
   if (role === 'publisher') return <ModuleRedirect module="publisher" />;
 
-  if (role === 'manager' || role === 'examiner') {
+  if (role === 'manager' || role === 'head_manager' || role === 'head_teacher' || role === 'examiner') {
     return <Navigate to={panelPath(homePathFor(role))} replace />;
   }
 

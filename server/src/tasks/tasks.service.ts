@@ -24,6 +24,13 @@ import { KPI_ROLES } from '../kpi/kpi.dto.js';
 /** Vazifa oladigan rollar: tizimga kira oladigan barcha xodimlar (o'quvchilar bundan tashqari). */
 /** Vazifa olishi mumkin bo'lganlar: planshet akkaunti shaxs emas, unga vazifa berilmaydi. */
 const ASSIGNEE_ROLES: readonly string[] = STAFF_ROLES.filter((role) => role !== 'tablet');
+/** Vazifa beradigan (superadmin bo'lmagan) rollar va ularga topshirish mumkin bo'lgan rollar. */
+const ASSIGNER_TARGETS: Record<string, readonly string[]> = {
+  manager: ['teacher'],
+  head_manager: ['manager', 'examiner', 'teacher'],
+  head_teacher: ['teacher', 'support_teacher'],
+  chief_accountant: ['accountant'],
+};
 const MAX_KPI = 500_000_000;
 
 export class TaskStepDto {
@@ -170,7 +177,7 @@ export class TasksService {
   async list(user: { sub: number; role: string }, scope: FilialScope, filters: { assigneeId?: number; status?: string } = {}) {
     const params: unknown[] = [scope.ids];
     const where: string[] = [`EXISTS (SELECT 1 FROM users au WHERE au.id = t.assignee_id AND ${userInScope('au', '$1', scope)})`];
-    if (user.role === 'manager') {
+    if (user.role in ASSIGNER_TARGETS) {
       params.push(user.sub);
       where.push(`(t.assignee_id = $${params.length} OR t.created_by = $${params.length})`);
       if (filters.assigneeId) {
@@ -245,7 +252,7 @@ export class TasksService {
 
   async get(id: number, user: { sub: number; role: string }) {
     const row = await this.getRow(id);
-    if (user.role !== 'superadmin' && row.assigneeId !== user.sub && !(user.role === 'manager' && row.createdById === user.sub)) {
+    if (user.role !== 'superadmin' && row.assigneeId !== user.sub && !(user.role in ASSIGNER_TARGETS && row.createdById === user.sub)) {
       throw new ForbiddenException('Bu vazifa sizga berilmagan.');
     }
     return present(row);
@@ -262,7 +269,7 @@ export class TasksService {
 
   /** Vazifa berish mumkin bo'lgan rollar: superadmin — hamma xodim, menejer — faqat o'qituvchilar. */
   private assigneeRolesFor(actorRole: string): readonly string[] {
-    return actorRole === 'manager' ? ['teacher'] : ASSIGNEE_ROLES;
+    return ASSIGNER_TARGETS[actorRole] ?? ASSIGNEE_ROLES;
   }
 
   /** Vazifa berish mumkin bo'lgan faol xodimlar. */

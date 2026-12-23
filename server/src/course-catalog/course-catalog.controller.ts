@@ -13,7 +13,7 @@ export class CourseCatalogController {
   constructor(private readonly catalog: CourseCatalogService) {}
 
   @Get()
-  @Roles('superadmin', 'manager', 'accountant', 'examiner')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant', 'examiner', 'head_teacher')
   list(@Req() request: AuthenticatedRequest) {
     return this.catalog.list(request.user!.role === 'superadmin');
   }

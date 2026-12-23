@@ -16,7 +16,7 @@ export class PsychController {
 
   /** Planshet va imtihonchi: faol savollar (e'tibor belgilarisiz). */
   @Get()
-  @Roles('superadmin', 'manager', 'examiner', 'tablet', 'author')
+  @Roles('superadmin', 'manager', 'head_manager', 'examiner', 'tablet', 'author', 'head_teacher')
   forStudent() {
     return this.psych.listForStudent();
   }

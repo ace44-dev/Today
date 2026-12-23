@@ -9,6 +9,9 @@ import { SetMetadata } from '@nestjs/common';
  * `support_teacher` — yordamchi o'qituvchi: o'quvchi kelmagan darslarni o'tib beradi va shu dars puli unga hisoblanadi.
  * `accountant` — buxgalter (to'lovlar, qarzdorlar, xarajatlar va moliyaviy xulosa).
  * `hr` — kadrlar bo'limi: xodimlar kartasi, davomat va smenalar (markaziy rol).
+ * `head_manager` — bosh menejer: hamma filial menejerlari, qabul va guruhlar ustidan nazorat (markaziy rol).
+ * `chief_accountant` — bosh moliyachi: hamma filial moliyasi, moliyachilar KPI va rejasi (markaziy rol).
+ * `head_teacher` — head teacher: o'qituvchilar, kurs rejasi, guruhlar va akademik sifat nazorati (markaziy rol).
  */
 export const STAFF_ROLES = [
   'superadmin',
@@ -24,6 +27,9 @@ export const STAFF_ROLES = [
   'accountant',
   'support_teacher',
   'hr',
+  'head_manager',
+  'chief_accountant',
+  'head_teacher',
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 

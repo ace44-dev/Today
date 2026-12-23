@@ -61,6 +61,9 @@ const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   accountant: [],
   hr: [],
   support_teacher: [],
+  head_manager: ["cancelled", "delivered"],
+  chief_accountant: [],
+  head_teacher: [],
   warehouse: ["cancelled", "delivered"],
   branch: ["cancelled", "delivered"],
   tablet: [],
@@ -83,7 +86,7 @@ function Badge({ className, children }: { className: string; children: React.Rea
 
 export default function BookOrdersPage() {
   const role = getUserRole() ?? "superadmin";
-  const canCreate = role === "superadmin" || role === "manager";
+  const canCreate = role === "superadmin" || role === "manager" || role === "head_manager";
 
   const [filter, setFilter] = useState<OrderStatus | "active" | "all">("active");
   const [query, setQuery] = useState("");
@@ -340,7 +343,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
 
   const closed = order?.status === "delivered" || order?.status === "cancelled";
   const canPrice = !!order && !closed;
-  const canPay = (role === "superadmin" || role === "manager") && !!order && order.status !== "cancelled";
+  const canPay = (role === "superadmin" || role === "manager" || role === "head_manager") && !!order && order.status !== "cancelled";
   const nextStatuses = order ? TRANSITIONS[order.status].filter((s) => ROLE_TARGETS[role].includes(s)) : [];
 
   const draftTotal = order

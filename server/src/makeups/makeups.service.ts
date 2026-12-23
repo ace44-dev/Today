@@ -6,7 +6,7 @@ import { syncMakeups } from './makeups-sync.js';
 import { PERIOD, type AssignMakeupDto, type CompleteMakeupDto, type UpdateMakeupSettingsDto } from './makeups.dto.js';
 
 type Actor = { sub: number; role: string };
-const MANAGE_ROLES = ['superadmin', 'manager'];
+const MANAGE_ROLES = ['superadmin', 'manager', 'head_manager', 'head_teacher'];
 
 const MAKEUP_SELECT = `
   SELECT m.id, m.status, m.scheduled_date::text AS "scheduledDate", m.topic, m.note, m.completed_at AS "completedAt",

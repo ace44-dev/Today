@@ -19,13 +19,13 @@ import { readSelfie } from './hr-selfie.storage.js';
 export class HrAttendanceController {
   constructor(private readonly attendance: HrAttendanceService) {}
 
-  @Roles('superadmin', 'manager', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'hr', 'head_teacher')
   @Get('day')
   day(@CurrentFilial() scope: FilialScope, @Query('date') date?: string, @Query('filialId') filialId?: string) {
     return this.attendance.day(date, scope, filialId ? Number(filialId) || undefined : undefined);
   }
 
-  @Roles('superadmin', 'manager', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'hr', 'head_teacher')
   @Patch(':id/review')
   review(
     @Param('id', ParseIntPipe) id: number,
@@ -36,7 +36,7 @@ export class HrAttendanceController {
     return this.attendance.review(id, dto, request.user!.sub, scope);
   }
 
-  @Roles('superadmin', 'manager', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'hr', 'head_teacher')
   @Get(':id/photo/:kind')
   async photo(
     @Param('id', ParseIntPipe) id: number,
@@ -52,7 +52,7 @@ export class HrAttendanceController {
     return new StreamableFile(data);
   }
 
-  @Roles('superadmin', 'manager', 'hr')
+  @Roles('superadmin', 'manager', 'head_manager', 'hr', 'head_teacher')
   @Get('shifts')
   shifts() {
     return this.attendance.listShifts();

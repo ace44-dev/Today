@@ -19,7 +19,7 @@ const currentMonth = () => today().slice(0, 7);
 export class HrPayrollController {
   constructor(private readonly payroll: HrPayrollService) {}
 
-  @Roles('superadmin', 'hr', 'manager')
+  @Roles('superadmin', 'hr', 'manager', 'head_manager')
   @Get('leaves')
   leaves(@CurrentFilial() scope: FilialScope, @Query('status') status?: string, @Query('filialId') filialId?: string) {
     return this.payroll.listAll(scope, status, filialId ? Number(filialId) : undefined);
@@ -31,14 +31,14 @@ export class HrPayrollController {
     return this.payroll.createByHr(dto, request.user!.sub, scope, today());
   }
 
-  @Roles('superadmin', 'hr', 'manager')
+  @Roles('superadmin', 'hr', 'manager', 'head_manager')
   @Post('leaves/:id/decide')
   @HttpCode(HttpStatus.OK)
   decide(@Param('id', ParseIntPipe) id: number, @Body() dto: LeaveDecisionDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.payroll.decide(id, dto, request.user!.sub, scope);
   }
 
-  @Roles('superadmin', 'hr', 'accountant')
+  @Roles('superadmin', 'hr', 'accountant', 'chief_accountant')
   @Get('payroll')
   list(@CurrentFilial() scope: FilialScope, @Query('month') month?: string, @Query('filialId') filialId?: string) {
     return this.payroll.list(/^\d{4}-\d{2}$/.test(month ?? '') ? (month as string) : currentMonth(), scope, filialId ? Number(filialId) : undefined);
@@ -51,7 +51,7 @@ export class HrPayrollController {
     return this.payroll.generate(dto, scope, today());
   }
 
-  @Roles('superadmin', 'hr', 'accountant')
+  @Roles('superadmin', 'hr', 'accountant', 'chief_accountant')
   @Get('payroll/:id')
   detail(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
     return this.payroll.detail(id, scope);
@@ -76,7 +76,7 @@ export class HrPayrollController {
     return this.payroll.approve(id, request.user!.sub, scope);
   }
 
-  @Roles('superadmin', 'hr', 'accountant')
+  @Roles('superadmin', 'hr', 'accountant', 'chief_accountant')
   @Post('payroll/:id/pay')
   @HttpCode(HttpStatus.OK)
   pay(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {

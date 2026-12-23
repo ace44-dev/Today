@@ -186,7 +186,7 @@ export function isPanelHost(hostname = window.location.hostname): boolean {
 
 /** Rolga mos panel subdomeni: menejer — `manager.`, qolgan panel xodimlari — `superadmin.`. */
 export function panelModuleFor(role: string | null | undefined): 'superadmin' | 'manager' {
-  return role === 'manager' ? 'manager' : 'superadmin';
+  return role === 'manager' || role === 'head_manager' ? 'manager' : 'superadmin';
 }
 
 /** Panel yo'li: panel subdomenida '/admin' prefiksi olib tashlanadi. */
@@ -199,7 +199,8 @@ export function panelPath(path: string): string {
 export function moduleForRole(role: string | null | undefined): ModuleSubdomain {
   switch (role) {
     case 'yurist': return 'yurist';
-    case 'accountant': return 'accountant';
+    case 'accountant':
+    case 'chief_accountant': return 'accountant';
     case 'hr': return 'hr';
     case 'support_teacher': return 'support';
     case 'author': return 'author';
@@ -209,7 +210,8 @@ export function moduleForRole(role: string | null | undefined): ModuleSubdomain 
     case 'tablet': return 'qabul';
     case 'examiner': return 'examiner';
     case 'publisher': return 'publisher';
-    case 'manager': return 'manager';
+    case 'manager':
+    case 'head_manager': return 'manager';
     default: return 'superadmin';
   }
 }
@@ -218,7 +220,7 @@ export function moduleForRole(role: string | null | undefined): ModuleSubdomain 
 export function canEnterModule(role: string | null | undefined, module: ModuleSubdomain): boolean {
   if (!role) return false;
   if (role === 'superadmin') return true;
-  if (module === 'yurist') return role === 'yurist' || role === 'manager';
+  if (module === 'yurist') return role === 'yurist' || role === 'manager' || role === 'head_manager';
   return moduleForRole(role) === module;
 }
 

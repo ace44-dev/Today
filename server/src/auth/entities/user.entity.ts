@@ -20,7 +20,10 @@ export type UserRole =
   | 'yurist'
   | 'accountant'
   | 'hr'
-  | 'support_teacher';
+  | 'support_teacher'
+  | 'head_manager'
+  | 'chief_accountant'
+  | 'head_teacher';
 
 @Entity('users')
 export class User {

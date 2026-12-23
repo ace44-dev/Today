@@ -53,7 +53,7 @@ function sinceText(iso: string) {
 
 export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMode }) {
   const role = getUserRole();
-  const canManage = role === "superadmin" || role === "manager";
+  const canManage = role === "superadmin" || role === "manager" || role === "head_manager";
 
   const [stats, setStats] = useState<StudentStats | null>(null);
   const [filter, setFilter] = useState<StudentStatus | "all">("all");

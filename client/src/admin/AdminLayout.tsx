@@ -28,6 +28,9 @@ import {
   LineChart,
   CalendarRange,
   UsersRound,
+  DoorOpen,
+  CalendarCheck,
+  RefreshCcw,
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
@@ -53,6 +56,9 @@ const ROLE_LABELS: Record<AppRole, string> = {
   yurist: "Yurist",
   accountant: "Buxgalter",
   hr: "HR",
+  head_manager: "Bosh menejer",
+  chief_accountant: "Bosh moliyachi",
+  head_teacher: "Head teacher",
   support_teacher: "Support teacher",
   warehouse: "Ombor mudiri",
   branch: "Filial",
@@ -70,6 +76,7 @@ interface NavItem {
 
 const OWNER: AppRole[] = ["superadmin"];
 const EXAMINER: AppRole[] = ["examiner"];
+const HEAD_TEACHER: AppRole[] = ["head_teacher"];
 
 /**
  * Superadmin markaz egasi: pul, odamlar, KPI, o'quv nazorati, sayt va sozlamalar.
@@ -79,7 +86,14 @@ const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boşqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: OWNER, end: true },
   { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: OWNER },
   { section: "ASOSIY", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: OWNER },
-  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher"] },
+  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher", "head_teacher"] },
+  { section: "ÖQUV NAZORATI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RefreshCcw, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: HEAD_TEACHER },
   { section: "ODAMLAR", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: OWNER },
   { section: "ODAMLAR", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
   { section: "ODAMLAR", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: OWNER },

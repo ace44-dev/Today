@@ -7,9 +7,9 @@ import type { CreateThreadDto, PostDto } from './messages.dto.js';
 type Actor = { sub: number; role: string };
 type Kind = 'general' | 'appeal' | 'legal';
 
-const ROLE_LABEL: Record<string, string> = { superadmin: 'Superadmin', manager: 'Menejer', yurist: 'Yurist', teacher: 'Öqituvçi' };
+const ROLE_LABEL: Record<string, string> = { superadmin: 'Superadmin', manager: 'Menejer', head_manager: 'Bosh menejer', yurist: 'Yurist', teacher: 'Öqituvçi' };
 /** Xodim qaysi suhbat turlarini ko'radi: admin — hammasi, menejer — umumiy va apellyatsiya, yurist — yuridik. */
-const STAFF_KINDS: Record<string, Kind[]> = { superadmin: ['general', 'appeal', 'legal'], manager: ['general', 'appeal'], yurist: ['legal'] };
+const STAFF_KINDS: Record<string, Kind[]> = { superadmin: ['general', 'appeal', 'legal'], manager: ['general', 'appeal'], head_manager: ['general', 'appeal'], yurist: ['legal'] };
 
 const THREAD_SELECT = `
   SELECT t.id::text AS id, t.kind, t.subject, t.teacher_id AS "teacherId", t.teacher_name AS "teacherName", t.status,

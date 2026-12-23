@@ -62,7 +62,7 @@ export default function GroupsPage() {
 
   useEffect(() => {
     getGroupTeachers().then(setTeachers).catch(() => undefined);
-    if (role === "manager") getGroupCanAssign().then((result) => setCanAssign(result.canAssign)).catch(() => undefined);
+    if (role === "manager" || role === "head_manager") getGroupCanAssign().then((result) => setCanAssign(result.canAssign)).catch(() => undefined);
   }, [role]);
 
   useEffect(() => {

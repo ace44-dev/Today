@@ -33,6 +33,9 @@ const ROLE_LABELS: Record<string, string> = {
   accountant: "Buxgalter",
   hr: "HR",
   support_teacher: "Support teacher",
+  head_manager: "Bosh menejer",
+  chief_accountant: "Bosh moliyachi",
+  head_teacher: "Head teacher",
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
@@ -603,7 +606,7 @@ function StaffSummary({ stats, selectedId, onSelect }: { stats: TaskStats; selec
 export default function TasksPage() {
   const role = getAdminUser()?.role;
   const isSuperadmin = role === "superadmin";
-  const isAdmin = isSuperadmin || role === "manager";
+  const isAdmin = isSuperadmin || role === "manager" || role === "head_manager" || role === "head_teacher" || role === "chief_accountant";
   const [tasks, setTasks] = useState<Task[]>([]);
   const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
   const [loading, setLoading] = useState(true);
