@@ -1,4 +1,5 @@
 import { useEffect, useRef, type InputHTMLAttributes } from 'react';
+import { amountToWords } from '../lib/amountWords';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'min' | 'max' | 'step' | 'inputMode'> & {
   value: string | number;
@@ -8,6 +9,12 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onC
   max?: number | string;
   /** Kasr qismi (tiyin) kerak bo'lsa. */
   decimals?: boolean;
+  /** Kiritilgan summani so'z bilan inputning tagida ko'rsatadi (standart: yoqiq). Foiz kabi pul bo'lmagan maydonda `false`. */
+  words?: boolean;
+  /** So'z yozuvidagi birlik (standart «söm»). */
+  unit?: string;
+  /** So'z yozuvi bor paytda input o'ralgani uchun joylashuv sinflari (flex-1, w-40 ...) shu yerga beriladi. */
+  wrapperClassName?: string;
 };
 
 const group = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -31,9 +38,10 @@ function clean(text: string, decimals: boolean): string {
 
 /**
  * Pul va katta sonlar uchun maydon: yozilganda minglar vergul bilan ajratiladi (1,250,000).
+ * Pastida summa so'z bilan chiqadi («bir million ikki yuz ming söm»): xato yozilganini darrov ko'rish uchun.
  * `onChange` ga toza son beriladi. `min`/`max` brauzer tekshiruvi sifatida ishlaydi (forma yuborilmaydi).
  */
-export default function MoneyInput({ value, onChange, min, max, decimals = false, className, ...rest }: Props) {
+export default function MoneyInput({ value, onChange, min, max, decimals = false, words = true, unit = 'söm', wrapperClassName, className, ...rest }: Props) {
   const ref = useRef<HTMLInputElement>(null);
   const raw = value === null || value === undefined ? '' : String(value);
   const shown = format(raw, decimals);
@@ -71,5 +79,15 @@ export default function MoneyInput({ value, onChange, min, max, decimals = false
     });
   }
 
-  return <input {...rest} ref={ref} type="text" inputMode={decimals ? 'decimal' : 'numeric'} autoComplete="off" className={className} value={shown} onChange={handle} />;
+  const input = <input {...rest} ref={ref} type="text" inputMode={decimals ? 'decimal' : 'numeric'} autoComplete="off" className={className} value={shown} onChange={handle} />;
+  if (!words) return input;
+
+  const spoken = amountToWords(raw, unit);
+  return (
+    <span className={`block min-w-0 ${wrapperClassName ?? ''}`}>
+      {input}
+      {/* w-0 + min-w-full: yozuv uzun bo'lsa ham input kengligini o'zgartirmaydi, faqat qatorga o'raladi. */}
+      {spoken && <span className="mt-1 block w-0 min-w-full text-xs font-medium leading-snug text-emerald-700 first-letter:uppercase" aria-live="polite">{spoken}</span>}
+    </span>
+  );
 }
