@@ -62,6 +62,10 @@ export class UpsertPaySettingsDto {
   /** Jarimalar: ruxsatsiz (ta'til so'ramagan yoki rad etilgan) kelmagan har ish kuni uchun summa. */
   @ValidateIf((o: UpsertPaySettingsDto) => o.absentPenaltyPerDay != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
   absentPenaltyPerDay?: number | null;
+
+  /** Jarimalar: kurs (yo'riqnoma) yakuniy imtihonidan o'tolmagan yoki topshirmagan har holat uchun summa. */
+  @ValidateIf((o: UpsertPaySettingsDto) => o.courseExamPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  courseExamPenalty?: number | null;
 }
 
 export class StartProbationDto {

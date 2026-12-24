@@ -9,7 +9,7 @@ type Actor = { sub: number; role: string };
 const MANAGE_ROLES = ['superadmin', 'manager', 'head_manager', 'head_teacher'];
 
 const MAKEUP_SELECT = `
-  SELECT m.id, m.status, m.scheduled_date::text AS "scheduledDate", m.topic, m.note, m.completed_at AS "completedAt",
+  SELECT m.id, m.status, m.kind, m.assignee, m.scheduled_date::text AS "scheduledDate", m.topic, m.note, m.completed_at AS "completedAt",
          m.support_teacher_id AS "supportTeacherId", st.full_name AS "supportTeacherName",
          l.id AS "lessonId", l.lesson_date::text AS "lessonDate", l.topic AS "lessonTopic",
          s.id AS "studentId", s.full_name AS "studentName", g.id AS "groupId", g.name AS "groupName",
@@ -45,7 +45,7 @@ export class MakeupsService {
     }
     if (!MANAGE_ROLES.includes(actor.role)) {
       params.push(actor.sub);
-      where.push(`(m.status = 'open' OR m.support_teacher_id = $${params.length})`);
+      where.push(`m.assignee = 'support' AND (m.status = 'open' OR m.support_teacher_id = $${params.length})`);
     }
     return this.dataSource.query(
       `${MAKEUP_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY (m.status = 'open') DESC, l.lesson_date DESC, m.id DESC LIMIT 500`,
@@ -74,7 +74,7 @@ export class MakeupsService {
       const row = await this.lockMakeup(manager, id);
       if (row.status !== 'open') throw new ConflictException('Bu dars allaqaçon olingan yoki bekor qilingan.');
       await manager.query(
-        `UPDATE makeup_lessons SET status = 'assigned', support_teacher_id = $2, scheduled_date = $3, updated_at = now() WHERE id = $1`,
+        `UPDATE makeup_lessons SET status = 'assigned', assignee = 'support', support_teacher_id = $2, scheduled_date = $3, updated_at = now() WHERE id = $1`,
         [id, actor.sub, scheduledDate ?? null],
       );
     });
@@ -89,7 +89,7 @@ export class MakeupsService {
       const row = await this.lockMakeup(manager, id);
       if (row.status === 'done' || row.status === 'cancelled') throw new ConflictException('Bu dars yakunlangan yoki bekor qilingan.');
       await manager.query(
-        `UPDATE makeup_lessons SET status = 'assigned', support_teacher_id = $2, scheduled_date = $3, updated_at = now() WHERE id = $1`,
+        `UPDATE makeup_lessons SET status = 'assigned', assignee = 'support', support_teacher_id = $2, scheduled_date = $3, updated_at = now() WHERE id = $1`,
         [id, dto.supportTeacherId, dto.scheduledDate ?? null],
       );
     });
@@ -116,9 +116,58 @@ export class MakeupsService {
       if (row.status !== 'assigned') throw new ConflictException('Faqat öziga biriktirilgan dars yakunlanadi.');
       if (actor.role !== 'superadmin' && row.supportTeacherId !== actor.sub) throw new ForbiddenException('Bu dars sizga biriktirilmagan.');
       await manager.query(
-        `UPDATE makeup_lessons SET status = 'done', topic = $2, note = $3, completed_at = now(), updated_at = now() WHERE id = $1`,
-        [id, topic, dto.note.trim()],
+        `UPDATE makeup_lessons SET status = 'done', topic = $2, note = $3, completed_at = now(), completed_by = $4, updated_at = now() WHERE id = $1`,
+        [id, topic, dto.note.trim(), actor.sub],
       );
+    });
+    return this.one(id);
+  }
+
+  /** O'qituvchi: o'z guruhlarida mavzuni qayta o'tishi kerak bo'lgan o'quvchilar (mavzu testida 1–2-darajada past natija). */
+  async teacherRetakes(actor: Actor) {
+    return this.dataSource.query(
+      `${MAKEUP_SELECT} WHERE m.kind = 'retake' AND m.assignee = 'teacher' AND tc.user_id = $1
+         ORDER BY (m.status = 'open') DESC, m.created_at DESC LIMIT 300`, [actor.sub]);
+  }
+
+  private async lockTeacherRetake(manager: EntityManager, id: number, actor: Actor) {
+    const [row] = await manager.query(
+      `SELECT m.id, m.status, m.kind, m.assignee, tc.user_id AS "teacherId", g.filial_id AS "filialId",
+              s.full_name AS "studentName", g.name AS "groupName", m.topic
+         FROM makeup_lessons m JOIN lesson_plans l ON l.id = m.lesson_id JOIN school_groups g ON g.id = l.group_id
+         JOIN teachers tc ON tc.id = g.teacher_id JOIN school_students s ON s.id = m.student_id
+        WHERE m.id = $1 FOR UPDATE OF m`, [id]);
+    if (!row) throw new NotFoundException('Dars topilmadi.');
+    if (row.kind !== 'retake' || row.assignee !== 'teacher') throw new ConflictException('Bu qayta ötiş sizda emas.');
+    if (actor.role !== 'superadmin' && row.teacherId !== actor.sub) throw new ForbiddenException('Bu öquvçi sizning guruhingizda emas.');
+    if (row.status !== 'open') throw new ConflictException('Bu qayta ötiş allaqaçon yopilgan.');
+    return row as { id: number; filialId: number | null; studentName: string; groupName: string; topic: string | null };
+  }
+
+  /** O'qituvchi mavzuni o'zi qayta o'tdi (alohida pul yozilmaydi: mavzu yaxshi o'zlashtirilmagani uchun). */
+  async teacherRetakeDone(id: number, note: string, actor: Actor) {
+    await this.dataSource.transaction(async (manager) => {
+      await this.lockTeacherRetake(manager, id, actor);
+      await manager.query(
+        `UPDATE makeup_lessons SET status = 'done', note = CASE WHEN $2 = '' THEN note ELSE $2 END,
+                completed_at = now(), completed_by = $3, updated_at = now() WHERE id = $1`,
+        [id, note.trim(), actor.sub]);
+    });
+    return this.one(id);
+  }
+
+  /** O'qituvchi o'tolmaydi: qayta o'tish support navbatiga o'tadi, filial supportlariga xabar boradi. */
+  async teacherRetakeToSupport(id: number, actor: Actor) {
+    await this.dataSource.transaction(async (manager) => {
+      const row = await this.lockTeacherRetake(manager, id, actor);
+      await manager.query(`UPDATE makeup_lessons SET assignee = 'support', updated_at = now() WHERE id = $1`, [id]);
+      const supports: { id: number }[] = await manager.query(
+        `SELECT id FROM users WHERE role = 'support_teacher' AND is_active AND (filial_id IS NULL OR filial_id = $1)`, [row.filialId]);
+      for (const support of supports) {
+        await manager.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'makeup_open', $2, $3)`,
+          [support.id, `Mavzu qayta ötiladi: ${row.studentName}`,
+            `${row.groupName}: «${row.topic ?? 'mavzu'}» mavzusini qayta ötib bering (öqituvçi supportga yubordi).`]);
+      }
     });
     return this.one(id);
   }

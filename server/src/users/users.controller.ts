@@ -57,6 +57,13 @@ export class UsersController {
     return this.usersService.create(dto);
   }
 
+  /** Har xodim o'z oyligini ko'radi: belgilangan oylik, shu oyning HR hisobi va KPI. */
+  @Get('me/pay')
+  @Roles(...STAFF_ROLES)
+  myPay(@Req() request: AuthenticatedRequest) {
+    return this.usersService.myPay(request.user!.sub);
+  }
+
   @Patch('me/avatar')
   @Roles(...STAFF_ROLES)
   setAvatar(@Body() dto: SetAvatarDto, @Req() request: AuthenticatedRequest) {

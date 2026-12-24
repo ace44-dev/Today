@@ -29,13 +29,13 @@ export async function syncMakeups(db: EntityManager | DataSource, lessonId?: num
 
   await db.query(
     `UPDATE makeup_lessons m SET status = 'cancelled', support_teacher_id = NULL, updated_at = now()
-     WHERE m.status IN ('open', 'assigned') ${only.replace('e.lesson_id', 'm.lesson_id')}
+     WHERE m.kind = 'absence' AND m.status IN ('open', 'assigned') ${only.replace('e.lesson_id', 'm.lesson_id')}
        AND NOT EXISTS (SELECT 1 FROM lesson_journal_entries e WHERE e.lesson_id = m.lesson_id AND e.student_id = m.student_id AND e.attendance = 'absent')`,
     params,
   );
   await db.query(
     `UPDATE makeup_lessons m SET status = 'open', updated_at = now()
-     WHERE m.status = 'cancelled' AND m.completed_at IS NULL AND m.note = '' ${only.replace('e.lesson_id', 'm.lesson_id')}
+     WHERE m.kind = 'absence' AND m.status = 'cancelled' AND m.completed_at IS NULL AND m.note = '' ${only.replace('e.lesson_id', 'm.lesson_id')}
        AND EXISTS (SELECT 1 FROM lesson_journal_entries e WHERE e.lesson_id = m.lesson_id AND e.student_id = m.student_id AND e.attendance = 'absent')`,
     params,
   );

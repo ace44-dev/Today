@@ -154,8 +154,8 @@ export class TopicTestsService {
   }
 
   /**
-   * O'qituvchi aybi: o'quvchi shu mavzuni qayta o'tish uchun support navbatiga tushadi (o'sha mavzu o'tilgan dars bo'yicha).
-   * Guruh o'qituvchisi va filial supportlariga xabar boradi.
+   * O'qituvchi aybi: o'quvchi shu mavzuni qayta o'tish uchun guruh o'qituvchisiga tushadi (o'sha mavzu o'tilgan dars bo'yicha).
+   * O'qituvchiga xabar boradi; o'tolmasa, "Qayta o'tish" bo'limidan supportga o'tkazadi.
    */
   private async sendToSupport(studentId: number, groupId: number, unitId: number, title: string, level: number, percent: number): Promise<number | null> {
     const [lesson] = await this.dataSource.query(
@@ -166,22 +166,15 @@ export class TopicTestsService {
     if (!lesson) return null;
     const note = `Mavzu qayta ötiladi: ${level}-daraja testida natija ${percent} %`;
     const [makeup] = await this.dataSource.query(
-      `INSERT INTO makeup_lessons (lesson_id, student_id, topic, note) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (lesson_id, student_id) DO UPDATE SET status = 'open', support_teacher_id = NULL, scheduled_date = NULL,
+      `INSERT INTO makeup_lessons (lesson_id, student_id, topic, note, kind, assignee) VALUES ($1, $2, $3, $4, 'retake', 'teacher')
+       ON CONFLICT (lesson_id, student_id) DO UPDATE SET status = 'open', kind = 'retake', assignee = 'teacher', support_teacher_id = NULL, scheduled_date = NULL,
          completed_at = NULL, topic = EXCLUDED.topic, note = EXCLUDED.note, updated_at = now()
        WHERE makeup_lessons.status IN ('done', 'cancelled')
        RETURNING id`, [lesson.id, studentId, title, note]);
-    const supports: Array<{ id: number }> = await this.dataSource.query(
-      `SELECT id FROM users WHERE role = 'support_teacher' AND is_active AND (filial_id IS NULL OR filial_id = $1)`, [lesson.filialId]);
-    const body = `${lesson.studentName} · ${lesson.groupName}: «${title}» ${level}-daraja testidan ${percent} % oldi. Mavzuni qayta ötib bering.`;
-    for (const s of supports) {
-      await this.dataSource.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'makeup_open', $2, $3)`,
-        [s.id, `Mavzu qayta ötiladi: ${lesson.studentName}`, body]);
-    }
     if (lesson.teacherUserId) {
       await this.dataSource.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'topic_test_fail', $2, $3)`,
         [lesson.teacherUserId, `Mavzu testida past natija: ${lesson.studentName}`,
-          `«${title}» ${level}-daraja testida ${percent} %. Mavzu yaxşi özlaştirilmagan: öquvçi qayta ötiş uçun supportga yuborildi.`]);
+          `«${title}» ${level}-daraja testida ${percent} %. Mavzu yaxşi özlaştirilmagan: uni qayta ötib bering («Qayta ötiş» bölimi). Ötolmasangiz, supportga ötkazing.`]);
     }
     return (makeup?.id as number | undefined) ?? null;
   }

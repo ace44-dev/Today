@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   HttpCode,
   HttpStatus,
   Post,
@@ -56,11 +57,12 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, RateLimitGuard)
   @RateLimit(5, 60)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Öz parolini almaştiriş' })
+  @ApiOperation({ summary: 'Öz parolini almaştiriş (öçirilgan: faqat superadmin almaştiradi)' })
   changePassword(
-    @Body() dto: ChangePasswordDto,
-    @Req() request: AuthenticatedRequest,
-  ) {
-    return this.authService.changePassword(request.user!.sub, dto);
+    @Body() _dto: ChangePasswordDto,
+    @Req() _request: AuthenticatedRequest,
+  ): never {
+    // Qoida: hech kim o'z parolini o'zi o'zgartirmaydi; parolni faqat superadmin almashtiradi (Xodimlar sahifasi).
+    throw new ForbiddenException('Parolni faqat superadmin almaştiradi. Unga murojaat qiling.');
   }
 }

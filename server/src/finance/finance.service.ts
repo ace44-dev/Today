@@ -18,7 +18,7 @@ import { fixedPlanAmount, planKpiAmount } from '../kpi/kpi-plan.js';
 import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CourseCatalogService } from '../course-catalog/course-catalog.service.js';
-import { PAYMENT_METHOD_LABEL_MAX, type CreateExpenseDto, type CreatePaymentDto, type UpdatePaymentMethodDto } from './finance.dto.js';
+import { PAYMENT_METHOD_LABEL_MAX, type CreateExpenseDto, type CreatePaymentDto, type UpdateExpenseDto, type UpdatePaymentDto, type UpdatePaymentMethodDto } from './finance.dto.js';
 
 const PAYMENT_SELECT = `
   SELECT p.id, p.filial_id AS "filialId", p.student_id AS "studentId", s.full_name AS "studentName",
@@ -307,6 +307,23 @@ export class FinanceService {
     return this.coursePrices();
   }
 
+  /** Superadmin: to'lovni tahrirlash (summa, usul, sana, izoh). Reja KPI qayta hisoblanadi. */
+  async updatePayment(id: number, dto: UpdatePaymentDto) {
+    const [current] = await this.dataSource.query(`SELECT id, filial_id AS "filialId" FROM payments WHERE id = $1`, [id]);
+    if (!current) throw new NotFoundException('Tölov topilmadi.');
+    if (dto.method !== undefined) {
+      const [allowed] = await this.dataSource.query(`SELECT 1 FROM payment_methods WHERE key = $1`, [dto.method]);
+      if (!allowed) throw new BadRequestException('Bunday tölov usuli yöq.');
+    }
+    await this.dataSource.query(
+      `UPDATE payments SET amount = COALESCE($2, amount), method = COALESCE($3, method), paid_at = COALESCE($4::date, paid_at),
+              note = COALESCE($5, note) WHERE id = $1`,
+      [id, dto.amount ?? null, dto.method ?? null, dto.paidAt ?? null, dto.note === undefined ? null : dto.note.trim()]);
+    await settlePlanNow({ filialId: current.filialId });
+    const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [id]);
+    return payment;
+  }
+
   async deletePayment(id: number) {
     const deleted = returnedRows(
       await this.dataSource.query(`DELETE FROM payments WHERE id = $1 RETURNING id, receipt_url`, [id]),
@@ -356,6 +373,17 @@ export class FinanceService {
       [dto.category.trim(), dto.amount, dto.spentAt ?? null, dto.note?.trim() ?? '', userId, dto.receiptUrl || null, writeFilial(scope)],
     );
     const [expense] = await this.dataSource.query(`${EXPENSE_SELECT} WHERE e.id = $1`, [rows[0].id]);
+    return expense;
+  }
+
+  /** Superadmin: xarajatni tahrirlash (turi, summa, sana, nimaga). */
+  async updateExpense(id: number, dto: UpdateExpenseDto) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE expenses SET category = COALESCE($2, category), amount = COALESCE($3, amount), spent_at = COALESCE($4::date, spent_at),
+              note = COALESCE($5, note) WHERE id = $1 RETURNING id`,
+      [id, dto.category?.trim() ?? null, dto.amount ?? null, dto.spentAt ?? null, dto.note ?? null]));
+    if (!rows[0]) throw new NotFoundException('Xarajat topilmadi.');
+    const [expense] = await this.dataSource.query(`${EXPENSE_SELECT} WHERE e.id = $1`, [id]);
     return expense;
   }
 

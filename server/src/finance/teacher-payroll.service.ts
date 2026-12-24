@@ -19,7 +19,8 @@ const nextPeriod = (period: string) => {
 
 export type PayrollStudent = { studentId: string; fullName: string; fee: number; pct: number; share: number; perLesson: number; attended: number; missed: number };
 export type PayrollGroup = { groupId: number; name: string; fee: number; share: number; students: PayrollStudent[] };
-export type PayrollTeacher = { userId: number; fullName: string; share: number; studentCount: number; attended: number; missed: number; groups: PayrollGroup[] };
+export type PayoutInfo = { amount: number; paidAt: string; paidByName: string | null };
+export type PayrollTeacher = { userId: number; fullName: string; share: number; studentCount: number; attended: number; missed: number; groups: PayrollGroup[]; paid?: PayoutInfo | null };
 
 export type StatusStudent = { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: PayStatus };
 export type StatusGroup = {
@@ -128,10 +129,45 @@ export class TeacherPayrollService {
 
     const list = [...teachers.values()].sort((a, b) => b.share - a.share);
     const supportList = [...supports.values()].sort((a, b) => b.share - a.share);
+    if (!range) {
+      const paid = await this.payouts(period);
+      for (const t of list) t.paid = paid.get(`teacher:${t.userId}`) ?? null;
+      for (const t of supportList) t.paid = paid.get(`support:${t.userId}`) ?? null;
+    }
     return {
       period, teachers: list, total: list.reduce((sum, t) => sum + t.share, 0),
       supports: supportList, supportTotal: supportList.reduce((sum, t) => sum + t.share, 0),
     };
+  }
+
+  private async payouts(period: string): Promise<Map<string, PayoutInfo>> {
+    const rows: Array<{ kind: string; userId: number; amount: number; paidAt: string; paidByName: string | null }> = await this.dataSource.query(
+      `SELECT p.kind, p.user_id AS "userId", p.amount::float8 AS amount, p.paid_at AS "paidAt", u.full_name AS "paidByName"
+         FROM teacher_pay_payouts p LEFT JOIN users u ON u.id = p.paid_by WHERE p.period = $1`, [period]);
+    return new Map(rows.map((r) => [`${r.kind}:${r.userId}`, { amount: r.amount, paidAt: r.paidAt, paidByName: r.paidByName }]));
+  }
+
+  /**
+   * Oylik to'landi deb belgilash: summa serverdagi hisobdan olinadi (qo'lda kiritilmaydi), shu oy uchun bitta yozuv.
+   * Qayta bosilsa summa hozirgi hisob bilan yangilanadi.
+   */
+  async markPaid(period: string, userId: number, kind: 'teacher' | 'support', scope: FilialScope, actorId: number) {
+    if (!isPeriod(period)) throw new BadRequestException('Oy YYYY-MM körinişida bölsin.');
+    const result = await this.payroll(period, scope);
+    const row = (kind === 'teacher' ? result.teachers : result.supports).find((t) => t.userId === userId);
+    if (!row) throw new BadRequestException('Bu oyda bu xodimga hisoblangan oylik yöq.');
+    await this.dataSource.query(
+      `INSERT INTO teacher_pay_payouts (period, user_id, kind, amount, paid_by) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (period, user_id, kind) DO UPDATE SET amount = EXCLUDED.amount, paid_at = now(), paid_by = EXCLUDED.paid_by`,
+      [period, userId, kind, Math.round(row.share), actorId]);
+    return { ok: true, amount: Math.round(row.share) };
+  }
+
+  /** "To'landi" belgisini olib tashlash (xato bosilgan bo'lsa). */
+  async unmarkPaid(period: string, userId: number, kind: 'teacher' | 'support') {
+    if (!isPeriod(period)) throw new BadRequestException('Oy YYYY-MM körinişida bölsin.');
+    await this.dataSource.query(`DELETE FROM teacher_pay_payouts WHERE period = $1 AND user_id = $2 AND kind = $3`, [period, userId, kind]);
+    return { ok: true };
   }
 
   /**
@@ -202,8 +238,10 @@ export class TeacherPayrollService {
       `SELECT id, rule_key AS kind, amount::float8 AS amount, label, created_at AS "createdAt"
          FROM kpi_entries WHERE user_id = $1 AND period = $2 ORDER BY created_at DESC LIMIT 200`, [userId, period]);
     const kpiTotal = (kpi as Array<{ amount: number }>).reduce((sum, k) => sum + k.amount, 0);
+    const kindKey = role === 'support_teacher' ? 'support' : 'teacher';
+    const paid = (await this.payouts(period)).get(`${kindKey}:${userId}`) ?? null;
     return {
-      period, role: role === 'support_teacher' ? 'support' : 'teacher',
+      period, role: kindKey, paid,
       lessonsTotal: lessons.total, attended: lessons.attended, missed: lessons.missed, groups: lessons.groups,
       kpiTotal, kpi, total: lessons.total + kpiTotal,
     };

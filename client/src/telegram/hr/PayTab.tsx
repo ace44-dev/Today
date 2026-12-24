@@ -27,6 +27,7 @@ export default function PayTab({ token }: { token: string }) {
             {(slip.leaveFine ?? 0) > 0 && <div><dt>Ortiqça ta’til ({slip.leaveExtraDays} kun)</dt><dd>− {som(slip.leaveFine ?? 0)}</dd></div>}
             {(slip.absentFine ?? 0) > 0 && <div><dt>Ruxsatsiz kelmagani uçun jarima</dt><dd>− {som(slip.absentFine ?? 0)}</dd></div>}
             {(slip.examFine ?? 0) > 0 && <div><dt>Imtihonda past natija ({slip.examFails} ta)</dt><dd>− {som(slip.examFine ?? 0)}</dd></div>}
+            {(slip.courseFine ?? 0) > 0 && <div><dt>Kurs imtihoni ({slip.courseFails} ta)</dt><dd>− {som(slip.courseFine ?? 0)}</dd></div>}
             {slip.probationDeduction > 0 && <div><dt>Sinov muddatida olingan</dt><dd>− {som(slip.probationDeduction)}</dd></div>}
             {slip.adjustmentsTotal !== 0 && <div><dt>Mukofot va jarimalar</dt><dd>{slip.adjustmentsTotal > 0 ? '+' : '−'} {som(Math.abs(slip.adjustmentsTotal))}</dd></div>}
           </dl>

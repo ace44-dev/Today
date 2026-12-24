@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, PanelLeftClose, PanelLeftOpen, Upload, Users } from 'lucide-react';
+import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, PanelLeftClose, RotateCcw, PanelLeftOpen, Upload, Users } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
@@ -27,6 +27,7 @@ const navigation = [
     { label: 'Vazifalar', path: '/teacher/tasks', Icon: ListChecks },
     { label: 'Kurs rejasi', path: '/teacher/course-plan', Icon: BookOpenCheck },
     { label: 'Natijalar', path: '/teacher/results', Icon: Upload },
+    { label: 'Qayta ötiş', path: '/teacher/retakes', Icon: RotateCcw },
     { label: 'Tadbirlar', path: '/teacher/events', Icon: CalendarCheck },
   ] },
 ];

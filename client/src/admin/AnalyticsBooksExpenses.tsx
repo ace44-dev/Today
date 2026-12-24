@@ -1,15 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { som, useLoaded } from "./analytics-loaded";
 import { BookOpen, Boxes, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { getBookEconomics, getExpenseStats, type BookEconomics, type ExpenseStats } from "../services/academicApi";
 import { Columns, Num, Shares } from "./analytics-charts";
 import { compact, pctText } from "./analytics-utils";
 
-const som = (value: number) => `${value < 0 ? "−" : ""}${compact(Math.abs(value))} söm`;
 const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyun", "iyul", "avg", "sen", "okt", "noy", "dek"];
 const monthLabel = (value: string) => `${MONTHS[Number(value.slice(5, 7)) - 1]} ${value.slice(2, 4)}`;
 const fullDate = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
 
-function Card({ title, note, children, wide }: { title: string; note?: ReactNode; children: ReactNode; wide?: boolean }) {
+export function Card({ title, note, children, wide }: { title: string; note?: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
     <section className={`an-card${wide ? " is-wide" : ""}`}>
       <div className="an-card-head"><div><h3>{title}</h3>{note && <p>{note}</p>}</div></div>
@@ -18,7 +18,7 @@ function Card({ title, note, children, wide }: { title: string; note?: ReactNode
   );
 }
 
-function Kpi({ icon, label, value, hint, tone = "navy" }: { icon: ReactNode; label: string; value: number; hint?: ReactNode; tone?: "navy" | "green" | "red" | "amber" }) {
+export function Kpi({ icon, label, value, hint, tone = "navy" }: { icon: ReactNode; label: string; value: number; hint?: ReactNode; tone?: "navy" | "green" | "red" | "amber" }) {
   return (
     <div className={`an-kpi is-${tone}`}>
       <div className="an-kpi-top"><span className="an-chip">{icon}</span><span className="an-kpi-label">{label}</span></div>
@@ -28,16 +28,6 @@ function Kpi({ icon, label, value, hint, tone = "navy" }: { icon: ReactNode; lab
   );
 }
 
-function useLoaded<T>(load: () => Promise<T>, key: string) {
-  const [state, setState] = useState<{ data: T | null; error: string; key: string }>({ data: null, error: "", key: "" });
-  useEffect(() => {
-    let alive = true;
-    load().then((data) => { if (alive) setState({ data, error: "", key }); }).catch((cause) => { if (alive) setState({ data: null, error: cause instanceof Error ? cause.message : "Yuklab bölmadi.", key }); });
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return { data: state.key === key ? state.data : null, error: state.key === key ? state.error : "" };
-}
 
 /** Kitoblar: nashriyotdan olingan, o'quvchilarga sotilgan, sof foyda va foiz, sotilmay qolgan qoldiq. */
 export function BooksSection({ from, to }: { from: string; to: string }) {
@@ -83,8 +73,8 @@ export function BooksSection({ from, to }: { from: string; to: string }) {
 }
 
 /** Xarajatlar statistikasi: kategoriya ulushi va o'zgarish, 12 oylik dinamika, eng katta xarajatlar, filiallar. */
-export function ExpensesSection({ from, to }: { from: string; to: string }) {
-  const { data, error } = useLoaded<ExpenseStats>(() => getExpenseStats(from, to), `${from}|${to}`);
+export function ExpensesSection({ from, to, refreshKey = 0, withList = true }: { from: string; to: string; refreshKey?: number; withList?: boolean }) {
+  const { data, error } = useLoaded<ExpenseStats>(() => getExpenseStats(from, to), `${from}|${to}|${refreshKey}`);
   if (error) return <p role="alert" className="an-error">{error}</p>;
   if (!data) return <div className="an-skeleton" aria-busy="true" style={{ height: 160 }} />;
   const change = data.prevTotal > 0 ? Math.round(((data.total - data.prevTotal) / data.prevTotal) * 1000) / 10 : null;
@@ -97,7 +87,7 @@ export function ExpensesSection({ from, to }: { from: string; to: string }) {
         <Kpi icon={<Wallet size={18} />} label="Eng katta kategoriya" value={data.categories[0]?.amount ?? 0} hint={data.categories[0] ? `${data.categories[0].label} · ${pctText(data.categories[0].share)}` : "xarajat yöq"} />
       </div>
       <div className="an-grid">
-        <Card title="Kategoriya böyiça" note="Uluş va oldingi davrga nisbatan özgariş">
+        <Card title="Kategoriya böyiça" note="Uluş va oldingi davrga nisbatan özgariş" wide={!withList}>
           {data.categories.length === 0 ? <p className="an-empty">Bu davrda xarajat yöq.</p> : (
             <table className="an-table">
               <thead><tr><th>Kategoriya</th><th>Summa</th><th>Uluş</th><th>Oldingi</th></tr></thead>
@@ -107,14 +97,14 @@ export function ExpensesSection({ from, to }: { from: string; to: string }) {
             </table>
           )}
         </Card>
-        <Card title="Xarajatlar ro'yxati" note="Nimaga ketgani: sana, kategoriya va izoh (oxirgi 40 tasi)">
+        {withList && <Card title="Xarajatlar ro'yxati" note="Nimaga ketgani: sana, kategoriya va izoh (oxirgi 40 tasi)">
           {data.top.length === 0 ? <p className="an-empty">Bu davrda xarajat yöq.</p> : (
             <table className="an-table">
               <thead><tr><th>Sana</th><th>Nimaga</th><th>Izoh</th><th>Summa</th></tr></thead>
               <tbody>{data.top.map((row) => <tr key={row.id}><td>{fullDate(row.date)}</td><td>{row.category}</td><td>{row.note || "—"}</td><td>{som(row.amount)}</td></tr>)}</tbody>
             </table>
           )}
-        </Card>
+        </Card>}
       </div>
       <Card title="Oxirgi 12 oy" note="Oylik xarajat" wide>
         <Columns height={200} every={2} items={data.months.map((row) => ({ label: monthLabel(row.month), parts: [{ key: "e", name: "Xarajat", value: row.amount, color: "#d9a441" }] }))} />

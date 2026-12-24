@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, Gavel, Plus, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
+import { Download, Gavel, Pencil, Plus, Receipt, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
 import { usePaymentMethods } from "../lib/paymentMethods";
 import { displayPhone } from "../lib/phone";
 import {
   createExpense,
+  updateExpense,
+  updatePayment,
   createPayment,
   deleteExpense,
   deletePayment,
@@ -34,20 +36,27 @@ import { assetUrl } from "../services/siteApi";
 import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 import MoneyInput from '../components/MoneyInput';
 import MonthPlanCards from './MonthPlanCards';
+import FinanceOverview from './FinanceOverview';
+import { ExpensesSection } from './AnalyticsBooksExpenses';
 import FinanceGroupsTab from './FinanceGroupsTab';
 
 type Tab = "payments" | "groups" | "debts" | "expenses";
 
 
-export default function FinancePage() {
+/** `only="expenses"`: superadminning alohida Xarajatlar bo'limi (statistika + ro'yxat). */
+export default function FinancePage({ only }: { only?: "expenses" } = {}) {
   const { methods: allMethods, label: methodLabel } = usePaymentMethods();
   const role = getUserRole();
-  const isAdmin = role === "superadmin"; // yozuvlarni o‘chirish faqat superadminda
+  const isAdmin = role === "superadmin"; // yozuvlarni tahrirlash va o‘chirish faqat superadminda
   const canSeeAll = isAdmin || role === "accountant"; // xarajatlar
+  const expensesOnly = only === "expenses";
+  // superadminda xarajatlar alohida bo'limda, Moliya faqat pul tushumi, guruhlar va qarzdorlar
+  const expensesTab = canSeeAll && !isAdmin;
   const [tab, setTab] = useState<Tab>(() => {
+    if (expensesOnly) return "expenses";
     const wanted = new URLSearchParams(window.location.search).get("tab");
     if (wanted === "debts" || wanted === "payments" || wanted === "groups") return wanted;
-    return wanted === "expenses" && canSeeAll ? wanted : "payments";
+    return wanted === "expenses" && expensesTab ? wanted : "payments";
   });
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
@@ -63,6 +72,7 @@ export default function FinancePage() {
   const [actionError, setActionError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [planKey, setPlanKey] = useState(0);
+  const [editing, setEditing] = useState<{ kind: "payment"; row: Payment } | { kind: "expense"; row: Expense } | null>(null);
   const [adding, setAdding] = useState<"payment" | "expense" | null>(() => (new URLSearchParams(window.location.search).get("add") === "payment" ? "payment" : null));
   useLegal(); // yuridik bo'limga yuborilgan holat o'zgarganda qayta chizish
 
@@ -133,7 +143,7 @@ export default function FinancePage() {
     { value: "payments", label: "Tuşumlar" },
     { value: "groups", label: "Guruhlar" },
     { value: "debts", label: "Qarzdorlar" },
-    ...(canSeeAll ? [{ value: "expenses" as const, label: "Xarajatlar" }] : []),
+    ...(expensesTab ? [{ value: "expenses" as const, label: "Xarajatlar" }] : []),
   ];
   const visibleDebts = debtsList.items;
 
@@ -192,14 +202,14 @@ export default function FinancePage() {
   return (
     <div className="admin-page">
       <div className="admin-page-title">
-        <span className="admin-page-icon"><Wallet size={24} /></span>
+        <span className="admin-page-icon">{expensesOnly ? <Receipt size={24} /> : <Wallet size={24} />}</span>
         <div>
-          <h2>Moliya</h2>
-          <p>Öquvçilar tölovlari, xarajatlar va oylik xulosa.</p>
+          <h2>{expensesOnly ? "Xarajatlar" : "Moliya"}</h2>
+          <p>{expensesOnly ? "Markaz xarajatlari: nimaga, qancha va qaçon ketgani." : isAdmin ? "Moliyaviy ahvol, öquvçilar tölovlari, guruhlar va qarzdorlar." : "Öquvçilar tölovlari, xarajatlar va oylik xulosa."}</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className={secondaryButton}><RefreshCw size={16} /> Yangilaş</button>
-          {canSeeAll && <button type="button" onClick={() => void exportExcel()} disabled={exporting} title={`Davr: ${from} — ${to}`} className={secondaryButton}><Download size={16} /> {exporting ? "Tayyorlanmoqda…" : "Excel hisobot"}</button>}
+          {canSeeAll && !expensesOnly && <button type="button" onClick={() => void exportExcel()} disabled={exporting} title={`Davr: ${from} — ${to}`} className={secondaryButton}><Download size={16} /> {exporting ? "Tayyorlanmoqda…" : "Excel hisobot"}</button>}
           {tab === "debts" && <button type="button" onClick={() => void exportDebts()} disabled={debtsList.total === 0} className={secondaryButton}><Download size={16} /> CSV</button>}
           {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> Tölov qabul qiliş</button>}
           {tab === "expenses" && <button type="button" onClick={() => setAdding("expense")} className={primaryButton}><Plus size={16} /> Xarajat</button>}
@@ -208,11 +218,13 @@ export default function FinancePage() {
 
       <ErrorNote message={error} />
 
-      {(role === "accountant" || role === "superadmin") && <MonthPlanCards refreshKey={planKey} />}
+      {expensesOnly ? <div className="an-page mb-4"><ExpensesSection from={from} to={to} refreshKey={planKey} withList={false} /></div>
+        : isAdmin ? <FinanceOverview from={from} to={to} refreshKey={planKey} />
+        : role === "accountant" && <MonthPlanCards refreshKey={planKey} />}
 
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex gap-2">
-          {tabs.map((item) => (
+        <div className={`flex gap-2${expensesOnly ? " invisible" : ""}`}>
+          {!expensesOnly && tabs.map((item) => (
             <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === item.value ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-green-50"}`}>{item.label}</button>
           ))}
         </div>
@@ -254,7 +266,7 @@ export default function FinancePage() {
                       <td className="px-5 py-4 text-gray-700">{p.groupName ?? "—"}</td>
                       <td className="px-5 py-4"><Badge className="bg-gray-100 text-gray-700">{methodLabel(p.method)}</Badge></td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(p.amount)}</td>
-                      {isAdmin && <td className="px-5 py-4 text-right"><button type="button" aria-label="Tölovni öçiriş" onClick={() => void remove("payment", p.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>}
+                      {isAdmin && <td className="whitespace-nowrap px-5 py-4 text-right"><button type="button" aria-label="Tölovni tahrirlaş" onClick={() => setEditing({ kind: "payment", row: p })} className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"><Pencil size={15} /></button><button type="button" aria-label="Tölovni öçiriş" onClick={() => void remove("payment", p.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button></td>}
                     </tr>
                   ))}
                 </tbody>
@@ -317,7 +329,7 @@ export default function FinancePage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">Turi</th><th className="px-5 py-4">Izoh</th><th className="px-5 py-4 text-right">Summa</th><th className="px-5 py-4" /></tr>
+                  <tr><th className="px-5 py-4">Sana</th><th className="px-5 py-4">Turi</th><th className="px-5 py-4">Nimaga</th><th className="px-5 py-4 text-right">Summa</th><th className="px-5 py-4" /></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {expensesList.items.map((e) => (
@@ -326,7 +338,7 @@ export default function FinancePage() {
                       <td className="px-5 py-4 font-semibold text-gray-900"><FilialTag id={e.filialId} />{e.category}</td>
                       <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
-                      <td className="px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni öçiriş" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>
+                      <td className="whitespace-nowrap px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni tahrirlaş" onClick={() => setEditing({ kind: "expense", row: e })} className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"><Pencil size={15} /></button>}{isAdmin && <button type="button" aria-label="Xarajatni öçiriş" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -339,6 +351,8 @@ export default function FinancePage() {
       </div>}
 
       {adding === "payment" && <PaymentDialog onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void load(); }} />}
+      {editing?.kind === "payment" && <EditPaymentDialog row={editing.row} methods={allMethods} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
+      {editing?.kind === "expense" && <EditExpenseDialog row={editing.row} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
       {adding === "expense" && <ExpenseDialog onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void load(); }} />}
     </div>
   );
@@ -426,7 +440,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
                 {found.length === 0 && <li className="px-3.5 py-3 text-sm font-normal text-gray-500">Topilmadi</li>}
                 {found.map((s) => (
                   <li key={s.id}>
-                    <button type="button" onClick={() => { setStudentId(s.id); setGroupId(""); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-gray-50">
+                    <button type="button" onClick={() => { setStudentId(s.id); setGroupId(s.groups.length === 1 ? String(s.groups[0].id) : ""); }} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-gray-50">
                       <span className="min-w-0 truncate font-semibold text-gray-900">{s.fullName}</span>
                       <span className="shrink-0 font-normal text-gray-500">{displayPhone(s.phone1)}</span>
                     </button>
@@ -438,9 +452,9 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         )}
       </div>
       {student && student.groups.length > 0 && (
-        <label className="block text-sm font-semibold text-gray-700">Guruh (ixtiyoriy)
-          <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
-            <option value="">Körsatilmagan</option>
+        <label className="block text-sm font-semibold text-gray-700">Guruh
+          <select required value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            <option value="" disabled>Guruhni tanlang</option>
             {student.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </label>
@@ -467,6 +481,98 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   );
 }
 
+/** Superadmin: to'lovni tahrirlash. O'quvchi va guruh o'zgarmaydi (xato bo'lsa öçirib qayta kiritiladi). */
+function EditPaymentDialog({ row, methods, onClose, onSaved }: { row: Payment; methods: { key: string; label: string; active: boolean }[]; onClose: () => void; onSaved: () => void }) {
+  const [amount, setAmount] = useState(String(row.amount));
+  const [method, setMethod] = useState<string>(row.method);
+  const [paidAt, setPaidAt] = useState(row.paidAt.slice(0, 10));
+  const [note, setNote] = useState(row.note ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await updatePayment(row.id, { amount: Number(amount), method, paidAt, note: note.trim() });
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Tölovni saqlab bölmadi.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title={`Tölovni tahrirlaş: ${row.studentName}`} onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold text-gray-700">Summa (söm)
+          <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        </label>
+        <label className="block text-sm font-semibold text-gray-700">Sana
+          <input type="date" required max={todayIso()} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        </label>
+      </div>
+      <label className="block text-sm font-semibold text-gray-700">Usul
+        <select value={method} onChange={(e) => setMethod(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+          {methods.filter((m) => m.active || m.key === row.method).map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm font-semibold text-gray-700">Izoh
+        <textarea maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <p className="text-xs text-gray-500">Öquvçi yoki guruh xato bölsa, tölovni öçirib qayta kiriting. Reja va KPI qayta hisoblanadi.</p>
+      <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
+    </Dialog>
+  );
+}
+
+/** Superadmin: xarajatni tahrirlash. */
+function EditExpenseDialog({ row, onClose, onSaved }: { row: Expense; onClose: () => void; onSaved: () => void }) {
+  const [category, setCategory] = useState(row.category);
+  const [amount, setAmount] = useState(String(row.amount));
+  const [spentAt, setSpentAt] = useState(row.spentAt.slice(0, 10));
+  const [note, setNote] = useState(row.note ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await updateExpense(row.id, { category: category.trim(), amount: Number(amount), spentAt, note: note.trim() });
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bölmadi.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog title="Xarajatni tahrirlaş" onClose={onClose} onSubmit={submit}>
+      <ErrorNote message={error} />
+      <label className="block text-sm font-semibold text-gray-700">Turi
+        <input required list="expense-categories-edit" minLength={2} maxLength={100} value={category} onChange={(e) => setCategory(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        <datalist id="expense-categories-edit">{["Ijara", "Maoş", "Kommunal", "Reklama", "Jihoz", "Boşqa"].map((c) => <option key={c} value={c} />)}</datalist>
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold text-gray-700">Summa (söm)
+          <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        </label>
+        <label className="block text-sm font-semibold text-gray-700">Sana
+          <input type="date" required max={todayIso()} value={spentAt} onChange={(e) => setSpentAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        </label>
+      </div>
+      <label className="block text-sm font-semibold text-gray-700">Nimaga işlatildi
+        <textarea required minLength={5} maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
+    </Dialog>
+  );
+}
+
 function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");
@@ -481,7 +587,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     setSaving(true);
     setError("");
     try {
-      await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim() || undefined, receiptUrl: receiptUrl || undefined });
+      await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim(), receiptUrl: receiptUrl || undefined });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bölmadi.");
@@ -504,8 +610,9 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
           <input type="date" required max={todayIso()} value={spentAt} onChange={(e) => setSpentAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
       </div>
-      <label className="block text-sm font-semibold text-gray-700">Izoh
-        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+      <label className="block text-sm font-semibold text-gray-700">Nimaga işlatildi
+        <textarea required minLength={5} maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan: dekabr ijarasi, 2-xona uçun 4 ta stul" className={`mt-1.5 ${inputClass}`} />
+        <span className="mt-1 block text-xs font-normal text-gray-500">Har xarajatga aniq sababi yoziladi: superadmin statistikada shuni köradi.</span>
       </label>
       <FileUpload kind="image" label="Çek yoki hujjat rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
       <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>

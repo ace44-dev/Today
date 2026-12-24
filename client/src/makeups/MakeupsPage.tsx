@@ -79,7 +79,7 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td className="px-4 py-3 text-gray-700">{day(item.lessonDate)}<div className="max-w-[200px] truncate text-xs text-gray-400" title={item.lessonTopic}>{item.lessonTopic}</div></td>
-                      <td className="px-4 py-3 font-semibold text-gray-900">{item.studentName}{item.absenceNote && <div className="text-xs font-normal text-gray-400">{item.absenceNote}</div>}</td>
+                      <td className="px-4 py-3 font-semibold text-gray-900">{item.studentName}{item.kind === "retake" ? <div className="text-xs font-normal text-violet-700">Mavzu qayta ötiladi: {item.topic}{item.assignee === "teacher" ? " · öqituvçida" : ""}</div> : item.absenceNote && <div className="text-xs font-normal text-gray-400">{item.absenceNote}</div>}</td>
                       <td className="px-4 py-3 text-gray-600">{item.groupName}<div className="text-xs text-gray-400">{item.teacherName}</div></td>
                       <td className="px-4 py-3"><Badge className={STATUS[item.status].badge}>{STATUS[item.status].label}</Badge>
                         {item.status === "done" && item.completedAt && <div className="mt-1 text-xs text-gray-400">{day(item.completedAt)}</div>}

@@ -5,7 +5,7 @@ import { Body, Controller, Get, Param, ParseIntPipe, Post, Put, Query, Req, UseG
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { AssignMakeupDto, CompleteMakeupDto, TakeMakeupDto, UpdateMakeupSettingsDto } from './makeups.dto.js';
+import { AssignMakeupDto, CompleteMakeupDto, RetakeDoneDto, TakeMakeupDto, UpdateMakeupSettingsDto } from './makeups.dto.js';
 import { MakeupsService } from './makeups.service.js';
 
 const ID = new ParseIntPipe();
@@ -73,6 +73,26 @@ export class MakeupsController {
   @Roles('superadmin', 'support_teacher')
   complete(@Param('id', ID) id: number, @Body() dto: CompleteMakeupDto, @Req() request: AuthenticatedRequest) {
     return this.makeups.complete(id, dto, request.user!);
+  }
+
+  @Get('retakes/mine')
+  @Roles('teacher')
+  myRetakes(@Req() request: AuthenticatedRequest) {
+    return this.makeups.teacherRetakes(request.user!);
+  }
+
+  @Post(':id/retake-done')
+  @FilialOwned('makeup_lessons')
+  @Roles('teacher', 'superadmin')
+  retakeDone(@Param('id', ID) id: number, @Body() dto: RetakeDoneDto, @Req() request: AuthenticatedRequest) {
+    return this.makeups.teacherRetakeDone(id, dto.note ?? '', request.user!);
+  }
+
+  @Post(':id/to-support')
+  @FilialOwned('makeup_lessons')
+  @Roles('teacher', 'superadmin')
+  toSupport(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
+    return this.makeups.teacherRetakeToSupport(id, request.user!);
   }
 
   @Post(':id/cancel')

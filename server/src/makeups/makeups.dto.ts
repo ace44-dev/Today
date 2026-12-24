@@ -18,6 +18,10 @@ export class CompleteMakeupDto {
   @IsString() @MaxLength(1000) note: string;
 }
 
+export class RetakeDoneDto {
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+
 export class UpdateMakeupSettingsDto {
   @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) teacherRate: number;
   @Matches(DATE, { message: 'Sana YYYY-MM-DD körinişida bölsin.' }) makeupFrom: string;

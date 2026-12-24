@@ -429,3 +429,59 @@
 .hr-guide-tip.good { background:#8fdc22; color:#143a12; }
 .hr-warn-box { padding:12px 14px; border-radius:14px; background:#fff1c7; color:#8a5b00 !important; font-weight:560; }
 .hr-break-now { padding:8px 12px; border-radius:12px; background:var(--hr-accent-soft); color:var(--hr-accent-text) !important; font-weight:650; }
+
+/* Yo'riqnoma: onlayn kurs */
+.hr-course-bar { display:block; height:5px; margin-top:6px; border-radius:3px; background:var(--hr-soft); overflow:hidden; }
+.hr-course-bar i { display:block; height:100%; background:var(--hr-accent); border-radius:3px; }
+.hr-course-chip { align-self:flex-start; margin-top:6px; padding:3px 9px; border-radius:99px; font-size:12px !important; font-weight:650; background:var(--hr-soft); color:var(--hr-ink) !important; }
+.hr-course-chip.now { background:var(--hr-late); color:#fff !important; }
+.hr-course-chip.ok { background:color-mix(in srgb, var(--hr-accent) 16%, transparent); color:var(--hr-accent) !important; }
+.hr-course-chip.bad { background:color-mix(in srgb, var(--hr-bad) 14%, transparent); color:var(--hr-bad) !important; }
+.hr-course-cover { width:100%; aspect-ratio:16/7; object-fit:cover; border-radius:18px; margin-bottom:14px; }
+.hr-course-kind { display:inline-block; margin-top:4px; padding:3px 10px; border-radius:99px; font-size:12px; font-weight:700; background:var(--hr-soft); }
+.hr-course-kind.main { background:color-mix(in srgb, var(--hr-accent) 16%, transparent); color:var(--hr-accent); }
+.hr-course-progress { margin:14px 0 4px; display:flex; align-items:center; gap:12px; font-size:13px; color:var(--hr-muted); font-variant-numeric:tabular-nums; }
+.hr-course-progress div { flex:1; height:8px; border-radius:4px; background:var(--hr-soft); overflow:hidden; }
+.hr-course-progress i { display:block; height:100%; background:var(--hr-accent); border-radius:4px; transition:width .3s; }
+.hr-course-continue { margin-top:14px; width:100%; }
+.hr-course-exam { margin-top:14px; padding:14px 16px; border-radius:16px; background:var(--hr-soft); display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.hr-course-exam p { margin:0; font-size:15px; font-weight:650; }
+.hr-course-exam span { display:block; margin-top:3px; font-size:13px; font-weight:400; color:var(--hr-muted); }
+.hr-course-exam.now { background:color-mix(in srgb, var(--hr-late) 16%, var(--hr-bg)); }
+.hr-course-exam.ok { background:color-mix(in srgb, var(--hr-accent) 12%, var(--hr-bg)); }
+.hr-course-exam.bad { background:color-mix(in srgb, var(--hr-bad) 10%, var(--hr-bg)); }
+.hr-course-exam button { flex:none; min-height:44px; padding:0 18px; border:0; border-radius:12px; background:var(--hr-late); color:#fff; font-weight:650; font-size:15px; }
+.hr-lessons { list-style:none; margin:18px 0 10px; padding:0; display:grid; gap:8px; }
+.hr-lessons button { width:100%; display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--hr-line); border-radius:14px; background:transparent; color:inherit; text-align:left; }
+.hr-lessons button:disabled { opacity:.5; }
+.hr-lesson-num { flex:none; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:14px; background:var(--hr-soft); }
+.hr-lessons button.done .hr-lesson-num { background:var(--hr-accent); color:var(--hr-accent-ink); }
+.hr-lesson-meta { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.hr-lesson-meta b { font-size:15px; font-weight:650; }
+.hr-lesson-meta span { font-size:12.5px; color:var(--hr-muted); }
+.hr-watch { margin:10px 0 0; font-size:13px; color:var(--hr-late); font-weight:600; }
+.hr-watch.ok { color:var(--hr-accent); }
+.hr-files { list-style:none; margin:16px 0 0; padding:0; display:grid; gap:8px; }
+.hr-files button { width:100%; display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:14px; border:0; background:var(--hr-soft); color:inherit; font-size:15px; text-align:left; }
+.hr-files span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hr-files em { font-style:normal; font-size:12px; font-weight:650; color:var(--hr-muted); }
+.hr-photo { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.92); display:grid; place-items:center; padding:16px; }
+.hr-photo img { max-width:100%; max-height:100%; object-fit:contain; border-radius:8px; }
+.hr-photo button { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; color:#fff; }
+.hr-score { margin:24px 0 18px; text-align:center; }
+.hr-score b { display:block; font-size:56px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; }
+.hr-score span { display:block; margin-top:8px; color:var(--hr-muted); font-size:15px; }
+.hr-score p { margin:16px auto 0; max-width:30ch; font-size:17px; line-height:1.45; }
+.hr-score.ok b { color:var(--hr-accent); }
+.hr-score.bad b { color:var(--hr-bad); }
+.hr-score.big { margin-top:18vh; }
+.hr-review { list-style:none; margin:0 0 18px; padding:0; display:grid; gap:8px; }
+.hr-review li { padding:12px 14px; border-radius:14px; border-left:4px solid var(--hr-accent); background:var(--hr-soft); display:flex; flex-direction:column; gap:4px; font-size:14px; }
+.hr-review li.bad { border-left-color:var(--hr-bad); }
+.hr-review li span { color:var(--hr-muted); font-size:13px; }
+.hr-exam-intro { margin-top:14vh; }
+.hr-exam-intro h2 { margin:0; font-size:26px; }
+.hr-exam-intro > p { margin:6px 0 18px; color:var(--hr-muted); }
+.hr-exam-intro ul { margin:0; padding-left:20px; display:grid; gap:10px; font-size:16px; line-height:1.45; }
+.hr-timer { font-weight:700; color:var(--hr-ink); }
+.hr-timer.low { color:var(--hr-bad); }

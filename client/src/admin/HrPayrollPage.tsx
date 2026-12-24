@@ -105,7 +105,7 @@ export default function HrPayrollPage() {
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">{money(r.base)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{r.presentDays}/{r.plannedDays}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.lateDeduction + (r.leaveFine ?? 0) + (r.examFine ?? 0) + (r.absentFine ?? 0) + r.probationDeduction)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.lateDeduction + (r.leaveFine ?? 0) + (r.examFine ?? 0) + (r.courseFine ?? 0) + (r.absentFine ?? 0) + r.probationDeduction)}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{money(r.net)}</td>
                   <td className="px-3 py-3"><Badge className={STATUS[r.status].badge}>{STATUS[r.status].label}</Badge></td>
                   <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -153,6 +153,7 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
     ...(row.lateDeduction ? [[`Kechikiş jarimasi: ${minutesText(row.lateMin)}${row.lateTimes ? `, ${row.lateTimes} marta` : ""}`, `− ${money(row.lateDeduction)}`] as [string, string]] : []),
     ...(row.leaveFine ? [[`Ortiqça ta‘til jarimasi: ${row.leaveExtraDays} kun`, `− ${money(row.leaveFine)}`] as [string, string]] : []),
     ...(row.examFine ? [[`Imtihon jarimasi: ${row.examFails} ta past natija`, `− ${money(row.examFine)}`] as [string, string]] : []),
+    ...(row.courseFine ? [[`Kurs imtihoni jarimasi: ${row.courseFails} ta`, `− ${money(row.courseFine)}`] as [string, string]] : []),
     ...(row.absentFine ? [[`Ruxsatsiz kelmagani uçun jarima: ${row.absentDays} kun`, `− ${money(row.absentFine)}`] as [string, string]] : []),
     ...(row.probationDeduction ? [["Sinov muddatida olingan pul", `− ${money(row.probationDeduction)}`] as [string, string]] : []),
     ...(row.adjustmentsTotal ? [["Mukofot va jarimalar", `${row.adjustmentsTotal > 0 ? "+" : "−"} ${money(Math.abs(row.adjustmentsTotal))}`] as [string, string]] : []),

@@ -13,9 +13,9 @@ const COLUMN: Record<PayField, string> = {
   testIntervalDays: 'test_interval_days', latePenaltyPerMin: 'late_penalty_per_min', lateFreeMin: 'late_free_min',
   vacationDaysPerYear: 'vacation_days_per_year', latePenaltyPerTime: 'late_penalty_per_time',
   leaveFreeDaysPerMonth: 'leave_free_days_month', leavePenaltyPerDay: 'leave_penalty_per_day',
-  examMinPercent: 'exam_min_percent', examPenalty: 'exam_penalty', absentPenaltyPerDay: 'absent_penalty_per_day',
+  examMinPercent: 'exam_min_percent', examPenalty: 'exam_penalty', absentPenaltyPerDay: 'absent_penalty_per_day', courseExamPenalty: 'course_exam_penalty',
 };
-const NUMERIC = new Set<PayField>(['monthlySalary', 'probationDailyPay', 'latePenaltyPerMin', 'latePenaltyPerTime', 'leavePenaltyPerDay', 'examPenalty', 'absentPenaltyPerDay']);
+const NUMERIC = new Set<PayField>(['monthlySalary', 'probationDailyPay', 'latePenaltyPerMin', 'latePenaltyPerTime', 'leavePenaltyPerDay', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty']);
 const LAYER_COLUMNS = '\n  ' + PAY_FIELDS.map((f) => `${COLUMN[f]}${NUMERIC.has(f) ? '::float8' : ''} AS "${f}"`).join(', ');
 
 type EmployeeRef = { id: number; status: string; position_id: number | null; hire_date: string | null };

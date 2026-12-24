@@ -128,7 +128,7 @@ export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid';
 export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null };
 export type HrPayslip = {
   month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
-  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
+  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; courseFails?: number; courseFine?: number; absentFine?: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
 } | null;
 export type HrLeaveBalance = { year: number; quota: number | null; used: number; pending: number; remaining: number | null };
 export const hrLeaveBalance = (token: string) => request<HrLeaveBalance>('/hr/me/leave-balance', token);
@@ -138,12 +138,32 @@ export type HrPracticePaper = { id: number; title: string; description: string |
 export type HrPracticeItem = { qid: number; text: string; options: string[]; level: string | null; imageUrl: string | null; kind: 'mcq' | 'short' | 'open' };
 export type HrPracticeCheck = { correct: boolean | null; correctAnswer: string | null; sample: string | null; explanation: string | null };
 export const hrPractice = (token: string) => request<HrPracticePaper[]>('/hr/me/practice', token);
+export type HrCourseExam = { id: number; examDate: string; status: 'pending' | 'started' | 'done' | 'missed'; percent: number | null; passed: boolean | null; today: boolean; note?: string | null };
 export type HrGuideItem = {
-  id: number; title: string; description: string | null; body: string | null; videoUrl: string | null; fileUrl: string | null;
-  audience: 'all' | 'probation' | 'active'; testPaperId: number | null; testTitle: string | null; viewed: boolean; updatedAt: string;
+  id: number; title: string; description: string | null; coverUrl: string | null; kind: 'public' | 'main'; updatedAt: string;
+  lessonCount: number; done: number; exam: HrCourseExam | null;
 };
+export type HrLessonFile = { url: string; name: string };
+export type HrQuizQuestion = { text: string; options: string[] };
+export type HrCourseLesson = {
+  id: number; title: string; description: string | null; videoUrl: string | null; files: HrLessonFile[]; quiz: HrQuizQuestion[]; quizCount: number;
+  watched: boolean; quizPercent: number | null; quizBest: number | null; quizAttempts: number; done: boolean; unlocked: boolean;
+};
+export type HrCourse = {
+  id: number; title: string; description: string | null; coverUrl: string | null; kind: 'public' | 'main'; passPercent: number | null; durationMin: number | null;
+  lessons: HrCourseLesson[]; exams: HrCourseExam[];
+};
+export type HrQuizResult = { correct: number; total: number; percent: number; right: boolean[]; answers: number[] };
+export type HrCourseExamRun = { examId: number; title: string; durationMin: number | null; passPercent: number; startedAt: string; questions: HrQuizQuestion[] };
+export type HrCourseExamResult = { percent: number; correct: number; total: number; passed: boolean; passPercent: number; title: string };
 export const hrGuides = (token: string) => request<HrGuideItem[]>('/hr/me/guides', token);
-export const hrGuideViewed = (token: string, id: number) => request<{ ok: boolean }>(`/hr/me/guides/${id}/view`, token, { method: 'POST' });
+export const hrCourse = (token: string, id: number) => request<HrCourse>(`/hr/me/guides/${id}`, token);
+export const hrLessonWatched = (token: string, lessonId: number) => request<{ ok: boolean }>(`/hr/me/guides/lessons/${lessonId}/watched`, token, { method: 'POST' });
+export const hrLessonQuiz = (token: string, lessonId: number, answers: number[]) =>
+  request<HrQuizResult>(`/hr/me/guides/lessons/${lessonId}/quiz`, token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) });
+export const hrCourseExamStart = (token: string, examId: number) => request<HrCourseExamRun>(`/hr/me/guides/exams/${examId}/start`, token, { method: 'POST' });
+export const hrCourseExamSubmit = (token: string, examId: number, answers: number[]) =>
+  request<HrCourseExamResult>(`/hr/me/guides/exams/${examId}/submit`, token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) });
 export const hrPracticeStart = (token: string, paperId: number) =>
   request<{ paperId: number; title: string; items: HrPracticeItem[] }>(`/hr/me/practice/${paperId}/start`, token, { method: 'POST' });
 export const hrPracticeCheck = (token: string, paperId: number, qid: number, answer: string) =>

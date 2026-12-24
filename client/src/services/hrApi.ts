@@ -203,11 +203,11 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 /** Jarimalar sahifasidagi maydonlar (faqat superadmin). */
-export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay"];
+export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty"];
 /** Maoş va sinov sahifasidagi maydonlar. */
 export const SALARY_FIELDS: readonly PayField[] = PAY_FIELDS.filter((f) => !FINE_FIELDS.includes(f));
 export type PayScope = "global" | "position" | "employee";
@@ -340,7 +340,7 @@ export interface PayrollRow {
   id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
   base: number; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
   lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number;
-  lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; probationDeduction: number;
+  lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; courseFails?: number; courseFine?: number; probationDeduction: number;
   adjustmentsTotal: number; net: number; status: PayrollStatus; paidAt: string | null;
 }
 export interface PayrollList { month: string; items: PayrollRow[]; totals: { base: number; net: number; deductions: number } }
@@ -447,32 +447,52 @@ export interface HrDashboard {
 }
 export const getHrDashboard = (filialId?: string) => adminApi<HrDashboard>(`/hr/dashboard${buildQuery({ filialId })}`);
 
-// ---- Yo'riqnoma: video, matn, PDF va test (xodim Telegram Mini App'da ko'radi) ----
+// ---- Yo'riqnoma (onlayn kurslar): darslar, dars testlari, yakuniy imtihon (xodim Telegram Mini App'da o'qiydi) ----
 export type GuideAudience = "all" | "probation" | "active";
+export type CourseKind = "public" | "main";
+export interface QuizQuestion { text: string; options: string[]; correct: number }
+export interface LessonFile { url: string; name: string }
 export interface HrGuide {
-  id: number; title: string; description: string | null; body: string | null; videoUrl: string | null; fileUrl: string | null;
-  audience: GuideAudience; departmentId: number | null; departmentName: string | null; positionId: number | null; positionName: string | null;
-  testPaperId: number | null; testTitle: string | null; published: boolean; sort: number; updatedAt: string; views: number;
+  id: number; title: string; description: string | null; coverUrl: string | null; kind: CourseKind; audience: GuideAudience;
+  departmentId: number | null; departmentName: string | null; positionId: number | null; positionName: string | null;
+  published: boolean; sort: number; passPercent: number | null; examQuestionCount: number | null; examDurationMin: number | null;
+  examQuestionTotal: number; updatedAt: string; lessonCount: number; learners?: number; nextExam?: string | null;
 }
+export interface GuideLesson { id: number; sort: number; title: string; description: string | null; videoUrl: string | null; files: LessonFile[]; quiz: QuizQuestion[] }
+export interface HrGuideDetail extends HrGuide { examQuestions: QuizQuestion[]; lessons: GuideLesson[] }
 export interface GuideInput {
-  title: string; description: string | null; body: string | null; videoUrl: string | null; fileUrl: string | null;
-  audience: GuideAudience; departmentId: number | null; positionId: number | null; testPaperId: number | null; published: boolean; sort?: number;
+  title: string; description: string | null; coverUrl: string | null; kind: CourseKind; audience: GuideAudience;
+  departmentId: number | null; positionId: number | null; published: boolean; sort?: number;
+  passPercent: number | null; examQuestionCount: number | null; examDurationMin: number | null; examQuestions: QuizQuestion[];
 }
-export interface GuideViewer { id: number; fullName: string; status: string; filialName: string | null; firstViewedAt: string; lastViewedAt: string }
+export interface LessonInput { title: string; description: string | null; videoUrl: string | null; files: LessonFile[]; quiz: QuizQuestion[] }
+export interface GuideLearner { id: number; fullName: string; status: string; filialName: string | null; positionName: string | null; done: number; quizAvg: number | null; lastActivity: string | null }
+export interface GuideExam { id: number; examDate: string; notifyDays: number; note: string | null; status: string; announcedAt: string | null; takers: number; done: number; passed: number; missed: number }
+export interface GuideExamTaker { id: number; fullName: string; filialName: string | null; status: "pending" | "started" | "done" | "missed"; percent: number | null; passed: boolean | null; finishedAt: string | null }
 export const listGuides = () => adminApi<HrGuide[]>("/hr/guides");
-export const createGuide = (body: GuideInput) => adminApi<HrGuide>("/hr/guides", { method: "POST", body: JSON.stringify(body) });
-export const updateGuide = (id: number, body: GuideInput) => adminApi<HrGuide>(`/hr/guides/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const getGuide = (id: number) => adminApi<HrGuideDetail>(`/hr/guides/${id}`);
+export const createGuide = (body: GuideInput) => adminApi<HrGuideDetail>("/hr/guides", { method: "POST", body: JSON.stringify(body) });
+export const updateGuide = (id: number, body: GuideInput) => adminApi<HrGuideDetail>(`/hr/guides/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 export const deleteGuide = (id: number) => adminApi<{ ok: boolean }>(`/hr/guides/${id}`, { method: "DELETE" });
-export const listGuideViewers = (id: number) => adminApi<GuideViewer[]>(`/hr/guides/${id}/viewers`);
-/** Video (MP4/WEBM, 150 MB gacha) yoki PDF yuklaydi, `/uploads/...` manzilini qaytaradi. */
-export const uploadGuideFile = (kind: "video" | "document", file: File) => {
+export const addGuideLesson = (id: number, body: LessonInput) => adminApi<HrGuideDetail>(`/hr/guides/${id}/lessons`, { method: "POST", body: JSON.stringify(body) });
+export const updateGuideLesson = (lessonId: number, body: LessonInput) => adminApi<HrGuideDetail>(`/hr/guides/lessons/${lessonId}`, { method: "PATCH", body: JSON.stringify(body) });
+export const deleteGuideLesson = (lessonId: number) => adminApi<HrGuideDetail>(`/hr/guides/lessons/${lessonId}`, { method: "DELETE" });
+export const orderGuideLessons = (id: number, ids: number[]) => adminApi<HrGuideDetail>(`/hr/guides/${id}/lessons/order`, { method: "PUT", body: JSON.stringify({ ids }) });
+export const getGuideProgress = (id: number) => adminApi<GuideLearner[]>(`/hr/guides/${id}/progress`);
+export const listGuideExams = (id: number) => adminApi<GuideExam[]>(`/hr/guides/${id}/exams`);
+export const scheduleGuideExam = (id: number, body: { examDate: string; notifyDays: number; note: string | null; employeeIds?: number[] }) =>
+  adminApi<{ id: number; takers: number }>(`/hr/guides/${id}/exams`, { method: "POST", body: JSON.stringify(body) });
+export const getGuideExamTakers = (examId: number) => adminApi<GuideExamTaker[]>(`/hr/guides/exams/${examId}`);
+export const cancelGuideExam = (examId: number) => adminApi<{ ok: boolean }>(`/hr/guides/exams/${examId}`, { method: "DELETE" });
+/** Video (MP4/WEBM, 150 MB gacha), PDF yoki rasm yuklaydi, `/uploads/...` manzilini qaytaradi. */
+export const uploadGuideFile = (kind: "video" | "document" | "image", file: File) => {
   const form = new FormData();
   form.append("file", file);
   return adminApi<{ url: string; size: number; name: string }>(`/uploads/${kind}`, { method: "POST", body: form });
 };
 
 /* ---- Jarimalar tarixi (superadmin) ---- */
-export type FineKind = "late" | "leave" | "exam" | "absent";
+export type FineKind = "late" | "leave" | "exam" | "absent" | "course";
 export interface HrFine {
   id: number; employeeId: number; fullName: string; positionName: string | null; filialName: string | null;
   month: string; kind: FineKind; amount: number; details: string | null;

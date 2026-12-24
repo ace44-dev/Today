@@ -27,7 +27,7 @@ export function leaveKindOn(date: string, spans: LeaveSpan[]): LeaveKind | null 
   return found;
 }
 
-export type FineKind = 'late' | 'leave' | 'exam' | 'absent';
+export type FineKind = 'late' | 'leave' | 'exam' | 'absent' | 'course';
 
 export type PayrollInput = {
   month: string;
@@ -51,6 +51,9 @@ export type PayrollInput = {
   /** Belgilangan foizdan past chiqqan imtihon/testlar soni va har biri uchun summa. */
   examFails?: number;
   examPenalty?: number;
+  /** Kurs (yo'riqnoma) yakuniy imtihonidan o'tolmagan yoki topshirmagan holatlar soni va har biri uchun summa. */
+  courseFails?: number;
+  coursePenalty?: number;
   /** Ruxsatsiz kelmagan har ish kuni uchun jarima. */
   absentPenaltyPerDay?: number;
   /** Bekor qilingan (nohaq) jarima turlari: hisobga olinmaydi. */
@@ -64,6 +67,7 @@ export type PayrollResult = {
   planned: number; present: number; paidLeave: number; unpaidLeave: number; absent: number;
   lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number;
   lateTimes: number; leaveExtraDays: number; leaveFine: number; examFails: number; examFine: number; absentFine: number;
+  courseFails: number; courseFine: number;
   /** Bekor qilinishidan oldingi jarimalar (tarix uchun). */
   fines: Record<FineKind, number>;
   probationDeduction: number; adjustmentsTotal: number; net: number; shortfall: number;
@@ -106,6 +110,7 @@ export function computePayroll(input: PayrollInput): PayrollResult {
     leave: leaveExtraDays * (input.leavePenaltyPerDay ?? 0),
     exam: examFails * (input.examPenalty ?? 0),
     absent: absent * (input.absentPenaltyPerDay ?? 0),
+    course: (input.courseFails ?? 0) * (input.coursePenalty ?? 0),
   };
   const waived = new Set(input.waived ?? []);
   const applied = (kind: FineKind) => (waived.has(kind) ? 0 : fines[kind]);
@@ -113,12 +118,14 @@ export function computePayroll(input: PayrollInput): PayrollResult {
   const leaveFine = applied('leave');
   const examFine = applied('exam');
   const absentFine = applied('absent');
+  const courseFine = applied('course');
   const adjustmentsTotal = input.adjustments.reduce((sum, a) => sum + (a.kind === 'bonus' ? a.amount : -a.amount), 0);
-  const gross = input.base - absentDeduction - unpaidDeduction - lateDeduction - leaveFine - examFine - absentFine + adjustmentsTotal;
+  const gross = input.base - absentDeduction - unpaidDeduction - lateDeduction - leaveFine - examFine - absentFine - courseFine + adjustmentsTotal;
   const afterProbation = gross - input.probationDeduction;
   return {
     planned, present: presentDays, paidLeave, unpaidLeave, absent, lateMin: input.lateMinutes, dayRate,
     absentDeduction, unpaidDeduction, lateDeduction, lateTimes, leaveExtraDays, leaveFine, examFails, examFine, absentFine, fines,
+    courseFails: input.courseFails ?? 0, courseFine,
     probationDeduction: input.probationDeduction, adjustmentsTotal,
     net: Math.max(0, afterProbation), shortfall: Math.max(0, -afterProbation),
   };

@@ -13,6 +13,7 @@ import { HrPayrollService } from './hr-payroll.service.js';
 import { HrTestsService } from './hr-tests.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrGuidesService } from './hr-guides.service.js';
+import { QuizAnswersDto } from './dto/guide.dto.js';
 import { HrMeGuard, type HrSessionRequest } from './hr-session.js';
 import { RECORDING_MAX_BYTES } from '../exam-events/speaking-recordings.service.js';
 import { removeSelfie, saveSelfie, SELFIE_MAX_BYTES } from './hr-selfie.storage.js';
@@ -32,18 +33,45 @@ export class HrMeController {
     private readonly guides: HrGuidesService,
   ) {}
 
-  /** Yo'riqnoma: xodimga tegishli video, matn va testlar (yangilari tepada). */
+  /** Yo'riqnoma (onlayn kurslar): xodimga tegishli kurslar, necha darsi tugagani va imtihoni. */
   @Get('guides')
   guideList(@Req() request: HrSessionRequest) {
     return this.guides.forEmployee(request.hrEmployeeId!);
   }
 
-  @Post('guides/:id/view')
+  @Get('guides/:id')
+  guideCourse(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) {
+    return this.guides.courseForEmployee(request.hrEmployeeId!, id);
+  }
+
+  @Post('guides/lessons/:lessonId/watched')
   @HttpCode(HttpStatus.OK)
   @UseGuards(RateLimitGuard)
   @RateLimit(60, 60)
-  guideViewed(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) {
-    return this.guides.markViewed(request.hrEmployeeId!, id);
+  guideWatched(@Req() request: HrSessionRequest, @Param('lessonId', ParseIntPipe) lessonId: number) {
+    return this.guides.markWatched(request.hrEmployeeId!, lessonId);
+  }
+
+  @Post('guides/lessons/:lessonId/quiz')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(30, 60)
+  guideQuiz(@Req() request: HrSessionRequest, @Param('lessonId', ParseIntPipe) lessonId: number, @Body() dto: QuizAnswersDto) {
+    return this.guides.submitQuiz(request.hrEmployeeId!, lessonId, dto.answers);
+  }
+
+  @Post('guides/exams/:examId/start')
+  @HttpCode(HttpStatus.OK)
+  guideExamStart(@Req() request: HrSessionRequest, @Param('examId', ParseIntPipe) examId: number) {
+    return this.guides.startExam(request.hrEmployeeId!, examId);
+  }
+
+  @Post('guides/exams/:examId/submit')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  guideExamSubmit(@Req() request: HrSessionRequest, @Param('examId', ParseIntPipe) examId: number, @Body() dto: QuizAnswersDto) {
+    return this.guides.submitExam(request.hrEmployeeId!, examId, dto.answers);
   }
 
   /** Fan va til imtihonlari: tayinlanganlar, boshlash, varaq, topshirish va Speaking yozuvi. */

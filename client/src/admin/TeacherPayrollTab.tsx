@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronDown, GraduationCap } from "lucide-react";
-import { getTeacherPayroll, setTeacherShare, type PayrollStudent, type PayrollTeacher } from "../services/academicApi";
+import { getTeacherPayroll, markTeacherPaid, setTeacherShare, unmarkTeacherPaid, type PayrollStudent, type PayrollTeacher } from "../services/academicApi";
+import { getUserRole } from "../services/auth";
 import { ErrorNote } from "./studentUi";
 import { EmptyState, money } from "./ui";
 import MonthSwitch from "./MonthSwitch";
@@ -49,6 +50,37 @@ function ShareEditor({ groupId, student, onSaved }: { groupId: number; student: 
  * Superadmin: o'qituvchi oyligi = o'quvchi kelgan har dars × (kurs narxi ÷ 12,5 × o'quvchi foizi).
  * Kelmagan kun hisoblanmaydi: o'sha darsni support o'tsa, xuddi shu summa supportga yoziladi.
  */
+/** Oylik to'landi belgisi: to'lanmagan bo'lsa tugma, to'langan bo'lsa summa va sana (hisob o'zgargan bo'lsa farq). */
+function PaidControl({ period, person, kind, onDone }: { period: string; person: PayrollTeacher; kind: "teacher" | "support"; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const canPay = ["superadmin", "chief_accountant"].includes(getUserRole() ?? "");
+  const paid = person.paid;
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true); setError("");
+    try { await action(); onDone(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Saqlanmadi."); } finally { setBusy(false); }
+  }
+  if (paid) {
+    const diff = Math.round(person.share) - Math.round(paid.amount);
+    return (
+      <span className="flex flex-wrap items-center justify-end gap-2 text-xs">
+        <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800">Tölandi {money(paid.amount)} · {new Date(paid.paidAt).toLocaleDateString("uz-UZ")}</span>
+        {diff !== 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-800">hisob özgardi: {diff > 0 ? "+" : ""}{money(diff)}</span>}
+        {canPay && <button type="button" disabled={busy} className="font-semibold text-gray-500 underline" onClick={() => { if (window.confirm("Tölandi belgisi olib taşlansinmi?")) void run(() => unmarkTeacherPaid(period, person.userId, kind)); }}>Bekor</button>}
+        {error && <span className="text-red-600">{error}</span>}
+      </span>
+    );
+  }
+  if (!canPay || person.share <= 0) return <span className="text-xs text-gray-400">tölanmagan</span>;
+  return (
+    <span className="flex items-center gap-2">
+      <button type="button" disabled={busy} className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+        onClick={() => { if (window.confirm(`${person.fullName}: ${money(person.share)} tölandi deb belgilansinmi?`)) void run(() => markTeacherPaid(period, person.userId, kind)); }}>Tölandi</button>
+      {error && <span className="text-xs text-red-600">{error}</span>}
+    </span>
+  );
+}
+
 export default function TeacherPayrollTab() {
   const [period, setPeriod] = useState(currentMonth());
   const [data, setData] = useState<{ teachers: PayrollTeacher[]; total: number; supports: PayrollTeacher[]; supportTotal: number } | null>(null);
@@ -86,11 +118,14 @@ export default function TeacherPayrollTab() {
             const isOpen = open.has(teacher.userId);
             return (
               <li key={teacher.userId} className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-                <button type="button" onClick={() => toggle(teacher.userId)} aria-expanded={isOpen} className="flex w-full flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4 text-left hover:bg-gray-50">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pr-5 hover:bg-gray-50">
+                <button type="button" onClick={() => toggle(teacher.userId)} aria-expanded={isOpen} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4 text-left">
                   <ChevronDown size={18} className={`text-gray-400 transition ${isOpen ? "" : "-rotate-90"}`} />
                   <span className="min-w-0 flex-1 basis-48"><b className="block truncate text-gray-900">{teacher.fullName}</b><small className="text-gray-500">{teacher.groups.length} ta guruh · {teacher.studentCount} ta öquvçi · {teacher.attended ?? 0} dars hisoblandi{teacher.missed ? `, ${teacher.missed} ta kelmagan` : ""}</small></span>
                   <b className="text-lg tabular-nums text-emerald-700">{money(teacher.share)}</b>
                 </button>
+                <PaidControl period={period} person={teacher} kind="teacher" onDone={load} />
+                </div>
                 {isOpen && (
                   <div className="space-y-4 border-t border-gray-100 px-5 py-4">
                     {teacher.groups.map((group) => (
@@ -129,7 +164,7 @@ export default function TeacherPayrollTab() {
                 <li key={sp.userId} className="px-4 py-3 text-sm">
                   <div className="flex items-center justify-between gap-3">
                     <b className="text-gray-900">{sp.fullName}</b>
-                    <b className="tabular-nums text-emerald-700">{money(sp.share)}</b>
+                    <span className="flex items-center gap-3"><b className="tabular-nums text-emerald-700">{money(sp.share)}</b><PaidControl period={period} person={sp} kind="support" onDone={load} /></span>
                   </div>
                   <p className="mt-0.5 text-xs text-gray-500">{sp.attended} ta dars ötdi · {sp.groups.map((g) => g.name).join(", ")}</p>
                 </li>

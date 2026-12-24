@@ -205,7 +205,8 @@ export class HrPayrollService {
     const [fineCfg] = await this.dataSource.query(
       `SELECT late_penalty_per_min::float8 AS "perMin", late_free_min AS "freeMin", late_penalty_per_time::float8 AS "perTime",
               leave_free_days_month AS "leaveFree", leave_penalty_per_day::float8 AS "leavePerDay", exam_min_percent AS "examMin",
-              exam_penalty::float8 AS "examPenalty", absent_penalty_per_day::float8 AS "absentPerDay"
+              exam_penalty::float8 AS "examPenalty", absent_penalty_per_day::float8 AS "absentPerDay",
+              course_exam_penalty::float8 AS "coursePenalty"
          FROM hr_pay_settings WHERE scope = 'global' LIMIT 1`);
     const cfg = (fineCfg ?? {}) as Record<string, number | null>;
     const waived = (await this.dataSource.query(
@@ -220,6 +221,13 @@ export class HrPayrollService {
                  AND to_char(finished_at, 'YYYY-MM') = $2 AND percent < $3) AS n`,
       [emp.id, month, minPercent],
     );
+    // Kurs yakuniy imtihoni: shu oydagi imtihonda o'tolmagan yoki topshirmagan (bir urinish).
+    const [courseFails] = await this.dataSource.query(
+      `SELECT count(*)::int AS n FROM hr_guide_exam_takers t JOIN hr_guide_exams x ON x.id = t.exam_id
+        WHERE t.employee_id = $1 AND x.status = 'scheduled' AND to_char(x.exam_date, 'YYYY-MM') = $2
+          AND (t.status = 'missed' OR (t.status = 'done' AND t.passed = false))`,
+      [emp.id, month],
+    );
     const result = computePayroll({
       month, today, base, workDays: emp.workDays, since: emp.hireDate,
       presentDates: attendance.filter((a: { checkInAt: string | null }) => a.checkInAt).map((a: { date: string }) => a.date),
@@ -229,23 +237,25 @@ export class HrPayrollService {
       lateTimes: attendance.filter((a: { lateMin: number }) => (a.lateMin || 0) > 0).length, latePenaltyPerTime: cfg.perTime ?? 0,
       leaveFreeDays: cfg.leaveFree ?? null, leavePenaltyPerDay: cfg.leavePerDay ?? 0,
       examFails: Number(fails?.n ?? 0), examPenalty: cfg.examPenalty ?? 0, absentPenaltyPerDay: cfg.absentPerDay ?? 0, waived,
+      courseFails: Number(courseFails?.n ?? 0), coursePenalty: cfg.coursePenalty ?? 0,
       leaves: await this.approvedLeaves(emp.id, month), probationDeduction: advance.total, adjustments,
     });
     await this.dataSource.query(
       `INSERT INTO hr_payroll (employee_id, month, base, planned_days, present_days, paid_leave_days, unpaid_leave_days, absent_days, late_min,
                                day_rate, absent_deduction, unpaid_deduction, late_deduction, probation_deduction, adjustments_total, net,
-                               late_times, leave_extra_days, leave_fine, exam_fails, exam_fine, absent_fine)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+                               late_times, leave_extra_days, leave_fine, exam_fails, exam_fine, absent_fine, course_fails, course_fine)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
        ON CONFLICT (employee_id, month) DO UPDATE SET base = EXCLUDED.base, planned_days = EXCLUDED.planned_days,
          present_days = EXCLUDED.present_days, paid_leave_days = EXCLUDED.paid_leave_days, unpaid_leave_days = EXCLUDED.unpaid_leave_days,
          absent_days = EXCLUDED.absent_days, late_min = EXCLUDED.late_min, day_rate = EXCLUDED.day_rate,
          absent_deduction = EXCLUDED.absent_deduction, unpaid_deduction = EXCLUDED.unpaid_deduction, late_deduction = EXCLUDED.late_deduction,
          probation_deduction = EXCLUDED.probation_deduction, adjustments_total = EXCLUDED.adjustments_total, net = EXCLUDED.net,
          late_times = EXCLUDED.late_times, leave_extra_days = EXCLUDED.leave_extra_days, leave_fine = EXCLUDED.leave_fine,
-         exam_fails = EXCLUDED.exam_fails, exam_fine = EXCLUDED.exam_fine, absent_fine = EXCLUDED.absent_fine, updated_at = now()`,
+         exam_fails = EXCLUDED.exam_fails, exam_fine = EXCLUDED.exam_fine, absent_fine = EXCLUDED.absent_fine,
+         course_fails = EXCLUDED.course_fails, course_fine = EXCLUDED.course_fine, updated_at = now()`,
       [emp.id, month, base, result.planned, result.present, result.paidLeave, result.unpaidLeave, result.absent,
         result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.lateDeduction, result.probationDeduction, result.adjustmentsTotal, result.net,
-        result.lateTimes, result.leaveExtraDays, result.leaveFine, result.examFails, result.examFine, result.absentFine],
+        result.lateTimes, result.leaveExtraDays, result.leaveFine, result.examFails, result.examFine, result.absentFine, result.courseFails, result.courseFine],
     );
     await this.saveFines(emp.id, month, result);
     return true;
@@ -258,6 +268,7 @@ export class HrPayrollService {
       leave: `${result.leaveExtraDays} kun ruxsat etilgandan ortiq ta'til`,
       exam: `${result.examFails} ta imtihon yoki test belgilangan natijadan past`,
       absent: `${result.absent} kun ruxsatsiz kelmadi`,
+      course: `${result.courseFails} ta kurs imtihonidan ötolmadi yoki topşirmadi`,
     };
     for (const kind of Object.keys(result.fines) as FineKind[]) {
       const amount = result.fines[kind];
@@ -322,7 +333,7 @@ export class HrPayrollService {
       `SELECT r.id, r.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
               r.base::float8 AS base, r.planned_days AS "plannedDays", r.present_days AS "presentDays", r.paid_leave_days AS "paidLeaveDays",
               r.unpaid_leave_days AS "unpaidLeaveDays", r.absent_days AS "absentDays", r.late_min AS "lateMin", r.day_rate::float8 AS "dayRate",
-              r.late_times AS "lateTimes", r.leave_extra_days AS "leaveExtraDays", r.leave_fine::float8 AS "leaveFine", r.exam_fails AS "examFails", r.exam_fine::float8 AS "examFine", r.absent_fine::float8 AS "absentFine", r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction", r.late_deduction::float8 AS "lateDeduction",
+              r.late_times AS "lateTimes", r.leave_extra_days AS "leaveExtraDays", r.leave_fine::float8 AS "leaveFine", r.exam_fails AS "examFails", r.exam_fine::float8 AS "examFine", course_fine::float8 AS "courseFine", course_fails AS "courseFails", r.absent_fine::float8 AS "absentFine", r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction", r.late_deduction::float8 AS "lateDeduction",
               r.probation_deduction::float8 AS "probationDeduction", r.adjustments_total::float8 AS "adjustmentsTotal",
               r.net::float8 AS net, r.status, r.paid_at AS "paidAt"
          FROM hr_payroll r JOIN employees e ON e.id = r.employee_id
@@ -331,7 +342,7 @@ export class HrPayrollService {
       [ids, month],
     );
     const sum = (key: string) => items.reduce((s: number, r: Record<string, number>) => s + (r[key] || 0), 0);
-    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('leaveFine') + sum('examFine') + sum('absentFine') + sum('absentDeduction') + sum('unpaidDeduction') + sum('lateDeduction') + sum('probationDeduction') } };
+    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('leaveFine') + sum('examFine') + sum('courseFine') + sum('absentFine') + sum('absentDeduction') + sum('unpaidDeduction') + sum('lateDeduction') + sum('probationDeduction') } };
   }
 
   async detail(id: number, scope: FilialScope) {
@@ -399,7 +410,7 @@ export class HrPayrollService {
       `SELECT month, base::float8 AS base, present_days AS "presentDays", planned_days AS "plannedDays", absent_days AS "absentDays",
               paid_leave_days AS "paidLeaveDays", unpaid_leave_days AS "unpaidLeaveDays", absent_deduction::float8 AS "absentDeduction",
               unpaid_deduction::float8 AS "unpaidDeduction", late_deduction::float8 AS "lateDeduction", late_min AS "lateMin",
-              late_times AS "lateTimes", leave_extra_days AS "leaveExtraDays", leave_fine::float8 AS "leaveFine", exam_fails AS "examFails", exam_fine::float8 AS "examFine", absent_fine::float8 AS "absentFine", probation_deduction::float8 AS "probationDeduction",
+              late_times AS "lateTimes", leave_extra_days AS "leaveExtraDays", leave_fine::float8 AS "leaveFine", exam_fails AS "examFails", exam_fine::float8 AS "examFine", course_fine::float8 AS "courseFine", course_fails AS "courseFails", absent_fine::float8 AS "absentFine", probation_deduction::float8 AS "probationDeduction",
               adjustments_total::float8 AS "adjustmentsTotal", net::float8 AS net, status
          FROM hr_payroll WHERE employee_id = $1 AND status IN ('approved','paid') ORDER BY month DESC LIMIT 1`,
       [employeeId],

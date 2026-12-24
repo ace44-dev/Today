@@ -84,6 +84,7 @@ import TeacherTasksPage from './teacher/TeacherTasksPage';
 import TeacherGroupPage from './teacher/TeacherGroupPage';
 import TeacherStudentPage from './teacher/TeacherStudentPage';
 import TeacherResultsPage from './teacher/TeacherResultsPage';
+import TeacherRetakesPage from './teacher/TeacherRetakesPage';
 import TeacherKpiPage from './teacher/TeacherKpiPage';
 import ResultsReviewPage from './admin/ResultsReviewPage';
 import TeacherEventsPage from './teacher/TeacherEventsPage';
@@ -221,6 +222,7 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="salaries" element={<SalariesPage />} />
+            <Route path="expenses" element={<FinancePage only="expenses" />} />
             <Route path="fines" element={<FinesPage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
@@ -502,6 +504,7 @@ export default function App() {
                 <Route path="students" element={<Navigate to="../groups" relative="path" replace />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
+                <Route path="retakes" element={<TeacherRetakesPage />} />
                 <Route path="course-plan" element={<CoursePlansPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
@@ -547,6 +550,7 @@ export default function App() {
                 <Route path="students" element={<Navigate to="../groups" relative="path" replace />} />
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
+                <Route path="retakes" element={<TeacherRetakesPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
                 <Route path="profile" element={<TeacherProfilePage />} />

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { haptic } from '../mobile/telegramChrome';
 import ExamSheet from './ExamSheet';
-import GuideSheet from './GuideSheet';
-import { guideVideo } from '../../lib/guideMedia';
+import CourseSheet from './CourseSheet';
+import { assetUrl } from '../../services/siteApi';
+import { formatIsoDate } from '../../services/dates';
 import { hrExamPractice, hrGuides, hrPractice, hrPracticeCheck, hrPracticeStart, hrStartExamPractice, type HrGuideItem, type HrPracticeCheck, type HrPracticeExam, type HrPracticeItem, type HrPracticePaper } from './hrApi';
 
 type Run = { paperId: number; title: string; items: HrPracticeItem[] };
@@ -23,7 +24,7 @@ export default function PracticeTab({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [guides, setGuides] = useState<HrGuideItem[]>([]);
-  const [guide, setGuide] = useState<HrGuideItem | null>(null);
+  const [guide, setGuide] = useState<number | null>(null);
   /** O'qiş bo'limi ikkiga bo'lingan: tepada almashtirgich (Maşq / Yo'riqnoma), pastda tanlangani. */
   const [view, setView] = useState<'practice' | 'guides'>('practice');
 
@@ -136,7 +137,7 @@ export default function PracticeTab({ token }: { token: string }) {
     );
   }
 
-  const newGuides = guides.filter((g) => !g.viewed).length;
+  const newGuides = guides.filter((g) => (g.exam?.today && (g.exam.status === 'pending' || g.exam.status === 'started')) || (g.done === 0 && g.lessonCount > 0)).length;
 
   return (
     <section className="hr-leave">
@@ -149,22 +150,29 @@ export default function PracticeTab({ token }: { token: string }) {
       </div>
       {view === 'guides' && (
         <>
-          <p className="hr-sub">Işingiz uçun video va qöllanmalar. Istalgan payt qayta körişingiz mumkin.</p>
-          {guides.length === 0 && <p className="hr-sub hr-learn-empty">Hozircha siz uçun qöllanma yöq.</p>}
+          <p className="hr-sub">Işingiz uçun kurslar: video darslar, qöllanmalar va testlar. Asosiy kurs oxirida imtihon böladi.</p>
+          {guides.length === 0 && <p className="hr-sub hr-learn-empty">Hozircha siz uçun kurs yöq.</p>}
           <ul className="hr-guide-list big">
             {guides.map((g) => {
-              const video = guideVideo(g.videoUrl);
+              const pct = g.lessonCount ? Math.round((g.done / g.lessonCount) * 100) : 0;
+              const examNow = g.exam?.today && (g.exam.status === 'pending' || g.exam.status === 'started');
               return (
                 <li key={g.id}>
-                  <button className="hr-guide-card" onClick={() => { haptic.tap(); setGuide(g); }}>
+                  <button className="hr-guide-card" onClick={() => { haptic.tap(); setGuide(g.id); }}>
                     <span className="hr-guide-thumb">
-                      {video?.kind === 'youtube' ? <img src={video.thumb} alt="" loading="lazy" /> : <span aria-hidden="true">{video ? '▶' : '📄'}</span>}
+                      {g.coverUrl ? <img src={assetUrl(g.coverUrl)} alt="" loading="lazy" /> : <span aria-hidden="true">🎓</span>}
                     </span>
                     <span className="hr-guide-meta">
                       <b>{g.title}</b>
-                      <span>{[video ? 'Video' : null, g.body ? 'Matn' : null, g.fileUrl ? 'PDF' : null, g.testPaperId ? 'Test' : null].filter(Boolean).join(' · ')}</span>
+                      <span>{g.kind === 'main' ? 'Asosiy kurs' : 'Ommaviy kurs'} · {g.done} / {g.lessonCount} dars</span>
+                      <span className="hr-course-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
+                      {g.exam && (
+                        <span className={`hr-course-chip ${examNow ? 'now' : g.exam.passed ? 'ok' : g.exam.status === 'done' || g.exam.status === 'missed' ? 'bad' : ''}`}>
+                          {examNow ? 'Bugun imtihon' : g.exam.status === 'done' ? `Imtihon: ${g.exam.percent} %` : g.exam.status === 'missed' ? 'Imtihon topşirilmadi' : `Imtihon: ${formatIsoDate(g.exam.examDate)}`}
+                        </span>
+                      )}
                     </span>
-                    {!g.viewed && <span className="hr-guide-new">Yangi</span>}
+                    {g.done === 0 && g.lessonCount > 0 && !examNow && <span className="hr-guide-new">Yangi</span>}
                   </button>
                 </li>
               );
@@ -210,8 +218,7 @@ export default function PracticeTab({ token }: { token: string }) {
       )}
       {examAttempt !== null && <ExamSheet token={token} attemptId={examAttempt} practice onClose={() => setExamAttempt(null)} />}
       {guide && (
-        <GuideSheet token={token} guide={guide} onClose={() => setGuide(null)}
-          onStartTest={(paperId) => { setGuide(null); void begin({ id: paperId }); }} />
+        <CourseSheet token={token} courseId={guide} onClose={() => setGuide(null)} />
       )}
     </section>
   );

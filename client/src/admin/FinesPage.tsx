@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarX2, ClipboardX, Clock, Gavel, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
+import { CalendarX2, ClipboardX, Clock, Gavel, GraduationCap, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import {
   cancelFine, getPaySettings, listFines, restoreFine, savePaySettings, type FineKind, type HrFine, type PayField, type PayLayer,
@@ -7,7 +7,7 @@ import {
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 
-const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Imtihon", absent: "Ruxsatsiz kelmaslik" };
+const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Imtihon", absent: "Ruxsatsiz kelmaslik", course: "Kurs imtihoni" };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 type FineInput = { field: PayField; label: string; unit: string; money?: boolean; max?: number };
@@ -30,6 +30,8 @@ const GROUPS: Array<{ kind: FineKind; title: string; text: string; icon: LucideI
       { field: "examMinPercent", label: "Eng kam natija", unit: "%", max: 100 },
       { field: "examPenalty", label: "Har past natija uçun", unit: "söm", money: true },
     ] },
+  { kind: "course", title: "Kurs imtihonidan ötolmaslik", icon: GraduationCap, text: "Yo‘riqnomadagi asosiy kursning yakuniy imtihonidan ötolmagan yoki belgilangan kuni topşirmagan har holat uçun. Ötiş foizini HR kursda yozadi.",
+    inputs: [{ field: "courseExamPenalty", label: "Har holat uçun", unit: "söm", money: true }] },
 ];
 
 /**

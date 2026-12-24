@@ -343,6 +343,29 @@ export class UsersService {
     };
   }
 
+  /**
+   * O'z oyligi: belgilangan oylik (xodim kartasi yoki hisob), shu oyning HR oylik hisobi (bo'lsa: ushlanmalar va to'lanadigan
+   * summa, holati) va shu oydagi KPI. O'qituvchi va support darslar bo'yicha oylikni "Oyligim" kartasida ko'radi.
+   */
+  async myPay(userId: number) {
+    const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tashkent' }).slice(0, 7);
+    const [row] = await this.dataSource.query(
+      `SELECT COALESCE(CASE WHEN e.pay_type = 'monthly' AND e.pay_amount > 0 THEN e.pay_amount END, u.monthly_salary, 0)::float8 AS salary,
+              e.id AS "employeeId"
+         FROM users u LEFT JOIN employees e ON e.user_id = u.id WHERE u.id = $1`, [userId]);
+    const payroll = row?.employeeId
+      ? (await this.dataSource.query(
+          `SELECT month, base::float8 AS base, net::float8 AS net, status, absent_days AS "absentDays", late_times AS "lateTimes",
+                  (COALESCE(absent_deduction, 0) + COALESCE(unpaid_deduction, 0) + COALESCE(late_deduction, 0) + COALESCE(leave_fine, 0)
+                   + COALESCE(exam_fine, 0) + COALESCE(absent_fine, 0) + COALESCE(course_fine, 0) + COALESCE(probation_deduction, 0))::float8 AS deductions,
+                  adjustments_total::float8 AS adjustments
+             FROM hr_payroll WHERE employee_id = $1 ORDER BY month DESC LIMIT 1`, [row.employeeId]))[0] ?? null
+      : null;
+    const [kpi] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM kpi_entries WHERE user_id = $1 AND period = $2`, [userId, month]);
+    return { month, salary: row?.salary ?? 0, payroll, kpi: kpi?.total ?? 0 };
+  }
+
   /** Xodim o'z profil rasmini almashtiradi (bo'sh qator — olib tashlaydi). */
   async setAvatar(userId: number, avatarUrl: string) {
     const user = await this.users.findOneBy({ id: userId });

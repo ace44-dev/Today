@@ -3,7 +3,7 @@
 export const PAY_FIELDS = [
   'monthlySalary', 'probationDays', 'probationDailyPay', 'testQuestionCount', 'passPercent', 'maxRetries', 'testIntervalDays',
   'latePenaltyPerMin', 'lateFreeMin', 'vacationDaysPerYear',
-  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay',
+  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty',
 ] as const;
 
 export type PayField = (typeof PAY_FIELDS)[number];
@@ -11,12 +11,12 @@ export type PayField = (typeof PAY_FIELDS)[number];
 /** Pul va jarima maydonlari: faqat superadmin o'zgartiradi (HR yuborsa e'tiborga olinmaydi). */
 export const SUPERADMIN_FIELDS: readonly PayField[] = [
   'monthlySalary', 'probationDailyPay', 'latePenaltyPerMin', 'lateFreeMin',
-  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay',
+  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty',
 ];
 
 /** Jarima maydonlari: hamma xodimga bitta (umumiy) qiymat, lavozim yoki xodim bo'yicha alohida emas. */
 export const FINE_FIELDS: readonly PayField[] = [
-  'latePenaltyPerMin', 'lateFreeMin', 'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay',
+  'latePenaltyPerMin', 'lateFreeMin', 'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty',
 ];
 export type PayLayer = Partial<Record<PayField, number | null>>;
 export type PaySource = 'employee' | 'position' | 'global' | null;

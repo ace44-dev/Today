@@ -28,7 +28,7 @@ import {
 import { Roles } from '../auth/roles.js';
 import { parsePage } from '../common/pagination.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
-import { CreateExpenseDto, CreatePaymentDto, PaymentMethodDto, SaveCoursePricesDto, SetTeacherShareDto, UpdatePaymentMethodDto } from './finance.dto.js';
+import { CreateExpenseDto, CreatePaymentDto, PaymentMethodDto, SaveCoursePricesDto, SetTeacherShareDto, TeacherPayoutDto, UpdateExpenseDto, UpdatePaymentDto, UpdatePaymentMethodDto } from './finance.dto.js';
 import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
@@ -95,6 +95,13 @@ export class FinanceController {
     return this.financeService.updatePaymentMethod(key, dto);
   }
 
+  @Patch('payments/:id')
+  @FilialOwned('payments')
+  @Roles('superadmin')
+  updatePayment(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePaymentDto) {
+    return this.financeService.updatePayment(id, dto);
+  }
+
   @Delete('payments/:id')
   @FilialOwned('payments')
   @Roles('superadmin')
@@ -120,6 +127,13 @@ export class FinanceController {
   @Roles('superadmin', 'accountant', 'chief_accountant')
   createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.financeService.createExpense(dto, request.user!.sub, scope);
+  }
+
+  @Patch('expenses/:id')
+  @FilialOwned('expenses')
+  @Roles('superadmin')
+  updateExpense(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateExpenseDto) {
+    return this.financeService.updateExpense(id, dto);
   }
 
   @Delete('expenses/:id')
@@ -183,6 +197,18 @@ export class FinanceController {
   @Roles('superadmin', 'chief_accountant')
   teacherPayroll(@CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
     return this.payroll.payroll(period, scope);
+  }
+
+  @Post('teacher-payroll/paid')
+  @Roles('superadmin', 'chief_accountant')
+  markTeacherPaid(@Body() dto: TeacherPayoutDto, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.payroll.markPaid(dto.period, dto.userId, dto.kind, scope, request.user!.sub);
+  }
+
+  @Delete('teacher-payroll/paid')
+  @Roles('superadmin', 'chief_accountant')
+  unmarkTeacherPaid(@Query() dto: TeacherPayoutDto) {
+    return this.payroll.unmarkPaid(dto.period, dto.userId, dto.kind);
   }
 
   @Put('teacher-payroll/groups/:groupId/students/:studentId')

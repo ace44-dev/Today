@@ -8,6 +8,8 @@ type KpiItem = { id: number; kind: string; amount: number; label: string | null;
 export type MyEarnings = {
   period: string; role: "teacher" | "support"; lessonsTotal: number; attended: number; missed: number;
   groups: Group[]; kpiTotal: number; kpi: KpiItem[]; total: number;
+  /** Darslar uchun oylik to'langan bo'lsa: summa va sana. */
+  paid?: { amount: number; paidAt: string } | null;
 };
 
 const getMyEarnings = (period: string) => adminApi<MyEarnings>(`/finance/teacher-earnings/me?period=${period}`);
@@ -50,6 +52,9 @@ export default function MyEarningsCard() {
             <Tile label="KPI" value={sum(data.kpiTotal)} />
             <Tile label="Jami" value={sum(data.total)} strong />
           </div>
+          {data.paid
+            ? <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Darslar uçun {sum(data.paid.amount)} tölandi · {new Date(data.paid.paidAt).toLocaleDateString("uz-UZ")}</p>
+            : data.lessonsTotal > 0 && <p className="mt-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">Bu oy uçun hali tölanmagan</p>}
           <p className="mt-2 text-xs text-gray-500">
             {support ? `${data.attended} ta dars ötildi` : `${data.attended} ta dars hisoblandi${data.missed ? ` · ${data.missed} ta dars öquvçi kelmagani uçun hisoblanmadi` : ""}`}
           </p>

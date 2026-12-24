@@ -215,6 +215,10 @@ export const getExpensesPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<Expense> & { totalAmount: number }>(`/finance/expenses${buildQuery(params)}`);
 export const createExpense = (input: { category: string; amount: number; spentAt?: string; note?: string; receiptUrl?: string }) =>
   adminApi<Expense>("/finance/expenses", { method: "POST", body: JSON.stringify(input) });
+export const updatePayment = (id: number, input: { amount?: number; method?: string; paidAt?: string; note?: string }) =>
+  adminApi<Payment>(`/finance/payments/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+export const updateExpense = (id: number, input: { category?: string; amount?: number; spentAt?: string; note?: string }) =>
+  adminApi<Expense>(`/finance/expenses/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 export const deleteExpense = (id: number) => adminApi<{ message: string }>(`/finance/expenses/${id}`, { method: "DELETE" });
 
 export const getDebts = (groupId?: number) => adminApi<DebtReport>(`/finance/debts${groupId ? `?groupId=${groupId}` : ""}`);
@@ -255,11 +259,13 @@ export interface AppSettings {
 export const getSettings = () => adminApi<AppSettings>("/settings");
 export const saveSettings = (input: Partial<AppSettings>) =>
   adminApi<AppSettings>("/settings", { method: "PUT", body: JSON.stringify(input) });
-export const changePassword = (currentPassword: string, newPassword: string) =>
-  adminApi<{ message: string }>("/auth/change-password", {
-    method: "POST",
-    body: JSON.stringify({ currentPassword, newPassword }),
-  });
+export interface MyPay {
+  month: string;
+  salary: number;
+  kpi: number;
+  payroll: { month: string; base: number; net: number; status: string; deductions: number; adjustments: number } | null;
+}
+export const getMyPay = () => adminApi<MyPay>("/users/me/pay");
 
 // ---- Rahbar (CEO) bosh sahifasi ----
 
@@ -587,9 +593,15 @@ export const getGroupStatus = (period: string) =>
 
 export interface PayrollStudent { studentId: string; fullName: string; fee: number; pct: number; share: number; perLesson: number; attended: number; missed: number }
 export interface PayrollGroup { groupId: number; name: string; fee: number; share: number; students: PayrollStudent[] }
-export interface PayrollTeacher { userId: number; fullName: string; share: number; studentCount: number; attended: number; missed: number; groups: PayrollGroup[] }
+export interface PayoutInfo { amount: number; paidAt: string; paidByName: string | null }
+export interface PayrollTeacher { userId: number; fullName: string; share: number; studentCount: number; attended: number; missed: number; groups: PayrollGroup[]; paid?: PayoutInfo | null }
 /** O'qituvchi oyliklari: o'quvchilar kelishilgan narxining foizi (faqat superadmin). */
 export const getTeacherPayroll = (period: string) =>
   adminApi<{ period: string; teachers: PayrollTeacher[]; total: number; supports: PayrollTeacher[]; supportTotal: number }>(`/finance/teacher-payroll?period=${encodeURIComponent(period)}`);
+/** Oylik to'landi belgisi (summa serverdagi hisobdan olinadi). */
+export const markTeacherPaid = (period: string, userId: number, kind: "teacher" | "support") =>
+  adminApi<{ ok: boolean; amount: number }>("/finance/teacher-payroll/paid", { method: "POST", body: JSON.stringify({ period, userId, kind }) });
+export const unmarkTeacherPaid = (period: string, userId: number, kind: "teacher" | "support") =>
+  adminApi<{ ok: boolean }>(`/finance/teacher-payroll/paid?period=${period}&userId=${userId}&kind=${kind}`, { method: "DELETE" });
 export const setTeacherShare = (groupId: number, studentId: string, pct: number) =>
   adminApi<{ pct: number }>(`/finance/teacher-payroll/groups/${groupId}/students/${studentId}`, { method: "PUT", body: JSON.stringify({ pct }) });

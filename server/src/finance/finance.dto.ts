@@ -1,15 +1,17 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Max,
+  Matches,
   MaxLength,
   Min,
   MinLength,
@@ -92,6 +94,49 @@ export class CreatePaymentDto {
   receiptUrl?: string;
 }
 
+/** Superadmin: to'lovni tahrirlash (berilgan maydonlar o'zgaradi). */
+export class UpdatePaymentDto {
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(100_000_000_000)
+  amount?: number;
+
+  @IsOptional() @IsString() @MaxLength(20)
+  method?: string;
+
+  @IsOptional() @IsDateString({ strict: true })
+  paidAt?: string;
+
+  @IsOptional() @IsString() @MaxLength(1000)
+  note?: string;
+}
+
+/** Superadmin: xarajatni tahrirlash. */
+export class UpdateExpenseDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(100)
+  category?: string;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(100_000_000_000)
+  amount?: number;
+
+  @IsOptional() @IsDateString({ strict: true })
+  spentAt?: string;
+
+  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString()
+  @MinLength(5, { message: 'Xarajat nimaga işlatilganini yozing (kamida 5 harf).' }) @MaxLength(1000)
+  note?: string;
+}
+
+/** O'qituvchi yoki support oyligi to'landi belgisi. */
+export class TeacherPayoutDto {
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Oy YYYY-MM körinişida bölsin.' })
+  period!: string;
+
+  @Type(() => Number) @IsInt() @Min(1)
+  userId!: number;
+
+  @IsIn(['teacher', 'support'])
+  kind!: 'teacher' | 'support';
+}
+
 /** O'qituvchi foizi (0-100). */
 export class SetTeacherShareDto {
   @Type(() => Number) @IsNumber() @Min(0) @Max(100)
@@ -114,10 +159,12 @@ export class CreateExpenseDto {
   @IsDateString({ strict: true })
   spentAt?: string;
 
-  @IsOptional()
+  /** Nimaga ishlatildi: majburiy, superadmin statistikada ko'radi. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @MinLength(5, { message: 'Xarajat nimaga işlatilganini yozing (kamida 5 harf).' })
   @MaxLength(1000)
-  note?: string;
+  note!: string;
 
   /** To'lov/xarajat cheki (yuklangan fayl yo'li). */
   @IsUploadPath()
