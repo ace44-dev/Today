@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { describe, expect, it } from 'vitest';
 import { Roles, type AppRole } from '../roles.js';
-import { JwtAuthGuard } from './jwt-auth.guard.js';
+import { JwtAuthGuard, staffSessionValid } from './jwt-auth.guard.js';
 
 const jwt = new JwtService({ secret: 'x'.repeat(64) });
 const guard = new JwtAuthGuard(jwt, new Reflector());
@@ -54,5 +54,34 @@ describe('JwtAuthGuard', () => {
   it('defaults to admin-only when no roles are declared', async () => {
     await expect(guard.canActivate(contextFor(AdminOnly, `Bearer ${await tokenFor('superadmin')}`).context)).resolves.toBe(true);
     await expect(guard.canActivate(contextFor(AdminOnly, `Bearer ${await tokenFor('manager')}`).context)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+describe('staff session revocation', () => {
+  const active = { isActive: true, role: 'manager', passwordChangedAt: null };
+  const db = (row: unknown) => ({ query: async () => (row ? [row] : []) }) as never;
+  const guardWith = (row: unknown) => new JwtAuthGuard(jwt, new Reflector(), undefined, db(row));
+
+  it('accepts an active user with the same role', () => {
+    expect(staffSessionValid({ role: 'manager', iat: 100 }, active)).toBe(true);
+  });
+
+  it('rejects a deactivated, deleted or re-roled user', () => {
+    expect(staffSessionValid({ role: 'manager', iat: 100 }, { ...active, isActive: false })).toBe(false);
+    expect(staffSessionValid({ role: 'manager', iat: 100 }, undefined)).toBe(false);
+    expect(staffSessionValid({ role: 'manager', iat: 100 }, { ...active, role: 'teacher' })).toBe(false);
+  });
+
+  it('rejects tokens issued before the password changed, keeps ones issued after', () => {
+    const changed = { ...active, passwordChangedAt: new Date(200_000) };
+    expect(staffSessionValid({ role: 'manager', iat: 199 }, changed)).toBe(false);
+    expect(staffSessionValid({ role: 'manager', iat: 200 }, changed)).toBe(true);
+  });
+
+  it('guard answers 401 for a blocked staff member', async () => {
+    const { context } = contextFor(Shared, `Bearer ${await tokenFor('manager')}`);
+    await expect(guardWith({ ...active, isActive: false }).canActivate(context)).rejects.toBeInstanceOf(UnauthorizedException);
+    const ok = contextFor(Shared, `Bearer ${await tokenFor('manager')}`);
+    await expect(guardWith(active).canActivate(ok.context)).resolves.toBe(true);
   });
 });

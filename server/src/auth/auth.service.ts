@@ -52,7 +52,9 @@ export class AuthService {
     user.passwordHash = await bcrypt.hash(dto.newPassword, 12);
     user.passwordChangedAt = new Date();
     await this.userRepository.save(user);
-    return { message: 'Parol almaştirildi.' };
+    // Eski tokenlar endi bekor (guard password_changed_at ni tekshiradi), shuning uchun yangisini beramiz.
+    const { accessToken } = await this.buildSession(user);
+    return { message: 'Parol almaştirildi.', accessToken };
   }
 
   /**
