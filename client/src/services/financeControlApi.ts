@@ -1,0 +1,59 @@
+import { adminApi, buildQuery } from "./adminApi";
+
+// ---- O'rniga ishlash ----
+export interface Cover {
+  id: number; role: "manager" | "accountant"; filialName: string | null; absentUserId: number; absentName: string;
+  coverUserId: number; coverName: string; dateFrom: string; dateTo: string; reason: string | null; createdByName: string | null; active: boolean;
+}
+export interface Colleague { id: number; fullName: string; role: string; filialId: number; filialName: string | null }
+export const listCovers = () => adminApi<{ items: Cover[]; colleagues: Colleague[] }>("/finance/covers");
+export const createCover = (body: { absentUserId: number; coverUserId?: number; dateFrom: string; dateTo: string; reason?: string }) =>
+  adminApi<{ id: number }>("/finance/covers", { method: "POST", body: JSON.stringify(body) });
+export const cancelCover = (id: number) => adminApi<{ id: number }>(`/finance/covers/${id}/cancel`, { method: "POST" });
+
+// ---- Kassa ----
+export interface CashRow {
+  userId: number; fullName: string; role: string; filialName: string | null;
+  cashIn: number; received: number; handedOut: number; inTransit: number; paidOut: number; expenses: number; balance: number;
+}
+export type HandoverStatus = "pending" | "confirmed" | "rejected";
+export interface Handover {
+  id: number; amount: number; note: string | null; status: HandoverStatus; createdAt: string; decidedAt: string | null; decisionNote: string | null;
+  fromUserId: number; fromName: string; fromRole: string; toUserId: number; toName: string; filialName: string | null; decidedByName: string | null;
+}
+export interface MyCash {
+  cash: CashRow; startDate: string | null; handovers: Handover[];
+  recipients: Array<{ id: number; fullName: string; role: string }>; coveringNow: number;
+}
+export interface CashOverview {
+  startDate: string | null; people: CashRow[]; handovers: Handover[];
+  totals: { balance: number; inTransit: number; cashIn: number; paidOut: number };
+}
+export const getMyCash = () => adminApi<MyCash>("/finance/cash/me");
+export const createHandover = (body: { toUserId: number; amount: number; note?: string }) =>
+  adminApi<{ id: number }>("/finance/cash/handovers", { method: "POST", body: JSON.stringify(body) });
+export const decideHandover = (id: number, decision: "confirmed" | "rejected", note?: string) =>
+  adminApi<{ id: number }>(`/finance/cash/handovers/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, note }) });
+export const getCashOverview = () => adminApi<CashOverview>("/finance/cash/overview");
+
+// ---- Oylik berish ----
+export interface PayoutRight { id: number; fullName: string; filialId: number; filialName: string | null; canPay: boolean }
+export const getPayoutRights = () => adminApi<PayoutRight[]>("/finance/payout-rights");
+export const setPayoutRight = (userId: number, enabled: boolean) =>
+  adminApi<{ id: number }>("/finance/payout-rights", { method: "PATCH", body: JSON.stringify({ userId, enabled }) });
+
+export interface Payslip {
+  userId: number; fullName: string; role: string; filialName: string | null;
+  base: number; fines: number; payrollStatus: string | null; salary: number; lessonPay: number; kpi: number; total: number;
+  advance: number; paidSalary: number; paidLessons: number; paid: number; remaining: number;
+}
+export interface Payout {
+  id: number; userId: number; fullName: string; role: string; month: string; kind: "advance" | "salary"; amount: number; method: "cash" | "card";
+  note: string | null; paidByName: string; createdAt: string; cancelledAt: string | null; cancelledByName: string | null; cancelReason: string | null; filialName: string | null;
+}
+export interface PayslipList { month: string; items: Payslip[]; totals: { total: number; paid: number; remaining: number }; canPay: boolean; payouts: Payout[] }
+export const getPayslips = (month?: string) => adminApi<PayslipList>(`/finance/payslips${buildQuery({ month })}`);
+export const createPayout = (body: { userId: number; month: string; kind: "advance" | "salary"; amount: number; method: "cash" | "card"; note?: string }) =>
+  adminApi<{ id: number; remaining: number }>("/finance/payouts", { method: "POST", body: JSON.stringify(body) });
+export const cancelPayout = (id: number, reason: string) =>
+  adminApi<{ id: number }>(`/finance/payouts/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) });

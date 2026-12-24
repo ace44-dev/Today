@@ -1,15 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  CalendarRange,
-  ExternalLink,
-  Gavel,
-  LayoutDashboard,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Scale,
-  Users,
-} from 'lucide-react';
+import { CalendarRange, ExternalLink, Gavel, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Scale, Users, MessageSquarePlus } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
@@ -43,6 +34,7 @@ export default function YuristShell() {
     { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Şikoyatlar', path: `${base}/cases`, icon: Gavel, end: false },
     { label: 'Qarzdorlar', path: `${base}/debtors`, icon: Users, end: false },
+    { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
 

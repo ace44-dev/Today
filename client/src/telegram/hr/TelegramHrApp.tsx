@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Clock, GraduationCap, Plane, UserRound, Users, Wallet } from 'lucide-react';
 import { haptic, telegram } from '../mobile/telegramChrome';
 import {
-  hrLogin, hrMark, hrMe, hrRegisterFace, hrMonth, hrMyExams, hrStartExam, hrTestsDue, mgDay, mgSelfieUrl,
-  type DayStatus, type HrEmployee, type HrExamItem, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type MgDay, type MgItem,
+  hrBreak, hrLogin, hrMark, hrMe, hrRegisterFace, hrMonth, hrMyExams, hrStartExam, hrTestsDue, mgDay, mgSelfieUrl,
+  type DayStatus, type HrEmployee, type HrExamItem, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type HrToday, type MgDay, type MgItem,
 } from './hrApi';
 import { clockText, dateKey, durationText, longDate, monthTitle, shiftDate, shiftMonth, timeOf } from './hrTime';
 import LeaveTab from './LeaveTab';
@@ -32,6 +32,9 @@ const TABS: Array<{ id: Tab; label: string; Icon: typeof Clock }> = [
 type Tab = 'today' | 'month' | 'pay' | 'leave' | 'practice' | 'profile' | 'team';
 
 const FLAG_TEXT: Record<string, string> = {
+  permit_late: 'Ruxsat bilan kech keldingiz',
+  permit_early: 'Ruxsat bilan erta ketdingiz',
+  break_late: 'Tanaffusdan kech qaytdingiz',
   outside_geofence: 'Joylaşuv filialdan tashqarida',
   no_geo: 'Joylaşuv aniqlanmadi',
   geo_weak: 'Joylaşuv aniq emas',
@@ -195,6 +198,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         const onBreak = hm >= me.breakStart && hm < me.breakEnd;
         return <p className={`hr-note${onBreak ? ' hr-break-now' : ''}`}>{onBreak ? 'Hozir tanaffus vaqti' : 'Tanaffus (ovqatlaniş)'}: {me.breakStart}–{me.breakEnd}</p>;
       })()}
+      {me.breakStart && me.breakEnd && me.state === 'working' && today && <BreakButtons token={session.token} today={today} breakEnd={me.breakEnd} reload={reload} />}
 
       {me.probation && (
         <div className="hr-probation">
@@ -261,6 +265,36 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         />
       )}
     </section>
+  );
+}
+
+/** Tanaffus tugmalari: chiqishda va qaytishda bosiladi. Kech qaytilgan daqiqalar jarimaga yoziladi. */
+function BreakButtons({ token, today, breakEnd, reload }: { token: string; today: HrToday; breakEnd: string; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const mark = async (action: 'out' | 'in') => {
+    setBusy(true); setError('');
+    try {
+      startLocation();
+      const coords = await waitCoords(10_000);
+      await hrBreak(token, action, coords);
+      haptic.tap();
+      await reload();
+    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  };
+  if (today.breakInAt) {
+    return <p className={`hr-note${(today.breakLateMin ?? 0) > 0 ? ' hr-warn-box' : ''}`}>Tanaffus: {timeOf(today.breakOutAt ?? null)}–{timeOf(today.breakInAt)}{(today.breakLateMin ?? 0) > 0 ? ` · ${minutesText(today.breakLateMin ?? 0)} kech qaytdingiz` : ' · vaqtida qaytdingiz'}</p>;
+  }
+  return (
+    <div className="hr-break">
+      {today.breakOutAt
+        ? <p className="hr-note hr-break-now">Siz tanaffusdasiz ({timeOf(today.breakOutAt)} dan). {breakEnd} gaça qayting, keyin har daqiqa kechikiş jarimaga yoziladi.</p>
+        : <p className="hr-note">Ovqatlanişga çiqayotganda tugmani bosing, qaytganda yana bosing.</p>}
+      <button type="button" className="hr-go compact" disabled={busy} onClick={() => void mark(today.breakOutAt ? 'in' : 'out')}>
+        {busy ? 'Joylaşuv tekşirilmoqda…' : today.breakOutAt ? 'Tanaffusdan qaytdim' : 'Tanaffusga çiqdim'}
+      </button>
+      {error && <p className="hr-error">{error}</p>}
+    </div>
   );
 }
 

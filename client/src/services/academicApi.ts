@@ -213,7 +213,7 @@ export const deletePayment = (id: number) => adminApi<{ message: string }>(`/fin
 export const getExpenses = (from: string, to: string) => adminApi<Expense[]>(`/finance/expenses${range(from, to)}`);
 export const getExpensesPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<Expense> & { totalAmount: number }>(`/finance/expenses${buildQuery(params)}`);
-export const createExpense = (input: { category: string; amount: number; spentAt?: string; note?: string; receiptUrl?: string }) =>
+export const createExpense = (input: { category: string; amount: number; spentAt?: string; note?: string; receiptUrl?: string; method?: "cash" | "card" }) =>
   adminApi<Expense>("/finance/expenses", { method: "POST", body: JSON.stringify(input) });
 export const updatePayment = (id: number, input: { amount?: number; method?: string; paidAt?: string; note?: string }) =>
   adminApi<Payment>(`/finance/payments/${id}`, { method: "PATCH", body: JSON.stringify(input) });
@@ -263,7 +263,8 @@ export interface MyPay {
   month: string;
   salary: number;
   kpi: number;
-  payroll: { month: string; base: number; net: number; status: string; deductions: number; adjustments: number } | null;
+  payroll: { month: string; base: number; net: number; status: string; deductions: number; adjustments: number; attendanceBonus?: number } | null;
+  payouts?: Array<{ kind: "advance" | "salary"; amount: number; method: "cash" | "card"; createdAt: string }>;
 }
 export const getMyPay = () => adminApi<MyPay>("/users/me/pay");
 

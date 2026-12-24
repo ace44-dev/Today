@@ -1,0 +1,300 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link2, Phone, PhoneCall, Plus, Search, Users } from "lucide-react";
+import { getAdminUser } from "../services/auth";
+import {
+  addLeadCall, assignLead, createManualLead, getLead, getLeads, getLinkCandidates, getSalesStaff, linkLead,
+  RESULT_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_SHORT, STATUS_TONE,
+  type CallResult, type ChildInput, type Lead, type LeadDetail, type LeadList, type LeadStatus,
+} from "../services/salesApi";
+import PhoneInput from "../components/PhoneInput";
+import { Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
+
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+const birth = (value: string | null) => (value ? value.split("-").reverse().join(".") : "—");
+const STATUSES = Object.keys(STATUS_SHORT) as LeadStatus[];
+
+function isDue(lead: Lead) {
+  if (!lead.callbackAt || lead.status === "enrolled" || lead.status === "rejected") return false;
+  const end = new Date(); end.setHours(23, 59, 59, 999);
+  return new Date(lead.callbackAt) <= end;
+}
+
+/** Sotuv: saytdan va reklama havolalaridan kelgan arizalar. Sotuvchi qöng'iroq qiladi, natijani yozadi va markazga kelishga ko'ndiradi. */
+export default function LeadsPage() {
+  const isSuper = getAdminUser()?.role === "superadmin";
+  const [data, setData] = useState<LeadList | null>(null);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [query, setQuery] = useState("");
+  const [mine, setMine] = useState(false);
+  const [due, setDue] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const load = useCallback(() => {
+    getLeads({ status: status || undefined, mine, due, q: query.trim() || undefined })
+      .then((next) => { setData(next); setError(""); })
+      .catch((err: Error) => setError(err.message));
+  }, [status, mine, due, query]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(load, query ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [load, query]);
+
+  const stats = data?.stats;
+  return (
+    <div className="space-y-5">
+      <PageHeader icon={<PhoneCall className="h-5 w-5" />} title="Leadlar"
+        description="Saytdagi «Kursga yoziliş» formasidan va reklama havolalaridan kelgan arizalar. Qöng‘iroq qiling, natijasini yozing. Öquvçi markazda röyxatdan ötganda tizim uni tuğilgan sanasi böyiça topadi va KPI sizga yoziladi."
+        actions={<button type="button" className={primaryButton} onClick={() => setAdding(true)}><Plus size={16} /> Qölda qöşiş</button>} />
+
+      {stats && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Yangi (hali qöng‘iroq qilinmagan)" value={stats.new} tone={stats.new ? "text-sky-700" : undefined} />
+          <Stat label="Bugun qöng‘iroq qiliş kerak" value={stats.due} tone={stats.due ? "text-amber-700" : undefined} />
+          <Stat label="Şu oy kelgan leadlar / öquvçi böldi" value={`${stats.monthLeads} / ${stats.monthEnrolled}`} />
+          <Stat label={isSuper ? "Şu oy öquvçi böldi (hammasi)" : "Sizning KPI (şu oy)"} value={isSuper ? stats.monthEnrolled : money(stats.myMonthKpi)}
+            hint={data?.kpiRule?.active ? `Har öquvçi uçun ${money(data.kpiRule.amount)}` : "KPI qoidasi hali yoqilmagan"} />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[220px] flex-1">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} className={`${inputClass} pl-9`} placeholder="Ism, telefon yoki kurs böyiça qidiriş" />
+        </div>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto`} aria-label="Holat">
+          <option value="">Hamma holatlar</option>
+          {STATUSES.map((key) => <option key={key} value={key}>{STATUS_SHORT[key]}</option>)}
+        </select>
+        <button type="button" onClick={() => setDue((v) => !v)} className={due ? primaryButton : secondaryButton}>Bugun qöng‘iroq</button>
+        {!isSuper && <button type="button" onClick={() => setMine((v) => !v)} className={mine ? primaryButton : secondaryButton}>Faqat meniki</button>}
+      </div>
+
+      {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      {!data && !error && <p className="text-sm text-gray-500">Yuklanmoqda…</p>}
+      {data && data.items.length === 0 && <EmptyState icon={<Users className="h-6 w-6" />} title="Lead yöq" text="Saytdan yoki reklama havolasidan ariza kelganda şu yerda çiqadi." />}
+      {data && data.items.length > 0 && (
+        <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+          <table className="w-full min-w-[980px] text-sm">
+            <thead>
+              <tr className="text-left text-xs text-gray-500">
+                <th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Tuğilgan sana</th><th className="px-4 py-3">Telefon</th>
+                <th className="px-4 py-3">Kurs</th><th className="px-4 py-3">Qayerdan</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3">Sotuvçi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((lead) => (
+                <tr key={lead.id} onClick={() => setOpenId(lead.id)} className="cursor-pointer border-t border-gray-100 align-top hover:bg-green-50/40">
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-gray-900">{lead.firstName} {lead.lastName}</div>
+                    {lead.parentName && <div className="text-xs text-gray-500">Ota-ona: {lead.parentName}</div>}
+                    {lead.familyId && <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">Bir oila (bitta arizada)</span>}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {birth(lead.birthDate)}
+                    {lead.sameBirthLeadId && (
+                      <div className={`mt-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${lead.sameBirthTwin ? "bg-violet-50 text-violet-700" : "bg-amber-50 text-amber-800"}`}>
+                        {lead.sameBirthTwin ? "Egizak: " : "Ikkinçi bola, şu sanada tuğilgan: "}#{lead.sameBirthLeadId} {lead.sameBirthLeadName}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap"><a href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-green-700 hover:underline"><Phone size={14} />{lead.phone}</a></td>
+                  <td className="px-4 py-3">{lead.course ?? "—"}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600">{lead.campaignName ? <>Reklama: <b>{lead.campaignName}</b></> : SOURCE_LABEL[lead.source]}<div className="text-gray-400">{when(lead.createdAt)}</div></td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[lead.status]}`}>{STATUS_SHORT[lead.status]}</span>
+                    {lead.callbackAt && lead.status !== "enrolled" && lead.status !== "rejected" && (
+                      <div className={`mt-1 text-xs ${isDue(lead) ? "font-semibold text-amber-700" : "text-gray-500"}`}>{lead.status === "visit_planned" ? "Keliş: " : "Qöng‘iroq: "}{when(lead.callbackAt)}</div>
+                    )}
+                    {lead.studentName && <div className="mt-1 text-xs text-emerald-700">{lead.studentName}</div>}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-gray-600">{lead.assigneeName ?? <span className="text-gray-400">Hali hech kim</span>}<div className="text-gray-400">{lead.calls} ta qöng‘iroq</div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {openId && <LeadDialog id={openId} canLink={Boolean(data?.canLink)} isSuper={isSuper} onClose={() => setOpenId(null)} onChanged={load} />}
+      {adding && <ManualLeadDialog onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />}
+    </div>
+  );
+}
+
+function Stat({ label, value, tone, hint }: { label: string; value: string | number; tone?: string; hint?: string }) {
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3">
+      <div className="text-xs text-gray-500">{label}</div>
+      <div className={`mt-1 text-2xl font-bold ${tone ?? "text-gray-900"}`}>{value}</div>
+      {hint && <div className="mt-0.5 text-xs text-gray-400">{hint}</div>}
+    </div>
+  );
+}
+
+function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; canLink: boolean; isSuper: boolean; onClose: () => void; onChanged: () => void }) {
+  const [detail, setDetail] = useState<LeadDetail | null>(null);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<CallResult>("no_answer");
+  const [note, setNote] = useState("");
+  const [callbackAt, setCallbackAt] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [staff, setStaff] = useState<{ id: number; fullName: string }[]>([]);
+  const [candidates, setCandidates] = useState<{ id: string; fullName: string; phone: string | null; filialName: string | null }[] | null>(null);
+
+  const reload = useCallback(() => { getLead(id).then(setDetail).catch((err: Error) => setError(err.message)); }, [id]);
+  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { if (isSuper) getSalesStaff().then(setStaff).catch(() => setStaff([])); }, [isSuper]);
+
+  const needsTime = result === "callback" || result === "visit_planned";
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true); setError("");
+    try {
+      await addLeadCall(id, { result, note: note.trim() || undefined, callbackAt: callbackAt ? new Date(callbackAt).toISOString() : undefined });
+      setNote(""); setCallbackAt(""); reload(); onChanged();
+    } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); } finally { setSaving(false); }
+  }
+
+  const lead = detail?.lead;
+  const closed = lead?.status === "enrolled";
+  return (
+    <Dialog wide title={lead ? `${lead.firstName} ${lead.lastName}` : "Lead"} description={lead ? `Lead #${lead.id} · ${STATUS_LABEL[lead.status]}` : undefined} onClose={onClose}>
+      {!detail && !error && <p className="text-sm text-gray-500">Yuklanmoqda…</p>}
+      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {lead && detail && (
+        <div className="space-y-4 text-sm">
+          <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            <Info label="Telefon"><a className="font-semibold text-green-700" href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}>{lead.phone}</a></Info>
+            <Info label="Tuğilgan sana">{birth(lead.birthDate)}</Info>
+            <Info label="Kurs">{lead.course ?? "—"}</Info>
+            <Info label="Ota-ona">{lead.parentName ?? "—"}</Info>
+            <Info label="Qayerdan">{lead.campaignName ? `Reklama: ${lead.campaignName}` : SOURCE_LABEL[lead.source]}</Info>
+            <Info label="Sotuvçi">{lead.assigneeName ?? "Birinçi qöng‘iroq qilgan sotuvçiga biriktiriladi"}</Info>
+          </dl>
+          {detail.family.length > 0 && <p className="rounded-xl bg-violet-50 px-3 py-2 text-violet-800">Şu arizada yana: {detail.family.map((f) => `#${f.id} ${f.name} (${birth(f.birthDate)})`).join(", ")}</p>}
+          {detail.sameBirth.length > 0 && (
+            <div className="rounded-xl bg-amber-50 px-3 py-2 text-amber-900">
+              <b>Şu kunda tuğilgan boşqa leadlar:</b>
+              <ul className="mt-1 list-disc pl-5">{detail.sameBirth.map((s) => <li key={s.id}>#{s.id} {s.name}, {s.phone} — {s.twin ? "egizak (bir oila)" : STATUS_SHORT[s.status]}</li>)}</ul>
+              <p className="mt-1 text-xs">Öquvçi röyxatdan ötganda tizim ism va telefon böyiça töğri leadni tanlaydi.</p>
+            </div>
+          )}
+          {lead.studentName && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">Markazda röyxatdan ötdi: <b>{lead.studentName}</b>, {when(lead.matchedAt)}</p>}
+
+          {isSuper && !closed && (
+            <label className="block font-semibold text-gray-700">Sotuvçini almaştiriş
+              <select className={`${inputClass} mt-1`} value={lead.assigneeId ?? ""} onChange={(e) => { assignLead(id, e.target.value ? Number(e.target.value) : null).then(() => { reload(); onChanged(); }).catch((err: Error) => setError(err.message)); }}>
+                <option value="">Hech kim</option>
+                {staff.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
+              </select>
+            </label>
+          )}
+
+          {!closed && (
+            <form onSubmit={submit} className="space-y-3 rounded-2xl border border-gray-200 p-3">
+              <div className="font-semibold text-gray-900">Qöng‘iroq natijasi</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(Object.keys(RESULT_LABEL) as CallResult[]).map((key) => (
+                  <label key={key} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${result === key ? "border-green-500 bg-green-50" : "border-gray-200"}`}>
+                    <input type="radio" name="result" checked={result === key} onChange={() => setResult(key)} />{RESULT_LABEL[key]}
+                  </label>
+                ))}
+              </div>
+              {(needsTime || result === "interested" || result === "no_answer") && (
+                <label className="block font-semibold text-gray-700">{result === "visit_planned" ? "Markazga qaçon keladi" : "Qaçon qayta qöng‘iroq qiliş"}{needsTime ? "" : " (ixtiyoriy)"}
+                  <input type="datetime-local" required={needsTime} value={callbackAt} onChange={(e) => setCallbackAt(e.target.value)} className={`${inputClass} mt-1`} />
+                </label>
+              )}
+              <label className="block font-semibold text-gray-700">Izoh {result === "note" ? "" : "(ixtiyoriy)"}
+                <textarea rows={2} required={result === "note"} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputClass} mt-1 h-auto py-2`} placeholder="Masalan: dadasi bilan gaplaşdim, narxni söradi" />
+              </label>
+              <button type="submit" disabled={saving} className={primaryButton}>Saqlaş</button>
+            </form>
+          )}
+
+          {canLink && !lead.studentId && lead.birthDate && (
+            <div className="rounded-2xl border border-gray-200 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-gray-900">Öquvçiga qölda boğlaş</span>
+                <button type="button" className={secondaryButton} onClick={() => getLinkCandidates(id).then(setCandidates).catch((err: Error) => setError(err.message))}><Link2 size={15} /> Şu sanada tuğilganlarni körsatiş</button>
+              </div>
+              {candidates && (candidates.length === 0 ? <p className="mt-2 text-gray-500">Şu sanada tuğilgan, boğlanmagan öquvçi yöq.</p> : (
+                <ul className="mt-2 space-y-1">
+                  {candidates.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2">
+                      <span>{c.fullName} · {c.phone ?? "—"} · {c.filialName ?? ""}</span>
+                      <button type="button" className={secondaryButton} onClick={() => linkLead(id, c.id).then(() => { setCandidates(null); reload(); onChanged(); }).catch((err: Error) => setError(err.message))}>Boğlaş</button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          )}
+
+          <div>
+            <div className="mb-2 font-semibold text-gray-900">Qöng‘iroqlar tarixi</div>
+            {detail.calls.length === 0 ? <p className="text-gray-500">Hali qöng‘iroq qilinmagan.</p> : (
+              <ul className="space-y-2">
+                {detail.calls.map((call) => (
+                  <li key={call.id} className="rounded-xl bg-gray-50 px-3 py-2">
+                    <div className="flex flex-wrap justify-between gap-2"><b>{RESULT_LABEL[call.result]}</b><span className="text-xs text-gray-500">{when(call.at)} · {call.userName ?? ""}</span></div>
+                    {call.callbackAt && <div className="text-xs text-gray-600">{call.result === "visit_planned" ? "Keliş" : "Qayta qöng‘iroq"}: {when(call.callbackAt)}</div>}
+                    {call.note && <div className="mt-1 text-gray-700">{call.note}</div>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return <div><dt className="text-xs text-gray-500">{label}</dt><dd className="text-gray-900">{children}</dd></div>;
+}
+
+const emptyChild = (): ChildInput => ({ firstName: "", lastName: "", birthDate: "", course: "" });
+
+/** Telefon orqali kelgan arizani sotuvchi o'zi kiritadi. */
+function ManualLeadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [children, setChildren] = useState<ChildInput[]>([emptyChild()]);
+  const [phone, setPhone] = useState("");
+  const [parentName, setParentName] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const update = (i: number, patch: Partial<ChildInput>) => setChildren((list) => list.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true); setError("");
+    try { await createManualLead({ phone, parentName: parentName || undefined, note: note || undefined, children }); onSaved(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); } finally { setSaving(false); }
+  }
+
+  return (
+    <Dialog wide title="Leadni qölda qöşiş" description="Telefon qilib yoki markazga kelib sörağan odam. Lead sizga biriktiriladi." onClose={onClose} onSubmit={submit}>
+      {children.map((child, i) => (
+        <div key={i} className="grid gap-2 sm:grid-cols-4">
+          <input required minLength={2} value={child.firstName} onChange={(e) => update(i, { firstName: e.target.value })} className={inputClass} placeholder="Ismi" aria-label={`${i + 1}-bola ismi`} />
+          <input value={child.lastName} onChange={(e) => update(i, { lastName: e.target.value })} className={inputClass} placeholder="Familiyasi" aria-label={`${i + 1}-bola familiyasi`} />
+          <input type="date" value={child.birthDate} onChange={(e) => update(i, { birthDate: e.target.value })} className={inputClass} aria-label={`${i + 1}-bola tuğilgan sanasi`} />
+          <input value={child.course} onChange={(e) => update(i, { course: e.target.value })} className={inputClass} placeholder="Kurs" aria-label={`${i + 1}-bola kursi`} />
+        </div>
+      ))}
+      {children.length < 5 && <button type="button" className={secondaryButton} onClick={() => setChildren((l) => [...l, emptyChild()])}><Plus size={15} /> Yana farzand (egizak, aka-uka)</button>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <PhoneInput required value={phone} onChange={setPhone} className={inputClass} aria-label="Telefon" />
+        <input value={parentName} onChange={(e) => setParentName(e.target.value)} className={inputClass} placeholder="Ota-onaning ismi (ixtiyoriy)" />
+      </div>
+      <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputClass} h-auto py-2`} placeholder="Izoh (ixtiyoriy)" />
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <button type="submit" disabled={saving} className={`${primaryButton} w-full`}>Saqlaş</button>
+    </Dialog>
+  );
+}

@@ -66,6 +66,29 @@ export class UpsertPaySettingsDto {
   /** Jarimalar: kurs (yo'riqnoma) yakuniy imtihonidan o'tolmagan yoki topshirmagan har holat uchun summa. */
   @ValidateIf((o: UpsertPaySettingsDto) => o.courseExamPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
   courseExamPenalty?: number | null;
+
+  /** Kechikish: bir kunda shuncha daqiqa yoki ko'p kech qolsa, daqiqalik jarima o'rniga bitta katta jarima. */
+  @ValidateIf((o: UpsertPaySettingsDto) => o.lateBigAfterMin != null) @Type(() => Number) @IsInt() @Min(1) @Max(1440)
+  lateBigAfterMin?: number | null;
+
+  /** Kechikish: katta jarima summasi (chegaradan oshgan har kun uchun). */
+  @ValidateIf((o: UpsertPaySettingsDto) => o.lateBigPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  lateBigPenalty?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.earlyPenaltyPerMin != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  earlyPenaltyPerMin?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.breakPenaltyPerMin != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  breakPenaltyPerMin?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.noCheckoutPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  noCheckoutPenalty?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.permitPenaltyPerMin != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  permitPenaltyPerMin?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.permitDayPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  permitDayPenalty?: number | null;
 }
 
 export class StartProbationDto {

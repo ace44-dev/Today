@@ -106,7 +106,7 @@ export default function HrPayrollPage() {
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">{money(r.base)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{r.presentDays}/{r.plannedDays}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.lateDeduction + (r.leaveFine ?? 0) + (r.examFine ?? 0) + (r.courseFine ?? 0) + (r.absentFine ?? 0) + r.probationDeduction)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{money(r.absentDeduction + r.unpaidDeduction + r.lateDeduction + (r.leaveFine ?? 0) + (r.examFine ?? 0) + (r.courseFine ?? 0) + (r.absentFine ?? 0) + (r.earlyFine ?? 0) + (r.breakFine ?? 0) + (r.noCheckoutFine ?? 0) + (r.permitFine ?? 0) + r.probationDeduction)}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{money(r.net)}</td>
                   <td className="px-3 py-3"><Badge className={STATUS[r.status].badge}>{STATUS[r.status].label}</Badge></td>
                   <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -156,6 +156,11 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
     ...(row.examFine ? [[`Imtihon jarimasi: ${row.examFails} ta past natija`, `− ${money(row.examFine)}`] as [string, string]] : []),
     ...(row.courseFine ? [[`Kurs imtihoni jarimasi: ${row.courseFails} ta`, `− ${money(row.courseFine)}`] as [string, string]] : []),
     ...(row.absentFine ? [[`Ruxsatsiz kelmagani uçun jarima: ${row.absentDays} kun`, `− ${money(row.absentFine)}`] as [string, string]] : []),
+    ...(row.earlyFine ? [[`Ruxsatsiz erta ketiş: ${minutesText(row.earlyMin ?? 0)}`, `− ${money(row.earlyFine)}`] as [string, string]] : []),
+    ...(row.breakFine ? [[`Tanaffusdan kech qaytiş: ${minutesText(row.breakLateMin ?? 0)}`, `− ${money(row.breakFine)}`] as [string, string]] : []),
+    ...(row.noCheckoutFine ? [[`Chiqiş belgilanmagan: ${row.noCheckoutDays} kun`, `− ${money(row.noCheckoutFine)}`] as [string, string]] : []),
+    ...(row.permitFine ? [[`Ruxsat bilan: ${minutesText(row.permitMin ?? 0)}${row.permitDays ? `, ${row.permitDays} kun` : ""}`, `− ${money(row.permitFine)}`] as [string, string]] : []),
+    ...(row.attendanceBonus ? [[`Davomat KPI (${row.attendancePct ?? 0} %)`, `+ ${money(row.attendanceBonus)}`] as [string, string]] : []),
     ...(row.probationDeduction ? [["Sinov muddatida olingan pul", `− ${money(row.probationDeduction)}`] as [string, string]] : []),
     ...(row.adjustmentsTotal ? [["Mukofot va jarimalar", `${row.adjustmentsTotal > 0 ? "+" : "−"} ${money(Math.abs(row.adjustmentsTotal))}`] as [string, string]] : []),
     ["To‘lanadi", money(row.net), true],

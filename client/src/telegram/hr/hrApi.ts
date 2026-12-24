@@ -5,7 +5,8 @@ export type HrLogin =
   | { linked: false; message: string }
   | { linked: true; token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
 
-export type HrToday = { checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; flags: string[]; reviewStatus: string };
+export type HrToday = { checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; flags: string[]; reviewStatus: string;
+  breakOutAt?: string | null; breakInAt?: string | null; breakLateMin?: number; permitMin?: number };
 export type HrMe = {
   id: number; fullName: string; filialName: string | null; positionName: string | null;
   shiftName: string | null; startTime: string | null; endTime: string | null; graceMin: number | null; workDays: number[] | null;
@@ -63,6 +64,13 @@ export function hrMark(token: string, kind: 'check-in' | 'check-out', photo: Blo
   form.append('photo', photo, 'selfie.jpg');
   return request<HrMarkResult>(`/hr/me/${kind}`, token, { method: 'POST', body: form });
 }
+
+/** Tanaffus: selfisiz, faqat joylashuv yuboriladi. */
+export const hrBreak = (token: string, action: 'out' | 'in', coords: { lat: number; lng: number; accuracy?: number } | null) =>
+  request<{ action: 'out' | 'in'; at: string; breakEnd: string; breakLateMin: number }>(`/hr/me/break-${action}`, token, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(coords ? { lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy != null ? Math.round(coords.accuracy) : undefined } : {}),
+  });
 
 /** O'zi ro'yxatdan o'tish: jonli tekshiruvdan keyin olingan 1–3 kadr. */
 export function hrRegisterFace(token: string, photos: Blob[]) {
@@ -124,11 +132,11 @@ export const hrTestFinish = (token: string, id: number, answers: Array<number | 
   request<HrTestResult>(`/hr/me/tests/${id}/finish`, token, { method: 'POST', headers: json, body: JSON.stringify({ answers }) });
 
 // ---- Ta'til va oylik varaqa ----
-export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid';
-export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null };
+export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid' | 'early_leave' | 'late_arrival';
+export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null; timeAt?: string | null; managerStatus?: 'pending' | 'approved' | 'rejected' | null; managerNote?: string | null };
 export type HrPayslip = {
   month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
-  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; courseFails?: number; courseFine?: number; absentFine?: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
+  absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; courseFails?: number; courseFine?: number; absentFine?: number; earlyMin?: number; earlyFine?: number; breakLateMin?: number; breakFine?: number; noCheckoutDays?: number; noCheckoutFine?: number; permitMin?: number; permitDays?: number; permitFine?: number; attendancePct?: number | null; attendanceBonus?: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
 } | null;
 export type HrLeaveBalance = { year: number; quota: number | null; used: number; pending: number; remaining: number | null };
 export const hrLeaveBalance = (token: string) => request<HrLeaveBalance>('/hr/me/leave-balance', token);
@@ -170,7 +178,7 @@ export const hrPracticeCheck = (token: string, paperId: number, qid: number, ans
   request<HrPracticeCheck>(`/hr/me/practice/${paperId}/check`, token, { method: 'POST', headers: json, body: JSON.stringify({ qid, answer }) });
 
 export const hrLeaves = (token: string) => request<HrLeave[]>('/hr/me/leaves', token);
-export const hrLeaveCreate = (token: string, body: { kind: HrLeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>
+export const hrLeaveCreate = (token: string, body: { kind: HrLeaveKind; dateFrom: string; dateTo: string; reason?: string; timeAt?: string }) =>
   request<{ id: number }>('/hr/me/leaves', token, { method: 'POST', headers: json, body: JSON.stringify(body) });
 export const hrLeaveCancel = (token: string, id: number) => request<{ id: number }>(`/hr/me/leaves/${id}/cancel`, token, { method: 'POST' });
 // Hisob yo'q bo'lsa server bo'sh javob qaytaradi: request() uni `{}` ga aylantiradi.

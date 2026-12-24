@@ -357,13 +357,19 @@ export class UsersService {
       ? (await this.dataSource.query(
           `SELECT month, base::float8 AS base, net::float8 AS net, status, absent_days AS "absentDays", late_times AS "lateTimes",
                   (COALESCE(absent_deduction, 0) + COALESCE(unpaid_deduction, 0) + COALESCE(late_deduction, 0) + COALESCE(leave_fine, 0)
-                   + COALESCE(exam_fine, 0) + COALESCE(absent_fine, 0) + COALESCE(course_fine, 0) + COALESCE(probation_deduction, 0))::float8 AS deductions,
+                   + COALESCE(exam_fine, 0) + COALESCE(absent_fine, 0) + COALESCE(course_fine, 0) + COALESCE(probation_deduction, 0)
+                   + COALESCE(early_fine, 0) + COALESCE(break_fine, 0) + COALESCE(no_checkout_fine, 0) + COALESCE(permit_fine, 0))::float8 AS deductions,
+                  COALESCE(attendance_bonus, 0)::float8 AS "attendanceBonus",
                   adjustments_total::float8 AS adjustments
              FROM hr_payroll WHERE employee_id = $1 ORDER BY month DESC LIMIT 1`, [row.employeeId]))[0] ?? null
       : null;
     const [kpi] = await this.dataSource.query(
       `SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM kpi_entries WHERE user_id = $1 AND period = $2`, [userId, month]);
-    return { month, salary: row?.salary ?? 0, payroll, kpi: kpi?.total ?? 0 };
+    // Shu oy berilgan avans va oylik (har biri: qachon, qancha, naqd/karta).
+    const payouts = await this.dataSource.query(
+      `SELECT kind, amount::float8 AS amount, method, created_at AS "createdAt" FROM salary_payouts
+        WHERE user_id = $1 AND month = $2 AND cancelled_at IS NULL ORDER BY created_at`, [userId, month]);
+    return { month, salary: row?.salary ?? 0, payroll, kpi: kpi?.total ?? 0, payouts };
   }
 
   /** Xodim o'z profil rasmini almashtiradi (bo'sh qator — olib tashlaydi). */

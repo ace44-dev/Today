@@ -28,7 +28,49 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
   return Math.round(6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
-export type ShiftRule = { startTime: string; endTime: string; graceMin: number };
+export type ShiftRule = { startTime: string; endTime: string; graceMin: number; breakStart?: string | null; breakEnd?: string | null };
+
+/** [from, to) oralig'idagi ish daqiqalari: smena tanaffusi bilan kesishgan qism chiqariladi. */
+export function workMinutesBetween(shift: ShiftRule | null, from: number, to: number): number {
+  if (to <= from) return 0;
+  let minutes = to - from;
+  if (shift?.breakStart && shift.breakEnd) {
+    const bs = timeToMinutes(shift.breakStart), be = timeToMinutes(shift.breakEnd);
+    minutes -= Math.max(0, Math.min(to, be) - Math.max(from, bs));
+  }
+  return Math.max(0, minutes);
+}
+
+/** Tanaffusdan kech qaytish: tanaffus tugashidan imtiyozdan ko'proq keyin qaytsa, tanaffus oxiridan hisoblanadi. */
+export function breakLateMinutes(shift: ShiftRule | null, returnMinutes: number): number {
+  if (!shift?.breakEnd) return 0;
+  const over = returnMinutes - timeToMinutes(shift.breakEnd);
+  return over > (shift.graceMin ?? 0) ? over : 0;
+}
+
+/**
+ * Ruxsat bilan ketish yoki kelish: ruxsat vaqtigacha bo'lgan qism jarimasiz (`permit`), undan tashqarisi jarima (`fine`).
+ * Erta ketish: ruxsat vaqti `permitAt` dan oldin ketsa, oradagi daqiqalar jarima. Kech kelish: `permitAt` dan keyin kelsa, keyingi daqiqalar jarima.
+ */
+export function splitEarlyLeave(shift: ShiftRule | null, nowMinutes: number, permitAt: string | null): { fine: number; permit: number } {
+  if (!shift) return { fine: 0, permit: 0 };
+  const end = timeToMinutes(shift.endTime);
+  if (end - nowMinutes <= shift.graceMin) return { fine: 0, permit: 0 };
+  if (!permitAt) return { fine: workMinutesBetween(shift, nowMinutes, end), permit: 0 };
+  const at = Math.min(end, timeToMinutes(permitAt));
+  const fine = at - nowMinutes > shift.graceMin ? workMinutesBetween(shift, nowMinutes, at) : 0;
+  return { fine, permit: workMinutesBetween(shift, Math.max(nowMinutes, at), end) };
+}
+
+export function splitLateArrival(shift: ShiftRule | null, nowMinutes: number, permitAt: string | null): { fine: number; permit: number } {
+  const late = lateMinutes(shift, nowMinutes);
+  if (!shift || late === 0) return { fine: 0, permit: 0 };
+  if (!permitAt) return { fine: late, permit: 0 };
+  const start = timeToMinutes(shift.startTime);
+  const at = Math.max(start, timeToMinutes(permitAt));
+  const fine = nowMinutes - at > shift.graceMin ? nowMinutes - at : 0;
+  return { fine, permit: Math.max(0, Math.min(nowMinutes, at) - start) };
+}
 
 /** Kechikish daqiqasi: imtiyozli vaqtdan keyin kelsa, smena boshidan hisoblanadi. */
 export function lateMinutes(shift: ShiftRule | null, nowMinutes: number): number {
@@ -41,7 +83,7 @@ export function lateMinutes(shift: ShiftRule | null, nowMinutes: number): number
 export function earlyLeaveMinutes(shift: ShiftRule | null, nowMinutes: number): number {
   if (!shift) return 0;
   const end = timeToMinutes(shift.endTime);
-  return end - nowMinutes > shift.graceMin ? end - nowMinutes : 0;
+  return end - nowMinutes > shift.graceMin ? workMinutesBetween(shift, nowMinutes, end) : 0;
 }
 
 export type GeoCheck = { distanceM: number | null; flag: 'outside_geofence' | 'geo_weak' | 'no_geo' | null };

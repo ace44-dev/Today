@@ -7,11 +7,11 @@ import MoneyInput from "../components/MoneyInput";
 
 const ROLE_LABELS: Record<string, string> = {
   manager: "Menejer", examiner: "Imtihonçi", teacher: "Öqituvçi", author: "Savol tuzuvçi", warehouse: "Ombor mudiri",
-  branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", support_teacher: "Support öqituvçi",
+  branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", support_teacher: "Support öqituvçi", sales: "Sotuv", staff: "Hamma xodim",
 };
 const ROLE_PLURAL: Record<string, string> = {
   manager: "Menejerlar", examiner: "Imtihonçilar", teacher: "Öqituvçilar", author: "Savol tuzuvçilar", warehouse: "Ombor mudirlari",
-  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", support_teacher: "Support öqituvçilar",
+  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", support_teacher: "Support öqituvçilar", sales: "Sotuv menejerlari", staff: "Hamma xodimlar (davomat)",
 };
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -158,13 +158,13 @@ function RulesTab({ rules }: { rules: KpiRule[] | null }) {
 }
 
 /** Natija qoidalari uchun daraja jadvali tahrirlagichi. */
-function LevelsEditor({ levels, onChange }: { levels: KpiLevel[]; onChange: (levels: KpiLevel[]) => void }) {
+function LevelsEditor({ levels, onChange, percent = false }: { levels: KpiLevel[]; onChange: (levels: KpiLevel[]) => void; percent?: boolean }) {
   const set = (index: number, patch: Partial<KpiLevel>) => onChange(levels.map((level, i) => (i === index ? { ...level, ...patch } : level)));
   return (
     <div className="space-y-1.5">
       {levels.map((level, index) => (
         <div key={index} className="flex items-center gap-2">
-          <input value={level.label} maxLength={20} onChange={(event) => set(index, { label: event.target.value })} className={inputClass} style={{ width: 96 }} placeholder="B2" aria-label="Daraja nomi" />
+          <input value={level.label} maxLength={20} onChange={(event) => set(index, { label: event.target.value })} className={inputClass} style={{ width: 96 }} placeholder={percent ? "95 %" : "B2"} aria-label={percent ? "Davomat foizi" : "Daraja nomi"} />
           <MoneyInput min={0} value={String(level.amount)} onChange={(event) => set(index, { amount: Number(event.target.value) || 0 })} className={`${inputClass} text-right`} style={{ width: 132 }} aria-label={`${level.label || "Daraja"}: summa`} />
           <button type="button" onClick={() => onChange(levels.filter((_, i) => i !== index))} className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Darajani olib taşlaş"><X size={14} /></button>
         </div>
@@ -274,7 +274,8 @@ function PlanRuleRows({ rule }: { rule: KpiRule }) {
 type Saved = { amount: number; active: boolean; levels: KpiLevel[] };
 
 function RuleRows({ rule }: { rule: KpiRule }) {
-  const supportsLevels = rule.key.startsWith("result_");
+  const percentLevels = rule.key === "staff_attendance";
+  const supportsLevels = rule.key.startsWith("result_") || percentLevels;
   const [saved, setSaved] = useState<Saved>({ amount: rule.amount, active: rule.active, levels: rule.levels });
   const [amount, setAmount] = useState(String(rule.amount));
   const [active, setActive] = useState(rule.active);
@@ -328,7 +329,7 @@ function RuleRows({ rule }: { rule: KpiRule }) {
         <td className={`px-5 py-4 ${active ? "" : "opacity-60"}`}>
           <div className="font-semibold text-gray-900">{rule.label}</div>
           {rule.hint && <div className="text-xs text-gray-500">{rule.hint}</div>}
-          {supportsLevels && !byLevel && <button type="button" onClick={() => { setShowLevels(true); setLevels([{ label: "", amount: 0 }]); }} className="mt-1 text-xs font-semibold text-gray-600 hover:underline">Daraja böyiça belgilaş</button>}
+          {supportsLevels && !byLevel && <button type="button" onClick={() => { setShowLevels(true); setLevels([{ label: "", amount: 0 }]); }} className="mt-1 text-xs font-semibold text-gray-600 hover:underline">{percentLevels ? "Foiz pog‘onalarini qöşiş" : "Daraja böyiça belgilaş"}</button>}
           {scalable && (
             <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs text-gray-600">
               <input type="checkbox" checked={discountScaled} onChange={(event) => void saveScaled(event.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-green-600" />
@@ -340,7 +341,7 @@ function RuleRows({ rule }: { rule: KpiRule }) {
         <td className="px-3 py-4 text-right">
           {byLevel ? (
             <button type="button" onClick={() => setShowLevels((value) => !value)} aria-expanded={showLevels} className="inline-flex items-center gap-1 text-sm font-semibold text-gray-800 hover:underline">
-              Daraja böyiça · {levels.length} ta <ChevronDown size={14} className={`transition ${showLevels ? "rotate-180" : ""}`} />
+              {percentLevels ? "Foiz böyiça" : "Daraja böyiça"} · {levels.length} ta <ChevronDown size={14} className={`transition ${showLevels ? "rotate-180" : ""}`} />
             </button>
           ) : (
             <MoneyInput min={0} value={amount} onChange={(event) => setAmount(event.target.value)} onBlur={commitAmount} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} className={`${inputClass} text-right`} style={{ width: 160 }} aria-label={`${rule.label}: summa`} />
@@ -361,8 +362,8 @@ function RuleRows({ rule }: { rule: KpiRule }) {
       {byLevel && showLevels && (
         <tr className="bg-gray-50/60">
           <td colSpan={3} className="px-5 py-4">
-            <p className="mb-2 text-xs text-gray-500">Öqituvçi natija yuklaganda şu röyxatdan darajani tanlaydi, KPI daraja summasidan olinadi.</p>
-            <LevelsEditor levels={levels} onChange={setLevels} />
+            <p className="mb-2 text-xs text-gray-500">{percentLevels ? "Oy davomati şu foizga yetsa summa oylikka qöşiladi. Eng yuqori yetgan pog‘ona olinadi: masalan 90 %, 95 %, 100 %." : "Öqituvçi natija yuklaganda şu röyxatdan darajani tanlaydi, KPI daraja summasidan olinadi."}</p>
+            <LevelsEditor levels={levels} onChange={setLevels} percent={percentLevels} />
             <div className="mt-3 flex gap-2">
               <button type="button" disabled={!levelsDirty || status === "saving"} onClick={() => void persist({ amount: saved.amount, active, levels })} className={`${primaryButton} disabled:opacity-40`}>Darajalarni saqlaş</button>
               {levelsDirty && <button type="button" className={secondaryButton} onClick={() => { setLevels(saved.levels); setError(""); }}>Bekor</button>}

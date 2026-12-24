@@ -30,6 +30,7 @@ export const STAFF_ROLES = [
   'head_manager',
   'chief_accountant',
   'head_teacher',
+  'sales',
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 

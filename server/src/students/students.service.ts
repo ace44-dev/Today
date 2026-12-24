@@ -6,6 +6,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -36,6 +37,7 @@ function timeExpired(intake: TimedIntake): boolean {
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
+import { matchLeadForIntake } from '../sales/sales.service.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { intakeCompleteness, missingRequired } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
@@ -102,6 +104,8 @@ const CEFR_SUBJECT_NAMES = ['Ingliz tili', 'IELTS'];
 
 @Injectable()
 export class StudentsService {
+  private readonly logger = new Logger(StudentsService.name);
+
   constructor(
     @InjectRepository(StudentIntake)
     private readonly studentIntakes: Repository<StudentIntake>,
@@ -423,6 +427,10 @@ export class StudentsService {
     if (completeness.level === 'complete') {
       await awardKpi(this.dataSource, { userId: registeredBy, ruleKey: 'intake_complete', refType: 'intake', refId: intake.id, label: `Anketa: ${intake.fullName}` });
     }
+    // Sotuv bo'limi olib kelgan lead bo'lsa — tug'ilgan sana (+ ism yoki telefon) bo'yicha bog'lanadi, sotuvchiga KPI yoziladi.
+    await matchLeadForIntake(this.dataSource, intake, registeredBy).catch((error: unknown) => {
+      this.logger.warn(`Lead moslashda xato: ${error instanceof Error ? error.message : String(error)}`);
+    });
     return {
       id: intake.id,
       saved: true,

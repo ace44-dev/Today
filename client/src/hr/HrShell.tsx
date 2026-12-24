@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet } from 'lucide-react';
+import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet, MessageSquarePlus, ShieldAlert } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -36,6 +36,8 @@ export default function HrShell() {
     { label: 'Yo‘riqnoma', path: `${base}/guides`, icon: BookOpen },
     { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
+    { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
+    ...(user?.role === 'examiner' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert }] : []),
   ];
   const items = allItems;
   const current = items.find((item) => pathname.startsWith(item.path));

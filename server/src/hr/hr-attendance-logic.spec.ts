@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, lateMinutes, monthSummary, tashkentClock, timeToMinutes,
+  breakLateMinutes, checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, splitEarlyLeave, splitLateArrival, lateMinutes, monthSummary, tashkentClock, timeToMinutes,
 } from './hr-attendance-logic.js';
 
 const shift = { startTime: '09:00:00', endTime: '18:00:00', graceMin: 10, workDays: [1, 2, 3, 4, 5, 6] };
@@ -32,6 +32,13 @@ describe('hr-attendance-logic', () => {
   it('erta ketish imtiyozdan ko\'p bo\'lsa hisoblanadi', () => {
     expect(earlyLeaveMinutes(shift, 17 * 60 + 55)).toBe(0);
     expect(earlyLeaveMinutes(shift, 17 * 60)).toBe(60);
+    // Tanaffus (13–14) erta ketish vaqtidan chiqariladi: 10:00 da ketsa 18:00 gacha 8 soat − 1 soat tanaffus.
+    expect(earlyLeaveMinutes({ ...shift, breakStart: '13:00', breakEnd: '14:00' }, 10 * 60)).toBe(7 * 60);
+    expect(splitEarlyLeave({ ...shift, breakStart: '13:00', breakEnd: '14:00' }, 15 * 60, '16:00')).toEqual({ fine: 60, permit: 120 });
+    expect(splitEarlyLeave(shift, 16 * 60, '16:00')).toEqual({ fine: 0, permit: 120 });
+    expect(splitLateArrival(shift, 10 * 60 + 30, '10:00')).toEqual({ fine: 30, permit: 60 });
+    expect(splitLateArrival(shift, 9 * 60 + 50, '10:00')).toEqual({ fine: 0, permit: 50 });
+    expect(breakLateMinutes({ ...shift, breakEnd: '14:00' }, 14 * 60 + 20)).toBe(20);
   });
 
   it('joylashuv: radius ichida, tashqarida va nuqtasiz', () => {

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { AlertTriangle, PartyPopper, Target } from 'lucide-react';
 import { getMonthPlan, type MonthPlan } from '../services/academicApi';
 import { getUserRole } from '../services/auth';
-import { PLAN_EVENT, planNote } from '../admin/planText';
+import { PLAN_EVENT, planColors, planNote } from '../admin/planText';
 
 const REFRESH_MS = 60_000;
 
@@ -34,7 +34,7 @@ export default function PlanPill() {
   const Icon = note.tone === 'warn' ? AlertTriangle : note.tone === 'done' ? PartyPopper : Target;
 
   return (
-    <div className={`mg-plan-banner is-${note.tone}`} title={note.text} role={note.tone === 'warn' ? 'status' : undefined}>
+    <div className={`mg-plan-banner is-${note.tone} is-hue`} style={planColors(data) as CSSProperties} title={note.text} role={note.tone === 'warn' ? 'status' : undefined}>
       <span className="mg-plan-text"><Icon size={16} aria-hidden="true" /><span>{note.text}</span></span>
       <span className="mg-plan-bar" aria-hidden="true">
         <i style={{ width: `${width}%` }} />

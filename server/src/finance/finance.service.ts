@@ -32,7 +32,7 @@ const PAYMENT_SELECT = `
 
 const EXPENSE_SELECT = `
   SELECT e.id, e.filial_id AS "filialId", e.category, e.amount::float8 AS amount,
-         e.spent_at::text AS "spentAt", e.note, e.receipt_url AS "receiptUrl", e.created_at AS "createdAt",
+         e.spent_at::text AS "spentAt", e.note, e.receipt_url AS "receiptUrl", e.created_at AS "createdAt", e.method,
          u.full_name AS "createdByName"
   FROM expenses e LEFT JOIN users u ON u.id = e.created_by`;
 
@@ -132,6 +132,14 @@ export class FinanceService {
       ],
     );
     await awardKpi(this.dataSource, { userId, ruleKey: 'payment_recorded', refType: 'payment', refId: rows[0].id, label: `Tölov: ${student.fullName}` });
+    // Hamkasbi o'rniga: guruh boshqa moliyachiniki va bugun shu moliyachi uning o'rnida ishlayapti.
+    if (dto.groupId !== undefined) {
+      const [covered] = await this.dataSource.query(
+        `SELECT 1 FROM groups g JOIN owner_covers c ON c.absent_user_id = g.accountant_user_id AND c.role = 'accountant'
+          WHERE g.id = $1 AND c.cover_user_id = $2 AND c.cancelled_at IS NULL
+            AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN c.date_from AND c.date_to LIMIT 1`, [dto.groupId, userId]);
+      if (covered) await awardKpi(this.dataSource, { userId, ruleKey: 'accountant_cover_payment', refType: 'payment', refId: rows[0].id, label: `Hamkasbi o‘rniga tölov: ${student.fullName}` });
+    }
     await settlePlanNow({ filialId: student.filialId });
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
     return payment;
@@ -368,9 +376,9 @@ export class FinanceService {
 
   async createExpense(dto: CreateExpenseDto, userId: number, scope: FilialScope) {
     const rows = await this.dataSource.query(
-      `INSERT INTO expenses (category, amount, spent_at, note, created_by, receipt_url, filial_id)
-       VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5, $6, $7) RETURNING id`,
-      [dto.category.trim(), dto.amount, dto.spentAt ?? null, dto.note?.trim() ?? '', userId, dto.receiptUrl || null, writeFilial(scope)],
+      `INSERT INTO expenses (category, amount, spent_at, note, created_by, receipt_url, filial_id, method)
+       VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5, $6, $7, $8) RETURNING id`,
+      [dto.category.trim(), dto.amount, dto.spentAt ?? null, dto.note?.trim() ?? '', userId, dto.receiptUrl || null, writeFilial(scope), dto.method ?? 'cash'],
     );
     const [expense] = await this.dataSource.query(`${EXPENSE_SELECT} WHERE e.id = $1`, [rows[0].id]);
     return expense;
@@ -380,8 +388,8 @@ export class FinanceService {
   async updateExpense(id: number, dto: UpdateExpenseDto) {
     const rows = returnedRows(await this.dataSource.query(
       `UPDATE expenses SET category = COALESCE($2, category), amount = COALESCE($3, amount), spent_at = COALESCE($4::date, spent_at),
-              note = COALESCE($5, note) WHERE id = $1 RETURNING id`,
-      [id, dto.category?.trim() ?? null, dto.amount ?? null, dto.spentAt ?? null, dto.note ?? null]));
+              note = COALESCE($5, note), method = COALESCE($6, method) WHERE id = $1 RETURNING id`,
+      [id, dto.category?.trim() ?? null, dto.amount ?? null, dto.spentAt ?? null, dto.note ?? null, dto.method ?? null]));
     if (!rows[0]) throw new NotFoundException('Xarajat topilmadi.');
     const [expense] = await this.dataSource.query(`${EXPENSE_SELECT} WHERE e.id = $1`, [id]);
     return expense;

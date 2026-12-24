@@ -1,11 +1,9 @@
-import PhoneInput from "./components/PhoneInput";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
   AtSign,
-  BookOpen,
   CheckCircle2,
   Clock3,
   Globe,
@@ -16,7 +14,6 @@ import {
   Phone,
   Search,
   Send,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -26,7 +23,8 @@ import GallerySection from "./GallerySection";
 import CountUp from "./components/CountUp";
 import Reveal from "./components/Reveal";
 import { assetUrl, getSiteInfo } from "./services/siteApi";
-import { getCourses, getSchedules, submitApplication, type Schedule } from "./services/api";
+import { getCourses, getSchedules, type Schedule } from "./services/api";
+import PublicLeadForm from "./sales/PublicLeadForm";
 
 /* ---------- Aloqa ma'lumotlari (bitta joyda) ---------- */
 const DEFAULT_CONTACT = {
@@ -159,9 +157,6 @@ const marqueeItems = [
 
 const label = "text-[11px] font-extrabold uppercase tracking-[0.24em] text-moss";
 const labelOnDark = "text-[11px] font-extrabold uppercase tracking-[0.24em] text-lime";
-const fieldIcon = "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-moss";
-const inputClass =
-  "w-full rounded-2xl border border-line bg-paper py-3.5 pl-12 pr-4 text-[15px] font-medium text-ink outline-none transition placeholder:text-ink/35 focus:border-moss focus:ring-4 focus:ring-moss/10";
 
 const CATEGORY_LABELS: Record<string, string> = {
   language: "Tillar",
@@ -178,13 +173,6 @@ function formatCategory(value: string) {
   return CATEGORY_LABELS[key] ?? value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function normalizePhone(raw: string) {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length === 9) return `+998${digits}`;
-  if (digits.length === 12 && digits.startsWith("998")) return `+${digits}`;
-  return null;
-}
-
 function HomePage() {
   const CONTACT = useContact();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -197,12 +185,7 @@ function HomePage() {
   const [day, setDay] = useState(todayIndex());
   const scheduleRef = useRef<HTMLElement | null>(null);
 
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
   const [course, setCourse] = useState(FALLBACK_COURSES[0].title);
-  const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState("");
 
   /* Kurslarni serverdan olish; server ishlamasa — tayyor ro‘yxat qoladi */
   useEffect(() => {
@@ -338,26 +321,6 @@ function HomePage() {
   const searching = query.trim() !== "" || activeTab !== "Hammasi";
   const visible = showAll || searching ? filtered : filtered.slice(0, INITIAL_VISIBLE);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalized = normalizePhone(phone);
-    if (!normalized) {
-      setSubmitError("Telefon raqamini töğri kiriting, masalan: +998 90 123 45 67");
-      return;
-    }
-    setSubmitting(true);
-    setSubmitError("");
-    try {
-      await submitApplication({ fullName: fullName.trim(), phone: normalized, course });
-      setSubmitted(true);
-      setFullName("");
-      setPhone("");
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Ariza yuborilmadi. Qayta urinib köring.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -1012,117 +975,18 @@ function HomePage() {
 
             <Reveal delay={120}>
               <div className="rounded-[2rem] border border-cream/15 bg-cream p-6 text-ink shadow-[0_50px_90px_-50px_rgba(0,0,0,0.55)] sm:p-9">
-                {submitted ? (
-                  <div className="py-12 text-center" role="status">
-                    <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-moss text-cream shadow-[0_20px_40px_-24px_rgba(22,163,74,0.9)]">
-                      <CheckCircle2 size={30} />
-                    </div>
-                    <h3 className="mt-6 font-display text-2xl font-bold">Arizangiz yuborildi!</h3>
-                    <p className="mx-auto mt-3 max-w-xs text-sm leading-7 text-ink/55">
-                      Ma’lumotlaringiz qabul qilindi. Markaz xodimi siz bilan boğlanadi.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSubmitted(false)}
-                      className="mt-8 inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 text-[11px] font-bold uppercase tracking-[0.14em] transition hover:border-moss hover:text-forest"
-                    >
-                      Yangi ariza <ArrowRight size={14} />
-                    </button>
+                <div className="flex items-center justify-between border-b border-line pb-5">
+                  <div>
+                    <h3 className="font-display text-xl font-semibold">Ariza qoldiriş</h3>
+                    <p className="mt-1 text-xs text-ink/45">Maydonlarni töldiring — biz boğlanamiz.</p>
                   </div>
-                ) : (
-                  <>
-                    <div className="flex items-center justify-between border-b border-line pb-5">
-                      <div>
-                        <h3 className="font-display text-xl font-semibold">Ariza qoldiriş</h3>
-                        <p className="mt-1 text-xs text-ink/45">Maydonlarni töldiring — biz boğlanamiz.</p>
-                      </div>
-                      <span className="rounded-full bg-lime px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-forest">
-                        Bepul
-                      </span>
-                    </div>
-
-                    <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-                      {submitError && (
-                        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                          {submitError}
-                        </p>
-                      )}
-
-                      <div className="grid gap-5 sm:grid-cols-2">
-                        <div>
-                          <label htmlFor="fullName" className="mb-2 block text-[10px] font-extrabold uppercase tracking-[0.16em] text-forest/60">
-                            Ism va familiya
-                          </label>
-                          <div className="relative">
-                            <UserRound size={17} className={fieldIcon} />
-                            <input
-                              id="fullName"
-                              name="fullName"
-                              type="text"
-                              autoComplete="name"
-                              required
-                              minLength={3}
-                              maxLength={100}
-                              value={fullName}
-                              onChange={(e) => setFullName(e.target.value)}
-                              placeholder="Ismingiz"
-                              className={inputClass}
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label htmlFor="phone" className="mb-2 block text-[10px] font-extrabold uppercase tracking-[0.16em] text-forest/60">
-                            Telefon raqami
-                          </label>
-                          <div className="relative">
-                            <Phone size={17} className={fieldIcon} />
-                            <PhoneInput id="phone" name="phone" required value={phone} onChange={setPhone} className={inputClass} />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label htmlFor="course" className="mb-2 block text-[10px] font-extrabold uppercase tracking-[0.16em] text-forest/60">
-                          Kursni tanlang
-                        </label>
-                        <div className="relative">
-                          <BookOpen size={17} className={fieldIcon} />
-                          <select
-                            id="course"
-                            name="course"
-                            value={course}
-                            onChange={(e) => setCourse(e.target.value)}
-                            className={`${inputClass} cursor-pointer appearance-none pr-10`}
-                          >
-                            {courses.map((item, index) => (
-                              <option key={`${item.title}-${index}`} value={item.title}>
-                                {item.title}
-                              </option>
-                            ))}
-                          </select>
-                          <ArrowRight
-                            size={16}
-                            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 rotate-90 text-ink/35"
-                          />
-                        </div>
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-moss py-4 text-[11px] font-bold uppercase tracking-[0.16em] text-cream shadow-[0_20px_40px_-24px_rgba(22,163,74,0.9)] transition-colors hover:bg-forest disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {submitting ? "Yuborilmoqda…" : "Ariza yuboriş"}
-                        <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
-                      </button>
-
-                      <p className="text-center text-[11px] leading-5 text-ink/40">
-                        Ma’lumotlaringiz faqat boğlaniş uçun işlatiladi.
-                      </p>
-                    </form>
-                  </>
-                )}
+                  <span className="rounded-full bg-lime px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-forest">
+                    Bepul
+                  </span>
+                </div>
+                <div className="mt-6">
+                  <PublicLeadForm courses={courses.map((item) => item.title)} defaultCourse={course} />
+                </div>
               </div>
             </Reveal>
           </div>

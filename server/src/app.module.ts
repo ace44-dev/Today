@@ -37,6 +37,8 @@ import { EventsModule } from './events/events.module.js';
 import { TeacherResultsModule } from './teacher-results/teacher-results.module.js';
 import { BookflowModule } from './bookflow/bookflow.module.js';
 import { MessagesModule } from './messages/messages.module.js';
+import { TicketsModule } from './tickets/tickets.module.js';
+import { SalesModule } from './sales/sales.module.js';
 import { PushModule } from './push/push.module.js';
 import { TopicTestsModule } from './topic-tests/topic-tests.module.js';
 import { ShopModule } from './shop/shop.module.js';
@@ -113,6 +115,8 @@ import { HealthController } from './health.controller.js';
     TeacherResultsModule,
     BookflowModule,
     MessagesModule,
+    TicketsModule,
+    SalesModule,
     PsychModule,
     KpiModule,
     HrModule,

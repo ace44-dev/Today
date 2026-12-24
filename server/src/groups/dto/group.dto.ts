@@ -3,6 +3,8 @@ import { DEPARTURE_REASON_KEYS, type DepartureReason } from '../departure-reason
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  ValidateIf,
   IsArray,
   IsBoolean,
   IsIn,
@@ -88,6 +90,25 @@ export class CreateGroupDto {
   schedule?: GroupScheduleItemDto[];
 }
 
+export class CreateDepartureReasonDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(120)
+  label: string;
+}
+
+export class UpdateDepartureReasonDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(120)
+  label?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
 export class UpdateGroupDto extends PartialType(CreateGroupDto) {
   @IsOptional()
   @IsBoolean()
@@ -95,8 +116,19 @@ export class UpdateGroupDto extends PartialType(CreateGroupDto) {
 }
 
 export class RemoveGroupMemberDto {
+  /** Eski mijozlar uchun bitta sabab (ixtiyoriy). */
+  @IsOptional()
   @IsIn(DEPARTURE_REASON_KEYS)
-  reason: DepartureReason;
+  reason?: DepartureReason;
+
+  /** Tanlangan sabablar (`departure_reasons` kalitlari); `reason` berilmasa majburiy. */
+  @ValidateIf((body: RemoveGroupMemberDto) => !body.reason)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  reasons?: string[];
 
   @IsOptional()
   @IsString()

@@ -57,10 +57,17 @@ import RetentionPage from './admin/RetentionPage';
 import AccountantProtectedRoute from './accountant/AccountantProtectedRoute';
 import AccountantShell from './accountant/AccountantShell';
 import AccountantDashboard from './accountant/AccountantDashboard';
+import CashPage from './accountant/CashPage';
+import PayoutsPage from './accountant/PayoutsPage';
 import HrProtectedRoute from './hr/HrProtectedRoute';
 import HrShell from './hr/HrShell';
 import SupportProtectedRoute from './support/SupportProtectedRoute';
 import SupportShell from './support/SupportShell';
+import SalesProtectedRoute from './sales/SalesProtectedRoute';
+import SalesShell from './sales/SalesShell';
+import LeadsPage from './sales/LeadsPage';
+import CampaignsPage from './sales/CampaignsPage';
+import CourseLeadPage from './sales/CourseLeadPage';
 import SupportEarningsPage from './support/SupportEarningsPage';
 import MakeupsPage from './makeups/MakeupsPage';
 import AnalyticsPage from './admin/AnalyticsPage';
@@ -84,6 +91,10 @@ import TeacherTasksPage from './teacher/TeacherTasksPage';
 import TeacherGroupPage from './teacher/TeacherGroupPage';
 import TeacherStudentPage from './teacher/TeacherStudentPage';
 import TeacherResultsPage from './teacher/TeacherResultsPage';
+import TicketsPage from './components/TicketsPage';
+import KpiReviewPage from './admin/KpiReviewPage';
+import TeacherEndedGroupsPage from './teacher/TeacherEndedGroupsPage';
+import EndedGroupsPage from './admin/EndedGroupsPage';
 import TeacherRetakesPage from './teacher/TeacherRetakesPage';
 import TeacherKpiPage from './teacher/TeacherKpiPage';
 import ResultsReviewPage from './admin/ResultsReviewPage';
@@ -144,7 +155,7 @@ function SharedLoginEntry() {
       : afterSignOut ? null : new URLSearchParams(location.search).get('returnTo');
     if (returnTo) target.searchParams.set('returnTo', returnTo);
     if (afterSignOut) target.searchParams.set('signedOut', '1');
-    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|accountant|hr|support|author)\./);
+    const moduleHost = window.location.hostname.toLowerCase().match(/^(publisher|examiner|warehouse|branch|yurist|accountant|hr|support|author|sotuv)\./);
     if (moduleHost && !afterSignOut) target.searchParams.set('returnModule', moduleHost[1]);
     window.location.replace(target.toString());
   }, [location, sharedHost]);
@@ -171,6 +182,8 @@ function panelRoutes(base: string) {
       <Route element={<ProtectedRoute />}>
         <Route path={root} element={<PanelShell />}>
           <Route index element={<PanelHome dashboard={<AdminDashboard />} base={base} />} />
+          <Route path="tickets" element={<TicketsPage />} />
+          <Route path="kpi-review" element={<KpiReviewPage />} />
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager', 'head_teacher', 'examiner']} />}>
             <Route path="course-plans" element={<CoursePlansAdminPage />} />
@@ -181,6 +194,7 @@ function panelRoutes(base: string) {
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="results" element={<ResultsReviewPage />} />
+            <Route path="ended-groups" element={<EndedGroupsPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="makeups" element={<MakeupsPage mode="manage" />} />
           </Route>
@@ -198,6 +212,7 @@ function panelRoutes(base: string) {
             <Route path="shop" element={<ShopPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="staff-attendance" element={<HrAttendancePage readOnly />} />
+            <Route path="staff-leaves" element={<HrLeavesPage manager />} />
             <Route path="attendance-desk" element={<Navigate to={`${base}/attendance`} replace />} />
           </Route>
 
@@ -222,6 +237,8 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="users" element={<UsersPage />} />
             <Route path="salaries" element={<SalariesPage />} />
+            <Route path="cash" element={<CashPage />} />
+            <Route path="payouts" element={<PayoutsPage />} />
             <Route path="expenses" element={<FinancePage only="expenses" />} />
             <Route path="fines" element={<FinesPage />} />
             <Route path="courses" element={<CoursesPage />} />
@@ -254,6 +271,7 @@ function yuristRoutes(prefix: string) {
     <Route element={<YuristProtectedRoute />}>
       <Route path={prefix || '/'} element={<YuristShell />}>
         <Route index element={<LegalDashboardPage />} />
+        <Route path="tickets" element={<TicketsPage />} />
         <Route path="cases" element={<LegalCasesPage />} />
         <Route path="debtors" element={<LegalDebtorsPage />} />
         <Route path="profile" element={<ProfilePage />} />
@@ -268,6 +286,8 @@ function hrRoutes(prefix: string) {
     <Route element={<HrProtectedRoute />}>
       <Route path={prefix || '/'} element={<HrShell />}>
         <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'tests' : 'dashboard'} replace />} />
+        <Route path="tickets" element={<TicketsPage />} />
+        <Route path="kpi-review" element={<KpiReviewPage />} />
         <Route path="dashboard" element={<HrDashboardPage />} />
         <Route path="grading" element={<HrGradingPage />} />
         <Route path="employees" element={<HrPeoplePage />} />
@@ -297,8 +317,12 @@ function accountantRoutes(prefix: string) {
     <Route element={<AccountantProtectedRoute />}>
       <Route path={prefix || '/'} element={<AccountantShell />}>
         <Route index element={<AccountantDashboard />} />
+        <Route path="tickets" element={<TicketsPage />} />
+        <Route path="kpi-review" element={<KpiReviewPage />} />
         <Route path="deals" element={<DealsPage mode="accountant" />} />
         <Route path="finance" element={<FinancePage />} />
+        <Route path="cash" element={<CashPage />} />
+        <Route path="payouts" element={<PayoutsPage />} />
         <Route path="lists" element={<ListsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
@@ -312,8 +336,23 @@ function supportRoutes(prefix: string) {
     <Route element={<SupportProtectedRoute />}>
       <Route path={prefix || '/'} element={<SupportShell />}>
         <Route index element={<MakeupsPage mode="support" />} />
+        <Route path="tickets" element={<TicketsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="earnings" element={<SupportEarningsPage />} />
+      </Route>
+    </Route>
+  );
+}
+
+/** Sotuv moduli: `sotuv.` subdomenida ildizdan, asosiy saytda `/sotuv` ostida. */
+function salesRoutes(prefix: string) {
+  return (
+    <Route element={<SalesProtectedRoute />}>
+      <Route path={prefix || '/'} element={<SalesShell />}>
+        <Route index element={<LeadsPage />} />
+        <Route path="campaigns" element={<CampaignsPage />} />
+        <Route path="tickets" element={<TicketsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
   );
@@ -325,6 +364,7 @@ function authorRoutes(prefix: string) {
     <Route element={<AuthorProtectedRoute />}>
       <Route path={prefix || '/'} element={<AuthorShell />}>
         <Route index element={<AuthorDashboard />} />
+        <Route path="tickets" element={<TicketsPage />} />
         <Route path="placement" element={<PlacementBankPage />} />
         <Route path="psych" element={<PsychQuestionsPage />} />
         <Route path="subjects" element={<SubjectsPage />} />
@@ -354,6 +394,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="sales" element={<BranchSales />} />
             <Route path="payments" element={<BranchPayments />} />
             <Route path="tasks" element={<TasksPage />} />
+            <Route path="tickets" element={<TicketsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </>
         ) : (
@@ -365,6 +406,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="payments" element={<WarehousePayments />} />
             <Route path="supplier" element={<WarehouseSupplier />} />
             <Route path="tasks" element={<TasksPage />} />
+            <Route path="tickets" element={<TicketsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </>
         )}
@@ -405,6 +447,7 @@ export default function App() {
   const isAccountantSubdomain = hostname.startsWith('accountant.');
   const isHrSubdomain = hostname.startsWith('hr.');
   const isSupportSubdomain = hostname.startsWith('support.');
+  const isSalesSubdomain = hostname.startsWith('sotuv.');
   const isAuthorSubdomain = hostname.startsWith('author.');
 
   return (
@@ -456,6 +499,12 @@ export default function App() {
             {supportRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
+        ) : isSalesSubdomain ? (
+          <>
+            <Route path="/login" element={<SharedLoginEntry />} />
+            {salesRoutes('')}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
         ) : isAuthorSubdomain ? (
           <>
             <Route path="/login" element={<SharedLoginEntry />} />
@@ -495,6 +544,7 @@ export default function App() {
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="today" replace />} />
+                <Route path="tickets" element={<TicketsPage />} />
                 <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
                 <Route path="tasks" element={<TeacherTasksPage />} />
@@ -505,6 +555,7 @@ export default function App() {
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
                 <Route path="retakes" element={<TeacherRetakesPage />} />
+                <Route path="ended" element={<TeacherEndedGroupsPage />} />
                 <Route path="course-plan" element={<CoursePlansPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
@@ -523,6 +574,7 @@ export default function App() {
         ) : (
           <>
             <Route path="/" element={<HomePage />} />
+            <Route path="/kurs" element={<CourseLeadPage />} />
             <Route path="/login" element={<SharedLoginEntry />} />
             <Route path="/admin/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul/login" element={<LoginAliasRedirect />} />
@@ -535,12 +587,14 @@ export default function App() {
             <Route path="/accountant/login" element={<LoginAliasRedirect />} />
             <Route path="/hr/login" element={<LoginAliasRedirect />} />
             <Route path="/support/login" element={<LoginAliasRedirect />} />
+            <Route path="/sotuv/login" element={<LoginAliasRedirect />} />
             <Route path="/author/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul" element={<Navigate to="/admin/exam" replace />} />
             {tabletRoutes('')}
             <Route element={<TeacherProtectedRoute />}>
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="today" replace />} />
+                <Route path="tickets" element={<TicketsPage />} />
                 <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
                 <Route path="tasks" element={<TeacherTasksPage />} />
@@ -551,6 +605,7 @@ export default function App() {
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
                 <Route path="retakes" element={<TeacherRetakesPage />} />
+                <Route path="ended" element={<TeacherEndedGroupsPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
                 <Route path="profile" element={<TeacherProfilePage />} />
@@ -567,6 +622,7 @@ export default function App() {
             {accountantRoutes('/accountant')}
             {hrRoutes('/hr')}
             {supportRoutes('/support')}
+            {salesRoutes('/sotuv')}
             {authorRoutes('/author')}
             <Route element={<PublisherProtectedRoute />}>
               <Route path="/publisher" element={<PublisherShell />}>

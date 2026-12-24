@@ -8,7 +8,7 @@ const ROLE_LABEL: Record<string, string> = {
   superadmin: 'Superadmin', manager: 'Menejer', accountant: 'Moliyaçi', examiner: 'Imtihonçi', teacher: 'Öqituvçi',
   support_teacher: 'Support öqituvçi', author: 'Savol tuzuvçi', yurist: 'Yurist', publisher: 'Naşriyot',
   branch: 'Filial', warehouse: 'Ombor',
-  head_manager: 'Bosh menejer', chief_accountant: 'Bosh moliyachi', head_teacher: 'Head teacher',
+  head_manager: 'Bosh menejer', chief_accountant: 'Bosh moliyachi', head_teacher: 'Head teacher', sales: 'Sotuv menejeri',
 };
 
 /** Hamma panellar uchun umumiy profil sahifasi: yon paneldagi ism bosilganda ochiladi. */

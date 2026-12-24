@@ -9,7 +9,7 @@ import './tp.css';
 type Status = 'done' | 'ongoing' | 'upcoming';
 type Lesson = { group: TeacherGroup; slot: TeacherScheduleSlot; start: number; end: number; status: Status; topic: string | null };
 
-const STATUS_LABEL: Record<Status, string> = { done: 'Tugagan', ongoing: 'Davom etmoqda', upcoming: 'Kutilmoqda' };
+const STATUS_LABEL: Record<Status, string> = { done: 'Tugagan', ongoing: 'Davom etmoqda', upcoming: 'Hali boşlanmagan' };
 const CHIP: Record<Status, string> = { done: 'is-done', ongoing: 'is-live', upcoming: 'is-next' };
 
 function pad(value: number) { return String(value).padStart(2, '0'); }

@@ -46,22 +46,22 @@ export function buildJourney(input: JourneyInput, now: Date = new Date()): { ste
 
   const steps: (Omit<JourneyStep, 'state' | 'overdue'> & { done: boolean; declined?: boolean; since: string | null; limit: number })[] = [
     {
-      key: 'intake', label: 'Anketa', owner: 'Menejer', done: true, at: input.createdAt, by: input.registeredByName,
+      key: 'intake', label: 'Anketa töldirildi', owner: 'Menejer', done: true, at: input.createdAt, by: input.registeredByName,
       detail: '', since: null, limit: 0,
     },
     {
-      key: 'exam', label: 'Imtihon', owner: 'Imtihonçi', done: examDone, at: examDone ? lastTestAt : null, by: null,
-      detail: results.length > 0 ? results.map((r) => r.subject).join(', ') : 'Hali topşirmagan',
+      key: 'exam', label: 'Kiriş imtihoni', owner: 'Imtihonçi', done: examDone, at: examDone ? lastTestAt : null, by: null,
+      detail: results.length > 0 ? results.map((r) => r.subject).join(', ') : 'Imtihonga hali kirmagan',
       since: input.createdAt, limit: OVERDUE_DAYS.exam,
     },
     {
-      key: 'deal', label: 'Kelişuv', owner: 'Moliyaçi', done: dealDone, declined: input.dealStatus === 'declined' && !grouped,
+      key: 'deal', label: 'Moliyaçi bilan suhbat (narx)', owner: 'Moliyaçi', done: dealDone, declined: input.dealStatus === 'declined' && !grouped,
       at: dealDone ? input.dealAt : null, by: input.dealByName,
       detail: input.dealStatus === 'declined' && !grouped ? `Rad etilgan${input.dealNote ? `: ${input.dealNote}` : ''}` : input.dealNote,
       since: lastTestAt ?? input.createdAt, limit: OVERDUE_DAYS.deal,
     },
     {
-      key: 'group', label: 'Guruh', owner: 'Menejer', done: grouped, at: input.joinedAt, by: null,
+      key: 'group', label: 'Guruhga qöşildi', owner: 'Menejer', done: grouped, at: input.joinedAt, by: null,
       detail: input.groups.map((g) => g.name).join(', '),
       since: input.dealAt ?? lastTestAt ?? input.createdAt, limit: OVERDUE_DAYS.group,
     },

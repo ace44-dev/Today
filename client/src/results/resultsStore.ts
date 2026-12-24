@@ -104,6 +104,8 @@ export type NewResultInput = {
   examDate: string;
   note: string;
   file: File | null;
+  /** Tugatilgan guruhdagi o'quvchi yozuvi (ism va guruhni server ro'yxatdan oladi). */
+  groupResultId?: number;
 };
 
 export const RESULT_FILE_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
@@ -134,6 +136,7 @@ export async function addResult(input: NewResultInput): Promise<ActionResult> {
         studentName, groupName: input.groupName.trim(), typeId: input.typeId, score, organization: input.organization.trim(),
         certificateNo: input.certificateNo.trim(), examDate: input.examDate, note: input.note.trim(),
         fileUrl: uploaded.url, fileName: input.file.name.slice(0, 200),
+        ...(input.groupResultId ? { groupResultId: input.groupResultId } : {}),
       }),
     });
     setState([result, ...state.results], state.warnings);

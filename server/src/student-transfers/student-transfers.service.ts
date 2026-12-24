@@ -102,7 +102,7 @@ export class StudentTransfersService {
       const left = returnedRows(await manager.query(`DELETE FROM group_members WHERE student_id = $1 RETURNING group_id`, [row.student_id]));
       for (const member of left) {
         await manager.query(
-          `INSERT INTO group_departures (group_id, student_id, reason, note, removed_by) VALUES ($1, $2, 'other', $3, $4)`,
+          `INSERT INTO group_departures (group_id, student_id, reason, reasons, note, removed_by) VALUES ($1, $2, 'other', ARRAY['other']::varchar[], $3, $4)`,
           [member.group_id, row.student_id, 'Filialga ko‘çirildi', userId]);
       }
       await manager.query(`UPDATE school_students SET is_active = false WHERE intake_id = $1`, [row.student_id]);

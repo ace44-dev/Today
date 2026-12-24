@@ -4,6 +4,7 @@ import {
   PAY_FIELDS, SALARY_FIELDS, getHrStructure, getPaySettings, listEmployees, savePaySettings,
   type EmployeeListItem, type HrDepartment, type PayField, type PayLayer, type PayScope, type PaySettingRow, type PaySettings,
 } from "../services/hrApi";
+import MoneyInput from "../components/MoneyInput";
 import { ErrorNote } from "./studentUi";
 import { Dialog, inputClass, money, primaryButton, secondaryButton } from "./ui";
 
@@ -25,12 +26,16 @@ const LABEL: Record<PayField, string> = {
   examPenalty: "Past natija uçun",
   absentPenaltyPerDay: "Ruxsatsiz kelmagan kun uçun",
   courseExamPenalty: "Kurs imtihonidan ötolmaslik",
+  lateBigAfterMin: "Katta kechikiş çegarasi",
+  lateBigPenalty: "Katta kechikiş jarimasi",
+  earlyPenaltyPerMin: "Ruxsatsiz erta ketiş (daqiqasiga)", breakPenaltyPerMin: "Tanaffusdan kech qaytiş (daqiqasiga)", noCheckoutPenalty: "Chiqiş belgilanmagan kun",
+  permitPenaltyPerMin: "Ruxsat bilan kech/erta (daqiqasiga)", permitDayPenalty: "Ruxsat bilan dam olish kuni",
 };
 const SUFFIX: Record<PayField, string> = {
   monthlySalary: "söm", probationDays: "kun", probationDailyPay: "söm", testQuestionCount: "ta", passPercent: "%", maxRetries: "marta", testIntervalDays: "kunda bir", latePenaltyPerMin: "söm / daq", lateFreeMin: "daq", vacationDaysPerYear: "kun / yil",
-  latePenaltyPerTime: "söm", leaveFreeDaysPerMonth: "kun", leavePenaltyPerDay: "söm / kun", examMinPercent: "%", examPenalty: "söm", absentPenaltyPerDay: "söm / kun", courseExamPenalty: "söm",
+  latePenaltyPerTime: "söm", leaveFreeDaysPerMonth: "kun", leavePenaltyPerDay: "söm / kun", examMinPercent: "%", examPenalty: "söm", absentPenaltyPerDay: "söm / kun", courseExamPenalty: "söm", lateBigAfterMin: "daqiqa", lateBigPenalty: "söm", earlyPenaltyPerMin: "söm / daqiqa", breakPenaltyPerMin: "söm / daqiqa", noCheckoutPenalty: "söm / kun", permitPenaltyPerMin: "söm / daqiqa", permitDayPenalty: "söm / kun",
 };
-const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null, testIntervalDays: null, latePenaltyPerMin: null, lateFreeMin: null, vacationDaysPerYear: null, latePenaltyPerTime: null, leaveFreeDaysPerMonth: null, leavePenaltyPerDay: null, examMinPercent: null, examPenalty: null, absentPenaltyPerDay: null, courseExamPenalty: null };
+const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null, testIntervalDays: null, latePenaltyPerMin: null, lateFreeMin: null, vacationDaysPerYear: null, latePenaltyPerTime: null, leaveFreeDaysPerMonth: null, leavePenaltyPerDay: null, examMinPercent: null, examPenalty: null, absentPenaltyPerDay: null, courseExamPenalty: null, lateBigAfterMin: null, lateBigPenalty: null, earlyPenaltyPerMin: null, breakPenaltyPerMin: null, noCheckoutPenalty: null, permitPenaltyPerMin: null, permitDayPenalty: null };
 
 const show = (field: PayField, value: number | null) =>
   value == null ? "—" : MONEY_SHOWN.includes(field) ? money(value) : `${value} ${SUFFIX[field]}`;
@@ -190,9 +195,12 @@ function PayDialog({ fields, target, onClose, onSaved }: { fields: readonly PayF
         {fields.map((f) => (
           <label key={f} className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">{LABEL[f]} <span className="font-normal text-gray-400">({SUFFIX[f]})</span></span>
-            <input className={`${inputClass} disabled:bg-gray-50 disabled:text-gray-500`} inputMode="numeric" value={form[f]}
-              placeholder={target.inherited[f] === null ? "belgilanmagan" : String(target.inherited[f])}
-              onChange={(e) => setForm((s) => ({ ...s, [f]: e.target.value.replace(/[^\d]/g, "") }))} />
+            {SUFFIX[f].startsWith("söm")
+              ? <MoneyInput className={inputClass} value={form[f]} placeholder={target.inherited[f] === null ? "belgilanmagan" : String(target.inherited[f])}
+                  onChange={(e) => setForm((s) => ({ ...s, [f]: e.target.value.replace(/[^\d]/g, "") }))} />
+              : <input className={`${inputClass} disabled:bg-gray-50 disabled:text-gray-500`} inputMode="numeric" value={form[f]}
+                  placeholder={target.inherited[f] === null ? "belgilanmagan" : String(target.inherited[f])}
+                  onChange={(e) => setForm((s) => ({ ...s, [f]: e.target.value.replace(/[^\d]/g, "") }))} />}
           </label>
         ))}
       </div>

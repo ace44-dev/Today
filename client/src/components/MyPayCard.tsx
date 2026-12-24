@@ -54,6 +54,16 @@ export default function MyPayCard() {
           ) : (
             <p className="text-sm text-gray-500">Oylik hisob-kitobi hali qilinmagan.</p>
           )}
+          {(data.payouts ?? []).length > 0 && (
+            <div className="rounded-xl border border-gray-200 p-3 text-sm">
+              <p className="font-semibold text-gray-900">{monthLabel(data.month)}: qölingizga berilgan</p>
+              <ul className="mt-2 grid gap-1 text-gray-600">
+                {(data.payouts ?? []).map((p, i) => (
+                  <li key={i}>{p.kind === 'advance' ? 'Avans' : 'Oylik'}: {money(p.amount)} · {p.method === 'cash' ? 'naqd' : 'kartaga'} · {new Date(p.createdAt).toLocaleDateString('ru-RU')}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </section>

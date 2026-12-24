@@ -20,7 +20,7 @@ type TodayLesson = { key: string; group: TeacherGroup; slot: TeacherScheduleSlot
 
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const WEEKDAYS = ['Yakşanba', 'Duşanba', 'Seşanba', 'Çorşanba', 'Payşanba', 'Juma', 'Şanba'];
-const STATUS_LABEL: Record<LessonStatus, string> = { done: 'Tugadi', live: 'Davom etmoqda', next: 'Kutilmoqda' };
+const STATUS_LABEL: Record<LessonStatus, string> = { done: 'Tugadi', live: 'Davom etmoqda', next: 'Hali boşlanmagan' };
 const ATTENDANCE: Array<{ value: Attendance; label: string }> = [
   { value: 'present', label: 'Keldi' },
   { value: 'late', label: 'Keçikdi' },

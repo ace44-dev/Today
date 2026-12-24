@@ -221,4 +221,21 @@ export class HrMeController {
       throw error;
     }
   }
+
+  /** Tanaffus: selfisiz, faqat filial hududi tekşiriladi. */
+  @Post('break-out')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  breakOut(@Req() request: HrSessionRequest, @Body() body: MarkBodyDto) {
+    return this.attendance.breakMark(request.hrEmployeeId!, 'out', { lat: body.lat, lng: body.lng, accuracy: body.accuracy, source: 'app' });
+  }
+
+  @Post('break-in')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  breakIn(@Req() request: HrSessionRequest, @Body() body: MarkBodyDto) {
+    return this.attendance.breakMark(request.hrEmployeeId!, 'in', { lat: body.lat, lng: body.lng, accuracy: body.accuracy, source: 'app' });
+  }
 }

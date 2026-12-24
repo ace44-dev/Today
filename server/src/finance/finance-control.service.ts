@@ -1,0 +1,329 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import type { FilialScope } from '../filials/filial-scope.js';
+import { returnedRows } from '../common/returned-rows.js';
+import { TeacherPayrollService } from './teacher-payroll.service.js';
+
+export type Actor = { userId: number; role: string };
+const ADMIN_ROLES = ['superadmin', 'chief_accountant'];
+const COVER_ADMINS = ['superadmin', 'chief_accountant', 'head_manager'];
+/** Oylik varaqasi va berish ro'yxatidan chiqariladigan rollar (filial hisobi, planshet va h.k.). */
+const NO_PAY_ROLES = ['superadmin', 'support', 'tablet', 'branch', 'student'];
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export const tashkentToday = (now = new Date()) => now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Tashkent' });
+const round = (n: number) => Math.round(n * 100) / 100;
+
+export type CashRow = {
+  userId: number; fullName: string; role: string; filialName: string | null;
+  cashIn: number; received: number; handedOut: number; inTransit: number; paidOut: number; expenses: number; balance: number;
+};
+
+/**
+ * Pul nazorati: o'rniga ishlash, naqd pul topshirish daftari va oylik/avans berish.
+ * Kassa qoldig'i = olingan naqd to'lovlar + qabul qilingan topshiriqlar − topshirilgan (yo'ldagi ham) − naqd berilgan oylik − naqd xarajat.
+ */
+@Injectable()
+export class FinanceControlService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly teacherPayroll: TeacherPayrollService,
+  ) {}
+
+  // ---- O'rniga ishlash ----
+
+  async listCovers(scope: FilialScope) {
+    return this.dataSource.query(
+      `SELECT c.id, c.role, c.filial_id AS "filialId", f.name AS "filialName", c.absent_user_id AS "absentUserId", a.full_name AS "absentName",
+              c.cover_user_id AS "coverUserId", v.full_name AS "coverName", to_char(c.date_from, 'YYYY-MM-DD') AS "dateFrom",
+              to_char(c.date_to, 'YYYY-MM-DD') AS "dateTo", c.reason, cb.full_name AS "createdByName", c.created_at AS "createdAt",
+              ((now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN c.date_from AND c.date_to) AS active
+         FROM owner_covers c
+         JOIN users a ON a.id = c.absent_user_id JOIN users v ON v.id = c.cover_user_id
+         LEFT JOIN users cb ON cb.id = c.created_by LEFT JOIN filials f ON f.id = c.filial_id
+        WHERE c.cancelled_at IS NULL AND c.date_to >= (now() AT TIME ZONE 'Asia/Tashkent')::date
+          AND (c.filial_id IS NULL OR c.filial_id = ANY($1::int[]))
+        ORDER BY c.date_from, c.id`,
+      [scope.ids],
+    );
+  }
+
+  /** Hamkasblar: shu filialdagi bir xil roldagi faol xodimlar (o'rniga ishlash uchun tanlash). */
+  async colleagues(actor: Actor, scope: FilialScope) {
+    const roles = actor.role === 'manager' || actor.role === 'accountant' ? [actor.role] : ['manager', 'accountant'];
+    return this.dataSource.query(
+      `SELECT u.id, u.full_name AS "fullName", u.role, u.filial_id AS "filialId", f.name AS "filialName"
+         FROM users u LEFT JOIN filials f ON f.id = u.filial_id
+        WHERE u.is_active AND u.role = ANY($1::text[]) AND u.filial_id = ANY($2::int[]) AND u.id <> $3
+        ORDER BY f.name, u.full_name`,
+      [roles, scope.ids, actor.userId],
+    );
+  }
+
+  async createCover(dto: { absentUserId: number; coverUserId?: number; dateFrom: string; dateTo: string; reason?: string }, actor: Actor, scope: FilialScope) {
+    if (!DATE.test(dto.dateFrom) || !DATE.test(dto.dateTo) || dto.dateTo < dto.dateFrom) throw new BadRequestException('Sanalar notöğri');
+    if (dto.dateTo < tashkentToday()) throw new BadRequestException('Ötib ketgan kunlarga o‘rniga işlaş belgilanmaydi');
+    const days = Math.round((Date.parse(`${dto.dateTo}T00:00:00Z`) - Date.parse(`${dto.dateFrom}T00:00:00Z`)) / 86_400_000) + 1;
+    if (days > 31) throw new BadRequestException('Bir marta ko‘pi bilan 31 kunga belgilanadi');
+    const admin = COVER_ADMINS.includes(actor.role);
+    const coverId = admin ? dto.coverUserId : actor.userId;
+    if (!coverId) throw new BadRequestException('Kim o‘rniga işlashini tanlang');
+    const people: { id: number; role: string; filialId: number | null }[] = await this.dataSource.query(
+      `SELECT id, role, filial_id AS "filialId" FROM users WHERE id = ANY($1::int[]) AND is_active`, [[dto.absentUserId, coverId]]);
+    const absent = people.find((p) => p.id === dto.absentUserId);
+    const cover = people.find((p) => p.id === coverId);
+    if (!absent || !cover || absent.id === cover.id) throw new BadRequestException('Xodim topilmadi');
+    if (!['manager', 'accountant'].includes(absent.role) || absent.role !== cover.role) throw new BadRequestException('Faqat bir xil roldagi hamkasb (menejer yoki moliyaçi) o‘rniga işlay oladi');
+    if (absent.filialId === null || absent.filialId !== cover.filialId || !scope.ids.includes(absent.filialId)) throw new BadRequestException('Ikkalasi bir filialdan bölişi kerak');
+    const overlap = await this.dataSource.query(
+      `SELECT 1 FROM owner_covers WHERE absent_user_id = $1 AND cancelled_at IS NULL AND date_from <= $3 AND date_to >= $2 LIMIT 1`,
+      [absent.id, dto.dateFrom, dto.dateTo]);
+    if (overlap.length) throw new ConflictException('Bu kunlarga bu xodim o‘rniga işlaş allaqachon belgilangan');
+    const [row] = await this.dataSource.query(
+      `INSERT INTO owner_covers (role, filial_id, absent_user_id, cover_user_id, date_from, date_to, reason, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [absent.role, absent.filialId, absent.id, cover.id, dto.dateFrom, dto.dateTo, dto.reason?.trim() || null, actor.userId]);
+    return { id: row.id as number };
+  }
+
+  async cancelCover(id: number, actor: Actor) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE owner_covers SET cancelled_at = now()
+        WHERE id = $1 AND cancelled_at IS NULL AND ($3::boolean OR created_by = $2 OR cover_user_id = $2) RETURNING id`,
+      [id, actor.userId, COVER_ADMINS.includes(actor.role)]));
+    if (!rows.length) throw new NotFoundException('Yozuv topilmadi');
+    return { id };
+  }
+
+  // ---- Kassa ----
+
+  private async cashRows(where: string, params: unknown[]): Promise<CashRow[]> {
+    const rows = await this.dataSource.query(
+      `WITH s AS (SELECT start_date FROM cash_settings WHERE id = 1),
+       inc AS (SELECT p.created_by AS uid, sum(p.amount) AS a FROM payments p, s WHERE p.method = 'cash' AND p.paid_at >= s.start_date GROUP BY 1),
+       exp AS (SELECT e.created_by AS uid, sum(e.amount) AS a FROM expenses e, s WHERE e.method = 'cash' AND e.spent_at >= s.start_date GROUP BY 1),
+       hout AS (SELECT from_user_id AS uid, sum(amount) FILTER (WHERE status = 'confirmed') AS conf, sum(amount) FILTER (WHERE status = 'pending') AS pend
+                  FROM cash_handovers GROUP BY 1),
+       hin AS (SELECT to_user_id AS uid, sum(amount) FILTER (WHERE status = 'confirmed') AS a FROM cash_handovers GROUP BY 1),
+       pout AS (SELECT paid_by AS uid, sum(amount) AS a FROM salary_payouts WHERE method = 'cash' AND cancelled_at IS NULL GROUP BY 1)
+       SELECT u.id AS "userId", u.full_name AS "fullName", u.role, f.name AS "filialName",
+              COALESCE(inc.a, 0)::float8 AS "cashIn", COALESCE(hin.a, 0)::float8 AS received, COALESCE(hout.conf, 0)::float8 AS "handedOut",
+              COALESCE(hout.pend, 0)::float8 AS "inTransit", COALESCE(pout.a, 0)::float8 AS "paidOut", COALESCE(exp.a, 0)::float8 AS expenses
+         FROM users u LEFT JOIN filials f ON f.id = u.filial_id
+         LEFT JOIN inc ON inc.uid = u.id LEFT JOIN exp ON exp.uid = u.id LEFT JOIN hout ON hout.uid = u.id
+         LEFT JOIN hin ON hin.uid = u.id LEFT JOIN pout ON pout.uid = u.id
+        WHERE ${where}
+        ORDER BY f.name NULLS FIRST, u.full_name`,
+      params,
+    );
+    return (rows as Omit<CashRow, 'balance'>[]).map((r) => ({
+      ...r, balance: round(r.cashIn + r.received - r.handedOut - r.inTransit - r.paidOut - r.expenses),
+    }));
+  }
+
+  async cashOf(userId: number): Promise<CashRow> {
+    const [row] = await this.cashRows('u.id = $1', [userId]);
+    if (!row) throw new NotFoundException('Foydalanuvçi topilmadi');
+    return row;
+  }
+
+  /** O'z kassasi: qoldiq, topshiriqlar va oxirgi harakatlar. */
+  async myCash(userId: number) {
+    const cash = await this.cashOf(userId);
+    const [settings] = await this.dataSource.query(`SELECT to_char(start_date, 'YYYY-MM-DD') AS "startDate" FROM cash_settings WHERE id = 1`);
+    const handovers = await this.handoverList('h.from_user_id = $1 OR h.to_user_id = $1', [userId], 50);
+    const recipients = await this.dataSource.query(
+      `SELECT id, full_name AS "fullName", role FROM users WHERE is_active AND role IN ('chief_accountant', 'superadmin') AND id <> $1 ORDER BY role, full_name`, [userId]);
+    const [cover] = await this.dataSource.query(
+      `SELECT count(*)::int AS n FROM owner_covers WHERE cover_user_id = $1 AND cancelled_at IS NULL
+          AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN date_from AND date_to`, [userId]);
+    return { cash, startDate: settings?.startDate ?? null, handovers, recipients, coveringNow: cover?.n ?? 0 };
+  }
+
+  private handoverList(where: string, params: unknown[], limit = 300) {
+    return this.dataSource.query(
+      `SELECT h.id, h.amount::float8 AS amount, h.note, h.status, h.created_at AS "createdAt", h.decided_at AS "decidedAt", h.decision_note AS "decisionNote",
+              h.from_user_id AS "fromUserId", fu.full_name AS "fromName", fu.role AS "fromRole", h.to_user_id AS "toUserId", tu.full_name AS "toName",
+              f.name AS "filialName", du.full_name AS "decidedByName"
+         FROM cash_handovers h JOIN users fu ON fu.id = h.from_user_id JOIN users tu ON tu.id = h.to_user_id
+         LEFT JOIN users du ON du.id = h.decided_by LEFT JOIN filials f ON f.id = h.filial_id
+        WHERE ${where} ORDER BY (h.status = 'pending') DESC, h.created_at DESC LIMIT ${limit}`,
+      params,
+    );
+  }
+
+  async createHandover(userId: number, dto: { toUserId: number; amount: number; note?: string }) {
+    if (!(dto.amount > 0)) throw new BadRequestException('Summa notöğri');
+    const [to] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND is_active AND role IN ('chief_accountant', 'superadmin')`, [dto.toUserId]);
+    if (!to || to.id === userId) throw new BadRequestException('Pulni faqat bosh moliyaçi yoki superadminga topshirish mümkin');
+    const cash = await this.cashOf(userId);
+    if (dto.amount > cash.balance + 0.001) {
+      throw new BadRequestException(`Kassangizda ${cash.balance.toLocaleString('ru-RU')} söm bor: undan ko‘p topshirib bölmaydi`);
+    }
+    const [from] = await this.dataSource.query(`SELECT filial_id AS "filialId" FROM users WHERE id = $1`, [userId]);
+    const [row] = await this.dataSource.query(
+      `INSERT INTO cash_handovers (filial_id, from_user_id, to_user_id, amount, note) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [from?.filialId ?? null, userId, dto.toUserId, dto.amount, dto.note?.trim() || null]);
+    return { id: row.id as number };
+  }
+
+  /** Qabul qiluvchi (yoki superadmin) pulni qo'liga olganini tasdiqlaydi yoki rad etadi (pul topshiruvchi kassasiga qaytadi). */
+  async decideHandover(id: number, actor: Actor, decision: 'confirmed' | 'rejected', note?: string) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE cash_handovers SET status = $2, decided_at = now(), decided_by = $3, decision_note = $4
+        WHERE id = $1 AND status = 'pending' AND (to_user_id = $3 OR $5::boolean) RETURNING id`,
+      [id, decision, actor.userId, note?.trim() || null, actor.role === 'superadmin']));
+    if (!rows.length) throw new NotFoundException('Topshiriq topilmadi yoki allaqachon körib çiqilgan');
+    return { id, status: decision };
+  }
+
+  /** Nazorat (bosh moliyachi, superadmin): har kimning kassasi, yo'ldagi pul va topshiriqlar tarixi. */
+  async cashOverview(scope: FilialScope) {
+    const people = await this.cashRows(
+      `u.is_active AND (u.filial_id = ANY($1::int[]) OR ($2::boolean AND u.filial_id IS NULL))
+         AND (u.role IN ('accountant', 'chief_accountant') OR COALESCE(inc.a, 0) + COALESCE(hin.a, 0) + COALESCE(hout.conf, 0) + COALESCE(hout.pend, 0) + COALESCE(pout.a, 0) + COALESCE(exp.a, 0) > 0)`,
+      [scope.ids, scope.all]);
+    const handovers = await this.handoverList('(h.filial_id IS NULL OR h.filial_id = ANY($1::int[]))', [scope.ids]);
+    const [settings] = await this.dataSource.query(`SELECT to_char(start_date, 'YYYY-MM-DD') AS "startDate" FROM cash_settings WHERE id = 1`);
+    const total = (key: keyof CashRow) => round(people.reduce((s, p) => s + (p[key] as number), 0));
+    return {
+      startDate: settings?.startDate ?? null, people, handovers,
+      totals: { balance: total('balance'), inTransit: total('inTransit'), cashIn: total('cashIn'), paidOut: total('paidOut') },
+    };
+  }
+
+  // ---- Oylik berish huquqi ----
+
+  async payoutRights(scope: FilialScope) {
+    return this.dataSource.query(
+      `SELECT u.id, u.full_name AS "fullName", u.filial_id AS "filialId", f.name AS "filialName", u.can_pay_salary AS "canPay"
+         FROM users u LEFT JOIN filials f ON f.id = u.filial_id
+        WHERE u.is_active AND u.role = 'accountant' AND u.filial_id = ANY($1::int[]) ORDER BY f.name, u.full_name`,
+      [scope.ids]);
+  }
+
+  /** Filialda faqat bitta moliyachi oylik va avans bera oladi: yoqilsa, shu filialdagi boshqalarida o'chadi. */
+  async setPayoutRight(userId: number, enabled: boolean, scope: FilialScope) {
+    const [user] = await this.dataSource.query(
+      `SELECT id, filial_id AS "filialId" FROM users WHERE id = $1 AND is_active AND role = 'accountant' AND filial_id = ANY($2::int[])`, [userId, scope.ids]);
+    if (!user) throw new NotFoundException('Moliyaçi topilmadi');
+    if (enabled) await this.dataSource.query(`UPDATE users SET can_pay_salary = false WHERE role = 'accountant' AND filial_id = $1 AND id <> $2`, [user.filialId, userId]);
+    await this.dataSource.query(`UPDATE users SET can_pay_salary = $2 WHERE id = $1`, [userId, enabled]);
+    return { id: userId, canPay: enabled };
+  }
+
+  async canPay(actor: Actor): Promise<boolean> {
+    if (ADMIN_ROLES.includes(actor.role)) return true;
+    if (actor.role !== 'accountant') return false;
+    const [row] = await this.dataSource.query(`SELECT can_pay_salary AS ok FROM users WHERE id = $1 AND is_active`, [actor.userId]);
+    return !!row?.ok;
+  }
+
+  private async assertCanPay(actor: Actor) {
+    if (!(await this.canPay(actor))) throw new ForbiddenException('Oylik va avans beriş huquqingiz yöq. Uni superadmin yoki bosh moliyaçi beradi.');
+  }
+
+  // ---- Oylik varaqasi va berish ----
+
+  /**
+   * Har xodim uchun oy varaqasi: oylik (HR hisobi bo'lsa jarimalar ayirilgan to'lanadigan summa, bo'lmasa belgilangan oylik)
+   * + darslar uchun (o'qituvchi/support) + KPI = jami. Berilgan avans va oylik ayirilib qolgani chiqadi.
+   */
+  async payslips(monthInput: string | undefined, scope: FilialScope, onlyUserId?: number) {
+    const month = MONTH.test(monthInput ?? '') ? (monthInput as string) : tashkentToday().slice(0, 7);
+    const users: Array<{ userId: number; fullName: string; role: string; filialName: string | null; filialId: number | null; base: number; employeeId: number | null }> = await this.dataSource.query(
+      `SELECT u.id AS "userId", u.full_name AS "fullName", u.role, f.name AS "filialName", u.filial_id AS "filialId", e.id AS "employeeId",
+              COALESCE(CASE WHEN e.pay_type = 'monthly' AND e.pay_amount > 0 THEN e.pay_amount END, u.monthly_salary, 0)::float8 AS base
+         FROM users u LEFT JOIN filials f ON f.id = u.filial_id LEFT JOIN employees e ON e.user_id = u.id
+        WHERE u.is_active AND NOT (u.role = ANY($1::text[]))
+          AND ($4::int IS NULL OR u.id = $4)
+          AND (u.filial_id = ANY($2::int[]) OR ($3::boolean AND u.filial_id IS NULL))
+        ORDER BY f.name NULLS FIRST, u.full_name`,
+      [NO_PAY_ROLES, scope.ids, scope.all, onlyUserId ?? null]);
+    const ids = users.map((u) => u.userId);
+    if (!ids.length) return { month, items: [], totals: { total: 0, paid: 0, remaining: 0 } };
+    const payrollRows: Array<{ userId: number; net: number; base: number; fines: number; status: string }> = await this.dataSource.query(
+      `SELECT e.user_id AS "userId", r.net::float8 AS net, r.base::float8 AS base, r.status,
+              (r.base + r.adjustments_total + COALESCE(r.attendance_bonus, 0) - r.net)::float8 AS fines
+         FROM hr_payroll r JOIN employees e ON e.id = r.employee_id WHERE r.month = $1 AND e.user_id = ANY($2::int[])`, [month, ids]);
+    const kpiRows: Array<{ userId: number; total: number }> = await this.dataSource.query(
+      `SELECT user_id AS "userId", COALESCE(SUM(amount), 0)::float8 AS total FROM kpi_entries WHERE period = $1 AND user_id = ANY($2::int[]) GROUP BY 1`, [month, ids]);
+    const paidRows: Array<{ userId: number; advance: number; salary: number }> = await this.dataSource.query(
+      `SELECT user_id AS "userId", COALESCE(SUM(amount) FILTER (WHERE kind = 'advance'), 0)::float8 AS advance,
+              COALESCE(SUM(amount) FILTER (WHERE kind = 'salary'), 0)::float8 AS salary
+         FROM salary_payouts WHERE month = $1 AND cancelled_at IS NULL AND user_id = ANY($2::int[]) GROUP BY 1`, [month, ids]);
+    const lessonPaidRows: Array<{ userId: number; amount: number }> = await this.dataSource.query(
+      `SELECT user_id AS "userId", COALESCE(SUM(amount), 0)::float8 AS amount FROM teacher_pay_payouts WHERE period = $1 AND user_id = ANY($2::int[]) GROUP BY 1`, [month, ids]);
+    const lessons = new Map<number, number>();
+    try {
+      const pay = await this.teacherPayroll.payroll(month, scope);
+      for (const t of [...pay.teachers, ...pay.supports]) lessons.set(t.userId, (lessons.get(t.userId) ?? 0) + t.share);
+    } catch { /* darslar hisobi bo'lmasa 0 */ }
+    const by = <T extends { userId: number }>(rows: T[]) => new Map(rows.map((r) => [r.userId, r]));
+    const payroll = by(payrollRows); const kpi = by(kpiRows); const paid = by(paidRows); const lessonPaid = by(lessonPaidRows);
+    const items = users.map((u) => {
+      const p = payroll.get(u.userId);
+      const salary = p ? p.net : u.base;
+      const lessonPay = round(lessons.get(u.userId) ?? 0);
+      const kpiSum = kpi.get(u.userId)?.total ?? 0;
+      const total = round(salary + lessonPay + kpiSum);
+      const advance = paid.get(u.userId)?.advance ?? 0;
+      const paidSalary = paid.get(u.userId)?.salary ?? 0;
+      const paidLessons = lessonPaid.get(u.userId)?.amount ?? 0;
+      const paidTotal = round(advance + paidSalary + paidLessons);
+      return {
+        userId: u.userId, fullName: u.fullName, role: u.role, filialName: u.filialName,
+        base: p ? p.base : u.base, fines: p ? round(Math.max(0, p.fines)) : 0, payrollStatus: p?.status ?? null,
+        salary: round(salary), lessonPay, kpi: round(kpiSum), total,
+        advance, paidSalary, paidLessons, paid: paidTotal, remaining: round(total - paidTotal),
+      };
+    }).filter((r) => onlyUserId || r.total > 0 || r.paid > 0);
+    const sum = (key: 'total' | 'paid' | 'remaining') => round(items.reduce((s, r) => s + r[key], 0));
+    return { month, items, totals: { total: sum('total'), paid: sum('paid'), remaining: sum('remaining') } };
+  }
+
+  async listPayouts(monthInput: string | undefined, scope: FilialScope, userId?: number) {
+    const month = MONTH.test(monthInput ?? '') ? (monthInput as string) : null;
+    return this.dataSource.query(
+      `SELECT p.id, p.user_id AS "userId", u.full_name AS "fullName", u.role, p.month, p.kind, p.amount::float8 AS amount, p.method, p.note,
+              p.paid_by AS "paidBy", pb.full_name AS "paidByName", p.created_at AS "createdAt", p.cancelled_at AS "cancelledAt",
+              cb.full_name AS "cancelledByName", p.cancel_reason AS "cancelReason", f.name AS "filialName"
+         FROM salary_payouts p JOIN users u ON u.id = p.user_id JOIN users pb ON pb.id = p.paid_by
+         LEFT JOIN users cb ON cb.id = p.cancelled_by LEFT JOIN filials f ON f.id = p.filial_id
+        WHERE ($1::text IS NULL OR p.month = $1) AND ($4::int IS NULL OR p.user_id = $4)
+          AND (p.filial_id = ANY($2::int[]) OR ($3::boolean AND p.filial_id IS NULL))
+        ORDER BY p.created_at DESC LIMIT 500`,
+      [month, scope.ids, scope.all, userId ?? null]);
+  }
+
+  async createPayout(actor: Actor, dto: { userId: number; month: string; kind: 'advance' | 'salary'; amount: number; method: 'cash' | 'card'; note?: string }, scope: FilialScope) {
+    await this.assertCanPay(actor);
+    if (!MONTH.test(dto.month)) throw new BadRequestException('Oy notöğri');
+    if (!(dto.amount > 0)) throw new BadRequestException('Summa notöğri');
+    const slip = (await this.payslips(dto.month, scope, dto.userId)).items[0];
+    if (!slip) throw new NotFoundException('Xodim topilmadi yoki sizning filialingizda emas');
+    if (dto.amount > slip.remaining + 0.001) {
+      throw new BadRequestException(`Shu oy uçun ${slip.remaining.toLocaleString('ru-RU')} söm qolgan: undan ko‘p berib bölmaydi`);
+    }
+    if (dto.method === 'cash' && actor.role !== 'superadmin') {
+      const cash = await this.cashOf(actor.userId);
+      if (dto.amount > cash.balance + 0.001) throw new BadRequestException(`Kassangizda ${cash.balance.toLocaleString('ru-RU')} söm bor: naqd pul yetmaydi`);
+    }
+    const [user] = await this.dataSource.query(`SELECT filial_id AS "filialId" FROM users WHERE id = $1`, [dto.userId]);
+    const [row] = await this.dataSource.query(
+      `INSERT INTO salary_payouts (filial_id, user_id, month, kind, amount, method, note, paid_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [user?.filialId ?? null, dto.userId, dto.month, dto.kind, dto.amount, dto.method, dto.note?.trim() || null, actor.userId]);
+    return { id: row.id as number, remaining: round(slip.remaining - dto.amount) };
+  }
+
+  async cancelPayout(id: number, actor: Actor, reason: string) {
+    if (!ADMIN_ROLES.includes(actor.role)) throw new ForbiddenException('Faqat superadmin yoki bosh moliyaçi bekor qiladi');
+    if (!reason?.trim()) throw new BadRequestException('Bekor qiliş sababini yozing');
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE salary_payouts SET cancelled_at = now(), cancelled_by = $2, cancel_reason = $3 WHERE id = $1 AND cancelled_at IS NULL RETURNING id`,
+      [id, actor.userId, reason.trim()]));
+    if (!rows.length) throw new NotFoundException('Yozuv topilmadi');
+    return { id };
+  }
+}

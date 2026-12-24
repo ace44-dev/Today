@@ -5,19 +5,25 @@ import { ErrorNote } from "./studentUi";
 import { Badge, PageHeader } from "./ui";
 
 const STATUS: Record<LeaveStatus, { label: string; badge: string }> = {
-  pending: { label: "Kutilmoqda", badge: "bg-amber-50 text-amber-700" },
+  pending: { label: "HR qarorini kutmoqda", badge: "bg-amber-50 text-amber-700" },
   approved: { label: "Tasdiqlangan", badge: "bg-green-50 text-green-700" },
   rejected: { label: "Rad etilgan", badge: "bg-red-50 text-red-700" },
   cancelled: { label: "Bekor qilingan", badge: "bg-gray-100 text-gray-600" },
 };
 const FILTERS: Array<{ id: "" | LeaveStatus; label: string }> = [
-  { id: "pending", label: "Kutilmoqda" }, { id: "approved", label: "Tasdiqlangan" }, { id: "rejected", label: "Rad etilgan" }, { id: "", label: "Hammasi" },
+  { id: "pending", label: "Qaror kutilmoqda" }, { id: "approved", label: "Tasdiqlangan" }, { id: "rejected", label: "Rad etilgan" }, { id: "", label: "Hammasi" },
 ];
 const kindLabel = (kind: string) => LEAVE_KINDS.find((k) => k.value === kind)?.label ?? kind;
+const isTimeKind = (kind: string) => kind === "early_leave" || kind === "late_arrival";
+const MANAGER: Record<string, { label: string; badge: string }> = {
+  pending: { label: "Menejer hali körmagan", badge: "bg-gray-100 text-gray-600" },
+  approved: { label: "Menejer tasdiqladi", badge: "bg-blue-50 text-blue-700" },
+  rejected: { label: "Menejer rad etdi", badge: "bg-red-50 text-red-700" },
+};
 const fmt = (date: string) => date.split("-").reverse().join(".");
 
 /** HR: xodimlarning ta'til so'rovlari. Tasdiqlangan kunlar davomatda "ta'tilda" bo'ladi va haq to'lanadigan turlar oylikdan ushlanmaydi. */
-export default function HrLeavesPage() {
+export default function HrLeavesPage({ manager = false }: { manager?: boolean }) {
   const [items, setItems] = useState<HrLeave[]>([]);
   const [counts, setCounts] = useState<Partial<Record<LeaveStatus, number>>>({});
   const [status, setStatus] = useState<"" | LeaveStatus>("pending");
@@ -39,7 +45,10 @@ export default function HrLeavesPage() {
 
   return (
     <div>
-      <PageHeader icon={<CalendarOff size={20} />} title="Ta‘tillar" description="Xodimlar Telegram ilovasidan ta‘til so‘raydi. Qarorni shu yerda qabul qiling." />
+      <PageHeader icon={<CalendarOff size={20} />} title={manager ? "Xodim ruxsatlari" : "Ta‘til va ruxsatlar"}
+        description={manager
+          ? "Filialingiz xodimlari Telegram orqali ta‘til yoki ruxsat (erta ketiş, kech keliş) söraydi. Siz birinçi qarorni berasiz, yakuniy qaror HR’da: HR rad etsa sizning tasdig‘ingiz bekor bo‘ladi."
+          : "Xodimlar Telegram ilovasidan ta‘til yoki ruxsat söraydi. Avval filial menejeri, keyin siz yakuniy qaror berasiz. Ruxsat bilan erta ketgan yoki kech kelgan vaqt uçun asosiy jarima olinmaydi."} />
       <ErrorNote message={error} />
       <div className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-2xl border border-gray-200 bg-white p-1">
         {FILTERS.map((f) => (
@@ -60,15 +69,21 @@ export default function HrLeavesPage() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold text-gray-900">{l.fullName}</span>
                 <span className="block text-sm text-gray-500">
-                  {kindLabel(l.kind)} · {fmt(l.dateFrom)} – {fmt(l.dateTo)} ({l.days} kun){l.filialName ? ` · ${l.filialName}` : ""}
+                  {isTimeKind(l.kind)
+                    ? `${kindLabel(l.kind)} · ${fmt(l.dateFrom)}, soat ${l.timeAt ?? "—"}`
+                    : `${kindLabel(l.kind)} · ${fmt(l.dateFrom)} – ${fmt(l.dateTo)} (${l.days} kun)`}{l.filialName ? ` · ${l.filialName}` : ""}
                 </span>
                 {l.reason && <span className="mt-0.5 block text-sm text-gray-600">«{l.reason}»</span>}
+                {l.managerStatus && l.managerStatus !== "pending" && (
+                  <span className="mt-0.5 block text-xs text-gray-500">{MANAGER[l.managerStatus].label}{l.managerName ? `: ${l.managerName}` : ""}{l.managerNote ? ` · «${l.managerNote}»` : ""}</span>
+                )}
               </span>
+              {l.managerStatus && l.status === "pending" && <Badge className={MANAGER[l.managerStatus].badge}>{MANAGER[l.managerStatus].label}</Badge>}
               <Badge className={STATUS[l.status].badge}>{STATUS[l.status].label}</Badge>
-              {l.status === "pending" && (
+              {l.status === "pending" && (!manager || (l.managerStatus ?? "pending") === "pending") && (
                 <span className="flex gap-2">
                   <button type="button" disabled={busy === l.id} onClick={() => void decide(l.id, "approved")}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gray-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-gray-700 disabled:opacity-50"><Check size={15} />Tasdiqlaş</button>
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gray-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-gray-700 disabled:opacity-50"><Check size={15} />{manager ? "Tasdiqlaş (HR’ga)" : "Yakuniy tasdiqlaş"}</button>
                   <button type="button" disabled={busy === l.id} onClick={() => void decide(l.id, "rejected")}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"><X size={15} />Rad etiş</button>
                 </span>

@@ -1,18 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  BookOpenCheck,
-  CalendarRange,
-  ClipboardList,
-  CircleHelp,
-  ChevronDown,
-  ExternalLink,
-  FilePenLine,
-  LayoutDashboard,
-  ListPlus,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from 'lucide-react';
+import { BookOpenCheck, CalendarRange, ClipboardList, CircleHelp, ChevronDown, ExternalLink, FilePenLine, LayoutDashboard, ListPlus, PanelLeftClose, PanelLeftOpen, MessageSquarePlus } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
@@ -63,7 +51,8 @@ export default function AuthorShell() {
     { label: 'Fanlar', path: `${base}/subjects`, icon: ListPlus, end: false },
   ];
   const planItem = { label: 'Dars rejalari', path: `${base}/course-plans`, icon: BookOpenCheck, end: false };
-  const items = [...bankItems, ...examItems, planItem];
+  const ticketsItem = { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false };
+  const items = [...bankItems, ...examItems, planItem, ticketsItem];
   const inExams = examItems.some((item) => pathname.startsWith(item.path));
   const examsShown = examsOpen || inExams;
   const bankShown = bankOpen || !inExams;

@@ -2,7 +2,8 @@ import { displayPhone } from "../lib/phone";
 import { levelName, levelNames, LEVEL_NUMBERS } from "../qabul/levels";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { History, IdCard, Plus, RefreshCw, UserMinus, UsersRound } from "lucide-react";
+import { Flag, History, IdCard, Plus, RefreshCw, UserMinus, UsersRound } from "lucide-react";
+import { endGroup } from "../services/groupResultsApi";
 import FilialTag from "../components/FilialTag";
 import { panelPath } from "../services/subdomains";
 import { getUserRole } from "../services/auth";
@@ -19,7 +20,6 @@ import {
   type Group,
   type GroupDetail,
   type GroupOwner,
-  type DepartureReason,
   type GroupSlot,
 } from "../services/api";
 import { getRooms, getSettings, type Room } from "../services/academicApi";
@@ -39,6 +39,7 @@ export default function GroupsPage() {
   const [notice, setNotice] = useState("");
   const [owners, setOwners] = useState<GroupOwner[]>([]);
   const role = getUserRole();
+  const canEnd = role === "superadmin" || role === "manager" || role === "head_manager";
   const [canAssign, setCanAssign] = useState(role === "superadmin");
   const [creating, setCreating] = useState(false);
   const [leaving, setLeaving] = useState<{ groupId: number; studentId: string; studentName: string; groupName: string } | null>(null);
@@ -89,6 +90,22 @@ export default function GroupsPage() {
     }
   }
 
+  const [ending, setEnding] = useState<Group | null>(null);
+  const [endNotice, setEndNotice] = useState("");
+  async function confirmEnd() {
+    if (!ending) return;
+    setActionError("");
+    try {
+      const res = await endGroup(ending.id);
+      setEndNotice(`«${ending.name}» tugatildi. O‘qituvçi ${res.students} ta o‘quvçining natijasini ${res.deadline} gacha kiritadi («Tugatilgan guruhlar» bölimi).`);
+      setEnding(null);
+      await load();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Guruhni tugatib bölmadi.");
+      setEnding(null);
+    }
+  }
+
   async function toggleActive(group: Group) {
     setActionError("");
     try {
@@ -99,7 +116,7 @@ export default function GroupsPage() {
     }
   }
 
-  async function confirmRemove(input: { reason: DepartureReason; note: string }) {
+  async function confirmRemove(input: { reasons: string[]; note: string }) {
     if (!leaving) return;
     setActionError("");
     setOpenGroup(await removeGroupMember(leaving.groupId, leaving.studentId, input));
@@ -134,6 +151,7 @@ export default function GroupsPage() {
       </div>
 
       <ErrorNote message={error} />
+      {endNotice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-800">{endNotice}</p>}
       {notice && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-sm text-green-800">{notice}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -163,7 +181,8 @@ export default function GroupsPage() {
                   <tr key={group.id} className={group.isActive ? "" : "opacity-60"}>
                     <td className="min-w-[170px] px-3 py-3.5"><strong className="block text-gray-900"><FilialTag id={group.filialId} />{group.name}</strong>
                       <small className="block whitespace-nowrap text-gray-500">{group.subject} · {levelName(group.subject, group.level)}</small>
-                      {!group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
+                      {group.endedAt ? <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">Tugatilgan · natija {group.resultDeadline} gacha</span>
+                        : !group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>
                     <td className="px-3 py-3.5"><TeacherCell group={group} teachers={teachers} onSaved={() => void load()} onError={setActionError} /></td>
@@ -173,9 +192,16 @@ export default function GroupsPage() {
                                         <td className="px-3 py-3.5">
                       <div className="flex gap-2">
                         <button type="button" onClick={() => void open(group.id)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">Öquvçilar</button>
-                        <button type="button" onClick={() => void toggleActive(group)} className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
-                          {group.isActive ? "Yopiş" : "Oçiş"}
-                        </button>
+                        {!group.endedAt && (
+                          <button type="button" onClick={() => void toggleActive(group)} className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
+                            {group.isActive ? "Yopiş" : "Oçiş"}
+                          </button>
+                        )}
+                        {!group.endedAt && group.isActive && canEnd && (
+                          <button type="button" onClick={() => setEnding(group)} className="inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-blue-500 hover:bg-blue-50">
+                            <Flag className="h-3.5 w-3.5" />Tugatiş
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -227,6 +253,13 @@ export default function GroupsPage() {
 
       {leaving && <RemoveMemberDialog studentName={leaving.studentName} groupName={leaving.groupName} onClose={() => setLeaving(null)} onConfirm={confirmRemove} />}
       {showDepartures && <DeparturesDialog onClose={() => setShowDepartures(false)} />}
+      {ending && (
+        <Dialog title={`Guruhni tugatiş: ${ending.name}`} onClose={() => setEnding(null)}
+          description="Guruh yopiladi va «Tugatilgan guruhlar»ga ötadi. O‘qituvçi fan qoidasidagi muddat içida har o‘quvçining sertifikat natijasini kiritadi; natija kiritilmagan yoki minimal darajadan past o‘quvçi uçun o‘qituvçiga jarima yoziladi. Bu amalni qaytarib bo‘lmaydi.">
+          <p className="text-sm text-gray-700">Guruhda {ending.memberCount} ta o‘quvçi bor. O‘qituvçi: {ending.teacherName ?? "biriktirilmagan"}.</p>
+          <button type="button" onClick={() => void confirmEnd()} className={`${primaryButton} w-full`}>Ha, guruhni tugataman</button>
+        </Dialog>
+      )}
     </div>
   );
 }

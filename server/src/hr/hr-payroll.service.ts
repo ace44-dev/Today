@@ -5,11 +5,14 @@ import type { GeneratePayrollDto, HrLeaveCreateDto, LeaveDecisionDto, LeaveReque
 import { computePayroll, leaveDays, type FineKind, type LeaveSpan, type PayrollResult } from './hr-payroll-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
-import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
+import { applicationText, examAssignedText, leaveDecisionText, leaveManagerApprovedText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name))`;
 const MAX_LEAVE_DAYS = 60;
+/** Soatlik ruxsatlar: bir kunlik, vaqt bilan; oylikda ta'til kuni hisoblanmaydi. */
+const TIME_KINDS: string[] = ['early_leave', 'late_arrival'];
+const sumOf = (rows: Record<string, unknown>[], key: string) => rows.reduce((s, r) => s + (Number(r[key]) || 0), 0);
 
 type EmployeeRow = { id: number; hireDate: string | null; workDays: number[] | null };
 
@@ -24,17 +27,24 @@ export class HrPayrollService {
   // ---- Ta'til so'rovlari ----
 
   private validateRange(dto: LeaveRequestDto, today: string, allowPast: boolean) {
+    if (TIME_KINDS.includes(dto.kind)) {
+      if (dto.dateTo !== dto.dateFrom) throw new BadRequestException('Erta ketiş yoki kech keliş faqat bir kun uçun so‘raladi');
+      if (!dto.timeAt) throw new BadRequestException(dto.kind === 'early_leave' ? 'Soat nechada ketişingizni kiriting' : 'Soat nechada kelişingizni kiriting');
+    }
     if (dto.dateTo < dto.dateFrom) throw new BadRequestException('Tugash sanasi boshlanishdan oldin bölişi mümkin emas');
     if (!allowPast && dto.dateFrom < today) throw new BadRequestException('Ta‘til sanasi bugundan oldin bölişi mümkin emas');
     if (leaveDays(dto.dateFrom, dto.dateTo) > MAX_LEAVE_DAYS) throw new BadRequestException(`Ta‘til ${MAX_LEAVE_DAYS} kundan oshmasligi kerak`);
   }
 
-  private async assertNoOverlap(employeeId: number, from: string, to: string) {
+  /** Kunlik ta'tillar o'zaro, soatlik ruxsatlar esa faqat shu turdagi so'rov bilan to'qnashadi. */
+  private async assertNoOverlap(employeeId: number, from: string, to: string, kind: string) {
+    const timeKind = TIME_KINDS.includes(kind);
     const rows = await this.dataSource.query(
-      `SELECT 1 FROM hr_leave_requests WHERE employee_id = $1 AND status IN ('pending','approved') AND date_from <= $3 AND date_to >= $2 LIMIT 1`,
-      [employeeId, from, to],
+      `SELECT 1 FROM hr_leave_requests WHERE employee_id = $1 AND status IN ('pending','approved') AND date_from <= $3 AND date_to >= $2
+         AND (CASE WHEN $4::boolean THEN kind = $5 ELSE kind NOT IN ('early_leave','late_arrival') END) LIMIT 1`,
+      [employeeId, from, to, timeKind, kind],
     );
-    if (rows.length) throw new ConflictException('Bu sanalarda ta‘til so‘rovi allaqachon bor');
+    if (rows.length) throw new ConflictException(timeKind ? 'Shu kunga bunday ruxsat so‘rovi allaqachon bor' : 'Bu sanalarda ta‘til so‘rovi allaqachon bor');
   }
 
   /**
@@ -59,7 +69,7 @@ export class HrPayrollService {
   /** Xodim (Mini App) o'z so'rovini yozadi. */
   async createOwn(employeeId: number, dto: LeaveRequestDto, today: string) {
     this.validateRange(dto, today, false);
-    await this.assertNoOverlap(employeeId, dto.dateFrom, dto.dateTo);
+    await this.assertNoOverlap(employeeId, dto.dateFrom, dto.dateTo, dto.kind);
     if (dto.kind === 'vacation') {
       const year = Number(dto.dateFrom.slice(0, 4));
       const balance = await this.leaveBalance(employeeId, year);
@@ -69,8 +79,8 @@ export class HrPayrollService {
       }
     }
     const [row] = await this.dataSource.query(
-      `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null],
+      `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason, time_at, manager_status) VALUES ($1, $2, $3, $4, $5, $6, 'pending') RETURNING id`,
+      [employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null, TIME_KINDS.includes(dto.kind) ? dto.timeAt : null],
     );
     void this.announceRequest(employeeId, dto);
     return { id: row.id };
@@ -81,12 +91,13 @@ export class HrPayrollService {
     const [emp] = await this.dataSource.query(
       `SELECT ${FULL_NAME} AS "fullName", e.filial_id AS "filialId", p.name AS "positionName" FROM employees e LEFT JOIN hr_positions p ON p.id = e.position_id WHERE e.id = $1`, [employeeId]);
     if (!emp) return;
-    await this.notify.toStaff(leaveRequestText({ fullName: emp.fullName, positionName: emp.positionName, kind: dto.kind, dateFrom: dto.dateFrom, dateTo: dto.dateTo, reason: dto.reason }), { filialId: emp.filialId, managers: true });
+    await this.notify.toStaff(leaveRequestText({ fullName: emp.fullName, positionName: emp.positionName, kind: dto.kind, dateFrom: dto.dateFrom, dateTo: dto.dateTo, reason: dto.reason, timeAt: dto.timeAt }), { filialId: emp.filialId, managers: true });
   }
 
   async listOwn(employeeId: number) {
     return this.dataSource.query(
       `SELECT id, kind, to_char(date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(date_to, 'YYYY-MM-DD') AS "dateTo", reason, status,
+              to_char(time_at, 'HH24:MI') AS "timeAt", manager_status AS "managerStatus", manager_note AS "managerNote",
               decision_note AS "decisionNote", created_at AS "createdAt"
          FROM hr_leave_requests WHERE employee_id = $1 ORDER BY created_at DESC LIMIT 20`,
       [employeeId],
@@ -108,9 +119,13 @@ export class HrPayrollService {
     const rows = await this.dataSource.query(
       `SELECT l.id, l.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
               l.kind, to_char(l.date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(l.date_to, 'YYYY-MM-DD') AS "dateTo",
-              (l.date_to - l.date_from + 1) AS days, l.reason, l.status, l.decision_note AS "decisionNote", l.created_at AS "createdAt"
+              (l.date_to - l.date_from + 1) AS days, l.reason, l.status, l.decision_note AS "decisionNote", l.created_at AS "createdAt",
+              to_char(l.time_at, 'HH24:MI') AS "timeAt", l.manager_status AS "managerStatus", l.manager_note AS "managerNote",
+              mu.full_name AS "managerName", du.full_name AS "decidedByName"
          FROM hr_leave_requests l
          JOIN employees e ON e.id = l.employee_id
+         LEFT JOIN users mu ON mu.id = l.manager_by
+         LEFT JOIN users du ON du.id = l.decided_by
          LEFT JOIN filials f ON f.id = e.filial_id
          LEFT JOIN hr_positions p ON p.id = e.position_id
         WHERE ${this.scopeSql(scope, '$1')} AND ($2::text IS NULL OR l.status = $2)
@@ -123,7 +138,13 @@ export class HrPayrollService {
     return { items: rows, counts: Object.fromEntries(counts.map((c: { status: string; n: number }) => [c.status, c.n])) };
   }
 
-  async decide(id: number, dto: LeaveDecisionDto, userId: number, scope: FilialScope) {
+  /**
+   * Ikki bosqich: menejer (filial rahbari) oldindan qaror beradi, yakuniy qaror HR yoki superadminda.
+   * Menejer rad etsa so'rov yopiladi; tasdiqlasa HR'ga xabar boradi. HR rad etsa menejer tasdig'i bekor bo'ladi.
+   */
+  async decide(id: number, dto: LeaveDecisionDto, actor: { userId: number; role: string }, scope: FilialScope) {
+    const userId = actor.userId;
+    if (actor.role === 'manager' || actor.role === 'head_manager') return this.managerDecide(id, dto, userId, scope);
     const rows = returnedRows(await this.dataSource.query(
       `UPDATE hr_leave_requests l SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4
          FROM employees e WHERE l.id = $1 AND e.id = l.employee_id AND ${this.scopeSql(scope, '$5')} AND l.status = 'pending'
@@ -136,16 +157,40 @@ export class HrPayrollService {
     return { id, status: dto.decision };
   }
 
+  private async managerDecide(id: number, dto: LeaveDecisionDto, userId: number, scope: FilialScope) {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_leave_requests l SET manager_status = $2::text, manager_by = $3::int, manager_at = now(), manager_note = $4::text,
+              status = CASE WHEN $2::text = 'rejected' THEN 'rejected' ELSE l.status END,
+              decided_by = CASE WHEN $2::text = 'rejected' THEN $3::int ELSE l.decided_by END,
+              decided_at = CASE WHEN $2::text = 'rejected' THEN now() ELSE l.decided_at END,
+              decision_note = CASE WHEN $2::text = 'rejected' THEN $4::text ELSE l.decision_note END
+         FROM employees e WHERE l.id = $1 AND e.id = l.employee_id AND ${this.scopeSql(scope, '$5')}
+          AND l.status = 'pending' AND COALESCE(l.manager_status, 'pending') = 'pending'
+       RETURNING l.id, l.employee_id AS "employeeId", l.kind, to_char(l.date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(l.date_to, 'YYYY-MM-DD') AS "dateTo", e.filial_id AS "filialId"`,
+      [id, dto.decision, userId, dto.note || null, scope.ids],
+    ));
+    if (!rows.length) throw new NotFoundException('So‘rov topilmadi yoki menejer qarori allaqachon berilgan');
+    const leave = rows[0] as { employeeId: number; kind: string; dateFrom: string; dateTo: string; filialId: number | null };
+    if (dto.decision === 'rejected') {
+      void this.notify.toEmployees([leave.employeeId], leaveDecisionText({ kind: leave.kind, dateFrom: leave.dateFrom, dateTo: leave.dateTo, decision: 'rejected', note: dto.note }));
+      return { id, status: 'rejected' };
+    }
+    const [info] = await this.dataSource.query(
+      `SELECT ${FULL_NAME} AS "fullName", (SELECT full_name FROM users WHERE id = $2) AS "managerName" FROM employees e WHERE e.id = $1`, [leave.employeeId, userId]);
+    if (info) void this.notify.toStaff(leaveManagerApprovedText({ fullName: info.fullName, kind: leave.kind, dateFrom: leave.dateFrom, managerName: info.managerName ?? 'Menejer' }), { filialId: null, managers: false });
+    return { id, status: 'pending', managerStatus: 'approved' };
+  }
+
   /** HR xodim nomidan ta'til yozadi: darhol tasdiqlangan. */
   async createByHr(dto: HrLeaveCreateDto, userId: number, scope: FilialScope, today: string) {
     const emp = await this.dataSource.query(`SELECT e.id FROM employees e WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')}`, [dto.employeeId, scope.ids]);
     if (!emp.length) throw new NotFoundException('Xodim topilmadi');
     this.validateRange(dto, today, true);
-    await this.assertNoOverlap(dto.employeeId, dto.dateFrom, dto.dateTo);
+    await this.assertNoOverlap(dto.employeeId, dto.dateFrom, dto.dateTo, dto.kind);
     const [row] = await this.dataSource.query(
-      `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason, status, decided_by, decided_at)
-       VALUES ($1, $2, $3, $4, $5, 'approved', $6, now()) RETURNING id`,
-      [dto.employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null, userId],
+      `INSERT INTO hr_leave_requests (employee_id, kind, date_from, date_to, reason, status, decided_by, decided_at, time_at)
+       VALUES ($1, $2, $3, $4, $5, 'approved', $6, now(), $7) RETURNING id`,
+      [dto.employeeId, dto.kind, dto.dateFrom, dto.dateTo, dto.reason || null, userId, TIME_KINDS.includes(dto.kind) ? dto.timeAt : null],
     );
     return { id: row.id };
   }
@@ -156,7 +201,7 @@ export class HrPayrollService {
     const rows = await this.dataSource.query(
       `SELECT to_char(date_from, 'YYYY-MM-DD') AS "from", to_char(date_to, 'YYYY-MM-DD') AS "to", kind
          FROM hr_leave_requests
-        WHERE employee_id = $1 AND status = 'approved'
+        WHERE employee_id = $1 AND status = 'approved' AND kind NOT IN ('early_leave','late_arrival')
           AND date_from <= (($2 || '-01')::date + interval '1 month' - interval '1 day') AND date_to >= ($2 || '-01')::date`,
       [employeeId, month],
     );
@@ -181,16 +226,29 @@ export class HrPayrollService {
     return { month: dto.month, calculated: created, skipped };
   }
 
+  /** Davomat KPI pog'onalari (superadmin KPI sahifasida): label = foiz, amount = summa; dollarda bo'lsa kurs bo'yicha so'mga. */
+  private async attendanceTiers(): Promise<{ percent: number; amount: number }[]> {
+    const [rule] = await this.dataSource.query(
+      `SELECT levels, currency, usd_rate::float8 AS rate FROM kpi_rules WHERE key = 'staff_attendance' AND active LIMIT 1`);
+    if (!rule) return [];
+    const rate = String(rule.currency).toUpperCase() === 'USD' ? Number(rule.rate) || 0 : 1;
+    return ((rule.levels ?? []) as { label: string; amount: number }[])
+      .map((l) => ({ percent: Number(String(l.label).replace(/[^0-9.]/g, '')), amount: Math.round(Number(l.amount) * rate) }))
+      .filter((t) => Number.isFinite(t.percent) && t.percent > 0 && t.percent <= 100 && t.amount > 0);
+  }
+
   /** Bitta xodim hisobini qayta hisoblaydi. Tasdiqlangan yoki to'langan bo'lsa false qaytaradi. */
   private async recalc(emp: EmployeeRow, month: string, today: string): Promise<boolean> {
     const exists = await this.dataSource.query(`SELECT id, status FROM hr_payroll WHERE employee_id = $1 AND month = $2`, [emp.id, month]);
     if (exists.length && exists[0].status !== 'draft') return false;
     const pay = await this.probation.resolveForEmployee(emp.id);
     const attendance = await this.dataSource.query(
-      `SELECT to_char(work_date, 'YYYY-MM-DD') AS date, min(check_in_at) AS "checkInAt", max(late_min) AS "lateMin"
+      `SELECT to_char(work_date, 'YYYY-MM-DD') AS date, min(check_in_at) AS "checkInAt", max(late_min) AS "lateMin",
+              sum(early_leave_min)::int AS "earlyMin", sum(break_late_min)::int AS "breakLateMin", sum(permit_min)::int AS "permitMin",
+              bool_or(check_in_at IS NOT NULL AND check_out_at IS NULL AND work_date < $3::date) AS "noCheckout"
          FROM hr_attendance WHERE employee_id = $1 AND to_char(work_date, 'YYYY-MM') = $2 AND review_status <> 'rejected'
          GROUP BY work_date`,
-      [emp.id, month],
+      [emp.id, month, today],
     );
     const adjustments = exists.length
       ? await this.dataSource.query(`SELECT kind, amount::float8 AS amount FROM hr_payroll_adjustments WHERE payroll_id = $1`, [exists[0].id])
@@ -206,7 +264,9 @@ export class HrPayrollService {
       `SELECT late_penalty_per_min::float8 AS "perMin", late_free_min AS "freeMin", late_penalty_per_time::float8 AS "perTime",
               leave_free_days_month AS "leaveFree", leave_penalty_per_day::float8 AS "leavePerDay", exam_min_percent AS "examMin",
               exam_penalty::float8 AS "examPenalty", absent_penalty_per_day::float8 AS "absentPerDay",
-              course_exam_penalty::float8 AS "coursePenalty"
+              course_exam_penalty::float8 AS "coursePenalty", late_big_after_min AS "bigAfter", late_big_penalty::float8 AS "bigPenalty",
+              early_penalty_per_min::float8 AS "earlyPerMin", break_penalty_per_min::float8 AS "breakPerMin", no_checkout_penalty::float8 AS "noCheckout",
+              permit_penalty_per_min::float8 AS "permitPerMin", permit_day_penalty::float8 AS "permitPerDay"
          FROM hr_pay_settings WHERE scope = 'global' LIMIT 1`);
     const cfg = (fineCfg ?? {}) as Record<string, number | null>;
     const waived = (await this.dataSource.query(
@@ -235,16 +295,25 @@ export class HrPayrollService {
       // Bepul daqiqa yo'q: kechikishning har daqiqasi hisoblanadi.
       latePenaltyPerMin: cfg.perMin ?? 0, lateFreeMin: 0,
       lateTimes: attendance.filter((a: { lateMin: number }) => (a.lateMin || 0) > 0).length, latePenaltyPerTime: cfg.perTime ?? 0,
+      lateDayMinutes: attendance.map((a: { lateMin: number }) => a.lateMin || 0).filter((m: number) => m > 0),
+      lateBigAfterMin: cfg.bigAfter ?? null, lateBigPenalty: cfg.bigPenalty ?? 0,
       leaveFreeDays: cfg.leaveFree ?? null, leavePenaltyPerDay: cfg.leavePerDay ?? 0,
       examFails: Number(fails?.n ?? 0), examPenalty: cfg.examPenalty ?? 0, absentPenaltyPerDay: cfg.absentPerDay ?? 0, waived,
       courseFails: Number(courseFails?.n ?? 0), coursePenalty: cfg.coursePenalty ?? 0,
+      earlyMinutes: sumOf(attendance, 'earlyMin'), earlyPenaltyPerMin: cfg.earlyPerMin ?? 0,
+      breakLateMinutes: sumOf(attendance, 'breakLateMin'), breakPenaltyPerMin: cfg.breakPerMin ?? 0,
+      noCheckoutDays: attendance.filter((a: { noCheckout: boolean }) => a.noCheckout).length, noCheckoutPenalty: cfg.noCheckout ?? 0,
+      permitMinutes: sumOf(attendance, 'permitMin'), permitPenaltyPerMin: cfg.permitPerMin ?? 0, permitPenaltyPerDay: cfg.permitPerDay ?? 0,
+      attendanceTiers: await this.attendanceTiers(),
       leaves: await this.approvedLeaves(emp.id, month), probationDeduction: advance.total, adjustments,
     });
     await this.dataSource.query(
       `INSERT INTO hr_payroll (employee_id, month, base, planned_days, present_days, paid_leave_days, unpaid_leave_days, absent_days, late_min,
                                day_rate, absent_deduction, unpaid_deduction, late_deduction, probation_deduction, adjustments_total, net,
-                               late_times, leave_extra_days, leave_fine, exam_fails, exam_fine, absent_fine, course_fails, course_fine)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+                               late_times, leave_extra_days, leave_fine, exam_fails, exam_fine, absent_fine, course_fails, course_fine,
+                               early_min, early_fine, break_late_min, break_fine, no_checkout_days, no_checkout_fine,
+                               permit_min, permit_days, permit_fine, attendance_pct, attendance_bonus)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)
        ON CONFLICT (employee_id, month) DO UPDATE SET base = EXCLUDED.base, planned_days = EXCLUDED.planned_days,
          present_days = EXCLUDED.present_days, paid_leave_days = EXCLUDED.paid_leave_days, unpaid_leave_days = EXCLUDED.unpaid_leave_days,
          absent_days = EXCLUDED.absent_days, late_min = EXCLUDED.late_min, day_rate = EXCLUDED.day_rate,
@@ -252,10 +321,16 @@ export class HrPayrollService {
          probation_deduction = EXCLUDED.probation_deduction, adjustments_total = EXCLUDED.adjustments_total, net = EXCLUDED.net,
          late_times = EXCLUDED.late_times, leave_extra_days = EXCLUDED.leave_extra_days, leave_fine = EXCLUDED.leave_fine,
          exam_fails = EXCLUDED.exam_fails, exam_fine = EXCLUDED.exam_fine, absent_fine = EXCLUDED.absent_fine,
-         course_fails = EXCLUDED.course_fails, course_fine = EXCLUDED.course_fine, updated_at = now()`,
+         course_fails = EXCLUDED.course_fails, course_fine = EXCLUDED.course_fine,
+         early_min = EXCLUDED.early_min, early_fine = EXCLUDED.early_fine, break_late_min = EXCLUDED.break_late_min, break_fine = EXCLUDED.break_fine,
+         no_checkout_days = EXCLUDED.no_checkout_days, no_checkout_fine = EXCLUDED.no_checkout_fine, permit_min = EXCLUDED.permit_min,
+         permit_days = EXCLUDED.permit_days, permit_fine = EXCLUDED.permit_fine, attendance_pct = EXCLUDED.attendance_pct,
+         attendance_bonus = EXCLUDED.attendance_bonus, updated_at = now()`,
       [emp.id, month, base, result.planned, result.present, result.paidLeave, result.unpaidLeave, result.absent,
         result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.lateDeduction, result.probationDeduction, result.adjustmentsTotal, result.net,
-        result.lateTimes, result.leaveExtraDays, result.leaveFine, result.examFails, result.examFine, result.absentFine, result.courseFails, result.courseFine],
+        result.lateTimes, result.leaveExtraDays, result.leaveFine, result.examFails, result.examFine, result.absentFine, result.courseFails, result.courseFine,
+        result.earlyMin, result.earlyFine, result.breakLateMin, result.breakFine, result.noCheckoutDays, result.noCheckoutFine,
+        result.permitMin, result.permitDays, result.permitFine, result.attendancePct, result.attendanceBonus],
     );
     await this.saveFines(emp.id, month, result);
     return true;
@@ -269,6 +344,10 @@ export class HrPayrollService {
       exam: `${result.examFails} ta imtihon yoki test belgilangan natijadan past`,
       absent: `${result.absent} kun ruxsatsiz kelmadi`,
       course: `${result.courseFails} ta kurs imtihonidan ötolmadi yoki topşirmadi`,
+      early: `Ruxsatsiz ${result.earlyMin} daqiqa erta ketdi (tanaffus hisoblanmadi)`,
+      break: `Tanaffusdan jami ${result.breakLateMin} daqiqa kech qaytdi`,
+      no_checkout: `${result.noCheckoutDays} kun chiqiş belgilanmadi`,
+      permit: `Ruxsat bilan: ${result.permitMin} daqiqa va ${result.permitDays} kun`,
     };
     for (const kind of Object.keys(result.fines) as FineKind[]) {
       const amount = result.fines[kind];
@@ -333,7 +412,9 @@ export class HrPayrollService {
       `SELECT r.id, r.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
               r.base::float8 AS base, r.planned_days AS "plannedDays", r.present_days AS "presentDays", r.paid_leave_days AS "paidLeaveDays",
               r.unpaid_leave_days AS "unpaidLeaveDays", r.absent_days AS "absentDays", r.late_min AS "lateMin", r.day_rate::float8 AS "dayRate",
-              r.late_times AS "lateTimes", r.leave_extra_days AS "leaveExtraDays", r.leave_fine::float8 AS "leaveFine", r.exam_fails AS "examFails", r.exam_fine::float8 AS "examFine", course_fine::float8 AS "courseFine", course_fails AS "courseFails", r.absent_fine::float8 AS "absentFine", r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction", r.late_deduction::float8 AS "lateDeduction",
+              r.late_times AS "lateTimes", r.leave_extra_days AS "leaveExtraDays", r.leave_fine::float8 AS "leaveFine", r.exam_fails AS "examFails", r.exam_fine::float8 AS "examFine", r.course_fine::float8 AS "courseFine", r.course_fails AS "courseFails", r.early_min AS "earlyMin", r.early_fine::float8 AS "earlyFine",
+              r.break_late_min AS "breakLateMin", r.break_fine::float8 AS "breakFine", r.no_checkout_days AS "noCheckoutDays", r.no_checkout_fine::float8 AS "noCheckoutFine",
+              r.permit_min AS "permitMin", r.permit_days AS "permitDays", r.permit_fine::float8 AS "permitFine", r.attendance_pct::float8 AS "attendancePct", r.attendance_bonus::float8 AS "attendanceBonus", r.absent_fine::float8 AS "absentFine", r.absent_deduction::float8 AS "absentDeduction", r.unpaid_deduction::float8 AS "unpaidDeduction", r.late_deduction::float8 AS "lateDeduction",
               r.probation_deduction::float8 AS "probationDeduction", r.adjustments_total::float8 AS "adjustmentsTotal",
               r.net::float8 AS net, r.status, r.paid_at AS "paidAt"
          FROM hr_payroll r JOIN employees e ON e.id = r.employee_id
@@ -342,7 +423,7 @@ export class HrPayrollService {
       [ids, month],
     );
     const sum = (key: string) => items.reduce((s: number, r: Record<string, number>) => s + (r[key] || 0), 0);
-    return { month, items, totals: { base: sum('base'), net: sum('net'), deductions: sum('leaveFine') + sum('examFine') + sum('courseFine') + sum('absentFine') + sum('absentDeduction') + sum('unpaidDeduction') + sum('lateDeduction') + sum('probationDeduction') } };
+    return { month, items, totals: { base: sum('base'), net: sum('net'), bonus: sum('attendanceBonus'), deductions: sum('leaveFine') + sum('examFine') + sum('courseFine') + sum('absentFine') + sum('earlyFine') + sum('breakFine') + sum('noCheckoutFine') + sum('permitFine') + sum('absentDeduction') + sum('unpaidDeduction') + sum('lateDeduction') + sum('probationDeduction') } };
   }
 
   async detail(id: number, scope: FilialScope) {
@@ -410,7 +491,10 @@ export class HrPayrollService {
       `SELECT month, base::float8 AS base, present_days AS "presentDays", planned_days AS "plannedDays", absent_days AS "absentDays",
               paid_leave_days AS "paidLeaveDays", unpaid_leave_days AS "unpaidLeaveDays", absent_deduction::float8 AS "absentDeduction",
               unpaid_deduction::float8 AS "unpaidDeduction", late_deduction::float8 AS "lateDeduction", late_min AS "lateMin",
-              late_times AS "lateTimes", leave_extra_days AS "leaveExtraDays", leave_fine::float8 AS "leaveFine", exam_fails AS "examFails", exam_fine::float8 AS "examFine", course_fine::float8 AS "courseFine", course_fails AS "courseFails", absent_fine::float8 AS "absentFine", probation_deduction::float8 AS "probationDeduction",
+              late_times AS "lateTimes", leave_extra_days AS "leaveExtraDays", leave_fine::float8 AS "leaveFine", exam_fails AS "examFails", exam_fine::float8 AS "examFine", course_fine::float8 AS "courseFine", course_fails AS "courseFails", absent_fine::float8 AS "absentFine",
+              early_min AS "earlyMin", early_fine::float8 AS "earlyFine", break_late_min AS "breakLateMin", break_fine::float8 AS "breakFine",
+              no_checkout_days AS "noCheckoutDays", no_checkout_fine::float8 AS "noCheckoutFine", permit_min AS "permitMin", permit_days AS "permitDays",
+              permit_fine::float8 AS "permitFine", attendance_pct::float8 AS "attendancePct", attendance_bonus::float8 AS "attendanceBonus", probation_deduction::float8 AS "probationDeduction",
               adjustments_total::float8 AS "adjustmentsTotal", net::float8 AS net, status
          FROM hr_payroll WHERE employee_id = $1 AND status IN ('approved','paid') ORDER BY month DESC LIMIT 1`,
       [employeeId],

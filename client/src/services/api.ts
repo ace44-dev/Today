@@ -368,6 +368,9 @@ export interface Group {
   isActive: boolean;
   createdAt: string;
   memberCount: number;
+  /** Menejer guruhni tugatgan vaqt (natija kiritish muddati boshlanadi). */
+  endedAt?: string | null;
+  resultDeadline?: string | null;
 }
 
 export interface GroupDetail extends Group {
@@ -400,7 +403,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher" | "hr" | "head_manager" | "chief_accountant" | "head_teacher";
+  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher" | "hr" | "head_manager" | "chief_accountant" | "head_teacher" | "sales";
   isActive: boolean;
   position: string | null;
   /** Xodim filiali (markaziy rollarda va yuristda null; yurist uchun `filialIds`). */
@@ -458,19 +461,15 @@ export const addGroupMember = (groupId: number, studentId: string) =>
 export type StudentAccount = { available: boolean; accessCode: string | null; password: string | null; hasPassword: boolean };
 export const getStudentAccount = (id: string) => adminApi<StudentAccount>(`/students/${id}/account`);
 export const resetStudentAccount = (id: string) => adminApi<StudentCredentials>(`/students/${id}/account/reset`, { method: "POST" });
-/** Guruhdan chiqarish sabablari (kalit serverdagi `departure-reasons.ts` bilan bir xil). */
-export const DEPARTURE_REASONS = [
-  { value: "price", label: "Narx qimmat" },
-  { value: "schedule", label: "Vaqt mos kelmadi" },
-  { value: "other_center", label: "Boşqa markazga ketdi" },
-  { value: "finished", label: "Maqsadiga erişdi" },
-  { value: "no_interest", label: "Qiziqişi yöqoldi" },
-  { value: "moved_group", label: "Boşqa guruhga ötadi" },
-  { value: "other", label: "Boşqa sabab" },
-] as const;
-export type DepartureReason = (typeof DEPARTURE_REASONS)[number]["value"];
+/** Guruhdan chiqarish sabablari: tahrirlanadigan ro'yxat (menejer yangisini qo'sha oladi, superadmin tahrirlaydi). */
+export interface DepartureReasonItem { key: string; label: string; sort: number; isActive: boolean }
+export const getDepartureReasons = () => adminApi<DepartureReasonItem[]>("/groups/departure-reasons");
+export const createDepartureReason = (label: string) =>
+  adminApi<DepartureReasonItem>("/groups/departure-reasons", { method: "POST", body: JSON.stringify({ label }) });
+export const updateDepartureReason = (key: string, body: { label?: string; isActive?: boolean }) =>
+  adminApi<DepartureReasonItem>(`/groups/departure-reasons/${encodeURIComponent(key)}`, { method: "PATCH", body: JSON.stringify(body) });
 
-export const removeGroupMember = (groupId: number, studentId: string, input: { reason: DepartureReason; note?: string }) =>
+export const removeGroupMember = (groupId: number, studentId: string, input: { reasons: string[]; note?: string }) =>
   adminApi<GroupDetail>(`/groups/${groupId}/members/${studentId}`, { method: "DELETE", body: JSON.stringify(input) });
 
 export interface GroupDeparture {
@@ -480,6 +479,8 @@ export interface GroupDeparture {
   groupId: number;
   groupName: string;
   reason: string;
+  reasons?: string[];
+  reasonLabels?: string[];
   note: string;
   removedBy: string | null;
   at: string;

@@ -3,7 +3,8 @@
 export const PAY_FIELDS = [
   'monthlySalary', 'probationDays', 'probationDailyPay', 'testQuestionCount', 'passPercent', 'maxRetries', 'testIntervalDays',
   'latePenaltyPerMin', 'lateFreeMin', 'vacationDaysPerYear',
-  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty',
+  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty', 'lateBigAfterMin', 'lateBigPenalty',
+  'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty',
 ] as const;
 
 export type PayField = (typeof PAY_FIELDS)[number];
@@ -11,12 +12,14 @@ export type PayField = (typeof PAY_FIELDS)[number];
 /** Pul va jarima maydonlari: faqat superadmin o'zgartiradi (HR yuborsa e'tiborga olinmaydi). */
 export const SUPERADMIN_FIELDS: readonly PayField[] = [
   'monthlySalary', 'probationDailyPay', 'latePenaltyPerMin', 'lateFreeMin',
-  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty',
+  'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty', 'lateBigAfterMin', 'lateBigPenalty',
+  'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty',
 ];
 
 /** Jarima maydonlari: hamma xodimga bitta (umumiy) qiymat, lavozim yoki xodim bo'yicha alohida emas. */
 export const FINE_FIELDS: readonly PayField[] = [
-  'latePenaltyPerMin', 'lateFreeMin', 'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty',
+  'latePenaltyPerMin', 'lateFreeMin', 'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty', 'lateBigAfterMin', 'lateBigPenalty',
+  'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty',
 ];
 export type PayLayer = Partial<Record<PayField, number | null>>;
 export type PaySource = 'employee' | 'position' | 'global' | null;

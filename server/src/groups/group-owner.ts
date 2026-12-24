@@ -23,7 +23,11 @@ export function groupOwnerSql(alias: string, owner?: GroupOwner | null): string 
   const id = Math.trunc(Number(owner.userId));
   if (!Number.isInteger(id)) return 'FALSE';
   const column = `${alias}.${ownerColumn(owner.role)}`;
-  return owner.strict ? `(${column} = ${id})` : `(${column} IS NULL OR ${column} = ${id})`;
+  if (owner.strict) return `(${column} = ${id})`;
+  // O'rniga ishlash: hamkasbi kasal yoki yo'q bo'lsa, belgilangan kunlarda uning guruhlari ham ko'rinadi.
+  const covered = `SELECT c.absent_user_id FROM owner_covers c WHERE c.cover_user_id = ${id} AND c.role = '${owner.role}' AND c.cancelled_at IS NULL
+      AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN c.date_from AND c.date_to`;
+  return `(${column} IS NULL OR ${column} = ${id} OR ${column} IN (${covered}))`;
 }
 
 /** Xodim ketganda (o'chirilganda, roli yoki filiali o'zgarganda) guruhlari shu filialdagi birinchi faol xodimga, u bo'lmasa hech kimga biriktirilmagan holatga o'tadi. */

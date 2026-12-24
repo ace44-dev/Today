@@ -28,6 +28,11 @@ export default function PayTab({ token }: { token: string }) {
             {(slip.absentFine ?? 0) > 0 && <div><dt>Ruxsatsiz kelmagani uçun jarima</dt><dd>− {som(slip.absentFine ?? 0)}</dd></div>}
             {(slip.examFine ?? 0) > 0 && <div><dt>Imtihonda past natija ({slip.examFails} ta)</dt><dd>− {som(slip.examFine ?? 0)}</dd></div>}
             {(slip.courseFine ?? 0) > 0 && <div><dt>Kurs imtihoni ({slip.courseFails} ta)</dt><dd>− {som(slip.courseFine ?? 0)}</dd></div>}
+            {(slip.earlyFine ?? 0) > 0 && <div><dt>Ruxsatsiz erta ketiş {minutesText(slip.earlyMin ?? 0)}</dt><dd>− {som(slip.earlyFine ?? 0)}</dd></div>}
+            {(slip.breakFine ?? 0) > 0 && <div><dt>Tanaffusdan kech qaytiş {minutesText(slip.breakLateMin ?? 0)}</dt><dd>− {som(slip.breakFine ?? 0)}</dd></div>}
+            {(slip.noCheckoutFine ?? 0) > 0 && <div><dt>Chiqiş belgilanmagan ({slip.noCheckoutDays} kun)</dt><dd>− {som(slip.noCheckoutFine ?? 0)}</dd></div>}
+            {(slip.permitFine ?? 0) > 0 && <div><dt>Ruxsat bilan ({minutesText(slip.permitMin ?? 0)}{slip.permitDays ? `, ${slip.permitDays} kun` : ''})</dt><dd>− {som(slip.permitFine ?? 0)}</dd></div>}
+            {(slip.attendanceBonus ?? 0) > 0 && <div><dt>Davomat KPI ({slip.attendancePct ?? 0} %)</dt><dd>+ {som(slip.attendanceBonus ?? 0)}</dd></div>}
             {slip.probationDeduction > 0 && <div><dt>Sinov muddatida olingan</dt><dd>− {som(slip.probationDeduction)}</dd></div>}
             {slip.adjustmentsTotal !== 0 && <div><dt>Mukofot va jarimalar</dt><dd>{slip.adjustmentsTotal > 0 ? '+' : '−'} {som(Math.abs(slip.adjustmentsTotal))}</dd></div>}
           </dl>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarX2, ClipboardX, Clock, Gavel, GraduationCap, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, GraduationCap, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import {
   cancelFine, getPaySettings, listFines, restoreFine, savePaySettings, type FineKind, type HrFine, type PayField, type PayLayer,
@@ -7,31 +7,70 @@ import {
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 
-const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Imtihon", absent: "Ruxsatsiz kelmaslik", course: "Kurs imtihoni" };
+const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Imtihon", absent: "Ruxsatsiz kelmaslik", course: "Kurs imtihoni",
+  early: "Erta ketiş", break: "Tanaffus", no_checkout: "Chiqiş belgilanmagan", permit: "Ruxsat bilan" };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-type FineInput = { field: PayField; label: string; unit: string; money?: boolean; max?: number };
+type FineInput = { field: PayField; label: string; unit: string; money?: boolean; max?: number; optional?: boolean; hint?: string };
+const n = (v: string | undefined) => (v && v.trim() ? Number(v) : 0);
+const som = (v: number) => `${v.toLocaleString("ru-RU").replace(/\u00a0/g, " ")} söm`;
 /** Har jarima turi alohida: o'z qoidasi, maydonlari va saqlash tugmasi. Hammasi hamma xodimga bitta. */
-const GROUPS: Array<{ kind: FineKind; title: string; text: string; icon: LucideIcon; inputs: FineInput[] }> = [
-  { kind: "late", title: "Kechikiş", icon: Clock, text: "Smenaga kech kelgan xodimdan ushlanadi.",
+type FineGroup = { kind: FineKind; title: string; text: string; icon: LucideIcon; inputs: FineInput[]; example?: (f: Record<string, string>) => string | null };
+const GROUPS: FineGroup[] = [
+  { kind: "late", title: "Işga kech keliş", icon: Clock,
+    text: "Smena boşlanişidan keyin kelgan har kun alohida hisoblanadi. Çegaragaça har kech qolgan daqiqa uçun jarima, çegaraga yetsa yoki oşsa şu kun uçun daqiqalar emas, bitta katta jarima olinadi.",
     inputs: [
-      { field: "latePenaltyPerMin", label: "Har daqiqa uçun", unit: "söm", money: true },
-      { field: "latePenaltyPerTime", label: "Har kech qolgan kun uçun", unit: "söm", money: true },
-    ] },
+      { field: "latePenaltyPerMin", label: "Har kech qolgan daqiqa uçun", unit: "söm", money: true },
+      { field: "lateBigAfterMin", label: "Katta jarima boşlanadigan kechikiş", unit: "daqiqa", max: 1440, optional: true, hint: "Masalan 60: bir soat va undan köp kech qolsa katta jarima." },
+      { field: "lateBigPenalty", label: "Katta jarima (bir kun uçun)", unit: "söm", money: true, hint: "Çegaraga yetgan kun uçun, daqiqalik jarima öriniga." },
+      { field: "latePenaltyPerTime", label: "Har kech qolgan kun uçun qöşimça", unit: "söm", money: true, hint: "Daqiqaga qaramay, har kech qolgan kun uçun. Kerak bölmasa böş qoldiring." },
+    ],
+    example: (f) => {
+      const perMin = n(f.latePenaltyPerMin), after = n(f.lateBigAfterMin), big = n(f.lateBigPenalty), perDay = n(f.latePenaltyPerTime);
+      if (!perMin && !big && !perDay) return null;
+      const day = (m: number) => (after && m >= after ? big : m * perMin) + perDay;
+      return `Misol: 20 daqiqa kech qolsa ${som(day(20))}${after ? `, ${after + 10} daqiqa kech qolsa ${som(day(after + 10))}` : ""}.`;
+    } },
   { kind: "absent", title: "Ruxsatsiz kelmaslik", icon: CalendarX2, text: "Ta’til so‘ramasdan yoki so‘rovi rad etilgan holda kelmagan har iş kuni uçun. Kunlik oylik baribir ushlanadi, bu undan tashqari.",
     inputs: [{ field: "absentPenaltyPerDay", label: "Har kun uçun", unit: "söm", money: true }] },
   { kind: "leave", title: "Ortiqça ta’til", icon: Plane, text: "Oyiga ruxsat etilgan kundan ortiq olingan har iş kuni uçun. Kasallik hisobga olinmaydi.",
     inputs: [
       { field: "leaveFreeDaysPerMonth", label: "Oyiga ruxsat etilgan kun", unit: "kun", max: 31 },
       { field: "leavePenaltyPerDay", label: "Ortiqça har kun uçun", unit: "söm", money: true },
-    ] },
+    ],
+    example: (f) => (n(f.leavePenaltyPerDay) ? `Misol: oyiga ${n(f.leaveFreeDaysPerMonth)} kun ruxsat, xodim ${n(f.leaveFreeDaysPerMonth) + 2} kun olsa ${som(2 * n(f.leavePenaltyPerDay))}.` : null) },
   { kind: "exam", title: "Imtihonda past natija", icon: ClipboardX, text: "Fan imtihoni yoki davriy test natijasi belgilangan foizdan past bölsa, har biri uçun. Maşq hisobga olinmaydi.",
     inputs: [
       { field: "examMinPercent", label: "Eng kam natija", unit: "%", max: 100 },
       { field: "examPenalty", label: "Har past natija uçun", unit: "söm", money: true },
-    ] },
+    ],
+    example: (f) => (n(f.examPenalty) && f.examMinPercent ? `Misol: ${n(f.examMinPercent)} % dan past, masalan ${Math.max(0, n(f.examMinPercent) - 10)} % olsa ${som(n(f.examPenalty))}.` : null) },
   { kind: "course", title: "Kurs imtihonidan ötolmaslik", icon: GraduationCap, text: "Yo‘riqnomadagi asosiy kursning yakuniy imtihonidan ötolmagan yoki belgilangan kuni topşirmagan har holat uçun. Ötiş foizini HR kursda yozadi.",
     inputs: [{ field: "courseExamPenalty", label: "Har holat uçun", unit: "söm", money: true }] },
+  { kind: "early", title: "Ruxsatsiz erta ketiş", icon: LogOut,
+    text: "Smena tugaşidan oldin ruxsat sörmasdan ketgan har daqiqa uçun. Tanaffus vaqti hisoblanmaydi: 8:00 da kelib 10:00 da ketsa, qolgan iş vaqti tanaffussiz sanaladi.",
+    inputs: [{ field: "earlyPenaltyPerMin", label: "Har daqiqa uçun", unit: "söm", money: true }],
+    example: (f) => (n(f.earlyPenaltyPerMin) ? `Misol: smena 18:00 gaça, tanaffus 13:00–14:00. Xodim 15:00 da ketsa 180 daqiqa: ${som(180 * n(f.earlyPenaltyPerMin))}.` : null) },
+  { kind: "break", title: "Tanaffusdan kech qaytiş", icon: Coffee,
+    text: "Xodim botda «Tanaffusga çiqdim» va «Qaytdim» ni bosadi. Tanaffus tugaşidan keyin smena imtiyozidan ko‘p kech qaytsa, tanaffus oxiridan sanalgan har daqiqa uçun.",
+    inputs: [{ field: "breakPenaltyPerMin", label: "Har daqiqa uçun", unit: "söm", money: true }],
+    example: (f) => (n(f.breakPenaltyPerMin) ? `Misol: tanaffus 14:00 da tugaydi, xodim 14:25 da qaytsa 25 daqiqa: ${som(25 * n(f.breakPenaltyPerMin))}.` : null) },
+  { kind: "no_checkout", title: "Chiqiş belgilanmagan kun", icon: DoorOpen,
+    text: "Kirişni belgilab, ketayotganda çiqişni belgilamagan har kun uçun. Qachon ketgani noma’lum bölgani uçun alohida jarima.",
+    inputs: [{ field: "noCheckoutPenalty", label: "Har kun uçun", unit: "söm", money: true }],
+    example: (f) => (n(f.noCheckoutPenalty) ? `Misol: oyda 2 kun çiqiş belgilanmasa ${som(2 * n(f.noCheckoutPenalty))}.` : null) },
+];
+
+/** Ruxsat bilan: HR tasdiqlagan kech kelish, erta ketish va dam olish kuni uchun yengil jarima. */
+const PERMIT_GROUPS: FineGroup[] = [
+  { kind: "permit", title: "Ruxsat bilan kech keliş yoki erta ketiş", icon: Clock,
+    text: "Xodim ruxsat sörab, menejer va HR tasdiqlagan bölsa asosiy jarima olinmaydi. Ruxsat bilan ötkazilgan har daqiqa uçun shu yengil summa ushlanadi. Bö‘sh qoldirsangiz jarima yöq.",
+    inputs: [{ field: "permitPenaltyPerMin", label: "Har daqiqa uçun", unit: "söm", money: true }],
+    example: (f) => (n(f.permitPenaltyPerMin) ? `Misol: ruxsat bilan 16:00 da ketdi, smena 18:00 gaça: 120 daqiqa, ${som(120 * n(f.permitPenaltyPerMin))}.` : null) },
+  { kind: "permit", title: "Ruxsat bilan dam olish kuni", icon: CalendarCheck,
+    text: "«Dam olish kuni» turidagi tasdiqlangan ruxsat uçun har kun. Yillik ta’til va kasallik hisobga olinmaydi.",
+    inputs: [{ field: "permitDayPenalty", label: "Har kun uçun", unit: "söm", money: true }],
+    example: (f) => (n(f.permitDayPenalty) ? `Misol: oyda 1 kun ruxsat bilan dam olsa ${som(n(f.permitDayPenalty))}.` : null) },
 ];
 
 /**
@@ -43,6 +82,7 @@ export default function FinesPage() {
   const [items, setItems] = useState<HrFine[] | null>(null);
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState<HrFine | null>(null);
+  const [tab, setTab] = useState<"rules" | "permit">("rules");
 
   const load = useCallback(() => {
     listFines(month || undefined).then((r) => { setItems(r); setError(""); }).catch((e: Error) => setError(e.message));
@@ -58,7 +98,13 @@ export default function FinesPage() {
     <div>
       <PageHeader icon={<Gavel size={20} />} title="Jarimalar"
         description="Hamma xodimga bitta qiymat qo‘llanadi. Oylik hisoblanganda avtomatik ushlanadi. Bo‘sh qoldirilgan jarima qo‘llanmaydi." />
-      <FineSettings />
+      <div className="mb-4 inline-flex rounded-xl border border-gray-200 bg-white p-1 text-sm font-semibold">
+        {([["rules", "Qoidabuzarlik uçun"], ["permit", "Ruxsat bilan (yengil)"]] as const).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setTab(id)}
+            className={`rounded-lg px-4 py-2 ${tab === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-50"}`}>{label}</button>
+        ))}
+      </div>
+      <FineSettings groups={tab === "rules" ? GROUPS : PERMIT_GROUPS} />
 
       <div className="mb-3 mt-8 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -136,7 +182,7 @@ function CancelDialog({ fine, onClose, onDone }: { fine: HrFine; onClose: () => 
   );
 }
 
-function FineSettings() {
+function FineSettings({ groups }: { groups: FineGroup[] }) {
   const [global, setGlobal] = useState<Partial<PayLayer> | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => {
@@ -146,7 +192,7 @@ function FineSettings() {
   if (!global) return <div className="mb-6"><ErrorNote message={error} />{!error && <p className="text-sm text-gray-500">Yuklanmoqda…</p>}</div>;
   return (
     <div className="mb-2 grid gap-3 lg:grid-cols-2">
-      {GROUPS.map((g) => <FineCard key={g.kind} group={g} values={global} onSaved={load} />)}
+      {groups.map((g) => <FineCard key={g.title} group={g} values={global} onSaved={load} />)}
     </div>
   );
 }
@@ -160,7 +206,8 @@ function FineCard({ group, values, onSaved }: { group: (typeof GROUPS)[number]; 
   const dirty = group.inputs.some((i) => form[i.field] !== (values[i.field] == null ? "" : String(values[i.field])));
   // Qo'llanadi: summa kiritilgan va (ta'til/imtihonda) chegarasi ham belgilangan.
   const active = group.inputs.some((i) => i.money && Number(values[i.field] ?? 0) > 0)
-    && group.inputs.filter((i) => !i.money).every((i) => values[i.field] != null);
+    && group.inputs.filter((i) => !i.money && !i.optional).every((i) => values[i.field] != null);
+  const example = group.example?.(form) ?? null;
   const Icon = group.icon;
   const save = async () => {
     setBusy(true); setError(""); setMsg("");
@@ -190,9 +237,11 @@ function FineCard({ group, values, onSaved }: { group: (typeof GROUPS)[number]; 
             {i.money
               ? <MoneyInput className={`${inputClass} mt-1`} value={form[i.field]} placeholder="belgilanmagan" onChange={(e) => setForm((c) => ({ ...c, [i.field]: e.target.value }))} />
               : <input type="number" min={0} max={i.max} className={`${inputClass} mt-1`} value={form[i.field]} placeholder="belgilanmagan" onChange={(e) => setForm((c) => ({ ...c, [i.field]: e.target.value }))} />}
+            {i.hint && <span className="mt-1 block text-xs font-normal text-gray-500">{i.hint}</span>}
           </label>
         ))}
       </div>
+      {example && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{example}</p>}
       <ErrorNote message={error} />
       <div className="mt-3 flex items-center justify-end gap-3">
         {msg && !dirty && <span className="text-sm text-green-700">{msg}</span>}

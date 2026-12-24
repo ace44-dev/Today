@@ -193,7 +193,7 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
                         <StatusBadge status={student.status} />
                         {student.status === "tested" && (
                           <p className={`mt-1 text-xs font-semibold ${student.dealStatus === "agreed" ? "text-green-700" : student.dealStatus === "declined" ? "text-red-600" : "text-amber-700"}`}>
-                            {student.dealStatus === "agreed" ? "Kelişildi" : student.dealStatus === "declined" ? "Rad etilgan" : "Suhbat kutmoqda"}
+                            {student.dealStatus === "agreed" ? "Narx kelişildi" : student.dealStatus === "declined" ? "Suhbatda rad etdi" : "Moliyaçi bilan suhbat kutmoqda"}
                           </p>
                         )}
                       </td>

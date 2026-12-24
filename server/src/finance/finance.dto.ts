@@ -114,6 +114,10 @@ export class UpdateExpenseDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100)
   category?: string;
 
+  /** Naqd (kassadan) yoki karta: kassa qoldig'iga ta'sir qiladi. */
+  @IsOptional() @IsIn(['cash', 'card'])
+  method?: 'cash' | 'card';
+
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(100_000_000_000)
   amount?: number;
 
@@ -148,6 +152,9 @@ export class CreateExpenseDto {
   @MinLength(2)
   @MaxLength(100)
   category: string;
+
+  @IsOptional() @IsIn(['cash', 'card'])
+  method?: 'cash' | 'card';
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })

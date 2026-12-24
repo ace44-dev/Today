@@ -7,8 +7,11 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** Xodim yoki HR yozadigan ta'til so'rovi. */
 export class LeaveRequestDto {
-  @IsIn(['vacation', 'sick', 'day_off', 'unpaid'], { message: 'Ta‘til turi noto‘g‘ri' })
-  kind: 'vacation' | 'sick' | 'day_off' | 'unpaid';
+  @IsIn(['vacation', 'sick', 'day_off', 'unpaid', 'early_leave', 'late_arrival'], { message: 'So‘rov turi noto‘g‘ri' })
+  kind: 'vacation' | 'sick' | 'day_off' | 'unpaid' | 'early_leave' | 'late_arrival';
+
+  /** Erta ketiş yoki kech keliş vaqti (HH:MM): faqat shu ikki turda. */
+  @IsOptional() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Vaqt SS:DD ko‘rinişida bölişi kerak' }) timeAt?: string;
 
   @Matches(DATE, { message: 'Boshlanish sanasi noto‘g‘ri' }) dateFrom: string;
   @Matches(DATE, { message: 'Tugash sanasi noto‘g‘ri' }) dateTo: string;

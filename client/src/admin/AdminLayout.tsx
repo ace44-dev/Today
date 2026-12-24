@@ -1,43 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import {
-  AlarmClockOff,
-  LayoutDashboard,
-  Gauge,
-  BookOpen,
-  ClipboardList,
-  CalendarDays,
-  Users,
-  GraduationCap,
-  ExternalLink,
-  Banknote,
-  Gavel,
-  BookOpenCheck,
-  CircleCheckBig,
-  FileCheck2,
-  Tablet,
-  ShieldCheck,
-  BookMarked,
-  Printer,
-  Gift,
-  CircleHelp,
-  Wallet,
-  Receipt,
-  UserCheck,
-  Settings,
-  ListChecks,
-  ClipboardCheck,
-  Globe,
-  LineChart,
-  CalendarRange,
-  UsersRound,
-  DoorOpen,
-  CalendarCheck,
-  RefreshCcw,
-  PanelLeftClose,
-  PanelLeftOpen,
-  type LucideIcon,
-} from "lucide-react";
+import { AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -62,6 +25,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   head_manager: "Bosh menejer",
   chief_accountant: "Bosh moliyachi",
   head_teacher: "Head teacher",
+  sales: "Sotuv",
   support_teacher: "Support teacher",
   warehouse: "Ombor mudiri",
   branch: "Filial",
@@ -90,24 +54,32 @@ const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: OWNER },
   { section: "ASOSIY", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: OWNER },
   { section: "ASOSIY", label: "Xarajatlar", path: "/admin/expenses", icon: Receipt, roles: OWNER },
+  { section: "ASOSIY", label: "Kassa nazorati", path: "/admin/cash", icon: Coins, roles: OWNER },
+  { section: "ASOSIY", label: "Oylik beriş", path: "/admin/payouts", icon: HandCoins, roles: OWNER },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher", "head_teacher"] },
   { section: "ÖQUV NAZORATI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RefreshCcw, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: HEAD_TEACHER },
   { section: "ODAMLAR", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: OWNER },
   { section: "ODAMLAR", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
   { section: "ODAMLAR", label: "Jarimalar", path: "/admin/fines", icon: Gavel, roles: OWNER },
   { section: "ODAMLAR", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: OWNER },
+  { section: "ODAMLAR", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, roles: OWNER },
+  { section: "ODAMLAR", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: OWNER },
   { section: "ODAMLAR", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck, roles: OWNER },
   { section: "ODAMLAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
   { section: "ODAMLAR", label: "Öquvçilar", path: "/admin/roster", icon: GraduationCap, roles: OWNER },
   { section: "ODAMLAR", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff, roles: OWNER },
   { section: "ÖQUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: OWNER },
   { section: "ÖQUV", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: OWNER },
+  { section: "ÖQUV", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap, roles: OWNER },
   { section: "ÖQUV", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: OWNER },
   { section: "ÖQUV", label: "Dökon", path: "/admin/shop", icon: Gift, roles: OWNER },
   { section: "ÖQUV", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: OWNER },
@@ -184,6 +156,12 @@ export default function AdminLayout() {
             <a className="mg-side-btn" href={moduleUrl('author', '/')} title="Savol tuzuvçi paneli">
               <CircleHelp size={18} />
               <span>Savol tuzuvçi paneli</span>
+            </a>
+          )}
+          {role === 'superadmin' && (
+            <a className="mg-side-btn" href={moduleUrl('sotuv', '/')} title="Sotuv paneli (leadlar)">
+              <PhoneCall size={18} />
+              <span>Sotuv paneli</span>
             </a>
           )}
           {(role === 'examiner' || role === 'superadmin') && (

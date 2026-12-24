@@ -1,28 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import {
-  BookOpenCheck,
-  CalendarCheck,
-  CalendarDays,
-  CalendarRange,
-  ClipboardCheck,
-  DoorOpen,
-  Gift,
-  FileCheck2,
-  GraduationCap,
-  AlarmClockOff,
-  ArrowRightLeft,
-  Users,
-  Handshake,
-  Menu,
-  UserCheck,
-  PanelLeftClose,
-  PanelLeftOpen,
-  UserPlus,
-  UsersRound,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -39,6 +17,8 @@ interface NavItem {
   path: string;
   icon: LucideIcon;
   section: string;
+  /** Faqat bosh menejerga. */
+  headOnly?: boolean;
 }
 
 /** Menejer — bitta filial rahbari: vazifani superadmindan oladi, o‘qituvchilarga topshiradi. */
@@ -52,10 +32,14 @@ const navigation: NavItem[] = [
   { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft },
   { section: "DAVOMAT", label: "Öquvçilar davomati", path: "/admin/attendance", icon: CalendarCheck },
   { section: "DAVOMAT", label: "Xodimlar davomati", path: "/admin/staff-attendance", icon: UserCheck },
+  { section: "DAVOMAT", label: "Xodim ruxsatlari", path: "/admin/staff-leaves", icon: CalendarClock },
   { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
+  { section: "NATIJA VA MOLIYA", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap },
   { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
   { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
   { section: "NATIJA VA MOLIYA", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck },
+  { section: "NATIJA VA MOLIYA", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus },
+  { section: "NATIJA VA MOLIYA", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, headOnly: true },
   { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
   { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
   { section: "SOZLASH", label: "Dökon", path: "/admin/shop", icon: Gift },
@@ -80,7 +64,8 @@ export default function ManagerLayout() {
   const { pathname } = useLocation();
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
-  const sections = Array.from(new Set(navigation.map((item) => item.section)));
+  const visibleNav = navigation.filter((item) => !item.headOnly || user?.role === "head_manager");
+  const sections = Array.from(new Set(visibleNav.map((item) => item.section)));
   const untested = useUntestedCount(true);
   useEffect(() => { setDrawer(false); }, [pathname]);
 
@@ -98,8 +83,8 @@ export default function ManagerLayout() {
 
         <nav className="mg-nav" aria-label="Menejer menyusi">
           {sections.map((section) => (
-            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen={section !== "SOZLASH"} hasActive={navigation.some((item) => item.section === section && isHere(item.path))}>
-              {navigation.filter((item) => item.section === section).map(({ label, path, icon: Icon }) => (
+            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen={section !== "SOZLASH"} hasActive={visibleNav.some((item) => item.section === section && isHere(item.path))}>
+              {visibleNav.filter((item) => item.section === section).map(({ label, path, icon: Icon }) => (
                 <NavLink
                   key={path}
                   to={panelPath(path)}

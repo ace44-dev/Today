@@ -8,7 +8,7 @@ import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText,
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
 import {
-  checkGeofence, dayStatus, earlyLeaveMinutes, lateMinutes, monthSummary, tashkentClock, timeToMinutes, type DayStatus,
+  breakLateMinutes, checkGeofence, dayStatus, monthSummary, splitEarlyLeave, splitLateArrival, tashkentClock, timeToMinutes, type DayStatus,
 } from './hr-attendance-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 
@@ -21,6 +21,7 @@ const hhmm = (value: string) => value.slice(0, 5);
 type EmployeeRow = {
   id: number; filial_id: number | null; status: string; shift_id: number | null; has_face: boolean;
   shift_start: string | null; shift_end: string | null; shift_grace: number | null; shift_days: number[] | null;
+  break_start: string | null; break_end: string | null;
   geo_lat: string | null; geo_lng: string | null; geo_radius: number | null;
 };
 
@@ -185,6 +186,7 @@ export class HrAttendanceService {
       `SELECT e.id, e.filial_id, e.status, CASE WHEN s.id IS NULL THEN NULL ELSE e.shift_id END AS shift_id, (e.face_embeddings IS NOT NULL) AS has_face,
               to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS shift_start, to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS shift_end,
               s.grace_min AS shift_grace, s.work_days AS shift_days,
+              to_char(s.break_start, 'HH24:MI') AS break_start, to_char(s.break_end, 'HH24:MI') AS break_end,
               f.geo_lat AS geo_lat, f.geo_lng AS geo_lng, f.geo_radius_m AS geo_radius
        FROM employees e
        LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active
@@ -199,8 +201,19 @@ export class HrAttendanceService {
 
   private shiftRule(emp: EmployeeRow) {
     return emp.shift_start && emp.shift_end
-      ? { startTime: emp.shift_start, endTime: emp.shift_end, graceMin: emp.shift_grace ?? 0 }
+      ? { startTime: emp.shift_start, endTime: emp.shift_end, graceMin: emp.shift_grace ?? 0, breakStart: emp.break_start, breakEnd: emp.break_end }
       : null;
+  }
+
+  /** Bugungi tasdiqlangan ruxsat (HR yakuniy tasdig'i): kech kelish yoki erta ketish vaqti. */
+  private async permitTime(employeeId: number, date: string, kind: 'early_leave' | 'late_arrival'): Promise<string | null> {
+    const [row] = await this.dataSource.query(
+      `SELECT to_char(time_at, 'HH24:MI') AS t FROM hr_leave_requests
+       WHERE employee_id = $1 AND kind = $2 AND status = 'approved' AND $3::date BETWEEN date_from AND date_to
+       ORDER BY decided_at DESC NULLS LAST LIMIT 1`,
+      [employeeId, kind, date],
+    );
+    return (row?.t as string | undefined) ?? null;
   }
 
   /** Filial nuqtasi kiritilgan bo'lsa joylashuv majburiy: muammo bo'lsa yozuv rad etiladi (qo'lda tasdiqlash yo'q). */
@@ -223,8 +236,11 @@ export class HrAttendanceService {
     const clock = tashkentClock(now);
     const manual = input.source === 'manual';
     // Qo'lda belgilashda kechikish hisoblanmaydi: HR kun oxirida ham yozishi mumkin.
-    const late = manual ? 0 : lateMinutes(this.shiftRule(emp), clock.minutes);
+    const lateSplit = manual ? { fine: 0, permit: 0 }
+      : splitLateArrival(this.shiftRule(emp), clock.minutes, await this.permitTime(employeeId, clock.date, 'late_arrival'));
+    const late = lateSplit.fine;
     const flags: string[] = [];
+    if (lateSplit.permit > 0) flags.push('permit_late');
     let distance: number | null = null;
     let face: FaceCheck | null = null;
     if (manual) {
@@ -245,18 +261,18 @@ export class HrAttendanceService {
     try {
       const rows = await this.dataSource.query(
         `INSERT INTO hr_attendance (employee_id, filial_id, work_date, check_in_at, check_in_lat, check_in_lng, check_in_dist_m,
-                                    check_in_photo, late_min, flags, source, review_status, shift_id, face_status, face_score)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                                    check_in_photo, late_min, flags, source, review_status, shift_id, face_status, face_score, permit_min)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          ON CONFLICT (employee_id, work_date, shift_key) DO UPDATE
            SET check_in_at = EXCLUDED.check_in_at, check_in_lat = EXCLUDED.check_in_lat, check_in_lng = EXCLUDED.check_in_lng,
                check_in_dist_m = EXCLUDED.check_in_dist_m, check_in_photo = EXCLUDED.check_in_photo, late_min = EXCLUDED.late_min,
                flags = EXCLUDED.flags, source = EXCLUDED.source, review_status = EXCLUDED.review_status,
-               face_status = EXCLUDED.face_status, face_score = EXCLUDED.face_score
+               face_status = EXCLUDED.face_status, face_score = EXCLUDED.face_score, permit_min = EXCLUDED.permit_min
            WHERE hr_attendance.check_in_at IS NULL
          RETURNING id`,
         [employeeId, emp.filial_id, clock.date, now, input.lat ?? null, input.lng ?? null, distance, input.photo ?? null, late,
           flags, manual ? 'manual' : 'app', 'ok', emp.shift_id,
-          face?.status ?? null, face && 'score' in face ? face.score : null],
+          face?.status ?? null, face && 'score' in face ? face.score : null, lateSplit.permit],
       );
       if (!rows.length) throw new ConflictException('Bugun kiriş allaqachon belgilangan');
       await this.probation.accrueForCheckIn(employeeId, clock.date);
@@ -282,14 +298,18 @@ export class HrAttendanceService {
     const emp = await this.loadEmployee(employeeId, scope);
     const clock = tashkentClock(now);
     const current = await this.dataSource.query(
-      `SELECT id, check_in_at, check_out_at, flags FROM hr_attendance WHERE employee_id = $1 AND work_date = $2 AND shift_key = COALESCE($3::int, 0)`,
+      `SELECT id, check_in_at, check_out_at, flags, break_out_at, break_in_at, permit_min FROM hr_attendance WHERE employee_id = $1 AND work_date = $2 AND shift_key = COALESCE($3::int, 0)`,
       [employeeId, clock.date, emp.shift_id],
     );
     if (!current.length || !current[0].check_in_at) throw new ConflictException('Avval kiriş belgilanişi kerak');
     if (current[0].check_out_at) throw new ConflictException('Bugun chiqiş allaqachon belgilangan');
     const manual = input.source === 'manual';
-    const early = manual ? 0 : earlyLeaveMinutes(this.shiftRule(emp), clock.minutes);
+    if (current[0].break_out_at && !current[0].break_in_at) throw new ConflictException('Siz tanaffusdasiz: avval «Tanaffusdan qaytdim» tugmasini bosing.');
+    const earlySplit = manual ? { fine: 0, permit: 0 }
+      : splitEarlyLeave(this.shiftRule(emp), clock.minutes, await this.permitTime(employeeId, clock.date, 'early_leave'));
+    const early = earlySplit.fine;
     const flags = new Set<string>(current[0].flags as string[]);
+    if (earlySplit.permit > 0) flags.add('permit_early');
     let distance: number | null = null;
     if (!manual) {
       const geo = this.geoOf(emp, input);
@@ -306,13 +326,47 @@ export class HrAttendanceService {
     if (early > 0) flags.add('early_leave');
     await this.dataSource.query(
       `UPDATE hr_attendance SET check_out_at = $2, check_out_lat = $3, check_out_lng = $4, check_out_dist_m = $5,
-              check_out_photo = $6, early_leave_min = $7, flags = $8 WHERE id = $1`,
-      [current[0].id, now, input.lat ?? null, input.lng ?? null, distance, input.photo ?? null, early, [...flags]],
+              check_out_photo = $6, early_leave_min = $7, flags = $8, permit_min = permit_min + $9 WHERE id = $1`,
+      [current[0].id, now, input.lat ?? null, input.lng ?? null, distance, input.photo ?? null, early, [...flags], earlySplit.permit],
     );
     const [w] = await this.dataSource.query(
       `SELECT ${WORKED_MIN_SQL} AS n FROM hr_attendance a LEFT JOIN hr_shifts s ON s.id = a.shift_id WHERE a.id = $1`, [current[0].id]);
     const worked = Number(w?.n ?? 0);
     return { id: current[0].id as number, date: clock.date, checkOutAt: now.toISOString(), earlyLeaveMin: early, workedMin: worked, flags: [...flags] };
+  }
+
+  /**
+   * Tanaffus (ovqatlanish): xodim botda «Tanaffusga çiqdim» va «Qaytdim» ni bosadi. Selfi kerak emas, faqat filial hududi tekşiriladi.
+   * Qaytiş tanaffus oxiridan imtiyozdan ko'p kech bo'lsa, kechikkan daqiqalar `break_late_min` ga yoziladi va jarima hisoblanadi.
+   */
+  async breakMark(employeeId: number, action: 'out' | 'in', input: MarkInput, now = new Date()) {
+    const emp = await this.loadEmployee(employeeId, null);
+    const rule = this.shiftRule(emp);
+    if (!rule?.breakStart || !rule.breakEnd) throw new BadRequestException('Smenangizda tanaffus vaqti belgilanmagan.');
+    const clock = tashkentClock(now);
+    const [row] = await this.dataSource.query(
+      `SELECT id, check_in_at, check_out_at, break_out_at, break_in_at FROM hr_attendance WHERE employee_id = $1 AND work_date = $2 AND shift_key = COALESCE($3::int, 0)`,
+      [employeeId, clock.date, emp.shift_id],
+    );
+    if (!row?.check_in_at) throw new ConflictException('Avval kiriş belgilanişi kerak');
+    if (row.check_out_at) throw new ConflictException('Bugun chiqiş belgilangan');
+    const geo = this.geoOf(emp, input);
+    this.assertGeo(emp, geo.flag);
+    if (action === 'out') {
+      if (row.break_out_at) throw new ConflictException('Bugun tanaffusga çiqiş allaqachon belgilangan');
+      await this.dataSource.query(`UPDATE hr_attendance SET break_out_at = $2 WHERE id = $1`, [row.id, now]);
+      return { action, at: now.toISOString(), breakEnd: rule.breakEnd, breakLateMin: 0 };
+    }
+    if (!row.break_out_at) throw new ConflictException('Avval «Tanaffusga çiqdim» ni bosing');
+    if (row.break_in_at) throw new ConflictException('Tanaffusdan qaytiş allaqachon belgilangan');
+    const lateMin = breakLateMinutes(rule, clock.minutes);
+    await this.dataSource.query(
+      `UPDATE hr_attendance SET break_in_at = $2, break_late_min = $3,
+              flags = CASE WHEN $3 > 0 THEN array_append(array_remove(flags, 'break_late'), 'break_late') ELSE flags END
+       WHERE id = $1`,
+      [row.id, now, lateMin],
+    );
+    return { action, at: now.toISOString(), breakEnd: rule.breakEnd, breakLateMin: lateMin };
   }
 
   // ---- Kunlik ko'rinish ----
@@ -332,7 +386,7 @@ export class HrAttendanceService {
               a.id AS "attendanceId", a.check_in_at AS "checkInAt", a.check_out_at AS "checkOutAt", a.late_min AS "lateMin",
               a.early_leave_min AS "earlyLeaveMin", a.flags, a.review_status AS "reviewStatus", a.review_note AS "reviewNote",
               a.check_in_dist_m AS "checkInDistM", a.face_status AS "faceStatus", (e.face_embeddings IS NOT NULL) AS "hasReference", a.check_in_photo AS "checkInPhoto", a.check_out_photo AS "checkOutPhoto", a.source,
-              EXISTS (SELECT 1 FROM hr_leave_requests l WHERE l.employee_id = e.id AND l.status = 'approved' AND $2::date BETWEEN l.date_from AND l.date_to) AS "onLeave"
+              EXISTS (SELECT 1 FROM hr_leave_requests l WHERE l.employee_id = e.id AND l.status = 'approved' AND l.kind NOT IN ('early_leave','late_arrival') AND $2::date BETWEEN l.date_from AND l.date_to) AS "onLeave"
        FROM employees e
        LEFT JOIN filials f ON f.id = e.filial_id
        LEFT JOIN hr_positions p ON p.id = e.position_id
@@ -410,7 +464,8 @@ export class HrAttendanceService {
     if (!rows.length || rows[0].status === 'dismissed') throw new NotFoundException('Xodim topilmadi');
     const today = await this.dataSource.query(
       `SELECT check_in_at AS "checkInAt", check_out_at AS "checkOutAt", late_min AS "lateMin", early_leave_min AS "earlyLeaveMin",
-              flags, review_status AS "reviewStatus"
+              flags, review_status AS "reviewStatus", break_out_at AS "breakOutAt", break_in_at AS "breakInAt",
+              break_late_min AS "breakLateMin", permit_min AS "permitMin"
        FROM hr_attendance WHERE employee_id = $1 AND work_date = $2
          AND shift_key = (SELECT CASE WHEN s.id IS NULL THEN 0 ELSE e.shift_id END FROM employees e LEFT JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active WHERE e.id = $1)`,
       [employeeId, clock.date],

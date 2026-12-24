@@ -4,7 +4,7 @@ import { getUserRole } from '../services/auth'
 import { formatIsoDate } from '../services/dates'
 import { getMyKpiHistory, type KpiHistoryItem } from '../services/kpiApi'
 import { Dialog, money } from './ui'
-import { kpiMoney, PLAN_EVENT } from './planText'
+import { kpiMoney, PLAN_EVENT, planHue } from './planText'
 
 const num = (value: number) =>
 	new Intl.NumberFormat('uz-UZ').format(Math.round(value))
@@ -15,16 +15,19 @@ function Card({
 	tone = 'text-gray-900',
 	valueClass = 'text-2xl',
 	onClick,
+	color,
 }: {
 	value: string
 	label: string
 	tone?: string
 	valueClass?: string
 	onClick?: () => void
+	/** Reja rangi (qizil, sariq, yashil): berilsa tone o'rniga ishlatiladi. */
+	color?: string
 }) {
 	const body = (
 		<>
-			<p className={`whitespace-nowrap font-bold tabular-nums ${valueClass} ${tone}`}>{value}</p>
+			<p className={`whitespace-nowrap font-bold tabular-nums ${valueClass} ${color ? '' : tone}`} style={color ? { color } : undefined}>{value}</p>
 			<p className='mt-1 text-sm text-gray-500'>{label}</p>
 		</>
 	)
@@ -95,6 +98,7 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 					value={`${data.percent.toFixed(1)}%`}
 					label='Bajarilgan'
 					tone={done ? 'text-green-700' : 'text-gray-900'}
+					color={`hsl(${planHue(data)} 75% 34%)`}
 				/>
 				<Card
 					value={
@@ -115,6 +119,7 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 							: 'text-gray-900'
 					}
 					valueClass={isAccountant && data.kpiMax > 0 ? 'text-xl sm:text-2xl' : 'text-2xl'}
+					color={isAccountant && data.kpiMax > 0 ? `hsl(${planHue(data)} 75% 34%)` : undefined}
 					onClick={isAccountant ? () => void showHistory() : undefined}
 				/>
 			</div>

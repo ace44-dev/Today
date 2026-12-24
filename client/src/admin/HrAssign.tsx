@@ -8,7 +8,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const stateOf = (a: TestAssignment) => {
-  if (a.status === "pending") return { label: "Kutilmoqda", cls: "bg-amber-50 text-amber-700" };
+  if (a.status === "pending") return { label: "Xodim hali boşlamagan", cls: "bg-amber-50 text-amber-700" };
   if (a.testStatus === "done") return { label: a.passed ? `O‘tdi · ${a.percent}%` : `O‘tmadi · ${a.percent}%`, cls: a.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700" };
   if (a.testStatus === "grading") return { label: "Baholanmoqda", cls: "bg-blue-50 text-blue-700" };
   return { label: "Topşirmoqda", cls: "bg-blue-50 text-blue-700" };

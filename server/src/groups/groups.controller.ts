@@ -18,7 +18,9 @@ import { parsePage } from '../common/pagination.js';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import {
   AddGroupMemberDto,
+  CreateDepartureReasonDto,
   CreateGroupDto,
+  UpdateDepartureReasonDto,
   RemoveGroupMemberDto,
   UpdateGroupDto,
 } from './dto/group.dto.js';
@@ -88,6 +90,24 @@ export class GroupsController {
   departures(@CurrentFilial() scope: FilialScope, @Query('days') days?: string) {
     const value = Math.floor(Number(days));
     return this.groupsService.departures(Number.isFinite(value) ? Math.min(Math.max(value, 7), 365) : 90, scope);
+  }
+
+  @Get('departure-reasons')
+  @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
+  departureReasons() {
+    return this.groupsService.departureReasons();
+  }
+
+  @Post('departure-reasons')
+  @Roles('superadmin', 'manager', 'head_manager')
+  createDepartureReason(@Body() dto: CreateDepartureReasonDto, @Req() request: AuthenticatedRequest) {
+    return this.groupsService.createDepartureReason(dto.label, request.user!.sub);
+  }
+
+  @Patch('departure-reasons/:key')
+  @Roles('superadmin')
+  updateDepartureReason(@Param('key') key: string, @Body() dto: UpdateDepartureReasonDto) {
+    return this.groupsService.updateDepartureReason(key, dto);
   }
 
   @Get(':id')

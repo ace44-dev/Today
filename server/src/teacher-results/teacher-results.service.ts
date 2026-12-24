@@ -4,6 +4,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { DataSource } from 'typeorm';
 import { levelAmount, resultKpiThousands, type KpiLevel } from '../kpi/kpi-rules.js';
 import { type CreateTeacherResultDto, type FlagResultDto } from './teacher-results.dto.js';
+import { GroupResultsService } from './group-results.service.js';
 
 const TYPE_LABELS: Record<string, string> = {
   cefr: 'CEFR sertifikati', ielts: 'IELTS', toefl: 'TOEFL', milliy: 'Milliy sertifikat', olimpiada: 'Olimpiada / tanlov', boshqa: 'Boşqa natija',
@@ -26,7 +27,7 @@ const WARNING_SELECT = `
 
 @Injectable()
 export class TeacherResultsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource, private readonly groupResults: GroupResultsService) {}
 
   /** O'qituvchi faqat o'zining natija va ogohlantirishlarini ko'radi; admin/menejer — hammasini. */
   async list(actor: { sub: number; role: string }, scope: FilialScope) {
@@ -41,10 +42,20 @@ export class TeacherResultsService {
     return { results, warnings };
   }
 
-  async create(dto: CreateTeacherResultDto, actor: { sub: number }) {
+  async create(dto: CreateTeacherResultDto, actor: { sub: number; role: string }) {
     const [{ today }] = await this.dataSource.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS today`);
     if (dto.examDate > today) throw new BadRequestException('Sana kelajakda bölişi mumkin emas.');
-    const studentName = dto.studentName.trim().replace(/\s+/g, ' ');
+    let studentName = dto.studentName.trim().replace(/\s+/g, ' ');
+    let groupName = dto.groupName.trim();
+    if (dto.groupResultId) {
+      // Ism va guruh ro'yxatdan olinadi: o'qituvchi boshqa o'quvchi nomini yoza olmaydi.
+      const [linked] = await this.dataSource.query(
+        `SELECT gr.student_name AS "studentName", g.name AS "groupName", gr.teacher_id AS "teacherId"
+         FROM group_results gr JOIN groups g ON g.id = gr.group_id WHERE gr.id = $1`, [dto.groupResultId]);
+      if (!linked || linked.teacherId !== actor.sub) throw new BadRequestException('O‘quvchi yozuvi topilmadi.');
+      studentName = linked.studentName;
+      groupName = linked.groupName;
+    }
     const certificateNo = dto.certificateNo.trim();
     const [duplicate] = await this.dataSource.query(
       `SELECT id FROM teacher_results
@@ -69,13 +80,19 @@ export class TeacherResultsService {
       }
     }
     const kpi = resultKpiThousands(kpiAmount);
-    const [row] = await this.dataSource.query(
-      `INSERT INTO teacher_results (teacher_id, teacher_name, student_name, group_name, type_id, score, organization,
-                                    certificate_no, exam_date, note, file_url, file_name, kpi)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-      [actor.sub, user?.full_name ?? 'Öqituvçi', studentName, dto.groupName.trim(), dto.typeId, dto.score.trim(),
-        dto.organization.trim(), certificateNo, dto.examDate, dto.note.trim(), dto.fileUrl, dto.fileName.trim(), kpi],
-    );
+    const row = await this.dataSource.transaction(async (db) => {
+      const [inserted] = await db.query(
+        `INSERT INTO teacher_results (teacher_id, teacher_name, student_name, group_name, type_id, score, organization,
+                                      certificate_no, exam_date, note, file_url, file_name, kpi)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+        [actor.sub, user?.full_name ?? 'Öqituvçi', studentName, groupName, dto.typeId, dto.score.trim(),
+          dto.organization.trim(), certificateNo, dto.examDate, dto.note.trim(), dto.fileUrl, dto.fileName.trim(), kpi],
+      );
+      if (dto.groupResultId) {
+        await this.groupResults.attachResult(db, dto.groupResultId, Number(inserted.id), { typeId: dto.typeId, score: dto.score }, actor);
+      }
+      return inserted;
+    });
     const [created] = await this.dataSource.query(`${RESULT_SELECT} WHERE id = $1`, [row.id]);
     return created;
   }
@@ -96,6 +113,7 @@ export class TeacherResultsService {
         [target.teacher_id, id,
           `“${target.student_name}” (${TYPE_LABELS[target.type_id] ?? target.type_id}) natijasi notöğri deb topildi. Sabab: ${reason}. ${target.kpi} KPI bekor qilindi.`],
       );
+      await this.groupResults.onResultFlagged(manager, id);
     });
     const [updated] = await this.dataSource.query(`${RESULT_SELECT} WHERE id = $1`, [id]);
     return updated;

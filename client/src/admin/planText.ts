@@ -32,3 +32,20 @@ export function planNote(data: MonthPlan): PlanNote {
 
 /** Moliya sahifasi rejani yangilaganda topbar ham darhol yangilansin. */
 export const PLAN_EVENT = 'month-plan:update';
+
+/**
+ * Reja rangi (HSL hue): chegaradan uzoq bo'lsa qizil (0), yaqinlashgan sari sariq (~45),
+ * chegaradan o'tgach yashil (95) va 100 % ga yetgan sari to'qroq yashil (140).
+ */
+export function planHue(data: MonthPlan): number {
+  const target = data.minPercent > 0 ? Math.min(100, data.minPercent) : 100;
+  if (data.percent < target) return Math.round(Math.max(0, Math.min(1, data.percent / target)) ** 2 * 48);
+  const above = target >= 100 ? 1 : Math.min(1, (data.percent - target) / (100 - target));
+  return Math.round(95 + above * 45);
+}
+
+/** Reja paneli uchun CSS ranglari (fon, chegara, matn, chiziq). */
+export function planColors(data: MonthPlan): Record<string, string> {
+  const h = planHue(data);
+  return { '--plan-bg': `hsl(${h} 90% 96%)`, '--plan-border': `hsl(${h} 70% 78%)`, '--plan-ink': `hsl(${h} 75% 22%)`, '--plan-bar': `hsl(${h} 72% 42%)` };
+}

@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { AlertTriangle, Boxes, ChartNoAxesCombined, ClipboardCheck, ClipboardList, GraduationCap, HandCoins, Loader2, Printer, ReceiptText, Store, Warehouse, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Boxes, ChartNoAxesCombined, ClipboardCheck, ClipboardList, GraduationCap, HandCoins, Loader2, MessageSquarePlus, Printer, ReceiptText, Store, Warehouse, type LucideIcon } from 'lucide-react'
 import { Outlet } from 'react-router-dom'
 
 import MgShell from './MgShell'
@@ -20,6 +20,7 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'Öquvçilar', to: '/sales', icon: GraduationCap, end: false, section: 'KITOB VA PUL', tone: '#c79bff' },
 		{ label: 'Tölovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
 		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
+		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'ISH', tone: '#9ad27c' },
 	],
 	warehouse: [
 		{ label: 'Umumiy köriniş', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
@@ -29,6 +30,7 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'Tölovlar', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
 		{ label: 'Naşriyot hisobi', to: '/supplier', icon: HandCoins, end: false, section: 'KITOB VA PUL', tone: '#f6c85f' },
 		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
+		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'ISH', tone: '#9ad27c' },
 	],
 }
 

@@ -27,19 +27,19 @@ type Mode = "accountant" | "manager";
 
 const TABS: Record<Mode, { value: DealStatus; label: string }[]> = {
   accountant: [
-    { value: "pending", label: "Suhbat kutmoqda" },
+    { value: "pending", label: "Moliyaçi bilan suhbat kutmoqda" },
     { value: "agreed", label: "Kelişilgan" },
     { value: "declined", label: "Rad etilgan" },
   ],
   manager: [
     { value: "agreed", label: "Guruh kutmoqda" },
-    { value: "pending", label: "Suhbat kutmoqda" },
+    { value: "pending", label: "Moliyaçi bilan suhbat kutmoqda" },
     { value: "declined", label: "Rad etilgan" },
   ],
 };
 
 const EMPTY: Record<DealStatus, string> = {
-  pending: "Suhbat kutayotgan öquvçi yöq. Imtihondan ötganlar şu yerda paydo böladi.",
+  pending: "Moliyaçi bilan suhbat kutayotgan öquvçi yöq. Imtihondan ötganlar şu yerda paydo böladi.",
   agreed: "Guruh kutayotgan öquvçi yöq.",
   declined: "Rad etilgan öquvçi yöq.",
 };
@@ -86,7 +86,7 @@ export default function DealsPage({ mode }: { mode: Mode }) {
     <div className="admin-page">
       <PageHeader
         icon={<Handshake size={24} />}
-        title={mode === "accountant" ? "Suhbat" : "Guruhga qöyiş"}
+        title={mode === "accountant" ? "Narx suhbati (moliyaçi)" : "Guruhga qöyiş"}
         description={
           mode === "accountant"
             ? "Imtihondan ötgan öquvçilar bilan kurs narxlari haqida kelişing. Guruhga qöyişni menejer bajaradi."

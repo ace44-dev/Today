@@ -227,7 +227,10 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Dollar kursini (söm) kiriting.');
     }
     if (dto.levels !== undefined) {
-      if (!key.startsWith('result_')) throw new BadRequestException('Daraja jadvali faqat natija qoidalari uçun.');
+      if (!key.startsWith('result_') && key !== 'staff_attendance') throw new BadRequestException('Daraja jadvali faqat natija va davomat qoidalari uçun.');
+      if (key === 'staff_attendance' && dto.levels.some((l) => { const n = Number(l.label.trim().replace('%', '')); return !Number.isFinite(n) || n <= 0 || n > 100; })) {
+        throw new BadRequestException('Davomat pog‘onasi foiz bölişi kerak: masalan 90, 95 yoki 100.');
+      }
       const labels = dto.levels.map((level) => level.label.trim().toLowerCase());
       if (new Set(labels).size !== labels.length) throw new BadRequestException('Darajalar nomi takrorlanmasin.');
     }

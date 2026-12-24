@@ -17,7 +17,7 @@ const STATUS: Record<DayStatus, { label: string; style: string }> = {
   done: { label: "Ketdi", style: "bg-emerald-50 text-emerald-700" },
   late: { label: "Kech qoldi", style: "bg-amber-50 text-amber-700" },
   absent: { label: "Kelmadi", style: "bg-red-50 text-red-600" },
-  upcoming: { label: "Kutilmoqda", style: "bg-gray-100 text-gray-600" },
+  upcoming: { label: "Smena hali boşlanmagan", style: "bg-gray-100 text-gray-600" },
   off: { label: "Dam", style: "bg-gray-100 text-gray-500" },
   leave: { label: "Ta’tilda", style: "bg-sky-50 text-sky-700" },
   rejected: { label: "Rad etilgan", style: "bg-red-50 text-red-600" },

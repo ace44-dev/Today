@@ -12,7 +12,7 @@ import { Badge, Dialog, inputClass, primaryButton, secondaryButton } from "./ui"
 
 
 const stateOf = (a: ExamAssignment) => {
-  if (a.status === "pending") return { label: "Kutilmoqda", cls: "bg-amber-50 text-amber-700" };
+  if (a.status === "pending") return { label: "Xodim hali boşlamagan", cls: "bg-amber-50 text-amber-700" };
   if (a.status === "started") return { label: "Topşirmoqda", cls: "bg-blue-50 text-blue-700" };
   if (a.needsGrading) return { label: "Baholanmoqda", cls: "bg-blue-50 text-blue-700" };
   return { label: `${a.level ? `${a.level.level} · ` : ""}${a.score ?? 0} / ${a.maxScore ?? 0} ball`, cls: "bg-green-50 text-green-700" };

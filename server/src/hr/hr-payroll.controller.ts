@@ -35,7 +35,7 @@ export class HrPayrollController {
   @Post('leaves/:id/decide')
   @HttpCode(HttpStatus.OK)
   decide(@Param('id', ParseIntPipe) id: number, @Body() dto: LeaveDecisionDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
-    return this.payroll.decide(id, dto, request.user!.sub, scope);
+    return this.payroll.decide(id, dto, { userId: request.user!.sub, role: request.user!.role }, scope);
   }
 
   @Roles('superadmin', 'hr', 'accountant', 'chief_accountant')

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, FileText, Plus, Trophy, Upload } from 'lucide-react';
 import { getAdminUser } from '../services/auth';
 import { getTeacherDashboard, getTeacherGroup, type TeacherGroup } from '../services/teacherApi';
@@ -26,6 +27,17 @@ export default function TeacherResultsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [open, setOpen] = useState(false);
+  // «Tugatilgan guruhlar»dan kelganda: o'quvchi va guruh qulflangan, natija shu o'quvchiga bog'lanadi.
+  const [params, setParams] = useSearchParams();
+  const [linkedId, setLinkedId] = useState<number | null>(null);
+  useEffect(() => {
+    const id = Number(params.get('gr'));
+    if (!id) return;
+    setLinkedId(id);
+    setForm((current) => ({ ...current, studentName: params.get('name') ?? '', groupName: params.get('group') ?? '' }));
+    setError(''); setNotice(''); setOpen(true);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   useEffect(() => { getTeacherDashboard().then((data) => setGroups(data.groups)).catch(() => setGroups([])); }, []);
 
@@ -74,15 +86,16 @@ export default function TeacherResultsPage() {
     setError(''); setNotice('');
     if (!user) { setError('Qayta kiring.'); return; }
     setSaving(true);
-    const result = await addResult({ ...form, file });
+    const result = await addResult({ ...form, file, groupResultId: linkedId ?? undefined });
     setSaving(false);
     if (!result.ok) { setError(result.error); return; }
     setNotice(`Natija saqlandi. +${kpiPreview} KPI berildi.`);
     setForm({ ...emptyForm, examDate: today() });
+    setLinkedId(null);
     setFile(null); setFileKey((key) => key + 1); setOpen(false);
   }
 
-  function openModal() { setError(''); setNotice(''); setOpen(true); }
+  function openModal() { setError(''); setNotice(''); setLinkedId(null); setForm({ ...emptyForm, examDate: today() }); setOpen(true); }
 
   return <div className="tp-page tp-narrow">
     <header className="tp-head tp-head-row">
@@ -118,17 +131,18 @@ export default function TeacherResultsPage() {
       </div>)}
     </div>}
 
-    {open && <TpModal title="Yangi natija" onClose={() => setOpen(false)} wide>
+    {open && <TpModal title={linkedId ? `Natija: ${form.studentName}` : 'Yangi natija'} onClose={() => { setOpen(false); setLinkedId(null); }} wide>
       <form className="tp-form" onSubmit={submit}>
         {error && <p className="tp-alert" role="alert">{error}</p>}
+        {linkedId && <p className="tp-notice">Tugatilgan guruh «{form.groupName}» o‘quvçisi: natija shu o‘quvçiga yoziladi.</p>}
         <div className="tp-form-grid">
-          <label className="tp-field">Guruh
+          <label className="tp-field" style={linkedId ? { display: "none" } : undefined}>Guruh
             <select value={form.groupName} onChange={(event) => { update('groupName', event.target.value); update('studentName', ''); }}>
               <option value="">Tanlanmagan</option>
               {groups.map((group) => <option key={group.id} value={group.name}>{group.name}</option>)}
             </select>
           </label>
-          <label className="tp-field">Öquvçi (ism-familiya)
+          <label className="tp-field" style={linkedId ? { display: "none" } : undefined}>Öquvçi (ism-familiya)
             <input value={form.studentName} onChange={(event) => update('studentName', event.target.value)} list="tp-result-students" required autoComplete="off" placeholder={students.length ? 'Röyxatdan tanlang yoki yozing' : ''} />
             <datalist id="tp-result-students">{students.map((name) => <option key={name} value={name} />)}</datalist>
           </label>

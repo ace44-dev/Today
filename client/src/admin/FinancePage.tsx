@@ -579,6 +579,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const [spentAt, setSpentAt] = useState(todayIso());
   const [note, setNote] = useState("");
   const [receiptUrl, setReceiptUrl] = useState("");
+  const [method, setMethod] = useState<"cash" | "card">("cash");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -587,7 +588,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     setSaving(true);
     setError("");
     try {
-      await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim(), receiptUrl: receiptUrl || undefined });
+      await createExpense({ category: category.trim(), amount: Number(amount), spentAt, note: note.trim(), receiptUrl: receiptUrl || undefined, method });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bölmadi.");
@@ -609,6 +610,11 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         <label className="block text-sm font-semibold text-gray-700">Sana
           <input type="date" required max={todayIso()} value={spentAt} onChange={(e) => setSpentAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
+      </div>
+      <div className="flex gap-2" role="group" aria-label="Qaysi puldan">
+        {(["cash", "card"] as const).map((m) => (
+          <button key={m} type="button" onClick={() => setMethod(m)} className={`flex-1 rounded-xl border px-3 py-2 text-sm font-semibold ${method === m ? "border-green-600 bg-green-50 text-green-800" : "border-gray-200 text-gray-700"}`}>{m === "cash" ? "Naqd (kassadan)" : "Karta yoki hisobdan"}</button>
+        ))}
       </div>
       <label className="block text-sm font-semibold text-gray-700">Nimaga işlatildi
         <textarea required minLength={5} maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan: dekabr ijarasi, 2-xona uçun 4 ta stul" className={`mt-1.5 ${inputClass}`} />

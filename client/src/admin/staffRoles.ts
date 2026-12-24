@@ -17,6 +17,7 @@ export const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "chief_accountant", label: "Bosh moliyachi (hamma filial)" },
   { value: "head_teacher", label: "Head teacher (akademik nazorat)" },
   { value: "support_teacher", label: "Support teacher (qoldirilgan darslar)" },
+  { value: "sales", label: "Sotuv (saytdan kelgan arizalar, qöng‘iroqlar)" },
 ];
 
 export const roleLabel = (role: StaffUser["role"]) => ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;

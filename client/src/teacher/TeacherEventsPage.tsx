@@ -143,7 +143,7 @@ export default function TeacherEventsPage() {
               <small>Rol: {role?.name} · {STATUS_LABEL[event.status]}{missed ? ' · qatnaşmagan deb belgilangan' : ''}</small>
             </div>
             <span className={`tp-chip ${earned ? 'is-live' : missed ? 'is-missing' : 'is-next'}`}>{earned ? `+${role?.kpi} ming söm` : missed ? '0 söm' : event.status === 'active' ? `${role?.kpi} ming söm kutilmoqda` : '0 söm'}</span>
-            {event.status !== 'cancelled' && <button type="button" className="tp-btn" disabled={hasPending} onClick={() => openAppeal(event)}><Scale size={14} /> {hasPending ? 'Körib çiqilmoqda' : 'Apellyatsiya'}</button>}
+            {event.status !== 'cancelled' && <button type="button" className="tp-btn" disabled={hasPending} onClick={() => openAppeal(event)}><Scale size={14} /> {hasPending ? 'Apellyatsiya körib çiqilmoqda' : 'Apellyatsiya'}</button>}
             {eventAppeals.length > 0 && <div className="tp-appeals">{eventAppeals.map((item) => <div key={item.id} className={`tp-appeal is-${item.status}`}>
               <b>Apellyatsiya: {item.status === 'pending' ? 'körib çiqilmoqda' : item.status === 'accepted' ? 'qabul qilindi' : 'rad etildi'}</b>
               <span>{item.reason}</span>

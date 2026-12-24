@@ -203,11 +203,11 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 /** Jarimalar sahifasidagi maydonlar (faqat superadmin). */
-export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty"];
+export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty"];
 /** Maoş va sinov sahifasidagi maydonlar. */
 export const SALARY_FIELDS: readonly PayField[] = PAY_FIELDS.filter((f) => !FINE_FIELDS.includes(f));
 export type PayScope = "global" | "position" | "employee";
@@ -315,24 +315,27 @@ export const getEmployeeMonth = (employeeId: number, month: string) =>
 
 // ---- Ta'til so'rovlari va oylik hisob ----
 
-export type LeaveKind = "vacation" | "sick" | "day_off" | "unpaid";
+export type LeaveKind = "vacation" | "sick" | "day_off" | "unpaid" | "early_leave" | "late_arrival";
 export type LeaveStatus = "pending" | "approved" | "rejected" | "cancelled";
 export const LEAVE_KINDS: Array<{ value: LeaveKind; label: string; paid: boolean }> = [
   { value: "vacation", label: "Yillik ta’til", paid: true },
   { value: "sick", label: "Kasallik", paid: true },
   { value: "day_off", label: "Dam olish kuni", paid: true },
   { value: "unpaid", label: "Haqsiz ta’til", paid: false },
+  { value: "early_leave", label: "Erta ketiş (ruxsat)", paid: true },
+  { value: "late_arrival", label: "Kech keliş (ruxsat)", paid: true },
 ];
 export interface HrLeave {
   id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
   kind: LeaveKind; dateFrom: string; dateTo: string; days: number; reason: string | null; status: LeaveStatus;
   decisionNote: string | null; createdAt: string;
+  timeAt?: string | null; managerStatus?: "pending" | "approved" | "rejected" | null; managerNote?: string | null; managerName?: string | null; decidedByName?: string | null;
 }
 export const listLeaves = (params: { status?: string }) =>
   adminApi<{ items: HrLeave[]; counts: Partial<Record<LeaveStatus, number>> }>(`/hr/leaves${buildQuery(params)}`);
 export const decideLeave = (id: number, body: { decision: "approved" | "rejected"; note?: string }) =>
   adminApi<{ id: number }>(`/hr/leaves/${id}/decide`, { method: "POST", body: JSON.stringify(body) });
-export const createLeave = (body: { employeeId: number; kind: LeaveKind; dateFrom: string; dateTo: string; reason?: string }) =>
+export const createLeave = (body: { employeeId: number; kind: LeaveKind; dateFrom: string; dateTo: string; reason?: string; timeAt?: string }) =>
   adminApi<{ id: number }>(`/hr/leaves`, { method: "POST", body: JSON.stringify(body) });
 
 export type PayrollStatus = "draft" | "approved" | "paid";
@@ -340,10 +343,10 @@ export interface PayrollRow {
   id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
   base: number; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
   lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number;
-  lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; courseFails?: number; courseFine?: number; probationDeduction: number;
+  lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; courseFails?: number; courseFine?: number; earlyMin?: number; earlyFine?: number; breakLateMin?: number; breakFine?: number; noCheckoutDays?: number; noCheckoutFine?: number; permitMin?: number; permitDays?: number; permitFine?: number; attendancePct?: number | null; attendanceBonus?: number; probationDeduction: number;
   adjustmentsTotal: number; net: number; status: PayrollStatus; paidAt: string | null;
 }
-export interface PayrollList { month: string; items: PayrollRow[]; totals: { base: number; net: number; deductions: number } }
+export interface PayrollList { month: string; items: PayrollRow[]; totals: { base: number; net: number; deductions: number; bonus?: number } }
 export interface PayrollAdjustment { id: number; kind: "bonus" | "deduction"; amount: number; note: string }
 export const listPayroll = (month: string) => adminApi<PayrollList>(`/hr/payroll${buildQuery({ month })}`);
 export const generatePayroll = (month: string) =>
@@ -492,7 +495,7 @@ export const uploadGuideFile = (kind: "video" | "document" | "image", file: File
 };
 
 /* ---- Jarimalar tarixi (superadmin) ---- */
-export type FineKind = "late" | "leave" | "exam" | "absent" | "course";
+export type FineKind = "late" | "leave" | "exam" | "absent" | "course" | "early" | "break" | "no_checkout" | "permit";
 export interface HrFine {
   id: number; employeeId: number; fullName: string; positionName: string | null; filialName: string | null;
   month: string; kind: FineKind; amount: number; details: string | null;

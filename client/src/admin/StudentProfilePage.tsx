@@ -179,7 +179,7 @@ function General({ data }: { data: StudentProfile }) {
           <Field label="Anketa töliqligi"><CompletenessBadge value={s.completeness} /></Field>
           <Field label="Röyxatdan ötgan">{formatDate(s.createdAt)}</Field>
           <Field label="Kim röyxatga oldi">{s.registeredByName}</Field>
-          <Field label="Imtihon holati">{{ waiting: "Kutmoqda", in_progress: "Jarayonda", completed: "Tugatgan" }[s.examStatus]}</Field>
+          <Field label="Imtihon holati">{{ waiting: "Imtihonga hali kirmagan", in_progress: "Imtihon ketmoqda", completed: "Imtihonni topşirgan" }[s.examStatus]}</Field>
           <Field label="Psixologik sörovnoma">{s.psychSubmitted ? "Topşirgan" : "Topşirmagan"}</Field>
         </dl>
       </Section>

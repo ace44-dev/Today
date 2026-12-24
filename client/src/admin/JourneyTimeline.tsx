@@ -59,7 +59,7 @@ export default function JourneyTimeline({ studentId }: { studentId: string }) {
                 </div>
               </div>
               <p className="mt-2 min-h-5 text-xs text-gray-600">
-                {step.state === "done" && step.at ? formatIsoDate(step.at.slice(0, 10)) : step.state === "waiting" ? "Kutilmoqda" : step.state === "declined" ? "Töxtagan" : "Hozir şu qadam"}
+                {step.state === "done" && step.at ? formatIsoDate(step.at.slice(0, 10)) : step.state === "waiting" ? "Oldingi qadam tugaşini kutmoqda" : step.state === "declined" ? "Töxtagan (rad etildi)" : `Hozir navbat: ${step.owner.toLowerCase()}`}
                 {step.by && step.state === "done" ? ` · ${step.by}` : ""}
               </p>
               {step.detail && <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">{step.detail}</p>}

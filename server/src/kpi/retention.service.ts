@@ -101,8 +101,8 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
        ),
        departed AS (
          SELECT d.student_id,
-                bool_or(d.reason <> 'moved_group' AND (d.created_at AT TIME ZONE 'Asia/Tashkent')::date < b.next_start) AS real_left,
-                bool_or(d.reason = 'moved_group' AND (d.created_at AT TIME ZONE 'Asia/Tashkent')::date < b.next_start) AS moved
+                bool_or(NOT ('moved_group' = ANY(d.reasons) OR d.reason = 'moved_group') AND (d.created_at AT TIME ZONE 'Asia/Tashkent')::date < b.next_start) AS real_left,
+                bool_or(('moved_group' = ANY(d.reasons) OR d.reason = 'moved_group') AND (d.created_at AT TIME ZONE 'Asia/Tashkent')::date < b.next_start) AS moved
            FROM group_departures d, b
           WHERE d.group_id IN (SELECT id FROM mine) AND (d.created_at AT TIME ZONE 'Asia/Tashkent')::date >= b.start
           GROUP BY d.student_id

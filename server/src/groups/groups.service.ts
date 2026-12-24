@@ -10,7 +10,6 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { CreateGroupDto, RemoveGroupMemberDto, UpdateGroupDto } from './dto/group.dto.js';
-import { DEPARTURE_REASONS } from './departure-reasons.js';
 import { refreshLessonPlans } from '../school/lesson-plan-generator.js';
 import { buildTeacherNotice } from './teacher-notice.js';
 import { groupOwnerSql, isHeadManager, ownerColumn, type GroupOwner, type GroupOwnerRole } from './group-owner.js';
@@ -22,7 +21,7 @@ const SELECT = `
          g.teacher_user_id AS "teacherId", t.full_name AS "teacherName",
          g.manager_user_id AS "managerId", mu.full_name AS "managerName",
          g.accountant_user_id AS "accountantId", au.full_name AS "accountantName",
-         g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt",
+         g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt", g.ended_at AS "endedAt", g.result_deadline::text AS "resultDeadline",
          (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
   FROM groups g
   LEFT JOIN rooms r ON r.id = g.room_id
@@ -434,7 +433,52 @@ export class GroupsService {
     );
   }
 
+  /** Ketish sabablari ro'yxati (faollari birinchi, tartib bo'yicha). */
+  async departureReasons() {
+    return this.dataSource.query(
+      `SELECT key, label, sort, is_active AS "isActive" FROM departure_reasons ORDER BY is_active DESC, sort, label`,
+    );
+  }
+
+  /** Yangi sabab: nomi takrorlansa mavjudi qaytadi (va kerak bo'lsa yana faollashadi). */
+  async createDepartureReason(label: string, actorId: number) {
+    const name = label.trim().replace(/\s+/g, ' ');
+    if (name.length < 3) throw new BadRequestException('Sababni kamida 3 harf bilan yozing.');
+    const [existing] = await this.dataSource.query(`SELECT key FROM departure_reasons WHERE lower(label) = lower($1)`, [name]);
+    if (existing) {
+      await this.dataSource.query(`UPDATE departure_reasons SET is_active = true WHERE key = $1`, [existing.key]);
+      const [row] = await this.dataSource.query(`SELECT key, label, sort, is_active AS "isActive" FROM departure_reasons WHERE key = $1`, [existing.key]);
+      return row;
+    }
+    const key = `c_${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+    const [row] = await this.dataSource.query(
+      `INSERT INTO departure_reasons (key, label, sort, created_by) VALUES ($1, $2, 500, $3)
+       RETURNING key, label, sort, is_active AS "isActive"`,
+      [key, name, actorId],
+    );
+    return row;
+  }
+
+  async updateDepartureReason(key: string, dto: { label?: string; isActive?: boolean }) {
+    const name = dto.label?.trim().replace(/\s+/g, ' ');
+    if (name) {
+      const [clash] = await this.dataSource.query(`SELECT key FROM departure_reasons WHERE lower(label) = lower($1) AND key <> $2`, [name, key]);
+      if (clash) throw new BadRequestException('Bunday sabab ro‘yxatda bor.');
+    }
+    const [row] = await this.dataSource.query(
+      `UPDATE departure_reasons SET label = COALESCE($2, label), is_active = COALESCE($3, is_active) WHERE key = $1
+       RETURNING key, label, sort, is_active AS "isActive"`,
+      [key, name || null, dto.isActive ?? null],
+    );
+    if (!row) throw new NotFoundException('Sabab topilmadi.');
+    return row;
+  }
+
   async removeMember(groupId: number, studentId: string, dto: RemoveGroupMemberDto, actorId?: number) {
+    const reasons = [...new Set((dto.reasons?.length ? dto.reasons : dto.reason ? [dto.reason] : []).map((key) => key.trim()).filter(Boolean))];
+    if (reasons.length === 0) throw new BadRequestException('Ketish sababini tanlang.');
+    const known: { key: string }[] = await this.dataSource.query(`SELECT key FROM departure_reasons WHERE key = ANY($1::varchar[])`, [reasons]);
+    if (known.length !== reasons.length) throw new BadRequestException('Sabablardan biri topilmadi: ro‘yxatni yangilang.');
     await this.dataSource.transaction(async (manager) => {
       const deleted = await manager.query(
         `DELETE FROM group_members WHERE group_id = $1 AND student_id = $2
@@ -443,9 +487,9 @@ export class GroupsService {
       );
       if (!returnedRows(deleted)[0]) throw new NotFoundException('Öquvçi guruhda yöq.');
       await manager.query(
-        `INSERT INTO group_departures (group_id, student_id, reason, note, removed_by)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [groupId, studentId, dto.reason, (dto.note ?? '').trim().slice(0, 300), actorId ?? null],
+        `INSERT INTO group_departures (group_id, student_id, reason, reasons, note, removed_by)
+         VALUES ($1, $2, $3, $4::varchar[], $5, $6)`,
+        [groupId, studentId, reasons[0], reasons, (dto.note ?? '').trim().slice(0, 300), actorId ?? null],
       );
       await manager.query(
         `UPDATE school_students SET is_active = false
@@ -470,10 +514,12 @@ export class GroupsService {
   async departures(days: number, scope: FilialScope) {
     const items: Array<{
       id: number; studentId: string; fullName: string; groupId: number; groupName: string;
-      reason: string; note: string; removedBy: string | null; at: string;
+      reason: string; reasons: string[]; reasonLabels: string[]; note: string; removedBy: string | null; at: string;
     }> = await this.dataSource.query(
       `SELECT d.id, d.student_id AS "studentId", i.full_name AS "fullName", d.group_id AS "groupId",
-              g.name AS "groupName", d.reason, d.note, u.full_name AS "removedBy", d.created_at AS at
+              g.name AS "groupName", d.reason, d.reasons, d.note, u.full_name AS "removedBy", d.created_at AS at,
+              ARRAY(SELECT COALESCE(r.label, k) FROM unnest(CASE WHEN cardinality(d.reasons) > 0 THEN d.reasons ELSE ARRAY[d.reason] END) WITH ORDINALITY AS x(k, n)
+                    LEFT JOIN departure_reasons r ON r.key = x.k ORDER BY x.n) AS "reasonLabels"
        FROM group_departures d
        JOIN student_intakes i ON i.id = d.student_id
        JOIN groups g ON g.id = d.group_id
@@ -483,11 +529,15 @@ export class GroupsService {
        LIMIT 500`,
       [days, scope.ids],
     );
+    const labels = new Map<string, string>(
+      (await this.departureReasons()).map((row: { key: string; label: string }) => [row.key, row.label]),
+    );
     const counts = new Map<string, number>();
-    for (const item of items) counts.set(item.reason, (counts.get(item.reason) ?? 0) + 1);
-    const byReason = Object.entries(DEPARTURE_REASONS)
-      .map(([reason, label]) => ({ reason, label, count: counts.get(reason) ?? 0 }))
-      .filter((row) => row.count > 0)
+    for (const item of items) {
+      for (const key of item.reasons?.length ? item.reasons : [item.reason]) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const byReason = [...counts.entries()]
+      .map(([reason, count]) => ({ reason, label: labels.get(reason) ?? reason, count }))
       .sort((a, b) => b.count - a.count);
     return { days, total: items.length, byReason, items };
   }

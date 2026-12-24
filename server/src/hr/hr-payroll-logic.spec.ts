@@ -73,6 +73,10 @@ describe('kech qolish jarimasi', () => {
   });
   it('bepul limit ichida jarima yo\'q', () => {
     expect(computePayroll({ ...base, presentDates: present, lateMinutes: 30, latePenaltyPerMin: 1_000, lateFreeMin: 30 }).lateDeduction).toBe(0);
+    // Katta pog'ona: 70 daqiqalik kun bitta katta jarima, 20 daqiqalik kun daqiqasiga.
+    expect(computePayroll({ ...base, presentDates: present, lateMinutes: 90, lateDayMinutes: [70, 20], latePenaltyPerMin: 1_000,
+      lateBigAfterMin: 60, lateBigPenalty: 50_000 }).lateDeduction).toBe(70_000);
+    expect(computePayroll({ ...base, presentDates: present, lateMinutes: 90, lateDayMinutes: [70, 20], latePenaltyPerMin: 1_000 }).lateDeduction).toBe(90_000);
   });
   it('jarima oylikdan oshib ketmaydi', () => {
     const r = computePayroll({ ...base, presentDates: present, lateMinutes: 100_000, latePenaltyPerMin: 1_000 });
@@ -110,5 +114,30 @@ describe('kech qolish jarimasi', () => {
       expect(w.fines.absent).toBe(80_000);
       expect(r.net - w.net).toBe(-80_000);
     });
+  });
+});
+
+describe('erta ketish, tanaffus, ruxsat va davomat KPI', () => {
+  const present = monthDates('2026-11');
+  it('har jarima alohida hisoblanadi va oylikdan ayriladi', () => {
+    const r = computePayroll({ ...base, presentDates: present, lateMinutes: 0,
+      earlyMinutes: 30, earlyPenaltyPerMin: 1_000, breakLateMinutes: 10, breakPenaltyPerMin: 500,
+      noCheckoutDays: 2, noCheckoutPenalty: 20_000, permitMinutes: 60, permitPenaltyPerMin: 100 });
+    expect([r.earlyFine, r.breakFine, r.noCheckoutFine, r.permitFine]).toEqual([30_000, 5_000, 40_000, 6_000]);
+    expect(r.net).toBe(2_100_000 - 81_000);
+  });
+  it('davomat KPI: eng yuqori yetgan pog\'ona qo\'shiladi', () => {
+    const tiers = [{ percent: 90, amount: 100_000 }, { percent: 100, amount: 300_000 }, { percent: 95, amount: 200_000 }];
+    const full = computePayroll({ ...base, presentDates: present, lateMinutes: 0, attendanceTiers: tiers });
+    expect(full.attendancePct).toBe(100);
+    expect(full.attendanceBonus).toBe(300_000);
+    expect(full.net).toBe(2_100_000 + 300_000);
+    const none = computePayroll({ ...base, presentDates: [], lateMinutes: 0, attendanceTiers: tiers });
+    expect(none.attendanceBonus).toBe(0);
+  });
+  it('bekor qilingan erta ketish jarimasi hisobga olinmaydi', () => {
+    const r = computePayroll({ ...base, presentDates: present, lateMinutes: 0, earlyMinutes: 30, earlyPenaltyPerMin: 1_000, waived: ['early'] });
+    expect(r.fines.early).toBe(30_000);
+    expect(r.earlyFine).toBe(0);
   });
 });
