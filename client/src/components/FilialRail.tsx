@@ -13,6 +13,11 @@ import './filial-rail.css';
 const RAIL_ROLES = ['superadmin', 'yurist', 'hr'];
 /** Kirish va Telegram sahifalarida panel emas, shuning uchun filial ustuni chiqmaydi (eski sessiya qolgan bo'lsa ham). */
 const NO_RAIL_PATH = /^\/(?:login|telegram)(?:\/|$)/;
+/** Panel subdomeni (superadmin., hr., yurist. ...): u yerda hamma sahifa panel. */
+const PANEL_HOST = /^(?:superadmin|manager|admin|qabul|teacher|publisher|examiner|warehouse|branch|yurist|accountant|hr|support|author|sotuv)\./i;
+/** Asosiy saytda (todaytalim.uz) faqat shu yo'llar panel; qolgani ochiq sayt (bosh sahifa, /kurs, /vakansiya) — ustun chiqmaydi. */
+const PANEL_PATH = /^\/(?:admin|hr|yurist|accountant|support|sotuv|author|teacher|publisher|warehouse|branch|examiner|tablet)(?:\/|$)/;
+const isPanelPage = (pathname: string) => PANEL_HOST.test(window.location.hostname) || PANEL_PATH.test(pathname);
 
 /**
  * Chap chetdagi filial ustuni: superadmin va bir nechta filialga biriktirilgan yurist uchun.
@@ -23,7 +28,7 @@ export default function FilialRail() {
   const location = useLocation();
   const navigate = useNavigate();
   const role = getAdminToken() ? getAdminUser()?.role : undefined;
-  const eligible = Boolean(role && RAIL_ROLES.includes(role)) && !NO_RAIL_PATH.test(location.pathname);
+  const eligible = Boolean(role && RAIL_ROLES.includes(role)) && !NO_RAIL_PATH.test(location.pathname) && isPanelPage(location.pathname);
   const [filials, setFilials] = useState<FilialLite[]>([]);
   const [pending, setPending] = useState<Record<number, number>>({});
   const [active, setActive] = useState(() => getActiveFilial() ?? 'all');
