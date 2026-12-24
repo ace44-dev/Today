@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { awardKpi } from '../kpi/kpi-rules.js';
-import { makeSlug, phoneKey, pickLead } from './sales-logic.js';
+import { firstMonthPaid, firstMonthRequired, makeSlug, phoneKey, pickLead } from './sales-logic.js';
 
 type Actor = { sub: number; role: string };
 type Db = DataSource | EntityManager;
@@ -91,12 +91,54 @@ async function linkLead(db: Db, leadId: number, studentId: string, studentName: 
   );
   if (!lead) return;
   if (lead.assigneeId) {
-    await awardKpi(db, { userId: lead.assigneeId, ruleKey: 'sales_enrolled', refType: 'lead', refId: leadId, label: `Sotuv: ${studentName}` });
     await db.query(
       `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'sales', $2, $3)`,
-      [lead.assigneeId, 'Leadingiz o‘quvchi bo‘ldi', `${studentName} markazda ro‘yxatdan o‘tdi (lead #${leadId}).`],
+      [lead.assigneeId, 'Leadingiz o‘quvchi bo‘ldi', `${studentName} markazda ro‘yxatdan o‘tdi (lead #${leadId}). Birinchi oylik to‘lovi to‘liq qilinganda KPI yoziladi.`],
     );
   }
+  // O'quvchi allaqachon to'lagan bo'lishi mumkin (qo'lda bog'lash holati).
+  await settleLeadKpi(db, studentId);
+}
+
+/**
+ * Lead bog'langan o'quvchi birinchi oylik to'lovni (guruhlar ichida eng kichik birinchi oy narxi) to'liq qilsa,
+ * leadga biriktirilgan sotuvchiga `sales_enrolled` KPI'si yoziladi. To'lov yoki guruhga qo'shishdan keyin chaqiriladi;
+ * takror chaqirish xavfsiz (KPI bir lead uchun bir marta yoziladi).
+ */
+export async function settleLeadKpi(db: Db, studentId: string): Promise<boolean> {
+  const [lead] = await db.query(
+    `SELECT l.id, l.assignee_id AS "assigneeId", si.full_name AS "studentName"
+       FROM sales_leads l JOIN student_intakes si ON si.id = l.student_id WHERE l.student_id = $1 AND l.assignee_id IS NOT NULL LIMIT 1`,
+    [studentId],
+  );
+  if (!lead) return false;
+  const fees: Array<{ fee: number | null }> = await db.query(
+    `SELECT COALESCE(m.first_month_fee, m.monthly_fee_override, g.monthly_fee)::float8 AS fee
+       FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.student_id = $1`,
+    [studentId],
+  );
+  const [{ paid }] = await db.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS paid FROM payments WHERE student_id = $1`, [studentId]);
+  if (!firstMonthPaid(Number(paid), firstMonthRequired(fees.map((row) => row.fee)))) return false;
+  await awardKpi(db, { userId: lead.assigneeId, ruleKey: 'sales_enrolled', refType: 'lead', refId: lead.id, label: `Sotuv: ${lead.studentName}` });
+  return true;
+}
+
+/** Saytdagi "ariza qoldirish" formasidan kelgan ariza sotuv bo'limida lead bo'ladi (tug'ilgan sanasiz) va sotuvchilarga xabar boradi. */
+export async function createLeadFromApplication(db: Db, application: { fullName: string; phone: string; course: string }): Promise<void> {
+  const digits = phoneKey(application.phone);
+  if (digits.length !== 9) return;
+  const [first, ...rest] = cleanName(application.fullName, 160).split(' ');
+  await db.query(
+    `INSERT INTO sales_leads (source, first_name, last_name, phone, phone_digits, course)
+     VALUES ('site', $1, $2, $3, $4, $5)`,
+    [first.slice(0, 80), rest.join(' ').slice(0, 80), cleanName(application.phone, 30), digits, cleanName(application.course, 150) || null],
+  );
+  const ids: number[] = (await db.query(`SELECT id FROM users WHERE role = 'sales' AND is_active`)).map((row: { id: number }) => row.id);
+  if (ids.length === 0) return;
+  await db.query(
+    `INSERT INTO user_notifications (user_id, kind, title, body) SELECT unnest($1::int[]), 'sales', 'Yangi lead', $2`,
+    [ids, `Saytdan ariza keldi: ${cleanName(application.fullName, 80)}`],
+  );
 }
 
 @Injectable()
