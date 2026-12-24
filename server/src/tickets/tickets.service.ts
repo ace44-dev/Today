@@ -7,6 +7,10 @@ export type Department = (typeof DEPARTMENTS)[number];
 export const TICKET_STATUSES = ['new', 'in_progress', 'resolved', 'rejected'] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
+/** Anonim yuborish mumkin bo'lgan bo'limlar: muallifni faqat superadmin ko'radi. */
+export const ANONYMOUS_DEPARTMENTS: readonly Department[] = ['superadmin', 'hr', 'legal'];
+export const ANONYMOUS_NAME = 'Anonim xodim';
+
 export const DEPARTMENT_LABEL: Record<Department, string> = {
   superadmin: 'Rahbariyat (superadmin)', hr: 'HR bo‘limi', finance: 'Moliya bo‘limi', manager: 'Filial boshqaruvi (menejer)',
   academic: 'O‘quv bo‘limi (head teacher)', legal: 'Yurist',
@@ -24,7 +28,7 @@ function departmentsOf(role: string): Department[] {
 }
 
 const TICKET_SELECT = `
-  SELECT t.id, t.department, t.subject, t.status, t.filial_id AS "filialId", f.name AS "filialName",
+  SELECT t.id, t.department, t.is_anonymous AS "isAnonymous", t.subject, t.status, t.filial_id AS "filialId", f.name AS "filialName",
          t.author_id AS "authorId", a.full_name AS "authorName", a.role AS "authorRole",
          t.assignee_id AS "assigneeId", s.full_name AS "assigneeName", s.role AS "assigneeRole",
          ab.full_name AS "assignedByName", t.assigned_at AS "assignedAt",
@@ -61,6 +65,25 @@ export class TicketsService {
       [title, body, HANDLER_ROLES[department], filialId, except]);
   }
 
+  /**
+   * Anonim murojaatda muallif ismi, roli, filiali va yozuvlaridagi izi yashiriladi; faqat muallifning o'zi va superadmin ko'radi.
+   * Mas'ulga yo'naltirilgan xodim ham muallifni ko'rmaydi.
+   */
+  private present<T extends { isAnonymous?: boolean; authorId: number; posts?: { authorId: number; authorName?: string | null; authorRole?: string | null }[] }>(
+    row: T, viewer: { id: number; role: string }) {
+    if (!row.isAnonymous || viewer.role === 'superadmin' || row.authorId === viewer.id) return row;
+    const authorId = row.authorId;
+    return {
+      ...row,
+      authorId: 0,
+      authorName: ANONYMOUS_NAME,
+      authorRole: null,
+      filialId: null,
+      filialName: null,
+      posts: (row.posts ?? []).map((post) => (post.authorId === authorId ? { ...post, authorId: 0, authorName: ANONYMOUS_NAME, authorRole: null } : post)),
+    };
+  }
+
   private async notify(db: EntityManager, userId: number | null, title: string, body: string) {
     if (!userId) return;
     await db.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'ticket', $2, $3)`, [userId, title, body]);
@@ -69,7 +92,7 @@ export class TicketsService {
   /** Murojaatni ko'ra oladimi va mas'ul sifatidami. */
   private async access(db: DataSource | EntityManager, id: number, actor: Actor) {
     const [ticket] = await db.query(
-      `SELECT id, author_id AS "authorId", assignee_id AS "assigneeId", department, filial_id AS "filialId", status, subject
+      `SELECT id, author_id AS "authorId", assignee_id AS "assigneeId", is_anonymous AS "isAnonymous", department, filial_id AS "filialId", status, subject
        FROM staff_tickets WHERE id = $1`, [id]);
     if (!ticket) throw new NotFoundException('Murojaat topilmadi.');
     const me = await this.me(db, actor.sub);
@@ -91,7 +114,11 @@ export class TicketsService {
          OR (t.department = ANY($2::text[]) AND ($3::text <> 'manager' OR t.filial_id = $4::int)))
        ORDER BY (t.status IN ('new', 'in_progress')) DESC, t.updated_at DESC LIMIT 300`,
       [me.id, depts, me.role, me.filialId]);
-    return { mine, inbox, canRoute: me.role === 'superadmin' || depts.length > 0, departments: DEPARTMENT_LABEL };
+    return {
+      mine: mine.map((row: { isAnonymous: boolean; authorId: number }) => this.present(row, me)),
+      inbox: inbox.map((row: { isAnonymous: boolean; authorId: number }) => this.present(row, me)),
+      canRoute: me.role === 'superadmin' || depts.length > 0, departments: DEPARTMENT_LABEL,
+      anonymousDepartments: ANONYMOUS_DEPARTMENTS };
   }
 
   /** Yo'naltirish uchun xodimlar ro'yxati. */
@@ -104,7 +131,9 @@ export class TicketsService {
        WHERE u.is_active AND u.role NOT IN ('tablet', 'student') ORDER BY u.full_name LIMIT 1000`);
   }
 
-  async create(dto: { department: Department; subject: string; text: string }, actor: Actor) {
+  async create(dto: { department: Department; subject: string; text: string; anonymous?: boolean }, actor: Actor) {
+    const anonymous = dto.anonymous === true;
+    if (anonymous && !ANONYMOUS_DEPARTMENTS.includes(dto.department)) throw new BadRequestException('Bu bo‘limga anonim murojaat yuborib bo‘lmaydi.');
     const subject = dto.subject.trim();
     const text = dto.text.trim();
     if (subject.length < 3) throw new BadRequestException('Mavzuni yozing.');
@@ -112,13 +141,13 @@ export class TicketsService {
     return this.dataSource.transaction(async (db) => {
       const me = await this.me(db, actor.sub);
       const [ticket] = await db.query(
-        `INSERT INTO staff_tickets (author_id, filial_id, department, subject, author_seen_at) VALUES ($1, $2, $3, $4, now()) RETURNING id`,
-        [me.id, me.filialId, dto.department, subject]);
+        `INSERT INTO staff_tickets (author_id, filial_id, department, subject, author_seen_at, is_anonymous) VALUES ($1, $2, $3, $4, now(), $5) RETURNING id`,
+        [me.id, me.filialId, dto.department, subject, anonymous]);
       await db.query(`INSERT INTO staff_ticket_posts (ticket_id, author_id, text) VALUES ($1, $2, $3)`, [ticket.id, me.id, text]);
       await this.notifyHandlers(db, dto.department, me.filialId, `Yangi murojaat: ${subject}`,
-        `${me.fullName}: ${text.slice(0, 300)}`, me.id);
+        `${anonymous ? ANONYMOUS_NAME : me.fullName}: ${text.slice(0, 300)}`, me.id);
       const [row] = await db.query(`${TICKET_SELECT} WHERE t.id = $1`, [ticket.id]);
-      return row;
+      return this.present(row, me);
     });
   }
 
@@ -135,8 +164,9 @@ export class TicketsService {
       await db.query(`INSERT INTO staff_ticket_posts (ticket_id, author_id, text) VALUES ($1, $2, $3)`, [id, me.id, body]);
       if (author) {
         await db.query(`UPDATE staff_tickets SET updated_at = now(), author_seen_at = now(), staff_seen_at = NULL WHERE id = $1`, [id]);
-        if (ticket.assigneeId) await this.notify(db, ticket.assigneeId, `Murojaatga javob: ${ticket.subject}`, `${me.fullName}: ${body.slice(0, 300)}`);
-        else await this.notifyHandlers(db, ticket.department, ticket.filialId, `Murojaatga javob: ${ticket.subject}`, `${me.fullName}: ${body.slice(0, 300)}`, me.id);
+        const who = ticket.isAnonymous ? ANONYMOUS_NAME : me.fullName;
+        if (ticket.assigneeId) await this.notify(db, ticket.assigneeId, `Murojaatga javob: ${ticket.subject}`, `${who}: ${body.slice(0, 300)}`);
+        else await this.notifyHandlers(db, ticket.department, ticket.filialId, `Murojaatga javob: ${ticket.subject}`, `${who}: ${body.slice(0, 300)}`, me.id);
       } else if (staff) {
         await db.query(
           `UPDATE staff_tickets SET updated_at = now(), staff_seen_at = now(), author_seen_at = NULL,
@@ -144,7 +174,7 @@ export class TicketsService {
         await this.notify(db, ticket.authorId, `Murojaatingizga javob: ${ticket.subject}`, `${me.fullName}: ${body.slice(0, 300)}`);
       }
       const [row] = await db.query(`${TICKET_SELECT} WHERE t.id = $1`, [id]);
-      return row;
+      return this.present(row, me);
     });
   }
 
@@ -154,7 +184,8 @@ export class TicketsService {
       if (!handler) throw new ForbiddenException('Yo‘naltirish faqat superadmin yoki bo‘lim mas‘uli uchun.');
       const [target] = await db.query(`SELECT id, full_name AS "fullName", role FROM users WHERE id = $1 AND is_active`, [assigneeId]);
       if (!target || target.role === 'tablet') throw new BadRequestException('Xodim topilmadi.');
-      if (target.id === ticket.authorId) throw new BadRequestException('Murojaatni muallifining o‘ziga yo‘naltirib bo‘lmaydi.');
+      // Anonim murojaatda xato muallifni fosh qilib qo'yadi (xodimlarni birma-bir sinab topish mumkin), shuning uchun tekshirilmaydi.
+      if (!ticket.isAnonymous && target.id === ticket.authorId) throw new BadRequestException('Murojaatni muallifining o‘ziga yo‘naltirib bo‘lmaydi.');
       await db.query(
         `UPDATE staff_tickets SET assignee_id = $2, assigned_by = $3, assigned_at = now(), updated_at = now(),
            status = CASE WHEN status IN ('resolved', 'rejected') THEN status ELSE 'in_progress' END WHERE id = $1`,
@@ -165,7 +196,7 @@ export class TicketsService {
       await this.notify(db, target.id, `Sizga murojaat yo‘naltirildi: ${ticket.subject}`, `${me.fullName} yo‘naltirdi.${extra ? ` ${extra}` : ''} «Murojaatlar» bo‘limida ko‘ring.`);
       await this.notify(db, ticket.authorId, `Murojaatingiz mas‘ulga yo‘naltirildi`, `«${ticket.subject}»: ${target.fullName} ko‘rib chiqadi.`);
       const [row] = await db.query(`${TICKET_SELECT} WHERE t.id = $1`, [id]);
-      return row;
+      return this.present(row, me);
     });
   }
 
@@ -188,7 +219,7 @@ export class TicketsService {
         [id, me.id, `Holat: ${label}.${text ? ` ${text}` : ''}`]);
       await this.notify(db, ticket.authorId, `Murojaatingiz ${label}: ${ticket.subject}`, text || `${me.fullName} holatni o‘zgartirdi.`);
       const [row] = await db.query(`${TICKET_SELECT} WHERE t.id = $1`, [id]);
-      return row;
+      return this.present(row, me);
     });
   }
 

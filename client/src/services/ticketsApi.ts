@@ -5,17 +5,17 @@ export type TicketStatus = "new" | "in_progress" | "resolved" | "rejected";
 
 export interface TicketPost { id: number; authorId: number | null; authorName: string | null; authorRole: string | null; text: string; system: boolean; at: string }
 export interface Ticket {
-  id: number; department: Department; subject: string; status: TicketStatus; filialId: number | null; filialName: string | null;
-  authorId: number; authorName: string; authorRole: string;
+  id: number; department: Department; /** Anonim: muallifni faqat superadmin va muallifning o'zi ko'radi. */ isAnonymous: boolean; subject: string; status: TicketStatus; filialId: number | null; filialName: string | null;
+  authorId: number; authorName: string; authorRole: string | null;
   assigneeId: number | null; assigneeName: string | null; assigneeRole: string | null; assignedByName: string | null; assignedAt: string | null;
   resolution: string | null; resolvedByName: string | null; resolvedAt: string | null;
   authorSeenAt: string | null; staffSeenAt: string | null; createdAt: string; updatedAt: string; posts: TicketPost[];
 }
 export interface StaffUser { id: number; fullName: string; role: string; filialName: string | null }
 
-export const getTickets = () => adminApi<{ mine: Ticket[]; inbox: Ticket[]; canRoute: boolean; departments: Record<Department, string> }>("/tickets");
+export const getTickets = () => adminApi<{ mine: Ticket[]; inbox: Ticket[]; canRoute: boolean; departments: Record<Department, string>; anonymousDepartments: Department[] }>("/tickets");
 export const getTicketStaff = () => adminApi<StaffUser[]>("/tickets/staff");
-export const createTicket = (body: { department: Department; subject: string; text: string }) =>
+export const createTicket = (body: { department: Department; subject: string; text: string; anonymous?: boolean }) =>
   adminApi<Ticket>("/tickets", { method: "POST", body: JSON.stringify(body) });
 export const postTicket = (id: number, text: string) => adminApi<Ticket>(`/tickets/${id}/posts`, { method: "POST", body: JSON.stringify({ text }) });
 export const assignTicket = (id: number, assigneeId: number, note?: string) =>

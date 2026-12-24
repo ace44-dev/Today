@@ -77,6 +77,8 @@ async function cleanup() {
   await db.query(`DELETE FROM legal_cases WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM events WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM teacher_results WHERE student_name LIKE 'E2E %'`);
+  // Murojaat xabarlari haqiqiy superadminlarga ham boradi; test qoldig'ini tozalaymiz.
+  await db.query(`DELETE FROM user_notifications WHERE kind = 'ticket' AND title LIKE '%E2E %'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
 }
 
@@ -899,7 +901,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     // Xarajat cheki
     const receipt = await img();
-    const expense = await call('POST', '/finance/expenses', 'superadmin', { category: 'E2E çek', amount: 5, receiptUrl: receipt });
+    const expense = await call('POST', '/finance/expenses', 'superadmin', { category: 'E2E çek', amount: 5, note: 'E2E çek uçun xarajat', receiptUrl: receipt });
     expect(expense.status).toBe(201);
     expect(expense.data.receiptUrl).toBe(receipt);
     expect((await call('DELETE', `/finance/expenses/${expense.data.id}`, 'superadmin')).status).toBe(200);
@@ -1270,6 +1272,54 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(cancelled).toMatchObject({ cancelled: true, kpiAmount: 0, cancelledAmount: 150000 });
     const ownMonths = (await call('GET', '/kpi/me', 'retmgr')).data.months as { period: string; cancelled: boolean; kpiAmount: number }[];
     expect(ownMonths.find((m) => m.period === '2027-03')).toMatchObject({ cancelled: true, kpiAmount: 0 });
+  });
+
+  it('hides the author of anonymous tickets from department staff but not from the author and superadmin', async () => {
+    const managerId = Number((await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('manager')])).rows[0].id);
+    // Faqat Rahbariyat, HR va Yurist bo'limlarida anonim yuborish mumkin.
+    expect((await call('POST', '/tickets', 'manager', { department: 'finance', subject: 'E2E anonim', text: 'E2E matn 12345', anonymous: true })).status).toBe(400);
+
+    const created = await call('POST', '/tickets', 'manager', { department: 'legal', subject: 'E2E anonim murojaat', text: 'E2E maxfiy shikoyat matni', anonymous: true });
+    expect(created.status).toBe(201);
+    expect(created.data).toMatchObject({ isAnonymous: true, authorId: managerId });
+    const id = created.data.id as number;
+    const find = (list: { id: number }[]) => list.find((row) => row.id === id) as Record<string, any> | undefined;
+
+    // Bo'lim xodimi (yurist) muallifni ko'rmaydi: ism, rol, filial va yozuvlardagi iz yashirin.
+    const legal = find((await call('GET', '/tickets', 'yurist')).data.inbox);
+    expect(legal).toMatchObject({ isAnonymous: true, authorId: 0, authorName: 'Anonim xodim', authorRole: null, filialId: null, filialName: null });
+    expect(legal!.posts[0]).toMatchObject({ authorId: 0, authorName: 'Anonim xodim', authorRole: null });
+    expect(JSON.stringify(legal)).not.toContain('E2E manager');
+
+    // Superadmin va muallifning o'zi asl muallifni ko'radi.
+    expect(find((await call('GET', '/tickets', 'superadmin')).data.inbox)).toMatchObject({ authorId: managerId, authorName: 'E2E manager' });
+    expect(find((await call('GET', '/tickets', 'manager')).data.mine)).toMatchObject({ authorId: managerId, authorName: 'E2E manager' });
+
+    // Yurist javob yozadi, muallif javobni o'z ro'yxatida ko'radi va yozishni davom ettira oladi (javob yurist nomi bilan).
+    const reply = await call('POST', `/tickets/${id}/posts`, 'yurist', { text: 'E2E javob matni' });
+    expect(reply.status).toBe(201);
+    expect(reply.data.authorName).toBe('Anonim xodim');
+    const followUp = await call('POST', `/tickets/${id}/posts`, 'manager', { text: 'E2E davomi' });
+    expect(followUp.status).toBe(201);
+    expect(followUp.data.posts.map((post: { text: string }) => post.text)).toContain('E2E javob matni');
+
+    // Yo'naltirishda muallifni topib bo'lmaydi: muallifga yo'naltirish xato bermaydi (aks holda xodimlarni sinab topish mumkin).
+    expect((await call('POST', `/tickets/${id}/assign`, 'yurist', { assigneeId: managerId })).status).toBe(201);
+    const examinerId = Number((await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('examiner')])).rows[0].id);
+    const assigned = await call('POST', `/tickets/${id}/assign`, 'yurist', { assigneeId: examinerId });
+    expect(assigned.status).toBe(201);
+    // Mas'ul etib tayinlangan xodim ham muallifni ko'rmaydi.
+    expect(find((await call('GET', '/tickets', 'examiner')).data.inbox)).toMatchObject({ authorId: 0, authorName: 'Anonim xodim', authorRole: null });
+
+    // Bildirishnomalarda muallif ismi yo'q.
+    const notified = await db.query(`SELECT body FROM user_notifications WHERE kind = 'ticket' AND title LIKE '%E2E anonim murojaat%'`);
+    expect(notified.rows.some((row) => String(row.body).includes('E2E manager'))).toBe(false);
+
+    // Anonim bo'lmagan murojaatda muallif ko'rinadi.
+    const open = await call('POST', '/tickets', 'manager', { department: 'legal', subject: 'E2E ochiq murojaat', text: 'E2E ochiq matn 123' });
+    expect(open.status).toBe(201);
+    const openRow = (await call('GET', '/tickets', 'yurist')).data.inbox.find((row: { id: number }) => row.id === open.data.id);
+    expect(openRow).toMatchObject({ isAnonymous: false, authorName: 'E2E manager' });
   });
 
   it('validates input', async () => {
