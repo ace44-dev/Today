@@ -377,6 +377,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const [receiptUrl, setReceiptUrl] = useState("");
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -395,8 +396,14 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       .slice(0, 8);
   }, [students, query]);
 
-  async function submit(event: FormEvent) {
+  /** Forma to'lgach avval tasdiqlash oynasi chiqadi; to'lov faqat "Tasdiqlayman" bosilganda saqlanadi. */
+  function submit(event: FormEvent) {
     event.preventDefault();
+    setError("");
+    setConfirming(true);
+  }
+
+  async function save() {
     setSaving(true);
     setError("");
     try {
@@ -412,7 +419,34 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tölovni saqlab bölmadi.");
       setSaving(false);
+      setConfirming(false);
     }
+  }
+
+  if (confirming && student) {
+    const groupName = student.groups.find((g) => String(g.id) === groupId)?.name;
+    const methodLabel = activeMethods.find((m) => m.key === method)?.label ?? method;
+    const rows: [string, string][] = [
+      ["Öquvçi", student.fullName],
+      ...(groupName ? [["Guruh", groupName] as [string, string]] : []),
+      ["Summa", money(Number(amount))],
+      ["Usul", methodLabel],
+      ["Qabul qilingan sana", paidAt],
+    ];
+    return (
+      <Dialog title="Tölovni tasdiqlaysizmi?" description="Saqlagandan keyin to‘lov kassaga yoziladi. Ma‘lumotlarni tekşiring." onClose={saving ? () => undefined : onClose}>
+        <ErrorNote message={error} />
+        <dl className="divide-y divide-gray-100 rounded-[10px] border border-gray-200 bg-gray-50 text-sm">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-4 px-3.5 py-2.5"><dt className="text-gray-500">{label}</dt><dd className="text-right font-semibold text-gray-900">{value}</dd></div>
+          ))}
+        </dl>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button type="button" disabled={saving} onClick={() => setConfirming(false)} className={`${secondaryButton} justify-center`}>Orqaga</button>
+          <button type="button" disabled={saving} onClick={() => void save()} className={`${primaryButton} justify-center`}>{saving ? "Saqlanmoqda…" : "Tasdiqlayman, saqlaş"}</button>
+        </div>
+      </Dialog>
+    );
   }
 
   return (
@@ -476,7 +510,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         </span>
       </label>
       <FileUpload kind="image" label="Çek rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
-      <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Tölovni saqlaş"}</button>
+      <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>Tölovni saqlaş</button>
     </Dialog>
   );
 }
