@@ -30,6 +30,19 @@ export function groupOwnerSql(alias: string, owner?: GroupOwner | null): string 
   return `(${column} IS NULL OR ${column} = ${id} OR ${column} IN (${covered}))`;
 }
 
+/**
+ * So'rov egasi (ko'rish doirasi). Moliyachi `X-Owner-Scope: all` yuborsa — "butun markaz" rejimi: filialdagi hamma o'quvchi va guruh ko'rinadi
+ * (hamkasbi kelmaganda uning o'quvchilaridan ham to'lov olish uchun); aks holda faqat o'ziga biriktirilgan guruhlar.
+ * Boshqa rollar uchun sarlavha e'tiborga olinmaydi.
+ */
+export function ownerOfRequest(request?: { user?: { role: string; sub: number }; headers?: Record<string, string | string[] | undefined> }): GroupOwner | undefined {
+  const user = request?.user;
+  if (!user) return undefined;
+  const header = request?.headers?.['x-owner-scope'];
+  if (user.role === 'accountant' && (Array.isArray(header) ? header[0] : header) === 'all') return undefined;
+  return { role: user.role, userId: user.sub };
+}
+
 /** Xodim ketganda (o'chirilganda, roli yoki filiali o'zgarganda) guruhlari shu filialdagi birinchi faol xodimga, u bo'lmasa hech kimga biriktirilmagan holatga o'tadi. */
 export async function reassignGroupsOf(
   db: { query: (sql: string, params?: unknown[]) => Promise<unknown> },

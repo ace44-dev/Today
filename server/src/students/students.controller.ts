@@ -37,6 +37,7 @@ import { CefrResultDto, SurveyDto } from './dto/tablet-result.dto.js';
 import { DataWrongDto, DealDecisionDto } from './dto/deal.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
 import { STUDENT_STATUSES, StudentsService } from './students.service.js';
+import { ownerOfRequest } from '../groups/group-owner.js';
 
 @ApiTags('Students')
 @ApiBearerAuth()
@@ -73,7 +74,7 @@ export class StudentsController {
     return this.studentsService.list(
       { status, view, q, grade, subject, psych, paging: parsePage(page, pageSize) },
       scope!,
-      request?.user ? { role: request.user.role, userId: request.user.sub } : undefined,
+      ownerOfRequest(request),
     );
   }
 
@@ -241,7 +242,7 @@ export class StudentsController {
   @Roles('superadmin', 'manager', 'head_manager')
   @ApiOperation({ summary: 'Öquvçi kartasi: ma’lumot, natijalar, jurnal, tölovlar' })
   profile(@Param('id', ParseUUIDPipe) id: string, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
-    return this.studentsService.profile(id, scope, { role: request.user!.role, userId: request.user!.sub });
+    return this.studentsService.profile(id, scope, ownerOfRequest(request));
   }
 
   @Get(':id/group-suggestions')

@@ -4,6 +4,7 @@ import { Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboar
 import NotificationBell from '../components/NotificationBell';
 import KpiPill from '../results/KpiPill';
 import PlanPill from './PlanPill';
+import OwnerScopeSwitch from './OwnerScopeSwitch';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -95,6 +96,7 @@ export default function AccountantShell() {
           </div>
           <PlanPill />
           <div className="mg-topbar-right">
+            <OwnerScopeSwitch />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell />

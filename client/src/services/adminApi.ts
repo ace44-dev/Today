@@ -1,6 +1,7 @@
 
 import { getAdminToken, logoutAdmin, redirectToLogin } from './auth';
 import { getActiveFilial } from './filialStore';
+import { ownerScopeHeader } from './ownerScopeStore';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 
@@ -35,6 +36,7 @@ export async function adminApi<T>(
       ...options.headers,
       Authorization: `Bearer ${token}`,
       ...(getActiveFilial() ? { 'X-Filial': getActiveFilial() as string } : {}),
+      ...ownerScopeHeader(),
       // FormData (fayl yuklash) uchun brauzer o'zi boundary bilan Content-Type qo'yadi.
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     },
@@ -76,7 +78,7 @@ export async function adminBlob(endpoint: string): Promise<Blob> {
     throw new Error('Admin avtorizatsiyasi talab qilinadi.');
   }
   const response = await fetch(`${API_URL}${endpoint}`, {
-    headers: { Authorization: `Bearer ${token}`, ...(getActiveFilial() ? { 'X-Filial': getActiveFilial() as string } : {}) },
+    headers: { Authorization: `Bearer ${token}`, ...(getActiveFilial() ? { 'X-Filial': getActiveFilial() as string } : {}), ...ownerScopeHeader() },
   });
   if (response.status === 401) {
     logoutAdmin();
