@@ -7,7 +7,7 @@ import {
   type CashOverview, type Colleague, type Cover, type Handover, type MyCash, type PayoutRight,
 } from "../services/financeControlApi";
 import { ErrorNote } from "../admin/studentUi";
-import { Badge, PageHeader, inputClass, money, primaryButton, secondaryButton, todayIso } from "../admin/ui";
+import { Badge, ConfirmDialog, PageHeader, inputClass, money, primaryButton, secondaryButton, todayIso } from "../admin/ui";
 
 const ADMIN = ["superadmin", "chief_accountant"];
 const STATUS: Record<Handover["status"], { label: string; badge: string }> = {
@@ -71,17 +71,25 @@ function MyCashCard({ data, onDone }: { data: MyCash; onDone: () => Promise<void
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  /** Pul topshirish avval tasdiqlanadi; so'rov faqat "Tasdiqlayman" bosilganda yuboriladi. */
+  const submit = (event: FormEvent) => { event.preventDefault(); setError(""); setConfirming(true); };
+  const save = async () => {
     setBusy(true); setError("");
     try {
       await createHandover({ toUserId: Number(to), amount: Number(amount), note: note.trim() || undefined });
-      setAmount(""); setNote(""); await onDone();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+      setAmount(""); setNote(""); setConfirming(false); await onDone();
+    } catch (e) { setError((e as Error).message); setConfirming(false); } finally { setBusy(false); }
   };
+  const recipient = data.recipients.find((r) => String(r.id) === to);
   return (
     <section className="mb-6">
+      {confirming && (
+        <ConfirmDialog title="Pul topshirişni tasdiqlaysizmi?" description="Qabul qiluvçi tasdiqlaguncha pul «yo‘lda» turadi. Rad etsa, kassangizga qaytadi."
+          rows={[["Kimga", recipient ? `${recipient.fullName} (${ROLE[recipient.role] ?? recipient.role})` : "—"], ["Summa", money(Number(amount))], ["Qo‘limda qoladi", money(c.balance - Number(amount))], ...(note.trim() ? [["Izoh", note.trim()] as [string, string]] : [])]}
+          confirmLabel="Tasdiqlayman, topshirdim" busy={busy} error={error} onBack={() => setConfirming(false)} onConfirm={() => void save()} />
+      )}
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Qo‘limda bor" value={c.balance} tone={c.balance < 0 ? "text-red-600" : "text-gray-900"} />
         <Stat label="Olingan naqd tölovlar" value={c.cashIn} />

@@ -4,7 +4,7 @@ import MoneyInput from "../components/MoneyInput";
 import { getUserRole } from "../services/auth";
 import { cancelPayout, createPayout, getPayslips, type Payout, type Payslip, type PayslipList } from "../services/financeControlApi";
 import { ErrorNote } from "../admin/studentUi";
-import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
+import { Badge, ConfirmDialog, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
 
 const ROLE: Record<string, string> = {
   manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi", teacher: "Öqituvçi",
@@ -110,13 +110,22 @@ function PayDialog({ row, month, onClose, onDone }: { row: Payslip; month: strin
   const [method, setMethod] = useState<"cash" | "card">("cash");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  /** Forma to'lgach tasdiqlash oynasi chiqadi; pul faqat "Tasdiqlayman" bosilganda beriladi. */
+  const submit = (event: FormEvent) => { event.preventDefault(); setError(""); setConfirming(true); };
+  const save = async () => {
     setBusy(true); setError("");
     try { await createPayout({ userId: row.userId, month, kind, amount: Number(amount), method, note: note.trim() || undefined }); onDone(); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setError((e as Error).message); setConfirming(false); } finally { setBusy(false); }
   };
+  if (confirming) {
+    return (
+      <ConfirmDialog title="Pul berişni tasdiqlaysizmi?" description={method === "cash" ? "Naqd bersangiz, summa kassangizdan ayriladi." : "Karta orqali beriladi."}
+        rows={[["Xodim", row.fullName], ["Oy", month], ["Turi", kind === "advance" ? "Avans" : "Oylik"], ["Summa", money(Number(amount))], ["Qolgan (bu oy uçun)", money(row.remaining)], ["Usul", method === "cash" ? "Naqd" : "Karta"], ...(note.trim() ? [["Izoh", note.trim()] as [string, string]] : [])]}
+        confirmLabel="Tasdiqlayman, berdim" busy={busy} error={error} onBack={() => setConfirming(false)} onConfirm={() => void save()} onClose={onClose} />
+    );
+  }
   return (
     <Dialog title={`${row.fullName}: pul beriş`} description={`${month} uçun qolgan: ${money(row.remaining)}. Naqd bersangiz, kassangizdan ayriladi.`} onClose={onClose} onSubmit={submit}>
       <div className="grid gap-3">
