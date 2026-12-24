@@ -306,6 +306,9 @@ export interface Student {
   goal: string;
   /** Anketa qanchalik to'ldirilgani (rang uchun). */
   completeness: Completeness;
+  /** Erkin belgilar (masalan "QBK") va eski hisobotdagi izoh. */
+  tags?: string[];
+  importNote?: string | null;
   source: string;
   status: StudentStatus;
   dealStatus?: DealStatus;
@@ -556,6 +559,9 @@ export interface StudentProfile {
     schedule: GroupSlot[];
     isActive: boolean;
     joinedAt: string;
+    /** Dastur: "2+6" — davlat subsidiyasi (2 oy o'quvchi, keyingi 6 oygacha Yoshlar ishlari agentligi). */
+    program?: string | null;
+    teacherSharePct?: number | null;
     teacherName: string | null;
     roomName: string | null;
   }>;

@@ -182,6 +182,14 @@ export class StudentIntake {
   @Column({ name: 'psych_finished_at', type: 'timestamptz', nullable: true })
   psychFinishedAt: Date | null;
 
+  /** Erkin belgilar (masalan "QBK"), eski hisobotdan ko'chirilganda qo'yiladi. */
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  tags: string[];
+
+  /** Eski hisobotdagi izoh (ko'chirishda). */
+  @Column({ name: 'import_note', type: 'text', nullable: true })
+  importNote: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

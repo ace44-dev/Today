@@ -67,7 +67,7 @@ const SELECT = `
   SELECT s.id, s.filial_id AS "filialId", s.full_name AS "fullName", s.phone1, s.phone2,
          s.birth_date AS "birthDate", s.district, s.mahalla, s.street,
          s.house_no AS "houseNo", s.school, s.grade,
-         s.faculty, s.courses, s.extra_phones AS "extraPhones",
+         s.faculty, s.courses, s.extra_phones AS "extraPhones", s.tags, s.import_note AS "importNote",
          s.father_name AS "fatherName", s.father_job AS "fatherJob", s.father_phone AS "fatherPhone",
          s.mother_name AS "motherName", s.mother_job AS "motherJob", s.mother_phone AS "motherPhone",
          s.subjects, s.medium, s.goal, s.source, s.status,
@@ -202,8 +202,8 @@ export class StudentsService {
 
     const groups = await this.dataSource.query(
       `SELECT g.id, g.name, g.subject, g.level, g.monthly_fee::float8 AS "monthlyFee",
-              g.schedule, g.is_active AS "isActive", m.joined_at AS "joinedAt",
-              t.full_name AS "teacherName", r.name AS "roomName"
+              g.schedule, g.is_active AS "isActive", m.joined_at AS "joinedAt", m.program,
+              m.teacher_share_pct::float8 AS "teacherSharePct", t.full_name AS "teacherName", r.name AS "roomName"
        FROM group_members m
        JOIN groups g ON g.id = m.group_id
        LEFT JOIN users t ON t.id = g.teacher_user_id

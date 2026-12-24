@@ -119,11 +119,42 @@ function PhoneLinks({ main, extra }: { main: string; extra?: string[] }) {
   return <span className="flex flex-col gap-0.5">{numbers.map((phone) => <a key={phone} className="text-green-700 hover:underline" href={telHref(phone)}>{displayPhone(phone)}</a>)}</span>;
 }
 
+/** Dastur nishoni: "2+6" — davlat subsidiyasi. */
+export function ProgramBadge({ program }: { program: string }) {
+  const is26 = program === "2+6";
+  return (
+    <span title={is26 ? "Davlat dasturi: birinçi 2 oyni öquvçi tölaydi, keyingi 6 oygaça Yoşlar işlari agentligi tölaydi" : program}
+      className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800 ring-1 ring-inset ring-blue-200">
+      <span className="rounded-full bg-blue-700 px-1.5 text-[10px] text-white">{program}</span>
+      {is26 ? "Yoşlar işlari agentligi" : "Dastur"}
+    </span>
+  );
+}
+
 function General({ data }: { data: StudentProfile }) {
   const s = data.student;
   const address = [s.district, s.mahalla, s.street, s.houseNo && `${s.houseNo}-uy`].filter(Boolean).join(", ");
+  const programs = [...new Set(data.groups.map((group) => group.program).filter((p): p is string => Boolean(p)))];
+  const missing = s.completeness?.missing ?? [];
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
+      {(programs.length > 0 || (s.tags?.length ?? 0) > 0 || s.importNote || missing.length > 0) && (
+        <div className="space-y-3 lg:col-span-2">
+          {(programs.length > 0 || (s.tags?.length ?? 0) > 0) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {programs.map((program) => <ProgramBadge key={program} program={program} />)}
+              {s.tags?.map((tag) => <span key={tag} className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-200">{tag}</span>)}
+            </div>
+          )}
+          {missing.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <span><b>Töldiriş kerak:</b> {missing.join(", ")}</span>
+              <Link to={panelPath(`/admin/students/${s.id}/edit`)} className={secondaryButton}>Töldiriş</Link>
+            </div>
+          )}
+          {s.importNote && <p className="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700"><b>Eski hisobotdagi izoh:</b> {s.importNote}</p>}
+        </div>
+      )}
       <Section title="Şaxsiy ma’lumotlar" icon={<UserRound size={16} />}>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Field label="Tuğilgan sana">{s.birthDate && day(s.birthDate)}</Field>
@@ -484,6 +515,8 @@ function Groups({ data, onChanged }: { data: StudentProfile; onChanged: () => vo
             </div>
             <dl className="grid gap-4 sm:grid-cols-2">
               <Field label="Öqituvçi">{group.teacherName}</Field>
+              {group.program && <Field label="Dastur"><ProgramBadge program={group.program} /></Field>}
+              {group.teacherSharePct != null && <Field label="Öqituvçi ulushi">{group.teacherSharePct} %</Field>}
               <Field label="Sinf">{group.roomName}</Field>
               <Field label="Oylik narx">{group.monthlyFee > 0 && money(group.monthlyFee)}</Field>
               <Field label="Qöşilgan">{day(group.joinedAt)}</Field>
