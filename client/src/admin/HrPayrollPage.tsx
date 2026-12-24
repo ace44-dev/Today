@@ -8,6 +8,7 @@ import {
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 import { minutesText } from "../lib/duration";
+import MoneyInput from "../components/MoneyInput";
 
 const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
 const STATUS: Record<PayrollStatus, { label: string; badge: string }> = {
@@ -188,7 +189,7 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
             <option value="bonus">Mukofot</option><option value="deduction">Jarima</option>
           </select>
           <input className={`${inputClass} col-span-2`} placeholder="Izoh (masalan: oy mukofoti)" value={text} onChange={(e) => setText(e.target.value)} aria-label="Izoh" />
-          <input className={inputClass} inputMode="numeric" placeholder="Summa, söm" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Summa" />
+          <MoneyInput className={inputClass} placeholder="Summa, söm" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Summa" />
           <button type="button" className={`${primaryButton} col-span-2`} disabled={busy || !text.trim() || !amount} onClick={() => void add()}>Qöşiş</button>
         </div>
       )}

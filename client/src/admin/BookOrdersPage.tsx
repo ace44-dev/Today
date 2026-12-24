@@ -426,7 +426,7 @@ function OrderDialog({ id, role, onClose, onChanged }: { id: number; role: AppRo
               )}
               {canPay && order.unpricedItems === 0 && (
                 <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => setBookOrderPayment(order.id, Number(paid) || 0)); }}>
-                  <MoneyInput decimals aria-label="Tölangan summa" min={0} max={order.total} value={paid} onChange={(e) => setPaid(e.target.value)} className={inputClass} />
+                  <MoneyInput decimals wrapperClassName="flex-1" aria-label="Tölangan summa" min={0} max={order.total} value={paid} onChange={(e) => setPaid(e.target.value)} className={inputClass} />
                   <button type="submit" disabled={busy} className="whitespace-nowrap rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">Saqlaş</button>
                 </form>
               )}

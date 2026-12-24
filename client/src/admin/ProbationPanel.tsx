@@ -6,6 +6,7 @@ import {
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, inputClass, money, primaryButton, secondaryButton } from "./ui";
+import MoneyInput from "../components/MoneyInput";
 
 const SOURCE: Record<string, string> = { employee: "xodimga alohida", position: "lavozim bo‘yicha", global: "umumiy" };
 const FIELDS: Array<{ key: PayField; label: string; unit: string }> = [
@@ -86,7 +87,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
           {last && <p className="mt-0.5 text-xs text-gray-500">Qayta urinişlar qoldi: {Math.max(0, retriesLeft)}</p>}
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <label className="text-xs text-gray-500">Kun<input className={`${inputClass} mt-1 w-24`} inputMode="numeric" value={days} placeholder={String(data.effective.probationDays.value ?? "")} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} /></label>
-            <label className="text-xs text-gray-500">Kunlik töv (söm)<input className={`${inputClass} mt-1 w-36`} inputMode="numeric" value={dailyPay} placeholder={String(data.effective.probationDailyPay.value ?? "")} onChange={(e) => setDailyPay(e.target.value.replace(/\D/g, ""))} /></label>
+            <label className="text-xs text-gray-500">Kunlik töv (söm)<MoneyInput className={`${inputClass} mt-1 w-36`} value={dailyPay} placeholder={String(data.effective.probationDailyPay.value ?? "")} onChange={(e) => setDailyPay(e.target.value)} /></label>
             <button type="button" className={primaryButton} disabled={busy || retriesLeft <= 0}
               onClick={() => run(() => startProbation(employeeId, { days: days ? Number(days) : undefined, dailyPay: dailyPay ? Number(dailyPay) : undefined }))}>Boşlaş</button>
             {last?.status === "failed" && <button type="button" className={secondaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "leave"), "Xodim ketdimi? Karta yopiladi.")}>Ketdi</button>}

@@ -346,7 +346,7 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
                 ))}
               </div>
               {discountMode === "percent" && (
-                <MoneyInput decimals className={`${inputClass} w-28`} aria-label="Chegirma foizi" value={discountValue} onChange={event => setDiscountValue(event.target.value)} max={100} placeholder="10" />
+                <MoneyInput decimals words={false} className={`${inputClass} w-28`} aria-label="Chegirma foizi" value={discountValue} onChange={event => setDiscountValue(event.target.value)} max={100} placeholder="10" />
               )}
               {discountMode === "sum" && (
                 <MoneyInput className={`${inputClass} w-40`} aria-label="Chegirma summasi" value={discountValue} onChange={event => setDiscountValue(event.target.value)} placeholder="50,000" />
@@ -363,7 +363,7 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
             <label className="block text-sm font-bold text-gray-800">
               Birinçi oy summasi (söm)
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <MoneyInput className={`${inputClass} min-w-0 flex-1`} autoFocus value={firstMonth} onChange={event => setFirstMonth(event.target.value)} max={monthly || undefined} placeholder="Summani yozing" />
+                <MoneyInput wrapperClassName="flex-1" className={`${inputClass} min-w-0`} autoFocus value={firstMonth} onChange={event => setFirstMonth(event.target.value)} max={monthly || undefined} placeholder="Summani yozing" />
                 <button type="button" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-blue-50 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50" disabled={monthly <= 0} onClick={() => setFirstMonth(String(quote.suggested))}>
                   <Sparkles size={14} /> Taklif: {money(quote.suggested)}
                 </button>
