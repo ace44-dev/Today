@@ -37,6 +37,8 @@ export async function runScoped<T>(dataSource: DataSource, scope: FilialScope, w
     applications: `SELECT * FROM public.applications WHERE filial_id IN (${ids})`,
     users,
     kpi_entries: `SELECT * FROM public.kpi_entries WHERE user_id IN (SELECT id FROM (${users}) s)`,
+    employees: `SELECT * FROM public.employees WHERE filial_id IN (${ids})`,
+    hr_payroll: `SELECT * FROM public.hr_payroll WHERE employee_id IN (SELECT id FROM public.employees WHERE filial_id IN (${ids}))`,
     book_payments: `SELECT * FROM public.book_payments WHERE false`,
     book_income: `SELECT * FROM public.book_income WHERE false`,
     book_orders: `SELECT * FROM public.book_orders WHERE false`,

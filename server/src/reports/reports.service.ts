@@ -11,14 +11,19 @@ const IN_RANGE = (column: string) =>
   `${column} >= $1::date AND ${column} < ($2::date + 1)`;
 
 /**
- * Xodimlar oyligi (tannarx): faol xodimlarning belgilangan oyligi kunlarga bo'linadi
- * (oylik / oydagi kunlar soni) va xodim tizimga qo'shilgan kundan boshlab hisoblanadi.
- * `from` va `to` — SQL ifodalari (sana). Hozirgi kundan keyingi kunlar sanalmaydi.
+ * Xodimlar oyligi (tannarx), HR oylik hisobidan: oylik hisoblangan oyda to'lanadigan summa (jarima va ushlanmalardan keyin),
+ * hali hisoblanmagan oyda xodim kartasidagi oylik (ishga kirgan kundan). Har kun = oylik / oydagi kunlar soni.
+ * `from` va `to` — SQL ifodalari (sana). Hozirgi kundan keyingi kunlar sanalmaydi. Filial doirasida `employees` va
+ * `hr_payroll` ko'rinishlari filialga cheklanadi.
  */
 export const payrollBetween = (from: string, to: string) =>
-  `COALESCE((SELECT SUM(u.monthly_salary / EXTRACT(day FROM (date_trunc('month', d) + interval '1 month - 1 day')))
-     FROM generate_series((${from})::date, least((${to})::date, current_date), interval '1 day') d
-     JOIN users u ON u.is_active AND u.monthly_salary > 0 AND u.created_at::date <= d::date), 0)::numeric(14,0)::float8`;
+  `COALESCE((SELECT SUM(
+       CASE WHEN EXISTS (SELECT 1 FROM hr_payroll r WHERE r.month = to_char(d, 'YYYY-MM'))
+            THEN (SELECT SUM(r.net) FROM hr_payroll r WHERE r.month = to_char(d, 'YYYY-MM'))
+            ELSE (SELECT COALESCE(SUM(e.pay_amount), 0) FROM employees e
+                   WHERE e.pay_type = 'monthly' AND e.pay_amount > 0 AND e.status <> 'dismissed' AND COALESCE(e.hire_date, d::date) <= d::date)
+       END / EXTRACT(day FROM (date_trunc('month', d) + interval '1 month - 1 day')))
+     FROM generate_series((${from})::date, least((${to})::date, current_date), interval '1 day') d), 0)::numeric(14,0)::float8`;
 
 /**
  * Shu oyning rejasi: markaz pulni faqat o'quvchilardan oladi. Kurs qismi `TeacherPayrollService.groupStatus` dan olinadi
@@ -166,7 +171,32 @@ export class ReportsService {
       runScoped(this.dataSource, scope, (query) => this.analyticsWith(query, fromInput, toInput, course)),
       this.filialComparison(scope, fromInput, toInput),
     ]);
-    return { ...result, filials };
+    const { from, to, prevFrom, prevTo } = result.range;
+    const [pay, prevPay, books] = await Promise.all([
+      this.payroll.totalBetween(from, to, scope),
+      this.payroll.totalBetween(prevFrom, prevTo, scope),
+      this.bookCost(scope, from, to, prevFrom, prevTo),
+    ]);
+    const money = {
+      ...result.money,
+      teacherPay: pay.teachers, supportPay: pay.supports, bookCost: books.now,
+      prev: { ...result.money.prev, teacherPay: prevPay.teachers, supportPay: prevPay.supports, bookCost: books.prev },
+    };
+    return { ...result, money, filials };
+  }
+
+  /**
+   * Kitob tannarxi: davrda nashriyotdan qabul qilingan kitoblar narxi (olingan narx × soni). Sotilmay qolgani ham shu
+   * yerda chiqim bo'lib turadi, sotilgani esa tushumda. Kitob markaziy olinadi, shuning uchun bitta filialda 0.
+   */
+  private async bookCost(scope: FilialScope, from: string, to: string, prevFrom: string, prevTo: string) {
+    if (!scope.all) return { now: 0, prev: 0 };
+    const sum = (a: string, b: string) => `COALESCE((SELECT SUM(COALESCE(l.received_quantity, l.quantity) * l.unit_price)
+         FROM bf_print_order_lines l JOIN bf_print_orders o ON o.id = l.print_order_id
+        WHERE o.received_at IS NOT NULL AND o.received_at::date BETWEEN ${a}::date AND ${b}::date), 0)::float8`;
+    const [row] = await this.dataSource.query<{ now: number; prev: number }[]>(
+      `SELECT ${sum('$1', '$2')} AS now, ${sum('$3', '$4')} AS prev`, [from, to, prevFrom, prevTo]);
+    return row;
   }
 
   /**

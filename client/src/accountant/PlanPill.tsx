@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Target } from 'lucide-react';
+import { AlertTriangle, PartyPopper, Target } from 'lucide-react';
 import { getMonthPlan, type MonthPlan } from '../services/academicApi';
 import { getUserRole } from '../services/auth';
+import { PLAN_EVENT, planNote } from '../admin/planText';
 
 const REFRESH_MS = 60_000;
-/** Oy tugashiga shuncha kun yoki kamroq qolsa va KPI chegarasiga yetilmagan bo'lsa ogohlantirish chiqadi. */
-const WARN_DAYS_LEFT = 10;
-
-function daysLeftInMonth(now = new Date()): number {
-  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  return last - now.getDate();
-}
 
 /**
- * Moliyachi topbaridagi reja foizi. Oy oxiriga yaqin (10 kun qolganda) reja hali KPI chegarasiga yetmagan bo'lsa,
- * sariq "Ogohlantirish" ko'rinishiga o'tadi. Guruh biriktirilmagan bo'lsa ko'rinmaydi.
+ * Moliyachi topbarining o'rtasidagi reja paneli: foiz, KPI va keyingi qadam bitta qatorda,
+ * ostida minimal chegara belgisi bilan progress. Moliyachi kirishi bilan rejani ko'radi.
  */
 export default function PlanPill() {
   const enabled = getUserRole() === 'accountant';
@@ -28,29 +22,24 @@ export default function PlanPill() {
     if (!enabled) return undefined;
     load();
     const timer = window.setInterval(load, REFRESH_MS);
+    const onPlan = (event: Event) => { const next = (event as CustomEvent<MonthPlan>).detail; if (next) setData(next); };
     window.addEventListener('focus', load);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', load); };
+    window.addEventListener(PLAN_EVENT, onPlan);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', load); window.removeEventListener(PLAN_EVENT, onPlan); };
   }, [enabled, load]);
 
-  if (!enabled || !data || data.groups === 0 || data.plan <= 0) return null;
-
-  const daysLeft = daysLeftInMonth();
-  const below = data.minPercent > 0 && data.percent < data.minPercent;
-  const warn = below && daysLeft <= WARN_DAYS_LEFT;
-  const percent = data.percent.toFixed(1);
-  const title = below
-    ? `Reja ${percent} % bajarildi. KPI faqat ${data.minPercent} % dan keyin beriladi. Oy tugashiga ${daysLeft} kun qoldi.`
-    : `Bu oyning rejasi ${percent} % bajarildi.`;
-  const style = warn
-    ? { color: '#92400e', background: '#fffbeb', borderColor: '#fcd34d' }
-    : data.percent >= 100 || !below
-      ? { color: '#166534', background: '#f0fdf4', borderColor: '#bbf7d0' }
-      : undefined;
+  if (!enabled || !data || data.plan <= 0) return null;
+  const note = planNote(data);
+  const width = Math.min(100, Math.max(0, data.percent));
+  const Icon = note.tone === 'warn' ? AlertTriangle : note.tone === 'done' ? PartyPopper : Target;
 
   return (
-    <span className="mg-date" style={style} title={title} role={warn ? 'alert' : undefined}>
-      {warn ? <AlertTriangle size={16} /> : <Target size={16} />}
-      {warn ? `Ogohlantirish: ${percent} % / ${data.minPercent} %` : `Reja ${percent} %`}
-    </span>
+    <div className={`mg-plan-banner is-${note.tone}`} title={note.text} role={note.tone === 'warn' ? 'status' : undefined}>
+      <span className="mg-plan-text"><Icon size={16} aria-hidden="true" /><span>{note.text}</span></span>
+      <span className="mg-plan-bar" aria-hidden="true">
+        <i style={{ width: `${width}%` }} />
+        {data.minPercent > 0 && <b style={{ left: `${Math.min(100, data.minPercent)}%` }} />}
+      </span>
+    </div>
   );
 }

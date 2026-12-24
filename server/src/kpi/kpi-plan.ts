@@ -1,4 +1,4 @@
-/** Moliyachi oylik plan KPI'si: belgilangan summa plan bajarilishiga qarab kamayib boradi (0 % = 0, 100 % = to'liq). */
+/** Moliyachi oylik plan KPI'si: chegaradan 100 % gacha 0 dan to'liq summagacha o'sadi, 100 % dan oshmaydi. */
 
 export interface PlanRule {
   amount: number;
@@ -16,13 +16,15 @@ export function fixedPlanAmount(rule: Pick<PlanRule, 'amount' | 'currency' | 'us
 }
 
 /**
- * Plan foiziga mos KPI (so'm): foiz 0 dan 100 gacha cheklanadi, 100 dan oshganda ortiqcha berilmaydi.
- * `minPercent` dan kam bajarilsa KPI berilmaydi; chegaradan o'tgach oddiy hisob davom etadi.
+ * Plan KPI: chegaradan (minPercent) past bo'lsa 0; chegarada 0 dan boshlanib, 100 % da to'liq summa (chiziqli).
+ * Masalan chegara 80 %, KPI 1 500 000: 80 % → 0, 90 % → 750 000, 100 % → 1 500 000. Chegara 0 bo'lsa oddiy foiz.
  */
 export function planKpiAmount(fixed: number, percent: number, minPercent = 0): number {
   if (!Number.isFinite(percent) || fixed <= 0) return 0;
-  if (percent < Math.max(0, minPercent)) return 0;
-  return Math.round((fixed * Math.min(100, Math.max(0, percent))) / 100);
+  const min = Math.min(99, Math.max(0, minPercent));
+  const p = Math.min(100, Math.max(0, percent));
+  if (p < min) return 0;
+  return Math.round((fixed * (p - min)) / (100 - min));
 }
 
 /**

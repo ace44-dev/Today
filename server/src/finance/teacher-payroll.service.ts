@@ -55,7 +55,7 @@ export class TeacherPayrollService {
    * - support: o'zi o'tgan (yakunlangan) qoldirilgan darslar, xuddi shu formula bilan.
    * Guruhdagi hamma o'quvchi ko'rsatiladi (darsi bo'lmasa ham), foizni shu yerdan o'zgartirish uchun.
    */
-  async payroll(periodInput: string | undefined, scope: FilialScope): Promise<{ period: string; teachers: PayrollTeacher[]; total: number; supports: PayrollTeacher[]; supportTotal: number }> {
+  async payroll(periodInput: string | undefined, scope: FilialScope, range?: { from: string; to: string }): Promise<{ period: string; teachers: PayrollTeacher[]; total: number; supports: PayrollTeacher[]; supportTotal: number }> {
     const period = periodOrNow(periodInput);
     const rows: MemberRow[] = await this.dataSource.query(`${MEMBERS} AND g.teacher_user_id IS NOT NULL ORDER BY u.full_name, g.name, s.full_name`, [scope.ids]);
     const key = (groupId: number, studentId: string) => `${groupId}:${studentId}`;
@@ -69,7 +69,8 @@ export class TeacherPayrollService {
          JOIN school_groups sg ON sg.id = l.group_id
          JOIN school_students ss ON ss.id = e.student_id
         WHERE to_char(l.lesson_date, 'YYYY-MM') = $1 AND sg.admin_group_id IS NOT NULL AND ss.intake_id IS NOT NULL
-        GROUP BY sg.admin_group_id, ss.intake_id`, [period]) as Array<{ groupId: number; studentId: string; attended: number; missed: number }>) {
+          AND ($2::date IS NULL OR l.lesson_date BETWEEN $2::date AND $3::date)
+        GROUP BY sg.admin_group_id, ss.intake_id`, [period, range?.from ?? null, range?.to ?? null]) as Array<{ groupId: number; studentId: string; attended: number; missed: number }>) {
       att.set(key(r.groupId, r.studentId), { attended: r.attended, missed: r.missed });
     }
     const feeOf = (row: MemberRow) => feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee }, period);
@@ -107,8 +108,9 @@ export class TeacherPayrollService {
          JOIN group_members m ON m.group_id = g.id AND m.student_id = ss.intake_id
          JOIN student_intakes si ON si.id = m.student_id
         WHERE mk.status = 'done' AND to_char(mk.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1 AND g.filial_id = ANY($2::int[])
+          AND ($3::date IS NULL OR (mk.completed_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN $3::date AND $4::date)
         GROUP BY mk.support_teacher_id, su.full_name, g.id, g.name, m.student_id, si.full_name, m.monthly_fee_override, g.monthly_fee, m.first_month_fee, m.joined_at, m.teacher_share_pct
-        ORDER BY su.full_name, g.name, si.full_name`, [period, scope.ids]);
+        ORDER BY su.full_name, g.name, si.full_name`, [period, scope.ids, range?.from ?? null, range?.to ?? null]);
     const supports = new Map<number, PayrollTeacher>();
     const sGroups = new Map<string, PayrollGroup>();
     for (const r of done) {
@@ -130,6 +132,22 @@ export class TeacherPayrollService {
       period, teachers: list, total: list.reduce((sum, t) => sum + t.share, 0),
       supports: supportList, supportTotal: supportList.reduce((sum, t) => sum + t.share, 0),
     };
+  }
+
+  /**
+   * Davr (sanadan sanagacha) bo'yicha o'qituvchilar va support oyligi jami: davr qamragan har oy shu oy formulasi bilan,
+   * faqat davr ichidagi darslar sanaladi. Analitikadagi sof foyda shundan foydalanadi.
+   */
+  async totalBetween(from: string, to: string, scope: FilialScope): Promise<{ teachers: number; supports: number }> {
+    let period = from.slice(0, 7);
+    const last = to.slice(0, 7);
+    let teachers = 0, supports = 0;
+    for (let guard = 0; period <= last && guard < 40; guard += 1) {
+      const result = await this.payroll(period, scope, { from, to });
+      teachers += result.total; supports += result.supportTotal;
+      period = nextPeriod(period);
+    }
+    return { teachers: Math.round(teachers), supports: Math.round(supports) };
   }
 
   /**

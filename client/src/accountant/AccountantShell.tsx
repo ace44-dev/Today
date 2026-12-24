@@ -89,9 +89,9 @@ export default function AccountantShell() {
               <h1>{current?.label ?? 'Moliya'}</h1>
             </div>
           </div>
+          <PlanPill />
           <div className="mg-topbar-right">
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
-            <PlanPill />
             <KpiPill />
             <NotificationBell />
             <span className="mg-role"><i />{roleLabel}</span>

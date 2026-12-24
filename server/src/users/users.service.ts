@@ -251,6 +251,10 @@ export class UsersService {
       const saved = await this.dataSource.transaction(async (manager) => {
         const row = await manager.save(User, user);
         await this.saveFilialIds(manager, row.id, placement.filialIds);
+        // Oylik bitta manbada: Oyliklar sahifasida qo'yilgan oylik xodim kartasiga ham yoziladi (HR oylik hisobi shundan oladi).
+        if (dto.monthlySalary !== undefined) {
+          await manager.query(`UPDATE employees SET pay_type = 'monthly', pay_amount = $1, updated_at = now() WHERE user_id = $2`, [dto.monthlySalary ?? 0, row.id]);
+        }
         // Menejer/moliyachi ketsa (o'chirilsa, roli yoki filiali o'zgarsa) guruhlari filialdagi birinchi faol xodimga o'tadi.
         const left = !row.isActive || row.role !== previousRole || row.filialId !== previousFilialId;
         if (left) await reassignGroupsOf(manager, row.id, previousRole);

@@ -201,3 +201,8 @@
 .an-neg { color: #b4402a; font-weight: 600; }
 .an-scroll { overflow-x: auto; }
 .an-scroll .an-table { min-width: 860px; }
+
+/* Sof foyda hisobi */
+.an-profit td small { color: #6b7280; font-weight: 400; }
+.an-profit tr.is-total td { font-weight: 700; border-top: 1px solid #e5e7eb; }
+.an-profit tr.is-result td { font-size: 16px; font-weight: 800; border-top: 2px solid #111827; }

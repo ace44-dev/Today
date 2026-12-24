@@ -52,6 +52,46 @@ function Kpi({ icon, label, value, format = num, text, hint, delta, tone = "navy
   );
 }
 
+type ProfitView = { income: number; prevIncome: number; spend: number; prevSpend: number; profit: number; prevProfit: number };
+
+/** Sof foyda hisobi: qayerdan pul tushdi va qayerga ketdi, har qator oldingi davr bilan va tushumdagi ulushi bilan. */
+function ProfitCard({ m, view, multi }: { m: Analytics["money"]; view: ProfitView; multi: boolean }) {
+  const p = m.prev;
+  const rows: { label: string; now: number; prev: number; note?: string }[] = [
+    { label: "Xarajatlar", now: m.expenses, prev: p.expenses, note: "ijara, kommunal va boşqa çiqimlar" },
+    { label: "Kitob tannarxi", now: m.bookCost, prev: p.bookCost, note: multi ? "nashriyotdan olingan kitoblar (sotilmagani ham)" : "markaziy: barça filiallarda körinadi" },
+    { label: "O‘qituvçilar oyligi", now: m.teacherPay, prev: p.teacherPay, note: "kelgan dars × kurs narxi ÷ 12,5 × foiz" },
+    { label: "Support oyligi", now: m.supportPay, prev: p.supportPay, note: "ötilgan qoldirilgan darslar" },
+    { label: "Xodimlar oyligi", now: m.payroll, prev: p.payroll, note: "HR oylik hisobi (hisoblanmagan oyda kartadagi oylik)" },
+    { label: "KPI", now: m.kpi, prev: p.kpi, note: "yozilgan mukofotlar" },
+  ];
+  const ofIncome = (value: number) => (view.income > 0 ? pctText(share(value, view.income)) : "—");
+  return (
+    <Card title="Sof foyda hisobi" note="Tuşum − barça çiqimlar. Har qator oldingi teng davr bilan" wide>
+      <div className="an-scroll">
+        <table className="an-table an-profit">
+          <thead><tr><th>Modda</th><th>Şu davr</th><th>Oldingi davr</th><th>Tuşumdan</th></tr></thead>
+          <tbody>
+            <tr className="is-group"><td>Kurs tölovlari</td><td>{som(m.course)}</td><td>{som(p.course)}</td><td>{ofIncome(m.course)}</td></tr>
+            <tr className="is-group"><td>Kitob sotuvi</td><td>{som(m.book)}</td><td>{som(p.book)}</td><td>{ofIncome(m.book)}</td></tr>
+            <tr className="is-total"><td>Jami tuşum</td><td>{som(view.income)}</td><td>{som(view.prevIncome)}</td><td>100%</td></tr>
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <td>− {row.label}{row.note && <small> · {row.note}</small>}</td>
+                <td className={row.now > 0 ? "an-neg" : ""}>{som(row.now)}</td>
+                <td>{som(row.prev)}</td>
+                <td>{ofIncome(row.now)}</td>
+              </tr>
+            ))}
+            <tr className="is-total"><td>Jami çiqim</td><td className="an-neg">{som(view.spend)}</td><td>{som(view.prevSpend)}</td><td>{ofIncome(view.spend)}</td></tr>
+            <tr className="is-result"><td>Sof foyda</td><td className={view.profit < 0 ? "an-neg" : "an-pos"}>{som(view.profit)}</td><td>{som(view.prevProfit)}</td><td>{ofIncome(view.profit)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
 function Card({ title, note, right, children, wide }: { title: string; note?: ReactNode; right?: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
     <section className={`an-card${wide ? " is-wide" : ""}`}>
@@ -94,11 +134,12 @@ export default function AnalyticsPage() {
     const m = data.money;
     const income = m.course + m.book;
     const prevIncome = m.prev.course + m.prev.book;
-    // Xodimlarga: shu davrdagi oylik ulushi + yozilgan KPI. Sof natija ularni ham ayiradi.
-    const staff = m.payroll + m.kpi;
-    const prevStaff = m.prev.payroll + m.prev.kpi;
-    const spend = m.expenses + staff;
-    return { income, prevIncome, staff, prevStaff, spend, profit: income - spend, prevProfit: prevIncome - (m.prev.expenses + prevStaff) };
+    // Odamlarga: xodimlar oyligi + KPI + o'qituvchilar va support oyligi. Sof foyda kitob tannarxini ham ayiradi.
+    const staff = m.payroll + m.kpi + m.teacherPay + m.supportPay;
+    const prevStaff = m.prev.payroll + m.prev.kpi + m.prev.teacherPay + m.prev.supportPay;
+    const spend = m.expenses + m.bookCost + staff;
+    const prevSpend = m.prev.expenses + m.prev.bookCost + prevStaff;
+    return { income, prevIncome, staff, prevStaff, spend, prevSpend, profit: income - spend, prevProfit: prevIncome - prevSpend };
   }, [data]);
 
   // Bir nechta filial ko'rinib turganda (Barcha filiallar) filiallar solishtiruvi va kitob bo'limi bor.
@@ -113,13 +154,13 @@ export default function AnalyticsPage() {
     const c = x.money.collection, c2 = x.students.cohort;
     downloadCsv(name, ["Bölim", "Nomi", "Qiymat", "Oldingi davr / Uluş %"], [
       ["Körsatkiç", "Jami tuşum", view.income, view.prevIncome],
-      ["Körsatkiç", "Çiqim (xarajat + xodimlar)", view.spend, m.prev.expenses + view.prevStaff],
+      ["Körsatkiç", "Çiqim (xarajat + kitob + oyliklar + KPI)", view.spend, view.prevSpend],
       ["Körsatkiç", "Sof natija", view.profit, view.prevProfit],
       ["Körsatkiç", "Öquvçilar soni (guruhda)", data.students.byStatus.find((r) => r.label === "grouped")?.count ?? 0, ""],
       ["Körsatkiç", "Qarzdorlik", data.debt.total, ""],
       ["Reja (şu oy)", "Kutilgan tölov", c.expected, ""], ["Reja (şu oy)", "Undirilgan", c.collected, share(c.collected, c.expected)],
       ["Tuşum tarkibi", "Kurs tölovlari", m.course, share(m.course, view.income)], ["Tuşum tarkibi", "Kitob tölovlari", m.book, share(m.book, view.income)],
-      ["Çiqim tarkibi", "Xarajat", m.expenses, ""], ["Çiqim tarkibi", "Xodim oyligi", m.payroll, ""], ["Çiqim tarkibi", "KPI", m.kpi, ""],
+      ["Çiqim tarkibi", "Xarajat", m.expenses, ""], ["Çiqim tarkibi", "Kitob tannarxi", m.bookCost, ""], ["Çiqim tarkibi", "O‘qituvçilar oyligi", m.teacherPay, ""], ["Çiqim tarkibi", "Support oyligi", m.supportPay, ""], ["Çiqim tarkibi", "Xodimlar oyligi", m.payroll, ""], ["Çiqim tarkibi", "KPI", m.kpi, ""],
       ...sharesOf("Kurs: fanlar", m.bySubject.map((r) => ({ label: r.label, v: r.amount }))),
       ...sharesOf("Kurs: tölov usuli", m.byMethod.map((r) => ({ label: methodLabel(r.method), v: r.amount }))),
       ...sharesOf("Xarajat: kategoriya", m.byCategory.map((r) => ({ label: r.label, v: r.amount }))),
@@ -174,7 +215,7 @@ export default function AnalyticsPage() {
   );
 }
 
-type View = { income: number; prevIncome: number; staff: number; prevStaff: number; spend: number; profit: number; prevProfit: number };
+type View = { income: number; prevIncome: number; staff: number; prevStaff: number; spend: number; prevSpend: number; profit: number; prevProfit: number };
 const moneySeries = (data: Analytics) => ({
   labels: data.money.series.map((r) => bucketLabel(r.date, data.range.grain)),
   course: data.money.series.map((r) => r.course),
@@ -203,11 +244,12 @@ function OverviewTab({ data, view, multi }: { data: Analytics; view: View; multi
     <>
       <div className="an-kpis">
         <Kpi icon={<Banknote size={18} />} label="Jami tuşum" value={view.income} format={som} hint={`${m.payments} ta kurs tölovi`} delta={<Delta now={view.income} prev={view.prevIncome} />} tone="green" />
-        <Kpi icon={<TrendingUp size={18} />} label="Sof natija" value={view.profit} format={profitText} hint={`çiqim ${compact(view.spend)} · xarajat + xodimlar`} delta={<Delta now={view.profit} prev={view.prevProfit} />} tone={view.profit < 0 ? "red" : "green"} />
+        <Kpi icon={<TrendingUp size={18} />} label="Sof natija" value={view.profit} format={profitText} hint={`çiqim ${compact(view.spend)} · pastda tarkibi`} delta={<Delta now={view.profit} prev={view.prevProfit} />} tone={view.profit < 0 ? "red" : "green"} />
         <Kpi icon={<GraduationCap size={18} />} label="Öquvçilar soni" value={activeStudents} hint="guruhda öqiydi · hozir" />
         <Kpi icon={<Percent size={18} />} label="Tölangan pul" text={coll.expected > 0 ? pctText(collPct) : "—"} hint={coll.expected > 0 ? `şu oy: ${compact(coll.collected)} / ${compact(coll.expected)}` : "reja yöq"} tone={coll.expected > 0 && collPct < 50 ? "amber" : "green"} />
         <Kpi icon={<AlertTriangle size={18} />} label="Qarzdorlik" value={data.debt.total} format={som} hint={`${data.debt.debtors} ta öquvçi`} tone={data.debt.total > 0 ? "red" : "navy"} />
       </div>
+      <ProfitCard m={m} view={view} multi={multi} />
       {(data.filials?.length ?? 0) > 1 && (
         <Card title="Filiallar solişturuvi" note="Tanlangan davr böyiça. Qarz va guruhlar töldirilişi — hozirgi holat" wide>
           <table className="an-table">

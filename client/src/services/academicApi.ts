@@ -325,7 +325,9 @@ export interface Analytics {
   range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
   money: {
     course: number; book: number; expenses: number; payroll: number; kpi: number;
-    prev: { course: number; book: number; expenses: number; payroll: number; kpi: number };
+    /** O'qituvchilar va support oyligi (dars formulasi) va davrda nashriyotdan olingan kitoblar narxi. */
+    teacherPay: number; supportPay: number; bookCost: number;
+    prev: { course: number; book: number; expenses: number; payroll: number; kpi: number; teacherPay: number; supportPay: number; bookCost: number };
     payments: number; prevPayments: number;
     series: { date: string; course: number; book: number; expenses: number; payroll: number; kpi: number }[];
     byMethod: { method: string; count: number; amount: number }[];

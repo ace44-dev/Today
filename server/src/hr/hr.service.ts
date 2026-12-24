@@ -148,6 +148,12 @@ export class HrService {
       } catch (error) {
         throw this.mapUnique(error);
       }
+      // Oylik bitta manbada: kartadagi oylik tizim hisobidagi oylikka ham yoziladi (KPI va Analitika shundan oladi).
+      if (dto.payAmount !== undefined || dto.payType !== undefined) {
+        await manager.query(
+          `UPDATE users u SET monthly_salary = CASE WHEN e.pay_type = 'monthly' AND e.pay_amount > 0 THEN e.pay_amount ELSE NULL END
+             FROM employees e WHERE e.id = $1 AND u.id = e.user_id`, [id]);
+      }
     });
     return this.get(id, scope);
   }
