@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { AlertTriangle, Boxes, ChartNoAxesCombined, ClipboardCheck, ClipboardList, GraduationCap, HandCoins, Loader2, MessageSquarePlus, Printer, ReceiptText, Store, Warehouse, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Boxes, ChartNoAxesCombined, ClipboardCheck, ClipboardList, GraduationCap, HandCoins, Loader2, MessageSquarePlus, Landmark, Printer, ReceiptText, Store, Warehouse, type LucideIcon } from 'lucide-react'
 import { Outlet } from 'react-router-dom'
 
 import MgShell from './MgShell'
@@ -31,6 +31,7 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'Naşriyot hisobi', to: '/supplier', icon: HandCoins, end: false, section: 'KITOB VA PUL', tone: '#f6c85f' },
 		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
 		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'ISH', tone: '#9ad27c' },
+		{ label: 'Kreditim', to: '/credit', icon: Landmark, end: false, section: 'ISH', tone: '#f6c85f' },
 	],
 }
 

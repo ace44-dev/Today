@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, Landmark, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -39,6 +39,7 @@ const navigation: NavItem[] = [
   { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
   { section: "NATIJA VA MOLIYA", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck },
   { section: "NATIJA VA MOLIYA", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus },
+  { section: "NATIJA VA MOLIYA", label: "Kreditim", path: "/admin/credit", icon: Landmark },
   { section: "NATIJA VA MOLIYA", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, headOnly: true },
   { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
   { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
