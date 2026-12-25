@@ -70,6 +70,7 @@ export function Dialog({
   onClose,
   onSubmit,
   wide,
+  large,
   children,
 }: {
   title: string;
@@ -77,6 +78,8 @@ export function Dialog({
   onClose: () => void;
   onSubmit?: (event: FormEvent) => void;
   wide?: boolean;
+  /** Katta ish oynasi (test tuzish kabi): kompyuterda ekranning ~80 % ini egallaydi. */
+  large?: boolean;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -100,7 +103,7 @@ export function Dialog({
     };
   }, []);
 
-  const className = `mg-modal flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-2xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`;
+  const className = `mg-modal flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-2xl ${large ? "sm:h-[86vh] sm:w-[80vw] sm:max-w-[1280px]" : wide ? "sm:max-w-2xl" : "sm:max-w-md"}`;
   const inner = (
     <>
       <div className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-100 px-6 py-4">
