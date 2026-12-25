@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { DataSource } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { clearRepayment, loanDueByUser, recordRepayment } from './credit-ledger.js';
+import { deduction } from './credit-logic.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
 
 export type Actor = { userId: number; role: string };
@@ -106,7 +108,9 @@ export class FinanceControlService {
        hout AS (SELECT from_user_id AS uid, sum(amount) FILTER (WHERE status = 'confirmed') AS conf, sum(amount) FILTER (WHERE status = 'pending') AS pend
                   FROM cash_handovers GROUP BY 1),
        hin AS (SELECT to_user_id AS uid, sum(amount) FILTER (WHERE status = 'confirmed') AS a FROM cash_handovers GROUP BY 1),
-       pout AS (SELECT paid_by AS uid, sum(amount) AS a FROM salary_payouts WHERE method = 'cash' AND cancelled_at IS NULL GROUP BY 1)
+       pout AS (SELECT uid, sum(a) AS a FROM (
+                    SELECT paid_by AS uid, amount AS a FROM salary_payouts WHERE method = 'cash' AND cancelled_at IS NULL
+                    UNION ALL SELECT disbursed_by, amount FROM credit_loans WHERE disbursed_method = 'cash' AND status IN ('active', 'paid')) x GROUP BY 1)
        SELECT u.id AS "userId", u.full_name AS "fullName", u.role, f.name AS "filialName",
               COALESCE(inc.a, 0)::float8 AS "cashIn", COALESCE(hin.a, 0)::float8 AS received, COALESCE(hout.conf, 0)::float8 AS "handedOut",
               COALESCE(hout.pend, 0)::float8 AS "inTransit", COALESCE(pout.a, 0)::float8 AS "paidOut", COALESCE(exp.a, 0)::float8 AS expenses
@@ -260,6 +264,7 @@ export class FinanceControlService {
       const pay = await this.teacherPayroll.payroll(month, scope);
       for (const t of [...pay.teachers, ...pay.supports]) lessons.set(t.userId, (lessons.get(t.userId) ?? 0) + t.share);
     } catch { /* darslar hisobi bo'lmasa 0 */ }
+    const loanDue = await loanDueByUser(this.dataSource, month, ids);
     const by = <T extends { userId: number }>(rows: T[]) => new Map(rows.map((r) => [r.userId, r]));
     const payroll = by(payrollRows); const kpi = by(kpiRows); const paid = by(paidRows); const lessonPaid = by(lessonPaidRows);
     const items = users.map((u) => {
@@ -267,7 +272,10 @@ export class FinanceControlService {
       const salary = p ? p.net : u.base;
       const lessonPay = round(lessons.get(u.userId) ?? 0);
       const kpiSum = kpi.get(u.userId)?.total ?? 0;
-      const total = round(salary + lessonPay + kpiSum);
+      const gross = round(salary + lessonPay + kpiSum);
+      // Foizsiz kredit: oylik bo'lagi yalpi oylikdan ushlanadi (yetmagan qismi keyingi oyga o'tadi).
+      const loan = round(deduction(loanDue.get(u.userId) ?? 0, gross));
+      const total = round(gross - loan);
       const advance = paid.get(u.userId)?.advance ?? 0;
       const paidSalary = paid.get(u.userId)?.salary ?? 0;
       const paidLessons = lessonPaid.get(u.userId)?.amount ?? 0;
@@ -275,10 +283,10 @@ export class FinanceControlService {
       return {
         userId: u.userId, fullName: u.fullName, role: u.role, filialName: u.filialName,
         base: p ? p.base : u.base, fines: p ? round(Math.max(0, p.fines)) : 0, payrollStatus: p?.status ?? null,
-        salary: round(salary), lessonPay, kpi: round(kpiSum), total,
+        salary: round(salary), lessonPay, kpi: round(kpiSum), loan, total,
         advance, paidSalary, paidLessons, paid: paidTotal, remaining: round(total - paidTotal),
       };
-    }).filter((r) => onlyUserId || r.total > 0 || r.paid > 0);
+    }).filter((r) => onlyUserId || r.total > 0 || r.paid > 0 || r.loan > 0);
     const sum = (key: 'total' | 'paid' | 'remaining') => round(items.reduce((s, r) => s + r[key], 0));
     return { month, items, totals: { total: sum('total'), paid: sum('paid'), remaining: sum('remaining') } };
   }
@@ -314,6 +322,7 @@ export class FinanceControlService {
     const [row] = await this.dataSource.query(
       `INSERT INTO salary_payouts (filial_id, user_id, month, kind, amount, method, note, paid_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [user?.filialId ?? null, dto.userId, dto.month, dto.kind, dto.amount, dto.method, dto.note?.trim() || null, actor.userId]);
+    if (slip.loan > 0) await recordRepayment(this.dataSource, dto.userId, dto.month, slip.loan);
     return { id: row.id as number, remaining: round(slip.remaining - dto.amount) };
   }
 
@@ -324,6 +333,12 @@ export class FinanceControlService {
       `UPDATE salary_payouts SET cancelled_at = now(), cancelled_by = $2, cancel_reason = $3 WHERE id = $1 AND cancelled_at IS NULL RETURNING id`,
       [id, actor.userId, reason.trim()]));
     if (!rows.length) throw new NotFoundException('Yozuv topilmadi');
+    // Shu oyda boshqa berilgan oylik qolmasa, kreditdan ushlanma ham bekor bo'ladi.
+    const [gone] = await this.dataSource.query(`SELECT user_id AS "userId", month FROM salary_payouts WHERE id = $1`, [id]);
+    if (gone) {
+      const [left] = await this.dataSource.query(`SELECT 1 FROM salary_payouts WHERE user_id = $1 AND month = $2 AND cancelled_at IS NULL LIMIT 1`, [gone.userId, gone.month]);
+      if (!left) await clearRepayment(this.dataSource, gone.userId, gone.month);
+    }
     return { id };
   }
 }

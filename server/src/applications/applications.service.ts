@@ -8,6 +8,7 @@ import {
 import { DataSource } from 'typeorm';
 import { likeTerm, queryPaged, WhereBuilder, type PageParams } from '../common/pagination.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { createLeadFromApplication } from '../sales/sales.service.js';
 import { CreateApplicationDto } from './dto/create-application.dto.js';
 
 @Injectable()
@@ -116,6 +117,9 @@ export class ApplicationsService {
         dto.message?.trim() || null,
       ],
     );
+
+    // Ariza sotuv bo'limida lead bo'ladi; xato arizani saqlashga xalaqit bermaydi.
+    await createLeadFromApplication(this.dataSource, { fullName: dto.fullName.trim(), phone: dto.phone.trim(), course: courses[0].title }).catch(() => undefined);
 
     return {
       message: 'Arizangiz muvaffaqiyatli qabul qilindi.',

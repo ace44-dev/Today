@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planGroupRebalance } from './group-owner.js';
+import { ownerOfRequest, planGroupRebalance } from './group-owner.js';
 
 const groups = (owners: (number | null)[]) => owners.map((owner, index) => ({ id: index + 1, owner }));
 const loads = (people: number[], list: { id: number; owner: number | null }[], changes: Map<number, number>) => {
@@ -39,5 +39,19 @@ describe('planGroupRebalance', () => {
     const list = groups([9, 9, 1, 2]);
     const changes = planGroupRebalance([1, 2], list);
     expect(loads([1, 2], list, changes)).toEqual([2, 2]);
+  });
+});
+
+describe('ownerOfRequest', () => {
+  const accountant = { role: 'accountant', sub: 7 };
+  it('moliyachi "all" yuborsa cheklov yo‘q (butun markaz)', () => {
+    expect(ownerOfRequest({ user: accountant, headers: { 'x-owner-scope': 'all' } })).toBeUndefined();
+  });
+  it('sarlavhasiz yoki "mine" bo‘lsa faqat o‘ziniki', () => {
+    expect(ownerOfRequest({ user: accountant, headers: {} })).toEqual({ role: 'accountant', userId: 7 });
+    expect(ownerOfRequest({ user: accountant, headers: { 'x-owner-scope': 'mine' } })).toEqual({ role: 'accountant', userId: 7 });
+  });
+  it('menejer uchun sarlavha e‘tiborga olinmaydi', () => {
+    expect(ownerOfRequest({ user: { role: 'manager', sub: 3 }, headers: { 'x-owner-scope': 'all' } })).toEqual({ role: 'manager', userId: 3 });
   });
 });

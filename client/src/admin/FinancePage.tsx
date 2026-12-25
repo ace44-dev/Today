@@ -33,7 +33,7 @@ import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
-import { Badge, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
+import { Badge, ConfirmDialog, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 import MoneyInput from '../components/MoneyInput';
 import MonthPlanCards from './MonthPlanCards';
 import FinanceOverview from './FinanceOverview';
@@ -377,6 +377,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const [receiptUrl, setReceiptUrl] = useState("");
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -395,8 +396,14 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       .slice(0, 8);
   }, [students, query]);
 
-  async function submit(event: FormEvent) {
+  /** Forma to'lgach avval tasdiqlash oynasi chiqadi; to'lov faqat "Tasdiqlayman" bosilganda saqlanadi. */
+  function submit(event: FormEvent) {
     event.preventDefault();
+    setError("");
+    setConfirming(true);
+  }
+
+  async function save() {
     setSaving(true);
     setError("");
     try {
@@ -412,7 +419,24 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tölovni saqlab bölmadi.");
       setSaving(false);
+      setConfirming(false);
     }
+  }
+
+  if (confirming && student) {
+    const groupName = student.groups.find((g) => String(g.id) === groupId)?.name;
+    const methodLabel = activeMethods.find((m) => m.key === method)?.label ?? method;
+    const rows: [string, string][] = [
+      ["Öquvçi", student.fullName],
+      ...(groupName ? [["Guruh", groupName] as [string, string]] : []),
+      ["Summa", money(Number(amount))],
+      ["Usul", methodLabel],
+      ["Qabul qilingan sana", paidAt],
+    ];
+    return (
+      <ConfirmDialog title="Tölovni tasdiqlaysizmi?" description="Saqlagandan keyin to‘lov kassaga yoziladi. Ma‘lumotlarni tekşiring." rows={rows} busy={saving} error={error}
+        onBack={() => setConfirming(false)} onConfirm={() => void save()} onClose={onClose} />
+    );
   }
 
   return (
@@ -476,7 +500,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         </span>
       </label>
       <FileUpload kind="image" label="Çek rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
-      <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Tölovni saqlaş"}</button>
+      <button type="submit" disabled={saving || !studentId} className={`${primaryButton} w-full justify-center`}>Tölovni saqlaş</button>
     </Dialog>
   );
 }
@@ -488,10 +512,25 @@ function EditPaymentDialog({ row, methods, onClose, onSaved }: { row: Payment; m
   const [paidAt, setPaidAt] = useState(row.paidAt.slice(0, 10));
   const [note, setNote] = useState(row.note ?? "");
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent) {
+  const methodLabel = (key: string) => methods.find((m) => m.key === key)?.label ?? key;
+  const changes: [string, string][] = [];
+  if (Number(amount) !== Number(row.amount)) changes.push(["Summa", `${money(Number(row.amount))} → ${money(Number(amount))}`]);
+  if (paidAt !== row.paidAt.slice(0, 10)) changes.push(["Sana", `${row.paidAt.slice(0, 10)} → ${paidAt}`]);
+  if (method !== row.method) changes.push(["Usul", `${methodLabel(row.method)} → ${methodLabel(method)}`]);
+  if (note.trim() !== (row.note ?? "").trim()) changes.push(["Izoh", "özgardi"]);
+
+  /** Özgarish bölsa avval tasdiqlash oynasi chiqadi (eski → yangi); özgarmagan bölsa oyna yopiladi. */
+  function submit(event: FormEvent) {
     event.preventDefault();
+    if (changes.length === 0) { onClose(); return; }
+    setError("");
+    setConfirming(true);
+  }
+
+  async function save() {
     setSaving(true);
     setError("");
     try {
@@ -500,7 +539,15 @@ function EditPaymentDialog({ row, methods, onClose, onSaved }: { row: Payment; m
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tölovni saqlab bölmadi.");
       setSaving(false);
+      setConfirming(false);
     }
+  }
+
+  if (confirming) {
+    return (
+      <ConfirmDialog title="Özgarişni tasdiqlaysizmi?" description="Reja va KPI qayta hisoblanadi. Eski va yangi qiymatlarni tekşiring."
+        rows={[["Öquvçi", row.studentName], ...changes]} busy={saving} error={error} onBack={() => setConfirming(false)} onConfirm={() => void save()} onClose={onClose} />
+    );
   }
 
   return (
@@ -581,10 +628,17 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const [receiptUrl, setReceiptUrl] = useState("");
   const [method, setMethod] = useState<"cash" | "card">("cash");
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent) {
+  /** Forma to'lgach tasdiqlash oynasi chiqadi; xarajat faqat "Tasdiqlayman" bosilganda saqlanadi. */
+  function submit(event: FormEvent) {
     event.preventDefault();
+    setError("");
+    setConfirming(true);
+  }
+
+  async function save() {
     setSaving(true);
     setError("");
     try {
@@ -593,7 +647,16 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Xarajatni saqlab bölmadi.");
       setSaving(false);
+      setConfirming(false);
     }
+  }
+
+  if (confirming) {
+    return (
+      <ConfirmDialog title="Xarajatni tasdiqlaysizmi?" description="Naqd xarajat kassa qoldig‘idan ayriladi. Ma‘lumotlarni tekşiring."
+        rows={[["Turi", category.trim()], ["Summa", money(Number(amount))], ["Qaysi puldan", method === "cash" ? "Naqd" : "Karta"], ["Sana", spentAt], ["Sabab", note.trim()]]}
+        busy={saving} error={error} onBack={() => setConfirming(false)} onConfirm={() => void save()} onClose={onClose} />
+    );
   }
 
   return (

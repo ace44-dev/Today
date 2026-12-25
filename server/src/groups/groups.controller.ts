@@ -28,6 +28,7 @@ import { GroupsService } from './groups.service.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import { FilialOwned, FilialOwnedGuard } from '../filials/filial-owned.guard.js';
 import type { FilialScope } from '../filials/filial-scope.js';
+import { ownerOfRequest } from './group-owner.js';
 
 @ApiTags('Groups')
 @ApiBearerAuth()
@@ -56,7 +57,7 @@ export class GroupsController {
       level: parsedLevel >= 1 && parsedLevel <= 4 ? parsedLevel : undefined,
       active: active === 'true' ? true : active === 'false' ? false : undefined,
       paging: parsePage(page, pageSize),
-    }, scope!, request?.user ? { role: request.user.role, userId: request.user.sub } : undefined);
+    }, scope!, ownerOfRequest(request));
   }
 
   @Get('teachers')

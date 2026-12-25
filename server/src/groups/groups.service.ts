@@ -14,6 +14,7 @@ import { refreshLessonPlans } from '../school/lesson-plan-generator.js';
 import { buildTeacherNotice } from './teacher-notice.js';
 import { groupOwnerSql, isHeadManager, ownerColumn, type GroupOwner, type GroupOwnerRole } from './group-owner.js';
 import { issueStudentCredentials, type StudentCredentials } from '../students/student-credentials.js';
+import { settleLeadKpi } from '../sales/sales.service.js';
 
 const SELECT = `
   SELECT g.id, g.filial_id AS "filialId", g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
@@ -320,6 +321,8 @@ export class GroupsService {
         [studentId],
       );
     });
+    // To'lov guruhga qo'shilishdan oldin qilingan bo'lsa, sotuvchi KPI'si shu yerda yoziladi (xato qo'shishni to'xtatmaydi).
+    await settleLeadKpi(this.dataSource, studentId).catch(() => undefined);
     return { ...(await this.findOne(groupId)), credentials };
   }
 

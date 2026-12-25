@@ -77,6 +77,10 @@ async function cleanup() {
   await db.query(`DELETE FROM legal_cases WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM events WHERE title LIKE 'E2E %'`);
   await db.query(`DELETE FROM teacher_results WHERE student_name LIKE 'E2E %'`);
+  await db.query(`DELETE FROM salary_payouts WHERE user_id IN (${e2eUsers}) OR paid_by IN (${e2eUsers})`);
+  await db.query(`DELETE FROM user_notifications WHERE kind = 'credit' AND (title LIKE '%E2E %' OR body LIKE '%E2E %')`);
+  // Murojaat xabarlari haqiqiy superadminlarga ham boradi; test qoldig'ini tozalaymiz.
+  await db.query(`DELETE FROM user_notifications WHERE kind = 'ticket' AND title LIKE '%E2E %'`);
   await db.query(`DELETE FROM users WHERE email LIKE 'e2e-%@test.local'`);
 }
 
@@ -899,7 +903,7 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
 
     // Xarajat cheki
     const receipt = await img();
-    const expense = await call('POST', '/finance/expenses', 'superadmin', { category: 'E2E çek', amount: 5, receiptUrl: receipt });
+    const expense = await call('POST', '/finance/expenses', 'superadmin', { category: 'E2E çek', amount: 5, note: 'E2E çek uçun xarajat', receiptUrl: receipt });
     expect(expense.status).toBe(201);
     expect(expense.data.receiptUrl).toBe(receipt);
     expect((await call('DELETE', `/finance/expenses/${expense.data.id}`, 'superadmin')).status).toBe(200);
@@ -1270,6 +1274,130 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(cancelled).toMatchObject({ cancelled: true, kpiAmount: 0, cancelledAmount: 150000 });
     const ownMonths = (await call('GET', '/kpi/me', 'retmgr')).data.months as { period: string; cancelled: boolean; kpiAmount: number }[];
     expect(ownMonths.find((m) => m.period === '2027-03')).toMatchObject({ cancelled: true, kpiAmount: 0 });
+  });
+
+  it('hides the author of anonymous tickets from department staff but not from the author and superadmin', async () => {
+    const managerId = Number((await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('manager')])).rows[0].id);
+    // Faqat Rahbariyat, HR va Yurist bo'limlarida anonim yuborish mumkin.
+    expect((await call('POST', '/tickets', 'manager', { department: 'finance', subject: 'E2E anonim', text: 'E2E matn 12345', anonymous: true })).status).toBe(400);
+
+    const created = await call('POST', '/tickets', 'manager', { department: 'legal', subject: 'E2E anonim murojaat', text: 'E2E maxfiy shikoyat matni', anonymous: true });
+    expect(created.status).toBe(201);
+    expect(created.data).toMatchObject({ isAnonymous: true, authorId: managerId });
+    const id = created.data.id as number;
+    const find = (list: { id: number }[]) => list.find((row) => row.id === id) as Record<string, any> | undefined;
+
+    // Bo'lim xodimi (yurist) muallifni ko'rmaydi: ism, rol, filial va yozuvlardagi iz yashirin.
+    const legal = find((await call('GET', '/tickets', 'yurist')).data.inbox);
+    expect(legal).toMatchObject({ isAnonymous: true, authorId: 0, authorName: 'Anonim xodim', authorRole: null, filialId: null, filialName: null });
+    expect(legal!.posts[0]).toMatchObject({ authorId: 0, authorName: 'Anonim xodim', authorRole: null });
+    expect(JSON.stringify(legal)).not.toContain('E2E manager');
+
+    // Superadmin va muallifning o'zi asl muallifni ko'radi.
+    expect(find((await call('GET', '/tickets', 'superadmin')).data.inbox)).toMatchObject({ authorId: managerId, authorName: 'E2E manager' });
+    expect(find((await call('GET', '/tickets', 'manager')).data.mine)).toMatchObject({ authorId: managerId, authorName: 'E2E manager' });
+
+    // Yurist javob yozadi, muallif javobni o'z ro'yxatida ko'radi va yozishni davom ettira oladi (javob yurist nomi bilan).
+    const reply = await call('POST', `/tickets/${id}/posts`, 'yurist', { text: 'E2E javob matni' });
+    expect(reply.status).toBe(201);
+    expect(reply.data.authorName).toBe('Anonim xodim');
+    const followUp = await call('POST', `/tickets/${id}/posts`, 'manager', { text: 'E2E davomi' });
+    expect(followUp.status).toBe(201);
+    expect(followUp.data.posts.map((post: { text: string }) => post.text)).toContain('E2E javob matni');
+
+    // Yo'naltirishda muallifni topib bo'lmaydi: muallifga yo'naltirish xato bermaydi (aks holda xodimlarni sinab topish mumkin).
+    expect((await call('POST', `/tickets/${id}/assign`, 'yurist', { assigneeId: managerId })).status).toBe(201);
+    const examinerId = Number((await db.query(`SELECT id FROM users WHERE email = $1`, [emailOf('examiner')])).rows[0].id);
+    const assigned = await call('POST', `/tickets/${id}/assign`, 'yurist', { assigneeId: examinerId });
+    expect(assigned.status).toBe(201);
+    // Mas'ul etib tayinlangan xodim ham muallifni ko'rmaydi.
+    expect(find((await call('GET', '/tickets', 'examiner')).data.inbox)).toMatchObject({ authorId: 0, authorName: 'Anonim xodim', authorRole: null });
+
+    // Bildirishnomalarda muallif ismi yo'q.
+    const notified = await db.query(`SELECT body FROM user_notifications WHERE kind = 'ticket' AND title LIKE '%E2E anonim murojaat%'`);
+    expect(notified.rows.some((row) => String(row.body).includes('E2E manager'))).toBe(false);
+
+    // Anonim bo'lmagan murojaatda muallif ko'rinadi.
+    const open = await call('POST', '/tickets', 'manager', { department: 'legal', subject: 'E2E ochiq murojaat', text: 'E2E ochiq matn 123' });
+    expect(open.status).toBe(201);
+    const openRow = (await call('GET', '/tickets', 'yurist')).data.inbox.find((row: { id: number }) => row.id === open.data.id);
+    expect(openRow).toMatchObject({ isAnonymous: false, authorName: 'E2E manager' });
+  });
+
+  it('lends interest-free credit by score: request, approval, payout, salary deduction and cancellation', async () => {
+    // Dedicated employee: 2 years tenure, 3 000 000 salary → score 55 (only tenure has data besides KPI) → limit 4 950 000.
+    const userId = Number((await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role, filial_id, monthly_salary, created_at)
+       VALUES ('E2E Kredit xodim', 'e2e-credit@test.local', $1, 'teacher', $2, 3000000, now() - interval '2 years') RETURNING id`,
+      [await bcrypt.hash(PASSWORD, 10), filialId],
+    )).rows[0].id);
+    const login = await call('POST', '/auth/login', undefined, { email: 'e2e-credit@test.local', password: PASSWORD });
+    expect(login.status).toBe(200);
+    tokens.credit = login.data.accessToken;
+
+    const mine = await call('GET', '/credits/me', 'credit');
+    expect(mine.status).toBe(200);
+    expect(mine.data.profile).toMatchObject({ eligible: true, score: 55, limit: 4_950_000, basis: 3_000_000 });
+
+    // Yangi xodim, nashriyot va yurist kredit olmaydi.
+    const fresh = await call('GET', '/credits/me', 'manager');
+    expect(fresh.data.profile.eligible).toBe(false);
+    expect(fresh.data.profile.reasons.join(' ')).toContain('Kamida 3 oy');
+    for (const role of ['publisher', 'yurist']) {
+      const blocked = await call('GET', '/credits/me', role);
+      expect(blocked.data.profile.eligible, role).toBe(false);
+      expect(blocked.data.profile.reasons.join(' '), role).toContain('kredit berilmaydi');
+    }
+
+    // Limit, muddat va oylik ushlanma chegaralari.
+    expect((await call('POST', '/credits/requests', 'credit', { amount: 5_000_000, months: 6 })).status).toBe(400);
+    expect((await call('POST', '/credits/requests', 'credit', { amount: 1_000_000, months: 7 })).status).toBe(400);
+    expect((await call('POST', '/credits/requests', 'credit', { amount: 4_000_000, months: 1 })).status, 'installment above half of salary').toBe(400);
+    const created = await call('POST', '/credits/requests', 'credit', { amount: 1_200_000, months: 3, reason: 'E2E kredit sababi' });
+    expect(created.status).toBe(201);
+    expect(created.data).toMatchObject({ status: 'pending', amount: 1_200_000, userId });
+    const id = created.data.id as number;
+    expect((await call('POST', '/credits/requests', 'credit', { amount: 100_000, months: 1 })).status, 'one open credit at a time').toBe(403);
+
+    // Faqat superadmin tasdiqlaydi; berishdan oldin ushlanma yo'q.
+    expect((await call('POST', `/credits/${id}/decide`, 'manager', { decision: 'approved' })).status).toBe(403);
+    expect((await call('POST', `/credits/${id}/disburse`, 'superadmin', { method: 'card' })).status, 'not approved yet').toBe(409);
+    expect((await call('POST', `/credits/${id}/decide`, 'superadmin', { decision: 'approved', amount: 1_500_000 })).status, 'cannot raise').toBe(400);
+    const approved = await call('POST', `/credits/${id}/decide`, 'superadmin', { decision: 'approved', amount: 1_200_000, note: 'E2E tasdiq' });
+    expect(approved.status).toBe(201);
+    expect(approved.data.status).toBe('approved');
+
+    const disbursed = await call('POST', `/credits/${id}/disburse`, 'superadmin', { method: 'card' });
+    expect(disbursed.status).toBe(201);
+    expect(disbursed.data.status).toBe('active');
+    const firstMonth = disbursed.data.firstMonth as string;
+    expect(firstMonth > new Date().toISOString().slice(0, 7)).toBe(true);
+
+    // Oylikdan ushlash: 3 oy → 400 000 dan.
+    const slip = async () => (await call('GET', `/finance/payslips?month=${firstMonth}`, 'superadmin')).data.items.find((item: { userId: number }) => item.userId === userId);
+    expect(await slip()).toMatchObject({ salary: 3_000_000, loan: 400_000, total: 2_600_000 });
+    const payout = await call('POST', '/finance/payouts', 'superadmin', { userId, month: firstMonth, kind: 'salary', amount: 1_000_000, method: 'card' });
+    expect(payout.status).toBe(201);
+    let overview = (await call('GET', '/credits/me', 'credit')).data;
+    expect(overview.loans[0]).toMatchObject({ status: 'active', repaid: 400_000 });
+    expect(overview.loans[0].events.map((event: { action: string }) => event.action)).toEqual(['requested', 'approved', 'disbursed']);
+
+    // Berilgan oylik bekor qilinsa, ushlanma ham bekor.
+    expect((await call('POST', `/finance/payouts/${payout.data.id}/cancel`, 'superadmin', { reason: 'E2E bekor' })).status).toBe(201);
+    overview = (await call('GET', '/credits/me', 'credit')).data;
+    expect(overview.loans[0].repaid).toBe(0);
+
+    // Berilgan kreditni bekor qilib bo'lmaydi; superadmin ro'yxatida ko'rinadi, xodimning o'zi ko'ra olmaydi.
+    expect((await call('POST', `/credits/${id}/cancel`, 'superadmin', { reason: 'E2E' })).status).toBe(409);
+    const listed = await call('GET', '/credits?status=active', 'superadmin');
+    expect(listed.status).toBe(200);
+    expect(listed.data.some((row: { id: number }) => row.id === id)).toBe(true);
+    expect((await call('GET', '/credits', 'credit')).status).toBe(403);
+
+    // Sozlamalar: faqat superadmin.
+    expect((await call('PUT', '/credits/settings', 'manager', { minScore: 10 })).status).toBe(403);
+    const settings = await call('GET', '/credits/settings', 'superadmin');
+    expect(settings.data).toMatchObject({ disabledRoles: ['publisher', 'yurist'], maxMonths: 6, maxMultiplier: 3, minScore: 50 });
   });
 
   it('validates input', async () => {

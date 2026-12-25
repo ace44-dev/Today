@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameMatches, phoneKey, pickLead } from './sales-logic.js';
+import { firstMonthPaid, firstMonthRequired, nameMatches, phoneKey, pickLead } from './sales-logic.js';
 
 describe('sales-logic', () => {
   it('telefonni oxirgi 9 raqam bo‘yicha solishtiradi', () => {
@@ -27,5 +27,17 @@ describe('sales-logic', () => {
     expect(pickLead(leads, { fullName: 'Sardor Olimov', phones: ['93 000 00 00'] })).toEqual({ leadId: null, ambiguous: false });
     const same = [leads[0], { ...leads[1], phoneKey: '901111111' }];
     expect(pickLead(same, { fullName: 'Sardor', phones: ['901111111'] })).toEqual({ leadId: null, ambiguous: true });
+  });
+});
+
+describe('birinchi oylik to‘lov (KPI sharti)', () => {
+  it('eng kichik narx kerak summa bo‘ladi, 0 va bo‘shlar tashlanadi', () => {
+    expect(firstMonthRequired([500000, 0, null, 400000])).toBe(400000);
+    expect(firstMonthRequired([0, null])).toBeNull();
+  });
+  it('to‘liq to‘langan bo‘lsa true, yarim bo‘lsa yoki guruh yo‘q bo‘lsa false', () => {
+    expect(firstMonthPaid(400000, 400000)).toBe(true);
+    expect(firstMonthPaid(200000, 400000)).toBe(false);
+    expect(firstMonthPaid(500000, null)).toBe(false);
   });
 });

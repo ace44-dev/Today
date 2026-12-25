@@ -32,6 +32,17 @@ export function pickLead(candidates: LeadCandidate[], student: { fullName: strin
   return { leadId: null, ambiguous: byName.length > 1 || byPhone.length > 1 };
 }
 
+/** Birinchi oylik to'lov summasi: guruhlar bo'yicha narxlardan eng kichigi (0 va bo'shlar tashlanadi); guruh yo'q bo'lsa null. */
+export function firstMonthRequired(fees: Array<number | null | undefined>): number | null {
+  const valid = fees.map(Number).filter((fee) => Number.isFinite(fee) && fee > 0);
+  return valid.length ? Math.min(...valid) : null;
+}
+
+/** Birinchi oylik to'langanmi: jami to'lov kerakli summadan kam emas (yarim so'm yaxlitlash). */
+export function firstMonthPaid(paid: number, required: number | null): boolean {
+  return required !== null && required > 0 && paid + 0.5 >= required;
+}
+
 /** Kampaniya havolasi uchun qisqa kod. */
 export function makeSlug(): string {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';

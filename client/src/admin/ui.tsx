@@ -123,6 +123,37 @@ export function Dialog({
 }
 
 /**
+ * Pul bilan bog'liq amalni saqlashdan oldingi tasdiqlash oynasi: kiritilgan ma'lumotlar jadvali, "Orqaga" va "Tasdiqlayman" tugmalari.
+ * Amal faqat `onConfirm` chaqirilganda bajariladi; saqlash vaqtida oyna yopilmaydi.
+ */
+export function ConfirmDialog({ title = "Tasdiqlaysizmi?", description = "Ma‘lumotlarni tekşiring. Saqlagandan keyin o‘zgartirish qiyin bölishi mumkin.", rows, confirmLabel = "Tasdiqlayman, saqlaş", busy = false, error, onBack, onConfirm, onClose }: {
+  title?: string;
+  description?: ReactNode;
+  rows: [string, ReactNode][];
+  confirmLabel?: string;
+  busy?: boolean;
+  error?: string;
+  onBack: () => void;
+  onConfirm: () => void;
+  onClose?: () => void;
+}) {
+  return (
+    <Dialog title={title} description={description} onClose={busy ? () => undefined : (onClose ?? onBack)}>
+      {error && <p role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">{error}</p>}
+      <dl className="divide-y divide-gray-100 rounded-[10px] border border-gray-200 bg-gray-50 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 px-3.5 py-2.5"><dt className="shrink-0 text-gray-500">{label}</dt><dd className="text-right font-semibold text-gray-900">{value}</dd></div>
+        ))}
+      </dl>
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" disabled={busy} onClick={onBack} className={`${secondaryButton} justify-center`}>Orqaga</button>
+        <button type="button" disabled={busy} onClick={onConfirm} className={`${primaryButton} justify-center`}>{busy ? "Saqlanmoqda…" : confirmLabel}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
  * O'ngdan chiqadigan tafsilot paneli (ro'yxat kontekstini yo'qotmaydi). Esc, tashqariga bosish va ✕ bilan yopiladi,
  * fokus panel ichida boshlanadi va yopilgach qaytadi. Telefonda to'liq kenglikda ochiladi.
  */

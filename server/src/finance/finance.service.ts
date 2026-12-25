@@ -14,6 +14,7 @@ import { likeTerm, paginateArray, queryPaged, WhereBuilder, type PageParams, typ
 import { returnedRows } from '../common/returned-rows.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { settlePlanNow } from '../kpi/kpi-hooks.js';
+import { settleLeadKpi } from '../sales/sales.service.js';
 import { fixedPlanAmount, planKpiAmount } from '../kpi/kpi-plan.js';
 import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
@@ -141,6 +142,8 @@ export class FinanceService {
       if (covered) await awardKpi(this.dataSource, { userId, ruleKey: 'accountant_cover_payment', refType: 'payment', refId: rows[0].id, label: `Hamkasbi o‘rniga tölov: ${student.fullName}` });
     }
     await settlePlanNow({ filialId: student.filialId });
+    // Lead o'quvchisi birinchi oylikni to'liq to'lasa, sotuvchiga KPI yoziladi.
+    await settleLeadKpi(this.dataSource, dto.studentId).catch(() => undefined);
     const [payment] = await this.dataSource.query(`${PAYMENT_SELECT} WHERE p.id = $1`, [rows[0].id]);
     return payment;
   }

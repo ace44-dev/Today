@@ -68,7 +68,7 @@ async function bootstrap() {
       origin.trim(),
     ) ?? ["http://localhost:5173"],
     methods: ["GET", "POST", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Filial"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Filial", "X-Owner-Scope"],
   });
 
   const swaggerEnabled =

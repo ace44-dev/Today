@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -66,6 +66,7 @@ const navigation: NavItem[] = [
   { section: "ÖQUV NAZORATI", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Kreditim", path: "/admin/credit", icon: Landmark, roles: ["head_teacher", "examiner"] },
   { section: "ÖQUV NAZORATI", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: HEAD_TEACHER },
   { section: "ODAMLAR", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: OWNER },
   { section: "ODAMLAR", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
@@ -73,6 +74,7 @@ const navigation: NavItem[] = [
   { section: "ODAMLAR", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: OWNER },
   { section: "ODAMLAR", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, roles: OWNER },
   { section: "ODAMLAR", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: OWNER },
+  { section: "ODAMLAR", label: "Kreditlar", path: "/admin/credits", icon: Landmark, roles: OWNER },
   { section: "ODAMLAR", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck, roles: OWNER },
   { section: "ODAMLAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
   { section: "ODAMLAR", label: "Öquvçilar", path: "/admin/roster", icon: GraduationCap, roles: OWNER },

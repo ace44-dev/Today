@@ -9,6 +9,7 @@ import { parsePage } from '../common/pagination.js';
 import { AbsenceNoticesDto, AttendanceService, DEFAULT_ABSENCE_STREAK } from './attendance.service.js';
 import { AttendanceDeskService } from './attendance-desk.service.js';
 import { SaveSheetDto, UpdateAttendanceSettingsDto } from './attendance-desk.dto.js';
+import { ownerOfRequest } from '../groups/group-owner.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -28,7 +29,7 @@ export class AttendanceController {
   @Get('desk')
   deskList(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('date') date?: string) {
     if (date !== undefined && !DATE.test(date)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölsin.');
-    return this.desk.pending(date, scope, { role: request.user!.role, userId: request.user!.sub });
+    return this.desk.pending(date, scope, ownerOfRequest(request));
   }
 
   @Get('desk/sheet')

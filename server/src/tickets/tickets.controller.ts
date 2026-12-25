@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { DEPARTMENTS, TICKET_STATUSES, TicketsService, type Department, type TicketStatus } from './tickets.service.js';
@@ -13,6 +13,8 @@ class CreateTicketDto {
   @IsIn(DEPARTMENTS) department: Department;
   @IsString() @MinLength(3) @MaxLength(200) subject: string;
   @IsString() @MinLength(5, { message: 'Muammoni batafsilroq yozing.' }) @MaxLength(4000) text: string;
+  /** Faqat Rahbariyat, HR va Yurist bo'limlarida; muallifni faqat superadmin ko'radi. */
+  @IsOptional() @IsBoolean() anonymous?: boolean;
 }
 class PostDto { @IsString() @MinLength(1) @MaxLength(4000) text: string }
 class AssignDto {

@@ -32,11 +32,10 @@ import { CreateExpenseDto, CreatePaymentDto, PaymentMethodDto, SaveCoursePricesD
 import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
-import type { GroupOwner } from '../groups/group-owner.js';
+import { ownerOfRequest, type GroupOwner } from '../groups/group-owner.js';
 
 /** So'rov egasi: menejer/moliyachi faqat o'z guruhlarini ko'radi. */
-const owner = (request?: AuthenticatedRequest): GroupOwner | undefined =>
-  request?.user ? { role: request.user.role, userId: request.user.sub } : undefined;
+const owner = (request?: AuthenticatedRequest): GroupOwner | undefined => ownerOfRequest(request);
 
 @ApiTags('Finance')
 @ApiBearerAuth()

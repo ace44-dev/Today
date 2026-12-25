@@ -104,6 +104,8 @@ const TeacherGroupPage = lazyPage(() => import('./teacher/TeacherGroupPage'));
 const TeacherStudentPage = lazyPage(() => import('./teacher/TeacherStudentPage'));
 const TeacherResultsPage = lazyPage(() => import('./teacher/TeacherResultsPage'));
 const TicketsPage = lazyPage(() => import('./components/TicketsPage'));
+const MyCreditPage = lazyPage(() => import('./components/MyCreditPage'));
+const CreditsPage = lazyPage(() => import('./admin/CreditsPage'));
 const KpiReviewPage = lazyPage(() => import('./admin/KpiReviewPage'));
 const TeacherEndedGroupsPage = lazyPage(() => import('./teacher/TeacherEndedGroupsPage'));
 const EndedGroupsPage = lazyPage(() => import('./admin/EndedGroupsPage'));
@@ -190,6 +192,7 @@ function panelRoutes(base: string) {
         <Route path={root} element={<PanelShell />}>
           <Route index element={<PanelHome dashboard={<AdminDashboard />} base={base} />} />
           <Route path="tickets" element={<TicketsPage />} />
+          <Route path="credit" element={<MyCreditPage />} />
           <Route path="kpi-review" element={<KpiReviewPage />} />
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager', 'head_teacher', 'examiner']} />}>
@@ -256,6 +259,7 @@ function panelRoutes(base: string) {
             <Route path="reports" element={<Navigate to={`${base}/analytics`} replace />} />
             <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="kpi" element={<KpiPage />} />
+            <Route path="credits" element={<CreditsPage />} />
           </Route>
 
           <Route path="tasks" element={<TasksPage />} />
@@ -279,6 +283,7 @@ function yuristRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<YuristShell />}>
         <Route index element={<LegalDashboardPage />} />
         <Route path="tickets" element={<TicketsPage />} />
+        <Route path="credit" element={<MyCreditPage />} />
         <Route path="cases" element={<LegalCasesPage />} />
         <Route path="debtors" element={<LegalDebtorsPage />} />
         <Route path="profile" element={<ProfilePage />} />
@@ -294,6 +299,7 @@ function hrRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<HrShell />}>
         <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'tests' : 'dashboard'} replace />} />
         <Route path="tickets" element={<TicketsPage />} />
+        <Route path="credit" element={<MyCreditPage />} />
         <Route path="kpi-review" element={<KpiReviewPage />} />
         <Route path="dashboard" element={<HrDashboardPage />} />
         <Route path="grading" element={<HrGradingPage />} />
@@ -325,8 +331,10 @@ function accountantRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<AccountantShell />}>
         <Route index element={<AccountantDashboard />} />
         <Route path="tickets" element={<TicketsPage />} />
+        <Route path="credit" element={<MyCreditPage />} />
         <Route path="kpi-review" element={<KpiReviewPage />} />
         <Route path="deals" element={<DealsPage mode="accountant" />} />
+        <Route path="credits" element={<CreditsPage />} />
         <Route path="finance" element={<FinancePage />} />
         <Route path="cash" element={<CashPage />} />
         <Route path="payouts" element={<PayoutsPage />} />
@@ -344,6 +352,7 @@ function supportRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<SupportShell />}>
         <Route index element={<MakeupsPage mode="support" />} />
         <Route path="tickets" element={<TicketsPage />} />
+        <Route path="credit" element={<MyCreditPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="earnings" element={<SupportEarningsPage />} />
       </Route>
@@ -359,6 +368,7 @@ function salesRoutes(prefix: string) {
         <Route index element={<LeadsPage />} />
         <Route path="campaigns" element={<CampaignsPage />} />
         <Route path="tickets" element={<TicketsPage />} />
+        <Route path="credit" element={<MyCreditPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
@@ -372,6 +382,7 @@ function authorRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<AuthorShell />}>
         <Route index element={<AuthorDashboard />} />
         <Route path="tickets" element={<TicketsPage />} />
+        <Route path="credit" element={<MyCreditPage />} />
         <Route path="placement" element={<PlacementBankPage />} />
         <Route path="psych" element={<PsychQuestionsPage />} />
         <Route path="subjects" element={<SubjectsPage />} />
@@ -402,6 +413,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="payments" element={<BranchPayments />} />
             <Route path="tasks" element={<TasksPage />} />
             <Route path="tickets" element={<TicketsPage />} />
+            <Route path="credit" element={<MyCreditPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </>
         ) : (
@@ -414,6 +426,7 @@ function bookflowRoutes(variant: 'branch' | 'warehouse', prefix: string) {
             <Route path="supplier" element={<WarehouseSupplier />} />
             <Route path="tasks" element={<TasksPage />} />
             <Route path="tickets" element={<TicketsPage />} />
+            <Route path="credit" element={<MyCreditPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </>
         )}
@@ -552,6 +565,7 @@ export default function App() {
               <Route path="/" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="today" replace />} />
                 <Route path="tickets" element={<TicketsPage />} />
+                <Route path="credit" element={<MyCreditPage />} />
                 <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
                 <Route path="tasks" element={<TeacherTasksPage />} />
@@ -602,6 +616,7 @@ export default function App() {
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<Navigate to="today" replace />} />
                 <Route path="tickets" element={<TicketsPage />} />
+                <Route path="credit" element={<MyCreditPage />} />
                 <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
                 <Route path="tasks" element={<TeacherTasksPage />} />

@@ -112,7 +112,7 @@ export default function TicketsPage() {
           )}
           {list.map((ticket) => {
             const last = [...ticket.posts].reverse().find((p) => !p.system) ?? ticket.posts[ticket.posts.length - 1];
-            const who = tab === "inbox" ? ticket.authorName : data?.departments[ticket.department] ?? ticket.department;
+            const who = tab === "inbox" ? authorLabel(ticket) : data?.departments[ticket.department] ?? ticket.department;
             const isNew = unread(ticket);
             return (
               <li key={ticket.id}>
@@ -150,11 +150,17 @@ export default function TicketsPage() {
         )}
       </main>
       {creating && data && (
-        <CreateDialog departments={data.departments} onClose={() => setCreating(false)}
+        <CreateDialog departments={data.departments} anonymousDepartments={data.anonymousDepartments} onClose={() => setCreating(false)}
           onDone={(ticket) => { setCreating(false); setTab("mine"); setOpenId(ticket.id); void load(); }} />
       )}
     </div>
   );
+}
+
+/** Muallif nomi; anonim murojaatda (superadmin va muallifga ko'rinadigan) belgi qo'shiladi. */
+function authorLabel(ticket: Ticket) {
+  const base = ticket.authorRole ? `${ticket.authorName} (${ROLE[ticket.authorRole] ?? ticket.authorRole})` : ticket.authorName;
+  return ticket.isAnonymous && ticket.authorRole ? `${base} · anonim yuborilgan` : base;
 }
 
 function TicketChat({ ticket, myId, staffView, canRoute, departmentLabel, onChange, onBack }: {
@@ -195,7 +201,7 @@ function TicketChat({ ticket, myId, staffView, canRoute, departmentLabel, onChan
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold text-gray-900">{ticket.subject}</h2>
           <p className="truncate text-xs text-gray-500">
-            {staffView ? `${ticket.authorName} · ${ROLE[ticket.authorRole] ?? ticket.authorRole}${ticket.filialName ? ` · ${ticket.filialName}` : ""}` : departmentLabel}
+            {staffView ? `${authorLabel(ticket)}${ticket.filialName ? ` · ${ticket.filialName}` : ""}` : departmentLabel}
             {ticket.assigneeName ? ` · mas’ul: ${ticket.assigneeName}` : ""}
           </p>
         </div>
@@ -271,17 +277,19 @@ function TicketChat({ ticket, myId, staffView, canRoute, departmentLabel, onChan
   );
 }
 
-function CreateDialog({ departments, onClose, onDone }: { departments: Record<Department, string>; onClose: () => void; onDone: (ticket: Ticket) => void }) {
+function CreateDialog({ departments, anonymousDepartments, onClose, onDone }: { departments: Record<Department, string>; anonymousDepartments: Department[]; onClose: () => void; onDone: (ticket: Ticket) => void }) {
   const [department, setDepartment] = useState<Department | "">("");
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
+  const [anonymous, setAnonymous] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const canBeAnonymous = Boolean(department) && anonymousDepartments.includes(department as Department);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!department) return;
     setSaving(true); setError("");
-    try { onDone(await createTicket({ department, subject, text })); }
+    try { onDone(await createTicket({ department, subject, text, anonymous: canBeAnonymous && anonymous })); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Yuborib bölmadi."); setSaving(false); }
   }
   return (
@@ -304,6 +312,12 @@ function CreateDialog({ departments, onClose, onDone }: { departments: Record<De
         <textarea value={text} onChange={(event) => setText(event.target.value)} required minLength={5} maxLength={4000} rows={5} className={`${inputClass} mt-1 h-auto py-2`}
           placeholder="Nima böldi, qaysi sana, qança summa: qança aniq yozsangiz, şunça tez hal böladi" />
       </label>
+      {canBeAnonymous && (
+        <label className="flex cursor-pointer items-start gap-2 rounded-[10px] border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm">
+          <input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)} className="mt-0.5 accent-green-600" />
+          <span><b className="block text-gray-900">Anonim yuborish</b><small className="text-gray-500">Ismingiz, lavozimingiz va filialingiz bölim xodimlariga ko‘rinmaydi. Javobni «Yuborilgan» bölimida olasiz. Suiiste’mol bölsa, faqat superadmin muallifni ko‘ra oladi.</small></span>
+        </label>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button type="submit" disabled={saving || !department} className={`${primaryButton} w-full`}>{department ? "Yuboriş" : "Bölimni tanlang"}</button>
     </Dialog>
