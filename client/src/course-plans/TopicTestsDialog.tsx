@@ -9,7 +9,14 @@ type Level = { id: number | null; level: number; passPercent: number; questions:
 type Result = { id: number; level: number; studentName: string; groupName: string | null; percent: number; passed: boolean; fault: 'teacher' | 'student' | null; createdAt: string };
 
 const FAULT = { teacher: "O'qituvçi aybdor · supportga", student: "Öquvçi aybdor · ogohlantiriş" } as const;
-const emptyQuestion = (): Question => ({ text: '', options: ['', ''], correct: 0 });
+const emptyQuestion = (): Question => ({ text: '', options: ['', '', '', ''], correct: 0 });
+
+/** Bo'sh qoldirilgan variantlarni olib tashlaydi va to'g'ri javob raqamini shunga moslaydi. */
+function compactQuestion(q: Question): Question {
+  const kept = q.options.map((text, index) => ({ text, index })).filter((o) => o.text.trim());
+  const correct = kept.findIndex((o) => o.index === q.correct);
+  return { ...q, options: kept.map((o) => o.text), correct: correct < 0 ? -1 : correct };
+}
 
 /**
  * Examiner: mavzu bo'yicha 3 darajali uy vazifasi testi. Har daraja uchun savollar, to'g'ri javob va o'tish foizi.
@@ -38,14 +45,14 @@ export default function TopicTestsDialog({ unitId, title, onClose, initialLevel 
     setBusy(true); setError(''); setSaved('');
     try {
       await adminApi(`/topic-tests/units/${unitId}/levels/${active}`, {
-        method: 'PUT', body: JSON.stringify({ passPercent: cur.passPercent, isPublished: cur.isPublished, questions: cur.questions }),
+        method: 'PUT', body: JSON.stringify({ passPercent: cur.passPercent, isPublished: cur.isPublished, questions: cur.questions.map(compactQuestion) }),
       });
       setSaved('Saqlandi'); load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
   return (
-    <Dialog title={`Testlar: ${title}`} description="Öquvçi uyda işlaydi. 1–2-darajada past natija: o'qituvçi aybdor, öquvçi mavzuni qayta ötiş uçun supportga. 3-darajada: öquvçiga ogohlantiriş." onClose={onClose}>
+    <Dialog title={`Testlar: ${title}`} description="Öquvçi uyda işlaydi. 1–2-darajada past natija: o'qituvçi aybdor, öquvçi mavzuni qayta ötiş uçun supportga. 3-darajada: öquvçiga ogohlantiriş." onClose={onClose} large>
       <div className="mb-3 inline-flex gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
         {[1, 2, 3].map((n) => {
           const l = levels?.find((x) => x.level === n);
