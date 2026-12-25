@@ -43,6 +43,8 @@ const FLAG_TEXT: Record<string, string> = {
   face_unsure: "Yuz aniqlanmadi",
   late: "Kech qoldi",
   early_leave: "Erta ketdi",
+  break_late: "Tanaffusdan kech qaytdi",
+  break_auto_closed: "Tanaffusdan qaytiş bosilmagan",
   manual: "Qölda belgilangan",
 };
 const STATUS_OPTIONS = (Object.keys(STATUS) as DayStatus[]).map((value) => ({ value, label: STATUS[value].label }));

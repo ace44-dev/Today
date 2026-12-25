@@ -36,6 +36,7 @@ const StudentsImportPage = lazyPage(() => import('./admin/StudentsImportPage'));
 const DealsPage = lazyPage(() => import('./admin/DealsPage'));
 const CoursePlansAdminPage = lazyPage(() => import('./course-plans/CoursePlansAdminPage'));
 const CoursePlansPage = lazyPage(() => import('./course-plans/CoursePlansPage'));
+const TopicTestsPage = lazyPage(() => import('./course-plans/TopicTestsPage'));
 const StudentProfilePage = lazyPage(() => import('./admin/StudentProfilePage'));
 const TransfersPage = lazyPage(() => import('./admin/TransfersPage'));
 const RegisterStudentPage = lazyPage(() => import('./admin/RegisterStudentPage'));
@@ -197,6 +198,9 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager', 'head_teacher', 'examiner']} />}>
             <Route path="course-plans" element={<CoursePlansAdminPage />} />
+          </Route>
+          <Route element={<ProtectedRoute roles={['superadmin', 'examiner']} />}>
+            <Route path="topic-tests" element={<TopicTestsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager', 'head_teacher']} />}>

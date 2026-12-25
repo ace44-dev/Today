@@ -17,6 +17,8 @@ export type MarkInput = { lat?: number | null; lng?: number | null; accuracy?: n
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name, e.middle_name))`;
 const isUnique = (error: unknown) => (error as { code?: string })?.code === '23505';
 const hhmm = (value: string) => value.slice(0, 5);
+/** «Tanaffusdan qaytdim» bosilmagan bo'lsa, smena oxiriga shuncha daqiqa qolganda chiqiş ochiladi. */
+export const BREAK_CHECKOUT_WINDOW_MIN = 30;
 
 type EmployeeRow = {
   id: number; filial_id: number | null; status: string; shift_id: number | null; has_face: boolean;
@@ -304,7 +306,16 @@ export class HrAttendanceService {
     if (!current.length || !current[0].check_in_at) throw new ConflictException('Avval kiriş belgilanişi kerak');
     if (current[0].check_out_at) throw new ConflictException('Bugun chiqiş allaqachon belgilangan');
     const manual = input.source === 'manual';
-    if (current[0].break_out_at && !current[0].break_in_at) throw new ConflictException('Siz tanaffusdasiz: avval «Tanaffusdan qaytdim» tugmasini bosing.');
+    // «Tanaffusdan qaytdim» esdan chiqsa: smena oxiriga BREAK_CHECKOUT_WINDOW_MIN qolganda chiqiş ochiladi va tanaffus
+    // tanaffus oxirida yopilgan deb yoziladi (jarimasiz), HR uçun `break_auto_closed` belgisi qoladi.
+    const openBreak = Boolean(current[0].break_out_at && !current[0].break_in_at);
+    const rule = this.shiftRule(emp);
+    if (openBreak && !manual && rule) {
+      const start = timeToMinutes(rule.startTime), end = timeToMinutes(rule.endTime);
+      if (end > start && clock.minutes < end - BREAK_CHECKOUT_WINDOW_MIN) {
+        throw new ConflictException(`Siz tanaffusdasiz: avval «Tanaffusdan qaytdim» tugmasini bosing. Smena tugaşiga ${BREAK_CHECKOUT_WINDOW_MIN} daqiqa qolganda çiqiş oçiladi.`);
+      }
+    }
     const earlySplit = manual ? { fine: 0, permit: 0 }
       : splitEarlyLeave(this.shiftRule(emp), clock.minutes, await this.permitTime(employeeId, clock.date, 'early_leave'));
     const early = earlySplit.fine;
@@ -324,10 +335,15 @@ export class HrAttendanceService {
       if (face.status === 'unsure') throw new BadRequestException('Yuzni aniq tanib bölmadi: yorug‘ joyda, yuzingizni to‘g‘ri tutib qayta urining.');
     }
     if (early > 0) flags.add('early_leave');
+    if (openBreak) flags.add('break_auto_closed');
     await this.dataSource.query(
       `UPDATE hr_attendance SET check_out_at = $2, check_out_lat = $3, check_out_lng = $4, check_out_dist_m = $5,
-              check_out_photo = $6, early_leave_min = $7, flags = $8, permit_min = permit_min + $9 WHERE id = $1`,
-      [current[0].id, now, input.lat ?? null, input.lng ?? null, distance, input.photo ?? null, early, [...flags], earlySplit.permit],
+              check_out_photo = $6, early_leave_min = $7, flags = $8, permit_min = permit_min + $9,
+              break_in_at = CASE WHEN $10::boolean THEN LEAST($2::timestamptz, GREATEST(break_out_at,
+                COALESCE((work_date + $11::time) AT TIME ZONE 'Asia/Tashkent', $2::timestamptz))) ELSE break_in_at END
+        WHERE id = $1`,
+      [current[0].id, now, input.lat ?? null, input.lng ?? null, distance, input.photo ?? null, early, [...flags], earlySplit.permit,
+        openBreak, rule?.breakEnd ?? null],
     );
     const [w] = await this.dataSource.query(
       `SELECT ${WORKED_MIN_SQL} AS n FROM hr_attendance a LEFT JOIN hr_shifts s ON s.id = a.shift_id WHERE a.id = $1`, [current[0].id]);

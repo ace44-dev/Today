@@ -40,7 +40,7 @@
 .cp-btn:disabled { opacity: .5; cursor: not-allowed; }
 .cp-page :focus-visible { outline: 2px solid #14153a; outline-offset: 2px; }
 
-.cp-listhead, .cp-units li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 96px auto; gap: 8px; align-items: center; }
+.cp-listhead, .cp-units li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .cp-listhead { padding: 0 4px 6px; color: #6b7a72; font-size: 12px; font-weight: 600; }
 .cp-units, .cp-readlist { margin: 0; padding: 0; list-style: none; }
 .cp-units { display: grid; gap: 6px; }
@@ -78,7 +78,7 @@
 }
 @media (max-width: 520px) {
   .cp-panel { padding: 12px; }
-  .cp-listhead, .cp-units li { grid-template-columns: 26px minmax(0, 1fr) 64px auto; gap: 4px; }
+  .cp-listhead, .cp-units li { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px; }
   .cp-row-actions button { width: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .cp-skeleton i { animation: none; } }
@@ -109,3 +109,14 @@ a.cp-btn { text-decoration: none; }
 .cp-readtests { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; color: #6b7a72; font-size: 12px; }
 .cp-readtests b { font-weight: 600; color: #9aa59f; }
 .cp-readtests b.is-ok { color: #166534; }
+
+/* Mavzu testlari sahifasi */
+.cp-filter { display: inline-flex; align-items: center; gap: 6px; color: #4b5a52; font-size: 13px; cursor: pointer; }
+.cp-topics { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cp-topics > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; padding: 12px 4px; border-bottom: 1px solid #eef1ef; }
+.cp-topics > li > i { color: #6b7a72; font-style: normal; font-size: 13px; text-align: center; padding-top: 2px; }
+.cp-topics > li > div { display: grid; gap: 4px; min-width: 0; }
+.cp-topics b { font-size: 15px; }
+.cp-topics span { color: #4b5a52; font-size: 13px; }
+.cp-topics em { font-style: normal; font-weight: 600; color: #6b7a72; }
+.cp-topics .cp-ready { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }

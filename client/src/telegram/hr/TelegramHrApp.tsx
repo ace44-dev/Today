@@ -35,6 +35,7 @@ const FLAG_TEXT: Record<string, string> = {
   permit_late: 'Ruxsat bilan kech keldingiz',
   permit_early: 'Ruxsat bilan erta ketdingiz',
   break_late: 'Tanaffusdan kech qaytdingiz',
+  break_auto_closed: '«Tanaffusdan qaytdim» bosilmagan',
   outside_geofence: 'Joylaşuv filialdan tashqarida',
   no_geo: 'Joylaşuv aniqlanmadi',
   geo_weak: 'Joylaşuv aniq emas',
@@ -155,6 +156,9 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
   const toMinutes = (value: string | null) => (value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5)) : null);
   const startMin = toMinutes(me.startTime);
   const endMin = toMinutes(me.endTime);
+  // Tanaffusdan qaytiş bosilmagan bo'lsa, çiqiş smena oxiriga 30 daqiqa qolganda oçiladi (server bilan bir xil).
+  const inBreak = Boolean(today?.breakOutAt && !today?.breakInAt);
+  const checkoutOpen = !inBreak || endMin === null || clockMinutes >= endMin - 30;
   const dayProgress = startMin !== null && endMin !== null && endMin > startMin ? Math.round(Math.min(100, Math.max(0, ((clockMinutes - startMin) / (endMin - startMin)) * 100))) : null;
 
   let status = '';
@@ -250,7 +254,8 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
       <div className="hr-action">
         {!me.hasFace && <button className="hr-go in" onClick={() => setCapture('face')}>Yuzni ro‘yxatdan ötkaziş</button>}
         {me.hasFace && me.state === 'ready' && <button className="hr-go in" onClick={() => setCapture('check-in')}>Kiriş</button>}
-        {me.hasFace && me.state === 'working' && <button className="hr-go out" onClick={() => setCapture('check-out')}>Çiqiş</button>}
+        {me.hasFace && me.state === 'working' && checkoutOpen && <button className="hr-go out" onClick={() => setCapture('check-out')}>Çiqiş</button>}
+        {me.hasFace && me.state === 'working' && !checkoutOpen && <p className="hr-note">Tanaffusdasiz. «Tanaffusdan qaytdim» ni bosing; esdan çiqsa, smena tugaşiga 30 daqiqa qolganda çiqiş tugmasi çiqadi.</p>}
         {me.hasFace && me.state === 'done' && <button className="hr-go done" disabled>Bugun yakunlandi</button>}
       </div>
 
