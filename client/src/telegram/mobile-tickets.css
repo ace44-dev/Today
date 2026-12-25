@@ -1,0 +1,81 @@
+/* Mini App murojaatlari: Telegram chat uslubi, ramkasiz ro'yxat va to'liq ekran suhbat. */
+.mt-page{padding-top:calc(22px + env(safe-area-inset-top))}
+.mt-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mt-head h1{margin:0;font-size:30px;line-height:36px;font-weight:800;letter-spacing:-.02em}
+.mt-new{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--m-accent);color:var(--m-on-accent);box-shadow:0 6px 16px -8px rgba(60,120,10,.55)}
+.mt-lead{margin:6px 0 16px;color:var(--m-mute);font-size:14px;line-height:20px}
+
+.mt-search{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-radius:14px;background:var(--m-fill);color:var(--m-mute)}
+.mt-search input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--m-ink);font-size:16px;outline:none}
+.mt-search:focus-within{outline:3px solid #78d3a8;outline-offset:1px}
+
+.mt-seg{display:flex;gap:4px;margin:12px 0 4px;padding:4px;border-radius:14px;background:var(--m-fill)}
+.mt-seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:38px;border:0;border-radius:10px;background:none;color:var(--m-sub);font-size:15px;font-weight:600}
+.mt-seg button.is-on{background:var(--m-surface);color:var(--m-ink);box-shadow:0 1px 3px rgba(20,30,50,.12)}
+.mt-seg i{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--m-accent);color:var(--m-on-accent);font-size:12px;font-style:normal;line-height:20px}
+
+.mt-list{margin:8px -20px 0;padding:0;list-style:none}
+.mt-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 20px;border:0;background:none;text-align:left}
+.mt-item:active{background:var(--m-fill)}
+.mt-avatar{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;color:#fff;font-size:17px;font-weight:700;letter-spacing:.01em}
+.mt-avatar.sm{width:38px;height:38px;font-size:14px}
+.mt-item-main{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;flex:1;min-width:0;padding-bottom:10px;border-bottom:1px solid var(--m-line)}
+.mt-list li:last-child .mt-item-main{border-bottom:0}
+.mt-item-top{display:flex;align-items:baseline;gap:8px}
+.mt-item-top b{flex:1;min-width:0;overflow:hidden;font-size:16px;line-height:22px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.mt-item-top time{flex:none;color:var(--m-mute);font-size:13px}
+.mt-item-sub{color:var(--m-accent-ink);font-size:13px;line-height:18px;font-weight:600}
+.mt-item-bottom{display:flex;align-items:center;gap:8px}
+.mt-preview{flex:1;min-width:0;overflow:hidden;color:var(--m-mute);font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}
+.mt-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--m-accent)}
+.mt-done{flex:none;color:var(--m-accent-ink)}
+
+.mt-empty{display:grid;justify-items:start;gap:8px;padding:36px 0}
+.mt-empty b{font-size:18px}
+.mt-empty span{color:var(--m-mute);font-size:15px;line-height:22px}
+.mt-empty .m-btn{margin-top:8px}
+.mt-legacy{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:18px;padding:14px 16px;border:0;border-radius:14px;background:var(--m-surface);color:var(--m-sub);font-size:15px;font-weight:600}
+.mt-legacy span{min-width:24px;padding:0 8px;border-radius:12px;background:var(--m-fill);line-height:24px}
+
+/* yangi murojaat varag'i */
+.mt-deps{display:grid;gap:8px;margin-bottom:14px}
+.mt-deps button{display:grid;gap:2px;padding:12px 14px;border:2px solid transparent;border-radius:14px;background:var(--m-fill);text-align:left}
+.mt-deps button b{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.mt-deps button b em{color:var(--m-accent-ink);font-size:13px;font-style:normal}
+.mt-deps button span{color:var(--m-mute);font-size:13px;line-height:18px}
+.mt-deps button.is-on{border-color:var(--m-accent);background:var(--m-tint-1)}
+.mt-input{display:block;width:100%;height:50px;margin-bottom:10px;padding:0 14px;border:0;border-radius:14px;background:var(--m-fill);color:var(--m-ink);font-size:16px}
+.mt-anon{display:flex;align-items:flex-start;gap:10px;margin-top:12px;font-size:15px;font-weight:600}
+.mt-anon input{width:20px;height:20px;margin-top:1px;accent-color:var(--m-accent-lo)}
+.mt-anon small{display:block;color:var(--m-mute);font-size:13px;font-weight:500}
+
+/* suhbat: tab panel ustidan to'liq ekran */
+.mt-chat{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;max-width:680px;margin:0 auto;background:#e7eee0}
+.mt-chat-head{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px 4px;background:var(--m-surface);box-shadow:0 1px 0 var(--m-line)}
+.mt-back{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--m-accent-ink)}
+.mt-chat-title{display:grid;flex:1;min-width:0}
+.mt-chat-title b{overflow:hidden;font-size:16px;line-height:21px;text-overflow:ellipsis;white-space:nowrap}
+.mt-chat-title span{overflow:hidden;color:var(--m-mute);font-size:13px;line-height:18px;text-overflow:ellipsis;white-space:nowrap}
+.mt-chat-title em{font-style:normal;font-weight:600}
+.mt-chat-title .st-new{color:var(--m-warn)}.mt-chat-title .st-in_progress{color:#1d5fbf}.mt-chat-title .st-resolved{color:var(--m-accent-ink)}.mt-chat-title .st-rejected{color:var(--m-mute)}
+
+.mt-thread{flex:1;overflow-y:auto;padding:10px 10px 14px;-webkit-overflow-scrolling:touch;user-select:text;-webkit-user-select:text}
+.mt-day,.mt-sys{display:flex;justify-content:center;margin:10px 0}
+.mt-day span,.mt-sys span{max-width:86%;padding:4px 12px;border-radius:12px;background:rgba(30,45,25,.32);color:#fff;font-size:13px;line-height:18px;font-weight:600;text-align:center}
+.mt-sys span{background:rgba(255,255,255,.75);color:var(--m-sub);font-weight:500}
+.mt-sys.is-res span{background:var(--m-accent-soft);color:var(--m-on-accent)}
+.mt-bubble{position:relative;width:fit-content;max-width:82%;margin:6px 0 0;padding:7px 12px 6px;border-radius:18px 18px 18px 6px;background:#fff;box-shadow:0 1px 1px rgba(20,30,20,.12);font-size:16px;line-height:21px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mt-bubble.is-mine{margin-left:auto;border-radius:18px 18px 6px 18px;background:#dcf8c6}
+.mt-bubble.is-grouped{margin-top:2px}
+.mt-author{display:block;margin-bottom:1px;color:var(--m-accent-ink);font-size:13px;line-height:18px}
+.mt-bubble time{display:block;margin:2px -2px -1px 12px;color:rgba(40,50,40,.5);font-size:12px;line-height:14px;text-align:right}
+
+.mt-chat-error{padding:0 12px}
+.mt-composer{display:grid;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--m-surface);box-shadow:0 -1px 0 var(--m-line)}
+.mt-resolve{justify-self:center;min-height:36px;padding:0 16px;border:0;border-radius:18px;background:var(--m-accent-soft);color:var(--m-on-accent);font-size:14px;font-weight:700}
+.mt-compose-row{display:flex;align-items:flex-end;gap:8px}
+.mt-compose-row textarea{flex:1;min-height:44px;max-height:132px;padding:11px 16px;border:0;border-radius:22px;background:var(--m-fill);color:var(--m-ink);font-size:16px;line-height:22px;resize:none}
+.mt-send{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--m-accent);color:var(--m-on-accent)}
+.mt-send:disabled{background:var(--m-fill);color:var(--m-navy-soft)}
+.mt-top{margin:14px 0 6px}
+.mt-tasks{padding-top:10px}

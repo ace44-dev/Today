@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Navigate } from 'react-router-dom';
-import { CalendarDays, Check, MapPin, Sparkles, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
+import { BookOpenCheck, Landmark, RotateCcw, Trophy, CalendarDays, Check, MapPin, Sparkles, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
 import { markSignedOut } from './telegramApi';
 import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
@@ -15,6 +15,10 @@ import { useMessages } from '../messages/useMessages';
 import { getEventsState, refreshEvents, subscribeEvents } from '../results/eventsStore';
 import TeacherEventsPage from '../teacher/TeacherEventsPage';
 import TeacherMessagesPage from '../teacher/TeacherMessagesPage';
+import MobileTickets from './MobileTickets';
+import { MobileCoursePlan, MobileCredit, MobileRetakes, MobileTasks } from './MobileTeacherExtras';
+import TeacherResultsPage from '../teacher/TeacherResultsPage';
+import { getTickets } from '../services/ticketsApi';
 import AttendanceNote from '../teacher/AttendanceNote';
 import { lockOf, useNow } from '../teacher/attendanceWindow';
 import '../teacher/teacher-results.css';
@@ -23,7 +27,8 @@ import './telegram-teacher.css';
 import { ConfirmSheet, Empty, Loading, Notice, ScreenHeader, Section, Segmented, Sheet, TabBar } from './mobile/ui';
 import { haptic, hasNativeBack, useNativeBack, useTelegramChrome } from './mobile/telegramChrome';
 
-type View = 'login' | 'today' | 'events' | 'messages' | 'journal' | 'profile' | 'kpi';
+type View = 'login' | 'today' | 'events' | 'messages' | 'legacy' | 'journal' | 'profile' | 'kpi' | 'plan' | 'retakes' | 'credit' | 'results';
+const PROFILE_SUBVIEWS: View[] = ['kpi', 'plan', 'retakes', 'credit', 'results'];
 type TabView = 'today' | 'messages' | 'profile';
 type JournalReturn = 'today';
 
@@ -97,6 +102,16 @@ export default function TelegramTeacherApp() {
   const [mode, setMode] = useState<'schedule' | 'groups'>('schedule');
   const [saved, setSaved] = useState('');
   const messages = useMessages();
+  // Murojaatlarga kelgan javoblar soni (tab belgisi uchun); ekran ochilmasa ham har daqiqada yangilanadi.
+  const [ticketUnread, setTicketUnread] = useState(0);
+  const [openTasks, setOpenTasks] = useState(0);
+  useEffect(() => {
+    if (view === 'login') return undefined;
+    const pull = () => { getTickets().then((d) => setTicketUnread(d.mine.filter((t) => !t.authorSeenAt).length + d.inbox.filter((t) => !t.staffSeenAt).length)).catch(() => undefined); };
+    pull();
+    const timer = window.setInterval(pull, 60_000);
+    return () => window.clearInterval(timer);
+  }, [view]);
   const { events } = useSyncExternalStore(subscribeEvents, getEventsState);
   const [eventsFrom, setEventsFrom] = useState<'today' | 'profile'>('today');
   useTelegramChrome();
@@ -267,8 +282,9 @@ export default function TelegramTeacherApp() {
 
   const user = getAdminUser();
   const initials = user?.fullName ? initialsOf(user.fullName) : 'U';
-  const activeTab: TabView = view === 'journal' ? journalReturn : view === 'login' ? 'today' : view === 'events' ? eventsFrom : view === 'kpi' ? 'profile' : view;
-  const unread = user ? messages.threads.filter((thread) => thread.teacherId === user.id).reduce((sum, thread) => sum + unreadCount(thread, 'teacher'), 0) : 0;
+  const activeTab: TabView = view === 'journal' ? journalReturn : view === 'login' ? 'today' : view === 'events' ? eventsFrom : PROFILE_SUBVIEWS.includes(view) ? 'profile' : view === 'legacy' ? 'messages' : (view as TabView);
+  const myThreads = user ? messages.threads.filter((thread) => thread.teacherId === user.id) : [];
+  const unread = ticketUnread + (user ? messages.threads.filter((thread) => thread.teacherId === user.id).reduce((sum, thread) => sum + unreadCount(thread, 'teacher'), 0) : 0);
   const { results: kpiResults } = useResults();
   const monthPoints = useMemo(() => {
     const month = currentMonthKey();
@@ -288,7 +304,8 @@ export default function TelegramTeacherApp() {
   const leaveEvents = useCallback(() => setView(eventsFrom), [eventsFrom]);
   useNativeBack(view === 'journal', leaveJournal);
   useNativeBack(view === 'events', leaveEvents);
-  useNativeBack(view === 'kpi', () => setView('profile'));
+  useNativeBack(PROFILE_SUBVIEWS.includes(view), () => setView('profile'));
+  useNativeBack(view === 'legacy', () => setView('messages'));
   const openEvents = (from: 'today' | 'profile') => { setEventsFrom(from); setView('events'); setError(''); setNotice(''); };
   const openEventList = events
     .filter((event) => event.status === 'active' && event.date >= today && !event.roles.some((role) => role.assignments.some((item) => item.teacherId === user?.id)))
@@ -307,7 +324,7 @@ export default function TelegramTeacherApp() {
 
   const tabs = [
     { id: 'today', label: 'Darslar', icon: <CalendarDays size={22} /> },
-    { id: 'messages', label: 'Xabarlar', icon: <MessageSquare size={22} />, badge: unread },
+    { id: 'messages', label: 'Murojaatlar', icon: <MessageSquare size={22} />, badge: unread },
     { id: 'profile', label: 'Profil', icon: <UserRound size={22} />, badge: openEventList.length },
   ];
   const backButton = (onClick: () => void) => !hasNativeBack() && <button className="m-back" type="button" onClick={onClick}><ChevronLeft size={22} /> Orqaga</button>;
@@ -395,7 +412,12 @@ export default function TelegramTeacherApp() {
     </>}
 
     {view === 'events' && <>{backButton(leaveEvents)}<TeacherEventsPage /></>}
-    {view === 'messages' && <TeacherMessagesPage />}
+    {view === 'messages' && <MobileTickets legacyCount={myThreads.length} onLegacy={() => setView('legacy')} tasks={<MobileTasks onCount={setOpenTasks} />} tasksCount={openTasks} />}
+    {view === 'plan' && <>{backButton(() => setView('profile'))}<MobileCoursePlan /></>}
+    {view === 'retakes' && <>{backButton(() => setView('profile'))}<MobileRetakes /></>}
+    {view === 'credit' && <>{backButton(() => setView('profile'))}<MobileCredit /></>}
+    {view === 'results' && <>{backButton(() => setView('profile'))}<section className="tg-web-embed"><TeacherResultsPage /></section></>}
+    {view === 'legacy' && <>{backButton(() => setView('messages'))}<TeacherMessagesPage /></>}
 
     {view === 'kpi' && <>
       {backButton(() => setView('profile'))}
@@ -411,6 +433,12 @@ export default function TelegramTeacherApp() {
         <small>+{monthPoints.earned} olingan · {monthPoints.revoked} bekor qilingan (ming söm)</small>
       </button>
       <ul className="m-menu">
+        {([['plan', 'Kurs rejasi', <BookOpenCheck size={18} />], ['results', 'Natijalar', <Trophy size={18} />], ['retakes', 'Qayta ötiş', <RotateCcw size={18} />], ['credit', 'Kreditim', <Landmark size={18} />]] as const).map(([id, label, icon]) =>
+          <li key={id}><button type="button" onClick={() => setView(id)}>
+            <span className="m-ico">{icon}</span>
+            <span className="m-menu-t">{label}</span>
+            <ChevronRight size={18} className="m-chev" />
+          </button></li>)}
         <li><button type="button" onClick={() => openEvents('profile')}>
           <span className="m-ico"><CalendarDays size={18} /></span>
           <span className="m-menu-t">Tadbirlar</span>

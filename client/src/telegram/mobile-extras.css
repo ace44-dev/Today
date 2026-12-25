@@ -1,0 +1,83 @@
+/* O'qituvchi Mini App: vazifalar, qayta o'tish, kurs rejasi, kredit. Ramkasiz, bosh barmoq uchun. */
+.mx-page{padding-top:calc(8px + env(safe-area-inset-top))}
+.mx-head{margin:8px 0 18px}
+.mx-head h1{margin:0;font-size:28px;line-height:34px;font-weight:800;letter-spacing:-.02em}
+.mx-head p{margin:6px 0 0;color:var(--m-mute);font-size:14px;line-height:20px}
+.mx-section{margin-top:26px}
+.mx-section h2{margin:0 0 10px;font-size:17px;font-weight:700}
+
+.mx-cards{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.mx-card{border-radius:18px;background:var(--m-surface);box-shadow:0 1px 2px rgba(20,30,50,.06)}
+.mx-card.is-done{opacity:.7}
+.mx-card-hit{display:flex;align-items:flex-start;gap:12px;width:100%;padding:14px 16px;border:0;background:none;text-align:left}
+.mx-card-main{display:grid;gap:3px;flex:1;min-width:0}
+.mx-card-main b,.mx-card-pad>b{font-size:16px;line-height:22px}
+.mx-card-main>span,.mx-meta{color:var(--m-mute);font-size:13px;line-height:18px}
+.mx-card-side{display:grid;justify-items:end;gap:6px;flex:none;color:var(--m-mute)}
+.mx-card-side em{font-size:12px;font-style:normal;font-weight:700}
+.mx-card-side svg,.mx-topic-hit svg{transition:transform .15s}.is-up{transform:rotate(180deg)}
+.tone-late{color:var(--m-danger)}.tone-soon{color:var(--m-warn)}.tone-ok{color:var(--m-accent-ink)}
+.mx-bar{display:block;height:6px;margin-top:6px;overflow:hidden;border-radius:3px;background:var(--m-fill)}
+.mx-bar>i{display:block;height:100%;border-radius:3px;background:var(--m-accent-lo)}
+.mx-card-body{padding:0 16px 14px}
+.mx-card-pad{display:grid;gap:4px;padding:14px 16px}
+.mx-desc{margin:4px 0 0;color:var(--m-sub);font-size:14px;line-height:20px;white-space:pre-wrap}
+.mx-topic{margin:6px 0 0;font-size:15px;font-weight:600}
+.mx-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.mx-actions .m-btn{min-height:46px;padding:0 10px;font-size:15px}
+
+.mx-steps{display:grid;gap:2px;margin:8px 0 0;padding:0;list-style:none}
+.mx-steps li{display:flex;align-items:center;gap:10px;min-height:44px}
+.mx-step-mark{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:var(--m-fill);color:var(--m-mute);font-size:13px;font-weight:700}
+.mx-steps .is-done .mx-step-mark{background:var(--m-accent);color:var(--m-on-accent)}
+.mx-steps .is-next .mx-step-mark{background:var(--m-ink);color:#fff}
+.mx-steps .is-locked{color:var(--m-mute)}
+.mx-step-t{display:grid;flex:1;min-width:0;font-size:15px;line-height:20px}
+.mx-step-t small{color:var(--m-mute);font-size:12px}
+.mx-pill{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:18px;background:var(--m-accent);color:var(--m-on-accent);font-size:14px;font-weight:700}
+
+.mx-plain{margin:0;padding:0;list-style:none;border-radius:18px;background:var(--m-surface)}
+.mx-plain li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--m-line);font-size:14px;line-height:20px}
+.mx-plain li:first-child{border-top:0}
+.mx-plain li>span{display:grid;min-width:0}
+.mx-plain small{color:var(--m-mute);font-size:12px;line-height:16px}
+.mx-plain em{flex:none;font-style:normal;font-weight:700;color:var(--m-sub)}
+
+.mx-chips{display:flex;gap:8px;margin:0 -20px 14px;padding:0 20px;overflow-x:auto;scrollbar-width:none}
+.mx-chips::-webkit-scrollbar{display:none}
+.mx-chips button{flex:none;min-height:38px;padding:0 16px;border:0;border-radius:19px;background:var(--m-fill);color:var(--m-sub);font-size:14px;font-weight:600}
+.mx-chips button.is-on{background:var(--m-ink);color:#fff}
+.m-sheet .mx-chips{margin:0 0 12px;padding:0;flex-wrap:wrap}
+
+.mx-topics{margin:0;padding:0;list-style:none;border-radius:18px;background:var(--m-surface)}
+.mx-topics li{border-top:1px solid var(--m-line)}.mx-topics li:first-child{border-top:0}
+.mx-topic-hit{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:10px 16px;border:0;background:none;text-align:left}
+.mx-topic-hit:disabled{opacity:1;cursor:default}
+.mx-topic-hit i{flex:none;width:24px;color:var(--m-mute);font-size:13px;font-style:normal;text-align:center}
+.mx-topic-hit b{flex:1;min-width:0;font-size:15px;line-height:20px;font-weight:600}
+.mx-topic-body{display:grid;gap:10px;padding:0 16px 14px 52px}
+.mx-topic-body p{margin:0;color:var(--m-sub);font-size:14px;line-height:20px;white-space:pre-wrap}
+.mx-topic-body em{display:block;color:var(--m-accent-ink);font-size:12px;font-style:normal;font-weight:700}
+
+.mx-hero{display:grid;gap:2px;margin-bottom:14px;padding:18px;border-radius:20px;background:var(--m-tint-1)}
+.mx-hero span{color:var(--m-sub);font-size:13px;font-weight:600}
+.mx-hero b{font-size:28px;line-height:34px;font-weight:800;letter-spacing:-.01em}
+.mx-hero small{color:var(--m-mute);font-size:13px}
+.mx-reasons{margin-bottom:14px;padding:14px 16px;border-radius:16px;background:var(--m-warn-soft);color:var(--m-warn);font-size:14px;line-height:20px}
+.mx-reasons ul{margin:6px 0 0;padding-left:18px}
+.mx-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mx-status{flex:none;padding:3px 10px;border-radius:12px;background:var(--m-fill);font-size:12px;font-style:normal;font-weight:700}
+.mx-status.s-active,.mx-status.s-approved{background:var(--m-accent-soft);color:var(--m-on-accent)}
+.mx-status.s-pending{background:var(--m-warn-soft);color:var(--m-warn)}
+.mx-status.s-rejected{background:var(--m-danger-soft);color:var(--m-danger)}
+.mx-link{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:var(--m-danger);font-size:14px;font-weight:600}
+.mx-label{display:grid;gap:6px;margin:0 0 12px;color:var(--m-sub);font-size:14px;font-weight:600}
+.mx-input{height:54px;padding:0 16px;border:0;border-radius:14px;background:var(--m-fill);color:var(--m-ink);font-size:20px;font-weight:700}
+.mx-calc{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--m-fill);font-size:14px}
+.mx-calc.is-bad{background:var(--m-danger-soft);color:var(--m-danger)}
+
+/* Webdagi natijalar sahifasi Mini App ichida: o'qituvchi paneli ranglari */
+.tg-web-embed{  --tp-bg: #f6f7f6;  --tp-card: #ffffff;  --tp-line: #e3e6e4;  --tp-ink: #14153a;  --tp-muted: #6b7a72;  --tp-green: #c6f51d;  --tp-on-green: #14153a;  --tp-green-ink: #0b7a3b;  --tp-green-soft: #e6f6ee;  --tp-amber: #98640f;  --tp-amber-soft: #fef6e7;  --tp-red: #a8483a;  --tp-red-soft: #fff1ec;  --tp-radius: 10px;}
+.tg-web-embed .tp-btn{height:44px;border-radius:12px;font-size:15px}
+.tg-web-embed .tp-btn.is-primary{background:var(--m-accent);border-color:var(--m-accent);color:var(--m-on-accent)}
+.tg-web-embed{display:block;padding-top:calc(16px + env(safe-area-inset-top))}
