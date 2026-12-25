@@ -81,3 +81,18 @@
 .tg-web-embed .tp-btn{height:44px;border-radius:12px;font-size:15px}
 .tg-web-embed .tp-btn.is-primary{background:var(--m-accent);border-color:var(--m-accent);color:var(--m-on-accent)}
 .tg-web-embed{display:block;padding-top:calc(16px + env(safe-area-inset-top))}
+
+/* Oyligim */
+.mx-month{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;padding:4px;border-radius:16px;background:var(--m-surface)}
+.mx-month b{font-size:16px}
+.mx-month button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--m-ink)}
+.mx-month button:disabled{color:var(--m-line)}
+.mx-hero .tone-ok{color:var(--m-accent-ink);font-weight:600}
+.mx-amount{flex:none;color:var(--m-ink);font-size:15px;font-weight:700}
+.mx-sub{margin:0;padding:0 16px 8px 16px;list-style:none}
+.mx-sub li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px dashed var(--m-line);font-size:14px}
+.mx-sub li>span{display:grid;min-width:0}
+.mx-sub small{color:var(--m-mute);font-size:12px}
+.mx-sub em{flex:none;font-style:normal;font-weight:600}
+.mx-quiet{margin:0;color:var(--m-mute);font-size:14px}
+.mx-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin-bottom:8px;padding:0 4px;border:0;background:none;color:var(--m-sub);font-size:15px;font-weight:700}

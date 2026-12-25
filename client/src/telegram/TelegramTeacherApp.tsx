@@ -5,8 +5,6 @@ import { markSignedOut } from './telegramApi';
 import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type AttendanceWindow, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
-import MyKpiCard from '../results/MyKpiCard';
-import MyEarningsCard from '../teacher/MyEarningsCard';
 import { currentMonthKey, kpiLedger, monthKey } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
 import { eventKpiEntries } from '../results/eventsStore';
@@ -16,6 +14,7 @@ import { getEventsState, refreshEvents, subscribeEvents } from '../results/event
 import TeacherEventsPage from '../teacher/TeacherEventsPage';
 import TeacherMessagesPage from '../teacher/TeacherMessagesPage';
 import MobileTickets from './MobileTickets';
+import MobilePay from './MobilePay';
 import { MobileCoursePlan, MobileCredit, MobileRetakes, MobileTasks } from './MobileTeacherExtras';
 import TeacherResultsPage from '../teacher/TeacherResultsPage';
 import { getTickets } from '../services/ticketsApi';
@@ -421,8 +420,7 @@ export default function TelegramTeacherApp() {
 
     {view === 'kpi' && <>
       {backButton(() => setView('profile'))}
-      <section className="tg-kpi-block"><MyEarningsCard /></section>
-      <section className="tg-kpi-block"><MyKpiCard /></section>
+      <MobilePay />
     </>}
 
     {view === 'profile' && <div className="m-profile">
