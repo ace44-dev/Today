@@ -89,7 +89,6 @@ export default function BooksPage() {
                         )}
                         <div>
                           <strong className="block text-base text-gray-900">{book.title}</strong>
-                          {book.fileUrl && <a href={assetUrl(book.fileUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-green-700 hover:underline">PDF</a>}
                         </div>
                       </div>
                     </td>
@@ -141,7 +140,6 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
   const [price, setPrice] = useState(book?.price != null ? String(book.price) : "");
   const [salePrice, setSalePrice] = useState(book?.salePrice != null ? String(book.salePrice) : "");
   const [coverImage, setCoverImage] = useState(book?.coverImage?.startsWith("/uploads/") ? book.coverImage : "");
-  const [fileUrl, setFileUrl] = useState(book?.fileUrl ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -154,7 +152,6 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
       subject: subject.trim(),
       // Nashriyot kiritgan data URL muqovaga tegmaymiz: faqat yuklangan fayl o'zgarganda yuboriladi.
       ...(coverImage || book?.coverImage?.startsWith("/uploads/") ? { coverImage } : {}),
-      fileUrl,
       ...(price !== "" ? { price: Number(price) } : {}),
       ...(salePrice !== "" ? { salePrice: Number(salePrice) } : {}),
     };
@@ -197,7 +194,6 @@ function BookDialog({ book, onClose, onSaved }: { book: Book | null; onClose: ()
             </p>
           );
         })()}
-        <FileUpload kind="document" label="Kitob fayli (PDF)" value={fileUrl} onChange={setFileUrl} />
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
           {saving ? "Saqlanmoqda…" : "Saqlaş"}
         </button>

@@ -96,8 +96,12 @@ export class CoursePlansService {
       [subject],
     );
     if (!plan) return { subject, status: 'none' as const, sourceName: '', updatedAt: null, units: [] };
+    // Har mavzu uchun 3 darajali test holati: daraja, savollar soni, nashr qilinganmi (mavzu tayyorligini ko'rsatish uchun).
     const units = await this.dataSource.query(
-      `SELECT id, position, title, level, how_to_teach AS "howToTeach", done_criteria AS "doneCriteria" FROM course_plan_units WHERE plan_id = $1 ORDER BY position`,
+      `SELECT u.id, u.position, u.title, u.level, u.how_to_teach AS "howToTeach", u.done_criteria AS "doneCriteria",
+              COALESCE((SELECT json_agg(json_build_object('level', t.level, 'questions', jsonb_array_length(t.questions), 'published', t.is_published) ORDER BY t.level)
+                          FROM topic_tests t WHERE t.unit_id = u.id), '[]'::json) AS tests
+         FROM course_plan_units u WHERE u.plan_id = $1 ORDER BY u.position`,
       [plan.id],
     );
     return { subject, status: plan.status as 'draft' | 'active', sourceName: plan.sourceName, updatedAt: plan.updatedAt, units };

@@ -15,9 +15,9 @@ const emptyQuestion = (): Question => ({ text: '', options: ['', ''], correct: 0
  * Examiner: mavzu bo'yicha 3 darajali uy vazifasi testi. Har daraja uchun savollar, to'g'ri javob va o'tish foizi.
  * 1–2-darajada past natija — o'qituvchi aybdor (o'quvchi supportga), 3-darajada — o'quvchi aybdor (ogohlantirish).
  */
-export default function TopicTestsDialog({ unitId, title, onClose }: { unitId: number; title: string; onClose: () => void }) {
+export default function TopicTestsDialog({ unitId, title, onClose, initialLevel = 1 }: { unitId: number; title: string; onClose: () => void; initialLevel?: number }) {
   const [levels, setLevels] = useState<Level[] | null>(null);
-  const [active, setActive] = useState(1);
+  const [active, setActive] = useState(initialLevel);
   const [results, setResults] = useState<Result[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

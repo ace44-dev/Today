@@ -577,7 +577,7 @@ export default function App() {
                 <Route path="results" element={<TeacherResultsPage />} />
                 <Route path="retakes" element={<TeacherRetakesPage />} />
                 <Route path="ended" element={<TeacherEndedGroupsPage />} />
-                <Route path="course-plan" element={<CoursePlansPage />} />
+                <Route path="course-plan" element={<CoursePlansPage readOnly />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />
                 <Route path="profile" element={<TeacherProfilePage />} />

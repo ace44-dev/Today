@@ -164,6 +164,9 @@ export class AuthService {
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
+    // Profilda (veb va Telegram) filial nomi ko'rinishi uchun.
+    // Profilda ko'rsatish uchun; topilmasa kirishga xalaqit bermaydi.
+    const filialName = await this.filialNameOf(user.filialId);
 
     return {
       message: 'Tizimga muvaffaqiyatli kirildi.',
@@ -177,9 +180,20 @@ export class AuthService {
         position: user.position,
         branchName: user.branchName,
         filialId: user.filialId,
+        filialName,
         subject: user.subject,
         avatarUrl: user.avatarUrl,
       },
     };
+  }
+
+  private async filialNameOf(filialId: number | null | undefined): Promise<string | null> {
+    if (!filialId) return null;
+    try {
+      const rows = (await this.userRepository.query(`SELECT name FROM filials WHERE id = $1`, [filialId])) as { name: string }[];
+      return rows[0]?.name ?? null;
+    } catch {
+      return null;
+    }
   }
 }

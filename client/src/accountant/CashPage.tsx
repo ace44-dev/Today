@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowRightLeft, Check, Coins, UserRoundCheck, X } from "lucide-react";
+import { ArrowRightLeft, Check, Coins, X } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import { getUserRole, getAdminUser } from "../services/auth";
 import {
-  cancelCover, createCover, createHandover, decideHandover, getCashOverview, getMyCash, getPayoutRights, listCovers, setPayoutRight,
-  type CashOverview, type Colleague, type Cover, type Handover, type MyCash, type PayoutRight,
+  createHandover, decideHandover, getCashOverview, getMyCash, getPayoutRights, setPayoutRight,
+  type CashOverview, type Handover, type MyCash, type PayoutRight,
 } from "../services/financeControlApi";
 import { ErrorNote } from "../admin/studentUi";
-import { Badge, ConfirmDialog, PageHeader, inputClass, money, primaryButton, secondaryButton, todayIso } from "../admin/ui";
+import { Badge, ConfirmDialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
 
 const ADMIN = ["superadmin", "chief_accountant"];
 const STATUS: Record<Handover["status"], { label: string; badge: string }> = {
@@ -20,7 +20,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("ru-RU", { day: "2-di
 const fmt = (date: string) => date.split("-").reverse().join(".");
 
 /**
- * Kassa: qo'ldagi naqd pul, uni bosh moliyachiga topshirish (u tasdiqlaydi) va hamkasb o'rniga ishlash.
+ * Kassa: qo'ldagi naqd pul, uni bosh moliyachiga topshirish (u tasdiqlaydi).
  * Bosh moliyachi va superadmin hamma kassani, yo'ldagi pulni va oylik berish huquqini boshqaradi.
  */
 export default function CashPage() {
@@ -50,7 +50,6 @@ export default function CashPage() {
       {toMe.length > 0 && <PendingToMe items={toMe} onDone={load} />}
       {admin && overview && <Overview data={overview} />}
       {admin && <PayoutRights />}
-      <Covers />
       {mine && !admin && <HandoverHistory items={mine.handovers} />}
     </div>
   );
@@ -233,69 +232,3 @@ function PayoutRights() {
   );
 }
 
-function Covers() {
-  const role = getUserRole() ?? "";
-  const lead = ["superadmin", "chief_accountant", "head_manager"].includes(role);
-  const [items, setItems] = useState<Cover[]>([]);
-  const [colleagues, setColleagues] = useState<Colleague[]>([]);
-  const [absent, setAbsent] = useState("");
-  const [cover, setCover] = useState("");
-  const [from, setFrom] = useState(todayIso());
-  const [to, setTo] = useState(todayIso());
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(() => {
-    listCovers().then((d) => { setItems(d.items); setColleagues(d.colleagues); }).catch((e: Error) => setError(e.message));
-  }, []);
-  useEffect(load, [load]);
-  const absentPerson = colleagues.find((c) => String(c.id) === absent);
-  const coverOptions = colleagues.filter((c) => absentPerson && c.id !== absentPerson.id && c.role === absentPerson.role && c.filialId === absentPerson.filialId);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true); setError("");
-    try {
-      await createCover({ absentUserId: Number(absent), coverUserId: lead ? Number(cover) : undefined, dateFrom: from, dateTo: to, reason: reason.trim() || undefined });
-      setAbsent(""); setCover(""); setReason(""); load();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-  };
-  const cancel = async (id: number) => { try { await cancelCover(id); load(); } catch (e) { setError((e as Error).message); } };
-  return (
-    <section className="mb-6">
-      <h2 className="flex items-center gap-2 text-base font-bold text-gray-900"><UserRoundCheck size={18} />Hamkasb o‘rniga işlaş</h2>
-      <p className="mb-2 text-sm text-gray-500">Hamkasbingiz kasal yoki yöq bölsa, belgilangan kunlarda uning guruhlari va öquvçilari sizda ham körinadi. Uning öquvçisidan olgan tölovingiz uçun KPI sizga yoziladi.</p>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3 rounded-2xl border border-gray-200 bg-white p-4">
-        <label className="min-w-[200px] flex-1 text-sm font-semibold text-gray-700">Kim yöq
-          <select className={`${inputClass} mt-1`} value={absent} onChange={(e) => { setAbsent(e.target.value); setCover(""); }} required>
-            <option value="">Tanlang</option>
-            {colleagues.map((c) => <option key={c.id} value={c.id}>{c.fullName} ({ROLE[c.role] ?? c.role}{c.filialName ? `, ${c.filialName}` : ""})</option>)}
-          </select>
-        </label>
-        {lead && (
-          <label className="min-w-[200px] flex-1 text-sm font-semibold text-gray-700">Kim o‘rniga işlaydi
-            <select className={`${inputClass} mt-1`} value={cover} onChange={(e) => setCover(e.target.value)} required disabled={!absentPerson}>
-              <option value="">Tanlang</option>
-              {coverOptions.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
-            </select>
-          </label>
-        )}
-        <label className="w-40 text-sm font-semibold text-gray-700">Dan<input type="date" className={`${inputClass} mt-1`} value={from} min={todayIso()} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value); }} /></label>
-        <label className="w-40 text-sm font-semibold text-gray-700">Gaça<input type="date" className={`${inputClass} mt-1`} value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
-        <label className="min-w-[180px] flex-1 text-sm font-semibold text-gray-700">Sabab<input className={`${inputClass} mt-1`} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Masalan: kasal" /></label>
-        <button type="submit" className={primaryButton} disabled={busy || !absent || (lead && !cover)}>{lead ? "Belgilaş" : "O‘rniga işlayman"}</button>
-        <ErrorNote message={error} />
-      </form>
-      {items.length > 0 && (
-        <ul className="mt-3 divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
-          {items.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-              <span className="min-w-0 flex-1"><b className="text-gray-900">{c.coverName}</b> → {c.absentName} o‘rniga · {fmt(c.dateFrom)}–{fmt(c.dateTo)}{c.reason ? ` · «${c.reason}»` : ""}</span>
-              <Badge className={c.active ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}>{c.active ? "Hozir amalda" : "Kutilmoqda"}</Badge>
-              <button type="button" className="text-sm font-semibold text-gray-500 hover:text-red-600" onClick={() => void cancel(c.id)}>Bekor qiliş</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}

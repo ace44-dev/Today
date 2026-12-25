@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Navigate } from 'react-router-dom';
-import { CalendarDays, Check, MapPin, School, Sparkles, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
+import { CalendarDays, Check, MapPin, Sparkles, TrendingUp, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MessageSquare, UserRound, X } from 'lucide-react';
 import { markSignedOut } from './telegramApi';
 import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
@@ -35,7 +35,10 @@ const parseLocalDate = (value: string) => {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day);
 };
-const uzDate = new Intl.DateTimeFormat('uz-UZ', { weekday: 'long', day: 'numeric', month: 'long' });
+// Ba'zi Telegram WebView'larda uz-UZ lokali yo'q ("M12 25, Fri" chiqadi): sana qo'lda yoziladi.
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const UZ_DAYS = ['yakşanba', 'duşanba', 'seşanba', 'çorşanba', 'payşanba', 'juma', 'şanba'];
+const uzDate = { format: (d: Date) => `${UZ_DAYS[d.getDay()]}, ${d.getDate()}-${UZ_MONTHS[d.getMonth()]}` };
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const formatLessonDate = (value: string) => capitalize(uzDate.format(parseLocalDate(value)));
 const dayNumber = () => new Date().getDay() || 7;
@@ -403,7 +406,7 @@ export default function TelegramTeacherApp() {
     {view === 'profile' && <div className="m-profile">
       <header className="m-me"><span className="m-me-avatar">{initials}</span><h1>{user?.fullName ?? 'Öqituvçi'}</h1><p>Öqituvçi</p></header>
       <button type="button" className="m-kpi" onClick={() => setView('kpi')}>
-        <span className="m-kpi-top"><TrendingUp size={16} /> KPI · {capitalize(new Intl.DateTimeFormat('uz-UZ', { month: 'long' }).format(new Date()))}<ChevronRight size={18} className="m-chev" /></span>
+        <span className="m-kpi-top"><TrendingUp size={16} /> Oylik va KPI · {capitalize(UZ_MONTHS[new Date().getMonth()])}<ChevronRight size={18} className="m-chev" /></span>
         <b>{monthPoints.total}<i>ming söm</i></b>
         <small>+{monthPoints.earned} olingan · {monthPoints.revoked} bekor qilingan (ming söm)</small>
       </button>
@@ -417,8 +420,7 @@ export default function TelegramTeacherApp() {
       </ul>
       <ul className="m-menu m-info2">
         <li><span className="m-ico"><Mail size={18} /></span><span className="m-menu-t">Email</span><span className="m-menu-v">{user?.email ?? '—'}</span></li>
-        <li><span className="m-ico"><School size={18} /></span><span className="m-menu-t">Maktab</span><span className="m-menu-v">Roziy</span></li>
-        <li><span className="m-ico"><MapPin size={18} /></span><span className="m-menu-t">Filial</span><span className="m-menu-v">Asosiy filial</span></li>
+        <li><span className="m-ico"><MapPin size={18} /></span><span className="m-menu-t">Filial</span><span className="m-menu-v">{(user as { filialName?: string | null } | null)?.filialName || user?.branchName || '—'}</span></li>
       </ul>
       {notice && <Notice tone="success">{notice}</Notice>}
       <ul className="m-menu"><li><button type="button" className="is-danger" onClick={() => setConfirmOut(true)}><LogOut size={18} /> Hisobdan çiqiş</button></li></ul>

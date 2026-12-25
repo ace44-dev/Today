@@ -3,7 +3,9 @@ import { adminApi } from './adminApi';
 export type PlanStatus = 'none' | 'draft' | 'active';
 
 /** howToTeach: mavzu qanday o'tiladi; doneCriteria: dars qachon o'tilgan hisoblanadi (examiner yozadi). */
-export type PlanUnit = { id?: number; position?: number; title: string; level: number | null; howToTeach?: string; doneCriteria?: string };
+/** Mavzuning 3 darajali uy vazifasi testi holati (serverdan, faqat ko'rsatish uchun). */
+export type TopicTestState = { level: number; questions: number; published: boolean };
+export type PlanUnit = { id?: number; position?: number; title: string; level: number | null; howToTeach?: string; doneCriteria?: string; tests?: TopicTestState[] };
 
 export type CoursePlanSummary = { subject: string; status: PlanStatus; unitCount: number; sourceName: string; updatedAt: string | null };
 

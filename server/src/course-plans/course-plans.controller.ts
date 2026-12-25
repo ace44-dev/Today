@@ -25,7 +25,7 @@ export class CoursePlansController {
   }
 
   @Post('import')
-  @Roles('superadmin', 'teacher', 'author', 'head_teacher', 'examiner')
+  @Roles('superadmin', 'examiner')
   @UseGuards(RateLimitGuard)
   @RateLimit(8, 600)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PLAN_FILE_MAX_BYTES, files: 1 } }))
@@ -62,14 +62,14 @@ export class CoursePlansController {
   }
 
   @Put(':subject/units')
-  @Roles('superadmin', 'teacher', 'author', 'head_teacher', 'examiner')
+  @Roles('superadmin', 'examiner')
   @ApiOperation({ summary: 'Mavzular röyxatini tahrirlaş (tartib, nom, daraja)' })
   saveUnits(@Param('subject') subject: string, @Body() body: { units?: unknown }, @Req() request: AuthenticatedRequest) {
     return this.service.saveUnits(subject, body?.units, actorOf(request));
   }
 
   @Post(':subject/confirm')
-  @Roles('superadmin', 'teacher', 'author', 'head_teacher', 'examiner')
+  @Roles('superadmin', 'examiner')
   confirm(@Param('subject') subject: string, @Req() request: AuthenticatedRequest) {
     return this.service.confirm(subject, actorOf(request));
   }

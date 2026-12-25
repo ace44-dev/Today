@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenCheck, Check, Download, FileUp, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import {
   confirmCoursePlan, getCoursePlan, importCoursePlan, listCoursePlans, saveCoursePlanUnits,
-  type CoursePlan, type CoursePlanSummary, type PlanStatus, type PlanUnit,
+  type CoursePlan, type CoursePlanSummary, type PlanStatus, type PlanUnit, type TopicTestState,
 } from '../services/coursePlansApi';
 import './course-plans.css';
 import TopicTestsDialog from './TopicTestsDialog';
@@ -11,10 +11,17 @@ import { getAdminUser } from '../services/auth';
 const STATUS_TEXT: Record<PlanStatus, string> = { none: 'Yuklanmagan', draft: 'Qoralama', active: 'Tasdiqlangan' };
 const MAX_FILE_MB = 5;
 
-type Row = { key: string; id?: number; title: string; level: number | null; howToTeach: string; doneCriteria: string };
+type Row = { key: string; id?: number; title: string; level: number | null; howToTeach: string; doneCriteria: string; tests: TopicTestState[] };
+
+/** Mavzu "maqsadli" — tayyor: maqsad va usul, o'tish mezoni va 3 darajaning hammasi nashr qilingan test. */
+const LEVELS = [1, 2, 3] as const;
+const testOf = (row: Row, level: number) => row.tests.find((t) => t.level === level);
+const testReady = (row: Row, level: number) => { const t = testOf(row, level); return Boolean(t && t.published && t.questions > 0); };
+const readyParts = (row: Row) => [Boolean(row.howToTeach.trim()), Boolean(row.doneCriteria.trim()), ...LEVELS.map((l) => testReady(row, l))];
+const isReady = (row: Row) => readyParts(row).every(Boolean);
 
 let rowCounter = 0;
-const toRows = (units: CoursePlan['units']): Row[] => units.map((unit) => ({ key: `u${unit.id}`, id: unit.id, title: unit.title, level: unit.level, howToTeach: unit.howToTeach ?? '', doneCriteria: unit.doneCriteria ?? '' }));
+const toRows = (units: CoursePlan['units']): Row[] => units.map((unit) => ({ key: `u${unit.id}`, id: unit.id, title: unit.title, level: unit.level, howToTeach: unit.howToTeach ?? '', doneCriteria: unit.doneCriteria ?? '', tests: unit.tests ?? [] }));
 const sameRows = (a: Row[], b: Row[]) => a.length === b.length && a.every((row, index) => row.id === b[index].id && row.title === b[index].title && row.level === b[index].level
   && row.howToTeach === b[index].howToTeach && row.doneCriteria === b[index].doneCriteria);
 const toUnits = (rows: Row[]): PlanUnit[] => rows.filter((row) => row.title.trim()).map((row) => ({ id: row.id, title: row.title.trim(), level: row.level, howToTeach: row.howToTeach.trim(), doneCriteria: row.doneCriteria.trim() }));
@@ -26,7 +33,7 @@ const dateText = (iso: string | null) => {
 };
 
 /**
- * Fan bo'yicha kurs rejasi. O'qituvchi yuklaydi, tahrirlaydi va tasdiqlaydi; menejer (readOnly) faqat ko'radi.
+ * Fan bo'yicha kurs rejasi. Imtihonchi yuklaydi, tahrirlaydi va tasdiqlaydi; o'qituvchi va menejer (readOnly) faqat ko'radi.
  */
 export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna-kurs-rejasi.xlsx' }: { readOnly?: boolean; sampleUrl?: string }) {
   const [subjects, setSubjects] = useState<CoursePlanSummary[] | null>(null);
@@ -89,8 +96,18 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
   const [guideOpen, setGuideOpen] = useState<string | null>(null);
   // Uy vazifasi testlarini faqat examiner va superadmin kiritadi.
   const canTests = ['examiner', 'superadmin'].includes(getAdminUser()?.role ?? '');
-  const [testsFor, setTestsFor] = useState<{ id: number; title: string } | null>(null);
-  function addRow() { rowCounter += 1; setRows((current) => [...current, { key: `n${rowCounter}`, title: '', level: null, howToTeach: '', doneCriteria: '' }]); }
+  const [testsFor, setTestsFor] = useState<{ id: number; title: string; level: number } | null>(null);
+  /** Test oynasi yopilgach test holatini yangilaydi (saqlanmagan tahrirlarga tegmaydi). */
+  async function refreshTests() {
+    try {
+      const next = await getCoursePlan(selected);
+      const byId = new Map(next.units.map((u) => [u.id, u.tests ?? []]));
+      setPlan(next);
+      setRows((current) => current.map((row) => (row.id && byId.has(row.id) ? { ...row, tests: byId.get(row.id)! } : row)));
+    } catch { /* holat keyingi yuklashda yangilanadi */ }
+  }
+  const readyCount = rows.filter((row) => row.title.trim() && isReady(row)).length;
+  function addRow() { rowCounter += 1; setRows((current) => [...current, { key: `n${rowCounter}`, title: '', level: null, howToTeach: '', doneCriteria: '', tests: [] }]); }
 
   function chooseFile(file: File | undefined) {
     if (fileInput.current) fileInput.current.value = '';
@@ -129,7 +146,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
     <header className="cp-head">
       <div>
         <h1><BookOpenCheck size={22} /> Kurs rejasi</h1>
-        <p>{readOnly ? 'Fanlar böyiça öqituvçilar tasdiqlagan mavzular röyxati.' : 'Fan uçun butun reja bitta röyxat. Guruhlar şu rejadan boradi.'}</p>
+        <p>{readOnly ? 'Fanlar böyiça imtihonçi tasdiqlagan mavzular röyxati. Rejani faqat imtihonçi kiritadi.' : 'Fan uçun butun reja bitta röyxat. Guruhlar şu rejadan boradi.'}</p>
       </div>
       <button type="button" className="cp-icon" onClick={() => void loadList()} aria-label="Yangilaş" title="Yangilaş"><RefreshCw size={16} /></button>
     </header>
@@ -165,7 +182,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
               <input ref={fileInput} type="file" accept=".xlsx,.pdf" hidden onChange={(event) => chooseFile(event.target.files?.[0])} />
               <button type="button" className="cp-btn" disabled={working} onClick={() => fileInput.current?.click()}><FileUp size={16} />{busy === 'import' ? 'Öqilmoqda…' : rows.length ? 'Qayta yuklaş' : 'Reja yuklaş'}</button>
               <button type="button" className="cp-btn" disabled={working || !dirty} onClick={() => void save(false)}><Save size={16} />{busy === 'save' ? 'Saqlanmoqda…' : 'Saqlaş'}</button>
-              <button type="button" className="cp-btn is-primary" disabled={working || cleanCount === 0 || (status === 'active' && !dirty)} onClick={() => void save(true)}><Check size={16} />{busy === 'confirm' ? 'Tasdiqlanmoqda…' : status === 'active' ? 'Saqlaş' : 'Tasdiqlaş'}</button>
+              {status !== 'active' && <button type="button" className="cp-btn is-primary" disabled={working || cleanCount === 0} onClick={() => void save(true)}><Check size={16} />{busy === 'confirm' ? 'Tasdiqlanmoqda…' : 'Tasdiqlaş'}</button>}
             </div>}
           </div>
 
@@ -177,13 +194,13 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
 
           {rows.length === 0 ? <div className="cp-empty">
             <b>{readOnly ? 'Bu fan uçun reja hali yuklanmagan' : 'Reja hali yuklanmagan'}</b>
-            <span>{readOnly ? 'Öqituvçi yuklagaç, mavzular şu yerda çiqadi.' : 'Excel (.xlsx) yoki PDF yuklang: har mavzu alohida qatorda bölsin. Excel da birinçi qatorga «Mavzu» (ixtiyoriy «Daraja») deb yozing. Yoki mavzularni qölda qöşing.'}</span>
+            <span>{readOnly ? 'Imtihonçi yuklagaç, mavzular şu yerda çiqadi.' : 'Excel (.xlsx) yoki PDF yuklang: har mavzu alohida qatorda bölsin. Excel da birinçi qatorga «Mavzu» (ixtiyoriy «Daraja») deb yozing. Yoki mavzularni qölda qöşing.'}</span>
             {!readOnly && <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qöşiş</button>}
           </div> : readOnly ? <ol className="cp-readlist">
             {rows.map((row, index) => <li key={row.key}><i>{index + 1}</i><span>{row.title}{(row.howToTeach || row.doneCriteria) && <span className="cp-guide-read">
               {row.howToTeach && <span><b>Qanday ötiladi:</b> {row.howToTeach}</span>}
               {row.doneCriteria && <span><b>Ötilgan hisoblanadi:</b> {row.doneCriteria}</span>}
-            </span>}</span>{row.level !== null && <em>{row.level}-daraja</em>}</li>)}
+            </span>}<span className="cp-readtests">Uy vazifasi testi: {LEVELS.map((l) => <b key={l} className={testReady(row, l) ? 'is-ok' : ''}>{l}-daraja {testReady(row, l) ? '✓' : '—'}</b>)}</span></span>{row.level !== null && <em>{row.level}-daraja</em>}</li>)}
           </ol> : <>
             <div className="cp-listhead" aria-hidden="true"><span>№</span><span>Mavzu</span><span>{levelHint ? 'Daraja' : 'Daraja (ixtiyoriy)'}</span><span /></div>
             <ol className="cp-units">
@@ -196,16 +213,28 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
                 <span className="cp-row-actions">
                   <button type="button" className={row.howToTeach || row.doneCriteria ? 'is-on' : ''} onClick={() => setGuideOpen((k) => (k === row.key ? null : row.key))} aria-expanded={guideOpen === row.key}
                     aria-label="Qanday ötiladi va qaçon ötilgan hisoblanadi" title="Qanday ötiladi va qaçon ötilgan hisoblanadi"><BookOpenCheck size={15} /></button>
-                  {canTests && row.id && <button type="button" className="cp-tests-btn" onClick={() => setTestsFor({ id: row.id!, title: row.title })} title="3 darajali uy vazifasi testi">Test</button>}
                   <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Yuqoriga" title="Yuqoriga"><ArrowUp size={15} /></button>
                   <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label="Pastga" title="Pastga"><ArrowDown size={15} /></button>
                   <button type="button" className="is-danger" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label="Öçiriş" title="Öçiriş"><Trash2 size={15} /></button>
                 </span>
+                {canTests && row.title.trim() && <div className="cp-ready">
+                  <span className={`cp-ready-badge ${isReady(row) ? 'is-ok' : ''}`}>{isReady(row) ? 'Tayyor' : `${readyParts(row).filter(Boolean).length}/5`}</span>
+                  <button type="button" className={`cp-chip ${row.howToTeach.trim() ? 'is-ok' : 'is-miss'}`} onClick={() => setGuideOpen(row.key)}>Maqsad va usul {row.howToTeach.trim() ? '✓' : '— yozing'}</button>
+                  <button type="button" className={`cp-chip ${row.doneCriteria.trim() ? 'is-ok' : 'is-miss'}`} onClick={() => setGuideOpen(row.key)}>Ötiş mezoni {row.doneCriteria.trim() ? '✓' : '— yozing'}</button>
+                  {LEVELS.map((level) => {
+                    const t = testOf(row, level);
+                    const state = testReady(row, level) ? 'is-ok' : t && t.questions > 0 ? 'is-draft' : 'is-miss';
+                    const text = testReady(row, level) ? `${t!.questions} savol ✓` : t && t.questions > 0 ? `${t.questions} savol · nashr qilinmagan` : "test yöq";
+                    return <button key={level} type="button" className={`cp-chip ${state}`} disabled={!row.id}
+                      title={row.id ? `${level}-daraja testini oçiş` : 'Avval mavzuni saqlang, keyin test kiritiladi'}
+                      onClick={() => row.id && setTestsFor({ id: row.id, title: row.title, level })}>{level}-daraja: {text}</button>;
+                  })}
+                </div>}
                 {guideOpen === row.key && <div className="cp-guide">
-                  <label>Qanday ötiladi
+                  <label>Dars maqsadi va qanday ötiladi
                     <textarea value={row.howToTeach} maxLength={4000} rows={3} placeholder="Masalan: avval qoidani misollar bilan tuşuntiring, keyin juftlikda maşq, oxirida 5 ta savol" onChange={(event) => update(row.key, { howToTeach: event.target.value })} />
                   </label>
-                  <label>Qaçon ötilgan hisoblanadi
+                  <label>Ötiş mezoni: qaçon ötilgan hisoblanadi
                     <textarea value={row.doneCriteria} maxLength={4000} rows={2} placeholder="Masalan: öquvçilar 5 ta gapni xatosiz tuza olsa va uy vazifasi berilgan bölsa" onChange={(event) => update(row.key, { doneCriteria: event.target.value })} />
                   </label>
                 </div>}
@@ -213,12 +242,12 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
             </ol>
             <div className="cp-foot">
               <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qöşiş</button>
-              <span>{cleanCount} ta mavzu{rows.length !== cleanCount ? ` · ${rows.length - cleanCount} ta böş qator saqlanmaydi` : ''}</span>
+              <span>{cleanCount} ta mavzu{canTests && cleanCount > 0 ? ` · ${readyCount} tasi töliq tayyor` : ''}{rows.length !== cleanCount ? ` · ${rows.length - cleanCount} ta böş qator saqlanmaydi` : ''}</span>
             </div>
           </>}
         </>}
       </section>
     </div>}
-    {testsFor && <TopicTestsDialog unitId={testsFor.id} title={testsFor.title} onClose={() => setTestsFor(null)} />}
+    {testsFor && <TopicTestsDialog unitId={testsFor.id} title={testsFor.title} initialLevel={testsFor.level} onClose={() => { setTestsFor(null); void refreshTests(); }} />}
   </div>;
 }

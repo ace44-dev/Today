@@ -435,7 +435,7 @@ export default function StudentApp() {
             <span className="st-me-body">
               <b>{profile.fullName}</b>
               <span className="st-me-chip"><profileSubject.Icon size={14} />{profileSubject.label}</span>
-              {(profile.schoolName || profile.filialName) && <small>{[profile.schoolName, profile.filialName].filter(Boolean).join(' · ')}</small>}
+              {profile.filialName && <small>{profile.filialName} filiali</small>}
             </span>
           </div>
           {profile.teacherName && <div className="st-me-teacher">
