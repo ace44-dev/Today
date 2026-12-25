@@ -9,6 +9,26 @@ import {
 import PhoneInput from "../components/PhoneInput";
 import { Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
 
+/** Tez tanlash: kun tugmasi + soat tugmasi (sana-soatni qo'lda yozib o'tirmaslik uchun). */
+const DAYS: Array<[string, number]> = [["Bugun", 0], ["Ertaga", 1], ["Indinga", 2], ["1 haftadan keyin", 7]];
+const HOURS = ["10:00", "12:00", "14:00", "16:00", "18:00"];
+const ymd = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+function QuickWhen({ day, time, onDay, onTime }: { day: string; time: string; onDay: (v: string) => void; onTime: (v: string) => void }) {
+  const chip = (active: boolean) => `rounded-full border px-3 py-1.5 text-sm font-semibold ${active ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:border-green-400"}`;
+  return (
+    <div className="mt-1 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {DAYS.map(([label, offset]) => <button key={label} type="button" className={chip(day === ymd(offset))} onClick={() => onDay(ymd(offset))}>{label}</button>)}
+        <input type="date" aria-label="Boşqa kun" value={day} min={ymd(0)} onChange={(e) => e.target.value && onDay(e.target.value)} className="h-9 rounded-full border border-gray-200 px-3 text-sm" />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {HOURS.map((h) => <button key={h} type="button" className={chip(time === h)} onClick={() => onTime(h)}>{h}</button>)}
+      </div>
+    </div>
+  );
+}
+
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 const birth = (value: string | null) => (value ? value.split("-").reverse().join(".") : "—");
 const STATUSES = Object.keys(STATUS_SHORT) as LeadStatus[];
@@ -138,8 +158,9 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
   const [detail, setDetail] = useState<LeadDetail | null>(null);
   const [error, setError] = useState("");
   const [result, setResult] = useState<CallResult>("no_answer");
-  const [note, setNote] = useState("");
-  const [callbackAt, setCallbackAt] = useState("");
+  const [day, setDay] = useState(() => ymd(1));
+  const [time, setTime] = useState("10:00");
+  const [withTime, setWithTime] = useState(false);
   const [saving, setSaving] = useState(false);
   const [staff, setStaff] = useState<{ id: number; fullName: string }[]>([]);
   const [candidates, setCandidates] = useState<{ id: string; fullName: string; phone: string | null; filialName: string | null }[] | null>(null);
@@ -153,8 +174,9 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
     event.preventDefault();
     setSaving(true); setError("");
     try {
-      await addLeadCall(id, { result, note: note.trim() || undefined, callbackAt: callbackAt ? new Date(callbackAt).toISOString() : undefined });
-      setNote(""); setCallbackAt(""); reload(); onChanged();
+      const callbackAt = needsTime || withTime ? new Date(`${day}T${time}`).toISOString() : undefined;
+      await addLeadCall(id, { result, callbackAt });
+      setWithTime(false); setDay(ymd(1)); setTime("10:00"); reload(); onChanged();
     } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); } finally { setSaving(false); }
   }
 
@@ -197,20 +219,20 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
             <form onSubmit={submit} className="space-y-3 rounded-2xl border border-gray-200 p-3">
               <div className="font-semibold text-gray-900">Qöng‘iroq natijasi</div>
               <div className="grid gap-2 sm:grid-cols-2">
-                {(Object.keys(RESULT_LABEL) as CallResult[]).map((key) => (
+                {(Object.keys(RESULT_LABEL) as CallResult[]).filter((key) => key !== "note").map((key) => (
                   <label key={key} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${result === key ? "border-green-500 bg-green-50" : "border-gray-200"}`}>
                     <input type="radio" name="result" checked={result === key} onChange={() => setResult(key)} />{RESULT_LABEL[key]}
                   </label>
                 ))}
               </div>
               {(needsTime || result === "interested" || result === "no_answer") && (
-                <label className="block font-semibold text-gray-700">{result === "visit_planned" ? "Markazga qaçon keladi" : "Qaçon qayta qöng‘iroq qiliş"}{needsTime ? "" : " (ixtiyoriy)"}
-                  <input type="datetime-local" required={needsTime} value={callbackAt} onChange={(e) => setCallbackAt(e.target.value)} className={`${inputClass} mt-1`} />
-                </label>
+                <div className="font-semibold text-gray-700">
+                  {needsTime ? (result === "visit_planned" ? "Markazga qaçon keladi" : "Qaçon qayta qöng‘iroq qiliş") : (
+                    <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={withTime} onChange={(e) => setWithTime(e.target.checked)} />Qayta qöng‘iroq vaqtini belgilaş</label>
+                  )}
+                  {(needsTime || withTime) && <QuickWhen day={day} time={time} onDay={setDay} onTime={setTime} />}
+                </div>
               )}
-              <label className="block font-semibold text-gray-700">Izoh {result === "note" ? "" : "(ixtiyoriy)"}
-                <textarea rows={2} required={result === "note"} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputClass} mt-1 h-auto py-2`} placeholder="Masalan: dadasi bilan gaplaşdim, narxni söradi" />
-              </label>
               <button type="submit" disabled={saving} className={primaryButton}>Saqlaş</button>
             </form>
           )}
