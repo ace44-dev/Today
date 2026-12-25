@@ -18,11 +18,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Boshqa ilova ichida (masalan HR Mini App) shu sessiya o'rniga beriladigan token. Saqlanmaydi, faqat xotirada. */
+let tokenOverride: string | null = null;
+export function setApiTokenOverride(token: string | null) { tokenOverride = token; }
+
 export async function adminApi<T>(
   endpoint: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = getAdminToken();
+  const token = tokenOverride ?? getAdminToken();
 
   if (!token) {
     logoutAdmin();

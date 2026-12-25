@@ -18,12 +18,28 @@ let watchId: number | null = null;
 let started = false;
 const listeners = new Set<(coords: Coords) => void>();
 
+/** Joylashuv holati: ruxsat berilmagan (`denied`) yoki telefon joylashuvi o'chiq (`off`) bo'lsa, ekranda nima qilish aytiladi. */
+export type GeoStatus = 'wait' | 'ok' | 'denied' | 'off';
+let status: GeoStatus = 'wait';
+const statusListeners = new Set<(value: GeoStatus) => void>();
+function setStatus(value: GeoStatus) {
+  if (status === value) return;
+  status = value;
+  statusListeners.forEach((listener) => listener(value));
+}
+export const geoStatus = () => status;
+export function onGeoStatus(listener: (value: GeoStatus) => void): () => void {
+  statusListeners.add(listener);
+  return () => { statusListeners.delete(listener); };
+}
+
 const KEEP_BEST_MS = 20_000;
 
 /** Yangi o'lchov avvalgisidan ancha yomon bo'lsa (masalan, GPS dan keyin tarmoq), yaqinda olingan aniqrog'i saqlanadi. */
 function remember(coords: Coords) {
   if (cached && Date.now() - cached.at < KEEP_BEST_MS && coords.accuracy > cached.coords.accuracy * 1.5) return;
   cached = { coords, at: Date.now() };
+  setStatus('ok');
   listeners.forEach((listener) => listener(coords));
 }
 
@@ -41,9 +57,10 @@ let tgTimer: number | null = null;
 function startBrowserLocation() {
   if (!navigator.geolocation || watchId !== null) return;
   const ok = (position: GeolocationPosition) => remember({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy });
+  const fail = (error: GeolocationPositionError) => { if (!cached) setStatus(error.code === error.PERMISSION_DENIED ? 'denied' : 'off'); };
   // Tez va taxminiy joylashuv (tarmoq/uyali), so'ng aniq (GPS) kuzatuv.
-  navigator.geolocation.getCurrentPosition(ok, () => undefined, { enableHighAccuracy: false, timeout: 5000, maximumAge: 300_000 });
-  watchId = navigator.geolocation.watchPosition(ok, () => undefined, { enableHighAccuracy: true, timeout: 20_000, maximumAge: 30_000 });
+  navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 });
+  watchId = navigator.geolocation.watchPosition(ok, fail, { enableHighAccuracy: true, timeout: 25_000, maximumAge: 30_000 });
 }
 
 /**
@@ -53,7 +70,15 @@ function startBrowserLocation() {
 function startTelegramLocation(): boolean {
   const manager = tgLocation();
   if (!manager) return false;
-  const poll = () => manager.getLocation((data) => { if (data) remember({ lat: data.latitude, lng: data.longitude, accuracy: data.horizontal_accuracy ?? 100 }); });
+  let misses = 0;
+  const poll = () => manager.getLocation((data) => {
+    if (data) { misses = 0; remember({ lat: data.latitude, lng: data.longitude, accuracy: data.horizontal_accuracy ?? 100 }); return; }
+    misses += 1;
+    // Telegram joylashuv bermadi: ruxsat rad etilgan bo'lsa sozlamaga yo'naltiramiz, aks holda brauzer joylashuvi bilan urinib ko'ramiz.
+    if (manager.isAccessRequested && !manager.isAccessGranted) setStatus('denied');
+    else if (misses >= 2 && !cached) setStatus('off');
+    startBrowserLocation();
+  });
   manager.init(() => {
     if (!manager.isLocationAvailable) { startBrowserLocation(); return; }
     poll();
@@ -67,6 +92,21 @@ export function startLocation() {
   if (started) return;
   started = true;
   if (!startTelegramLocation()) startBrowserLocation();
+}
+
+/** Telegram joylashuv sozlamasini ochadi (ruxsat rad etilganda). Telegram xizmati bo'lmasa `false`. */
+export function openLocationSettings(): boolean {
+  const manager = tgLocation();
+  if (!manager?.isInited) return false;
+  manager.openSettings();
+  return true;
+}
+
+/** Joylashuvni qaytadan so'raydi (foydalanuvchi GPS yoki ruxsatni yoqqandan keyin). */
+export function retryLocation() {
+  stopLocation();
+  if (!cached) setStatus('wait');
+  startLocation();
 }
 
 export function stopLocation() {

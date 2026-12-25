@@ -3,7 +3,7 @@ const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
 export type HrEmployee = { id: number; fullName: string; positionName: string; filialName: string };
 export type HrLogin =
   | { linked: false; message: string }
-  | { linked: true; token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
+  | { linked: true; token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null; account?: { userId: number; role: string; accessToken: string } | null };
 
 export type HrToday = { checkInAt: string | null; checkOutAt: string | null; lateMin: number; earlyLeaveMin: number; flags: string[]; reviewStatus: string;
   breakOutAt?: string | null; breakInAt?: string | null; breakLateMin?: number; permitMin?: number };

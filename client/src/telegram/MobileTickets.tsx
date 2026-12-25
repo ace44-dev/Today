@@ -39,9 +39,9 @@ const closed = (status: TicketStatus) => status === 'resolved' || status === 're
  * Telegram Mini App'dagi murojaatlar: web «Murojaatlar» sahifasining mobil ko'rinishi.
  * Ro'yxat → suhbat (to'liq ekran, Telegram orqaga tugmasi) → yangi murojaat pastdan chiqadigan varaqda.
  */
-export default function MobileTickets({ legacyCount = 0, onLegacy, tasks, tasksCount = 0 }: { legacyCount?: number; onLegacy?: () => void; tasks?: ReactNode; tasksCount?: number }) {
+export default function MobileTickets({ legacyCount = 0, onLegacy, tasks, tasksCount = 0, meId }: { legacyCount?: number; onLegacy?: () => void; tasks?: ReactNode; tasksCount?: number; meId?: number }) {
   const [section, setSection] = useState<'tickets' | 'tasks'>('tickets');
-  const me = getAdminUser();
+  const me = meId ? { id: meId } : getAdminUser();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('mine');

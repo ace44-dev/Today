@@ -49,6 +49,14 @@ export class TelegramHrAuthService {
           accessToken: await this.jwt.signAsync({ sub: employee.userId, email: employee.email, role: employee.role }),
         }
       : null;
+    // Murojaatlar xodimning tizim hisobi orqali yuradi: hisobi faol bo'lsa, shu hisob sessiyasi beriladi.
+    const account = employee.userActive && employee.userId
+      ? {
+          userId: employee.userId as number,
+          role: employee.role as string,
+          accessToken: manager?.accessToken ?? await this.jwt.signAsync({ sub: employee.userId, email: employee.email, role: employee.role }),
+        }
+      : null;
 
     return {
       linked: true,
@@ -60,6 +68,7 @@ export class TelegramHrAuthService {
         filialName: employee.filialName ?? '',
       },
       manager,
+      account,
     };
   }
 }

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Clock, GraduationCap, Plane, UserRound, Users, Wallet } from 'lucide-react';
-import { haptic, telegram } from '../mobile/telegramChrome';
+import { CalendarDays, ChevronLeft, Clock, MessageSquare, UserRound, Wallet } from 'lucide-react';
+import MobileTickets from '../MobileTickets';
+import { setApiTokenOverride } from '../../services/adminApi';
+import { hasNativeBack, haptic, telegram, useNativeBack } from '../mobile/telegramChrome';
 import {
   hrBreak, hrLogin, hrMark, hrMe, hrRegisterFace, hrMonth, hrMyExams, hrStartExam, hrTestsDue, mgDay, mgSelfieUrl,
   type DayStatus, type HrEmployee, type HrExamItem, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type HrToday, type MgDay, type MgItem,
 } from './hrApi';
 import { clockText, dateKey, durationText, longDate, monthTitle, shiftDate, shiftMonth, timeOf } from './hrTime';
 import LeaveTab from './LeaveTab';
-import { latestCoords, onCoords, startLocation, takeCamera, waitCoords, warmCamera, type Coords } from './hrDevice';
+import { geoStatus, latestCoords, onCoords, onGeoStatus, openLocationSettings, retryLocation, startLocation, takeCamera, waitCoords, warmCamera, type Coords, type GeoStatus } from './hrDevice';
 import PayTab from './PayTab';
 import ProfileTab from './ProfileTab';
 import PracticeTab from './PracticeTab';
@@ -17,19 +19,20 @@ import ExamSheet from './ExamSheet';
 import './telegram-hr.css';
 import { minutesText } from '../../lib/duration';
 
-type Session = { token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null };
+type Session = { token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null; account?: { userId: number; role: string; accessToken: string } | null };
 type Phase = 'loading' | 'outside' | 'unlinked' | 'error' | 'ready';
 const TABS: Array<{ id: Tab; label: string; Icon: typeof Clock }> = [
   { id: 'today', label: 'Bugun', Icon: Clock },
   { id: 'month', label: 'Oy', Icon: CalendarDays },
   { id: 'pay', label: 'Oylik', Icon: Wallet },
-  { id: 'leave', label: 'Ta’til', Icon: Plane },
-  { id: 'practice', label: 'O‘qiş', Icon: GraduationCap },
+  { id: 'tickets', label: 'Murojaat', Icon: MessageSquare },
   { id: 'profile', label: 'Profil', Icon: UserRound },
-  { id: 'team', label: 'Nazorat', Icon: Users },
 ];
+/** Profil ichidan ochiladigan bo'limlar: pastki menyuda alohida tab emas. */
+const PROFILE_VIEWS: Tab[] = ['leave', 'practice', 'team'];
+const VIEW_TITLE: Partial<Record<Tab, string>> = { leave: 'Ta’til va ruxsat', practice: 'O‘qiş va testlar', team: 'Nazorat' };
 
-type Tab = 'today' | 'month' | 'pay' | 'leave' | 'practice' | 'profile' | 'team';
+type Tab = 'today' | 'month' | 'pay' | 'leave' | 'practice' | 'tickets' | 'profile' | 'team';
 
 const FLAG_TEXT: Record<string, string> = {
   permit_late: 'Ruxsat bilan kech keldingiz',
@@ -83,30 +86,44 @@ export default function TelegramHrApp() {
     hrLogin(initData)
       .then(async (result) => {
         if (!result.linked) { setMessage(result.message); setPhase('unlinked'); return; }
-        setSession({ token: result.token, employee: result.employee, manager: result.manager });
+        // Murojaatlar umumiy API orqali yuradi: xodim hisobi tokeni shu ilova xotirasida ishlatiladi.
+        setApiTokenOverride(result.account?.accessToken ?? null);
+        setSession({ token: result.token, employee: result.employee, manager: result.manager, account: result.account ?? null });
         await loadMe(result.token);
         startLocation(); void warmCamera(); setPhase('ready');
       })
       .catch((error: Error) => { setMessage(error.message); setPhase('error'); });
   }, [loadMe]);
 
+  const inProfileView = PROFILE_VIEWS.includes(tab);
+  const backToProfile = useCallback(() => setTab('profile'), []);
+  useNativeBack(inProfileView, backToProfile);
+
   if (phase !== 'ready' || !session || !me) return <Gate phase={phase} message={message} />;
+  const activeTab: Tab = inProfileView ? 'profile' : tab;
 
   return (
     <div className="hr-app">
       <main className="hr-main">
+        {inProfileView && (
+          <header className="hr-subhead">
+            {!hasNativeBack() && <button className="hr-back" onClick={backToProfile} aria-label="Profilga qaytiş"><ChevronLeft size={22} aria-hidden="true" /></button>}
+            <h2>{VIEW_TITLE[tab]}</h2>
+          </header>
+        )}
         {tab === 'today' && <TodayTab session={session} me={me} offset={offset} reload={() => loadMe(session.token)} />}
         {tab === 'month' && <MonthTab session={session} me={me} />}
         {tab === 'pay' && <PayTab token={session.token} />}
         {tab === 'leave' && <LeaveTab token={session.token} today={me.date} />}
         {tab === 'practice' && <PracticeTab token={session.token} />}
-        {tab === 'profile' && <ProfileTab me={me} />}
+        {tab === 'tickets' && session.account && <div className="m-app hr-mt"><MobileTickets meId={session.account.userId} /></div>}
+        {tab === 'profile' && <ProfileTab me={me} isManager={!!session.manager} onOpen={(view) => { haptic.tap(); setTab(view); }} />}
         {tab === 'team' && session.manager && <TeamTab token={session.manager.accessToken} today={me.date} />}
       </main>
       <nav className="hr-tabs" aria-label="Bölimlar">
-        {TABS.filter((item) => item.id !== 'team' || session.manager).map(({ id, label, Icon }) => (
-          <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => { haptic.tap(); setTab(id); }}>
-            <Icon size={21} strokeWidth={tab === id ? 2.3 : 1.8} aria-hidden="true" />
+        {TABS.filter((item) => item.id !== 'tickets' || session.account).map(({ id, label, Icon }) => (
+          <button key={id} className={activeTab === id ? 'on' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => { haptic.tap(); setTab(id); }}>
+            <Icon size={22} strokeWidth={activeTab === id ? 2.3 : 1.8} aria-hidden="true" />
             <span>{label}</span>
           </button>
         ))}
@@ -307,7 +324,7 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const [camera, setCamera] = useState<'starting' | 'live' | 'denied'>('starting');
-  const [geo, setGeo] = useState<'wait' | 'ok' | 'off'>('wait');
+  const [geo, setGeo] = useState<GeoStatus>(() => (latestCoords() ? 'ok' : geoStatus() === 'ok' ? 'wait' : geoStatus()));
   const coords = useRef<Coords | null>(null);
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
   const [sending, setSending] = useState(false);
@@ -332,8 +349,9 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
     const ready = latestCoords();
     if (ready) { coords.current = ready; setGeo('ok'); setAccuracy(Math.round(ready.accuracy)); }
     const off = onCoords((value) => { coords.current = value; setGeo('ok'); setAccuracy(Math.round(value.accuracy)); });
-    void waitCoords(12_000).then((value) => { if (!value && !coords.current) setGeo('off'); });
-    return () => { off(); stream.current?.getTracks().forEach((track) => track.stop()); };
+    const offStatus = onGeoStatus((value) => { if (!coords.current) setGeo(value); });
+    void waitCoords(15_000).then((value) => { if (!value && !coords.current) setGeo((current) => (current === 'wait' ? 'off' : current)); });
+    return () => { off(); offStatus(); stream.current?.getTracks().forEach((track) => track.stop()); };
   }, [startCamera]);
 
   const [faceDone, setFaceDone] = useState(false);
@@ -427,6 +445,12 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
     setError('');
     try {
       if (kind === 'face') { await hrRegisterFace(token, [photo.blob]); haptic.success(); stream.current?.getTracks().forEach((track) => track.stop()); setFaceDone(true); return; }
+      // Joylashuvsiz yuborilmaydi: aks holda yozuv qo'lda tekshiruvga tushardi.
+      if (!coords.current) coords.current = await waitCoords(8000);
+      if (!coords.current) {
+        setError(geo === 'denied' ? 'Joylaşuvga ruxsat berilmagan. Pastdagi tugma bilan ruxsat bering.' : 'Joylaşuv olinmadi. Telefonda joylaşuvni (GPS) yoqing va qayta urining.');
+        return;
+      }
       const value = await hrMark(token, kind, photo.blob, coords.current);
       haptic.success();
       stream.current?.getTracks().forEach((track) => track.stop());
@@ -500,7 +524,13 @@ function CaptureSheet({ kind, token, onClose, onDone }: { kind: 'check-in' | 'ch
       </div>
       {error && <p className="hr-error">{error}</p>}
       {!isFace && geo === 'ok' && accuracy !== null && accuracy > 150 && !error && <p className="hr-note light">Joylaşuv aniq emas: telefonda GPS ni yoqing yoki ochiq joyga çiqing.</p>}
-      {!isFace && geo === 'off' && !error && <p className="hr-note light">Joylaşuv aniqlanmadi: kiriş menejer tekşiruviga tüşadi.</p>}
+      {!isFace && (geo === 'off' || geo === 'denied') && <div className="hr-geo-fix">
+        <p>{geo === 'denied' ? 'Telegram’ga joylaşuvga ruxsat berilmagan.' : 'Joylaşuv olinmadi: telefonda joylaşuv (GPS) öçiq bölishi mumkin.'}</p>
+        <div>
+          {geo === 'denied' && <button className="hr-ghost solid" onClick={() => { if (!openLocationSettings()) retryLocation(); }}>Ruxsat beriş</button>}
+          <button className="hr-ghost solid" onClick={() => { setGeo('wait'); setError(''); retryLocation(); }}>Qayta urinış</button>
+        </div>
+      </div>}
       <div className="hr-sheet-foot">
         {!shot ? (
           guide === 'unavailable'

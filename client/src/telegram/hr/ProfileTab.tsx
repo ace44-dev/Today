@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Coffee, MapPin, Timer } from 'lucide-react';
+import { CalendarDays, ChevronRight, Clock, Coffee, GraduationCap, MapPin, Plane, Timer, Users } from 'lucide-react';
 import type { HrMe } from './hrApi';
 
 /** Dushanbadan boshlab: getDay() raqami va qisqa nomi. */
@@ -8,7 +8,14 @@ const fmt = (date: string) => date.split('-').reverse().join('.');
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
 /** Xodim: o'z kartasi: lavozim, filial, ish jadvali va (bo'lsa) sinov holati. */
-export default function ProfileTab({ me }: { me: HrMe }) {
+type ProfileView = 'leave' | 'practice' | 'team';
+
+export default function ProfileTab({ me, isManager, onOpen }: { me: HrMe; isManager: boolean; onOpen: (view: ProfileView) => void }) {
+  const links: Array<{ id: ProfileView; title: string; hint: string; Icon: typeof Plane }> = [
+    { id: 'leave', title: 'Ta’til va ruxsat', hint: 'Ta’til, kech kelish yoki erta ketiş uçun ariza', Icon: Plane },
+    { id: 'practice', title: 'O‘qiş va testlar', hint: 'Yo‘riqnomalar, mashq va imtihonlar', Icon: GraduationCap },
+    ...(isManager ? [{ id: 'team' as const, title: 'Nazorat', hint: 'Filial xodimlarining bugungi davomati', Icon: Users }] : []),
+  ];
   const work = new Set((me.workDays ?? []).map((d) => d % 7));
   const time = me.startTime && me.endTime ? `${me.startTime.slice(0, 5)} – ${me.endTime.slice(0, 5)}` : null;
   const p = me.probation;
@@ -27,6 +34,16 @@ export default function ProfileTab({ me }: { me: HrMe }) {
         <span><MapPin size={15} aria-hidden="true" />{me.filialName ?? 'Filial yöq'}</span>
         {p && <span className="probation">Sinov muddatida</span>}
       </div>
+
+      <nav className="hr-profile-card hr-profile-links" aria-label="Bölimlar">
+        {links.map(({ id, title, hint, Icon }) => (
+          <button key={id} className="hr-profile-row" onClick={() => onOpen(id)}>
+            <span className="ic" aria-hidden="true"><Icon size={18} /></span>
+            <div><b>{title}</b><small>{hint}</small></div>
+            <ChevronRight size={18} className="chev" aria-hidden="true" />
+          </button>
+        ))}
+      </nav>
 
       <h3 className="hr-profile-title">Ish jadvali</h3>
       <div className="hr-profile-card">
