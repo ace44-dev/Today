@@ -17,7 +17,8 @@ const TABS: [Tab, string][] = [["leads", "Yangi lidlar"], ["partnerLeads", "Hamk
 
 /** Qayta qo'ng'iroq: sana kun.oy.yil ko'rinishida (yoki "Bugun"), soat qo'lda HH:MM. Tugmalar ko'paytirilmaydi. */
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const ymd = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// Sana Toshkent vaqti bo'yicha (brauzer boshqa vaqt mintaqasida bo'lsa ham "Bugun" to'g'ri kun).
+const ymd = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(new Date(Date.now() + offset * 86_400_000));
 
 function QuickWhen({ day, time, onDay, onTime }: { day: string; time: string; onDay: (v: string) => void; onTime: (v: string) => void }) {
   const today = ymd(0);
@@ -210,7 +211,8 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
     setSaving(true); setError("");
     try {
       if ((needsTime || withTime) && (!day || !TIME.test(time))) throw new Error("Sana (kun.oy.yil) va soatni (masalan 11:00) töğri yozing.");
-      const callbackAt = needsTime || withTime ? new Date(`${day}T${time}`).toISOString() : undefined;
+      // Vaqt Toshkent bo'yicha (+05:00), brauzer mintaqasidan qat'i nazar.
+      const callbackAt = needsTime || withTime ? new Date(`${day}T${time}:00+05:00`).toISOString() : undefined;
       if (result === "visited" && !filialId) throw new Error("Qaysi filialga kelganini tanlang: xabar şu filial menejerlariga boradi.");
       await addLeadCall(id, { result, callbackAt, filialId: result === "visited" ? Number(filialId) : undefined });
       setWithTime(false); setDay(ymd(1)); setTime("10:00"); reload(); onChanged();

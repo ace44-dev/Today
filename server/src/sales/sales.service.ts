@@ -422,9 +422,9 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
       await db.query(`INSERT INTO sales_calls (lead_id, user_id, result, note, callback_at) VALUES ($1, $2, $3, $4, $5)`, [id, actor.sub, input.result, note || null, callbackAt]);
       const status = input.result === 'note' ? (lead.status === 'new' ? 'no_answer' : lead.status) : input.result;
       await db.query(
-        `UPDATE sales_leads SET status = $2, callback_at = $3, updated_at = now(),
-                visited_at = CASE WHEN $2 = 'visited' THEN coalesce(visited_at, now()) ELSE visited_at END,
-                assignee_id = coalesce(assignee_id, CASE WHEN $5 = 'sales' THEN $4::int END)
+        `UPDATE sales_leads SET status = $2::text, callback_at = $3, updated_at = now(),
+                visited_at = CASE WHEN $2::text = 'visited' THEN coalesce(visited_at, now()) ELSE visited_at END,
+                assignee_id = coalesce(assignee_id, CASE WHEN $5::text = 'sales' THEN $4::int END)
          WHERE id = $1`,
         [id, status, status === 'rejected' || status === 'visited' ? null : callbackAt, actor.sub, actor.role],
       );

@@ -273,10 +273,11 @@ export class HrProbationService {
     if (!Number.isInteger(days) || days < 1 || days > 7) throw new BadRequestException('Muddatni 1 kundan 7 kungacha çöziş mumkin');
     return this.dataSource.transaction(async (m) => {
       const id = await this.activeRound(employeeId, m);
-      const [row] = await m.query(
+      const [row] = returnedRows<{ days: number }>(await m.query(
         `UPDATE hr_probations SET days = days + $2,
-                note = concat_ws(E'\n', note, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'DD.MM.YYYY') || ': muddat ' || $2 || ' kunga çözildi (' || (SELECT full_name FROM users WHERE id = $3) || ')')
-          WHERE id = $1 AND days + $2 <= $4 RETURNING days`, [id, days, userId, MAX_PROBATION_DAYS]);
+                -- Izoh 300 belgidan oshmasin: eng oxirgi yozuvlar qoladi.
+                note = right(concat_ws(E'\n', note, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'DD.MM.YYYY') || ': muddat ' || $2 || ' kunga çözildi (' || (SELECT full_name FROM users WHERE id = $3) || ')'), 300)
+          WHERE id = $1 AND days + $2 <= $4 RETURNING days`, [id, days, userId, MAX_PROBATION_DAYS]));
       if (!row) throw new BadRequestException(`Sinov muddati jami ${MAX_PROBATION_DAYS} kundan oşmaydi.`);
       return { id, days: row.days as number };
     });

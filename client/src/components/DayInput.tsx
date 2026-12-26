@@ -47,6 +47,7 @@ export default function DayInput({ value, onChange, id, min, max, required, clas
   const complete = text.length === 10;
   const invalid = complete && !dayToIso(text, min, max);
   return (
+    <span className="relative block">
     <input
       id={id}
       inputMode="numeric"
@@ -67,5 +68,7 @@ export default function DayInput({ value, onChange, id, min, max, required, clas
       }}
       className={`${className}${invalid ? " border-red-400" : ""}`}
     />
+    {invalid && <span role="alert" className="absolute left-0 top-full mt-0.5 whitespace-nowrap text-[11px] font-medium text-red-600">Sana notöğri: kun.oy.yil, masalan 05.03.2012</span>}
+    </span>
   );
 }

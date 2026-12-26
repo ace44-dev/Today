@@ -54,7 +54,8 @@ export class HrSyncService {
         const name = splitFullName(user.fullName);
         await manager.query(
           `INSERT INTO employees (user_id, filial_id, last_name, first_name, middle_name, phone, email, department_id, position_id, hire_date, status, pay_type, pay_amount)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', 'monthly', $11)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', 'monthly', $11)
+           ON CONFLICT (user_id) DO NOTHING`,
           [user.id, user.filialId, name.lastName, name.firstName, name.middleName, user.phone, user.email, depIds.get(map.department), posIds.get(`${map.department}|${map.position}`), user.hired, Number(user.salary ?? 0) || 0]);
         created += 1;
       }
