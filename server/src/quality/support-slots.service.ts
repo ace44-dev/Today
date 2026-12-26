@@ -35,13 +35,17 @@ export class SupportSlotsService {
 
   /** O'quvchi filialidagi supportlarning keyingi 7 kunlik slotlari va o'z yozuvlari. */
   async forStudent(studentId: number) {
-    const [student] = await this.db.query(`SELECT filial_id AS "filialId" FROM school_students WHERE id = $1 AND is_active`, [studentId]);
+    // Filiali yozilmagan bo'lsa guruh filiali olinadi; umuman topilmasa — hech qaysi support ko'rsatilmaydi (boshqa filialnikilar emas).
+    const [student] = await this.db.query(
+      `SELECT coalesce(s.filial_id, g.filial_id) AS "filialId" FROM school_students s
+         LEFT JOIN school_groups sg ON sg.id = s.group_id LEFT JOIN groups g ON g.id = sg.admin_group_id
+        WHERE s.id = $1 AND s.is_active`, [studentId]);
     if (!student) throw new NotFoundException('Öquvçi topilmadi');
     const schedules: Schedule[] = await this.db.query(
       `SELECT u.id AS "userId", u.full_name AS name, s.weekdays, s.start_hour AS "startHour", s.end_hour AS "endHour"
          FROM support_schedules s JOIN users u ON u.id = s.user_id
         WHERE u.role = 'support_teacher' AND u.is_active AND cardinality(s.weekdays) > 0
-          AND ($1::int IS NULL OR u.filial_id = $1 OR EXISTS (SELECT 1 FROM user_filials uf WHERE uf.user_id = u.id AND uf.filial_id = $1))
+          AND (u.filial_id = $1 OR EXISTS (SELECT 1 FROM user_filials uf WHERE uf.user_id = u.id AND uf.filial_id = $1))
         ORDER BY u.full_name`, [student.filialId ?? null]);
     const now = nowTashkent();
     const until = addDays(now.date, DAYS_AHEAD);

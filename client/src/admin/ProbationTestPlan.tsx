@@ -21,7 +21,8 @@ export default function ProbationTestPlan({ employeeId, topics, plan, canEdit, o
     for (const t of topics) map.set(t.departmentName, [...(map.get(t.departmentName) ?? []), t]);
     return [...map.entries()];
   }, [topics]);
-  const total = Object.values(counts).reduce((s, v) => s + (Number(v) || 0), 0);
+  // Faqat hozir mavjud mavzular sanaladi: nashrdan olingan varaq rejada qolgan bo'lsa ham jamiga kirmaydi.
+  const total = topics.reduce((s, t) => s + (Number(counts[t.paperId]) || 0), 0);
   const over = topics.find((t) => (Number(counts[t.paperId]) || 0) > t.available);
 
   const save = async () => {
@@ -41,7 +42,7 @@ export default function ProbationTestPlan({ employeeId, topics, plan, canEdit, o
       </div>
       <p className="mt-1 text-xs text-gray-500">
         Mavzulardan nechta savol tuşişini yozing. Avvalgi urinişda xato qilingan mavzulardan ko‘proq tuşadi, jami soni o‘zgarmaydi.
-        Hamma mavzu bö‘sh bo‘lsa, xodim bölimining qabul varag‘idan tasodifiy savollar tuşadi.
+        Hamma mavzu böş bölsa, xodim bölimining qabul varag‘idan tasodifiy savollar tuşadi.
       </p>
       {topics.length === 0 && <p className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">Nashr qilingan qabul varag‘i yöq. Avval «Testlar» bölimida varaq tuzing.</p>}
       <div className="mt-3 space-y-3">

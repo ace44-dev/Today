@@ -135,7 +135,7 @@ export const hrTestFinish = (token: string, id: number, answers: Array<number | 
 export type HrLeaveKind = 'vacation' | 'sick' | 'day_off' | 'unpaid' | 'early_leave' | 'late_arrival';
 export type HrLeave = { id: number; kind: HrLeaveKind; dateFrom: string; dateTo: string; reason: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decisionNote: string | null; timeAt?: string | null; managerStatus?: 'pending' | 'approved' | 'rejected' | null; managerNote?: string | null };
 export type HrPayslip = {
-  month: string; base: number; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
+  month: string; base: number; baseFull?: number | null; presentDays: number; plannedDays: number; absentDays: number; paidLeaveDays: number; unpaidLeaveDays: number;
   absentDeduction: number; unpaidDeduction: number; lateDeduction: number; lateMin: number; lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; courseFails?: number; courseFine?: number; absentFine?: number; earlyMin?: number; earlyFine?: number; breakLateMin?: number; breakFine?: number; noCheckoutDays?: number; noCheckoutFine?: number; permitMin?: number; permitDays?: number; permitFine?: number; attendancePct?: number | null; attendanceBonus?: number; probationDeduction: number; adjustmentsTotal: number; net: number; status: 'approved' | 'paid';
 } | null;
 export type HrLeaveBalance = { year: number; quota: number | null; used: number; pending: number; remaining: number | null };

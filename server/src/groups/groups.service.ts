@@ -42,6 +42,7 @@ export class GroupsService {
       subject?: string;
       level?: number;
       active?: boolean;
+      pending?: boolean;
       paging?: PageParams | null;
     },
     scope: FilialScope,
@@ -52,7 +53,10 @@ export class GroupsService {
       .raw(groupOwnerSql('g', owner))
       .add((p) => `g.subject = ${p}`, filters.subject)
       .add((p) => `g.level = ${p}::int`, filters.level)
-      .add((p) => `g.is_active = ${p}::boolean`, filters.active)
+      .add((p) => `g.is_active = ${p}::boolean`, filters.pending ? undefined : filters.active)
+      // "Yopilgan" — faqat haqiqatan yopilganlar; "Kutilayotgan" (hali ochilmagan) alohida filtr.
+      .raw(filters.pending ? `NOT g.is_active AND g.ended_at IS NULL AND g.activated_at IS NULL`
+        : filters.active === false ? `NOT (g.ended_at IS NULL AND g.activated_at IS NULL)` : '')
       .add(
         (p) => `(lower(g.name) LIKE ${p} OR lower(g.subject) LIKE ${p} OR lower(r.name) LIKE ${p})`,
         likeTerm(filters.q),
@@ -525,6 +529,23 @@ export class GroupsService {
     );
     if (!row) throw new NotFoundException('Sabab topilmadi.');
     return row;
+  }
+
+  async cancelPending(id: number, scope: FilialScope) {
+    try {
+      // TypeORM DELETE … RETURNING natijasini [qatorlar, soni] ko'rinishida qaytaradi.
+      const result = await this.dataSource.query(
+        `DELETE FROM groups g WHERE g.id = $1 AND g.filial_id = ANY($2::int[])
+            AND NOT g.is_active AND g.ended_at IS NULL AND g.activated_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id)
+          RETURNING g.id`, [id, scope.ids]);
+      const rows: unknown[] = Array.isArray(result[0]) ? result[0] : result;
+      if (!rows.length) throw new BadRequestException("Faqat bo'sh, hali ochilmagan guruhni bekor qilish mumkin. Avval o'quvchilarni boshqa guruhga o'tkazing.");
+      return { ok: true };
+    } catch (error) {
+      if ((error as { code?: string }).code === '23503') throw new BadRequestException('Bu guruhga bog‘liq yozuvlar bor, uni bekor qilib bo‘lmaydi.');
+      throw error;
+    }
   }
 
   async removeMember(groupId: number, studentId: string, dto: RemoveGroupMemberDto, actorId?: number) {

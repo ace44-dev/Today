@@ -88,9 +88,21 @@ export class PartnersService {
     const phone = clean(input.phone, 30);
     const digits = phoneKey(phone);
     if (digits.length !== 9) throw new BadRequestException('Telefon raqamini to‘g‘ri kiriting.');
-    const [existing] = await this.dataSource.query(`SELECT slug FROM sales_partners WHERE kind = 'outside' AND phone_digits = $1 AND is_active`, [digits]);
-    if (existing) return { slug: existing.slug, existing: true };
-    const id = await this.insert('outside', { fullName, phone, about: clean(input.about, 1000) || null });
+    const existingOf = async () => (await this.dataSource.query(
+      `SELECT slug, is_active AS "isActive" FROM sales_partners WHERE kind = 'outside' AND phone_digits = $1`, [digits]))[0] as { slug: string; isActive: boolean } | undefined;
+    const inactive = () => new BadRequestException('Bu raqam bilan hamkorlik töxtatilgan. Sotuv bölimiga murojaat qiling.');
+    const existing = await existingOf();
+    if (existing) { if (!existing.isActive) throw inactive(); return { slug: existing.slug, existing: true }; }
+    let id: number;
+    try {
+      id = await this.insert('outside', { fullName, phone, about: clean(input.about, 1000) || null });
+    } catch (e) {
+      // Bir vaqtda ikki anketa: telefon bo'yicha noyob indeks ikkinchisini to'xtatadi (insert yozuv qaytarmaydi) — birinchisi qaytadi.
+      const again = await existingOf();
+      if (!again) throw e;
+      if (!again.isActive) throw inactive();
+      return { slug: again.slug, existing: true };
+    }
     const [row] = await this.dataSource.query(`SELECT slug FROM sales_partners WHERE id = $1`, [id]);
     const sellers = (await this.dataSource.query(`SELECT id FROM users WHERE role = 'sales' AND is_active`)).map((u: { id: number }) => u.id);
     if (sellers.length) {
@@ -162,15 +174,17 @@ export class PartnersService {
   }
 
   async saveSettings(input: { missedGraceMin?: number; missedFine?: number; partnerReward?: number; rules?: { key: string; amount: number; active: boolean }[] }) {
+    await this.dataSource.transaction(async (db) => {
     for (const rule of input.rules ?? []) {
       if (rule.key !== 'sales_enrolled' && rule.key !== 'sales_enrolled_partner') continue;
-      await this.dataSource.query(`UPDATE kpi_rules SET amount = $2, active = $3 WHERE key = $1`, [rule.key, Math.max(0, Math.round(rule.amount)), rule.active]);
+      await db.query(`UPDATE kpi_rules SET amount = $2, active = $3 WHERE key = $1`, [rule.key, Math.max(0, Math.round(rule.amount)), rule.active]);
     }
-    await this.dataSource.query(
+    await db.query(
       `UPDATE sales_settings SET missed_grace_min = coalesce($1, missed_grace_min), missed_fine = coalesce($2, missed_fine),
               partner_reward = coalesce($3, partner_reward), updated_at = now() WHERE id = 1`,
       [input.missedGraceMin ?? null, input.missedFine ?? null, input.partnerReward ?? null],
     );
+    });
     return this.settings();
   }
 }

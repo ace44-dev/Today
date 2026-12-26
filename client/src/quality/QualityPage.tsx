@@ -157,7 +157,7 @@ function SettingsTab({ canEdit }: { canEdit: boolean }) {
     <div className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:grid-cols-3">
       {([['coinPerSurvey', 'Har sörovnoma uçun coin'], ['yes2ThresholdPct', '"Ha, 2+" chegarasi, %'], ['slotCapacity', 'Bir soatlik slotga öquvçi']] as const).map(([key, label]) => (
         <label key={key} className="block text-sm font-medium text-gray-700">{label}
-          <input type="number" min={0} className={`${inputClass} mt-1`} disabled={!canEdit} value={data[key]}
+          <input type="number" min={key === "slotCapacity" ? 1 : 0} className={`${inputClass} mt-1`} disabled={!canEdit} value={data[key]}
             onChange={(e) => setData({ ...data, [key]: Number(e.target.value) })} />
         </label>
       ))}

@@ -459,6 +459,8 @@ export const createGroup = (input: GroupInput) =>
   adminApi<GroupDetail>("/groups", { method: "POST", body: JSON.stringify(input) });
 export const updateGroup = (id: number, input: Partial<GroupInput> & { isActive?: boolean }) =>
   adminApi<GroupDetail>(`/groups/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+/** Hali ochilmagan, bo'sh guruhni bekor qilish. */
+export const cancelPendingGroup = (id: number) => adminApi<{ ok: boolean }>(`/groups/${id}`, { method: "DELETE" });
 export type StudentCredentials = { accessCode: string; password: string; fullName: string };
 /** `credentials` faqat menejer qo'shganda va o'quvchi panelida hisobi hali bo'lmasa keladi (parol bir marta). */
 export const addGroupMember = (groupId: number, studentId: string) =>

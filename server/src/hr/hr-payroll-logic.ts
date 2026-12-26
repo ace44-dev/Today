@@ -147,7 +147,7 @@ export function computePayroll(input: PayrollInput): PayrollResult {
     else smallMinutes += m;
   }
   const billableLate = Math.max(0, smallMinutes - (input.lateFreeMin ?? 0));
-  const lateByMinutes = Math.min(input.base - absentDeduction - unpaidDeduction,
+  const lateByMinutes = Math.min(base - absentDeduction - unpaidDeduction,
     billableLate * (input.latePenaltyPerMin ?? 0) + bigDays * (input.lateBigPenalty ?? 0));
   const lateTimes = input.lateTimes ?? 0;
   const lateFixed = lateTimes * (input.latePenaltyPerTime ?? 0);

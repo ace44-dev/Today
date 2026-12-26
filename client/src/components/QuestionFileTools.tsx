@@ -32,7 +32,8 @@ export default function QuestionFileTools({ subject, title, questions, onImport,
       let added = res.questions;
       const notes: string[] = [`${added.length} ta savol qöşildi`];
       if (limit !== undefined) {
-        const room = Math.max(0, limit - questions.length);
+        // Bo'sh savol qatorlari yuklashda tashlanadi, shuning uchun chegaraga kirmaydi.
+        const room = Math.max(0, limit - questions.filter((q) => q.text.trim()).length);
         if (added.length > room) { notes.push(`${added.length - room} tasi sigmadi (eng köpi ${limit} ta)`); added = added.slice(0, room); notes[0] = `${added.length} ta savol qöşildi`; }
       }
       if (res.skipped) notes.push(`${res.skipped} ta qator ötkazib yuborildi`);

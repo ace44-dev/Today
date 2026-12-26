@@ -8,7 +8,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 
 const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Oylik fan imtihoni", absent: "Ruxsatsiz kelmaslik", course: "Yo‘riqnoma imtihoni",
-  early: "Erta ketiş", break: "Tanaffusdan kech qaytiş", no_checkout: "Çiqiş belgilanmagan", permit: "Ruxsat bilan kelmaslik", lesson: "Darsga keçikiş", weekly_review: "Haftalik sörovnoma" };
+  early: "Erta ketiş", break: "Tanaffusdan kech qaytiş", no_checkout: "Çiqiş belgilanmagan", permit: "Ruxsat bilan kelmaslik", lesson: "Darsga keçikiş yoki taşqarida tugatiş", weekly_review: "Haftalik sörovnoma" };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 type FineInput = { field: PayField; label: string; unit: string; money?: boolean; max?: number; optional?: boolean; hint?: string };

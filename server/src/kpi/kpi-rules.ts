@@ -28,7 +28,7 @@ export async function awardKpi(db: Db, award: KpiAward): Promise<void> {
      FROM kpi_rules r
      CROSS JOIN LATERAL (SELECT CASE WHEN r.discount_scaled THEN round(r.amount * greatest(0, 100 - $6::numeric) / 100)::int ELSE r.amount END AS amount) x
      WHERE r.key = $2 AND r.active AND r.amount > 0 AND x.amount > 0
-       AND EXISTS (SELECT 1 FROM users u WHERE u.id = $1 AND u.role = r.role)
+       AND EXISTS (SELECT 1 FROM users u WHERE u.id = $1 AND u.role = r.role AND u.is_active)
      ON CONFLICT (rule_key, ref_type, ref_id) DO NOTHING`,
     [award.userId, award.ruleKey, award.refType, award.refId, award.label.slice(0, 300), Math.min(100, Math.max(0, award.discountPercent ?? 0))],
   );

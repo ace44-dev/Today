@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canEndLesson, canStartLesson, lessonFine, lessonLateMinutes, lessonState, prevEndBefore, slotsForDay } from './teacher-lesson-logic.js';
+import { canEndLesson, canStartLesson, isIsoDate, lessonFine, lessonLateMinutes, lessonState, missedSweepDue, prevEndBefore, slotsForDay } from './teacher-lesson-logic.js';
 
 const t = (hh: number, mm = 0) => hh * 60 + mm;
 
@@ -83,5 +83,22 @@ describe('lessonState', () => {
   });
   it('a past day that was started but not ended stays not_ended', () => {
     expect(lessonState(slot, { startedAt: 'x', endedAt: null, missed: false }, t(8), false)).toBe('not_ended');
+  });
+});
+
+describe('missedSweepDue', () => {
+  it("faqat yaqinda (oxirgi 60 daqiqada) tugagan darslar: kun o'rtasida qo'shilgan eski vaqt jarima bermaydi", () => {
+    const slots = [{ endMin: t(9) }, { endMin: t(14, 30) }, { endMin: t(16) }];
+    expect(missedSweepDue(slots, t(15)).map((s) => s.endMin)).toEqual([t(14, 30)]);
+    expect(missedSweepDue([{ endMin: t(14) }], t(15))).toEqual([{ endMin: t(14) }]);
+  });
+});
+
+describe('isIsoDate', () => {
+  it("haqiqiy sana bo'lishi kerak", () => {
+    expect(isIsoDate('2026-12-26')).toBe(true);
+    expect(isIsoDate('2026-13-45')).toBe(false);
+    expect(isIsoDate('2026-02-30')).toBe(false);
+    expect(isIsoDate('abc')).toBe(false);
   });
 });

@@ -91,7 +91,8 @@ export async function matchLeadForIntake(
 async function linkLead(db: Db, leadId: number, studentId: string, studentName: string, actorId: number | null): Promise<void> {
   const [lead] = await updateReturning<{ assigneeId: number | null; firstName: string; lastName: string }>(db,
     `UPDATE sales_leads SET student_id = $2, matched_at = now(), matched_by = $3, status = 'enrolled', visited_at = coalesce(visited_at, now()), updated_at = now()
-     WHERE id = $1 AND student_id IS NULL RETURNING assignee_id AS "assigneeId", first_name AS "firstName", last_name AS "lastName"`,
+     WHERE id = $1 AND student_id IS NULL AND NOT EXISTS (SELECT 1 FROM sales_leads x WHERE x.student_id = $2)
+     RETURNING assignee_id AS "assigneeId", first_name AS "firstName", last_name AS "lastName"`,
     [leadId, studentId, actorId],
   );
   if (!lead) return;
@@ -177,12 +178,17 @@ export async function createLeadFromApplication(db: Db, application: { fullName:
   const digits = phoneKey(application.phone);
   if (digits.length !== 9) return;
   const [first, ...rest] = cleanName(application.fullName, 160).split(' ');
-  await db.query(
-    `INSERT INTO sales_leads (source, first_name, last_name, phone, phone_digits, course)
-     VALUES ('site', $1, $2, $3, $4, $5)`,
-    [first.slice(0, 80), rest.join(' ').slice(0, 80), cleanName(application.phone, 30), digits, cleanName(application.course, 150) || null],
+  // Lid ham boshqa arizalar kabi ochiq lidlari eng kam sotuvchiga biriktiriladi.
+  const sellers: { id: number; open: number }[] = await db.query(
+    `SELECT u.id, (SELECT count(*) FROM sales_leads l WHERE l.assignee_id = u.id AND l.status NOT IN ('enrolled', 'rejected'))::int AS open
+     FROM users u WHERE u.role = 'sales' AND u.is_active`,
   );
-  const ids: number[] = (await db.query(`SELECT id FROM users WHERE role = 'sales' AND is_active`)).map((row: { id: number }) => row.id);
+  await db.query(
+    `INSERT INTO sales_leads (source, first_name, last_name, phone, phone_digits, course, assignee_id)
+     VALUES ('site', $1, $2, $3, $4, $5, $6)`,
+    [first.slice(0, 80), rest.join(' ').slice(0, 80), cleanName(application.phone, 30), digits, cleanName(application.course, 150) || null, pickAssignee(sellers, null)],
+  );
+  const ids: number[] = sellers.map((row) => row.id);
   if (ids.length === 0) return;
   await db.query(
     `INSERT INTO user_notifications (user_id, kind, title, body) SELECT unnest($1::int[]), 'sales', 'Yangi lead', $2`,
@@ -316,7 +322,7 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     if (filter.status && (LEAD_STATUSES as readonly string[]).includes(filter.status)) { params.push(filter.status); where.push(`l.status = $${params.length}`); }
     if (filter.mine) { params.push(actor.sub); where.push(`l.assignee_id = $${params.length}`); }
     if (filter.partner !== undefined) where.push(filter.partner ? 'l.partner_id IS NOT NULL' : 'l.partner_id IS NULL');
-    if (filter.due) where.push(`l.status IN ('callback', 'no_answer', 'interested') AND l.callback_at IS NOT NULL AND l.callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day'`);
+    if (filter.due) where.push(`l.status IN ('callback', 'no_answer', 'interested', 'missed') AND l.callback_at IS NOT NULL AND l.callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day'`);
     const q = (filter.q ?? '').trim();
     if (q) {
       params.push(`%${q.toLowerCase()}%`);
@@ -333,16 +339,17 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     );
     const [stats] = await this.dataSource.query(
       `SELECT count(*) FILTER (WHERE status = 'new')::int AS "new",
-              count(*) FILTER (WHERE status IN ('callback', 'no_answer', 'interested') AND callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day')::int AS "due",
-              count(*) FILTER (WHERE created_at >= date_trunc('month', now()))::int AS "monthLeads",
-              count(*) FILTER (WHERE matched_at >= date_trunc('month', now()))::int AS "monthEnrolled",
-              count(*) FILTER (WHERE matched_at >= date_trunc('month', now()) AND assignee_id = $1)::int AS "myMonthEnrolled"
-       FROM sales_leads`,
+              count(*) FILTER (WHERE status IN ('callback', 'no_answer', 'interested', 'missed') AND callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day')::int AS "due",
+              count(*) FILTER (WHERE created_at >= m.start)::int AS "monthLeads",
+              count(*) FILTER (WHERE matched_at >= m.start)::int AS "monthEnrolled",
+              count(*) FILTER (WHERE matched_at >= m.start AND assignee_id = $1)::int AS "myMonthEnrolled"
+       FROM sales_leads, (SELECT date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent' AS start) m
+       GROUP BY m.start`,
       [actor.sub],
     );
     const [kpi] = await this.dataSource.query(
       `SELECT coalesce(sum(amount), 0)::int AS amount FROM kpi_entries
-       WHERE user_id = $1 AND rule_key = 'sales_enrolled' AND period = to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM')`,
+       WHERE user_id = $1 AND rule_key IN ('sales_enrolled', 'sales_enrolled_partner') AND period = to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM')`,
       [actor.sub],
     );
     const [rule] = await this.dataSource.query(`SELECT amount, active FROM kpi_rules WHERE key = 'sales_enrolled'`);
@@ -354,8 +361,13 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     const rows: Array<{ status: string; visitedAt: unknown; studentId: unknown; paid: number; fees: Array<number | null> | null; departed: boolean; inGroup: boolean }> = await this.dataSource.query(
       `SELECT l.status, l.visited_at AS "visitedAt", l.student_id AS "studentId",
               coalesce((SELECT sum(p.amount) FROM payments p WHERE p.student_id = l.student_id), 0)::float8 AS paid,
-              (SELECT array_agg(COALESCE(m.first_month_fee, m.monthly_fee_override, g.monthly_fee)::float8)
-                 FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.student_id = l.student_id) AS fees,
+              (SELECT array_agg(f.fee) FROM (
+                 SELECT COALESCE(m.first_month_fee, m.monthly_fee_override, g.monthly_fee)::float8 AS fee
+                   FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.student_id = l.student_id
+                 UNION ALL
+                 -- guruhdan chiqib ketgan bo'lsa ham to'lagani hisoblansin: chiqqan guruh narxi
+                 SELECT g.monthly_fee::float8 FROM group_departures d JOIN groups g ON g.id = d.group_id WHERE d.student_id = l.student_id
+               ) f) AS fees,
               EXISTS (SELECT 1 FROM group_departures d WHERE d.student_id = l.student_id) AS departed,
               EXISTS (SELECT 1 FROM group_members m WHERE m.student_id = l.student_id) AS "inGroup"
        FROM sales_leads l

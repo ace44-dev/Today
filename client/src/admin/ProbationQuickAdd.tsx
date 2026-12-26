@@ -23,7 +23,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
 
 /**
  * Sinovdagi xodimni tez qöşiş: ism, telefon, bölim va lavozim yetarli. Xodim kartasi «Sinov muddati» holatida ochiladi
- * va sinov darrov boşlanadi (kun va kunlik pul bö‘sh qoldirilsa Sozlamalardan olinadi). Qolgan ma’lumotni kartadan to‘ldirasiz.
+ * va sinov darrov boşlanadi (kun va kunlik pul böş qoldirilsa Sozlamalardan olinadi). Qolgan ma’lumotni kartadan to‘ldirasiz.
  */
 export default function ProbationQuickAdd({ structure, onClose }: { structure: HrDepartment[]; onClose: () => void }) {
   const navigate = useNavigate();

@@ -42,6 +42,9 @@ export class KpiStaffService implements OnModuleInit, OnModuleDestroy {
 
   /** HR qabul qilgan xodim 3 / 6 / 12 oy ishlasa — o'sha HR ga. Ketgan xodimga yozilmaydi. */
   async tenure(today: string): Promise<number> {
+    // Staj KPI'lari o'chiq bo'lsa so'rov ham yurmaydi.
+    const [{ n: enabled }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM kpi_rules WHERE key LIKE 'hr_tenure_%' AND active AND amount > 0`);
+    if (!enabled) return 0;
     const rows: Array<{ id: number; hireDate: string; hrId: number }> = await this.dataSource.query(
       // Staj HR qabul qilgan kundan (sinov davri yopilgan sana) hisoblanadi: eski xodim qayta qabul qilinsa, eski staj sanalmaydi.
       `SELECT e.id, to_char(pr.ended_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS "hireDate", pr.decided_by AS "hrId"
@@ -67,9 +70,12 @@ export class KpiStaffService implements OnModuleInit, OnModuleDestroy {
       `SELECT planned_days AS planned, present_days AS present, paid_leave_days AS "paidLeave" FROM hr_payroll WHERE month = $1`, [month]);
     const rate = attendanceRate(rows.map((r) => ({ planned: Number(r.planned), present: Number(r.present), paidLeave: Number(r.paidLeave) })));
     if (rate === null || rate < Number(rule.min)) return rate;
-    const hrs: Array<{ id: number }> = await this.dataSource.query(`SELECT id FROM users WHERE role = 'hr' AND is_active`);
+    // O'sha oyda ishlagan (shu oy oyligi hisoblangan) HR'larga; keyin kelgan HR'ga o'tgan oy uchun yozilmaydi.
+    const hrs: Array<{ id: number }> = await this.dataSource.query(
+      `SELECT DISTINCT u.id FROM users u JOIN employees e ON e.user_id = u.id JOIN hr_payroll p ON p.employee_id = e.id AND p.month = $1
+        WHERE u.role = 'hr' AND u.is_active`, [month]);
     for (const hr of hrs) {
-      await awardKpi(this.dataSource, { userId: hr.id, ruleKey: 'hr_staff_attendance', refType: 'attendance', refId: `${hr.id}:${month}`, label: `${month}: umumiy xodim davomati ${rate}%` });
+      await awardKpi(this.dataSource, { userId: hr.id, ruleKey: 'hr_staff_attendance', refType: 'attendance', refId: `${hr.id}:${month}`, label: `${month.slice(5)}.${month.slice(0, 4)}: umumiy xodim davomati ${rate}%` });
     }
     return rate;
   }

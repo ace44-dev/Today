@@ -82,7 +82,8 @@ export default function EmployeesPage({ embedded = false, lockStatus, actionsTar
         <div className="mb-4 flex flex-wrap gap-2 text-sm">
           <Badge className="bg-gray-100 text-gray-700">Jami: {stats.total}</Badge>
           <Badge className={STATUS_STYLE.active}>Faol: {stats.active}</Badge>
-          <Badge className={STATUS_STYLE.probation}>Sinov: {stats.probation}</Badge>
+          <Badge className={STATUS_STYLE.probation}>Sinovda: {stats.probation - (stats.probationDone ?? 0)}</Badge>
+          {(stats.probationDone ?? 0) > 0 && <Badge className={STATUS_STYLE.probation}>Sinov tugagan: {stats.probationDone}</Badge>}
           <Badge className={STATUS_STYLE.leave}>Ta’tilda: {stats.leave}</Badge>
           <Badge className={STATUS_STYLE.dismissed}>Böşatilgan: {stats.dismissed}</Badge>
         </div>

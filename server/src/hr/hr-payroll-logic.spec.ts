@@ -182,6 +182,13 @@ describe('oy o\'rtasida ishga kirgan', () => {
     expect(r.base).toBe(1_100_000);
     expect(r.net).toBe(800_000);
   });
+  it("kech kelish jarimasi bo'lingan oylikdan oshmaydi", () => {
+    const dates = monthDates('2026-11').filter((d) => d >= '2026-11-16');
+    const r = computePayroll({ ...base, base: 2_100_000, since: '2026-11-16', presentDates: dates, lateMinutes: 100_000, latePenaltyPerMin: 1_000 });
+    expect(r.base).toBe(1_100_000);
+    expect(r.lateDeduction).toBe(1_100_000);
+    expect(r.net).toBe(0);
+  });
   it('oy boshidan ishlagan xodimda oylik o\'zgarmaydi', () => {
     const r = computePayroll({ ...base, since: '2026-10-05', presentDates: monthDates('2026-11') });
     expect(r.base).toBe(2_100_000);

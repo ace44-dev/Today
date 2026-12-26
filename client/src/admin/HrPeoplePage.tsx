@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { UsersRound } from "lucide-react";
-import { listApplications, listEmployees } from "../services/hrApi";
+import { HR_CHANGED_EVENT, listApplications, listEmployees } from "../services/hrApi";
 import EmployeesPage from "./EmployeesPage";
 import HrApplicationsPage from "./HrApplicationsPage";
 import { PageHeader } from "./ui";
@@ -19,7 +19,13 @@ export default function HrPeoplePage() {
   const loadBadge = useCallback(() => listApplications({ status: "new" }).then((d) => setNewApplications(d.stats.new)).catch(() => undefined), []);
   const [doneCount, setDoneCount] = useState(0);
   useEffect(() => { void loadBadge(); }, [loadBadge, view]);
-  useEffect(() => { listEmployees({ status: "probation_done" }).then((d) => setDoneCount(d.items.length)).catch(() => undefined); }, [view]);
+  useEffect(() => {
+    // Faqat son kerak: statistikadan olinadi; qabul/cho'zishdan keyin ham yangilanadi.
+    const load = () => listEmployees({ status: "probation_done" }).then((d) => setDoneCount(d.stats.probationDone ?? d.items.length)).catch(() => undefined);
+    void load();
+    window.addEventListener(HR_CHANGED_EVENT, load);
+    return () => window.removeEventListener(HR_CHANGED_EVENT, load);
+  }, [view]);
 
   return (
     <div>
@@ -34,7 +40,7 @@ export default function HrPeoplePage() {
         ))}
       </div>
       {view === "all" && <EmployeesPage embedded actionsTarget={actions} />}
-      {view === "probation" && <EmployeesPage key="probation" embedded lockStatus="probation" actionsTarget={actions} />}
+      {view === "probation" && <EmployeesPage key="probation" embedded lockStatus="probation_active" actionsTarget={actions} />}
       {view === "probation_done" && <EmployeesPage key="probation_done" embedded lockStatus="probation_done" actionsTarget={actions} />}
       {view === "applications" && <HrApplicationsPage embedded />}
     </div>

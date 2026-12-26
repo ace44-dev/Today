@@ -4,7 +4,7 @@ import { checkGeofence, tashkentClock } from '../hr/hr-attendance-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import {
-  canEndLesson, canStartLesson, lessonLateMinutes, lessonState, prevEndBefore, slotsForDay,
+  canEndLesson, canStartLesson, isIsoDate, lessonLateMinutes, lessonState, missedSweepDue, prevEndBefore, slotsForDay,
   type DaySlot, type LessonState, type ScheduleSlot,
 } from './teacher-lesson-logic.js';
 
@@ -15,7 +15,7 @@ type GroupRow = { id: number; name: string; schedule: ScheduleSlot[] | null; fil
 type LessonRow = {
   id: number; groupId: number; teacherUserId: number; startTime: string; endTime: string; startedAt: string | null; lateMin: number; missed: boolean;
   endedAt: string | null; endOutside: boolean; endDistanceM: number | null; startDistanceM: number | null;
-  reportText: string | null; reportPhotoUrl: string | null; reportAt: string | null;
+  reportText: string | null; reportPhotoUrl: string | null; reportAt: string | null; teacherName: string | null;
 };
 export type GeoInput = { lat?: number | null; lng?: number | null; accuracy?: number | null };
 
@@ -23,8 +23,8 @@ const LESSON_SELECT = `
   SELECT l.id, l.group_id AS "groupId", l.teacher_user_id AS "teacherUserId", to_char(l.start_time, 'HH24:MI') AS "startTime",
          to_char(l.end_time, 'HH24:MI') AS "endTime", l.started_at AS "startedAt", l.late_min AS "lateMin", l.missed,
          l.ended_at AS "endedAt", l.end_outside AS "endOutside", l.end_distance_m AS "endDistanceM", l.start_distance_m AS "startDistanceM",
-         l.report_text AS "reportText", l.report_photo_url AS "reportPhotoUrl", l.report_at AS "reportAt"
-    FROM teacher_lessons l`;
+         l.report_text AS "reportText", l.report_photo_url AS "reportPhotoUrl", l.report_at AS "reportAt", lu.full_name AS "teacherName"
+    FROM teacher_lessons l LEFT JOIN users lu ON lu.id = l.teacher_user_id`;
 
 const GROUP_SELECT = `
   SELECT g.id, g.name, g.schedule, g.filial_id AS "filialId", f.name AS "filialName", t.user_id AS "teacherUserId", u.full_name AS "teacherName"
@@ -163,7 +163,8 @@ export class TeacherLessonsService implements OnModuleInit, OnModuleDestroy {
   /** Rahbariyat uchun: tanlangan kundagi hamma darslar (filial doirasida). */
   async control(scope: FilialScope, date?: string, now = new Date()) {
     const clock = tashkentClock(now);
-    const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : clock.date;
+    if (date && !isIsoDate(date)) throw new BadRequestException('Sana notöğri.');
+    const day = date || clock.date;
     const weekdayJs = new Date(`${day}T12:00:00Z`).getUTCDay();
     const weekday = weekdayJs === 0 ? 7 : weekdayJs;
     const groups: GroupRow[] = await this.dataSource.query(
@@ -177,7 +178,8 @@ export class TeacherLessonsService implements OnModuleInit, OnModuleDestroy {
       const record = byKey.get(`${slot.groupId}|${slot.startTime}`) ?? null;
       byKey.delete(`${slot.groupId}|${slot.startTime}`);
       const g = groupById.get(slot.groupId)!;
-      return { groupId: g.id, groupName: g.name, filialName: g.filialName, teacherName: g.teacherName,
+      // Dars yozilgan bo'lsa — uni haqiqatan o'tgan o'qituvchi; aks holda guruhning hozirgi o'qituvchisi.
+      return { groupId: g.id, groupName: g.name, filialName: g.filialName, teacherName: record?.teacherName ?? g.teacherName,
         startTime: slot.startTime, endTime: slot.endTime, state: stateFor(slot, record, clock.minutes, day, clock.date), lesson: record };
     });
     // Jadval keyin o'zgargan bo'lsa ham yozilgan darslar ko'rinib tursin.
@@ -185,7 +187,7 @@ export class TeacherLessonsService implements OnModuleInit, OnModuleDestroy {
       const g = groupById.get(record.groupId);
       const [sh, sm] = record.startTime.split(':'); const [eh, em] = record.endTime.split(':');
       const slot = { startMin: Number(sh) * 60 + Number(sm), endMin: Number(eh) * 60 + Number(em) };
-      items.push({ groupId: record.groupId, groupName: g?.name ?? '', filialName: g?.filialName ?? null, teacherName: g?.teacherName ?? null,
+      items.push({ groupId: record.groupId, groupName: g?.name ?? '', filialName: g?.filialName ?? null, teacherName: record.teacherName ?? g?.teacherName ?? null,
         startTime: record.startTime, endTime: record.endTime, state: lessonState(slot, record, clock.minutes, day === clock.date), lesson: record });
     }
     items.sort((a, b) => a.startTime.localeCompare(b.startTime) || a.groupName.localeCompare(b.groupName));
@@ -214,7 +216,7 @@ export class TeacherLessonsService implements OnModuleInit, OnModuleDestroy {
                            WHERE e.user_id = t.user_id AND lr.status = 'approved' AND lr.kind NOT IN ('early_leave', 'late_arrival')
                              AND $1::date BETWEEN lr.date_from AND lr.date_to)
         ORDER BY g.id`, [clock.date]);
-    const due = slotsForDay(groups, clock.weekday).filter((s) => s.endMin <= clock.minutes);
+    const due = missedSweepDue(slotsForDay(groups, clock.weekday), clock.minutes);
     const teacherOf = new Map(groups.map((g) => [g.id, g.teacherUserId]));
     let created = 0;
     for (const slot of due) {

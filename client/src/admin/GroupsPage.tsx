@@ -16,6 +16,7 @@ import {
   getGroupsPage,
   getGroupTeachers,
   removeGroupMember,
+  cancelPendingGroup,
   updateGroup,
   type Group,
   type GroupDetail,
@@ -57,6 +58,12 @@ export default function GroupsPage() {
     [search, subject, level, active],
   );
   const { items: groups, loading, total, reload: load } = list;
+
+  async function cancelPending(id: number, name: string) {
+    if (!window.confirm(`«${name}» guruhi bekor qilinsinmi? Faqat böş guruhni bekor qiliş mumkin.`)) return;
+    try { await cancelPendingGroup(id); load(); }
+    catch (cause) { window.alert(cause instanceof Error ? cause.message : "Bekor qilib bölmadi."); }
+  }
   const error = actionError || list.error;
   const hasFilters = Boolean(search || subject || level || active);
 
@@ -158,7 +165,7 @@ export default function GroupsPage() {
         <SearchBox value={query} onChange={setQuery} placeholder="Guruh, fan yoki sinf" label="Guruhlarni qidiriş" />
         <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECTS.map((value) => ({ value, label: value }))} />
         <FilterSelect label="Daraja" value={level} onChange={setLevel} options={LEVEL_NUMBERS.map((value) => ({ value: String(value), label: subject ? levelName(subject, value) : `${value}-daraja` }))} />
-        <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Yopilgan" }]} />
+        <FilterSelect label="Holati" value={active} onChange={setActive} options={[{ value: "true", label: "Faol" }, { value: "pending", label: "Kutilayotgan" }, { value: "false", label: "Yopilgan" }]} />
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -182,7 +189,10 @@ export default function GroupsPage() {
                     <td className="min-w-[170px] px-3 py-3.5"><strong className="block text-gray-900"><FilialTag id={group.filialId} />{group.name}</strong>
                       <small className="block whitespace-nowrap text-gray-500">{group.subject} · {levelName(group.subject, group.level)}</small>
                       {group.endedAt ? <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">Tugatilgan · natija {group.resultDeadline} gacha</span>
-                        : !group.isActive && !group.activatedAt ? <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Kutilayotgan</span>
+                        : !group.isActive && !group.activatedAt ? <span className="mt-1 inline-flex items-center gap-2">
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Kutilayotgan</span>
+                            <button type="button" className="text-[11px] font-semibold text-red-600 hover:underline" onClick={(event) => { event.stopPropagation(); void cancelPending(group.id, group.name); }}>Bekor qiliş</button>
+                          </span>
                         : !group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>

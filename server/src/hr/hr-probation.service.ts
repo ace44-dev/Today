@@ -28,6 +28,9 @@ const LAYER_COLUMNS = '\n  ' + PAY_FIELDS.map((f) => `${COLUMN[f]}${NUMERIC.has(
 
 type EmployeeRef = { id: number; status: string; position_id: number | null; hire_date: string | null };
 
+/** Bir sinov davri cho'zishlar bilan birga ko'pi bilan shuncha kun. */
+export const MAX_PROBATION_DAYS = 30;
+
 @Injectable()
 export class HrProbationService {
   constructor(private readonly dataSource: DataSource) {}
@@ -205,8 +208,11 @@ export class HrProbationService {
         throw new BadRequestException('Sinov kunlari va kunlik summa sozlanmagan (HR → Sozlamalar)');
       }
       const created = await m.query(
-        `INSERT INTO hr_probations (employee_id, round, start_date, days, daily_pay, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, round`,
+        // Yangi urinishga oldingi davrning test rejasi ko'chadi (HR qaytadan tuzmasin).
+        `INSERT INTO hr_probations (employee_id, round, start_date, days, daily_pay, created_by, test_plan)
+         VALUES ($1, $2, $3, $4, $5, $6,
+                 (SELECT p.test_plan FROM hr_probations p WHERE p.employee_id = $1 AND p.test_plan IS NOT NULL ORDER BY p.round DESC LIMIT 1))
+         RETURNING id, round`,
         [employeeId, rounds + 1, today, days, dailyPay, userId],
       );
       await m.query(`UPDATE employees SET status = 'probation', updated_at = now() WHERE id = $1`, [employeeId]);
@@ -264,13 +270,14 @@ export class HrProbationService {
   /** Sinov muddatini cho'zish (1–7 kun): xodim "Sinov tugaganlar" dan yana "Sinovdagilar" ga qaytadi. */
   async extend(employeeId: number, days: number, userId: number, scope: FilialScope) {
     await this.loadEmployee(employeeId, scope);
-    if (!Number.isInteger(days) || days < 1 || days > 7) throw new BadRequestException('Muddatni 1 kundan 7 kungacha cho‘zish mumkin');
+    if (!Number.isInteger(days) || days < 1 || days > 7) throw new BadRequestException('Muddatni 1 kundan 7 kungacha çöziş mumkin');
     return this.dataSource.transaction(async (m) => {
       const id = await this.activeRound(employeeId, m);
       const [row] = await m.query(
         `UPDATE hr_probations SET days = days + $2,
-                note = concat_ws(E'\n', note, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'DD.MM.YYYY') || ': muddat ' || $2 || ' kunga cho‘zildi (' || (SELECT full_name FROM users WHERE id = $3) || ')')
-          WHERE id = $1 RETURNING days`, [id, days, userId]);
+                note = concat_ws(E'\n', note, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'DD.MM.YYYY') || ': muddat ' || $2 || ' kunga çözildi (' || (SELECT full_name FROM users WHERE id = $3) || ')')
+          WHERE id = $1 AND days + $2 <= $4 RETURNING days`, [id, days, userId, MAX_PROBATION_DAYS]);
+      if (!row) throw new BadRequestException(`Sinov muddati jami ${MAX_PROBATION_DAYS} kundan oşmaydi.`);
       return { id, days: row.days as number };
     });
   }

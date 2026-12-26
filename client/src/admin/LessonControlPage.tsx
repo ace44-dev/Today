@@ -39,6 +39,13 @@ export default function LessonControlPage() {
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!photo) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setPhoto(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [photo]);
+
   const load = useCallback(() => {
     setError("");
     adminApi<ControlData>(`/lessons/control?date=${encodeURIComponent(date)}`)

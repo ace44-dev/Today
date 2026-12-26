@@ -70,10 +70,13 @@ export interface LinkableUser { id: number; fullName: string; role: string; phon
 export const listEmployees = (params: { q?: string; status?: string; departmentId?: string }) =>
   adminApi<{ items: EmployeeListItem[]; stats: EmployeeStats }>(`/hr/employees${buildQuery(params)}`);
 export const getEmployee = (id: number) => adminApi<EmployeeCard>(`/hr/employees/${id}`);
+/** Xodim ro'yxati o'zgarganda (qabul, sinov, cho'zish) yorliqlardagi sonlar yangilansin. */
+export const HR_CHANGED_EVENT = "hr:employees-changed";
+const changed = <T,>(promise: Promise<T>) => promise.then((result) => { window.dispatchEvent(new Event(HR_CHANGED_EVENT)); return result; });
 export const createEmployee = (body: EmployeeInput) =>
-  adminApi<EmployeeCard>("/hr/employees", { method: "POST", body: JSON.stringify(body) });
+  changed(adminApi<EmployeeCard>("/hr/employees", { method: "POST", body: JSON.stringify(body) }));
 export const updateEmployee = (id: number, body: EmployeeInput) =>
-  adminApi<EmployeeCard>(`/hr/employees/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+  changed(adminApi<EmployeeCard>(`/hr/employees/${id}`, { method: "PATCH", body: JSON.stringify(body) }));
 export const getHrStructure = () => adminApi<HrDepartment[]>("/hr/structure");
 export const createDepartment = (name: string) =>
   adminApi<{ id: number; name: string }>("/hr/departments", { method: "POST", body: JSON.stringify({ name }) });
@@ -241,13 +244,13 @@ export interface ProbationOverview {
 }
 export const getProbation = (employeeId: number) => adminApi<ProbationOverview>(`/hr/employees/${employeeId}/probation`);
 export const startProbation = (employeeId: number, body: { days?: number; dailyPay?: number }) =>
-  adminApi<{ id: number }>(`/hr/employees/${employeeId}/probation/start`, { method: "POST", body: JSON.stringify(body) });
+  changed(adminApi<{ id: number }>(`/hr/employees/${employeeId}/probation/start`, { method: "POST", body: JSON.stringify(body) }));
 export const probationAction = (employeeId: number, action: "hire" | "fail" | "leave", reason?: string) =>
-  adminApi<{ status: string }>(`/hr/employees/${employeeId}/probation/${action}`, { method: "POST", body: JSON.stringify({ reason }) });
+  changed(adminApi<{ status: string }>(`/hr/employees/${employeeId}/probation/${action}`, { method: "POST", body: JSON.stringify({ reason }) }));
 export const setProbationTestPlan = (employeeId: number, items: TestPlanItem[]) =>
   adminApi<{ total: number }>(`/hr/employees/${employeeId}/probation/test-plan`, { method: "PUT", body: JSON.stringify({ items }) });
 export const extendProbation = (employeeId: number, days: number) =>
-  adminApi<{ days: number }>(`/hr/employees/${employeeId}/probation/extend`, { method: "POST", body: JSON.stringify({ days }) });
+  changed(adminApi<{ days: number }>(`/hr/employees/${employeeId}/probation/extend`, { method: "POST", body: JSON.stringify({ days }) }));
 export const markProbationPaid = (paymentId: number, paid: boolean) =>
   adminApi<{ id: number }>(`/hr/probation-payments/${paymentId}`, { method: "PATCH", body: JSON.stringify({ paid }) });
 
@@ -352,7 +355,7 @@ export const createLeave = (body: { employeeId: number; kind: LeaveKind; dateFro
 export type PayrollStatus = "draft" | "approved" | "paid";
 export interface PayrollRow {
   id: number; employeeId: number; fullName: string; filialName: string | null; positionName: string | null;
-  base: number; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
+  base: number; baseFull?: number | null; plannedDays: number; presentDays: number; paidLeaveDays: number; unpaidLeaveDays: number; absentDays: number;
   lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number;
   lateTimes?: number; leaveExtraDays?: number; leaveFine?: number; examFails?: number; examFine?: number; absentFine?: number; courseFails?: number; courseFine?: number; earlyMin?: number; earlyFine?: number; breakLateMin?: number; breakFine?: number; noCheckoutDays?: number; noCheckoutFine?: number; permitMin?: number; permitDays?: number; permitFine?: number; attendancePct?: number | null; attendanceBonus?: number; probationDeduction: number;
   adjustmentsTotal: number; net: number; status: PayrollStatus; paidAt: string | null;

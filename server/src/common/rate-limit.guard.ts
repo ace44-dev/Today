@@ -46,7 +46,10 @@ export class RateLimitGuard implements CanActivate {
     if (!options) return true;
 
     const request = context.switchToHttp().getRequest<Request>();
-    const key = `${request.ip ?? 'unknown'}:${request.method}:${request.path}`;
+    // Kirgan foydalanuvchi bo'lsa — uning hisobi bo'yicha (bitta ofis IP'sidagi xodimlar bir-biriga xalal bermasin), aks holda IP bo'yicha.
+    const userId = (request as Request & { user?: { sub?: number | string } }).user?.sub;
+    const who = userId !== undefined && userId !== null ? `u${userId}` : request.ip ?? 'unknown';
+    const key = `${who}:${request.method}:${request.path}`;
     const now = Date.now();
 
     let bucket = this.buckets.get(key);

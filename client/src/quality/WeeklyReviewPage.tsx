@@ -63,9 +63,20 @@ function ReviewRow({ row, onSaved, past }: { row: WeeklyRow; onSaved: () => void
         {FIELDS.map((f) => (
           <div key={f.key} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-2 py-1.5">
             <span className="text-sm text-gray-700">{f.label}</span>
-            <span className="flex gap-1" role="radiogroup" aria-label={`${row.studentName}: ${f.label}`}>
+            <span className="flex gap-1" role="radiogroup" aria-label={`${row.studentName}: ${f.label}`}
+              onKeyDown={(event) => {
+                // Strelkalar bilan bahoni o'zgartirish (radio guruh odati).
+                const step = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 0;
+                if (!step) return;
+                event.preventDefault();
+                const next = Math.min(5, Math.max(1, (scores[f.key] ?? 0) + step));
+                setScores((s) => ({ ...s, [f.key]: next }));
+                (event.currentTarget.children[next - 1] as HTMLElement | undefined)?.focus();
+              }}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={scores[f.key] === n} onClick={() => setScores((s) => ({ ...s, [f.key]: n }))}
+                <button key={n} type="button" role="radio" aria-checked={scores[f.key] === n} aria-label={`${f.label}: ${n}`}
+                  tabIndex={scores[f.key] === n || (!scores[f.key] && n === 1) ? 0 : -1}
+                  onClick={() => setScores((s) => ({ ...s, [f.key]: n }))}
                   className={`h-8 w-8 rounded-lg text-sm font-semibold ${scores[f.key] === n ? (n <= 2 ? 'bg-red-600 text-white' : 'bg-gray-900 text-white') : 'bg-white text-gray-600 ring-1 ring-gray-200'}`}>{n}</button>
               ))}
             </span>

@@ -90,14 +90,23 @@ export class QualityService implements OnModuleInit, OnModuleDestroy {
 
   // ---------- O'quvchi so'rovnomasi ----------
   private async pendingItems(studentId: number): Promise<Pending[]> {
+    // Guruhdan chiqqan (nofaol) o'quvchi so'rovnoma to'ldirmaydi va coin olmaydi.
+    const [student] = await this.db.query(`SELECT 1 FROM school_students WHERE id = $1 AND is_active`, [studentId]);
+    if (!student) return [];
     const lessons: Array<{ ref: string; date: string; topic: string | null; groupName: string; subject: number | null; subjectName: string | null }> = await this.db.query(
       `SELECT lp.id::text AS ref, to_char(lp.lesson_date, 'DD.MM') AS date, lp.topic, sg.name AS "groupName",
-              t.user_id AS subject, u.full_name AS "subjectName"
+              w.id AS subject, u.full_name AS "subjectName"
          FROM lesson_journal_entries e
          JOIN lesson_plans lp ON lp.id = e.lesson_id
          JOIN school_groups sg ON sg.id = lp.group_id
          LEFT JOIN teachers t ON t.id = sg.teacher_id
-         LEFT JOIN users u ON u.id = t.user_id
+         -- Baho o'sha kuni darsni haqiqatan o'tganga: "Darsni boşladim" bosgan, bo'lmasa jurnalni yozgan o'qituvchi, bo'lmasa guruh o'qituvchisi.
+         CROSS JOIN LATERAL (SELECT coalesce(
+           (SELECT tl.teacher_user_id FROM teacher_lessons tl
+             WHERE tl.group_id = sg.admin_group_id AND tl.lesson_date = lp.lesson_date AND tl.started_at IS NOT NULL ORDER BY tl.start_time LIMIT 1),
+           (SELECT cu.id FROM users cu WHERE cu.id = lp.created_by AND cu.role = 'teacher'),
+           t.user_id) AS id) w
+         LEFT JOIN users u ON u.id = w.id
         WHERE e.student_id = $1 AND e.attendance IN ('present', 'late')
           AND lp.lesson_date BETWEEN ${TODAY_SQL} - 3 AND ${TODAY_SQL}
           AND NOT EXISTS (SELECT 1 FROM feedback_responses f WHERE f.student_id = $1 AND f.target = 'lesson' AND f.ref_id = lp.id::text)
@@ -259,7 +268,9 @@ export class QualityService implements OnModuleInit, OnModuleDestroy {
           source = 'ai';
         }
       } catch (e) { this.logger.warn(`AI topshiriq (${reviewerId}): ${(e as Error).message}`); }
-      if (!tasks.length) tasks = low.map((r) => ({ studentId: r.studentId, ...fallbackTask(r.name, r.low) }));
+      // AI hamma o'quvchini qamramagan bo'lsa, qolganlariga oddiy topshiriq.
+      const covered = new Set(tasks.map((t) => t.studentId));
+      tasks = [...tasks, ...low.filter((r) => !covered.has(r.studentId)).map((r) => ({ studentId: r.studentId, ...fallbackTask(r.name, r.low) }))];
     }
     const due = addDays(week, 13);
     return this.db.transaction(async (m) => {

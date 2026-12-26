@@ -45,7 +45,7 @@ export class WhereBuilder {
 
   /** Qiymatsiz shart. */
   raw(clause: string): this {
-    this.clauses.push(clause);
+    if (clause.trim()) this.clauses.push(clause);
     return this;
   }
 

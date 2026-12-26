@@ -27,6 +27,9 @@ Rules:
 
 export type TestImportResult = { questions: ImportedQuestion[]; skipped: number; source: 'ai' | 'excel'; needsReview: number };
 
+/** Bitta Excel/CSV faylda ko'pi bilan shuncha qator (savol). */
+const MAX_SHEET_ROWS = 2000;
+
 /** HR test savollarini fayldan oladi: Excel (qoidali) yoki PDF/Word/TXT (AI). Natija saqlanmaydi, muharrirga qaytadi. */
 @Injectable()
 export class HrTestImportService {
@@ -42,6 +45,7 @@ export class HrTestImportService {
 
   private async fromSheet(buffer: Buffer, filename: string): Promise<TestImportResult> {
     const sheet = await readSheet(buffer, filename);
+    if (sheet.rows.length > MAX_SHEET_ROWS) throw new BadRequestException(`Faylda ${MAX_SHEET_ROWS} qatordan ko‘p savol bor. Faylni bo‘lib yuboring.`);
     const rows = [sheet.headers, ...sheet.rows.map((r) => r.map((c) => (c === null ? '' : c instanceof Date ? c.toISOString() : String(c))))];
     const { questions, skipped } = parseSheetRows(rows);
     if (!questions.length) throw new UnprocessableEntityException('Fayldan bironta yaroqli savol topilmadi. Ustunlar: Savol, A, B, C, D, To‘g‘ri javob (A–D yoki variant matni).');

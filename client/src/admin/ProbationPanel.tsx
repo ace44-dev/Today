@@ -91,7 +91,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
           </div>
           {canManage && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-gray-600">Muddatni cho‘ziş:</span>
+              <span className="text-gray-600">Muddatni çöziş:</span>
               {[1, 2, 3].map((n) => (
                 <button key={n} type="button" className={secondaryButton} disabled={busy}
                   onClick={() => run(() => extendProbation(employeeId, n), `Sinov muddati ${n} kunga cho‘zilsinmi?`)}>+{n} kun</button>
@@ -102,7 +102,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
       )}
 
       {active && (
-        <ProbationTestPlan key={active.id} employeeId={employeeId} topics={data.topics} plan={active.testPlan} canEdit={canManage} onSaved={() => { void load(); }} />
+        <ProbationTestPlan key={active.id} employeeId={employeeId} topics={data.topics ?? []} plan={active.testPlan} canEdit={canManage} onSaved={() => { void load(); }} />
       )}
 
       {canStart && (

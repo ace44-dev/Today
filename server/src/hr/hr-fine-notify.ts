@@ -11,7 +11,7 @@ export const FINE_LABEL: Record<FineKind, string> = {
   break: 'Tanaffusdan kech qaytiş',
   no_checkout: 'Çiqiş belgilanmagan',
   permit: 'Ruxsat bilan kelmaslik',
-  lesson: 'Darsga keçikiş',
+  lesson: 'Darsga keçikiş yoki filialdan taşqarida tugatiş',
   weekly_review: 'Haftalik sörovnoma töldirilmadi',
 };
 

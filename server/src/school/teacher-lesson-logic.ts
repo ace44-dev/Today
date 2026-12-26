@@ -72,3 +72,17 @@ export function lessonState(
   if (nowMin >= slot.endMin) return 'missed';
   return canStartLesson(slot.startMin, slot.endMin, nowMin) ? 'ready' : 'upcoming';
 }
+
+/** "Boşlanmadi" tekshiruvi oralig'i: faqat oxirgi shuncha daqiqada tugagan darslar (jadval kun o'rtasida o'zgarsa eski vaqtlar jarimaga tushmaydi). */
+export const MISSED_SWEEP_WINDOW_MIN = 60;
+
+export function missedSweepDue<T extends { endMin: number }>(slots: T[], nowMin: number, windowMin = MISSED_SWEEP_WINDOW_MIN): T[] {
+  return slots.filter((s) => s.endMin <= nowMin && s.endMin >= nowMin - windowMin);
+}
+
+/** YYYY-MM-DD ko'rinishidagi haqiqiy sana. */
+export function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}

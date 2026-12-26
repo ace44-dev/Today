@@ -148,7 +148,7 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
   };
 
   const lines: Array<[string, string, boolean?]> = [
-    ["Oylik", money(row.base)],
+    ["Oylik", row.baseFull && row.baseFull > row.base ? `${money(row.base)} (töliq ${money(row.baseFull)}, oy örtasidan boşlagan)` : money(row.base)],
     [`Kelmagan ${row.absentDays} kun × ${money(row.dayRate)}`, `− ${money(row.absentDeduction)}`],
     ...(row.unpaidLeaveDays ? [[`Haqsiz ta‘til ${row.unpaidLeaveDays} kun`, `− ${money(row.unpaidDeduction)}`] as [string, string]] : []),
     ...(row.lateDeduction ? [[`Kechikiş jarimasi: ${minutesText(row.lateMin)}${row.lateTimes ? `, ${row.lateTimes} marta` : ""}`, `− ${money(row.lateDeduction)}`] as [string, string]] : []),

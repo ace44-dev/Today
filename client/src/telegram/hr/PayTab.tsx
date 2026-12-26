@@ -19,7 +19,7 @@ export default function PayTab({ token }: { token: string }) {
           <p className="hr-sub">{monthTitle(slip.month)} oyligi · {slip.status === 'paid' ? 'To‘langan' : 'Tasdiqlangan'}</p>
           <p className="hr-slip-net">{som(slip.net)}</p>
           <dl className="hr-slip-rows">
-            <div><dt>Oylik</dt><dd>{som(slip.base)}</dd></div>
+            <div><dt>Oylik</dt><dd>{som(slip.base)}{slip.baseFull && slip.baseFull > slip.base ? ` (töliq ${som(slip.baseFull)}, oy örtasidan boşlagan)` : ''}</dd></div>
             <div><dt>Ishlagan kunlar</dt><dd>{slip.presentDays}/{slip.plannedDays}</dd></div>
             {slip.absentDeduction > 0 && <div><dt>Kelmagan {slip.absentDays} kun</dt><dd>− {som(slip.absentDeduction)}</dd></div>}
             {slip.unpaidDeduction > 0 && <div><dt>Haqsiz ta’til</dt><dd>− {som(slip.unpaidDeduction)}</dd></div>}

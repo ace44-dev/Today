@@ -344,8 +344,8 @@ export class HrPayrollService {
                                late_times, leave_extra_days, leave_fine, exam_fails, exam_fine, absent_fine, course_fails, course_fine,
                                early_min, early_fine, break_late_min, break_fine, no_checkout_days, no_checkout_fine,
                                permit_min, permit_days, permit_fine, attendance_pct, attendance_bonus, lesson_late_min, lesson_fine,
-                               weekly_review_missed, weekly_review_fine)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39)
+                               weekly_review_missed, weekly_review_fine, base_full)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40)
        ON CONFLICT (employee_id, month) DO UPDATE SET base = EXCLUDED.base, planned_days = EXCLUDED.planned_days,
          present_days = EXCLUDED.present_days, paid_leave_days = EXCLUDED.paid_leave_days, unpaid_leave_days = EXCLUDED.unpaid_leave_days,
          absent_days = EXCLUDED.absent_days, late_min = EXCLUDED.late_min, day_rate = EXCLUDED.day_rate,
@@ -358,13 +358,13 @@ export class HrPayrollService {
          no_checkout_days = EXCLUDED.no_checkout_days, no_checkout_fine = EXCLUDED.no_checkout_fine, permit_min = EXCLUDED.permit_min,
          permit_days = EXCLUDED.permit_days, permit_fine = EXCLUDED.permit_fine, attendance_pct = EXCLUDED.attendance_pct,
          attendance_bonus = EXCLUDED.attendance_bonus, lesson_late_min = EXCLUDED.lesson_late_min, lesson_fine = EXCLUDED.lesson_fine,
-         weekly_review_missed = EXCLUDED.weekly_review_missed, weekly_review_fine = EXCLUDED.weekly_review_fine, updated_at = now()`,
+         weekly_review_missed = EXCLUDED.weekly_review_missed, weekly_review_fine = EXCLUDED.weekly_review_fine, base_full = EXCLUDED.base_full, updated_at = now()`,
       [emp.id, month, result.base, result.planned, result.present, result.paidLeave, result.unpaidLeave, result.absent,
         result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.lateDeduction, result.probationDeduction, result.adjustmentsTotal, result.net,
         result.lateTimes, result.leaveExtraDays, result.leaveFine, result.examFails, result.examFine, result.absentFine, result.courseFails, result.courseFine,
         result.earlyMin, result.earlyFine, result.breakLateMin, result.breakFine, result.noCheckoutDays, result.noCheckoutFine,
         result.permitMin, result.permitDays, result.permitFine, result.attendancePct, result.attendanceBonus, result.lessonLateMin, result.lessonFine,
-        result.weeklyReviewMissed, result.weeklyReviewFine],
+        result.weeklyReviewMissed, result.weeklyReviewFine, result.baseFull],
     );
     await this.saveFines(emp.id, month, result);
     return true;
@@ -464,7 +464,7 @@ export class HrPayrollService {
     const ids = filialId ? [filialId] : scope.ids;
     const items = await this.dataSource.query(
       `SELECT r.id, r.employee_id AS "employeeId", ${FULL_NAME} AS "fullName", f.name AS "filialName", p.name AS "positionName",
-              r.base::float8 AS base, r.planned_days AS "plannedDays", r.present_days AS "presentDays", r.paid_leave_days AS "paidLeaveDays",
+              r.base::float8 AS base, r.base_full::float8 AS "baseFull", r.planned_days AS "plannedDays", r.present_days AS "presentDays", r.paid_leave_days AS "paidLeaveDays",
               r.unpaid_leave_days AS "unpaidLeaveDays", r.absent_days AS "absentDays", r.late_min AS "lateMin", r.day_rate::float8 AS "dayRate",
               r.late_times AS "lateTimes", r.leave_extra_days AS "leaveExtraDays", r.leave_fine::float8 AS "leaveFine", r.exam_fails AS "examFails", r.exam_fine::float8 AS "examFine", r.course_fine::float8 AS "courseFine", r.course_fails AS "courseFails", r.early_min AS "earlyMin", r.early_fine::float8 AS "earlyFine",
               r.break_late_min AS "breakLateMin", r.break_fine::float8 AS "breakFine", r.no_checkout_days AS "noCheckoutDays", r.no_checkout_fine::float8 AS "noCheckoutFine",
@@ -542,7 +542,7 @@ export class HrPayrollService {
   /** Xodimning o'z oylik varaqasi: oxirgi tasdiqlangan hisob. */
   async myLatest(employeeId: number) {
     const [row] = await this.dataSource.query(
-      `SELECT month, base::float8 AS base, present_days AS "presentDays", planned_days AS "plannedDays", absent_days AS "absentDays",
+      `SELECT month, base::float8 AS base, base_full::float8 AS "baseFull", present_days AS "presentDays", planned_days AS "plannedDays", absent_days AS "absentDays",
               paid_leave_days AS "paidLeaveDays", unpaid_leave_days AS "unpaidLeaveDays", absent_deduction::float8 AS "absentDeduction",
               unpaid_deduction::float8 AS "unpaidDeduction", late_deduction::float8 AS "lateDeduction", late_min AS "lateMin",
               late_times AS "lateTimes", leave_extra_days AS "leaveExtraDays", leave_fine::float8 AS "leaveFine", exam_fails AS "examFails", exam_fine::float8 AS "examFine", course_fine::float8 AS "courseFine", course_fails AS "courseFails", absent_fine::float8 AS "absentFine",

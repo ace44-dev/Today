@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, MapPin, Play, Square } from 'lucide-react';
 import {
   endTeacherLesson, saveLessonReport, startTeacherLesson, uploadLessonPhoto,
   type LessonGeo, type TodayLessonItem,
 } from '../services/teacherApi';
-import { startLocation, waitCoords } from '../telegram/hr/hrDevice';
+import { startLocation, stopLocation, waitCoords } from '../telegram/hr/hrDevice';
 import { assetUrl } from '../services/siteApi';
 
-const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tashkent' }) : '');
 const minus10 = (time: string) => {
   const total = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) - 10;
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
@@ -27,7 +27,10 @@ export default function LessonSession({ item, onChange }: { item: TodayLessonIte
 
   useEffect(() => {
     // Joylashuvni oldindan so'rab qo'yamiz: tugma bosilganda kutish qisqa bo'ladi.
-    if (state === 'ready' || state === 'can_end') startLocation();
+    if (state !== 'ready' && state !== 'can_end') return;
+    startLocation();
+    // Sahifadan chiqilganda yoki dars holati o'zgarganda GPS kuzatuvi to'xtaydi (batareya).
+    return () => stopLocation();
   }, [state]);
 
   async function run(action: () => Promise<unknown>) {
@@ -72,6 +75,7 @@ export default function LessonSession({ item, onChange }: { item: TodayLessonIte
 
 function LessonReport({ lessonId, text, photoUrl, savedAt, onSaved }: { lessonId: number; text: string | null; photoUrl: string | null; savedAt: string | null; onSaved: () => void }) {
   const [draft, setDraft] = useState(text ?? '');
+  const fileRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<string | null>(photoUrl);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -107,10 +111,10 @@ function LessonReport({ lessonId, text, photoUrl, savedAt, onSaved }: { lessonId
       placeholder="Qaysi mavzu ötildi, nima qilindi, kim faol boldi" />
     {photo && <img src={assetUrl(photo)} alt="Yuklangan rasm" />}
     <div className="tp-session-row">
-      <label className="tp-btn">
+      <button type="button" className="tp-btn" onClick={() => fileRef.current?.click()}>
         <Camera size={15} /> {photo ? 'Rasmni almaştiriş' : 'Rasm qöşiş'}
-        <input type="file" accept="image/*" hidden onChange={(event) => void pick(event.target.files?.[0])} />
-      </label>
+      </button>
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(event) => void pick(event.target.files?.[0])} />
       <button type="button" className="tp-btn is-primary" disabled={busy || !draft.trim()} onClick={save}>
         {busy && <Loader2 size={15} className="tp-spin" />} Hisobotni saqlaş
       </button>

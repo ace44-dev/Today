@@ -56,6 +56,7 @@ export class GroupsController {
       subject,
       level: parsedLevel >= 1 && parsedLevel <= 4 ? parsedLevel : undefined,
       active: active === 'true' ? true : active === 'false' ? false : undefined,
+      pending: active === 'pending',
       paging: parsePage(page, pageSize),
     }, scope!, ownerOfRequest(request));
   }
@@ -133,6 +134,13 @@ export class GroupsController {
   @Roles('superadmin', 'manager', 'head_manager')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGroupDto, @Req() request: AuthenticatedRequest) {
     return this.groupsService.update(id, dto, { role: request.user!.role, userId: request.user!.sub });
+  }
+
+  /** Hali ochilmagan (kutilayotgan) va bo'sh guruhni bekor qilish. */
+  @Delete(':id')
+  @Roles('superadmin', 'manager', 'head_manager')
+  cancelPending(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
+    return this.groupsService.cancelPending(id, scope);
   }
 
   @Post(':id/members')

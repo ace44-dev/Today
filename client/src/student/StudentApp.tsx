@@ -364,7 +364,7 @@ export default function StudentApp() {
           <small className="st-goal-note"><b>{goalItem.costCoins - coins} coin</b> qoldi · {coins} / {goalItem.costCoins}</small></>}
         </button>}
       </>}
-      <StudentFeedback />
+      <StudentFeedback onCoins={() => { void loadDashboard(); }} />
       <StudentSupportSlots />
     </div>}
 

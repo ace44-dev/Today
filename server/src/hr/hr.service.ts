@@ -58,7 +58,8 @@ export class HrService {
     // "Sinov tugaganlar": sinovda, lekin hamma sinov kunlari o'tgan (qaror kutilmoqda); "Sinovdagilar" — hali tugamaganlar.
     if (query.status === 'probation_done') {
       where.push(`e.status = 'probation' AND ${PROBATION_DONE}`);
-    } else if (query.status === 'probation') {
+    } else if (query.status === 'probation_active') {
+      // "Sinovdagilar" yorlig'i: sinovi hali tugamaganlar. "Barchasi"dagi "Sinovda" filtri esa hammasini ko'rsatadi.
       where.push(`e.status = 'probation' AND NOT ${PROBATION_DONE}`);
     } else if (query.status && (EMPLOYEE_STATUSES as readonly string[]).includes(query.status)) {
       params.push(query.status);

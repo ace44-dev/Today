@@ -40,7 +40,7 @@ export async function buildQuestionTemplate(subject?: string): Promise<Buffer> {
   for (const line of [
     "Har qatorga bitta savol yozing. A–D ustunlariga variantlar (kamida 2 ta).",
     "«To'g'ri javob» ustuniga to'g'ri variant harfini yozing: A, B, C yoki D.",
-    "«Izoh» ixtiyoriy: o'quvchi javobdan keyin ko'radi.",
+    "«Izoh» ixtiyoriy: HR testlarida javobdan keyin ko'rinadi; mavzu testlarida saqlanmaydi.",
     "Namuna qatorlarni o'chirib, o'z savollaringizni yozing. Bir faylda 50 tagacha savol.",
   ]) help.addRow([line]);
   help.getColumn(1).width = 90;
