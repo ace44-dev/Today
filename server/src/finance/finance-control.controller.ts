@@ -109,6 +109,14 @@ export class FinanceControlController {
     return this.control.setPayoutRight(dto.userId, dto.enabled, scope);
   }
 
+  /** Yuqori paneldagi "mening oyim": KPI, jarimalar, oylik va qolgan summa (faqat o'zining). */
+  @Get('my-month')
+  @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant', 'teacher', 'support_teacher', 'head_teacher', 'examiner', 'author',
+    'hr', 'yurist', 'warehouse', 'sales', 'publisher', 'branch')
+  myMonth(@Req() request: AuthenticatedRequest) {
+    return this.control.mySummary(request.user!.sub, request.user!.role);
+  }
+
   @Get('payslips')
   @Roles('superadmin', 'accountant', 'chief_accountant')
   async payslips(@Query('month') month: string | undefined, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {

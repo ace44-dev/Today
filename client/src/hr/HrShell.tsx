@@ -6,6 +6,7 @@ import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
+import HeaderMonthStats from '../components/HeaderMonthStats';
 
 const ROLE_LABEL = { hr: 'HR', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
@@ -96,6 +97,7 @@ export default function HrShell() {
             </div>
           </div>
           <div className="mg-topbar-right">
+            <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <span className="mg-role"><i />{roleLabel}</span>
           </div>

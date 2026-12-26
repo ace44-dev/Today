@@ -311,6 +311,37 @@ export class FinanceControlService {
     return { month, items, totals: { total: sum('total'), paid: sum('paid'), remaining: sum('remaining') } };
   }
 
+  private readonly mySummaryCache = new Map<number, { at: number; data: unknown }>();
+
+  /**
+   * Yuqori panel uchun xodimning joriy oy ko'rsatkichlari: oylik, darslar, KPI, jarimalar (HR + KPI'dan olib qo'yilgan),
+   * kredit ushlanmasi, jami va qolgan summa. Oylik varaqasi bilan bir xil hisob; og'ir bo'lgani uchun 60 soniya keshlanadi.
+   */
+  async mySummary(userId: number, role: string) {
+    if (NO_PAY_ROLES.includes(role)) return { applicable: false as const };
+    const cached = this.mySummaryCache.get(userId);
+    if (cached && Date.now() - cached.at < 60_000) return cached.data;
+    const [user] = await this.dataSource.query(`SELECT filial_id AS "filialId" FROM users WHERE id = $1`, [userId]);
+    const filialId: number | null = user?.filialId ?? null;
+    // Faqat shu xodimning o'z varaqasi: filialli xodim o'z filialida, filialsiz (markaziy) xodim filialsizlar ichida qidiriladi.
+    const scope: FilialScope = { ids: filialId ? [filialId] : [], allowed: filialId ? [filialId] : [], all: filialId === null, writeId: filialId };
+    const { month, items } = await this.payslips(undefined, scope, userId);
+    const slip = items[0];
+    if (!slip) return { applicable: false as const };
+    const [penalty] = await this.dataSource.query(
+      `SELECT COALESCE(-SUM(amount), 0)::float8 AS amount FROM kpi_entries WHERE user_id = $1 AND period = $2 AND ref_type = 'penalty'`, [userId, month]);
+    const kpiPenalty = round(Math.max(0, penalty?.amount ?? 0));
+    const data = {
+      applicable: true as const, month,
+      salary: slip.salary, lessonPay: slip.lessonPay,
+      kpi: slip.kpi, kpiEarned: round(slip.kpi + kpiPenalty), kpiPenalty,
+      fines: slip.fines, loan: slip.loan,
+      total: slip.total, paid: slip.paid, remaining: slip.remaining,
+    };
+    this.mySummaryCache.set(userId, { at: Date.now(), data });
+    return data;
+  }
+
   async listPayouts(monthInput: string | undefined, scope: FilialScope, userId?: number) {
     const month = MONTH.test(monthInput ?? '') ? (monthInput as string) : null;
     return this.dataSource.query(

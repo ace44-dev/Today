@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import NotificationBell from '../components/NotificationBell';
+import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
 import ProfileDialog from '../components/ProfileDialog';
 import { moduleUrl } from '../services/subdomains';
@@ -29,6 +30,7 @@ export default function ExaminerLayout() {
       <header className="tp-topbar tp-xbar">
         <a className="tp-brand" href="/"><span className="tp-brand-mark" aria-hidden="true">T</span><span className="tp-brand-copy"><b>Today Ta’lim</b><small>Imtihon markazi</small></span></a>
         <div className="tp-topbar-end">
+          <HeaderMonthStats />
           <KpiPill />
           <NotificationBell tasksHref={moduleUrl('superadmin', '/tasks')} />
           <button type="button" onClick={() => setProfileOpen(true)} title="Profil" aria-label={`Profil: ${fullName}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>

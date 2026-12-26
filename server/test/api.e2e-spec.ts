@@ -1400,6 +1400,32 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect(settings.data).toMatchObject({ disabledRoles: ['publisher', 'yurist'], maxMonths: 6, maxMultiplier: 3, minScore: 50 });
   });
 
+  it('shows the employee their own month (KPI penalty, fines, salary left) for the top bar', async () => {
+    const userId = Number((await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role, filial_id, monthly_salary, created_at)
+       VALUES ('E2E Oy xodim', 'e2e-month@test.local', $1, 'teacher', $2, 2000000, now() - interval '1 year') RETURNING id`,
+      [await bcrypt.hash(PASSWORD, 10), filialId],
+    )).rows[0].id);
+    const login = await call('POST', '/auth/login', undefined, { email: 'e2e-month@test.local', password: PASSWORD });
+    expect(login.status).toBe(200);
+    tokens.month = login.data.accessToken;
+
+    // Jarima yozilgach hisob (kesh bo'sh) o'zgarishni ko'rsatadi.
+    expect((await call('POST', '/kpi/penalties', 'superadmin', { userId, amount: 50_000, reason: 'E2E jarima' })).status).toBe(201);
+    const mine = await call('GET', '/finance/my-month', 'month');
+    expect(mine.status).toBe(200);
+    expect(mine.data).toMatchObject({ applicable: true, salary: 2_000_000, kpiPenalty: 50_000, fines: 0, loan: 0 });
+    expect(mine.data.kpi).toBe(-50_000);
+    expect(mine.data.total).toBe(1_950_000);
+    expect(mine.data.remaining).toBe(1_950_000);
+
+    // Oylik hisoblanmaydigan rolda (superadmin) hech narsa chiqmaydi, o'quvchiga yopiq.
+    const admin = await call('GET', '/finance/my-month', 'superadmin');
+    expect(admin.status).toBe(200);
+    expect(admin.data).toEqual({ applicable: false });
+    expect((await call('GET', '/finance/my-month')).status).toBe(401);
+  });
+
   it('validates input', async () => {
     expect((await call('POST', '/book-orders', 'manager', { items: [] })).status).toBe(400);
     expect((await call('POST', '/books', 'manager', { title: 'E2E x', unknownField: 1 })).status).toBe(400);

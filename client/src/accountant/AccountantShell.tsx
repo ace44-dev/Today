@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
+import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
 import PlanPill from './PlanPill';
 import OwnerScopeSwitch from './OwnerScopeSwitch';
@@ -99,6 +100,7 @@ export default function AccountantShell() {
           <PlanPill />
           <div className="mg-topbar-right">
             <OwnerScopeSwitch />
+            <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell />

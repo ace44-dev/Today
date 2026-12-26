@@ -5,6 +5,7 @@ import { MonitorPlay, BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange,
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
+import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
 import './manager-shell.css';
 import './manager-glass.css';
@@ -127,6 +128,7 @@ export default function ManagerLayout() {
             </div>
           </div>
           <div className="mg-topbar-right">
+            <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />

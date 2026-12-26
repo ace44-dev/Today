@@ -4,6 +4,7 @@ import { BookOpenCheck, CalendarCheck, ClipboardList, CalendarDays, CalendarRang
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
+import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
 import { teacherRoute } from './teacherRoutes';
 import '../admin/manager-shell.css';
@@ -90,6 +91,7 @@ export default function TeacherLayout() {
           <div><span className="mg-topbar-label">Öqituvçi paneli</span><h1>{currentLabel}</h1></div>
         </div>
         <div className="mg-topbar-right">
+          <HeaderMonthStats />
           <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
           <KpiPill />
           <NotificationBell tasksHref={teacherRoute('/teacher/tasks')} />

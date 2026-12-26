@@ -5,6 +5,7 @@ import { MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
+import HeaderMonthStats from '../components/HeaderMonthStats';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
 import { isGlobalPage } from '../lib/globalPages';
 import NavGroup from '../components/NavGroup';
@@ -214,6 +215,7 @@ export default function AdminLayout() {
             {role === "superadmin" && isGlobalPage(pathname) && (
               <span className="mg-global-pill" title="Bu bo‘lim filialga bog‘liq emas: o‘zgarishlar butun tizimga ta’sir qiladi"><Globe size={15} />Umumiy · hamma filial</span>
             )}
+            <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />
             <span className="mg-role"><i />{ROLE_LABELS[role]}</span>

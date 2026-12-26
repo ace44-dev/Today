@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarRange, ExternalLink, GraduationCap, Hourglass, Link2, PanelLeftClose, PanelLeftOpen, PhoneCall, MessageSquarePlus, Landmark, UserRound } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
+import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -91,6 +92,7 @@ export default function SalesShell() {
             </div>
           </div>
           <div className="mg-topbar-right">
+            <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell />

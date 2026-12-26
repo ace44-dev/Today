@@ -30,6 +30,16 @@ export interface CashOverview {
   totals: { balance: number; inTransit: number; cashIn: number; paidOut: number };
 }
 export const getMyCash = () => adminApi<MyCash>("/finance/cash/me");
+
+/** Yuqori panel uchun xodimning joriy oy ko'rsatkichlari (faqat o'zining). */
+export type MyMonth =
+  | { applicable: false }
+  | {
+      applicable: true; month: string; salary: number; lessonPay: number;
+      kpi: number; kpiEarned: number; kpiPenalty: number; fines: number; loan: number;
+      total: number; paid: number; remaining: number;
+    };
+export const getMyMonth = () => adminApi<MyMonth>("/finance/my-month");
 export const createHandover = (body: { toUserId: number; amount: number; note?: string }) =>
   adminApi<{ id: number }>("/finance/cash/handovers", { method: "POST", body: JSON.stringify(body) });
 export const decideHandover = (id: number, decision: "confirmed" | "rejected", note?: string) =>
