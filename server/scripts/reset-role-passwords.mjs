@@ -1,10 +1,11 @@
 /**
  * Xodim hisoblari uchun yangi tasodifiy parol o'rnatadi va ro'yxatni CSV (Excel'da ochiladi) qilib chiqaradi.
  *
- *   node scripts/reset-role-passwords.mjs [--roles manager,accountant] [--emails a@x.uz,b@x.uz] [--include-tablet] [--apply]
+ *   node scripts/reset-role-passwords.mjs [--roles manager,accountant] [--emails a@x.uz,b@x.uz] [--include-tablet] [--xlsx] [--apply]
  *
  * Standart rejim — quruq sinov: kimlar o'zgarishi ko'rsatiladi, hech narsa yozilmaydi, parollar chiqarilmaydi.
- * --apply: parollarni almashtiradi va CSV'ni STDOUT'ga yozadi (COMMIT'dan oldin). Faylga yo'naltiring:
+ * --apply: parollarni almashtiradi va CSV'ni (--xlsx bilan haqiqiy Excel .xlsx faylni) STDOUT'ga yozadi
+ *   (COMMIT'dan oldin). Faylga yo'naltiring (--xlsx bo'lsa fayl nomi .xlsx):
  *   (umask 077; docker compose -f docker-compose.prod.yml --env-file .env.production exec -T server \
  *     node scripts/reset-role-passwords.mjs --apply > /root/parollar.csv)
  * Fayl yaratilmasa (yo'naltirish xatosi) — hech narsa saqlanmaydi, qayta ishga tushiring.
@@ -17,6 +18,7 @@ import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import bcrypt from 'bcryptjs';
+import ExcelJS from 'exceljs';
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -25,6 +27,7 @@ const flag = (name) => {
 };
 const apply = args.includes('--apply');
 const includeTablet = args.includes('--include-tablet');
+const xlsx = args.includes('--xlsx');
 const roles = flag('roles')?.split(',').map((r) => r.trim()).filter(Boolean);
 const emails = flag('emails')?.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 
@@ -75,8 +78,21 @@ try {
   }
 
   if (apply && rows.length) {
-    console.log('\uFEFF' + ['Rol', 'Filial', 'Ism', 'Login (email)', 'Yangi parol'].map(csv).join(','));
-    for (const r of rows) console.log([r.role, r.filial ?? 'Markaziy', r.full_name, r.email, r.plain].map(csv).join(','));
+    const head = ['Rol', 'Filial', 'Ism', 'Login (email)', 'Yangi parol'];
+    const body = rows.map((r) => [r.role, r.filial ?? 'Markaziy', r.full_name, r.email, r.plain]);
+    if (xlsx) {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Parollar');
+      ws.addRow(head).font = { bold: true };
+      body.forEach((b) => ws.addRow(b));
+      [14, 16, 34, 40, 26].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
+      const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+      await new Promise((resolve, reject) => process.stdout.write(buffer, (e) => (e ? reject(e) : resolve())));
+    } else {
+      console.log('\uFEFF' + head.map(csv).join(','));
+      for (const b of body) console.log(b.map(csv).join(','));
+    }
   }
   await client.query(apply ? 'COMMIT' : 'ROLLBACK');
 
