@@ -374,6 +374,8 @@ export interface Group {
   /** Menejer guruhni tugatgan vaqt (natija kiritish muddati boshlanadi). */
   endedAt?: string | null;
   resultDeadline?: string | null;
+  /** Birinçi marta oçilgan vaqt; null va faol emas — kutilayotgan guruh. */
+  activatedAt?: string | null;
 }
 
 export interface GroupDetail extends Group {
@@ -384,12 +386,12 @@ export interface GroupSuggestion {
   subject: string;
   level: number;
   groups: {
-    id: number; name: string; subject: string; level: number; capacity: number; memberCount: number;
+    id: number; name: string; subject: string; level: number; capacity: number; memberCount: number; pending?: boolean;
     unitsDone: number | null; unitsTotal: number; progress: number | null; levelDiff: number; nearest: boolean; warning: string | null;
   }[];
 }
 
-export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; managerId?: number | null; accountantId?: number | null; schedule?: GroupSlot[] };
+export type GroupInput = { name: string; subject: string; level: number; capacity?: number; roomId?: number | null; monthlyFee?: number; teacherId?: number | null; managerId?: number | null; accountantId?: number | null; schedule?: GroupSlot[]; isActive?: boolean };
 
 export const getGroupTeachers = () => adminApi<Array<{ id: number; fullName: string }>>("/groups/teachers");
 

@@ -1,3 +1,5 @@
+import { TeacherLessonsController } from './teacher-lessons.controller.js';
+import { TeacherLessonsService } from './teacher-lessons.service.js';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { StudentModule } from '../student/student.module.js';
@@ -9,7 +11,8 @@ import { TeacherAuthGuard } from './teacher-auth.guard.js';
 
 @Module({
   imports: [AuthModule, StudentModule, UploadsModule],
-  controllers: [SchoolController],
-  providers: [SchoolService, TeacherAuthGuard, HomeworkAiService],
+  controllers: [SchoolController, TeacherLessonsController],
+  providers: [SchoolService, TeacherAuthGuard, HomeworkAiService, TeacherLessonsService],
+  exports: [TeacherLessonsService],
 })
 export class SchoolModule {}

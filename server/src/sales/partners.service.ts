@@ -1,0 +1,176 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { FinanceControlService } from '../finance/finance-control.service.js';
+import { DataSource } from 'typeorm';
+import { partnerKind } from './partners-logic.js';
+import { makeSlug, phoneKey } from './sales-logic.js';
+
+type Actor = { sub: number; role: string };
+
+const PARTNER_SELECT = `
+  SELECT p.id, p.kind, p.full_name AS "fullName", p.phone, p.about, p.slug, p.status, p.is_active AS "isActive", p.created_at AS "createdAt",
+         (SELECT count(*)::int FROM sales_leads l WHERE l.partner_id = p.id) AS leads,
+         (SELECT count(*)::int FROM sales_leads l WHERE l.partner_id = p.id AND l.student_id IS NOT NULL) AS enrolled,
+         (SELECT coalesce(sum(r.amount), 0)::float8 FROM sales_partner_rewards r WHERE r.partner_id = p.id) AS earned,
+         (SELECT coalesce(sum(r.amount), 0)::float8 FROM sales_partner_rewards r WHERE r.partner_id = p.id AND r.paid_at IS NULL) AS unpaid
+  FROM sales_partners p`;
+
+function clean(value: string | undefined | null, max: number): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+@Injectable()
+export class PartnersService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly finance: FinanceControlService,
+  ) {}
+
+  /** Kirgan o'quvchi yoki xodimning hamkor yozuvi (yo'q bo'lsa yaratiladi). */
+  private async ensurePartner(actor: Actor): Promise<number> {
+    const kind = partnerKind({ role: actor.role }, actor.role === 'student');
+    if (kind === 'student') {
+      const [student] = await this.dataSource.query(
+        `SELECT s.intake_id AS "intakeId", s.full_name AS "fullName", si.phone1 AS phone
+           FROM school_students s LEFT JOIN student_intakes si ON si.id = s.intake_id WHERE s.id = $1`,
+        [actor.sub],
+      );
+      if (!student?.intakeId) throw new BadRequestException('Öquvçi kartasi topilmadi.');
+      const [found] = await this.dataSource.query(`SELECT id FROM sales_partners WHERE student_id = $1`, [student.intakeId]);
+      if (found) return found.id;
+      return this.insert('student', { studentId: student.intakeId, fullName: student.fullName, phone: student.phone });
+    }
+    const [user] = await this.dataSource.query(`SELECT full_name AS "fullName", phone FROM users WHERE id = $1`, [actor.sub]);
+    if (!user) throw new NotFoundException('Hisob topilmadi.');
+    const [found] = await this.dataSource.query(`SELECT id FROM sales_partners WHERE user_id = $1`, [actor.sub]);
+    if (found) return found.id;
+    return this.insert('staff', { userId: actor.sub, fullName: user.fullName, phone: user.phone });
+  }
+
+  private async insert(kind: 'student' | 'staff' | 'outside', row: { userId?: number; studentId?: string; fullName: string; phone: string | null; about?: string | null }): Promise<number> {
+    const phone = clean(row.phone, 30) || null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const inserted = await this.dataSource.query(
+        `INSERT INTO sales_partners (kind, user_id, student_id, full_name, phone, phone_digits, about, slug)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
+        [kind, row.userId ?? null, row.studentId ?? null, clean(row.fullName, 160) || 'Hamkor', phone, phone ? phoneKey(phone) || null : null, row.about ?? null, makeSlug()],
+      );
+      if (inserted.length) return inserted[0].id;
+      // Bir vaqtda ikki so'rov kelgan bo'lsa, birinchisi yaratgan yozuv qaytadi; aks holda slug to'qnashgan — qayta urinamiz.
+      if (row.userId || row.studentId) {
+        const [found] = await this.dataSource.query(
+          `SELECT id FROM sales_partners WHERE ${row.userId ? 'user_id' : 'student_id'} = $1`,
+          [row.userId ?? row.studentId],
+        );
+        if (found) return found.id;
+      }
+    }
+    throw new BadRequestException('Hamkor havolasini yaratib bo‘lmadi, qayta urinib ko‘ring.');
+  }
+
+  /** Profil kartasi: shaxsiy havola, chaqirilgan lidlar va hamyon. */
+  async me(actor: Actor) {
+    const id = await this.ensurePartner(actor);
+    const [partner] = await this.dataSource.query(`${PARTNER_SELECT} WHERE p.id = $1`, [id]);
+    const [settings] = await this.dataSource.query(`SELECT partner_reward::float8 AS reward FROM sales_settings WHERE id = 1`);
+    const rewards = await this.dataSource.query(
+      `SELECT r.id, r.amount::float8 AS amount, r.created_at AS "createdAt", r.paid_at AS "paidAt", r.method,
+              trim(l.first_name || ' ' || l.last_name) AS "leadName"
+         FROM sales_partner_rewards r JOIN sales_leads l ON l.id = r.lead_id WHERE r.partner_id = $1 ORDER BY r.id DESC LIMIT 50`,
+      [id],
+    );
+    return { partner, reward: Number(settings?.reward ?? 0), rewards };
+  }
+
+  /** Saytdagi "Bizlar bilan hamkorlik" anketasi: tizimda hisobi yo'q odam. Bir telefon bir marta. */
+  async publicSignup(input: { fullName: string; phone: string; about?: string }) {
+    const fullName = clean(input.fullName, 160);
+    if (fullName.length < 3) throw new BadRequestException('Ism va familiyangizni yozing.');
+    const phone = clean(input.phone, 30);
+    const digits = phoneKey(phone);
+    if (digits.length !== 9) throw new BadRequestException('Telefon raqamini to‘g‘ri kiriting.');
+    const [existing] = await this.dataSource.query(`SELECT slug FROM sales_partners WHERE kind = 'outside' AND phone_digits = $1 AND is_active`, [digits]);
+    if (existing) return { slug: existing.slug, existing: true };
+    const id = await this.insert('outside', { fullName, phone, about: clean(input.about, 1000) || null });
+    const [row] = await this.dataSource.query(`SELECT slug FROM sales_partners WHERE id = $1`, [id]);
+    const sellers = (await this.dataSource.query(`SELECT id FROM users WHERE role = 'sales' AND is_active`)).map((u: { id: number }) => u.id);
+    if (sellers.length) {
+      await this.dataSource.query(
+        `INSERT INTO user_notifications (user_id, kind, title, body) SELECT unnest($1::int[]), 'sales', 'Yangi hamkor', $2`,
+        [sellers, `${fullName} (${phone}) hamkor bo‘lish uchun anketa to‘ldirdi. Qo‘ng‘iroq qilib tanishing.`],
+      );
+    }
+    return { slug: row.slug, existing: false };
+  }
+
+  /** Sotuv bo'limi: hamkorlar ro'yxati. `kind=outside` — "Yangi hamkorlar". */
+  list(kind?: string) {
+    const valid = ['student', 'staff', 'outside'].includes(kind ?? '') ? kind : null;
+    return this.dataSource.query(
+      `${PARTNER_SELECT} ${valid ? 'WHERE p.kind = $1' : ''} ORDER BY (p.status = 'new') DESC, p.id DESC LIMIT 500`,
+      valid ? [valid] : [],
+    );
+  }
+
+  async setStatus(id: number, input: { status?: 'new' | 'contacted'; isActive?: boolean }) {
+    const rows = await this.dataSource.query(
+      `UPDATE sales_partners SET status = coalesce($2, status), is_active = coalesce($3, is_active) WHERE id = $1 RETURNING id`,
+      [id, input.status ?? null, input.isActive ?? null],
+    );
+    if (!rows.length) throw new NotFoundException('Hamkor topilmadi.');
+    return { ok: true };
+  }
+
+  /** Moliya: hamkorlarga to'lanadigan mukofotlar. */
+  rewards(unpaidOnly: boolean) {
+    return this.dataSource.query(
+      `SELECT r.id, r.amount::float8 AS amount, r.created_at AS "createdAt", r.paid_at AS "paidAt", r.method, pu.full_name AS "paidByName",
+              p.id AS "partnerId", p.full_name AS "partnerName", p.kind AS "partnerKind", p.phone AS "partnerPhone",
+              trim(l.first_name || ' ' || l.last_name) AS "leadName"
+         FROM sales_partner_rewards r
+         JOIN sales_partners p ON p.id = r.partner_id
+         JOIN sales_leads l ON l.id = r.lead_id
+         LEFT JOIN users pu ON pu.id = r.paid_by
+        ${unpaidOnly ? 'WHERE r.paid_at IS NULL' : ''}
+        ORDER BY r.paid_at IS NULL DESC, r.id DESC LIMIT 500`,
+    );
+  }
+
+  async payReward(id: number, actor: Actor, method: 'cash' | 'card') {
+    // Naqd to'lov kassa zanjiriga kiradi: kassada bor puldan ko'p berib bo'lmaydi (superadmin bundan mustasno).
+    if (method === 'cash' && actor.role !== 'superadmin') {
+      const [reward] = await this.dataSource.query(`SELECT amount::float8 AS amount FROM sales_partner_rewards WHERE id = $1 AND paid_at IS NULL`, [id]);
+      if (!reward) throw new BadRequestException('Mukofot topilmadi yoki allaqachon to‘langan.');
+      const cash = await this.finance.cashOf(actor.sub);
+      if (Number(reward.amount) > cash.balance + 0.001) {
+        throw new BadRequestException(`Kassangizda ${cash.balance.toLocaleString('ru-RU')} söm bor: mukofotni naqd berib bölmaydi`);
+      }
+    }
+    const rows = await this.dataSource.query(
+      `UPDATE sales_partner_rewards SET paid_at = now(), paid_by = $2, method = $3 WHERE id = $1 AND paid_at IS NULL RETURNING id`,
+      [id, actor.sub, method],
+    );
+    if (!rows.length) throw new BadRequestException('Mukofot topilmadi yoki allaqachon to‘langan.');
+    return { ok: true };
+  }
+
+  async settings() {
+    const [row] = await this.dataSource.query(
+      `SELECT missed_grace_min AS "missedGraceMin", missed_fine::float8 AS "missedFine", partner_reward::float8 AS "partnerReward" FROM sales_settings WHERE id = 1`,
+    );
+    const rules = await this.dataSource.query(`SELECT key, amount::float8 AS amount, active FROM kpi_rules WHERE key IN ('sales_enrolled', 'sales_enrolled_partner')`);
+    return { ...row, rules };
+  }
+
+  async saveSettings(input: { missedGraceMin?: number; missedFine?: number; partnerReward?: number; rules?: { key: string; amount: number; active: boolean }[] }) {
+    for (const rule of input.rules ?? []) {
+      if (rule.key !== 'sales_enrolled' && rule.key !== 'sales_enrolled_partner') continue;
+      await this.dataSource.query(`UPDATE kpi_rules SET amount = $2, active = $3 WHERE key = $1`, [rule.key, Math.max(0, Math.round(rule.amount)), rule.active]);
+    }
+    await this.dataSource.query(
+      `UPDATE sales_settings SET missed_grace_min = coalesce($1, missed_grace_min), missed_fine = coalesce($2, missed_fine),
+              partner_reward = coalesce($3, partner_reward), updated_at = now() WHERE id = 1`,
+      [input.missedGraceMin ?? null, input.missedFine ?? null, input.partnerReward ?? null],
+    );
+    return this.settings();
+  }
+}

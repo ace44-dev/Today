@@ -15,6 +15,8 @@ import { buildTeacherNotice } from './teacher-notice.js';
 import { groupOwnerSql, isHeadManager, ownerColumn, type GroupOwner, type GroupOwnerRole } from './group-owner.js';
 import { issueStudentCredentials, type StudentCredentials } from '../students/student-credentials.js';
 import { settleLeadKpi } from '../sales/sales.service.js';
+import { awardKpi } from '../kpi/kpi-rules.js';
+import { ACTIVATE_MIN, FILLED_COUNT, GROUP_KPI_SINCE, canActivate } from '../kpi/kpi-staff-logic.js';
 
 const SELECT = `
   SELECT g.id, g.filial_id AS "filialId", g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
@@ -22,7 +24,7 @@ const SELECT = `
          g.teacher_user_id AS "teacherId", t.full_name AS "teacherName",
          g.manager_user_id AS "managerId", mu.full_name AS "managerName",
          g.accountant_user_id AS "accountantId", au.full_name AS "accountantName",
-         g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt", g.ended_at AS "endedAt", g.result_deadline::text AS "resultDeadline",
+         g.schedule, g.is_active AS "isActive", g.created_at AS "createdAt", g.ended_at AS "endedAt", g.activated_at AS "activatedAt", g.result_deadline::text AS "resultDeadline",
          (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
   FROM groups g
   LEFT JOIN rooms r ON r.id = g.room_id
@@ -192,8 +194,9 @@ export class GroupsService {
     );
     const defaultCapacity = Number(setting?.value);
     const rows = await this.dataSource.query(
-      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule, filial_id, manager_user_id, accountant_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11) RETURNING id`,
+      `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule, filial_id, manager_user_id, accountant_user_id,
+                           is_active, was_pending, activated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, NOT $12, CASE WHEN $12 THEN now() END) RETURNING id`,
       [
         dto.name.trim(),
         dto.subject.trim(),
@@ -206,9 +209,11 @@ export class GroupsService {
         filialId,
         managerId ?? null,
         dto.accountantId ?? null,
+        dto.isActive ?? true,
       ],
     );
     const id = rows[0].id as number;
+    if (managerId) await this.awardOpened(id, actor);
     if (dto.teacherId) await this.dataSource.transaction((manager) => this.syncJournalMembers(manager, id));
     return this.findOne(id);
   }
@@ -222,6 +227,11 @@ export class GroupsService {
     await this.assertRoom(dto.roomId, current.filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? current.schedule ?? [];
     const capacity = dto.capacity ?? current.capacity;
+    const pending = !current.isActive && !current.endedAt && !current.activatedAt;
+    const opening = pending && dto.isActive === true;
+    if (opening && !canActivate(current.memberCount)) {
+      throw new BadRequestException(`Kutilayotgan guruh kamida ${ACTIVATE_MIN} öquvçi bilan oçiladi (hozir ${current.memberCount} ta).`);
+    }
     if (capacity < current.memberCount) {
       throw new BadRequestException(
         'Siğim guruhdagi öquvçilar sonidan kam bölişi mumkin emas.',
@@ -232,7 +242,9 @@ export class GroupsService {
         `UPDATE groups
          SET name = $2, subject = $3, level = $4, capacity = $5, is_active = $6,
              room_id = $7, monthly_fee = $8, teacher_user_id = $9, schedule = $10::jsonb,
-             manager_user_id = $11, accountant_user_id = $12
+             manager_user_id = $11, accountant_user_id = $12,
+             -- Kutilayotgan guruh birinchi marta ochilganda: faollashtirish va tez to'ldirish KPI'si shu vaqtdan.
+             activated_at = CASE WHEN $6 AND activated_at IS NULL AND ended_at IS NULL THEN now() ELSE activated_at END
          WHERE id = $1`,
         [
           id,
@@ -252,7 +264,39 @@ export class GroupsService {
       // O'qituvchi yoki nom o'zgarsa, o'qituvchi jurnali ham moslanadi (mavjud a'zolar qo'shiladi).
       await this.syncJournalMembers(manager, id);
     });
+    // Bosh menejer KPI: menejeri yo'q yangi guruhga birinchi marta menejer biriktirdi (eski guruhlarda almashtirish KPI emas).
+    if (dto.managerId && !current.managerId && new Date(current.createdAt) >= new Date(GROUP_KPI_SINCE)) await this.awardOpened(id, actor);
+    if (opening) await this.awardActivated(id, current.name, current.filialId);
     return this.findOne(id);
+  }
+
+  /** Bosh menejer KPI: guruhga menejer biriktirdi (bir guruhga bir marta; qoida faqat bosh menejer roliga yozadi). */
+  private async awardOpened(groupId: number, actor?: GroupOwner) {
+    if (actor?.role !== 'head_manager') return;
+    await awardKpi(this.dataSource, { userId: actor.userId, ruleKey: 'hm_group_opened', refType: 'group', refId: groupId, label: `Guruh #${groupId}: menejer biriktirildi` });
+  }
+
+  /** Bosh menejer KPI: kutilayotgan guruh kamida 7 a'zo bilan ochildi — shu paytdagi filial (yoki hamma filial) bosh menejerlariga. */
+  private async awardActivated(groupId: number, name: string, filialId: number | null) {
+    const heads: Array<{ id: number }> = await this.dataSource.query(
+      `SELECT id FROM users WHERE role = 'head_manager' AND is_active AND (filial_id IS NULL OR filial_id = $1)`, [filialId]);
+    for (const head of heads) {
+      await awardKpi(this.dataSource, { userId: head.id, ruleKey: 'hm_group_activated', refType: 'group', refId: `${head.id}:${groupId}`, label: `«${name}» guruhi oçildi` });
+    }
+  }
+
+  /** Kutilayotgan guruhlar (hali ochilmagan): sotuv va menejerlar ko'radi — kim, nechta o'quvchi, fan, vaqt. */
+  async waiting(scope: FilialScope) {
+    return this.dataSource.query(
+      `SELECT g.id, g.name, g.subject, g.level, g.capacity, g.schedule, g.created_at AS "createdAt",
+              f.name AS "filialName", t.full_name AS "teacherName", mu.full_name AS "managerName",
+              (SELECT count(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount"
+         FROM groups g
+         LEFT JOIN filials f ON f.id = g.filial_id
+         LEFT JOIN users t ON t.id = g.teacher_user_id
+         LEFT JOIN users mu ON mu.id = g.manager_user_id
+        WHERE NOT g.is_active AND g.ended_at IS NULL AND g.activated_at IS NULL AND g.filial_id = ANY($1::int[])
+        ORDER BY g.created_at DESC LIMIT 200`, [scope.ids]);
   }
 
   /**
@@ -281,11 +325,13 @@ export class GroupsService {
     await this.dataSource.transaction(async (manager) => {
       // Guruh qatorini qulflab, bir vaqtda sig'imdan oshib ketishining oldini olamiz.
       const [group] = await manager.query(
-        `SELECT id, capacity, is_active, filial_id FROM groups WHERE id = $1 FOR UPDATE`,
+        `SELECT id, capacity, is_active, filial_id, ended_at, activated_at FROM groups WHERE id = $1 FOR UPDATE`,
         [groupId],
       );
       if (!group) throw new NotFoundException('Guruh topilmadi.');
-      if (!group.is_active) {
+      // Kutilayotgan guruh (hali ochilmagan) ham öquvçi yig'adi; yopilgan yoki tugatilgan guruhga qöşilmaydi.
+      const pending = !group.is_active && !group.ended_at && !group.activated_at;
+      if (!group.is_active && !pending) {
         throw new BadRequestException('Guruh faol emas.');
       }
 
@@ -312,6 +358,10 @@ export class GroupsService {
       );
       await this.syncJournalMembers(manager, groupId, studentId);
       if (actorRole === 'manager') credentials = await this.issueMemberCredentials(manager, studentId);
+      if (inserted[0] && count + 1 >= FILLED_COUNT) {
+        // Bosh menejer KPI uçun: guruh 20 ga birinçi marta yetgan vaqt.
+        await manager.query(`UPDATE groups SET filled_at = now() WHERE id = $1 AND filled_at IS NULL AND is_active AND activated_at >= $2::timestamptz`, [groupId, GROUP_KPI_SINCE]);
+      }
       if (inserted[0]) {
         await this.applyDealPricing(manager, groupId, studentId);
         await this.notifyTeacher(manager, groupId, studentId);

@@ -3,6 +3,8 @@ import { Check, ChevronDown, ClipboardCheck, Clock, DoorOpen, Loader2, TriangleA
 import { Link } from 'react-router-dom';
 import {
   getTeacherDashboard,
+  getTodayLessons,
+  type TodayLessonItem,
   getTeacherJournal,
   saveTeacherJournal,
   type JournalRosterEntry,
@@ -12,6 +14,7 @@ import {
 } from '../services/teacherApi';
 import { getAdminUser } from '../services/auth';
 import { teacherRoute } from './teacherRoutes';
+import LessonSession from './LessonSession';
 import './tp.css';
 
 type Attendance = JournalRosterEntry['attendance'];
@@ -47,10 +50,13 @@ export default function TeacherTodayPage() {
   const [now, setNow] = useState(() => new Date());
   const dateISO = isoOf(now);
   const [marked, setMarked] = useState<string[]>(() => readMarked(isoOf(new Date())));
+  const [sessions, setSessions] = useState<TodayLessonItem[]>([]);
+  const loadSessions = () => { getTodayLessons().then((r) => setSessions(r.lessons)).catch(() => undefined); };
 
   useEffect(() => {
     getTeacherDashboard().then(setData).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Ma’lumotlarni yuklab bölmadi.'));
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    loadSessions();
+    const timer = window.setInterval(() => { setNow(new Date()); loadSessions(); }, 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -104,13 +110,13 @@ export default function TeacherTodayPage() {
       </div>}
 
       <ul className="tp-lessons">
-        {lessons.map((lesson) => <LessonRow key={lesson.key} lesson={lesson} open={openKey === lesson.key} marked={marked.includes(lesson.key)} onToggle={() => setOpenKey(openKey === lesson.key ? null : lesson.key)} onSaved={() => markLesson(lesson.key)} dateISO={dateISO} />)}
+        {lessons.map((lesson) => <LessonRow key={lesson.key} lesson={lesson} open={openKey === lesson.key} marked={marked.includes(lesson.key)} session={sessions.find((x) => x.groupId === lesson.group.id && x.startTime === lesson.slot.start_time.slice(0, 5))} onSession={loadSessions} onToggle={() => setOpenKey(openKey === lesson.key ? null : lesson.key)} onSaved={() => markLesson(lesson.key)} dateISO={dateISO} />)}
       </ul>
     </section>
   </div>;
 }
 
-function LessonRow({ lesson, open, marked, onToggle, onSaved, dateISO }: { lesson: TodayLesson; open: boolean; marked: boolean; onToggle: () => void; onSaved: () => void; dateISO: string }) {
+function LessonRow({ lesson, open, marked, onToggle, onSaved, dateISO, session, onSession }: { lesson: TodayLesson; open: boolean; marked: boolean; onToggle: () => void; onSaved: () => void; dateISO: string; session?: TodayLessonItem; onSession: () => void }) {
   const { group, slot, status } = lesson;
   return <li data-lesson={lesson.key} className={`tp-lesson is-${status} ${open ? 'is-open' : ''}`}>
     <div className="tp-lesson-row">
@@ -133,6 +139,7 @@ function LessonRow({ lesson, open, marked, onToggle, onSaved, dateISO }: { lesso
         Davomat va baho <ChevronDown size={15} className="tp-caret" />
       </button>
     </div>
+    {session && <LessonSession item={session} onChange={onSession} />}
     {open && <QuickJournal groupId={group.id} dateISO={dateISO} onSaved={onSaved} />}
   </li>;
 }

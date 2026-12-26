@@ -7,7 +7,7 @@ export const NO_CREDIT_ROLES = ['superadmin', 'support', 'tablet', 'branch', 'st
 /** Boshlang'ich holatda kredit berilmaydigan rollar (superadmin sozlamalarda o'zgartiradi). */
 export const DEFAULT_DISABLED_ROLES = ['publisher', 'yurist'];
 /** Kredit KPI hisobiga kiradigan rollar (kpi.dto dagi `KPI_ROLES` bilan bir xil). */
-export const KPI_CREDIT_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher', 'sales'];
+export const KPI_CREDIT_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher', 'sales', 'hr', 'head_manager'];
 /** Oylik ushlanma xodim oylik asosining shu ulushidan oshmasligi kerak. */
 export const MAX_INSTALLMENT_SHARE = 0.5;
 export const LIMIT_STEP = 10_000;

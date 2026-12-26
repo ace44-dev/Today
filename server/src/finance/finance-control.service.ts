@@ -113,7 +113,8 @@ export class FinanceControlService {
        hin AS (SELECT to_user_id AS uid, sum(amount) FILTER (WHERE status = 'confirmed') AS a FROM cash_handovers GROUP BY 1),
        pout AS (SELECT uid, sum(a) AS a FROM (
                     SELECT paid_by AS uid, amount AS a FROM salary_payouts WHERE method = 'cash' AND cancelled_at IS NULL
-                    UNION ALL SELECT disbursed_by, amount FROM credit_loans WHERE disbursed_method = 'cash' AND status IN ('active', 'paid')) x GROUP BY 1)
+                    UNION ALL SELECT disbursed_by, amount FROM credit_loans WHERE disbursed_method = 'cash' AND status IN ('active', 'paid')
+                    UNION ALL SELECT paid_by, amount FROM sales_partner_rewards WHERE method = 'cash' AND paid_at IS NOT NULL) x GROUP BY 1)
        SELECT u.id AS "userId", u.full_name AS "fullName", u.role, f.name AS "filialName",
               COALESCE(inc.a, 0)::float8 AS "cashIn", COALESCE(hin.a, 0)::float8 AS received, COALESCE(hout.conf, 0)::float8 AS "handedOut",
               COALESCE(hout.pend, 0)::float8 AS "inTransit", COALESCE(pout.a, 0)::float8 AS "paidOut", COALESCE(exp.a, 0)::float8 AS expenses

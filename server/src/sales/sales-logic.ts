@@ -15,7 +15,7 @@ export function nameMatches(lead: { firstName: string; lastName: string }, fullN
   return !last || full.includes(last.slice(0, Math.max(3, last.length - 2)));
 }
 
-export type LeadCandidate = { id: number; firstName: string; lastName: string; phoneKey: string };
+export type LeadCandidate = { id: number; firstName: string; lastName: string; phoneKey: string; extraKey?: string | null };
 
 /**
  * Ro'yxatdan o'tgan o'quvchiga mos lead (tug'ilgan sanasi bir xil nomzodlar orasidan):
@@ -27,7 +27,7 @@ export function pickLead(candidates: LeadCandidate[], student: { fullName: strin
   const byName = candidates.filter((lead) => nameMatches(lead, student.fullName));
   if (byName.length === 1) return { leadId: byName[0].id, ambiguous: false };
   const pool = byName.length > 1 ? byName : candidates;
-  const byPhone = pool.filter((lead) => phones.has(lead.phoneKey));
+  const byPhone = pool.filter((lead) => phones.has(lead.phoneKey) || (lead.extraKey ? phones.has(lead.extraKey) : false));
   if (byPhone.length === 1) return { leadId: byPhone[0].id, ambiguous: false };
   return { leadId: null, ambiguous: byName.length > 1 || byPhone.length > 1 };
 }
@@ -49,4 +49,32 @@ export function makeSlug(): string {
   let slug = '';
   for (let i = 0; i < 7; i += 1) slug += alphabet[Math.floor(Math.random() * alphabet.length)];
   return slug;
+}
+
+/** Qo'ng'iroq o'tkazib yuborilganmi: belgilangan vaqtdan `graceMin` daqiqa o'tdi, holat ochiq va shu vaqt uchun jarima hali yozilmagan. */
+export function isMissedCall(lead: { status: string; callbackAt: Date | null; missedFor: Date | null }, now: Date, graceMin: number): boolean {
+  if (!lead.callbackAt || !['callback', 'interested', 'no_answer'].includes(lead.status)) return false;
+  if (lead.missedFor && lead.missedFor.getTime() === lead.callbackAt.getTime()) return false;
+  return now.getTime() - lead.callbackAt.getTime() > graceMin * 60_000;
+}
+
+/** Voronka: ariza → markazga keldi → birinchi oyni to'ladi / to'lamay ketdi. Har lid bir marta sanaladi. */
+export function funnelCounts(rows: { status: string; visitedAt: unknown; studentId: unknown; firstPaid: boolean; leftEarly: boolean }[]): { leads: number; came: number; paid: number; leftEarly: number } {
+  let came = 0; let paid = 0; let leftEarly = 0;
+  for (const row of rows) {
+    if (row.visitedAt || row.studentId) came += 1;
+    if (row.studentId && row.firstPaid) paid += 1;
+    else if (row.studentId && row.leftEarly) leftEarly += 1;
+  }
+  return { leads: rows.length, came, paid, leftEarly };
+}
+
+/** Yangi lid kimga: reklama havolasi egasi sotuvchi bo'lsa — unga, aks holda ochiq lidlari eng kam sotuvchiga (teng bo'lsa kichik id). */
+export function pickAssignee(sellers: { id: number; open: number }[], campaignOwner: number | null): number | null {
+  if (campaignOwner !== null && sellers.some((seller) => seller.id === campaignOwner)) return campaignOwner;
+  let best: { id: number; open: number } | null = null;
+  for (const seller of sellers) {
+    if (!best || seller.open < best.open || (seller.open === best.open && seller.id < best.id)) best = seller;
+  }
+  return best ? best.id : null;
 }

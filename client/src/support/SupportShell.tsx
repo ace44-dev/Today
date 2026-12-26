@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Banknote, CalendarRange, ExternalLink, GraduationCap, PanelLeftClose, PanelLeftOpen, RotateCcw, MessageSquarePlus, Landmark } from 'lucide-react';
+import { Banknote, CalendarClock, CalendarRange, ClipboardList, ExternalLink, GraduationCap, PanelLeftClose, PanelLeftOpen, RotateCcw, MessageSquarePlus, Landmark } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
@@ -29,6 +29,8 @@ export default function SupportShell() {
   const base = isModuleSubdomain('support') ? '' : '/support';
   const items = [
     { label: 'Qoldirilgan darslar', path: base || '/', icon: RotateCcw, end: true },
+    { label: 'Yozilganlar', path: `${base}/bookings`, icon: CalendarClock },
+    { label: 'Haftalik sörovnoma', path: `${base}/weekly-review`, icon: ClipboardList },
     { label: 'Oyligim', path: `${base}/earnings`, icon: Banknote },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
     { label: 'Kreditim', path: `${base}/credit`, icon: Landmark },

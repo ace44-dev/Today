@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { MonitorPlay, Star, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -59,7 +59,9 @@ const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher", "head_teacher"] },
   { section: "ÖQUV NAZORATI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Qoldirilgan darslar", path: "/admin/makeups", icon: RefreshCcw, roles: HEAD_TEACHER },
+  { section: "ÖQUV NAZORATI", label: "Sifat va support", path: "/admin/quality", icon: Star, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap, roles: HEAD_TEACHER },
@@ -72,6 +74,7 @@ const navigation: NavItem[] = [
   { section: "XODIMLAR VA MAOŞ", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
   { section: "XODIMLAR VA MAOŞ", label: "Jarimalar", path: "/admin/fines", icon: Gavel, roles: OWNER },
   { section: "XODIMLAR VA MAOŞ", label: "KPI", path: "/admin/kpi", icon: Gauge, roles: OWNER },
+  { section: "XODIMLAR VA MAOŞ", label: "Sifat va support", path: "/admin/quality", icon: Star, roles: OWNER },
   { section: "XODIMLAR VA MAOŞ", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, roles: OWNER },
   { section: "XODIMLAR VA MAOŞ", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: OWNER },
   { section: "XODIMLAR VA MAOŞ", label: "Kreditlar", path: "/admin/credits", icon: Landmark, roles: OWNER },
@@ -79,6 +82,7 @@ const navigation: NavItem[] = [
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öquvçilar", path: "/admin/roster", icon: GraduationCap, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff, roles: OWNER },
+  { section: "ÖQUV", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, roles: OWNER },
   { section: "ÖQUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: OWNER },
   { section: "ÖQUV", label: "Mavzu testlari", path: "/admin/topic-tests", icon: ListChecks, roles: OWNER },
   { section: "ÖQUV", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: OWNER },

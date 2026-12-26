@@ -7,11 +7,12 @@ import { KpiReviewController } from './kpi-review.controller.js';
 import { KpiReviewService } from './kpi-review.service.js';
 import { RetentionController } from './retention.controller.js';
 import { RetentionService } from './retention.service.js';
+import { KpiStaffService } from './kpi-staff.service.js';
 
 @Module({
   imports: [AuthModule, FinanceModule],
   controllers: [KpiController, RetentionController, KpiReviewController],
-  providers: [KpiService, RetentionService, KpiReviewService],
+  providers: [KpiService, RetentionService, KpiReviewService, KpiStaffService],
   exports: [RetentionService],
 })
 export class KpiModule {}

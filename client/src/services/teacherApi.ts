@@ -143,3 +143,30 @@ export function analyzeHomeworkPdf(file: File, topic?: string): Promise<{ homewo
   if (topic) body.append('topic', topic);
   return teacherRequest('/school/teacher/homework/analyze', { method: 'POST', body });
 }
+
+/* ---------- Dars: "Boşladim" / "Tugatdim" va hisobot ---------- */
+export type LessonState = 'upcoming' | 'ready' | 'running' | 'can_end' | 'ended' | 'missed' | 'not_ended' | 'no_record';
+export type TeacherLessonRecord = {
+  id: number; groupId: number; startTime: string; endTime: string; startedAt: string | null; lateMin: number; missed: boolean;
+  endedAt: string | null; endOutside: boolean; endDistanceM: number | null; startDistanceM: number | null;
+  reportText: string | null; reportPhotoUrl: string | null; reportAt: string | null;
+};
+export type TodayLessonItem = {
+  groupId: number; groupName: string; filialName: string | null; startTime: string; endTime: string;
+  state: LessonState; lesson: TeacherLessonRecord | null;
+};
+export type LessonGeo = { lat?: number; lng?: number; accuracy?: number };
+
+export const getTodayLessons = () => teacherRequest<{ date: string; lessons: TodayLessonItem[] }>('/teacher/lessons/today');
+export const startTeacherLesson = (input: { groupId: number; startTime: string } & LessonGeo) =>
+  teacherRequest<TeacherLessonRecord>('/teacher/lessons/start', { method: 'POST', body: JSON.stringify(input) });
+export const endTeacherLesson = (id: number, geo: LessonGeo) =>
+  teacherRequest<TeacherLessonRecord & { geoFlag: string | null }>(`/teacher/lessons/${id}/end`, { method: 'POST', body: JSON.stringify(geo) });
+export const saveLessonReport = (id: number, input: { text: string; photoUrl?: string | null }) =>
+  teacherRequest<TeacherLessonRecord>(`/teacher/lessons/${id}/report`, { method: 'PUT', body: JSON.stringify(input) });
+export async function uploadLessonPhoto(file: File): Promise<string> {
+  const form = new FormData();
+  form.append('file', file);
+  const result = await teacherRequest<{ url: string }>('/uploads/image', { method: 'POST', body: form });
+  return result.url;
+}

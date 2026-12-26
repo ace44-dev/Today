@@ -9,12 +9,16 @@ import {
 import { ConfirmSheet, Empty, Loading, Notice, ScreenHeader, Section, Sheet, TabBar } from '../telegram/mobile/ui';
 import { homeworkKind, subjectInfo } from './subjects';
 import StudentTopicTests from './StudentTopicTests';
+import StudentFeedback from './StudentFeedback';
+import StudentSupportSlots from './StudentSupportSlots';
+import PartnerCard from '../components/PartnerCard';
 import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
 import '../telegram/telegram-teacher.css';
 import {
   buyShopItem, getStudentDashboard, getStudentHomework, getStudentMe, getStudentAccount, getStudentShop, getStudentUser, isStudentLoggedIn,
   logoutStudent, setStudentNotifications, submitHomework, unlinkStudentTelegram, uploadStudentFile,
   type HomeworkItem, type StudentAccount, type ShopData, type ShopItem, type StudentDashboard, type StudentProfile, type StudentUser,
+  getStudentPartner,
 } from './studentApi';
 
 type View = 'login' | 'home' | 'homework' | 'shop' | 'profile';
@@ -360,6 +364,8 @@ export default function StudentApp() {
           <small className="st-goal-note"><b>{goalItem.costCoins - coins} coin</b> qoldi · {coins} / {goalItem.costCoins}</small></>}
         </button>}
       </>}
+      <StudentFeedback />
+      <StudentSupportSlots />
     </div>}
 
     {view === 'homework' && <div className="m-stage" key="homework">
@@ -464,6 +470,8 @@ export default function StudentApp() {
           })}</div>
           {nextSlot && <p className="st-week-note">Keyingi dars: <b>{nextSlot.offset === 0 ? 'bugun' : nextSlot.offset === 1 ? 'ertaga' : weekdaysFull[nextSlot.slot.day_of_week % 7]}, {nextSlot.slot.start_time.slice(0, 5)} – {nextSlot.slot.end_time.slice(0, 5)}</b></p>}
         </Section>}
+
+        <PartnerCard load={getStudentPartner} />
 
         <Section title="Faollik">
           <div className="st-activity">

@@ -59,3 +59,17 @@ describe('stripOptionLabel', () => {
     expect(stripOptionLabel('Aprel')).toBe('Aprel');
   });
 });
+
+describe('parseSheetRows: bo\'sh variant ustuni', () => {
+  it('harf javobni bo\'sh ustunlar tashlanishidan oldin topadi', () => {
+    const rows = [['Savol', 'A', 'B', 'C', 'D', "To'g'ri javob"], ['Qaysi biri?', 'bir', '', 'uch', 'tort', 'C'], ['Yana biri?', 'bir', '', 'uch', 'tort', 'D']];
+    const r = parseSheetRows(rows);
+    expect(r.questions.map((q) => q.options[q.correct])).toEqual(['uch', 'tort']);
+    expect(r.skipped).toBe(0);
+  });
+  it("javob bo'sh ustunga ko'rsatsa qatorni tashlaydi", () => {
+    const r = parseSheetRows([['Savol', 'A', 'B', 'C', 'D', "To'g'ri javob"], ['Qaysi biri?', 'bir', '', 'uch', 'tort', 'B']]);
+    expect(r.questions).toHaveLength(0);
+    expect(r.skipped).toBe(1);
+  });
+});

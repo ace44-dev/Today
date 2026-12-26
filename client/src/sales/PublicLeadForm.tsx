@@ -23,11 +23,12 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Kursga yozilish formasi (saytda va reklama havolasida). Har farzand alohida yoziladi:
  * egizak yoki aka-uka bo'lsa "Yana farzand qo'shish" bilan qo'shiladi, telefon bitta.
  */
-export default function PublicLeadForm({ courses, campaign, defaultCourse }: { courses: string[]; campaign?: string; defaultCourse?: string }) {
+export default function PublicLeadForm({ courses, campaign, partner, defaultCourse }: { courses: string[]; campaign?: string; partner?: string; defaultCourse?: string }) {
   const firstCourse = defaultCourse && courses.includes(defaultCourse) ? defaultCourse : courses[0] ?? "";
   const [children, setChildren] = useState<ChildInput[]>([emptyChild(firstCourse)]);
   const [phone, setPhone] = useState("");
   const [parentName, setParentName] = useState("");
+  const [extraPhone, setExtraPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(0);
@@ -43,16 +44,19 @@ export default function PublicLeadForm({ courses, campaign, defaultCourse }: { c
     event.preventDefault();
     const normalized = normalizePhone(phone);
     if (!normalized) { setError("Telefon raqamini töğri kiriting, masalan: +998 90 123 45 67"); return; }
+    const extra = extraPhone.trim() ? normalizePhone(extraPhone) : "";
+    if (extraPhone.trim() && !extra) { setError("Qöşimça telefon raqamini töğri kiriting"); return; }
     setSubmitting(true);
     setError("");
     try {
       const result = await submitLead({
-        phone: normalized, parentName: parentName.trim() || undefined, campaign,
+        phone: normalized, extraPhone: extra || undefined, parentName: parentName.trim() || undefined, campaign, partner,
         children: children.map((child) => ({ ...child, firstName: child.firstName.trim(), lastName: child.lastName.trim() })),
       });
       setSent(result.count);
       setChildren([emptyChild(firstCourse)]);
       setPhone("");
+      setExtraPhone("");
       setParentName("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ariza yuborilmadi. Qayta urinib köring.");
@@ -137,6 +141,13 @@ export default function PublicLeadForm({ courses, campaign, defaultCourse }: { c
           <div className="relative">
             <Phone size={17} className={fieldIcon} />
             <PhoneInput id="lead-phone" required value={phone} onChange={setPhone} className={inputClass} />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="lead-extra-phone" className={labelClass}>Yana boşqa nomeringiz bormi? <span className="font-normal text-ink/40">(ixtiyoriy)</span></label>
+          <div className="relative">
+            <Phone size={17} className={fieldIcon} />
+            <PhoneInput id="lead-extra-phone" value={extraPhone} onChange={setExtraPhone} className={inputClass} />
           </div>
         </div>
         <div>

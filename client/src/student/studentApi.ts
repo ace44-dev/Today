@@ -1,3 +1,4 @@
+import type { PartnerMe } from '../services/salesApi';
 import { telegram } from '../telegram/mobile/telegramChrome';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
@@ -193,3 +194,22 @@ export const getTopicTests = () => request<TopicTestUnit[]>('/student/topic-test
 export const openTopicTest = (testId: number) => request<TopicTestOpen>(`/student/topic-tests/${testId}`);
 export const submitTopicTest = (testId: number, answers: Array<number | null>) =>
   request<TopicTestResult>(`/student/topic-tests/${testId}/submit`, { method: 'POST', body: JSON.stringify({ answers }) });
+
+export const getStudentPartner = () => request<PartnerMe>('/partners/me');
+
+export type FeedbackAnswer = 'no' | 'yes' | 'yes2';
+export type FeedbackItem = { target: 'lesson' | 'support' | 'manager'; refId: string; title: string; subjectName: string | null; questions: Array<{ id: number; text: string }> };
+export const getPendingFeedback = () => request<{ coin: number; items: FeedbackItem[] }>('/student/feedback/pending');
+export const submitFeedback = (target: FeedbackItem['target'], refId: string, answers: Record<number, FeedbackAnswer>) =>
+  request<{ saved: boolean; coinsAwarded: number }>('/student/feedback', { method: 'POST', body: JSON.stringify({ target, refId, answers }) });
+
+export type SupportSlot = { date: string; hour: number; free: number };
+export type SupportSlotsView = {
+  capacity: number; maxBookings: number;
+  supports: Array<{ userId: number; name: string; slots: SupportSlot[] }>;
+  mine: Array<{ id: number; supportUserId: number; supportName: string; date: string; hour: number }>;
+};
+export const getSupportSlots = () => request<SupportSlotsView>('/student/support-slots');
+export const bookSupportSlot = (supportUserId: number, date: string, hour: number) =>
+  request<{ id: number }>('/student/support-slots', { method: 'POST', body: JSON.stringify({ supportUserId, date, hour }) });
+export const cancelSupportSlot = (id: number) => request<{ cancelled: boolean }>(`/student/support-slots/${id}/cancel`, { method: 'POST' });

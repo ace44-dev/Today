@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstMonthPaid, firstMonthRequired, nameMatches, phoneKey, pickLead } from './sales-logic.js';
+import { firstMonthPaid, firstMonthRequired, nameMatches, phoneKey, pickLead, isMissedCall, funnelCounts, pickAssignee } from './sales-logic.js';
 
 describe('sales-logic', () => {
   it('telefonni oxirgi 9 raqam bo‘yicha solishtiradi', () => {
@@ -39,5 +39,65 @@ describe('birinchi oylik to‘lov (KPI sharti)', () => {
     expect(firstMonthPaid(400000, 400000)).toBe(true);
     expect(firstMonthPaid(200000, 400000)).toBe(false);
     expect(firstMonthPaid(500000, null)).toBe(false);
+  });
+});
+
+describe('isMissedCall', () => {
+  const at = new Date('2026-12-26T10:00:00Z');
+  const later = (min: number) => new Date(at.getTime() + min * 60_000);
+  it('marks a planned call missed after the grace period', () => {
+    expect(isMissedCall({ status: 'callback', callbackAt: at, missedFor: null }, later(61), 60)).toBe(true);
+    expect(isMissedCall({ status: 'interested', callbackAt: at, missedFor: new Date('2026-12-20T10:00:00Z') }, later(61), 60)).toBe(true);
+  });
+  it('waits until the grace period ends', () => {
+    expect(isMissedCall({ status: 'callback', callbackAt: at, missedFor: null }, later(59), 60)).toBe(false);
+  });
+  it('fines a planned time only once', () => {
+    expect(isMissedCall({ status: 'callback', callbackAt: at, missedFor: at }, later(200), 60)).toBe(false);
+  });
+  it('ignores closed or unplanned leads', () => {
+    expect(isMissedCall({ status: 'enrolled', callbackAt: at, missedFor: null }, later(200), 60)).toBe(false);
+    expect(isMissedCall({ status: 'callback', callbackAt: null, missedFor: null }, later(200), 60)).toBe(false);
+  });
+});
+
+describe('funnelCounts', () => {
+  const row = (o: Partial<{ status: string; visitedAt: unknown; studentId: unknown; firstPaid: boolean; leftEarly: boolean }>) =>
+    ({ status: 'new', visitedAt: null, studentId: null, firstPaid: false, leftEarly: false, ...o });
+  it('counts a lead once as came when visited or linked', () => {
+    expect(funnelCounts([row({}), row({ visitedAt: '2026-12-01' }), row({ studentId: 's1', visitedAt: '2026-12-01' }), row({ studentId: 's2' })]))
+      .toEqual({ leads: 4, came: 3, paid: 0, leftEarly: 0 });
+  });
+  it('paid needs first month; left early needs a linked student who did not pay', () => {
+    expect(funnelCounts([
+      row({ studentId: 's1', firstPaid: true }),
+      row({ studentId: 's2', leftEarly: true }),
+      row({ studentId: 's3', firstPaid: true, leftEarly: true }),
+      row({ leftEarly: true }),
+    ])).toEqual({ leads: 4, came: 3, paid: 2, leftEarly: 1 });
+  });
+});
+
+describe('pickAssignee', () => {
+  const sellers = [{ id: 7, open: 5 }, { id: 3, open: 2 }, { id: 9, open: 2 }];
+  it('gives the lead to the campaign owner when they are a seller', () => {
+    expect(pickAssignee(sellers, 7)).toBe(7);
+  });
+  it('otherwise picks the seller with fewest open leads, lower id on ties', () => {
+    expect(pickAssignee(sellers, 42)).toBe(3);
+    expect(pickAssignee(sellers, null)).toBe(3);
+  });
+  it('returns null when there are no sellers', () => {
+    expect(pickAssignee([], 7)).toBeNull();
+  });
+});
+
+describe('pickLead extra phone', () => {
+  it('matches a lead by its extra phone when the name differs', () => {
+    const candidates = [
+      { id: 1, firstName: 'Ali', lastName: 'Valiyev', phoneKey: '901111111', extraKey: '935555555' },
+      { id: 2, firstName: 'Vali', lastName: 'Aliyev', phoneKey: '902222222' },
+    ];
+    expect(pickLead(candidates, { fullName: 'Hasan Karimov', phones: ['+998 93 555 55 55'] })).toEqual({ leadId: 1, ambiguous: false });
   });
 });

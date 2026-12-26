@@ -564,3 +564,39 @@ a.tp-btn { text-decoration: none; }
 .tp-unitguide { margin-top: 8px; display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: #f0fdf4; font-size: 13px; line-height: 1.45; color: #374151; }
 .tp-unitguide p { margin: 0; }
 .tp-unitguide b { color: #065f46; }
+
+/* Dars: Boşladim / Tugatdim va hisobot */
+.tp-session { display: grid; gap: 10px; padding: 0 16px 14px; }
+.tp-session-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tp-session-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--tp-muted); font-size: 12px; }
+.tp-report { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--tp-line); border-radius: var(--tp-radius); background: #fbfcfb; }
+.tp-report label b, .tp-report > div b { font-size: 13px; }
+.tp-report small { color: var(--tp-muted); font-size: 12px; }
+.tp-report textarea { width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--tp-line); border-radius: 8px; font: inherit; }
+.tp-report p { margin: 0; white-space: pre-wrap; }
+.tp-report img { max-width: 220px; max-height: 160px; border-radius: 8px; object-fit: cover; }
+.tp-report.is-saved .tp-btn { justify-self: start; }
+
+/* Boshqa ilovalar ichida (Telegram) dars tugmalari uchun: faqat ranglar. */
+.tp-inline {
+  --tp-bg: #f6f7f6;
+  --tp-card: #ffffff;
+  --tp-line: #e3e6e4;
+  --tp-ink: #14153a;
+  --tp-muted: #6b7a72;
+  --tp-green: #c6f51d;
+  --tp-on-green: #14153a;
+  --tp-green-ink: #0b7a3b;
+  --tp-green-soft: #e6f6ee;
+  --tp-amber: #98640f;
+  --tp-amber-soft: #fef6e7;
+  --tp-red: #a8483a;
+  --tp-red-soft: #fff1ec;
+  --tp-radius: 10px;
+  color: var(--tp-ink);
+}
+.tp-inline *, .tp-inline *::before, .tp-inline *::after { box-sizing: border-box; }
+.tp-inline button { font: inherit; cursor: pointer; }
+.tp-inline .tp-session { padding: 8px 12px 12px; }
+.tp-btn.is-go, .tp-btn.is-go:hover { border-color: #15803d; background: #16a34a; color: #fff; }
+.tp-btn.is-go:hover { background: #15803d; }

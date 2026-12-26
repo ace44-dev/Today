@@ -35,6 +35,7 @@ Loyiha g'oyalari, qarorlari va rejalari shu papkada. Har g'oya **alohida faylda*
 | 24 | [Qabul imtihoni: oddiy test va CEFR/IELTS skill varağı](24-qabul-imtihoni-skill.md) | Qurildi | 2026-12-17 |
 | 25 | [Ko'p filialli tizim (Urganch, Shovot)](25-filiallar.md) | Qurildi, 7-bosqich va sinov qoldi | 2026-12-17 |
 | 26 | [Qolgan ishlar va muammolar ro'yxati (to'liq audit)](26-qolgan-ishlar-royxati.md) | Jonli ro'yxat | 2026-12-17 |
+| 27 | [Uchrashuv 25.12: to'liq vazifalar ro'yxati (82 band)](27-uchrashuv-2026-12-25.md) | Qaror kutilmoqda | 2026-12-26 |
 
 ## Mayda ishlar (alohida fayl kerak emas)
 

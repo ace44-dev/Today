@@ -60,6 +60,12 @@ export class GroupsController {
     }, scope!, ownerOfRequest(request));
   }
 
+  @Get('waiting')
+  @Roles('superadmin', 'manager', 'head_manager', 'sales')
+  waiting(@CurrentFilial() scope: FilialScope) {
+    return this.groupsService.waiting(scope);
+  }
+
   @Get('teachers')
   @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
   teachers(@CurrentFilial() scope: FilialScope) {

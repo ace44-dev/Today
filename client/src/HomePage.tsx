@@ -138,6 +138,7 @@ const baseLinks: [string, string][] = [
   ["Ustozlar", "#teachers"],
   ["Biz haqimizda", "#about"],
   ["Aloqa", "#application"],
+  ["Bizlar bilan hamkorlik", "/hamkor"],
 ];
 
 const marqueeItems = [

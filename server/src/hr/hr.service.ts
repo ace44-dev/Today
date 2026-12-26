@@ -36,6 +36,9 @@ const COLUMN_BY_FIELD: Record<string, string> = {
 
 const isUnique = (error: unknown) => (error as { code?: string })?.code === '23505';
 
+/** Faol sinov davrining hamma kunlari to'langan (sinov tugagan, qaror kutilmoqda). */
+const PROBATION_DONE = `EXISTS (SELECT 1 FROM hr_probations pr WHERE pr.employee_id = e.id AND pr.status = 'active' AND (SELECT count(*) FROM hr_probation_payments x WHERE x.probation_id = pr.id) >= pr.days)`;
+
 @Injectable()
 export class HrService {
   constructor(private readonly dataSource: DataSource) {}
@@ -52,7 +55,12 @@ export class HrService {
       params.push(`%${q.replace(/[%_\\]/g, (ch) => `\\${ch}`)}%`);
       where.push(`(${FULL_NAME} ILIKE $${params.length} OR e.phone ILIKE $${params.length} OR e.pinfl ILIKE $${params.length})`);
     }
-    if (query.status && (EMPLOYEE_STATUSES as readonly string[]).includes(query.status)) {
+    // "Sinov tugaganlar": sinovda, lekin hamma sinov kunlari o'tgan (qaror kutilmoqda); "Sinovdagilar" — hali tugamaganlar.
+    if (query.status === 'probation_done') {
+      where.push(`e.status = 'probation' AND ${PROBATION_DONE}`);
+    } else if (query.status === 'probation') {
+      where.push(`e.status = 'probation' AND NOT ${PROBATION_DONE}`);
+    } else if (query.status && (EMPLOYEE_STATUSES as readonly string[]).includes(query.status)) {
       params.push(query.status);
       where.push(`e.status = $${params.length}`);
     }
@@ -69,6 +77,7 @@ export class HrService {
       `SELECT count(*)::int AS total,
               count(*) FILTER (WHERE e.status = 'active')::int AS active,
               count(*) FILTER (WHERE e.status = 'probation')::int AS probation,
+              count(*) FILTER (WHERE e.status = 'probation' AND ${PROBATION_DONE})::int AS "probationDone",
               count(*) FILTER (WHERE e.status = 'leave')::int AS leave,
               count(*) FILTER (WHERE e.status = 'dismissed')::int AS dismissed
        FROM employees e WHERE ${this.scopeSql(scope, '$1')}`,

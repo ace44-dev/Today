@@ -100,11 +100,16 @@ export function parseSheetRows(rows: string[][]): SheetResult {
   let skipped = 0;
   for (const row of body) {
     const text = (row[textCol] ?? '').slice(0, 1000);
-    const options = optionCols.map((c) => stripOptionLabel(row[c] ?? '')).filter(Boolean).slice(0, 6);
+    // Harf/raqam javob to'liq ustunlar bo'yicha topiladi, keyin bo'sh variantlar tashlanadi (B bo'sh, javob C bo'lsa C qoladi).
+    const cells = optionCols.map((c) => stripOptionLabel(row[c] ?? ''));
     const answer = correctCol >= 0 ? (row[correctCol] ?? '').trim() : '';
+    let cellIndex = -1;
+    if (/^[A-Fa-f]$/.test(answer)) cellIndex = answer.toUpperCase().charCodeAt(0) - 65;
+    else if (/^[1-6]$/.test(answer)) cellIndex = Number(answer) - 1;
+    const kept = cells.map((text, i) => ({ text, i })).filter((o) => o.text).slice(0, 6);
+    const options = kept.map((o) => o.text);
     let correct = -1;
-    if (/^[A-Fa-f]$/.test(answer)) correct = answer.toUpperCase().charCodeAt(0) - 65;
-    else if (/^[1-6]$/.test(answer)) correct = Number(answer) - 1;
+    if (cellIndex >= 0) correct = kept.findIndex((o) => o.i === cellIndex);
     else if (answer) correct = options.findIndex((o) => o.toLowerCase() === answer.toLowerCase());
     const unique = correct >= 0 && correct < options.length ? dedupe(options, correct) : null;
     if (text.length < 3 || !unique) { skipped += 1; continue; }

@@ -24,6 +24,7 @@ import { SettingsModule } from './settings/settings.module.js';
 import { PublisherModule } from './publisher/publisher.module.js';
 import { SchoolModule } from './school/school.module.js';
 import { StudentModule } from './student/student.module.js';
+import { QualityModule } from './quality/quality.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { ExamTabletsModule } from './exam-tablets/exam-tablets.module.js';
@@ -102,6 +103,7 @@ import { HealthController } from './health.controller.js';
     PublisherModule,
     SchoolModule,
     StudentModule,
+    QualityModule,
     NotificationsModule,
     AiModule,
     TelegramModule,

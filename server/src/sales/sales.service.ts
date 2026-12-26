@@ -1,14 +1,17 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
-import { awardKpi } from '../kpi/kpi-rules.js';
-import { firstMonthPaid, firstMonthRequired, makeSlug, phoneKey, pickLead } from './sales-logic.js';
+import { awardKpi, recordKpi } from '../kpi/kpi-rules.js';
+import { partnerRewardFor } from './partners-logic.js';
+import { firstMonthPaid, firstMonthRequired, funnelCounts, isMissedCall, pickAssignee, makeSlug, phoneKey, pickLead } from './sales-logic.js';
+
+const MISSED_SWEEP_MS = 10 * 60_000;
 
 type Actor = { sub: number; role: string };
 type Db = DataSource | EntityManager;
 
-export const LEAD_STATUSES = ['new', 'no_answer', 'callback', 'interested', 'visit_planned', 'enrolled', 'rejected'] as const;
+export const LEAD_STATUSES = ['new', 'no_answer', 'callback', 'interested', 'visit_planned', 'enrolled', 'rejected', 'missed', 'visited'] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
-export const CALL_RESULTS = ['no_answer', 'callback', 'interested', 'visit_planned', 'rejected', 'note'] as const;
+export const CALL_RESULTS = ['no_answer', 'callback', 'interested', 'visit_planned', 'visited', 'rejected', 'note'] as const;
 export type CallResult = (typeof CALL_RESULTS)[number];
 export const CAMPAIGN_CHANNELS = ['instagram', 'telegram', 'facebook', 'youtube', 'other'] as const;
 
@@ -16,19 +19,21 @@ export const CAMPAIGN_CHANNELS = ['instagram', 'telegram', 'facebook', 'youtube'
 const LINK_ROLES = ['superadmin', 'manager', 'head_manager'];
 
 export type ChildInput = { firstName: string; lastName?: string; birthDate?: string; course?: string };
-export type PublicLeadInput = { phone: string; parentName?: string; campaign?: string; note?: string; children: ChildInput[] };
+export type PublicLeadInput = { phone: string; extraPhone?: string; parentName?: string; campaign?: string; partner?: string; note?: string; children: ChildInput[] };
 
 const LEAD_SELECT = `
   SELECT l.id, l.source, l.campaign_id AS "campaignId", c.name AS "campaignName", c.channel AS "campaignChannel",
          l.family_id AS "familyId", l.first_name AS "firstName", l.last_name AS "lastName", l.birth_date::text AS "birthDate",
-         l.phone, l.parent_name AS "parentName", l.course, l.note, l.status, l.callback_at AS "callbackAt",
+         l.phone, l.extra_phone AS "extraPhone", l.parent_name AS "parentName", l.course, l.note, l.status, l.callback_at AS "callbackAt",
          l.assignee_id AS "assigneeId", a.full_name AS "assigneeName", l.student_id AS "studentId", si.full_name AS "studentName",
          l.matched_at AS "matchedAt", l.created_at AS "createdAt", l.updated_at AS "updatedAt",
+         l.partner_id AS "partnerId", pt.full_name AS "partnerName", pt.kind AS "partnerKind", pt.phone AS "partnerPhone",
          (SELECT count(*)::int FROM sales_calls sc WHERE sc.lead_id = l.id) AS "calls",
          dup.id AS "sameBirthLeadId", dup.name AS "sameBirthLeadName", dup.same_family AS "sameBirthTwin",
          (SELECT count(*)::int FROM sales_leads o WHERE o.birth_date = l.birth_date AND o.id <> l.id) AS "sameBirthCount"
   FROM sales_leads l
   LEFT JOIN sales_campaigns c ON c.id = l.campaign_id
+  LEFT JOIN sales_partners pt ON pt.id = l.partner_id
   LEFT JOIN users a ON a.id = l.assignee_id
   LEFT JOIN student_intakes si ON si.id = l.student_id
   LEFT JOIN LATERAL (
@@ -72,8 +77,8 @@ export async function matchLeadForIntake(
 ): Promise<{ leadId: number | null; ambiguous: boolean }> {
   const birth = /^\d{4}-\d{2}-\d{2}$/.test(intake.birthDate ?? '') ? intake.birthDate! : null;
   if (!birth) return { leadId: null, ambiguous: false };
-  const candidates: { id: number; firstName: string; lastName: string; phoneKey: string }[] = await db.query(
-    `SELECT id, first_name AS "firstName", last_name AS "lastName", phone_digits AS "phoneKey"
+  const candidates: { id: number; firstName: string; lastName: string; phoneKey: string; extraKey: string | null }[] = await db.query(
+    `SELECT id, first_name AS "firstName", last_name AS "lastName", phone_digits AS "phoneKey", extra_phone_digits AS "extraKey"
      FROM sales_leads WHERE birth_date = $1::date AND student_id IS NULL AND created_at > now() - interval '18 months'`,
     [birth],
   );
@@ -85,7 +90,7 @@ export async function matchLeadForIntake(
 
 async function linkLead(db: Db, leadId: number, studentId: string, studentName: string, actorId: number | null): Promise<void> {
   const [lead] = await updateReturning<{ assigneeId: number | null; firstName: string; lastName: string }>(db,
-    `UPDATE sales_leads SET student_id = $2, matched_at = now(), matched_by = $3, status = 'enrolled', updated_at = now()
+    `UPDATE sales_leads SET student_id = $2, matched_at = now(), matched_by = $3, status = 'enrolled', visited_at = coalesce(visited_at, now()), updated_at = now()
      WHERE id = $1 AND student_id IS NULL RETURNING assignee_id AS "assigneeId", first_name AS "firstName", last_name AS "lastName"`,
     [leadId, studentId, actorId],
   );
@@ -107,8 +112,9 @@ async function linkLead(db: Db, leadId: number, studentId: string, studentName: 
  */
 export async function settleLeadKpi(db: Db, studentId: string): Promise<boolean> {
   const [lead] = await db.query(
-    `SELECT l.id, l.assignee_id AS "assigneeId", si.full_name AS "studentName"
-       FROM sales_leads l JOIN student_intakes si ON si.id = l.student_id WHERE l.student_id = $1 AND l.assignee_id IS NOT NULL LIMIT 1`,
+    `SELECT l.id, l.assignee_id AS "assigneeId", l.partner_id AS "partnerId", si.full_name AS "studentName"
+       FROM sales_leads l JOIN student_intakes si ON si.id = l.student_id
+      WHERE l.student_id = $1 AND (l.assignee_id IS NOT NULL OR l.partner_id IS NOT NULL) LIMIT 1`,
     [studentId],
   );
   if (!lead) return false;
@@ -119,8 +125,51 @@ export async function settleLeadKpi(db: Db, studentId: string): Promise<boolean>
   );
   const [{ paid }] = await db.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS paid FROM payments WHERE student_id = $1`, [studentId]);
   if (!firstMonthPaid(Number(paid), firstMonthRequired(fees.map((row) => row.fee)))) return false;
-  await awardKpi(db, { userId: lead.assigneeId, ruleKey: 'sales_enrolled', refType: 'lead', refId: lead.id, label: `Sotuv: ${lead.studentName}` });
+  if (lead.assigneeId) {
+    await awardKpi(db, {
+      userId: lead.assigneeId, ruleKey: lead.partnerId ? 'sales_enrolled_partner' : 'sales_enrolled', refType: 'lead', refId: lead.id,
+      label: `${lead.partnerId ? 'Hamkor lidi' : 'Sotuv'}: ${lead.studentName}`,
+    });
+  }
+  if (lead.partnerId) await rewardPartner(db, { id: lead.id, partnerId: lead.partnerId, studentId, studentName: lead.studentName });
   return true;
+}
+
+/** Hamkor hamyoniga bir lid uchun bir marta mukofot yoziladi (lead_id UNIQUE). */
+async function rewardPartner(db: Db, lead: { id: number; partnerId: number; studentId: string; studentName: string }): Promise<void> {
+  const [settings] = await db.query(`SELECT partner_reward::float8 AS reward FROM sales_settings WHERE id = 1`);
+  // Telefonlar oxirgi 9 raqam bo'yicha solishtiriladi: hamkor o'z farzandini o'zi chaqirgan bo'lsa mukofot yozilmaydi.
+  const [partner] = await db.query(
+    `SELECT p.id, p.student_id AS "studentId", p.user_id AS "userId",
+            array_remove(ARRAY[p.phone_digits, right(regexp_replace(coalesce(u.phone, ''), '\\D', '', 'g'), 9),
+              right(regexp_replace(coalesce(si.phone1, ''), '\\D', '', 'g'), 9), right(regexp_replace(coalesce(si.phone2, ''), '\\D', '', 'g'), 9)], '') AS phones
+       FROM sales_partners p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN student_intakes si ON si.id = p.student_id
+      WHERE p.id = $1`,
+    [lead.partnerId],
+  );
+  const [leadRow] = await db.query(
+    `SELECT l.assignee_id AS "assigneeId",
+            array_remove(ARRAY[l.phone_digits, coalesce(l.extra_phone_digits, ''),
+              right(regexp_replace(coalesce(si.phone1, ''), '\\D', '', 'g'), 9), right(regexp_replace(coalesce(si.phone2, ''), '\\D', '', 'g'), 9),
+              right(regexp_replace(coalesce(si.father_phone, ''), '\\D', '', 'g'), 9), right(regexp_replace(coalesce(si.mother_phone, ''), '\\D', '', 'g'), 9)], '') AS phones
+       FROM sales_leads l LEFT JOIN student_intakes si ON si.id = l.student_id WHERE l.id = $1`,
+    [lead.id],
+  );
+  const amount = partnerRewardFor(
+    { partnerId: lead.partnerId, studentId: lead.studentId, phones: leadRow?.phones ?? [], assigneeId: leadRow?.assigneeId ?? null },
+    partner ?? null, Number(settings?.reward ?? 0),
+  );
+  if (amount <= 0) return;
+  const inserted = await db.query(
+    `INSERT INTO sales_partner_rewards (partner_id, lead_id, amount) VALUES ($1, $2, $3) ON CONFLICT (lead_id) DO NOTHING RETURNING id`,
+    [lead.partnerId, lead.id, amount],
+  );
+  if (inserted.length && partner.userId) {
+    await db.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'sales', 'Hamkorlik mukofoti', $2)`,
+      [partner.userId, `${lead.studentName} sizning havolangiz orqali keldi va birinchi oyni töladi. Hamyoningizga ${amount.toLocaleString('ru-RU')} söm yozildi.`],
+    );
+  }
 }
 
 /** Saytdagi "ariza qoldirish" formasidan kelgan ariza sotuv bo'limida lead bo'ladi (tug'ilgan sanasiz) va sotuvchilarga xabar boradi. */
@@ -142,8 +191,58 @@ export async function createLeadFromApplication(db: Db, application: { fullName:
 }
 
 @Injectable()
-export class SalesService {
+export class SalesService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(SalesService.name);
+  private timer: NodeJS.Timeout | null = null;
+
   constructor(private readonly dataSource: DataSource) {}
+
+  onModuleInit() {
+    if (process.env.NODE_ENV === 'test') return;
+    const run = () => void this.sweepMissedCalls().catch((error) => this.logger.warn(`Ötkazib yuborilgan qöng'iroqlar: ${error instanceof Error ? error.message : error}`));
+    this.timer = setInterval(run, MISSED_SWEEP_MS);
+    this.timer.unref();
+    run();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Belgilangan vaqtda qo'ng'iroq qilinmagan lidlar "Kelishildi, gaplashilmadi"ga o'tadi; jarima sozlangan bo'lsa sotuvchidan ayriladi. */
+  async sweepMissedCalls(now = new Date()): Promise<number> {
+    const [settings] = await this.dataSource.query(`SELECT missed_grace_min AS "graceMin", missed_fine AS "fine" FROM sales_settings WHERE id = 1`);
+    const graceMin = Number(settings?.graceMin ?? 60);
+    const fine = Number(settings?.fine ?? 0);
+    const rows: { id: number; status: string; callbackAt: Date | null; missedFor: Date | null; assigneeId: number | null; name: string }[] = await this.dataSource.query(
+      `SELECT id, status, callback_at AS "callbackAt", missed_for AS "missedFor", assignee_id AS "assigneeId", trim(first_name || ' ' || last_name) AS name
+         FROM sales_leads WHERE status IN ('callback', 'interested', 'no_answer') AND callback_at IS NOT NULL
+          AND callback_at < $1::timestamptz - make_interval(mins => $2)`,
+      [now.toISOString(), graceMin],
+    );
+    let count = 0;
+    for (const lead of rows.filter((row) => isMissedCall(row, now, graceMin))) {
+      await this.dataSource.transaction(async (db) => {
+        // Shartlar UPDATE ichida qayta tekshiriladi: tanlangandan keyin sotuvchi vaqtni ko'chirgan bo'lsa, jarima yozilmaydi.
+        const [updated] = await updateReturning<{ id: number; at: string; callbackAt: Date }>(db,
+          `UPDATE sales_leads SET status = 'missed', missed_for = callback_at, updated_at = now()
+            WHERE id = $1 AND status IN ('callback', 'interested', 'no_answer') AND callback_at IS NOT NULL
+              AND missed_for IS DISTINCT FROM callback_at AND callback_at < $2::timestamptz - make_interval(mins => $3)
+            RETURNING id, callback_at AS "callbackAt", (extract(epoch FROM callback_at) * 1000000)::bigint::text AS "at"`,
+          [lead.id, now.toISOString(), graceMin]);
+        if (!updated) return;
+        count += 1;
+        if (!lead.assigneeId) return;
+        const when = new Date(updated.callbackAt).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short' });
+        if (fine > 0) {
+          await recordKpi(db, { userId: lead.assigneeId, ruleKey: 'penalty', amount: -fine, refType: 'sales_missed', refId: `${lead.id}:${updated.at}`, label: `Qöng‘iroq ötkazib yuborildi: ${lead.name} (${when})` });
+        }
+        await db.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'sales', $2, $3)`,
+          [lead.assigneeId, 'Qöng‘iroq ötkazib yuborildi', `${lead.name} bilan ${when} da kelişilgan qöng‘iroq qilinmadi.${fine > 0 ? ` Jarima: ${fine.toLocaleString('ru-RU')} söm.` : ''}`]);
+      });
+    }
+    return count;
+  }
 
   /** Saytdagi va reklama havolasidagi forma: har farzand alohida lead, bitta oila raqami bilan. */
   createPublic(input: PublicLeadInput) {
@@ -154,6 +253,9 @@ export class SalesService {
     const phone = cleanName(input.phone, 30);
     const digits = phoneKey(phone);
     if (digits.length !== 9) throw new BadRequestException('Telefon raqamini to‘g‘ri kiriting.');
+    const extraPhone = cleanName(input.extraPhone, 30);
+    const extraDigits = extraPhone ? phoneKey(extraPhone) : '';
+    if (extraPhone && extraDigits.length !== 9) throw new BadRequestException('Qo‘shimcha telefon raqamini to‘g‘ri kiriting.');
     const children = (input.children ?? []).slice(0, 5);
     if (children.length === 0) throw new BadRequestException('Kamida bitta o‘quvchi ismini yozing.');
     const rows = children.map((child) => {
@@ -162,18 +264,33 @@ export class SalesService {
       return { firstName, lastName: cleanName(child.lastName), birthDate: validBirthDate(child.birthDate), course: cleanName(child.course, 150) || null };
     });
     let campaignId: number | null = null;
+    let campaignOwner: number | null = null;
     if (input.campaign) {
-      const [campaign] = await this.dataSource.query(`SELECT id FROM sales_campaigns WHERE slug = $1 AND is_active`, [input.campaign.trim().toLowerCase().slice(0, 40)]);
+      const [campaign] = await this.dataSource.query(`SELECT id, created_by AS "ownerId" FROM sales_campaigns WHERE slug = $1 AND is_active`, [input.campaign.trim().toLowerCase().slice(0, 40)]);
       campaignId = campaign?.id ?? null;
+      campaignOwner = campaign?.ownerId ?? null;
+    }
+    let partnerId: number | null = null;
+    if (input.partner) {
+      const [partner] = await this.dataSource.query(`SELECT id FROM sales_partners WHERE slug = $1 AND is_active`, [input.partner.trim().toLowerCase().slice(0, 40)]);
+      partnerId = partner?.id ?? null;
+    }
+    let assigneeId = opts.assigneeId;
+    if (!opts.source) {
+      const sellers: { id: number; open: number }[] = await this.dataSource.query(
+        `SELECT u.id, (SELECT count(*) FROM sales_leads l WHERE l.assignee_id = u.id AND l.status NOT IN ('enrolled', 'rejected'))::int AS open
+         FROM users u WHERE u.role = 'sales' AND u.is_active`,
+      );
+      assigneeId = pickAssignee(sellers, campaignOwner);
     }
     return this.dataSource.transaction(async (db) => {
       const ids: number[] = [];
       for (const row of rows) {
         const [lead] = await db.query(
-          `INSERT INTO sales_leads (source, campaign_id, first_name, last_name, birth_date, phone, phone_digits, parent_name, course, note, assignee_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+          `INSERT INTO sales_leads (source, campaign_id, first_name, last_name, birth_date, phone, phone_digits, parent_name, course, note, assignee_id, extra_phone, extra_phone_digits, partner_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
           [opts.source ?? (campaignId ? 'campaign' : 'site'), campaignId, row.firstName, row.lastName, row.birthDate, phone, digits,
-            cleanName(input.parentName, 120) || null, row.course, cleanName(input.note, 1000) || null, opts.assigneeId],
+            cleanName(input.parentName, 120) || null, row.course, cleanName(input.note, 1000) || null, assigneeId, extraPhone || null, extraDigits || null, partnerId],
         );
         ids.push(lead.id);
       }
@@ -193,11 +310,12 @@ export class SalesService {
     );
   }
 
-  async list(actor: Actor, filter: { status?: string; mine?: boolean; q?: string; due?: boolean }) {
+  async list(actor: Actor, filter: { status?: string; mine?: boolean; q?: string; due?: boolean; partner?: boolean }) {
     const where: string[] = [];
     const params: unknown[] = [];
     if (filter.status && (LEAD_STATUSES as readonly string[]).includes(filter.status)) { params.push(filter.status); where.push(`l.status = $${params.length}`); }
     if (filter.mine) { params.push(actor.sub); where.push(`l.assignee_id = $${params.length}`); }
+    if (filter.partner !== undefined) where.push(filter.partner ? 'l.partner_id IS NOT NULL' : 'l.partner_id IS NULL');
     if (filter.due) where.push(`l.status IN ('callback', 'no_answer', 'interested') AND l.callback_at IS NOT NULL AND l.callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day'`);
     const q = (filter.q ?? '').trim();
     if (q) {
@@ -228,7 +346,26 @@ export class SalesService {
       [actor.sub],
     );
     const [rule] = await this.dataSource.query(`SELECT amount, active FROM kpi_rules WHERE key = 'sales_enrolled'`);
-    return { items, stats: { ...stats, myMonthKpi: kpi.amount }, kpiRule: rule ?? null, canLink: LINK_ROLES.includes(actor.role) };
+    return { items, stats: { ...stats, myMonthKpi: kpi.amount }, funnel: await this.monthFunnel(), kpiRule: rule ?? null, canLink: LINK_ROLES.includes(actor.role) };
+  }
+
+  /** Shu oy kelgan arizalar voronkasi: ariza → keldi → birinchi oyni to'ladi / to'lamay ketdi. */
+  async monthFunnel() {
+    const rows: Array<{ status: string; visitedAt: unknown; studentId: unknown; paid: number; fees: Array<number | null> | null; departed: boolean; inGroup: boolean }> = await this.dataSource.query(
+      `SELECT l.status, l.visited_at AS "visitedAt", l.student_id AS "studentId",
+              coalesce((SELECT sum(p.amount) FROM payments p WHERE p.student_id = l.student_id), 0)::float8 AS paid,
+              (SELECT array_agg(COALESCE(m.first_month_fee, m.monthly_fee_override, g.monthly_fee)::float8)
+                 FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.student_id = l.student_id) AS fees,
+              EXISTS (SELECT 1 FROM group_departures d WHERE d.student_id = l.student_id) AS departed,
+              EXISTS (SELECT 1 FROM group_members m WHERE m.student_id = l.student_id) AS "inGroup"
+       FROM sales_leads l
+       WHERE l.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'`,
+    );
+    return funnelCounts(rows.map((row) => ({
+      status: row.status, visitedAt: row.visitedAt, studentId: row.studentId,
+      firstPaid: firstMonthPaid(Number(row.paid), firstMonthRequired(row.fees ?? [])),
+      leftEarly: row.departed && !row.inGroup,
+    })));
   }
 
   async detail(id: number) {
@@ -254,7 +391,7 @@ export class SalesService {
   }
 
   /** Qo'ng'iroq natijasi: lead holati yangilanadi; leadni hali hech kim olmagan bo'lsa, qo'ng'iroq qilgan sotuvchiga biriktiriladi. */
-  async addCall(id: number, actor: Actor, input: { result: CallResult; note?: string; callbackAt?: string }) {
+  async addCall(id: number, actor: Actor, input: { result: CallResult; note?: string; callbackAt?: string; filialId?: number }) {
     const note = cleanName(input.note, 2000);
     if (input.result === 'note' && !note) throw new BadRequestException('Izoh yozing.');
     const callbackAt = input.callbackAt ? new Date(input.callbackAt) : null;
@@ -262,6 +399,7 @@ export class SalesService {
     if ((input.result === 'callback' || input.result === 'visit_planned') && !callbackAt) {
       throw new BadRequestException(input.result === 'callback' ? 'Qachon qayta qo‘ng‘iroq qilishni belgilang.' : 'Markazga qachon kelishini belgilang.');
     }
+    if (input.result === 'visited' && !input.filialId) throw new BadRequestException('Qaysi filialga kelganini tanlang.');
     return this.dataSource.transaction(async (db) => {
       const [lead] = await db.query(`SELECT id, status, assignee_id AS "assigneeId" FROM sales_leads WHERE id = $1 FOR UPDATE`, [id]);
       if (!lead) throw new NotFoundException('Lead topilmadi.');
@@ -273,10 +411,19 @@ export class SalesService {
       const status = input.result === 'note' ? (lead.status === 'new' ? 'no_answer' : lead.status) : input.result;
       await db.query(
         `UPDATE sales_leads SET status = $2, callback_at = $3, updated_at = now(),
+                visited_at = CASE WHEN $2 = 'visited' THEN coalesce(visited_at, now()) ELSE visited_at END,
                 assignee_id = coalesce(assignee_id, CASE WHEN $5 = 'sales' THEN $4::int END)
          WHERE id = $1`,
-        [id, status, status === 'rejected' ? null : callbackAt, actor.sub, actor.role],
+        [id, status, status === 'rejected' || status === 'visited' ? null : callbackAt, actor.sub, actor.role],
       );
+      if (status === 'visited' && lead.status !== 'visited') {
+        const [info] = await db.query(`SELECT trim(first_name || ' ' || last_name) AS name, phone, course FROM sales_leads WHERE id = $1`, [id]);
+        await db.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body)
+           SELECT id, 'sales', 'Sotuvdan odam keldi', $1 FROM users WHERE role = 'manager' AND is_active AND filial_id = $2`,
+          [`${info.name} (${info.phone}${info.course ? `, ${info.course}` : ''}) markazga keldi. Qabulda ro‘yxatdan o‘tkazing (lead #${id}).`, input.filialId],
+        );
+      }
       return { ok: true };
     });
   }
@@ -294,7 +441,7 @@ export class SalesService {
 
   /** Telefon orqali kelgan arizani sotuvchi o'zi kiritadi (o'ziga biriktiriladi). */
   createManual(actor: Actor, input: PublicLeadInput) {
-    return this.createLeads({ ...input, campaign: undefined }, { source: 'manual', assigneeId: actor.role === 'sales' ? actor.sub : null });
+    return this.createLeads({ ...input, campaign: undefined, partner: undefined }, { source: 'manual', assigneeId: actor.role === 'sales' ? actor.sub : null });
   }
 
   staff() {

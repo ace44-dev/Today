@@ -49,6 +49,7 @@ const GroupsPage = lazyPage(() => import('./admin/GroupsPage'));
 const UsersPage = lazyPage(() => import('./admin/UsersPage'));
 const SalariesPage = lazyPage(() => import('./admin/SalariesPage'));
 const FinesPage = lazyPage(() => import('./admin/FinesPage'));
+const LessonControlPage = lazyPage(() => import('./admin/LessonControlPage'));
 const EmployeesImportPage = lazyPage(() => import('./admin/EmployeesImportPage'));
 const HrAttendancePage = lazyPage(() => import('./admin/HrAttendancePage'));
 const HrGradingPage = lazyPage(() => import('./admin/HrGrading'));
@@ -82,7 +83,9 @@ const SupportShell = lazyPage(() => import('./support/SupportShell'));
 const SalesShell = lazyPage(() => import('./sales/SalesShell'));
 const LeadsPage = lazyPage(() => import('./sales/LeadsPage'));
 const CampaignsPage = lazyPage(() => import('./sales/CampaignsPage'));
+const WaitingGroupsPage = lazyPage(() => import('./sales/WaitingGroupsPage'));
 const CourseLeadPage = lazyPage(() => import('./sales/CourseLeadPage'));
+const PartnerPage = lazyPage(() => import('./sales/PartnerPage'));
 const SupportEarningsPage = lazyPage(() => import('./support/SupportEarningsPage'));
 const MakeupsPage = lazyPage(() => import('./makeups/MakeupsPage'));
 const AnalyticsPage = lazyPage(() => import('./admin/AnalyticsPage'));
@@ -101,6 +104,9 @@ const PanelHome = lazyPage(() => import('./admin/PanelHome'));
 const TeacherLayout = lazyPage(() => import('./teacher/TeacherLayout'));
 const TeacherTodayPage = lazyPage(() => import('./teacher/TeacherTodayPage'));
 const TeacherTasksPage = lazyPage(() => import('./teacher/TeacherTasksPage'));
+const WeeklyReviewPage = lazyPage(() => import('./quality/WeeklyReviewPage'));
+const SupportBookingsPage = lazyPage(() => import('./quality/SupportBookingsPage'));
+const QualityPage = lazyPage(() => import('./quality/QualityPage'));
 const TeacherGroupPage = lazyPage(() => import('./teacher/TeacherGroupPage'));
 const TeacherStudentPage = lazyPage(() => import('./teacher/TeacherStudentPage'));
 const TeacherResultsPage = lazyPage(() => import('./teacher/TeacherResultsPage'));
@@ -207,10 +213,12 @@ function panelRoutes(base: string) {
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="lesson-control" element={<LessonControlPage />} />
             <Route path="results" element={<ResultsReviewPage />} />
             <Route path="ended-groups" element={<EndedGroupsPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="makeups" element={<MakeupsPage mode="manage" />} />
+            <Route path="quality" element={<QualityPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
@@ -359,6 +367,8 @@ function supportRoutes(prefix: string) {
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="earnings" element={<SupportEarningsPage />} />
+        <Route path="bookings" element={<SupportBookingsPage />} />
+        <Route path="weekly-review" element={<WeeklyReviewPage />} />
       </Route>
     </Route>
   );
@@ -371,6 +381,7 @@ function salesRoutes(prefix: string) {
       <Route path={prefix || '/'} element={<SalesShell />}>
         <Route index element={<LeadsPage />} />
         <Route path="campaigns" element={<CampaignsPage />} />
+        <Route path="waiting-groups" element={<WaitingGroupsPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="profile" element={<ProfilePage />} />
@@ -573,6 +584,7 @@ export default function App() {
                 <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
                 <Route path="tasks" element={<TeacherTasksPage />} />
+                <Route path="weekly-review" element={<WeeklyReviewPage />} />
                 <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
                 <Route path="journal" element={<TeacherGroupPicker />} />
@@ -600,6 +612,7 @@ export default function App() {
           <>
             <Route path="/" element={<HomePage />} />
             <Route path="/kurs" element={<CourseLeadPage />} />
+            <Route path="/hamkor" element={<PartnerPage />} />
             <Route path="/login" element={<SharedLoginEntry />} />
             <Route path="/admin/login" element={<LoginAliasRedirect />} />
             <Route path="/qabul/login" element={<LoginAliasRedirect />} />
@@ -624,6 +637,7 @@ export default function App() {
                 <Route path="today" element={<TeacherTodayPage />} />
                 <Route path="schedule" element={<TeacherSchedulePage />} />
                 <Route path="tasks" element={<TeacherTasksPage />} />
+                <Route path="weekly-review" element={<WeeklyReviewPage />} />
                 <Route path="groups" element={<TeacherGroupsPage />} />
                 <Route path="groups/:groupId" element={<TeacherGroupPage />} />
                 <Route path="journal" element={<TeacherGroupPicker />} />

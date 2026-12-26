@@ -4,6 +4,9 @@ import { BookOpenCheck, Landmark, RotateCcw, Trophy, CalendarDays, Check, MapPin
 import { markSignedOut } from './telegramApi';
 import { attachHomeworkPdf } from '../services/homeworkPdf';
 import { getAdminToken, getAdminUser, isTeacherLoggedIn, logoutAdmin } from '../services/auth';
+import LessonSession from '../teacher/LessonSession';
+import '../teacher/tp.css';
+import { getTodayLessons, type TodayLessonItem } from '../services/teacherApi';
 import { getTeacherDashboard, getTeacherJournal, saveTeacherJournal, type AttendanceWindow, type JournalRosterEntry, type TeacherDashboardData, type TeacherDashboardLesson, type TeacherGroup } from '../services/teacherApi';
 import { currentMonthKey, kpiLedger, monthKey } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
@@ -99,6 +102,13 @@ export default function TelegramTeacherApp() {
   const [phase, setPhase] = useState<'attendance' | 'grades'>('attendance');
   const selRef = useRef<HTMLLIElement>(null);
   const [mode, setMode] = useState<'schedule' | 'groups'>('schedule');
+  const [sessions, setSessions] = useState<TodayLessonItem[]>([]);
+  const loadSessions = useCallback(() => { if (!isTeacherLoggedIn() || !getAdminToken()) return; getTodayLessons().then((r) => setSessions(r.lessons)).catch(() => undefined); }, []);
+  useEffect(() => {
+    loadSessions();
+    const timer = window.setInterval(loadSessions, 60_000);
+    return () => window.clearInterval(timer);
+  }, [loadSessions]);
   const [saved, setSaved] = useState('');
   const messages = useMessages();
   // Murojaatlarga kelgan javoblar soni (tab belgisi uchun); ekran ochilmasa ham har daqiqada yangilanadi.
@@ -344,7 +354,10 @@ export default function TelegramTeacherApp() {
             <span className="m-card-time"><b>{item.start || '—'}</b><small>{item.end}</small></span>
             <span className="m-card-body"><b>{item.group.name}</b><small>{[item.lesson?.topic, `${item.group.studentCount} öquvçi`].filter(Boolean).join(' · ')}</small></span>
             <ChevronRight size={18} className="m-chev" />
-          </button></li>)}</ul> : <p className="m-daysum">Bugun dars yöq.</p>}
+          </button>{(() => {
+            const session = sessions.find((x) => x.groupId === item.group.id && x.startTime === item.start);
+            return session ? <div className="tp-inline"><LessonSession item={session} onChange={loadSessions} /></div> : null;
+          })()}</li>)}</ul> : <p className="m-daysum">Bugun dars yöq.</p>}
         </Section>
         {planDays.filter(([date]) => date !== today).map(([date, lessons]) => <Section key={date} title={dayHeading(date)}>
           <ul className="m-cards">{lessons.map((lesson) => {

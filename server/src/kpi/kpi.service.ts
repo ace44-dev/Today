@@ -216,7 +216,9 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
     const [rule] = await this.dataSource.query(`SELECT key, kind, currency, usd_rate AS "usdRate" FROM kpi_rules WHERE key = $1`, [key]);
     if (!rule) throw new NotFoundException('Bunday KPI qoidasi yöq.');
     const isPlan = rule.kind === 'plan';
-    if (!isPlan && (dto.currency !== undefined || dto.usdRate !== undefined || dto.graceDays !== undefined || dto.minPercent !== undefined)) {
+    // Umumiy xodim davomati KPI'sining chegarasi (%) ham shu maydonda.
+    const allowsMin = isPlan || key === 'hr_staff_attendance';
+    if (!isPlan && (dto.currency !== undefined || dto.usdRate !== undefined || dto.graceDays !== undefined || (dto.minPercent !== undefined && !allowsMin))) {
       throw new BadRequestException('Valyuta, kurs, muddat va minimal foiz faqat plan qoidasi uçun.');
     }
     if (dto.discountScaled !== undefined && key !== 'deal_agreed') {

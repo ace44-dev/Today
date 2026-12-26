@@ -182,6 +182,7 @@ export default function GroupsPage() {
                     <td className="min-w-[170px] px-3 py-3.5"><strong className="block text-gray-900"><FilialTag id={group.filialId} />{group.name}</strong>
                       <small className="block whitespace-nowrap text-gray-500">{group.subject} · {levelName(group.subject, group.level)}</small>
                       {group.endedAt ? <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">Tugatilgan · natija {group.resultDeadline} gacha</span>
+                        : !group.isActive && !group.activatedAt ? <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Kutilayotgan</span>
                         : !group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>
@@ -314,6 +315,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [subject, setSubject] = useState(SUBJECTS[0]);
   const [level, setLevel] = useState(1);
   const [capacity, setCapacity] = useState(15);
+  const [pending, setPending] = useState(false);
   const [roomId, setRoomId] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]);
   const [teachers, setTeachers] = useState<Array<{ id: number; fullName: string }>>([]);
@@ -333,7 +335,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
     setSaving(true);
     setError("");
     try {
-      await createGroup({ name: name.trim(), subject, level, capacity, roomId: roomId ? Number(roomId) : null, teacherId: teacherId ? Number(teacherId) : null, schedule });
+      await createGroup({ name: name.trim(), subject, level, capacity, roomId: roomId ? Number(roomId) : null, teacherId: teacherId ? Number(teacherId) : null, schedule, isActive: !pending });
       onCreated();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Guruhni yaratib bölmadi.");
@@ -362,6 +364,10 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           <input type="number" min={1} max={200} required value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
         </label>
       </div>
+      <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-700">
+        <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} className="mt-0.5" />
+        <span><b>Kutilayotgan guruh</b> — öquvçilar yig‘ilmoqda, hali oçilmagan. Sotuv bölimi ham köradi; kamida 7 öquvçi bilan «Oçiş» bosiladi.</span>
+      </label>
       <label className="block text-sm font-semibold text-gray-700">Sinf (xona)
         <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
           <option value="">Biriktirilmagan</option>

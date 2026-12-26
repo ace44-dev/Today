@@ -11,6 +11,11 @@ function isIpv4(hostname: string): boolean {
   return Boolean(match && match.slice(1).every((part) => Number(part) <= 255));
 }
 
+/** Asosiy sayt hosti: har qanday panel subdomenini (teacher., hr., sotuv. …) olib tashlaydi. */
+export function siteHostname(hostname: string): string {
+  return hostname.trim().replace(/\.$/, '').replace(MODULE_PREFIX, '');
+}
+
 function baseHostname(hostname: string): string {
   const host = hostname.trim().toLowerCase().replace(/\.$/, '');
   if (host === 'localhost' || host.endsWith('.localhost')) return '127.0.0.1.nip.io';

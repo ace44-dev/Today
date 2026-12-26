@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarCheck, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, GraduationCap, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
+import { MonitorPlay, CalendarCheck, ClipboardList, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, GraduationCap, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import {
   cancelFine, getPaySettings, listFines, restoreFine, savePaySettings, type FineKind, type HrFine, type PayField, type PayLayer,
@@ -8,7 +8,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 
 const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Oylik fan imtihoni", absent: "Ruxsatsiz kelmaslik", course: "Yo‘riqnoma imtihoni",
-  early: "Erta ketiş", break: "Tanaffusdan kech qaytiş", no_checkout: "Çiqiş belgilanmagan", permit: "Ruxsat bilan kelmaslik" };
+  early: "Erta ketiş", break: "Tanaffusdan kech qaytiş", no_checkout: "Çiqiş belgilanmagan", permit: "Ruxsat bilan kelmaslik", lesson: "Darsga keçikiş", weekly_review: "Haftalik sörovnoma" };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 type FineInput = { field: PayField; label: string; unit: string; money?: boolean; max?: number; optional?: boolean; hint?: string };
@@ -59,6 +59,18 @@ const GROUPS: FineGroup[] = [
     text: "Kirişni belgilab, ketayotganda çiqişni belgilamagan har kun uçun. Qachon ketgani noma’lum bölgani uçun alohida jarima.",
     inputs: [{ field: "noCheckoutPenalty", label: "Har kun uçun", unit: "söm", money: true }],
     example: (f) => (n(f.noCheckoutPenalty) ? `Misol: oyda 2 kun çiqiş belgilanmasa ${som(2 * n(f.noCheckoutPenalty))}.` : null) },
+  { kind: "lesson", title: "Darsga keçikiş (öqituvçi)", icon: MonitorPlay,
+    text: "Öqituvçi har darsda «Darsni boşladim» ni bosadi. Kech bosilgan har daqiqa uçun; ketma-ket darslarda 10 daqiqa öz-özidan ayiriladi. Umuman boşlanmagan darsda butun dars vaqti keçikiş hisoblanadi. «Darsni tugatdim» filialdan taşqarida bosilsa har dars uçun alohida summa.",
+    inputs: [
+      { field: "lessonLatePerMin", label: "Har daqiqa uçun", unit: "söm", money: true },
+      { field: "lessonOutsidePenalty", label: "Filialdan taşqarida tugatiş", unit: "söm", money: true },
+    ],
+    example: (f) => (n(f.lessonLatePerMin) || n(f.lessonOutsidePenalty)
+      ? `Misol: oyda 20 daqiqa keçikiş va 1 marta filialdan taşqarida tugatsa ${som(20 * n(f.lessonLatePerMin) + n(f.lessonOutsidePenalty))}.` : null) },
+  { kind: "weekly_review", title: "Haftalik sörovnoma töldirilmasa", icon: ClipboardList,
+    text: "Öqituvçi va support har hafta (duşanbadan yakşanbagaça) har öquvçisi haqida sörovnoma töldiradi: xulq, uy vazifasi, tuşuniş, yodlaş. Töldirilmagan har öquvçi uçun hafta tugagach shu summa ushlanadi.",
+    inputs: [{ field: "weeklyReviewPenalty", label: "Har öquvçi uçun", unit: "söm", money: true }],
+    example: (f) => (n(f.weeklyReviewPenalty) ? `Misol: bir haftada 3 ta öquvçi uçun töldirilmasa ${som(3 * n(f.weeklyReviewPenalty))}.` : null) },
 ];
 
 /** Ruxsat bilan: HR tasdiqlagan kech kelish, erta ketish va dam olish kuni uchun yengil jarima. */

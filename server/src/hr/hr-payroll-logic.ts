@@ -27,7 +27,7 @@ export function leaveKindOn(date: string, spans: LeaveSpan[]): LeaveKind | null 
   return found;
 }
 
-export type FineKind = 'late' | 'leave' | 'exam' | 'absent' | 'course' | 'early' | 'break' | 'no_checkout' | 'permit';
+export type FineKind = 'late' | 'leave' | 'exam' | 'absent' | 'course' | 'early' | 'break' | 'no_checkout' | 'permit' | 'lesson' | 'weekly_review';
 
 export type PayrollInput = {
   month: string;
@@ -73,6 +73,14 @@ export type PayrollInput = {
   permitMinutes?: number;
   permitPenaltyPerMin?: number;
   permitPenaltyPerDay?: number;
+  /** O'qituvchi darslari: kech boshlangan daqiqalar va har daqiqa narxi; hududdan tashqarida tugatilgan darslar va har biri uchun summa. */
+  lessonLateMinutes?: number;
+  lessonPenaltyPerMin?: number;
+  lessonOutsideCount?: number;
+  lessonOutsidePenalty?: number;
+  /** Haftalik so'rovnoma: to'ldirilmagan (o'quvchi × hafta) soni va har biri uchun jarima. */
+  weeklyReviewMissed?: number;
+  weeklyReviewPenalty?: number;
   /** Davomat KPI pog'onalari: davomat foizi `percent` ga yetsa `amount` qo'shiladi (eng yuqori yetgani). */
   attendanceTiers?: { percent: number; amount: number }[];
   /** Bekor qilingan (nohaq) jarima turlari: hisobga olinmaydi. */
@@ -83,12 +91,14 @@ export type PayrollInput = {
 };
 
 export type PayrollResult = {
+  /** Oyning to'liq oyligi va shu oy uchun hisoblangan (oy o'rtasida boshlasa bo'lingan) oylik. */
+  baseFull: number; base: number;
   planned: number; present: number; paidLeave: number; unpaidLeave: number; absent: number;
   lateMin: number; dayRate: number; absentDeduction: number; unpaidDeduction: number; lateDeduction: number;
   lateTimes: number; leaveExtraDays: number; leaveFine: number; examFails: number; examFine: number; absentFine: number;
   courseFails: number; courseFine: number;
   earlyMin: number; earlyFine: number; breakLateMin: number; breakFine: number; noCheckoutDays: number; noCheckoutFine: number;
-  permitMin: number; permitDays: number; permitFine: number; attendancePct: number | null; attendanceBonus: number;
+  permitMin: number; permitDays: number; permitFine: number; lessonLateMin: number; lessonOutside: number; lessonFine: number; weeklyReviewMissed: number; weeklyReviewFine: number; attendancePct: number | null; attendanceBonus: number;
   /** Bekor qilinishidan oldingi jarimalar (tarix uchun). */
   fines: Record<FineKind, number>;
   probationDeduction: number; adjustmentsTotal: number; net: number; shortfall: number;
@@ -104,9 +114,11 @@ export function computePayroll(input: PayrollInput): PayrollResult {
   let absent = 0;
   let fineLeave = 0;
   let permitDays = 0;
+  let fullPlanned = 0;
   for (const date of monthDates(input.month)) {
-    if (input.since && date < input.since) continue;
     if (!input.workDays?.includes(weekdayOf(date))) continue;
+    fullPlanned += 1;
+    if (input.since && date < input.since) continue;
     planned += 1;
     if (present.has(date)) { presentDays += 1; continue; }
     const leave = leaveKindOn(date, input.leaves);
@@ -119,9 +131,12 @@ export function computePayroll(input: PayrollInput): PayrollResult {
     if (date >= input.today) continue; // hali o'tmagan kun: kelmagan deb sanalmaydi
     absent += 1;
   }
-  const dayRate = planned > 0 ? Math.round(input.base / planned) : 0;
-  const absentDeduction = Math.min(input.base, absent * dayRate);
-  const unpaidDeduction = Math.min(input.base - absentDeduction, unpaidLeave * dayRate);
+  // Oy o'rtasida boshlagan: oylik shu oydagi ish kunlari ulushiga bo'linadi (oy boshidan ishlaganda o'zgarmaydi).
+  const baseFull = input.base;
+  const base = fullPlanned > 0 && planned < fullPlanned ? Math.round((baseFull * planned) / fullPlanned) : baseFull;
+  const dayRate = fullPlanned > 0 ? Math.round(baseFull / fullPlanned) : 0;
+  const absentDeduction = Math.min(base, absent * dayRate);
+  const unpaidDeduction = Math.min(base - absentDeduction, unpaidLeave * dayRate);
   // Kunma-kun: chegaradan (masalan 60 daqiqa) kam bo'lsa har daqiqa uchun, chegaraga yetsa shu kun uchun bitta katta jarima.
   const bigAfter = input.lateBigAfterMin && input.lateBigAfterMin > 0 ? input.lateBigAfterMin : null;
   const days = input.lateDayMinutes ?? (input.lateMinutes > 0 ? [input.lateMinutes] : []);
@@ -148,6 +163,9 @@ export function computePayroll(input: PayrollInput): PayrollResult {
     break: (input.breakLateMinutes ?? 0) * (input.breakPenaltyPerMin ?? 0),
     no_checkout: (input.noCheckoutDays ?? 0) * (input.noCheckoutPenalty ?? 0),
     permit: (input.permitMinutes ?? 0) * (input.permitPenaltyPerMin ?? 0) + permitDays * (input.permitPenaltyPerDay ?? 0),
+    lesson: Math.round(Math.max(0, input.lessonLateMinutes ?? 0) * Math.max(0, input.lessonPenaltyPerMin ?? 0)
+      + Math.max(0, input.lessonOutsideCount ?? 0) * Math.max(0, input.lessonOutsidePenalty ?? 0)),
+    weekly_review: Math.max(0, input.weeklyReviewMissed ?? 0) * Math.max(0, input.weeklyReviewPenalty ?? 0),
   };
   const waived = new Set(input.waived ?? []);
   const applied = (kind: FineKind) => (waived.has(kind) ? 0 : fines[kind]);
@@ -160,6 +178,8 @@ export function computePayroll(input: PayrollInput): PayrollResult {
   const breakFine = applied('break');
   const noCheckoutFine = applied('no_checkout');
   const permitFine = applied('permit');
+  const lessonFine = applied('lesson');
+  const weeklyReviewFine = applied('weekly_review');
   // Davomat foizi: kelgan kunlar / (kelgan + ruxsatsiz kelmagan); ta'til va hali o'tmagan kunlar hisoblanmaydi.
   const considered = presentDays + absent;
   const attendancePct = considered > 0 ? Math.round((presentDays / considered) * 1000) / 10 : null;
@@ -167,15 +187,17 @@ export function computePayroll(input: PayrollInput): PayrollResult {
     : [...(input.attendanceTiers ?? [])].filter((t) => t.amount > 0 && attendancePct >= t.percent).sort((a, b) => b.percent - a.percent)[0] ?? null;
   const attendanceBonus = tier?.amount ?? 0;
   const adjustmentsTotal = input.adjustments.reduce((sum, a) => sum + (a.kind === 'bonus' ? a.amount : -a.amount), 0);
-  const gross = input.base - absentDeduction - unpaidDeduction - lateDeduction - leaveFine - examFine - absentFine - courseFine
-    - earlyFine - breakFine - noCheckoutFine - permitFine + attendanceBonus + adjustmentsTotal;
+  const gross = base - absentDeduction - unpaidDeduction - lateDeduction - leaveFine - examFine - absentFine - courseFine
+    - earlyFine - breakFine - noCheckoutFine - permitFine - lessonFine - weeklyReviewFine + attendanceBonus + adjustmentsTotal;
   const afterProbation = gross - input.probationDeduction;
   return {
-    planned, present: presentDays, paidLeave, unpaidLeave, absent, lateMin: input.lateMinutes, dayRate,
+    baseFull, base, planned, present: presentDays, paidLeave, unpaidLeave, absent, lateMin: input.lateMinutes, dayRate,
     absentDeduction, unpaidDeduction, lateDeduction, lateTimes, leaveExtraDays, leaveFine, examFails, examFine, absentFine, fines,
     courseFails: input.courseFails ?? 0, courseFine,
     earlyMin: input.earlyMinutes ?? 0, earlyFine, breakLateMin: input.breakLateMinutes ?? 0, breakFine,
     noCheckoutDays: input.noCheckoutDays ?? 0, noCheckoutFine, permitMin: input.permitMinutes ?? 0, permitDays, permitFine,
+    lessonLateMin: input.lessonLateMinutes ?? 0, lessonOutside: input.lessonOutsideCount ?? 0, lessonFine,
+    weeklyReviewMissed: input.weeklyReviewMissed ?? 0, weeklyReviewFine,
     attendancePct, attendanceBonus,
     probationDeduction: input.probationDeduction, adjustmentsTotal,
     net: Math.max(0, afterProbation), shortfall: Math.max(0, -afterProbation),

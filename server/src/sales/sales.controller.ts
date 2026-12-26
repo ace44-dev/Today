@@ -15,8 +15,10 @@ class ChildDto {
 }
 class LeadDto {
   @IsString() @MinLength(7) @MaxLength(30) phone: string;
+  @IsOptional() @IsString() @MaxLength(30) extraPhone?: string;
   @IsOptional() @IsString() @MaxLength(120) parentName?: string;
   @IsOptional() @IsString() @MaxLength(40) campaign?: string;
+  @IsOptional() @IsString() @MaxLength(40) partner?: string;
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => ChildDto) children: ChildDto[];
 }
@@ -24,6 +26,7 @@ class CallDto {
   @IsIn(CALL_RESULTS) result: CallResult;
   @IsOptional() @IsString() @MaxLength(2000) note?: string;
   @IsOptional() @IsISO8601() callbackAt?: string;
+  @IsOptional() @IsInt() @Min(1) filialId?: number;
 }
 class AssignDto { @IsOptional() @IsInt() @Min(1) assigneeId?: number | null }
 class LinkDto { @IsUUID() studentId: string }
@@ -58,8 +61,8 @@ export class SalesController {
   constructor(private readonly sales: SalesService) {}
 
   @Get('leads')
-  list(@Req() request: AuthenticatedRequest, @Query('status') status?: string, @Query('mine') mine?: string, @Query('q') q?: string, @Query('due') due?: string) {
-    return this.sales.list(request.user!, { status, mine: mine === '1', q, due: due === '1' });
+  list(@Req() request: AuthenticatedRequest, @Query('status') status?: string, @Query('mine') mine?: string, @Query('q') q?: string, @Query('due') due?: string, @Query('partner') partner?: string) {
+    return this.sales.list(request.user!, { status, mine: mine === '1', q, due: due === '1', partner: partner === '1' ? true : partner === '0' ? false : undefined });
   }
 
   @Post('leads')

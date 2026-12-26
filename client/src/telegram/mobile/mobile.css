@@ -585,3 +585,23 @@ button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;fo
 .st-tt-questions button.is-on{border-color:var(--m-accent-lo);background:var(--m-accent-soft);font-weight:650}
 .st-tt-score{margin:8px 0 14px;font-size:40px;font-weight:800;text-align:center}
 .st-tt-score small{display:block;font-size:14px;font-weight:500;color:var(--m-mute)}
+
+/* 7-blok: so'rovnoma va support vaqti */
+.st-fb-list{display:grid;gap:8px}
+.st-fb-item{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--m-line);border-radius:14px;background:var(--m-surface);text-align:left;color:var(--m-ink)}
+.st-fb-kind{flex:none;padding:4px 8px;border-radius:999px;background:var(--m-fill);font-size:12px;font-weight:700}
+.st-fb-main{display:grid;min-width:0}.st-fb-main b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-fb-main small{color:var(--m-mute);font-size:12px}
+.st-fb-q{margin:0 0 16px;padding:0;border:0}.st-fb-q legend{margin-bottom:8px;font-size:15px;font-weight:600;line-height:1.35}
+.st-fb-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st-fb-choice{min-height:44px;padding:8px;border:1px solid var(--m-line);border-radius:12px;background:var(--m-fill);color:var(--m-ink);font-size:14px;font-weight:600}
+.st-fb-choice.is-on{border-color:var(--m-accent);background:var(--m-accent);color:var(--m-on-accent,#fff)}
+.st-fb-choice.is-yes2.is-on{border-color:var(--m-danger);background:var(--m-danger)}
+.st-sp-empty,.st-sp-note{display:block;margin:0;color:var(--m-mute);font-size:13px;line-height:1.4}
+.st-sp-mine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--m-line)}
+.st-sp-mine:first-of-type{border-top:0}.st-sp-mine span{display:grid}.st-sp-mine small{color:var(--m-mute);font-size:12px}
+.st-sp-mine .m-link{margin:0}.m-link.is-danger{color:var(--m-danger)}
+.st-sp-who{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}.st-sp-who .st-fb-choice{flex:none;padding:8px 14px}
+.st-sp-day{margin-bottom:14px}.st-sp-day>b{display:block;margin-bottom:6px;font-size:14px}
+.st-sp-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.st-sp-slot{display:grid;gap:2px;min-height:52px;padding:8px;border:1px solid var(--m-line);border-radius:12px;background:var(--m-surface);color:var(--m-ink);font-size:13px;font-weight:600}
+.st-sp-slot small{color:var(--m-mute);font-size:11px;font-weight:500}.st-sp-slot:disabled{opacity:.45}

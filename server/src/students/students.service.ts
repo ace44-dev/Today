@@ -1010,7 +1010,7 @@ export class StudentsService {
     const suggestions = [];
     for (const result of results) {
       const candidates: GroupCandidate[] = await this.dataSource.query(
-        `SELECT g.id, g.name, g.subject, g.level, g.capacity,
+        `SELECT g.id, g.name, g.subject, g.level, g.capacity, NOT g.is_active AS "pending",
                 (SELECT COUNT(*)::int FROM group_members m WHERE m.group_id = g.id) AS "memberCount",
                 (SELECT max(u.position)::int FROM school_groups sg
                    JOIN lesson_plans l ON l.group_id = sg.id AND l.lesson_date <= CURRENT_DATE
@@ -1019,7 +1019,8 @@ export class StudentsService {
                 (SELECT count(*)::int FROM course_plans p JOIN course_plan_units u ON u.plan_id = p.id
                   WHERE p.subject = g.subject AND p.status = 'active') AS "unitsTotal"
          FROM groups g
-         WHERE g.is_active = true AND g.subject = $1 AND g.level BETWEEN $2 - 1 AND $2 + 1
+         -- Faol yoki kutilayotgan (hali ochilmagan, öquvçi yig'ilayotgan) guruhlar.
+         WHERE (g.is_active = true OR (g.ended_at IS NULL AND g.activated_at IS NULL)) AND g.subject = $1 AND g.level BETWEEN $2 - 1 AND $2 + 1
            AND g.filial_id = (SELECT filial_id FROM student_intakes WHERE id = $3)
            AND NOT EXISTS (SELECT 1 FROM group_members m
                            WHERE m.group_id = g.id AND m.student_id = $3)

@@ -1,18 +1,19 @@
 import { getUserRole } from "../services/auth";
 import { useCallback, useEffect, useState } from "react";
 import {
-  getProbation, levelLabel, markProbationPaid, probationAction, startProbation,
+  extendProbation, getProbation, levelLabel, markProbationPaid, probationAction, startProbation,
   type PayField, type ProbationOverview,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, inputClass, money, primaryButton, secondaryButton } from "./ui";
 import MoneyInput from "../components/MoneyInput";
+import ProbationTestPlan from "./ProbationTestPlan";
 
 const SOURCE: Record<string, string> = { employee: "xodimga alohida", position: "lavozim bo‘yicha", global: "umumiy" };
 const FIELDS: Array<{ key: PayField; label: string; unit: string }> = [
   { key: "monthlySalary", label: "Oylik", unit: "söm" },
   { key: "probationDays", label: "Sinov", unit: "kun" },
-  { key: "probationDailyPay", label: "Kunlik töv", unit: "söm" },
+  { key: "probationDailyPay", label: "Demo kunlik pul", unit: "söm" },
   { key: "passPercent", label: "Ötiş foizi", unit: "%" },
 ];
 const fmt = (key: PayField, v: number | null) => (v === null ? "belgilanmagan" : key === "monthlySalary" || key === "probationDailyPay" ? money(v) : String(v));
@@ -23,6 +24,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const canMarkPaid = ["superadmin", "accountant"].includes(getUserRole() ?? "");
+  const canManage = ["superadmin", "hr"].includes(getUserRole() ?? "");
   const [days, setDays] = useState("");
   const [dailyPay, setDailyPay] = useState("");
 
@@ -72,13 +74,35 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
         <div className="rounded-2xl border border-gray-200 p-4">
           <div className="flex items-baseline justify-between text-sm"><b className="text-gray-900">Sinov kunlari</b><span className="text-gray-500">{paidDays}/{active.days} kun · {active.startDate} dan</span></div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-green-600" style={{ width: `${Math.min(100, (paidDays / active.days) * 100)}%` }} /></div>
-          <p className="mt-2 text-sm text-gray-600">Kuniga {money(active.dailyPay)}. Kunlik pul xodim kiriş belgilaganda avtomatik yoziladi.</p>
+          {data.progress && (
+            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div><dt className="text-xs text-gray-500">Qolgan kun</dt><dd className="text-lg font-bold text-gray-900">{data.progress.daysLeft}</dd></div>
+              <div><dt className="text-xs text-gray-500">Demo oylik</dt><dd className="text-lg font-bold text-gray-900">{money(data.progress.demoTotal)}</dd></div>
+              <div><dt className="text-xs text-gray-500">Olindi</dt><dd className="text-lg font-bold text-green-700">{money(data.progress.demoPaid)}</dd></div>
+              <div><dt className="text-xs text-gray-500">Qoldi</dt><dd className="text-lg font-bold text-amber-700">{money(data.progress.demoLeft)}</dd></div>
+            </dl>
+          )}
+          <p className="mt-2 text-sm text-gray-600">Demo kunlik pul: {money(active.dailyPay)}. Xodim kiriş belgilaganda avtomatik yoziladi va birinçi oyligidan ayriladi.</p>
+          {data.progress?.finished && <p className="mt-2 rounded-xl bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800">Sinov kunlari tugadi: qaror qiling yoki muddatni cho‘zing.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className={primaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "hire"), "Xodim ishga qabul qilinsinmi? Sinov to‘lovlari birinçi oy oyligidan ushlab qolinadi.")}>Ishga qabul qiliş</button>
             <button type="button" className={secondaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "fail"), "Sinovdan o‘tmadi deb belgilansinmi?")}>Yaramadi</button>
             <button type="button" className={secondaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "leave"), "Xodim ketdimi? Olgan kunlik puli o‘zida qoladi, karta yopiladi.")}>Ketdi</button>
           </div>
+          {canManage && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-gray-600">Muddatni cho‘ziş:</span>
+              {[1, 2, 3].map((n) => (
+                <button key={n} type="button" className={secondaryButton} disabled={busy}
+                  onClick={() => run(() => extendProbation(employeeId, n), `Sinov muddati ${n} kunga cho‘zilsinmi?`)}>+{n} kun</button>
+              ))}
+            </div>
+          )}
         </div>
+      )}
+
+      {active && (
+        <ProbationTestPlan key={active.id} employeeId={employeeId} topics={data.topics} plan={active.testPlan} canEdit={canManage} onSaved={() => { void load(); }} />
       )}
 
       {canStart && (
@@ -87,7 +111,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
           {last && <p className="mt-0.5 text-xs text-gray-500">Qayta urinişlar qoldi: {Math.max(0, retriesLeft)}</p>}
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <label className="text-xs text-gray-500">Kun<input className={`${inputClass} mt-1 w-24`} inputMode="numeric" value={days} placeholder={String(data.effective.probationDays.value ?? "")} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} /></label>
-            <label className="text-xs text-gray-500">Kunlik töv (söm)<MoneyInput className={`${inputClass} mt-1 w-36`} value={dailyPay} placeholder={String(data.effective.probationDailyPay.value ?? "")} onChange={(e) => setDailyPay(e.target.value)} /></label>
+            <label className="text-xs text-gray-500">Demo kunlik pul (söm)<MoneyInput className={`${inputClass} mt-1 w-36`} value={dailyPay} placeholder={String(data.effective.probationDailyPay.value ?? "")} onChange={(e) => setDailyPay(e.target.value)} /></label>
             <button type="button" className={primaryButton} disabled={busy || retriesLeft <= 0}
               onClick={() => run(() => startProbation(employeeId, { days: days ? Number(days) : undefined, dailyPay: dailyPay ? Number(dailyPay) : undefined }))}>Boşlaş</button>
             {last?.status === "failed" && <button type="button" className={secondaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "leave"), "Xodim ketdimi? Karta yopiladi.")}>Ketdi</button>}

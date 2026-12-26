@@ -11,6 +11,8 @@ export const FINE_LABEL: Record<FineKind, string> = {
   break: 'Tanaffusdan kech qaytiş',
   no_checkout: 'Çiqiş belgilanmagan',
   permit: 'Ruxsat bilan kelmaslik',
+  lesson: 'Darsga keçikiş',
+  weekly_review: 'Haftalik sörovnoma töldirilmadi',
 };
 
 export type FineIncrease = { kind: FineKind; added: number };

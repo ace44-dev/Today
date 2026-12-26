@@ -141,3 +141,50 @@ describe('erta ketish, tanaffus, ruxsat va davomat KPI', () => {
     expect(r.earlyFine).toBe(0);
   });
 });
+
+describe('dars jarimasi (o\'qituvchi)', () => {
+  it('kechikkan daqiqalar va hududdan tashqarida tugatilgan darslar oylikdan ayriladi', () => {
+    const r = computePayroll({ ...base, presentDates: monthDates('2026-11'), lessonLateMinutes: 30, lessonPenaltyPerMin: 1_000, lessonOutsideCount: 2, lessonOutsidePenalty: 10_000 });
+    expect(r.lessonLateMin).toBe(30);
+    expect(r.lessonFine).toBe(50_000);
+    expect(r.fines.lesson).toBe(50_000);
+    const zero = computePayroll({ ...base, presentDates: monthDates('2026-11'), lessonLateMinutes: 30 });
+    expect(zero.lessonFine).toBe(0);
+    expect(r.net).toBe(zero.net - 50_000);
+  });
+  it('bekor qilingan dars jarimasi hisobga olinmaydi', () => {
+    const r = computePayroll({ ...base, presentDates: monthDates('2026-11'), lessonLateMinutes: 30, lessonPenaltyPerMin: 1_000, waived: ['lesson'] });
+    expect(r.lessonFine).toBe(0);
+    expect(r.fines.lesson).toBe(30_000);
+  });
+});
+
+describe('haftalik so\'rovnoma jarimasi', () => {
+  it('to\'ldirilmagan har o\'quvchi uchun oylikdan ayriladi', () => {
+    const r = computePayroll({ ...base, presentDates: monthDates('2026-11'), weeklyReviewMissed: 3, weeklyReviewPenalty: 5_000 });
+    expect(r.weeklyReviewMissed).toBe(3);
+    expect(r.weeklyReviewFine).toBe(15_000);
+    expect(r.fines.weekly_review).toBe(15_000);
+    const zero = computePayroll({ ...base, presentDates: monthDates('2026-11'), weeklyReviewMissed: 3 });
+    expect(zero.weeklyReviewFine).toBe(0);
+    expect(r.net).toBe(zero.net - 15_000);
+    const waived = computePayroll({ ...base, presentDates: monthDates('2026-11'), weeklyReviewMissed: 3, weeklyReviewPenalty: 5_000, waived: ['weekly_review'] });
+    expect(waived.weeklyReviewFine).toBe(0);
+  });
+});
+
+describe('oy o\'rtasida ishga kirgan', () => {
+  it('oylik qolgan ish kunlari ulushiga bo\'linadi, demo pul ayriladi', () => {
+    // 2026-11: dushanba-juma 21 ish kuni; 16-noyabr (dushanba) dan 11 ish kuni.
+    const dates = monthDates('2026-11').filter((d) => d >= '2026-11-16');
+    const r = computePayroll({ ...base, base: 2_100_000, since: '2026-11-16', presentDates: dates, probationDeduction: 300_000 });
+    expect(r.baseFull).toBe(2_100_000);
+    expect(r.base).toBe(1_100_000);
+    expect(r.net).toBe(800_000);
+  });
+  it('oy boshidan ishlagan xodimda oylik o\'zgarmaydi', () => {
+    const r = computePayroll({ ...base, since: '2026-10-05', presentDates: monthDates('2026-11') });
+    expect(r.base).toBe(2_100_000);
+    expect(r.net).toBe(2_100_000);
+  });
+});

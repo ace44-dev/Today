@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarRange, ExternalLink, GraduationCap, Link2, PanelLeftClose, PanelLeftOpen, PhoneCall, MessageSquarePlus, Landmark, UserRound } from 'lucide-react';
+import { CalendarRange, ExternalLink, GraduationCap, Hourglass, Link2, PanelLeftClose, PanelLeftOpen, PhoneCall, MessageSquarePlus, Landmark, UserRound } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import KpiPill from '../results/KpiPill';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
@@ -30,6 +30,7 @@ export default function SalesShell() {
   const items = [
     { label: 'Leadlar (arizalar)', path: base || '/', icon: PhoneCall, end: true },
     { label: 'Reklama havolalari', path: `${base}/campaigns`, icon: Link2 },
+    { label: 'Kutilayotgan guruhlar', path: `${base}/waiting-groups`, icon: Hourglass },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
     { label: 'Kreditim', path: `${base}/credit`, icon: Landmark },
     { label: 'Profil', path: `${base}/profile`, icon: UserRound },

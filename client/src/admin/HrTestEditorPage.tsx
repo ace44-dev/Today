@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, FileUp, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ClipboardCheck, Copy, Download, Eye, FileUp, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
+import { downloadQuestionTemplate, openCheckSheet } from "../components/questionFiles";
 import {
   TEST_LEVELS, getHrStructure, getTestPaper, importTestQuestions, getTestPaperStats, saveTestPaperQuestions, updateTestPaper,
   PURPOSE_LABEL, type PaperPurpose, type PaperQuestion, type PaperStats, type PaperStatus, type QuestionKind, type TestPaperFull,
@@ -139,6 +140,9 @@ export default function HrTestEditorPage() {
         <button type="button" className={secondaryButton} disabled={importing} onClick={() => fileRef.current?.click()}>
           {importing ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />}{importing ? "Öqilmoqda…" : "Fayldan yükleş"}
         </button>
+        <button type="button" className={secondaryButton} onClick={() => { downloadQuestionTemplate().catch((e: Error) => setError(e.message)); }}><Download size={16} />Namuna</button>
+        <button type="button" className={secondaryButton} disabled={!questions.some((q) => (q.kind ?? "mcq") === "mcq" && q.text.trim())}
+          onClick={() => setError(openCheckSheet(paper?.title ?? "Test", questions.filter((q) => (q.kind ?? "mcq") === "mcq")) ?? "")}><ClipboardCheck size={16} />Tekşiriş</button>
         <span className="text-xs text-gray-500">PDF, Word, TXT (AI öqiydi) yoki Excel: Savol, A, B, C, D, To‘g‘ri javob</span>
       </div>
       {importNote && <p className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800">{importNote}</p>}

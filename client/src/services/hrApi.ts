@@ -63,7 +63,7 @@ export interface EmployeeCard extends EmployeeListItem {
 
 export type EmployeeInput = Partial<Omit<EmployeeCard, "id" | "fullName" | "filialName" | "departmentName" | "positionName" | "userName" | "hasFace" | "faceSamples" | "faceSource">>;
 
-export interface EmployeeStats { total: number; active: number; probation: number; leave: number; dismissed: number }
+export interface EmployeeStats { total: number; active: number; probation: number; leave: number; dismissed: number; probationDone?: number }
 export interface HrDepartment { id: number; name: string; employeeCount: number; positions: Array<{ id: number; name: string; shiftId: number | null }> }
 export interface LinkableUser { id: number; fullName: string; role: string; phone: string | null }
 
@@ -203,11 +203,11 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 /** Jarimalar sahifasidagi maydonlar (faqat superadmin). */
-export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty"];
+export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"];
 /** Maoş va sinov sahifasidagi maydonlar. */
 export const SALARY_FIELDS: readonly PayField[] = PAY_FIELDS.filter((f) => !FINE_FIELDS.includes(f));
 export type PayScope = "global" | "position" | "employee";
@@ -219,7 +219,10 @@ export const savePaySettings = (scope: PayScope, refId: number | null, layer: Pa
   adminApi<{ removed: boolean }>("/hr/pay-settings", { method: "PUT", body: JSON.stringify({ scope, refId: refId ?? undefined, ...layer }) });
 
 // ---- Xodim sinovi ----
-export interface ProbationRound { id: number; round: number; startDate: string; days: number; dailyPay: number; status: "active" | "hired" | "left" | "failed"; endedAt: string | null; note: string | null }
+export interface TestPlanItem { paperId: number; count: number }
+export interface ProbationTopic { paperId: number; title: string; departmentId: number; departmentName: string; available: number }
+export interface ProbationProgress { daysLeft: number; demoTotal: number; demoPaid: number; demoLeft: number; finished: boolean }
+export interface ProbationRound { id: number; round: number; startDate: string; days: number; dailyPay: number; testPlan?: TestPlanItem[] | null; status: "active" | "hired" | "left" | "failed"; endedAt: string | null; note: string | null }
 export interface ProbationPayment { id: number; probationId: number; workDate: string; amount: number; paidAt: string | null; deductedMonth: string | null }
 export interface ProbationOverview {
   status: EmployeeStatus;
@@ -231,12 +234,20 @@ export interface ProbationOverview {
   exams: Array<{ id: number; title: string; subject: string; score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string; level: ExamLevel | null }>;
   pendingExams: number;
   totals: { earned: number; toDeduct: number; firstMonth: { net: number; shortfall: number } };
+  /** Faol sinov davri: qolgan kun, olingan va qolgan demo pul. */
+  progress: ProbationProgress | null;
+  /** Sinov testi uçun mavzular: nashr qilingan qabul varaqlari. */
+  topics: ProbationTopic[];
 }
 export const getProbation = (employeeId: number) => adminApi<ProbationOverview>(`/hr/employees/${employeeId}/probation`);
 export const startProbation = (employeeId: number, body: { days?: number; dailyPay?: number }) =>
   adminApi<{ id: number }>(`/hr/employees/${employeeId}/probation/start`, { method: "POST", body: JSON.stringify(body) });
 export const probationAction = (employeeId: number, action: "hire" | "fail" | "leave", reason?: string) =>
   adminApi<{ status: string }>(`/hr/employees/${employeeId}/probation/${action}`, { method: "POST", body: JSON.stringify({ reason }) });
+export const setProbationTestPlan = (employeeId: number, items: TestPlanItem[]) =>
+  adminApi<{ total: number }>(`/hr/employees/${employeeId}/probation/test-plan`, { method: "PUT", body: JSON.stringify({ items }) });
+export const extendProbation = (employeeId: number, days: number) =>
+  adminApi<{ days: number }>(`/hr/employees/${employeeId}/probation/extend`, { method: "POST", body: JSON.stringify({ days }) });
 export const markProbationPaid = (paymentId: number, paid: boolean) =>
   adminApi<{ id: number }>(`/hr/probation-payments/${paymentId}`, { method: "PATCH", body: JSON.stringify({ paid }) });
 
@@ -495,7 +506,7 @@ export const uploadGuideFile = (kind: "video" | "document" | "image", file: File
 };
 
 /* ---- Jarimalar tarixi (superadmin) ---- */
-export type FineKind = "late" | "leave" | "exam" | "absent" | "course" | "early" | "break" | "no_checkout" | "permit";
+export type FineKind = "late" | "leave" | "exam" | "absent" | "course" | "early" | "break" | "no_checkout" | "permit" | "lesson" | "weekly_review";
 export interface HrFine {
   id: number; employeeId: number; fullName: string; positionName: string | null; filialName: string | null;
   month: string; kind: FineKind; amount: number; details: string | null;

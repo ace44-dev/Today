@@ -3,6 +3,7 @@ import { getAdminUser } from '../services/auth';
 import { secondaryButton } from '../admin/ui';
 import MyPayCard from './MyPayCard';
 import MyEarningsCard from '../teacher/MyEarningsCard';
+import PartnerCard from './PartnerCard';
 
 /** O'z parolini almashtirish: joriy parol shart, yangi parol kamida 8 belgi (server ham shuni tekshiradi). */
 /** Parolni xodim o'zi almashtira olmaydi: faqat superadmin (Xodimlar sahifasi). */
@@ -32,6 +33,7 @@ export function ProfileView({ roleLabel, onLogout }: { roleLabel: string; onLogo
         </button>
       </section>
       {user?.role === 'teacher' || user?.role === 'support_teacher' ? <MyEarningsCard /> : <MyPayCard />}
+      <PartnerCard />
       <PasswordNote />
     </div>
   );

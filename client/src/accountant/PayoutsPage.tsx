@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Banknote, HandCoins, Search } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
+import PartnerRewardsSection from "./PartnerRewardsSection";
 import { getUserRole } from "../services/auth";
 import { cancelPayout, createPayout, getPayslips, type Payout, type Payslip, type PayslipList } from "../services/financeControlApi";
 import { ErrorNote } from "../admin/studentUi";
@@ -98,6 +99,7 @@ export default function PayoutsPage() {
           </ul>
         </section>
       )}
+      <PartnerRewardsSection />
       {paying && <PayDialog row={paying} month={data?.month ?? month} onClose={() => setPaying(null)} onDone={() => { setPaying(null); load(); }} />}
       {cancelling && <CancelDialog payout={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); load(); }} />}
     </div>

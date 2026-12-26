@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -89,6 +89,15 @@ export class UpsertPaySettingsDto {
 
   @ValidateIf((o: UpsertPaySettingsDto) => o.permitDayPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
   permitDayPenalty?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.lessonLatePerMin != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  lessonLatePerMin?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.lessonOutsidePenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  lessonOutsidePenalty?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.weeklyReviewPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  weeklyReviewPenalty?: number | null;
 }
 
 export class StartProbationDto {
@@ -97,6 +106,19 @@ export class StartProbationDto {
 
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100_000_000)
   dailyPay?: number;
+}
+
+class TestPlanItemDto {
+  @Type(() => Number) @IsInt() @Min(1) paperId: number;
+  @Type(() => Number) @IsInt() @Min(0) @Max(200) count: number;
+}
+
+export class TestPlanDto {
+  @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => TestPlanItemDto) items: TestPlanItemDto[];
+}
+
+export class ExtendProbationDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(7) days: number;
 }
 
 export class ProbationNoteDto {

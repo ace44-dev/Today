@@ -5,7 +5,8 @@ import { tashkentClock } from './hr-attendance-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
 import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
-import { buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPeriodicDue, kindOf, pickQuestions, type Answer, type BankQuestion, type TestItem } from './hr-test-logic.js';
+import { buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPeriodicDue, kindOf, pickQuestions, shuffle, type Answer, type BankQuestion, type TestItem } from './hr-test-logic.js';
+import { allocateTopics, weakTopics } from './hr-probation-logic.js';
 import type { GradeItemDto } from './dto/test.dto.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 
@@ -80,7 +81,10 @@ export class HrTestsService {
       `SELECT kind, percent, level, passed, to_char(finished_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS "date"
          FROM hr_tests WHERE employee_id = $1 AND status = 'done' ORDER BY finished_at DESC LIMIT 1`, [employeeId]);
     const [round] = await this.dataSource.query(
-      `SELECT p.days, (SELECT count(*)::int FROM hr_probation_payments x WHERE x.probation_id = p.id) AS paid
+      `SELECT p.days, (SELECT count(*)::int FROM hr_probation_payments x WHERE x.probation_id = p.id) AS paid,
+              EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p.test_plan, '[]'::jsonb)) x
+                        JOIN hr_test_papers tp ON tp.id = (x->>'paperId')::int AND tp.status = 'published' AND tp.purpose = 'hiring'
+                       WHERE EXISTS (SELECT 1 FROM hr_test_questions q WHERE q.paper_id = tp.id AND q.is_active)) AS "hasPlan"
          FROM hr_probations p WHERE p.employee_id = $1 AND p.status = 'active'`, [employeeId]);
     const [doneFinal] = round
       ? await this.dataSource.query(
@@ -91,12 +95,12 @@ export class HrTestsService {
       intervalDays: pay.testIntervalDays.value, lastDoneDate: last?.date ?? null, hireDate: emp.hireDate, today: tashkentClock(now).date,
     });
     return {
-      hasBank: hiringBank + periodicBank > 0 || !!assigned,
+      hasBank: hiringBank + periodicBank > 0 || !!assigned || !!round?.hasPlan,
       /** Imtihonchi yoki HR tayinlagan imtihon (aniq varaq). */
       assigned: assigned && !grading ? { id: assigned.id as number, paperTitle: assigned.paperTitle as string, durationMin: assigned.durationMin as number | null } : null,
       /** Yozma javoblari baholanishini kutayotgan test bor: yangisi boshlanmaydi. */
       grading: !!grading,
-      probationFinal: probationFinal && hiringBank > 0 && !grading,
+      probationFinal: probationFinal && (hiringBank > 0 || !!round?.hasPlan) && !grading,
       periodic: periodic && periodicBank > 0 && !grading,
       inProgress: active ? { id: active.id as number, kind: active.kind as Kind } : null,
       last: last ?? null,
@@ -115,6 +119,10 @@ export class HrTestsService {
     if (kind === 'assigned' ? !state.assigned : kind === 'probation' ? !state.probationFinal : !state.periodic) throw new BadRequestException('Hozir bu test topşirilmaydi');
 
     const pay = await this.probation.resolveForEmployee(employeeId);
+    if (kind === 'probation') {
+      const planned = await this.startFromPlan(employeeId, pay.passPercent.value ?? 80);
+      if (planned) return planned;
+    }
     // Bölimdagi nashr qilingan varaqlardan tasodifiy biri; xodim oxirgi 3 testda ko'rmaganlari afzal.
     const [assignment] = kind === 'assigned'
       ? await this.dataSource.query(
@@ -129,6 +137,7 @@ export class HrTestsService {
     const recentPapers = new Set<number>(recent.map((r: { paperId: number | null }) => r.paperId).filter((x: number | null): x is number => x !== null));
     const fresh = papers.filter((p) => !recentPapers.has(p.id));
     const pool = fresh.length ? fresh : papers;
+    if (!pool.length) throw new BadRequestException('Sizning bölim uçun nashr qilingan test yöq');
     const paper = pool[Math.floor(Math.random() * pool.length)];
 
     const n = paper.questionCount ?? pay.testQuestionCount.value ?? 5;
@@ -147,6 +156,46 @@ export class HrTestsService {
       );
       if (assignment) await this.dataSource.query(`UPDATE hr_test_assignments SET status = 'started', test_id = $2 WHERE id = $1`, [assignment.id, rows[0].id]);
       return { id: rows[0].id as number, kind, paperTitle: paper.title, durationMin: paper.durationMin, elapsedSec: 0, items: publicItems(items) };
+    } catch (error) {
+      if ((error as { code?: string })?.code === '23505') throw new ConflictException('Test allaqachon boşlangan');
+      throw error;
+    }
+  }
+
+  /**
+   * HR rejasi bo'lsa sinov testi mavzulardan tuziladi: har varaqdan rejadagi son, oldingi urinishlarda zaif chiqqan
+   * mavzulardan ko'proq (jami o'zgarmaydi). Reja yo'q yoki mavzular yo'qolgan bo'lsa null (eski usul ishlaydi).
+   */
+  private async startFromPlan(employeeId: number, passPercent: number) {
+    const [round] = await this.dataSource.query(
+      `SELECT id, test_plan AS "testPlan" FROM hr_probations WHERE employee_id = $1 AND status = 'active'`, [employeeId]);
+    const plan = (round?.testPlan ?? []) as { paperId: number; count: number }[];
+    if (!plan.length) return null;
+    const bank = (await this.dataSource.query(
+      `SELECT q.id, q.paper_id AS "paperId", q.level, q.text, q.options, q.correct, q.image_url AS "imageUrl", q.explanation, q.kind, q.answer
+         FROM hr_test_questions q JOIN hr_test_papers p ON p.id = q.paper_id
+        WHERE q.is_active AND p.status = 'published' AND q.paper_id = ANY($1::int[])`, [plan.map((p) => p.paperId)],
+    )) as (BankQuestion & { paperId: number })[];
+    const byPaper = new Map<number, BankQuestion[]>();
+    for (const q of bank) byPaper.set(q.paperId, [...(byPaper.get(q.paperId) ?? []), q]);
+    const previous = (await this.dataSource.query(
+      `SELECT items, answers FROM hr_tests WHERE employee_id = $1 AND kind = 'probation' AND status = 'done' ORDER BY finished_at DESC LIMIT 5`, [employeeId],
+    )) as { items: TestItem[]; answers: Answer[] | null }[];
+    const qids = [...new Set(previous.flatMap((t) => t.items.map((i) => i.qid)))];
+    const paperOf = new Map<number, number>(qids.length ? (await this.dataSource.query(
+      `SELECT id, paper_id AS "paperId" FROM hr_test_questions WHERE id = ANY($1::int[])`, [qids])).map((r: { id: number; paperId: number }) => [r.id, r.paperId]) : []);
+    const allocation = allocateTopics(plan.map((p) => ({ ...p, available: byPaper.get(p.paperId)?.length ?? 0 })), weakTopics(previous, paperOf));
+    if (!allocation.length) return null;
+    const seen = new Set<number>(qids);
+    const items = buildItems(shuffle(allocation.flatMap((a) => pickQuestions(byPaper.get(a.paperId) ?? [], a.count, seen))));
+    const title = 'Sinov testi (mavzulardan)';
+    try {
+      const rows = await this.dataSource.query(
+        `INSERT INTO hr_tests (employee_id, kind, probation_id, items, total, pass_percent, paper_id, paper_title, duration_min)
+         VALUES ($1, 'probation', $2, $3, $4, $5, NULL, $6, NULL) RETURNING id`,
+        [employeeId, round.id, JSON.stringify(items), items.length, passPercent, title],
+      );
+      return { id: rows[0].id as number, kind: 'probation' as Kind, paperTitle: title, durationMin: null, elapsedSec: 0, items: publicItems(items) };
     } catch (error) {
       if ((error as { code?: string })?.code === '23505') throw new ConflictException('Test allaqachon boşlangan');
       throw error;

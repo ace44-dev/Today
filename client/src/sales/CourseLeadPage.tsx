@@ -7,10 +7,11 @@ import PublicLeadForm from "./PublicLeadForm";
 
 const FALLBACK = ["Ingliz tili", "Rus tili", "Matematika", "IELTS"];
 
-/** Reklama havolasi ochadigan sahifa: `/kurs?c=<kod>`. Faqat forma — telefonda tez to'ldiriladi. */
+/** Reklama havolasi (`/kurs?c=<kod>`) va hamkor havolasi (`/kurs?h=<kod>`) ochadigan sahifa. Faqat forma — telefonda tez to'ldiriladi. */
 export default function CourseLeadPage() {
   const [params] = useSearchParams();
   const slug = (params.get("c") ?? "").trim();
+  const partner = (params.get("h") ?? "").trim();
   const [courses, setCourses] = useState<string[]>(FALLBACK);
   const [campaign, setCampaign] = useState<{ name: string; course: string | null } | null>(null);
 
@@ -29,7 +30,7 @@ export default function CourseLeadPage() {
         <h1 className="mt-6 font-display text-3xl font-bold leading-tight">Kursga yoziliş va bepul maslahat</h1>
         <p className="mt-3 text-sm leading-6 text-ink/60">Formani töldiring: markaz xodimi siz bilan telefon orqali boğlanib, kurslar, narxlar va dars vaqtlari haqida aytib beradi.</p>
         <div className="mt-8 rounded-[2rem] border border-line bg-cream p-6 shadow-[0_40px_80px_-50px_rgba(0,0,0,0.35)] sm:p-8">
-          <PublicLeadForm courses={list} campaign={slug || undefined} defaultCourse={campaign?.course ?? undefined} />
+          <PublicLeadForm courses={list} campaign={slug || undefined} partner={partner || undefined} defaultCourse={campaign?.course ?? undefined} />
         </div>
       </div>
     </main>

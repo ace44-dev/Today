@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link2, Phone, PhoneCall, Plus, Search, Users } from "lucide-react";
+import { Link2, Phone, PhoneCall, Plus, Search, Settings, Users } from "lucide-react";
 import { getAdminUser } from "../services/auth";
 import {
   addLeadCall, assignLead, createManualLead, getLead, getLeads, getLinkCandidates, getSalesStaff, linkLead,
-  RESULT_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_SHORT, STATUS_TONE,
+  PARTNER_KIND_LABEL, RESULT_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_SHORT, STATUS_TONE,
   type CallResult, type ChildInput, type Lead, type LeadDetail, type LeadList, type LeadStatus,
 } from "../services/salesApi";
 import PhoneInput from "../components/PhoneInput";
 import { Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
 import DayInput from "../components/DayInput";
+import { getMyFilials } from "../services/filialApi";
+import { NewPartners, SalesSettingsDialog } from "./PartnerTabs";
+
+type Tab = "leads" | "partnerLeads" | "partners";
+const TABS: [Tab, string][] = [["leads", "Yangi lidlar"], ["partnerLeads", "Hamkorlardan tuşgan lidlar"], ["partners", "Yangi hamkorlar"]];
 
 /** Qayta qo'ng'iroq: sana kun.oy.yil ko'rinishida (yoki "Bugun"), soat qo'lda HH:MM. Tugmalar ko'paytirilmaydi. */
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -50,12 +55,15 @@ export default function LeadsPage() {
   const [due, setDue] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [tab, setTab] = useState<Tab>("leads");
+  const [settings, setSettings] = useState(false);
 
   const load = useCallback(() => {
-    getLeads({ status: status || undefined, mine, due, q: query.trim() || undefined })
+    if (tab === "partners") return;
+    getLeads({ status: status || undefined, mine, due, q: query.trim() || undefined, partner: tab === "partnerLeads" })
       .then((next) => { setData(next); setError(""); })
       .catch((err: Error) => setError(err.message));
-  }, [status, mine, due, query]);
+  }, [status, mine, due, query, tab]);
 
   useEffect(() => {
     const timer = window.setTimeout(load, query ? 300 : 0);
@@ -67,7 +75,10 @@ export default function LeadsPage() {
     <div className="space-y-5">
       <PageHeader icon={<PhoneCall className="h-5 w-5" />} title="Leadlar"
         description="Saytdagi «Kursga yoziliş» formasidan va reklama havolalaridan kelgan arizalar. Qöng‘iroq qiling, natijasini yozing. Öquvçi markazda röyxatdan ötganda tizim uni tuğilgan sanasi böyiça topadi va KPI sizga yoziladi."
-        actions={<button type="button" className={primaryButton} onClick={() => setAdding(true)}><Plus size={16} /> Qölda qöşiş</button>} />
+        actions={<div className="flex flex-wrap gap-2">
+          {isSuper && <button type="button" className={secondaryButton} onClick={() => setSettings(true)}><Settings size={16} /> Sozlamalar</button>}
+          <button type="button" className={primaryButton} onClick={() => setAdding(true)}><Plus size={16} /> Qölda qöşiş</button>
+        </div>} />
 
       {stats && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -78,7 +89,26 @@ export default function LeadsPage() {
             hint={data?.kpiRule?.active ? `Har öquvçi uçun ${money(data.kpiRule.amount)}` : "KPI qoidasi hali yoqilmagan"} />
         </div>
       )}
+      {data?.funnel && (
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <div className="text-sm font-semibold text-gray-800">Şu oy voronkasi</div>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Ariza tuşdi" value={data.funnel.leads} />
+            <Stat label="Markazga keldi" value={data.funnel.came} tone="text-teal-700" />
+            <Stat label="Birinçi oyni töladi" value={data.funnel.paid} tone="text-emerald-700" />
+            <Stat label="Tölamay ketdi" value={data.funnel.leftEarly} tone={data.funnel.leftEarly ? "text-rose-700" : undefined} />
+          </div>
+        </div>
+      )}
 
+      <div className="flex flex-wrap gap-1 rounded-2xl bg-gray-100 p-1" role="tablist" aria-label="Lidlar turi">
+        {TABS.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold ${tab === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}>{label}</button>
+        ))}
+      </div>
+
+      {tab === "partners" ? <NewPartners /> : <>
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -122,7 +152,7 @@ export default function LeadsPage() {
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap"><a href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-green-700 hover:underline"><Phone size={14} />{lead.phone}</a></td>
                   <td className="px-4 py-3">{lead.course ?? "—"}</td>
-                  <td className="px-4 py-3 text-xs text-gray-600">{lead.campaignName ? <>Reklama: <b>{lead.campaignName}</b></> : SOURCE_LABEL[lead.source]}<div className="text-gray-400">{when(lead.createdAt)}</div></td>
+                  <td className="px-4 py-3 text-xs text-gray-600">{lead.partnerName ? <>Hamkor: <b>{lead.partnerName}</b>{lead.partnerKind && <span className="text-gray-400"> ({PARTNER_KIND_LABEL[lead.partnerKind]})</span>}</> : lead.campaignName ? <>Reklama: <b>{lead.campaignName}</b></> : SOURCE_LABEL[lead.source]}<div className="text-gray-400">{when(lead.createdAt)}</div></td>
                   <td className="px-4 py-3">
                     <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[lead.status]}`}>{STATUS_SHORT[lead.status]}</span>
                     {lead.callbackAt && lead.status !== "enrolled" && lead.status !== "rejected" && (
@@ -137,7 +167,9 @@ export default function LeadsPage() {
           </table>
         </div>
       )}
+      </>}
 
+      {settings && <SalesSettingsDialog onClose={() => { setSettings(false); load(); }} />}
       {openId && <LeadDialog id={openId} canLink={Boolean(data?.canLink)} isSuper={isSuper} onClose={() => setOpenId(null)} onChanged={load} />}
       {adding && <ManualLeadDialog onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />}
     </div>
@@ -158,6 +190,9 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
   const [detail, setDetail] = useState<LeadDetail | null>(null);
   const [error, setError] = useState("");
   const [result, setResult] = useState<CallResult>("no_answer");
+  const [filialId, setFilialId] = useState("");
+  const [filials, setFilials] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => { getMyFilials().then(setFilials).catch(() => setFilials([])); }, []);
   const [day, setDay] = useState(() => ymd(1));
   const [time, setTime] = useState("10:00");
   const [withTime, setWithTime] = useState(false);
@@ -176,7 +211,8 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
     try {
       if ((needsTime || withTime) && (!day || !TIME.test(time))) throw new Error("Sana (kun.oy.yil) va soatni (masalan 11:00) töğri yozing.");
       const callbackAt = needsTime || withTime ? new Date(`${day}T${time}`).toISOString() : undefined;
-      await addLeadCall(id, { result, callbackAt });
+      if (result === "visited" && !filialId) throw new Error("Qaysi filialga kelganini tanlang: xabar şu filial menejerlariga boradi.");
+      await addLeadCall(id, { result, callbackAt, filialId: result === "visited" ? Number(filialId) : undefined });
       setWithTime(false); setDay(ymd(1)); setTime("10:00"); reload(); onChanged();
     } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); } finally { setSaving(false); }
   }
@@ -191,10 +227,11 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
         <div className="space-y-4 text-sm">
           <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
             <Info label="Telefon"><a className="font-semibold text-green-700" href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}>{lead.phone}</a></Info>
+            {lead.extraPhone && <Info label="Qöşimça telefon"><a className="font-semibold text-green-700" href={`tel:${lead.extraPhone.replace(/[^\d+]/g, "")}`}>{lead.extraPhone}</a></Info>}
             <Info label="Tuğilgan sana">{birth(lead.birthDate)}</Info>
             <Info label="Kurs">{lead.course ?? "—"}</Info>
             <Info label="Ota-ona">{lead.parentName ?? "—"}</Info>
-            <Info label="Qayerdan">{lead.campaignName ? `Reklama: ${lead.campaignName}` : SOURCE_LABEL[lead.source]}</Info>
+            <Info label="Qayerdan">{lead.partnerName ? <>Hamkor: <b>{lead.partnerName}</b>{lead.partnerKind ? ` (${PARTNER_KIND_LABEL[lead.partnerKind]})` : ""}{lead.partnerPhone && <> · <a className="font-semibold text-green-700" href={`tel:${lead.partnerPhone.replace(/[^\d+]/g, "")}`}>{lead.partnerPhone}</a></>}</> : lead.campaignName ? `Reklama: ${lead.campaignName}` : SOURCE_LABEL[lead.source]}</Info>
             <Info label="Sotuvçi">{lead.assigneeName ?? "Birinçi qöng‘iroq qilgan sotuvçiga biriktiriladi"}</Info>
           </dl>
           {detail.family.length > 0 && <p className="rounded-xl bg-violet-50 px-3 py-2 text-violet-800">Şu arizada yana: {detail.family.map((f) => `#${f.id} ${f.name} (${birth(f.birthDate)})`).join(", ")}</p>}
@@ -233,6 +270,14 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
                   )}
                   {(needsTime || withTime) && <QuickWhen day={day} time={time} onDay={setDay} onTime={setTime} />}
                 </div>
+              )}
+              {result === "visited" && (
+                <label className="block text-xs font-semibold text-gray-500">Qaysi filialga keldi <span className="text-red-500">*</span>
+                  <select required value={filialId} onChange={(e) => setFilialId(e.target.value)} className={`${inputClass} mt-1`}>
+                    <option value="">Filialni tanlang</option>
+                    {filials.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                </label>
               )}
               <button type="submit" disabled={saving} className={primaryButton}>Saqlaş</button>
             </form>

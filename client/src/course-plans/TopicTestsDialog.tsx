@@ -3,19 +3,22 @@ import { Plus, Trash2 } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { Dialog, inputClass, primaryButton, secondaryButton } from '../admin/ui';
 import { ErrorNote } from '../admin/studentUi';
+import QuestionFileTools from '../components/QuestionFileTools';
 
-type Question = { text: string; options: string[]; correct: number };
+/** `needsReview` faqat ekranda: AI javobni taxmin qilgan savol. Serverga yuborilmaydi. */
+type Question = { text: string; options: string[]; correct: number; needsReview?: boolean };
 type Level = { id: number | null; level: number; passPercent: number; questions: Question[]; isPublished: boolean; attempts: number };
-type Result = { id: number; level: number; studentName: string; groupName: string | null; percent: number; passed: boolean; fault: 'teacher' | 'student' | null; createdAt: string };
+type Result = { id: number; level: number; studentName: string; groupName: string | null; correct: number; total: number; percent: number; passed: boolean; fault: 'teacher' | 'student' | null; createdAt: string };
 
 const FAULT = { teacher: "O'qituvçi aybdor · supportga", student: "Öquvçi aybdor · ogohlantiriş" } as const;
+const MAX_QUESTIONS = 50;
 const emptyQuestion = (): Question => ({ text: '', options: ['', '', '', ''], correct: 0 });
 
 /** Bo'sh qoldirilgan variantlarni olib tashlaydi va to'g'ri javob raqamini shunga moslaydi. */
 function compactQuestion(q: Question): Question {
   const kept = q.options.map((text, index) => ({ text, index })).filter((o) => o.text.trim());
   const correct = kept.findIndex((o) => o.index === q.correct);
-  return { ...q, options: kept.map((o) => o.text), correct: correct < 0 ? -1 : correct };
+  return { text: q.text, options: kept.map((o) => o.text), correct: correct < 0 ? -1 : correct };
 }
 
 /**
@@ -24,6 +27,8 @@ function compactQuestion(q: Question): Question {
  */
 export default function TopicTestsDialog({ unitId, title, onClose, initialLevel = 1 }: { unitId: number; title: string; onClose: () => void; initialLevel?: number }) {
   const [levels, setLevels] = useState<Level[] | null>(null);
+  const [subject, setSubject] = useState('');
+  const [importNote, setImportNote] = useState('');
   const [active, setActive] = useState(initialLevel);
   const [results, setResults] = useState<Result[]>([]);
   const [busy, setBusy] = useState(false);
@@ -31,7 +36,7 @@ export default function TopicTestsDialog({ unitId, title, onClose, initialLevel 
   const [saved, setSaved] = useState('');
 
   const load = useCallback(() => {
-    adminApi<{ levels: Level[] }>(`/topic-tests/units/${unitId}`).then((d) => setLevels(d.levels)).catch((e: Error) => setError(e.message));
+    adminApi<{ levels: Level[]; unit: { subject: string } }>(`/topic-tests/units/${unitId}`).then((d) => { setLevels(d.levels); setSubject(d.unit?.subject ?? ''); }).catch((e: Error) => setError(e.message));
     adminApi<Result[]>(`/topic-tests/units/${unitId}/results`).then(setResults).catch(() => setResults([]));
   }, [unitId]);
   useEffect(load, [load]);
@@ -56,7 +61,7 @@ export default function TopicTestsDialog({ unitId, title, onClose, initialLevel 
       <div className="mb-3 inline-flex gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
         {[1, 2, 3].map((n) => {
           const l = levels?.find((x) => x.level === n);
-          return <button key={n} type="button" role="tab" aria-selected={active === n} onClick={() => setActive(n)}
+          return <button key={n} type="button" role="tab" aria-selected={active === n} onClick={() => { setActive(n); setImportNote(''); }}
             className={`rounded-xl px-4 py-2 text-sm font-semibold ${active === n ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
             {n}-daraja{l?.isPublished ? ' ✓' : ''}
           </button>;
@@ -75,11 +80,18 @@ export default function TopicTestsDialog({ unitId, title, onClose, initialLevel 
           {cur.attempts > 0 && <span className="mb-2 text-xs text-gray-500">{cur.attempts} ta öquvçi işlagan</span>}
         </div>
 
+        <div className="mt-3">
+          <QuestionFileTools subject={subject} title={`${title}: ${active}-daraja`} questions={cur.questions} showTemplate={active === 1} limit={MAX_QUESTIONS}
+            onImport={(added, note) => { setImportNote(note); patch((l) => ({ ...l, questions: [...l.questions.filter((q) => q.text.trim()), ...added.map((q) => ({ text: q.text, options: q.options, correct: q.correct, needsReview: q.needsReview }))] })); }} />
+          {importNote && <p className="mt-1 text-sm text-emerald-700">{importNote} Saqlaşni unutmang.</p>}
+        </div>
+
         <ol className="mt-3 space-y-3">
           {cur.questions.map((q, i) => (
             <li key={i} className="rounded-xl border border-gray-200 p-3">
               <div className="flex items-start gap-2">
                 <span className="mt-2 text-sm font-semibold text-gray-500">{i + 1}.</span>
+                {q.needsReview && <span className="mt-2 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="AI tögri javobni taxmin qildi">Tekşiring</span>}
                 <textarea className={`${inputClass} min-h-[44px] flex-1 py-2`} rows={2} maxLength={1000} placeholder="Savol matni" value={q.text}
                   onChange={(e) => patchQ(i, (x) => ({ ...x, text: e.target.value }))} />
                 <button type="button" className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Savolni öçiriş"
@@ -88,7 +100,7 @@ export default function TopicTestsDialog({ unitId, title, onClose, initialLevel 
               <div className="mt-2 grid gap-2 pl-6 sm:grid-cols-2">
                 {q.options.map((o, j) => (
                   <label key={j} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 ${q.correct === j ? 'border-emerald-400 bg-emerald-50' : 'border-gray-200'}`}>
-                    <input type="radio" name={`c-${active}-${i}`} checked={q.correct === j} onChange={() => patchQ(i, (x) => ({ ...x, correct: j }))} aria-label="Tögri javob" />
+                    <input type="radio" name={`c-${active}-${i}`} checked={q.correct === j} onChange={() => patchQ(i, (x) => ({ ...x, correct: j, needsReview: false }))} aria-label="Tögri javob" />
                     <input className="min-w-0 flex-1 bg-transparent text-sm outline-none" maxLength={300} placeholder={`${j + 1}-variant`} value={o}
                       onChange={(e) => patchQ(i, (x) => ({ ...x, options: x.options.map((v, k) => (k === j ? e.target.value : v)) }))} />
                     {q.options.length > 2 && <button type="button" className="text-gray-400 hover:text-red-600" aria-label="Variantni öçiriş"
@@ -100,7 +112,7 @@ export default function TopicTestsDialog({ unitId, title, onClose, initialLevel 
             </li>
           ))}
         </ol>
-        <button type="button" className={`${secondaryButton} mt-3`} onClick={() => patch((l) => ({ ...l, questions: [...l.questions, emptyQuestion()] }))}><Plus size={15} />Savol qöşiş</button>
+        <button type="button" className={`${secondaryButton} mt-3`} disabled={cur.questions.length >= MAX_QUESTIONS} onClick={() => patch((l) => ({ ...l, questions: [...l.questions, emptyQuestion()] }))}><Plus size={15} />Savol qöşiş</button>
 
         <ErrorNote message={error} />
         <div className="mt-4 flex items-center justify-end gap-3">
@@ -116,7 +128,7 @@ export default function TopicTestsDialog({ unitId, title, onClose, initialLevel 
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <span><b>{r.studentName}</b> <span className="text-gray-500">· {r.groupName ?? '—'} · {r.level}-daraja</span></span>
                 <span className="flex items-center gap-2">
-                  <b className={r.passed ? 'text-green-700' : 'text-red-600'}>{r.percent} %</b>
+                  <b className={r.passed ? 'text-green-700' : 'text-red-600'}>{r.correct} / {r.total} · {Math.round(r.percent)} %</b>
                   {r.fault && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">{FAULT[r.fault]}</span>}
                 </span>
               </li>

@@ -2,9 +2,13 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { DataSource, type EntityManager } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { StartProbationDto, UpsertPaySettingsDto } from './dto/probation.dto.js';
+import { probationProgress } from './hr-probation-logic.js';
 import { canAccrue, canStartRound, netFirstMonth, resolvePay, type PayLayer, type ResolvedPay, PAY_FIELDS, SUPERADMIN_FIELDS, FINE_FIELDS, type PayField } from './hr-pay-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { examLevel } from './hr-exam-levels.js';
+import { awardKpi } from '../kpi/kpi-rules.js';
+
+export type TestPlanItem = { paperId: number; count: number };
 
 /** Sozlama maydoni → hr_pay_settings ustuni (pul ustunlari float8 sifatida o'qiladi). */
 const COLUMN: Record<PayField, string> = {
@@ -16,9 +20,10 @@ const COLUMN: Record<PayField, string> = {
   examMinPercent: 'exam_min_percent', examPenalty: 'exam_penalty', absentPenaltyPerDay: 'absent_penalty_per_day', courseExamPenalty: 'course_exam_penalty', lateBigAfterMin: 'late_big_after_min', lateBigPenalty: 'late_big_penalty',
   earlyPenaltyPerMin: 'early_penalty_per_min', breakPenaltyPerMin: 'break_penalty_per_min', noCheckoutPenalty: 'no_checkout_penalty',
   permitPenaltyPerMin: 'permit_penalty_per_min', permitDayPenalty: 'permit_day_penalty',
+  lessonLatePerMin: 'lesson_late_per_min', lessonOutsidePenalty: 'lesson_outside_penalty', weeklyReviewPenalty: 'weekly_review_penalty',
 };
 const NUMERIC = new Set<PayField>(['monthlySalary', 'probationDailyPay', 'latePenaltyPerMin', 'latePenaltyPerTime', 'leavePenaltyPerDay', 'examPenalty', 'absentPenaltyPerDay', 'lateBigPenalty', 'courseExamPenalty',
-  'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty']);
+  'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty', 'lessonLatePerMin', 'lessonOutsidePenalty', 'weeklyReviewPenalty']);
 const LAYER_COLUMNS = '\n  ' + PAY_FIELDS.map((f) => `${COLUMN[f]}${NUMERIC.has(f) ? '::float8' : ''} AS "${f}"`).join(', ');
 
 type EmployeeRef = { id: number; status: string; position_id: number | null; hire_date: string | null };
@@ -133,7 +138,7 @@ export class HrProbationService {
       this.resolveFor(employee),
       this.dataSource.query(
         `SELECT id, round, to_char(start_date, 'YYYY-MM-DD') AS "startDate", days, daily_pay::float8 AS "dailyPay", status,
-                ended_at AS "endedAt", note
+                ended_at AS "endedAt", note, test_plan AS "testPlan"
            FROM hr_probations WHERE employee_id = $1 ORDER BY round`, [employeeId]),
       this.dataSource.query(
         `SELECT id, probation_id AS "probationId", to_char(work_date, 'YYYY-MM-DD') AS "workDate", amount::float8 AS amount,
@@ -158,8 +163,15 @@ export class HrProbationService {
       .filter((p: { deductedMonth: string | null }) => !p.deductedMonth)
       .reduce((sum: number, p: { amount: number }) => sum + p.amount, 0);
     const monthly = effective.monthlySalary.value ?? 0;
+    const active = (rounds as Array<{ id: number; days: number; dailyPay: number; status: string; testPlan: TestPlanItem[] | null }>).find((r) => r.status === 'active');
+    const progress = active ? probationProgress({
+      days: active.days, dailyPay: active.dailyPay,
+      paidDays: payments.filter((p: { probationId: number }) => p.probationId === active.id).length,
+    }) : null;
     return {
       status: employee.status,
+      progress,
+      topics: await this.topics(),
       effective,
       rounds,
       payments,
@@ -218,14 +230,64 @@ export class HrProbationService {
     });
   }
 
+  /** Sinov testi mavzulari: hamma bo'limlarning nashr qilingan qabul varaqlari va faol savollari soni. */
+  async topics(): Promise<Array<{ paperId: number; title: string; departmentId: number; departmentName: string; available: number }>> {
+    return this.dataSource.query(
+      `SELECT p.id AS "paperId", p.title, p.department_id AS "departmentId", d.name AS "departmentName",
+              (SELECT count(*)::int FROM hr_test_questions q WHERE q.paper_id = p.id AND q.is_active) AS available
+         FROM hr_test_papers p JOIN hr_departments d ON d.id = p.department_id
+        WHERE p.status = 'published' AND p.purpose = 'hiring'
+        ORDER BY d.name, p.title`);
+  }
+
+  /** HR sinov testini mavzulardan tuzadi: har mavzudan nechta savol (bordan ko'p emas). Bo'sh ro'yxat — rejani olib tashlash. */
+  async setTestPlan(employeeId: number, items: TestPlanItem[], scope: FilialScope) {
+    await this.loadEmployee(employeeId, scope);
+    const available = new Map((await this.topics()).map((t) => [t.paperId, t]));
+    const seen = new Set<number>();
+    const plan: TestPlanItem[] = [];
+    for (const item of items) {
+      if (seen.has(item.paperId)) throw new BadRequestException('Bir mavzu ikki marta tanlangan');
+      seen.add(item.paperId);
+      const topic = available.get(item.paperId);
+      if (!topic) throw new BadRequestException('Mavzu topilmadi yoki nashr qilinmagan');
+      if (item.count > topic.available) throw new BadRequestException(`«${topic.title}» da faqat ${topic.available} ta savol bor`);
+      if (item.count > 0) plan.push({ paperId: item.paperId, count: item.count });
+    }
+    return this.dataSource.transaction(async (m) => {
+      const id = await this.activeRound(employeeId, m);
+      await m.query(`UPDATE hr_probations SET test_plan = $2::jsonb WHERE id = $1`, [id, plan.length ? JSON.stringify(plan) : null]);
+      return { id, testPlan: plan, total: plan.reduce((s, p) => s + p.count, 0) };
+    });
+  }
+
+  /** Sinov muddatini cho'zish (1–7 kun): xodim "Sinov tugaganlar" dan yana "Sinovdagilar" ga qaytadi. */
+  async extend(employeeId: number, days: number, userId: number, scope: FilialScope) {
+    await this.loadEmployee(employeeId, scope);
+    if (!Number.isInteger(days) || days < 1 || days > 7) throw new BadRequestException('Muddatni 1 kundan 7 kungacha cho‘zish mumkin');
+    return this.dataSource.transaction(async (m) => {
+      const id = await this.activeRound(employeeId, m);
+      const [row] = await m.query(
+        `UPDATE hr_probations SET days = days + $2,
+                note = concat_ws(E'\n', note, to_char(now() AT TIME ZONE 'Asia/Tashkent', 'DD.MM.YYYY') || ': muddat ' || $2 || ' kunga cho‘zildi (' || (SELECT full_name FROM users WHERE id = $3) || ')')
+          WHERE id = $1 RETURNING days`, [id, days, userId]);
+      return { id, days: row.days as number };
+    });
+  }
+
   /** Ishga qabul: xodim faol bo'ladi, oylik samarali sozlamadan olinadi. */
-  async hire(employeeId: number, scope: FilialScope, today: string) {
+  async hire(employeeId: number, scope: FilialScope, today: string, actorId?: number) {
     const employee = await this.loadEmployee(employeeId, scope);
     return this.dataSource.transaction(async (m) => {
       const id = await this.activeRound(employeeId, m);
       const effective = await this.resolveFor(employee, m);
       const monthly = effective.monthlySalary.value;
-      await m.query(`UPDATE hr_probations SET status = 'hired', ended_at = now() WHERE id = $1`, [id]);
+      await m.query(`UPDATE hr_probations SET status = 'hired', ended_at = now(), decided_by = $2 WHERE id = $1`, [id, actorId ?? null]);
+      // HR KPI: shu sinov davrida yakuniy testdan o'tib ishga olindi (qoida faqat HR roliga yozadi).
+      if (actorId) {
+        const [passed] = await m.query(`SELECT 1 FROM hr_tests WHERE probation_id = $1 AND kind = 'probation' AND status = 'done' AND passed LIMIT 1`, [id]);
+        if (passed) await awardKpi(m, { userId: actorId, ruleKey: 'hr_hire_tested', refType: 'employee', refId: employeeId, label: `Xodim #${employeeId}: test bilan ishga qabul` });
+      }
       await m.query(
         `UPDATE employees SET status = 'active', hire_date = COALESCE(hire_date, $2),
                 pay_type = CASE WHEN $3::numeric IS NULL THEN pay_type ELSE 'monthly' END,

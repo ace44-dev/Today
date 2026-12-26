@@ -22,6 +22,11 @@ import {
 import { GroupScheduleItemDto } from '../../school/dto/school.dto.js';
 
 export class CreateGroupDto {
+  /** false: kutilayotgan guruh (öquvçilar yig'ilmoqda, hali oçilmagan). */
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
   @IsString()
   @MinLength(2)
   @MaxLength(120)

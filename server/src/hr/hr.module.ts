@@ -1,3 +1,4 @@
+import { QuestionFilesController } from './question-files.controller.js';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { HrAttendanceController } from './hr-attendance.controller.js';
@@ -34,7 +35,7 @@ import { UploadsModule } from '../uploads/uploads.module.js';
 
 @Module({
   imports: [AuthModule, ExamPapersModule, UploadsModule],
-  controllers: [HrGuidesController, HrExamKioskController, HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
+  controllers: [QuestionFilesController, HrGuidesController, HrExamKioskController, HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
   providers: [HrGuidesService, ExamAiGraderService, HrExamsService, HrService, HrSyncService, HrFaceService, FaceEngineService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrTestPapersService, HrTestImportService, HrPracticeService, HrApplicationsService, HrPayrollService, HrDashboardService, HrNotifyService, HrMeGuard],
   exports: [HrAttendanceService, HrSyncService],
 })

@@ -6,11 +6,11 @@ import { Dialog, downloadCsv, EmptyState, inputClass, money, PageHeader, primary
 import MoneyInput from "../components/MoneyInput";
 
 const ROLE_LABELS: Record<string, string> = {
-  manager: "Menejer", examiner: "Imtihonçi", teacher: "Öqituvçi", author: "Savol tuzuvçi", warehouse: "Ombor mudiri",
+  hr: "HR", head_manager: "Bosh menejer", manager: "Menejer", examiner: "Imtihonçi", teacher: "Öqituvçi", author: "Savol tuzuvçi", warehouse: "Ombor mudiri",
   branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", support_teacher: "Support öqituvçi", sales: "Sotuv", staff: "Hamma xodim",
 };
 const ROLE_PLURAL: Record<string, string> = {
-  manager: "Menejerlar", examiner: "Imtihonçilar", teacher: "Öqituvçilar", author: "Savol tuzuvçilar", warehouse: "Ombor mudirlari",
+  hr: "HR", head_manager: "Bosh menejerlar", manager: "Menejerlar", examiner: "Imtihonçilar", teacher: "Öqituvçilar", author: "Savol tuzuvçilar", warehouse: "Ombor mudirlari",
   branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", support_teacher: "Support öqituvçilar", sales: "Sotuv menejerlari", staff: "Hamma xodimlar (davomat)",
 };
 
@@ -285,6 +285,13 @@ function RuleRows({ rule }: { rule: KpiRule }) {
   const [error, setError] = useState("");
   const scalable = rule.key === "deal_agreed";
   const [discountScaled, setDiscountScaled] = useState(rule.discountScaled);
+  const hasThreshold = rule.key === "hr_staff_attendance";
+  const [threshold, setThreshold] = useState(String(rule.minPercent ?? 0));
+  const saveThreshold = async () => {
+    const value = Math.min(100, Math.max(0, Math.round(Number(threshold) || 0)));
+    setThreshold(String(value)); setError("");
+    try { await updateKpiRule(rule.key, { amount: saved.amount, active, minPercent: value }); } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); }
+  };
 
   const saveScaled = async (value: boolean) => {
     setDiscountScaled(value);
@@ -329,6 +336,14 @@ function RuleRows({ rule }: { rule: KpiRule }) {
         <td className={`px-5 py-4 ${active ? "" : "opacity-60"}`}>
           <div className="font-semibold text-gray-900">{rule.label}</div>
           {rule.hint && <div className="text-xs text-gray-500">{rule.hint}</div>}
+          {hasThreshold && (
+            <label className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+              Davomat kamida
+              <input type="number" min={0} max={100} value={threshold} onChange={(event) => setThreshold(event.target.value)} onBlur={() => void saveThreshold()}
+                className={`${inputClass} text-right`} style={{ width: 80 }} aria-label={`${rule.label}: chegara foizi`} />
+              %
+            </label>
+          )}
           {supportsLevels && !byLevel && <button type="button" onClick={() => { setShowLevels(true); setLevels([{ label: "", amount: 0 }]); }} className="mt-1 text-xs font-semibold text-gray-600 hover:underline">{percentLevels ? "Foiz pog‘onalarini qöşiş" : "Daraja böyiça belgilaş"}</button>}
           {scalable && (
             <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs text-gray-600">

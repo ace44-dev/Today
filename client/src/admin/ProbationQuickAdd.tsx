@@ -89,7 +89,7 @@ export default function ProbationQuickAdd({ structure, onClose }: { structure: H
         </Field>
         <div className="sm:col-span-2"><FacePhotoField file={faceFile} onChange={setFaceFile} /></div>
         <Field label="Sinov kunlari"><input type="number" min={1} max={60} className={inputClass} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Sozlamadan" /></Field>
-        <Field label="Kunlik pul (söm)"><MoneyInput className={inputClass} value={dailyPay} onChange={(e) => setDailyPay(e.target.value)} placeholder="Sozlamadan" /></Field>
+        <Field label="Demo kunlik pul (söm)"><MoneyInput className={inputClass} value={dailyPay} onChange={(e) => setDailyPay(e.target.value)} placeholder="Sozlamadan" /></Field>
       </div>
       <ErrorNote message={error} />
       <div className="mt-4 flex justify-end gap-2">

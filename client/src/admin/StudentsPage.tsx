@@ -328,6 +328,7 @@ export function AssignGroupDialog({ student, onClose, onChanged }: { student: St
                       <div className="min-w-0">
                         <strong className="flex flex-wrap items-center gap-2 text-sm text-gray-900">
                           {group.name}
+                          {group.pending && <Badge className="bg-amber-50 text-amber-700">Kutilayotgan</Badge>}
                           {group.nearest && <Badge className="bg-blue-100 text-blue-800">Yaqin daraja: {levelName(group.subject, group.level)}</Badge>}
                         </strong>
                         <small className="block text-gray-500">

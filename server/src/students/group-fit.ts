@@ -5,6 +5,8 @@
  */
 export type GroupCandidate = {
   id: number; name: string; subject: string; level: number; capacity: number; memberCount: number;
+  /** Kutilayotgan guruh: hali ochilmagan, o'quvchi yig'ilmoqda. */
+  pending?: boolean;
   /** Guruh o'tgan eng oxirgi mavzu tartibi (kurs rejasida), reja yoki bog'lanish bo'lmasa null. */
   unitsDone: number | null;
   /** Kurs rejasidagi jami mavzular (tasdiqlangan reja bo'lmasa 0). */

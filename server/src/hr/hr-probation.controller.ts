@@ -4,7 +4,7 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles } from '../auth/roles.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { MarkPaidDto, ProbationNoteDto, StartProbationDto, UpsertPaySettingsDto } from './dto/probation.dto.js';
+import { ExtendProbationDto, MarkPaidDto, ProbationNoteDto, StartProbationDto, TestPlanDto, UpsertPaySettingsDto } from './dto/probation.dto.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
 
@@ -38,6 +38,18 @@ export class HrProbationController {
   }
 
   @Roles('superadmin', 'hr')
+  @Put('employees/:id/probation/test-plan')
+  testPlan(@Param('id', ParseIntPipe) id: number, @Body() dto: TestPlanDto, @CurrentFilial() scope: FilialScope) {
+    return this.probation.setTestPlan(id, dto.items, scope);
+  }
+
+  @Roles('superadmin', 'hr')
+  @Post('employees/:id/probation/extend')
+  extend(@Param('id', ParseIntPipe) id: number, @Body() dto: ExtendProbationDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.probation.extend(id, dto.days, request.user!.sub, scope);
+  }
+
+  @Roles('superadmin', 'hr')
   @Post('employees/:id/probation/start')
   @HttpCode(HttpStatus.CREATED)
   start(
@@ -57,8 +69,8 @@ export class HrProbationController {
   @Roles('superadmin', 'hr')
   @Post('employees/:id/probation/hire')
   @HttpCode(HttpStatus.OK)
-  hire(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
-    return this.probation.hire(id, scope, today());
+  hire(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.probation.hire(id, scope, today(), request.user!.sub);
   }
 
   @Roles('superadmin', 'hr')
