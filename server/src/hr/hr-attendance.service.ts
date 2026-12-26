@@ -8,7 +8,7 @@ import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText,
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
 import {
-  breakLateMinutes, checkGeofence, dayStatus, monthSummary, splitEarlyLeave, splitLateArrival, tashkentClock, timeToMinutes, type DayStatus,
+  breakLateMinutes, breakReturnOnly, checkGeofence, dayStatus, monthSummary, splitEarlyLeave, splitLateArrival, tashkentClock, timeToMinutes, type DayStatus,
 } from './hr-attendance-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 
@@ -373,14 +373,16 @@ export class HrAttendanceService {
       await this.dataSource.query(`UPDATE hr_attendance SET break_out_at = $2 WHERE id = $1`, [row.id, now]);
       return { action, at: now.toISOString(), breakEnd: rule.breakEnd, breakLateMin: 0 };
     }
-    if (!row.break_out_at) throw new ConflictException('Avval «Tanaffusga çiqdim» ni bosing');
     if (row.break_in_at) throw new ConflictException('Tanaffusdan qaytiş allaqachon belgilangan');
+    // «Chiqdim» bosilmagan bo'lsa: tanaffusning yarmi o'tgandan keyin faqat «qaytdim» bosiladi, chiqish = tanaffus boshlanishi.
+    if (!row.break_out_at && !breakReturnOnly(rule, clock.minutes)) throw new ConflictException('Avval «Tanaffusga çiqdim» ni bosing');
     const lateMin = breakLateMinutes(rule, clock.minutes);
     await this.dataSource.query(
       `UPDATE hr_attendance SET break_in_at = $2, break_late_min = $3,
+              break_out_at = COALESCE(break_out_at, ($4::date + $5::time) AT TIME ZONE 'Asia/Tashkent'),
               flags = CASE WHEN $3 > 0 THEN array_append(array_remove(flags, 'break_late'), 'break_late') ELSE flags END
        WHERE id = $1`,
-      [row.id, now, lateMin],
+      [row.id, now, lateMin, clock.date, rule.breakStart],
     );
     return { action, at: now.toISOString(), breakEnd: rule.breakEnd, breakLateMin: lateMin };
   }

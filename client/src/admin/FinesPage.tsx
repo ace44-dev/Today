@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MonitorPlay, CalendarCheck, ClipboardList, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, GraduationCap, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
+import { MonitorPlay, CalendarCheck, ClipboardList, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import {
   cancelFine, getPaySettings, listFines, restoreFine, savePaySettings, type FineKind, type HrFine, type PayField, type PayLayer,
@@ -45,8 +45,6 @@ const GROUPS: FineGroup[] = [
       { field: "examPenalty", label: "Har past natija uçun", unit: "söm", money: true },
     ],
     example: (f) => (n(f.examPenalty) && f.examMinPercent ? `Misol: ${n(f.examMinPercent)} % dan past, masalan ${Math.max(0, n(f.examMinPercent) - 10)} % olsa ${som(n(f.examPenalty))}.` : null) },
-  { kind: "course", title: "Yo‘riqnoma imtihonidan ötolmaslik", icon: GraduationCap, text: "Yo‘riqnomadagi asosiy kursning yakuniy imtihonidan ötolmagan yoki belgilangan kuni topşirmagan har holat uçun. Ötiş foizini HR kursda yozadi.",
-    inputs: [{ field: "courseExamPenalty", label: "Har holat uçun", unit: "söm", money: true }] },
   { kind: "early", title: "Ruxsatsiz erta ketiş", icon: LogOut,
     text: "Smena tugaşidan oldin ruxsat sörmasdan ketgan har daqiqa uçun. Tanaffus vaqti hisoblanmaydi: 8:00 da kelib 10:00 da ketsa, qolgan iş vaqti tanaffussiz sanaladi.",
     inputs: [{ field: "earlyPenaltyPerMin", label: "Har daqiqa uçun", unit: "söm", money: true }],

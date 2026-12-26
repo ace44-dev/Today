@@ -12,7 +12,7 @@ const day = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}.${
 
 /**
  * O'qituvchi va support: haftada bir marta har o'quvchisi haqida qisqa so'rovnoma (1–5). Hafta tugaguncha to'ldiriladi;
- * to'ldirilmagan har o'quvchi uchun oylikdan jarima ayriladi. Past baholar bo'yicha AI "Vazifalar"ga topshiriq tushiradi.
+ * to'ldirilmagan har o'quvchi uchun o'qituvchi (support) oyligidan jarima ayriladi. Past baholar bo'yicha AI "Vazifalar"ga topshiriq tushiradi.
  */
 export default function WeeklyReviewPage() {
   const [view, setView] = useState<WeeklyView | null>(null);
@@ -24,13 +24,13 @@ export default function WeeklyReviewPage() {
   return (
     <div className="space-y-4">
       <PageHeader icon={<ClipboardList size={20} />} title="Haftalik sörovnoma"
-        description={view ? `${day(view.weekStart)} – ${day(view.weekEnd)} · ${done} / ${view.rows.length} töldirildi. Keyingi seşanba oxirigaça töldiring, aks holda har öquvçi uçun jarima.` : undefined} />
+        description={view ? `${day(view.weekStart)} – ${day(view.weekEnd)} · ${done} / ${view.rows.length} töldirildi. Keyingi seşanba oxirigaça töldiring, aks holda töldirilmagan har öquvçi uçun sizning oyligingizdan jarima ayriladi.` : undefined} />
       <ErrorNote message={error} />
       {view && view.missedThisMonth > 0 && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">Bu oy {view.missedThisMonth} ta öquvçi uçun sörovnoma töldirilmagan.</p>}
       {view && view.rows.length === 0 && <EmptyState icon={<ClipboardList size={20} />} title="Bu hafta öquvçi yöq" text="Guruhingizda faol öquvçi yoki shu hafta support mashğuloti bölsa, shu yerda çiqadi." />}
       <ul className="space-y-2">
         {view?.graceWeek && view.rows.some((r) => r.weekStart === view.graceWeek) && (
-          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">Ötgan hafta ({day(view.graceWeek)} dan) töldirilmaganlar: bugun yoki ertaga töldiring, keyin jarima yoziladi.</p>
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">Ötgan hafta ({day(view.graceWeek)} dan) töldirilmaganlar: bugun yoki ertaga töldiring, keyin sizga jarima yoziladi.</p>
         )}
         {view?.rows.map((row) => <ReviewRow key={row.id} row={row} onSaved={load} past={row.weekStart !== view.weekStart} />)}
       </ul>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aiWeek, editableWeeks, fallbackTask, flagged, lowScores, parseAiTasks, slotOpen, updatedRows, validateAnswers, weekClosed, weekMonth, weekStart, yes2Share,
+  aiWeek, editableWeeks, fallbackTask, lowScores, parseAiTasks, shiftSlotHours, slotOpen, updatedRows, validateAnswers, weekClosed, weekMonth, weekStart,
 } from './quality-logic.js';
 
 describe('weekStart', () => {
@@ -13,25 +13,29 @@ describe('weekStart', () => {
 });
 
 describe('validateAnswers', () => {
-  it('hamma savolga to\'g\'ri javob bo\'lsa qabul qiladi', () => {
-    expect(validateAnswers([1, 2], { 1: 'no', 2: 'yes2' })).toEqual({ 1: 'no', 2: 'yes2' });
+  it('faqat Ha / Yo\'q qabul qiladi', () => {
+    expect(validateAnswers([1, 2], { 1: 'no', 2: 'yes' })).toEqual({ 1: 'no', 2: 'yes' });
   });
-  it('javobsiz, begona yoki noto\'g\'ri qiymatni rad etadi', () => {
-    expect(() => validateAnswers([1, 2], { 1: 'no' })).toThrow();
+  it('savolni o\'tkazib yuborsa bo\'ladi (majburiy emas), lekin kamida bittasi kerak', () => {
+    expect(validateAnswers([1, 2], { 1: 'no' })).toEqual({ 1: 'no' });
+    expect(() => validateAnswers([1, 2], {})).toThrow();
+  });
+  it('begona, noto\'g\'ri yoki "Ha 2x" qiymatni rad etadi', () => {
     expect(() => validateAnswers([1], { 1: 'no', 9: 'yes' })).toThrow();
     expect(() => validateAnswers([1], { 1: 'maybe' })).toThrow();
+    expect(() => validateAnswers([1], { 1: 'yes2' })).toThrow();
     expect(() => validateAnswers([1], null)).toThrow();
   });
 });
 
-describe('yes2Share va flagged', () => {
-  const rows = [{ no: 3, yes: 1, yes2: 1 }, { no: 0, yes: 0, yes2: 2 }];
-  it('"Ha 2+" ulushini foizda hisoblaydi', () => expect(yes2Share(rows)).toBe(43));
-  it('bo\'sh bo\'lsa 0', () => expect(yes2Share([])).toBe(0));
-  it('kamida 5 javob va chegaradan yuqori bo\'lsa belgilaydi', () => {
-    expect(flagged({ responses: 5, yes2Pct: 20, thresholdPct: 20 })).toBe(true);
-    expect(flagged({ responses: 4, yes2Pct: 90, thresholdPct: 20 })).toBe(false);
-    expect(flagged({ responses: 10, yes2Pct: 19, thresholdPct: 20 })).toBe(false);
+describe('shiftSlotHours', () => {
+  it('smena ichidagi butun soatlar: boshlanish yuqoriga, tugash pastga yaxlitlanadi', () => {
+    expect(shiftSlotHours('09:00', '18:00')).toEqual({ startHour: 9, endHour: 18 });
+    expect(shiftSlotHours('09:30', '17:45')).toEqual({ startHour: 10, endHour: 17 });
+  });
+  it('soat oralig\'i bo\'lmasa slot yo\'q', () => {
+    expect(shiftSlotHours('18:00', '09:00')).toEqual({ startHour: 18, endHour: 18 });
+    expect(shiftSlotHours(null, '18:00')).toBeNull();
   });
 });
 

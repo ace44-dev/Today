@@ -4,11 +4,11 @@ import { AiChatService } from '../ai/ai-chat.service.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { userInScope } from '../filials/user-scope.js';
 import {
-  SCORE_KEYS, aiWeek, editableWeeks, fallbackTask, updatedRows, flagged, lowScores, parseAiTasks, validateAnswers, weekStart, yes2Share, type ScoreKey,
+  SCORE_KEYS, aiWeek, editableWeeks, fallbackTask, updatedRows, lowScores, parseAiTasks, validateAnswers, weekStart, type ScoreKey,
 } from './quality-logic.js';
 
-export type FeedbackTarget = 'lesson' | 'support' | 'manager';
-const TARGETS: FeedbackTarget[] = ['lesson', 'support', 'manager'];
+export type FeedbackTarget = 'lesson' | 'support' | 'manager' | 'accountant';
+const TARGETS: FeedbackTarget[] = ['lesson', 'support', 'manager', 'accountant'];
 const TZ = `'Asia/Tashkent'`;
 const TODAY_SQL = `(now() AT TIME ZONE ${TZ})::date`;
 
@@ -46,19 +46,17 @@ export class QualityService implements OnModuleInit, OnModuleDestroy {
 
   async settings() {
     const [s] = await this.db.query(
-      `SELECT coin_per_survey AS "coinPerSurvey", yes2_threshold_pct AS "yes2ThresholdPct", slot_capacity AS "slotCapacity" FROM quality_settings WHERE id = 1`);
-    return (s ?? { coinPerSurvey: 2, yes2ThresholdPct: 20, slotCapacity: 3 }) as { coinPerSurvey: number; yes2ThresholdPct: number; slotCapacity: number };
+      `SELECT coin_per_survey AS "coinPerSurvey", slot_capacity AS "slotCapacity" FROM quality_settings WHERE id = 1`);
+    return (s ?? { coinPerSurvey: 2, slotCapacity: 3 }) as { coinPerSurvey: number; slotCapacity: number };
   }
 
-  async saveSettings(body: { coinPerSurvey?: number; yes2ThresholdPct?: number; slotCapacity?: number }) {
+  async saveSettings(body: { coinPerSurvey?: number; slotCapacity?: number }) {
     const cur = await this.settings();
     const coin = body.coinPerSurvey ?? cur.coinPerSurvey;
-    const pct = body.yes2ThresholdPct ?? cur.yes2ThresholdPct;
     const cap = body.slotCapacity ?? cur.slotCapacity;
     if (!Number.isInteger(coin) || coin < 0 || coin > 100) throw new BadRequestException('Coin 0–100 oraliğida bölsin');
-    if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new BadRequestException('Chegara 0–100 % bölsin');
     if (!Number.isInteger(cap) || cap < 1 || cap > 30) throw new BadRequestException('Slot siğimi 1–30 bölsin');
-    await this.db.query(`UPDATE quality_settings SET coin_per_survey = $1, yes2_threshold_pct = $2, slot_capacity = $3, updated_at = now() WHERE id = 1`, [coin, pct, cap]);
+    await this.db.query(`UPDATE quality_settings SET coin_per_survey = $1, slot_capacity = $2, updated_at = now() WHERE id = 1`, [coin, cap]);
     return this.settings();
   }
 
@@ -129,10 +127,20 @@ export class QualityService implements OnModuleInit, OnModuleDestroy {
         WHERE s.id = $1 AND s.is_active
           AND NOT EXISTS (SELECT 1 FROM feedback_responses f WHERE f.student_id = $1 AND f.target = 'manager' AND f.ref_id = $2)
         LIMIT 1`, [studentId, month]);
+    const accountant: Array<{ subject: number; subjectName: string }> = await this.db.query(
+      `SELECT g.accountant_user_id AS subject, u.full_name AS "subjectName"
+         FROM school_students s
+         JOIN school_groups sg ON sg.id = s.group_id
+         JOIN groups g ON g.id = sg.admin_group_id
+         JOIN users u ON u.id = g.accountant_user_id AND u.is_active
+        WHERE s.id = $1 AND s.is_active
+          AND NOT EXISTS (SELECT 1 FROM feedback_responses f WHERE f.student_id = $1 AND f.target = 'accountant' AND f.ref_id = $2)
+        LIMIT 1`, [studentId, month]);
     return [
       ...lessons.map((l) => ({ target: 'lesson' as const, refId: l.ref, title: `${l.date} dars${l.topic ? `: ${l.topic}` : ''} · ${l.groupName}`, subjectName: l.subjectName, subjectUserId: l.subject })),
       ...support.map((m) => ({ target: 'support' as const, refId: m.ref, title: `${m.date} support${m.topic ? `: ${m.topic}` : ''}`, subjectName: m.subjectName, subjectUserId: m.subject })),
       ...manager.map((m) => ({ target: 'manager' as const, refId: month, title: 'Menejeringiz haqida (oyiga bir marta)', subjectName: m.subjectName, subjectUserId: m.subject })),
+      ...accountant.map((m) => ({ target: 'accountant' as const, refId: month, title: 'Moliyaçingiz haqida (oyiga bir marta)', subjectName: m.subjectName, subjectUserId: m.subject })),
     ];
   }
 
@@ -311,30 +319,19 @@ export class QualityService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ---------- Hisobot ----------
-  async report(scope: FilialScope, days = 30) {
-    const { yes2ThresholdPct } = await this.settings();
-    const rows: Array<{ userId: number; name: string; role: string; target: FeedbackTarget; responses: number; no: number; yes: number; yes2: number }> = await this.db.query(
-      `SELECT u.id AS "userId", u.full_name AS name, u.role, f.target, count(DISTINCT f.id)::int AS responses,
-              count(*) FILTER (WHERE a.value #>> '{}' = 'no')::int AS no,
+  /** Xodim kartasi: o'quvchilar shu xodim haqida bergan javoblari, har savol bo'yicha "Ha" / "Yo'q" soni. */
+  async ratingsFor(userId: number, days = 90) {
+    const rows: Array<{ target: FeedbackTarget; questionId: number; text: string; yes: number; no: number }> = await this.db.query(
+      `SELECT f.target, q.id AS "questionId", q.text,
               count(*) FILTER (WHERE a.value #>> '{}' = 'yes')::int AS yes,
-              count(*) FILTER (WHERE a.value #>> '{}' = 'yes2')::int AS yes2
+              count(*) FILTER (WHERE a.value #>> '{}' = 'no')::int AS no
          FROM feedback_responses f
-         JOIN users u ON u.id = f.subject_user_id
          CROSS JOIN LATERAL jsonb_each(f.answers) a
-        WHERE f.created_at >= now() - make_interval(days => $1) AND ${userInScope('u', '$2', scope)}
-        GROUP BY u.id, u.full_name, u.role, f.target
-        ORDER BY f.target, u.full_name`, [days, scope.ids]);
-    const people = rows.map((r) => {
-      const yes2Pct = yes2Share([r]);
-      return { ...r, yes2Pct, flagged: flagged({ responses: r.responses, yes2Pct, thresholdPct: yes2ThresholdPct }) };
-    });
-    const week = weekStart(todayIso());
-    const weekly = await this.db.query(
-      `SELECT u.id AS "userId", u.full_name AS name, w.role, w.week_start::text AS "weekStart",
-              count(*)::int AS total, count(*) FILTER (WHERE w.submitted_at IS NOT NULL)::int AS submitted
-         FROM weekly_reviews w JOIN users u ON u.id = w.reviewer_user_id
-        WHERE w.week_start >= $1::date - 21 AND ${userInScope('u', '$2', scope)}
-        GROUP BY u.id, u.full_name, w.role, w.week_start ORDER BY w.week_start DESC, u.full_name`, [week, scope.ids]);
-    return { days, thresholdPct: yes2ThresholdPct, people, weekly, currentWeek: week };
+         JOIN feedback_questions q ON q.id = a.key::int
+        WHERE f.subject_user_id = $1 AND f.created_at >= now() - make_interval(days => $2)
+        GROUP BY f.target, q.id, q.text ORDER BY f.target, q.id`, [userId, days]);
+    const [{ responses }] = await this.db.query(
+      `SELECT count(*)::int AS responses FROM feedback_responses WHERE subject_user_id = $1 AND created_at >= now() - make_interval(days => $2)`, [userId, days]);
+    return { days, responses, questions: rows };
   }
 }

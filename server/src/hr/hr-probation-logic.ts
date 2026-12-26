@@ -11,6 +11,20 @@ export function probationProgress(input: { days: number; paidDays: number; daily
   return { daysLeft: days - paid, demoTotal, demoPaid, demoLeft: demoTotal - demoPaid, finished: paid >= days };
 }
 
+/**
+ * Sinov testi yo'riqnoma darslaridagi savollardan tuziladi (har dars bitta mavzu). Savolning bazadagi id'si yo'q,
+ * shuning uchun `hr_tests.items` dagi `qid` manfiy: -(dars × 1000 + tartib + 1); `hr_test_questions` id'lari bilan to'qnashmaydi.
+ * Bitta darsda ko'pi bilan 50 savol (QUIZ_MAX), shuning uchun 1000 yetadi.
+ */
+export function lessonQid(lessonId: number, index: number): number {
+  return -(lessonId * 1000 + index + 1);
+}
+
+export function lessonOfQid(qid: number): number | undefined {
+  return qid < 0 ? Math.floor(-qid / 1000) : undefined;
+}
+
+/** `paperId` — mavzu id'si (endi yo'riqnoma darsi id'si). */
 export type TopicPlan = { paperId: number; count: number; available: number };
 
 /**

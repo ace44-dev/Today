@@ -1,14 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { UploadsService } from '../uploads/uploads.service.js';
-import type { GuideDto, LessonDto, ScheduleExamDto } from './dto/guide.dto.js';
-import { tashkentClock } from './hr-attendance-logic.js';
+import type { GuideDto, LessonDto } from './dto/guide.dto.js';
 import {
-  EXAM_MAX, QUIZ_MAX, cleanFiles, cleanQuestions, daysLeftText, gradeAnswers, lessonDone, pickExamItems, publicQuestions,
-  shouldAnnounce, unlockedFlags, type LessonFile, type QuizQuestion,
+  QUIZ_MAX, cleanFiles, cleanQuestions, gradeAnswers, lessonDone, publicQuestions, unlockedFlags, type LessonFile, type QuizQuestion,
 } from './hr-course-logic.js';
 import { isAllowedVideoUrl } from './hr-guide-logic.js';
-import { HrNotifyService } from './hr-notify.service.js';
 
 /** Xodim kursni ko'ra oladimi (kurs `g`, xodim `e`). */
 const ELIGIBLE = `e.status <> 'dismissed'
@@ -38,40 +35,20 @@ type LessonRow = { id: number; sort: number; title: string; description: string 
 
 /**
  * Yo'riqnoma onlayn kurs ko'rinishida: HR kurs va darslarni tuzadi (video, tavsif, PDF/rasm, dars testi).
- * Ommaviy kursni xodim xohlagan payt o'qiydi; asosiy kursda HR yakuniy imtihon kunini belgilaydi, e'lon oldindan boradi,
- * imtihon o'sha kuni bir urinish bilan topshiriladi. O'tolmagan yoki topshirmagan — jarima (summani superadmin qo'yadi).
+ * Yo'riqnoma doim ochiq va jarimasiz (egasi qarori 26.12): minimal foiz, yakuniy imtihon va jarima yo'q,
+ * har urinish natijasi saqlanadi. Dars testlari savollaridan sinovdagi xodimning testi tuziladi.
  */
 @Injectable()
-export class HrGuidesService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(HrGuidesService.name);
-  private timer?: NodeJS.Timeout;
-
-  constructor(private readonly dataSource: DataSource, private readonly uploads: UploadsService, private readonly notify: HrNotifyService) {}
-
-  onModuleInit() {
-    if (process.env.VITEST) return;
-    this.timer = setInterval(() => void this.tick().catch((error) => this.logger.warn(`Kurs imtihoni e'loni: ${String(error)}`)), 15 * 60_000);
-    this.timer.unref();
-    setTimeout(() => void this.tick().catch(() => undefined), 30_000).unref();
-  }
-
-  onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
-  }
-
-  private today() {
-    return tashkentClock(new Date());
-  }
+export class HrGuidesService {
+  constructor(private readonly dataSource: DataSource, private readonly uploads: UploadsService) {}
 
   // ---------- HR: kurslar ----------
 
   list() {
     return this.dataSource.query(
       `SELECT ${COURSE_COLUMNS},
-              (SELECT count(*)::int FROM employees e WHERE ${ELIGIBLE}) AS "learners",
-              (SELECT min(x.exam_date)::text FROM hr_guide_exams x WHERE x.guide_id = g.id AND x.status = 'scheduled' AND x.exam_date >= $1::date) AS "nextExam"
+              (SELECT count(*)::int FROM employees e WHERE ${ELIGIBLE}) AS "learners", NULL AS "nextExam"
          ${COURSE_FROM} ORDER BY g.sort, g.id DESC`,
-      [this.today().date],
     );
   }
 
@@ -137,28 +114,14 @@ export class HrGuidesService implements OnModuleInit, OnModuleDestroy {
       if (!found) throw new BadRequestException('Lavozim topilmadi');
       if (departmentId && found.departmentId !== departmentId) throw new BadRequestException('Lavozim tanlangan bölimga tegişli emas');
     }
-    let examQuestions: QuizQuestion[];
-    try {
-      examQuestions = cleanQuestions(dto.examQuestions ?? [], EXAM_MAX);
-    } catch (error) {
-      throw new BadRequestException(`Yakuniy imtihon: ${(error as Error).message}`);
-    }
-    const main = dto.kind === 'main';
-    if (main && dto.published) {
-      if (!dto.passPercent) throw new BadRequestException('Asosiy kursga ötiş foizini yozing.');
-      if (examQuestions.length === 0) throw new BadRequestException('Asosiy kursga yakuniy imtihon savollarini qöşing.');
-      const lessons = id ? (await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_guide_lessons WHERE guide_id = $1`, [id]))[0].n : 0;
-      if (!lessons) throw new BadRequestException('Nashr qiliş uçun avval kamida bitta dars qöşing.');
-    } else if (dto.published && id) {
-      const [{ n }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_guide_lessons WHERE guide_id = $1`, [id]);
+    if (dto.published) {
+      const [{ n }] = id ? await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_guide_lessons WHERE guide_id = $1`, [id]) : [{ n: 0 }];
       if (!n) throw new BadRequestException('Nashr qiliş uçun avval kamida bitta dars qöşing.');
-    } else if (dto.published) {
-      throw new BadRequestException('Nashr qiliş uçun avval kamida bitta dars qöşing.');
     }
+    // Kurs turi bitta (ommaviy): imtihon maydonlari bo'sh saqlanadi.
     return [
-      dto.title.trim(), dto.description?.trim() || null, coverUrl, dto.kind, dto.audience, departmentId, positionId, dto.published, dto.sort ?? 0,
-      main ? dto.passPercent ?? null : null, main ? dto.examQuestionCount ?? null : null, main ? dto.examDurationMin ?? null : null,
-      JSON.stringify(main ? examQuestions : []),
+      dto.title.trim(), dto.description?.trim() || null, coverUrl, 'public', dto.audience, departmentId, positionId, dto.published, dto.sort ?? 0,
+      null, null, null, JSON.stringify([]),
     ];
   }
 
@@ -254,150 +217,23 @@ export class HrGuidesService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  async exams(guideId: number) {
-    await this.get(guideId);
-    return this.dataSource.query(
-      `SELECT x.id, x.exam_date::text AS "examDate", x.notify_days AS "notifyDays", x.note, x.status, x.announced_at AS "announcedAt",
-              count(t.*)::int AS "takers", count(t.*) FILTER (WHERE t.status = 'done')::int AS "done",
-              count(t.*) FILTER (WHERE t.passed)::int AS "passed", count(t.*) FILTER (WHERE t.status = 'missed')::int AS "missed"
-         FROM hr_guide_exams x LEFT JOIN hr_guide_exam_takers t ON t.exam_id = x.id
-        WHERE x.guide_id = $1 GROUP BY x.id ORDER BY x.exam_date DESC, x.id DESC`,
-      [guideId],
-    );
-  }
-
-  async examTakers(examId: number) {
-    const [exam] = await this.dataSource.query(`SELECT id FROM hr_guide_exams WHERE id = $1`, [examId]);
-    if (!exam) throw new NotFoundException('Imtihon topilmadi');
-    return this.dataSource.query(
-      `SELECT e.id, ${FULL_NAME} AS "fullName", f.name AS "filialName", t.status, t.percent, t.passed, t.finished_at AS "finishedAt"
-         FROM hr_guide_exam_takers t JOIN employees e ON e.id = t.employee_id LEFT JOIN filials f ON f.id = e.filial_id
-        WHERE t.exam_id = $1 ORDER BY t.status, "fullName"`,
-      [examId],
-    );
-  }
-
-  async scheduleExam(guideId: number, dto: ScheduleExamDto, userId: number) {
-    const course = await this.get(guideId);
-    if (course.kind !== 'main') throw new BadRequestException('Imtihon faqat asosiy kursga belgilanadi.');
-    if (!course.published) throw new BadRequestException('Avval kursni nashr qiling.');
-    if (!course.examQuestionTotal || !course.passPercent) throw new BadRequestException('Kursga yakuniy imtihon savollari va ötiş foizini yozing.');
-    const today = this.today().date;
-    if (dto.examDate < today) throw new BadRequestException('Imtihon kuni ötib ketgan sana bölmasin.');
-    const eligible = (await this.dataSource.query(
-      `SELECT e.id FROM hr_guides g JOIN employees e ON ${ELIGIBLE} WHERE g.id = $1`, [guideId],
-    ) as { id: number }[]).map((r) => r.id);
-    const wanted = dto.employeeIds?.length ? dto.employeeIds.filter((id) => eligible.includes(id)) : eligible;
-    if (wanted.length === 0) throw new BadRequestException('Bu kursga tegişli xodim yöq.');
-    const examId = await this.dataSource.transaction(async (manager) => {
-      const [row] = await manager.query(
-        `INSERT INTO hr_guide_exams (guide_id, exam_date, notify_days, note, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-        [guideId, dto.examDate, dto.notifyDays, dto.note?.trim() || null, userId],
-      );
-      await manager.query(
-        `INSERT INTO hr_guide_exam_takers (exam_id, employee_id) SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING`, [row.id, wanted],
-      );
-      return row.id as number;
-    });
-    await this.announce();
-    return { id: examId, takers: wanted.length };
-  }
-
-  async cancelExam(examId: number) {
-    const [exam] = await this.dataSource.query(
-      `UPDATE hr_guide_exams x SET status = 'cancelled' FROM hr_guides g WHERE x.id = $1 AND g.id = x.guide_id AND x.status = 'scheduled'
-       RETURNING x.exam_date::text AS "examDate", x.announced_at AS "announcedAt", g.title`, [examId]);
-    if (!exam) throw new NotFoundException('Imtihon topilmadi yoki allaqachon bekor qilingan');
-    if (exam.announcedAt) {
-      const ids = (await this.dataSource.query(`SELECT employee_id AS id FROM hr_guide_exam_takers WHERE exam_id = $1`, [examId]) as { id: number }[]).map((r) => r.id);
-      await this.notify.toEmployees(ids, `❌ <b>${esc(exam.title)}</b> kursi imtihoni (${exam.examDate}) bekor qilindi.`);
-    }
-    return { ok: true };
-  }
-
-  // ---------- E'lon, eslatma va o'tib ketgan imtihonlar ----------
-
-  async tick() {
-    await this.announce();
-    await this.remind();
-    await this.closePast();
-  }
-
-  private async announce() {
-    const today = this.today().date;
-    const rows = await this.dataSource.query(
-      `SELECT x.id, x.exam_date::text AS "examDate", x.notify_days AS "notifyDays", x.note, g.title, g.exam_duration_min AS "durationMin"
-         FROM hr_guide_exams x JOIN hr_guides g ON g.id = x.guide_id
-        WHERE x.status = 'scheduled' AND x.announced_at IS NULL AND x.exam_date >= $1::date`, [today]);
-    for (const exam of rows as { id: number; examDate: string; notifyDays: number; note: string | null; title: string; durationMin: number | null }[]) {
-      if (!shouldAnnounce(exam.examDate, exam.notifyDays, today)) continue;
-      const [claimed] = await this.dataSource.query(`UPDATE hr_guide_exams SET announced_at = now() WHERE id = $1 AND announced_at IS NULL RETURNING id`, [exam.id]);
-      if (!claimed) continue;
-      const ids = await this.takerIds(exam.id);
-      await this.notify.toEmployees(ids,
-        `📢 <b>Imtihon e'loni</b>\n«${esc(exam.title)}» kursi bo'yiça yakuniy imtihon <b>${exam.examDate}</b> kuni (${daysLeftText(exam.examDate, today)}).`
-        + `${exam.durationMin ? `\nVaqt: ${exam.durationMin} daqiqa.` : ''}${exam.note ? `\n${esc(exam.note)}` : ''}`
-        + `\nKursni oxirigaça örganib çiqing. Imtihon bir marta topşiriladi, ötolmasangiz jarima yoziladi.`);
-    }
-  }
-
-  private async remind() {
-    const clock = this.today();
-    if (clock.minutes < 8 * 60) return;
-    const rows = await this.dataSource.query(
-      `SELECT x.id, g.title FROM hr_guide_exams x JOIN hr_guides g ON g.id = x.guide_id
-        WHERE x.status = 'scheduled' AND x.exam_date = $1::date AND x.reminded_at IS NULL`, [clock.date]);
-    for (const exam of rows as { id: number; title: string }[]) {
-      const [claimed] = await this.dataSource.query(`UPDATE hr_guide_exams SET reminded_at = now(), announced_at = COALESCE(announced_at, now()) WHERE id = $1 AND reminded_at IS NULL RETURNING id`, [exam.id]);
-      if (!claimed) continue;
-      const ids = (await this.dataSource.query(
-        `SELECT employee_id AS id FROM hr_guide_exam_takers WHERE exam_id = $1 AND status IN ('pending', 'started')`, [exam.id]) as { id: number }[]).map((r) => r.id);
-      await this.notify.toEmployees(ids, `⏰ Bugun «${esc(exam.title)}» kursi imtihoni. Botdagi «Yo'riqnoma» bölimidan topşiring.`);
-    }
-  }
-
-  /** Kuni o'tgan imtihon: topshirmaganlar «topshirmadi» (o'tolmagan hisoblanadi). */
-  private async closePast() {
-    const today = this.today().date;
-    const rows = await this.dataSource.query(
-      `UPDATE hr_guide_exams SET closed_at = now() WHERE status = 'scheduled' AND closed_at IS NULL AND exam_date < $1::date RETURNING id`, [today]);
-    for (const { id } of rows as { id: number }[]) {
-      await this.dataSource.query(
-        `UPDATE hr_guide_exam_takers SET status = 'missed', passed = false, finished_at = now() WHERE exam_id = $1 AND status IN ('pending', 'started')`, [id]);
-    }
-  }
-
-  private async takerIds(examId: number): Promise<number[]> {
-    return (await this.dataSource.query(`SELECT employee_id AS id FROM hr_guide_exam_takers WHERE exam_id = $1`, [examId]) as { id: number }[]).map((r) => r.id);
-  }
-
-  // ---------- Xodim (Telegram Mini App) ----------
-
-  /** Xodimga ko'rinadigan kurslar: necha darsi tugagani va eng yaqin imtihoni. */
   async forEmployee(employeeId: number) {
-    const today = this.today().date;
     return this.dataSource.query(
       `SELECT g.id, g.title, g.description, g.cover_url AS "coverUrl", g.kind, g.updated_at AS "updatedAt",
               (SELECT count(*)::int FROM hr_guide_lessons l WHERE l.guide_id = g.id) AS "lessonCount",
               (SELECT count(*)::int FROM hr_guide_lessons l LEFT JOIN hr_guide_progress p ON p.lesson_id = l.id AND p.employee_id = e.id
                 WHERE l.guide_id = g.id AND ${LESSON_DONE}) AS "done",
-              (SELECT json_build_object('id', x.id, 'examDate', x.exam_date::text, 'status', t.status, 'percent', t.percent, 'passed', t.passed,
-                                        'today', x.exam_date = $2::date)
-                 FROM hr_guide_exam_takers t JOIN hr_guide_exams x ON x.id = t.exam_id
-                WHERE t.employee_id = e.id AND x.guide_id = g.id AND x.status = 'scheduled'
-                  AND (x.announced_at IS NOT NULL OR x.exam_date <= $2::date)
-                ORDER BY (t.status IN ('pending', 'started')) DESC, x.exam_date DESC LIMIT 1) AS "exam"
+              NULL AS "exam"
          FROM employees e JOIN hr_guides g ON g.is_published AND ${ELIGIBLE}
         WHERE e.id = $1
-        ORDER BY (g.kind = 'main') DESC, g.sort, g.id DESC`,
-      [employeeId, today],
+        ORDER BY g.sort, g.id DESC`,
+      [employeeId],
     );
   }
 
   private async visibleCourse(employeeId: number, guideId: number) {
     const [course] = await this.dataSource.query(
-      `SELECT g.id, g.title, g.description, g.cover_url AS "coverUrl", g.kind, g.pass_percent AS "passPercent",
-              g.exam_duration_min AS "durationMin"
+      `SELECT g.id, g.title, g.description, g.cover_url AS "coverUrl", g.kind
          FROM employees e JOIN hr_guides g ON g.is_published AND ${ELIGIBLE} WHERE e.id = $1 AND g.id = $2`,
       [employeeId, guideId],
     );
@@ -405,7 +241,7 @@ export class HrGuidesService implements OnModuleInit, OnModuleDestroy {
     return course;
   }
 
-  /** Kurs ichi: darslar (ochiq/yopiq, tugagan), dars testlari javobsiz, xodimning imtihonlari. */
+  /** Kurs ichi: darslar (ochiq/yopiq, tugagan), dars testlari javobsiz. */
   async courseForEmployee(employeeId: number, guideId: number) {
     const course = await this.visibleCourse(employeeId, guideId);
     await this.dataSource.query(
@@ -413,15 +249,7 @@ export class HrGuidesService implements OnModuleInit, OnModuleDestroy {
       [guideId, employeeId],
     );
     const lessons = await this.lessonsWithProgress(employeeId, guideId);
-    const today = this.today().date;
-    const exams = await this.dataSource.query(
-      `SELECT x.id, x.exam_date::text AS "examDate", x.note, t.status, t.percent, t.passed, x.exam_date = $3::date AS "today"
-         FROM hr_guide_exam_takers t JOIN hr_guide_exams x ON x.id = t.exam_id
-        WHERE t.employee_id = $1 AND x.guide_id = $2 AND x.status = 'scheduled' AND (x.announced_at IS NOT NULL OR x.exam_date <= $3::date)
-        ORDER BY x.exam_date DESC`,
-      [employeeId, guideId, today],
-    );
-    return { ...course, lessons, exams };
+    return { ...course, lessons, exams: [] };
   }
 
   private async lessonsWithProgress(employeeId: number, guideId: number) {
@@ -476,62 +304,4 @@ export class HrGuidesService implements OnModuleInit, OnModuleDestroy {
     );
     return { ...result, answers: lesson.quiz.map((q) => q.correct) };
   }
-
-  private async taker(manager: EntityManager | DataSource, employeeId: number, examId: number) {
-    const [row] = await manager.query(
-      `SELECT t.status, t.items, t.started_at AS "startedAt", x.exam_date::text AS "examDate", x.status AS "examStatus", x.guide_id AS "guideId",
-              g.title, g.exam_questions AS "questions", g.exam_question_count AS "count", g.exam_duration_min AS "durationMin", g.pass_percent AS "passPercent"
-         FROM hr_guide_exam_takers t JOIN hr_guide_exams x ON x.id = t.exam_id JOIN hr_guides g ON g.id = x.guide_id
-        WHERE t.exam_id = $1 AND t.employee_id = $2 FOR UPDATE OF t`,
-      [examId, employeeId],
-    );
-    if (!row || row.examStatus !== 'scheduled') throw new NotFoundException('Imtihon topilmadi');
-    return row as {
-      status: string; items: QuizQuestion[] | null; startedAt: string | null; examDate: string; guideId: number; title: string;
-      questions: QuizQuestion[]; count: number | null; durationMin: number | null; passPercent: number;
-    };
-  }
-
-  /** Yakuniy imtihon: faqat belgilangan kuni, bir urinish. Boshlangani qayta ochilsa o'sha savollar qaytadi. */
-  async startExam(employeeId: number, examId: number) {
-    return this.dataSource.transaction(async (manager) => {
-      const t = await this.taker(manager, employeeId, examId);
-      if (t.status === 'done' || t.status === 'missed') throw new BadRequestException('Bu imtihon topşirilgan, qayta topşirib bölmaydi.');
-      if (t.examDate !== this.today().date) throw new BadRequestException(`Imtihon ${t.examDate} kuni ochiladi.`);
-      let items = t.items;
-      let startedAt = t.startedAt;
-      if (t.status === 'pending' || !items) {
-        items = pickExamItems(t.questions, t.count);
-        const [row] = await manager.query(
-          `UPDATE hr_guide_exam_takers SET status = 'started', items = $3::jsonb, started_at = now() WHERE exam_id = $1 AND employee_id = $2 RETURNING started_at AS "startedAt"`,
-          [examId, employeeId, JSON.stringify(items)],
-        );
-        startedAt = row.startedAt;
-      }
-      return { examId, title: t.title, durationMin: t.durationMin, passPercent: t.passPercent, startedAt, questions: publicQuestions(items) };
-    });
-  }
-
-  async submitExam(employeeId: number, examId: number, answers: number[]) {
-    const result = await this.dataSource.transaction(async (manager) => {
-      const t = await this.taker(manager, employeeId, examId);
-      if (t.status !== 'started' || !t.items) throw new BadRequestException(t.status === 'pending' ? 'Avval imtihonni boşlang.' : 'Bu imtihon topşirilgan.');
-      const graded = gradeAnswers(t.items, answers);
-      const passed = graded.percent >= t.passPercent;
-      await manager.query(
-        `UPDATE hr_guide_exam_takers SET status = 'done', answers = $3::jsonb, percent = $4, passed = $5, finished_at = now() WHERE exam_id = $1 AND employee_id = $2`,
-        [examId, employeeId, JSON.stringify(answers), graded.percent, passed],
-      );
-      return { percent: graded.percent, correct: graded.correct, total: graded.total, passed, passPercent: t.passPercent, title: t.title };
-    });
-    if (!result.passed) {
-      const [emp] = await this.dataSource.query(`SELECT concat_ws(' ', last_name, first_name) AS name, filial_id AS "filialId" FROM employees WHERE id = $1`, [employeeId]);
-      await this.notify.toStaff(`📉 ${esc(emp?.name ?? 'Xodim')} «${esc(result.title)}» kursi imtihonidan ötolmadi: ${result.percent} % (kerak ${result.passPercent} %).`, { filialId: emp?.filialId });
-    }
-    return result;
-  }
-}
-
-function esc(text: string) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

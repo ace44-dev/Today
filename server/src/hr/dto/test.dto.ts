@@ -51,8 +51,9 @@ export class CreatePaperDto {
   title: string;
 
   /** Ishga qabul (sinov yakuni) yoki davriy test. */
-  @IsOptional() @IsIn(['hiring', 'periodic'])
-  purpose?: 'hiring' | 'periodic';
+  // Sinov testi varag'i yo'q (u yo'riqnoma darslaridan tuziladi): faqat oylik fan imtihoni.
+  @IsOptional() @IsIn(['periodic'])
+  purpose?: 'periodic';
 
   /** Faqat shu lavozimdagilarga; bo'sh bo'lsa bölimning hammasiga. */
   @ValidateIf((o: CreatePaperDto) => o.positionId != null) @Type(() => Number) @IsInt() @Min(1)
@@ -81,8 +82,9 @@ export class UpdatePaperDto {
   @IsOptional() @IsIn(['draft', 'published', 'archived'])
   status?: 'draft' | 'published' | 'archived';
 
-  @IsOptional() @IsIn(['hiring', 'periodic'])
-  purpose?: 'hiring' | 'periodic';
+  // Sinov testi varag'i yo'q (u yo'riqnoma darslaridan tuziladi): faqat oylik fan imtihoni.
+  @IsOptional() @IsIn(['periodic'])
+  purpose?: 'periodic';
 
   @ValidateIf((o: UpdatePaperDto) => o.positionId != null) @Type(() => Number) @IsInt() @Min(1)
   positionId?: number | null;

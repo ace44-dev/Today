@@ -4,6 +4,7 @@ import { Settings } from "lucide-react";
 import { getSettings, saveSettings } from "../services/academicApi";
 import { getUserRole } from "../services/auth";
 import { ErrorNote } from "./studentUi";
+import FeedbackSettings from "./FeedbackSettings";
 import { inputClass, primaryButton } from "./ui";
 
 /** Markaz sozlamalari: faqat superadmin. Shaxsiy login va parol har kimning profil oynasida (ismni bosing). */
@@ -16,12 +17,13 @@ export default function SettingsPage() {
         <span className="admin-page-icon"><Settings size={24} /></span>
         <div>
           <h2>Sozlamalar</h2>
-          <p>Markaz ma’lumotlari va guruhlar uçun standart qiymatlar.</p>
+          <p>Markaz ma’lumotlari, guruhlar uçun standart qiymatlar va öquvçi baholaşi.</p>
         </div>
       </div>
 
-      <div className="max-w-xl">
-        <CenterCard />
+      <div className="max-w-3xl space-y-6">
+        <div className="max-w-xl"><CenterCard /></div>
+        <FeedbackSettings />
       </div>
     </div>
   );

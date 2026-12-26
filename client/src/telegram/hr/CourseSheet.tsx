@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, ExternalLink, FileText, Image as ImageIcon, Lock, PlayCircle, X } from 'lucide-react';
 import { guideVideo } from '../../lib/guideMedia';
 import { assetUrl } from '../../services/siteApi';
-import { formatIsoDate } from '../../services/dates';
 import { hasNativeBack, haptic, telegram, useNativeBack } from '../mobile/telegramChrome';
 import {
-  hrCourse, hrCourseExamStart, hrCourseExamSubmit, hrLessonQuiz, hrLessonWatched,
-  type HrCourse, type HrCourseExam, type HrCourseExamResult, type HrCourseExamRun, type HrCourseLesson, type HrQuizQuestion, type HrQuizResult,
+  hrCourse, hrLessonQuiz, hrLessonWatched,
+  type HrCourse, type HrCourseLesson, type HrQuizQuestion, type HrQuizResult,
 } from './hrApi';
 
 function openExternal(url: string) {
@@ -17,22 +16,20 @@ function openExternal(url: string) {
 const absolute = (url: string) => new URL(assetUrl(url), window.location.origin).href;
 const isImage = (url: string) => /\.(png|jpe?g|webp)$/i.test(url);
 
-/** Kurs to'liq ekranda: darslar ketma-ket, dars ichida video, tavsif, fayllar va test; asosiy kursda yakuniy imtihon. */
+/** Kurs to'liq ekranda: darslar ketma-ket, dars ichida video, tavsif, fayllar va test. Yo'riqnoma doim ochiq va jarimasiz. */
 export default function CourseSheet({ token, courseId, onClose }: { token: string; courseId: number; onClose: () => void }) {
   const [course, setCourse] = useState<HrCourse | null>(null);
   const [lessonId, setLessonId] = useState<number | null>(null);
-  const [exam, setExam] = useState<HrCourseExam | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     try { setCourse(await hrCourse(token, courseId)); setError(''); } catch (e) { setError((e as Error).message); }
   }, [token, courseId]);
   useEffect(() => { void load(); }, [load]);
-  const back = useCallback(() => { if (exam) setExam(null); else if (lessonId) { setLessonId(null); void load(); } else onClose(); }, [exam, lessonId, load, onClose]);
-  useNativeBack(!exam, back);
+  const back = useCallback(() => { if (lessonId) { setLessonId(null); void load(); } else onClose(); }, [lessonId, load, onClose]);
+  useNativeBack(true, back);
 
   const lesson = course?.lessons.find((l) => l.id === lessonId) ?? null;
-  if (exam && course) return <CourseExam token={token} exam={exam} title={course.title} onClose={() => { setExam(null); void load(); }} />;
 
   const doneCount = course?.lessons.filter((l) => l.done).length ?? 0;
   const total = course?.lessons.length ?? 0;
@@ -52,7 +49,6 @@ export default function CourseSheet({ token, courseId, onClose }: { token: strin
       ) : (
         <div className="hr-guide-body">
           {course.coverUrl && <img className="hr-course-cover" src={assetUrl(course.coverUrl)} alt="" />}
-          <span className={`hr-course-kind ${course.kind}`}>{course.kind === 'main' ? 'Asosiy kurs' : 'Ommaviy kurs'}</span>
           <h2 className="hr-guide-title">{course.title}</h2>
           {course.description && <p className="hr-sub">{course.description}</p>}
           <div className="hr-course-progress" aria-label={`${doneCount} / ${total} dars tugagan`}>
@@ -64,7 +60,6 @@ export default function CourseSheet({ token, courseId, onClose }: { token: strin
               {doneCount === 0 ? 'Boşlaş' : 'Davom etiş'}: {next.title}
             </button>
           )}
-          {course.exams.map((x) => <ExamCard key={x.id} exam={x} passPercent={course.passPercent} onStart={() => { haptic.light(); setExam(x); }} />)}
           <ol className="hr-lessons">
             {course.lessons.map((l, i) => (
               <li key={l.id}>
@@ -82,25 +77,6 @@ export default function CourseSheet({ token, courseId, onClose }: { token: strin
           {course.lessons.some((l) => !l.unlocked) && <p className="hr-sub">Keyingi dars oldingisi tugagaç oçiladi.</p>}
         </div>
       )}
-    </div>
-  );
-}
-
-function ExamCard({ exam, passPercent, onStart }: { exam: HrCourseExam; passPercent: number | null; onStart: () => void }) {
-  const active = exam.today && (exam.status === 'pending' || exam.status === 'started');
-  return (
-    <div className={`hr-course-exam ${exam.status === 'done' ? (exam.passed ? 'ok' : 'bad') : exam.status === 'missed' ? 'bad' : active ? 'now' : ''}`}>
-      <p>
-        Yakuniy imtihon: {formatIsoDate(exam.examDate)}
-        <span>
-          {exam.status === 'done' ? `Natija ${exam.percent} % · ${exam.passed ? 'ötdingiz' : 'ötolmadingiz'}`
-            : exam.status === 'missed' ? 'Topşirilmadi'
-              : active ? `Bugun. Bir urinish, ötiş ${passPercent ?? '—'} %.`
-                : `Şu kuni oçiladi. Ötiş ${passPercent ?? '—'} %.`}
-          {exam.note ? ` ${exam.note}` : ''}
-        </span>
-      </p>
-      {active && <button onClick={onStart}>{exam.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>}
     </div>
   );
 }
@@ -250,57 +226,6 @@ function LessonQuiz({ token, lesson, onClose }: { token: string; lesson: HrCours
   return (
     <QuizRun title={lesson.title} questions={lesson.quiz} onExit={() => onClose(false)}
       onSubmit={async (answers) => { setGiven(answers); setResult(await hrLessonQuiz(token, lesson.id, answers)); }} />
-  );
-}
-
-function CourseExam({ token, exam, title, onClose }: { token: string; exam: HrCourseExam; title: string; onClose: () => void }) {
-  const [run, setRun] = useState<HrCourseExamRun | null>(null);
-  const [result, setResult] = useState<HrCourseExamResult | null>(null);
-  const [error, setError] = useState('');
-  const [ready, setReady] = useState(exam.status === 'started');
-  useNativeBack(!run || !!result, onClose);
-
-  const start = async () => {
-    setError('');
-    try { setRun(await hrCourseExamStart(token, exam.id)); } catch (e) { setError((e as Error).message); }
-  };
-  useEffect(() => { if (ready) void start(); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (result) {
-    return (
-      <div className="hr-sheet done" role="dialog" aria-label="Imtihon natijasi">
-        <div className={`hr-score big ${result.passed ? 'ok' : 'bad'}`}>
-          <b>{result.percent} %</b>
-          <span>{result.correct} / {result.total} tö‘g‘ri · ötiş {result.passPercent} %</span>
-          <p>{result.passed ? 'Tabriklaymiz, imtihondan ötdingiz.' : 'Afsuski, ötolmadingiz. Natija HR’ga yuborildi.'}</p>
-        </div>
-        <button className="hr-go in" onClick={onClose}>Kursga qaytiş</button>
-      </div>
-    );
-  }
-  if (!run) {
-    return (
-      <div className="hr-sheet done" role="dialog" aria-label="Yakuniy imtihon">
-        <div className="hr-exam-intro">
-          <h2>Yakuniy imtihon</h2>
-          <p>{title}</p>
-          <ul>
-            <li>Faqat bir urinish: qayta topşirib bölmaydi.</li>
-            <li>Boşlagandan keyin oxirigaça işlang, vaqt to‘xtamaydi.</li>
-            <li>Ötolmasangiz yoki bugun topşirmasangiz oylikdan jarima ayriladi.</li>
-          </ul>
-          {error && <p className="hr-note" role="alert">{error}</p>}
-        </div>
-        <div className="hr-quiz-actions">
-          <button className="hr-go in" onClick={() => { haptic.light(); setReady(true); void start(); }}>Imtihonni boşlaş</button>
-          <button className="hr-quiz-ghost" onClick={onClose}>Keyinroq</button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <QuizRun title={run.title} questions={run.questions} exam deadline={run.durationMin ? new Date(run.startedAt).getTime() + run.durationMin * 60000 : null}
-      onSubmit={async (answers) => setResult(await hrCourseExamSubmit(token, run.examId, answers))} />
   );
 }
 

@@ -3,7 +3,6 @@ import { haptic } from '../mobile/telegramChrome';
 import ExamSheet from './ExamSheet';
 import CourseSheet from './CourseSheet';
 import { assetUrl } from '../../services/siteApi';
-import { formatIsoDate } from '../../services/dates';
 import { hrExamPractice, hrGuides, hrPractice, hrPracticeCheck, hrPracticeStart, hrStartExamPractice, type HrGuideItem, type HrPracticeCheck, type HrPracticeExam, type HrPracticeItem, type HrPracticePaper } from './hrApi';
 
 type Run = { paperId: number; title: string; items: HrPracticeItem[] };
@@ -137,7 +136,7 @@ export default function PracticeTab({ token }: { token: string }) {
     );
   }
 
-  const newGuides = guides.filter((g) => (g.exam?.today && (g.exam.status === 'pending' || g.exam.status === 'started')) || (g.done === 0 && g.lessonCount > 0)).length;
+  const newGuides = guides.filter((g) => g.done === 0 && g.lessonCount > 0).length;
 
   return (
     <section className="hr-leave">
@@ -150,12 +149,11 @@ export default function PracticeTab({ token }: { token: string }) {
       </div>
       {view === 'guides' && (
         <>
-          <p className="hr-sub">Işingiz uçun kurslar: video darslar, qöllanmalar va testlar. Asosiy kurs oxirida imtihon böladi.</p>
+          <p className="hr-sub">Işingiz uçun kurslar: video darslar, qöllanmalar va testlar. Doim oçiq, jarima yöq.</p>
           {guides.length === 0 && <p className="hr-sub hr-learn-empty">Hozircha siz uçun kurs yöq.</p>}
           <ul className="hr-guide-list big">
             {guides.map((g) => {
               const pct = g.lessonCount ? Math.round((g.done / g.lessonCount) * 100) : 0;
-              const examNow = g.exam?.today && (g.exam.status === 'pending' || g.exam.status === 'started');
               return (
                 <li key={g.id}>
                   <button className="hr-guide-card" onClick={() => { haptic.tap(); setGuide(g.id); }}>
@@ -164,15 +162,10 @@ export default function PracticeTab({ token }: { token: string }) {
                     </span>
                     <span className="hr-guide-meta">
                       <b>{g.title}</b>
-                      <span>{g.kind === 'main' ? 'Asosiy kurs' : 'Ommaviy kurs'} · {g.done} / {g.lessonCount} dars</span>
+                      <span>{g.done} / {g.lessonCount} dars</span>
                       <span className="hr-course-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
-                      {g.exam && (
-                        <span className={`hr-course-chip ${examNow ? 'now' : g.exam.passed ? 'ok' : g.exam.status === 'done' || g.exam.status === 'missed' ? 'bad' : ''}`}>
-                          {examNow ? 'Bugun imtihon' : g.exam.status === 'done' ? `Imtihon: ${g.exam.percent} %` : g.exam.status === 'missed' ? 'Imtihon topşirilmadi' : `Imtihon: ${formatIsoDate(g.exam.examDate)}`}
-                        </span>
-                      )}
                     </span>
-                    {g.done === 0 && g.lessonCount > 0 && !examNow && <span className="hr-guide-new">Yangi</span>}
+                    {g.done === 0 && g.lessonCount > 0 && <span className="hr-guide-new">Yangi</span>}
                   </button>
                 </li>
               );

@@ -60,20 +60,6 @@ export class HrMeController {
     return this.guides.submitQuiz(request.hrEmployeeId!, lessonId, dto.answers);
   }
 
-  @Post('guides/exams/:examId/start')
-  @HttpCode(HttpStatus.OK)
-  guideExamStart(@Req() request: HrSessionRequest, @Param('examId', ParseIntPipe) examId: number) {
-    return this.guides.startExam(request.hrEmployeeId!, examId);
-  }
-
-  @Post('guides/exams/:examId/submit')
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(RateLimitGuard)
-  @RateLimit(10, 60)
-  guideExamSubmit(@Req() request: HrSessionRequest, @Param('examId', ParseIntPipe) examId: number, @Body() dto: QuizAnswersDto) {
-    return this.guides.submitExam(request.hrEmployeeId!, examId, dto.answers);
-  }
-
   /** Fan va til imtihonlari: tayinlanganlar, boshlash, varaq, topshirish va Speaking yozuvi. */
   @Get('exams')
   myExams(@Req() request: HrSessionRequest) { return this.exams.mine(request.hrEmployeeId!); }

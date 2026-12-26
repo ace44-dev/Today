@@ -6,11 +6,13 @@ import { getPendingFeedback, submitFeedback, type FeedbackAnswer, type FeedbackI
 const CHOICES: Array<{ value: FeedbackAnswer; label: string }> = [
   { value: 'no', label: "Yöq" },
   { value: 'yes', label: 'Ha' },
-  { value: 'yes2', label: 'Ha, 2+ marta' },
 ];
-const KIND: Record<FeedbackItem['target'], string> = { lesson: 'Dars', support: 'Support', manager: 'Menejer' };
+const KIND: Record<FeedbackItem['target'], string> = { lesson: "O'qituvçi", support: 'Support', manager: 'Menejer', accountant: 'Moliyaçi' };
 
-/** O'quvchi: kelgan dars, support mashg'uloti va oyiga bir marta menejer haqida qisqa so'rovnoma (coin bilan). */
+/**
+ * O'quvchi: kelgan dars (o'qituvchi), support mashg'uloti, oyiga bir marta guruh menejeri va moliyachisi haqida
+ * qisqa so'rovnoma (coin bilan). Majburiy emas: xohlagan savoliga javob beradi, xohlamasa o'tkazib yuboradi.
+ */
 export default function StudentFeedback({ onCoins }: { onCoins?: () => void }) {
   const [data, setData] = useState<{ coin: number; items: FeedbackItem[] } | null>(null);
   const [open, setOpen] = useState<FeedbackItem | null>(null);
@@ -41,7 +43,7 @@ function FeedbackSheet({ item, coin, onClose }: { item: FeedbackItem; coin: numb
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<number | null>(null);
-  const missing = item.questions.filter((q) => !answers[q.id]).length;
+  const answered = Object.keys(answers).length;
 
   const send = async () => {
     setBusy(true); setError('');
@@ -56,10 +58,11 @@ function FeedbackSheet({ item, coin, onClose }: { item: FeedbackItem; coin: numb
   }
   return (
     <Sheet title={item.title} subtitle={item.subjectName ?? undefined} onClose={() => onClose(false)}
-      footer={<button type="button" className="m-btn is-block" disabled={busy || missing > 0} onClick={() => void send()}>
-        {busy ? 'Yuborilmoqda…' : missing > 0 ? `Yana ${missing} ta savol` : `Yuboriş${coin > 0 ? ` · +${coin} coin` : ''}`}
+      footer={<button type="button" className="m-btn is-block" disabled={busy || answered === 0} onClick={() => void send()}>
+        {busy ? 'Yuborilmoqda…' : answered === 0 ? 'Kamida bitta savolga javob bering' : `Yuboriş${coin > 0 ? ` · +${coin} coin` : ''}`}
       </button>}>
       {error && <Notice tone="error">{error}</Notice>}
+      <p className="st-fb-hint">Javob beriş majburiy emas: xohlagan savolingizga javob bering.</p>
       {item.questions.map((q, i) => (
         <fieldset key={q.id} className="st-fb-q">
           <legend>{i + 1}. {q.text}</legend>

@@ -49,6 +49,17 @@ export function breakLateMinutes(shift: ShiftRule | null, returnMinutes: number)
 }
 
 /**
+ * Tanaffusning yarmi o'tgan bo'lsa xodim «Tanaffusga chiqdim»ni bosmaydi: faqat «Tanaffusdan qaytdim» bosadi,
+ * chiqish vaqti smenadagi tanaffus boshlanishi deb yoziladi (avval chiqdim, darrov qaytdim bosish mantiqsiz).
+ */
+export function breakReturnOnly(shift: ShiftRule | null, nowMinutes: number): boolean {
+  if (!shift?.breakStart || !shift.breakEnd) return false;
+  const start = timeToMinutes(shift.breakStart);
+  const end = timeToMinutes(shift.breakEnd);
+  return nowMinutes >= start + (end - start) / 2;
+}
+
+/**
  * Ruxsat bilan ketish yoki kelish: ruxsat vaqtigacha bo'lgan qism jarimasiz (`permit`), undan tashqarisi jarima (`fine`).
  * Erta ketish: ruxsat vaqti `permitAt` dan oldin ketsa, oradagi daqiqalar jarima. Kech kelish: `permitAt` dan keyin kelsa, keyingi daqiqalar jarima.
  */

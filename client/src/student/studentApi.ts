@@ -197,8 +197,8 @@ export const submitTopicTest = (testId: number, answers: Array<number | null>) =
 
 export const getStudentPartner = () => request<PartnerMe>('/partners/me');
 
-export type FeedbackAnswer = 'no' | 'yes' | 'yes2';
-export type FeedbackItem = { target: 'lesson' | 'support' | 'manager'; refId: string; title: string; subjectName: string | null; questions: Array<{ id: number; text: string }> };
+export type FeedbackAnswer = 'no' | 'yes';
+export type FeedbackItem = { target: 'lesson' | 'support' | 'manager' | 'accountant'; refId: string; title: string; subjectName: string | null; questions: Array<{ id: number; text: string }> };
 export const getPendingFeedback = () => request<{ coin: number; items: FeedbackItem[] }>('/student/feedback/pending');
 export const submitFeedback = (target: FeedbackItem['target'], refId: string, answers: Record<number, FeedbackAnswer>) =>
   request<{ saved: boolean; coinsAwarded: number }>('/student/feedback', { method: 'POST', body: JSON.stringify({ target, refId, answers }) });

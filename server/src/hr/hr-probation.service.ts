@@ -8,7 +8,8 @@ import { returnedRows } from '../common/returned-rows.js';
 import { examLevel } from './hr-exam-levels.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
 
-export type TestPlanItem = { paperId: number; count: number };
+/** Sinov testi rejasi: yo'riqnoma darsi (mavzu) va undan nechta savol. */
+export type TestPlanItem = { lessonId: number; count: number };
 
 /** Sozlama maydoni → hr_pay_settings ustuni (pul ustunlari float8 sifatida o'qiladi). */
 const COLUMN: Record<PayField, string> = {
@@ -237,28 +238,29 @@ export class HrProbationService {
   }
 
   /** Sinov testi mavzulari: hamma bo'limlarning nashr qilingan qabul varaqlari va faol savollari soni. */
-  async topics(): Promise<Array<{ paperId: number; title: string; departmentId: number; departmentName: string; available: number }>> {
+  /** Sinov testi mavzulari: nashr qilingan yo'riqnomalarning testli darslari (alohida sinov testi kiritilmaydi). */
+  async topics(): Promise<Array<{ lessonId: number; title: string; guideId: number; guideTitle: string; available: number }>> {
     return this.dataSource.query(
-      `SELECT p.id AS "paperId", p.title, p.department_id AS "departmentId", d.name AS "departmentName",
-              (SELECT count(*)::int FROM hr_test_questions q WHERE q.paper_id = p.id AND q.is_active) AS available
-         FROM hr_test_papers p JOIN hr_departments d ON d.id = p.department_id
-        WHERE p.status = 'published' AND p.purpose = 'hiring'
-        ORDER BY d.name, p.title`);
+      `SELECT l.id AS "lessonId", l.title, g.id AS "guideId", g.title AS "guideTitle",
+              jsonb_array_length(coalesce(l.quiz, '[]'::jsonb))::int AS available
+         FROM hr_guide_lessons l JOIN hr_guides g ON g.id = l.guide_id
+        WHERE g.is_published AND jsonb_array_length(coalesce(l.quiz, '[]'::jsonb)) > 0
+        ORDER BY g.sort, g.title, l.sort, l.id`);
   }
 
   /** HR sinov testini mavzulardan tuzadi: har mavzudan nechta savol (bordan ko'p emas). Bo'sh ro'yxat — rejani olib tashlash. */
   async setTestPlan(employeeId: number, items: TestPlanItem[], scope: FilialScope) {
     await this.loadEmployee(employeeId, scope);
-    const available = new Map((await this.topics()).map((t) => [t.paperId, t]));
+    const available = new Map((await this.topics()).map((t) => [t.lessonId, t]));
     const seen = new Set<number>();
     const plan: TestPlanItem[] = [];
     for (const item of items) {
-      if (seen.has(item.paperId)) throw new BadRequestException('Bir mavzu ikki marta tanlangan');
-      seen.add(item.paperId);
-      const topic = available.get(item.paperId);
-      if (!topic) throw new BadRequestException('Mavzu topilmadi yoki nashr qilinmagan');
+      if (seen.has(item.lessonId)) throw new BadRequestException('Bir mavzu ikki marta tanlangan');
+      seen.add(item.lessonId);
+      const topic = available.get(item.lessonId);
+      if (!topic) throw new BadRequestException('Mavzu topilmadi: yo‘riqnoma nashr qilinmagan yoki darsda test yöq');
       if (item.count > topic.available) throw new BadRequestException(`«${topic.title}» da faqat ${topic.available} ta savol bor`);
-      if (item.count > 0) plan.push({ paperId: item.paperId, count: item.count });
+      if (item.count > 0) plan.push({ lessonId: item.lessonId, count: item.count });
     }
     return this.dataSource.transaction(async (m) => {
       const id = await this.activeRound(employeeId, m);

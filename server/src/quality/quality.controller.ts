@@ -3,14 +3,13 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { CurrentFilial } from '../filials/current-filial.js';
-import type { FilialScope } from '../filials/filial-scope.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { StudentAuthGuard, type StudentRequestUser } from '../student/student-auth.guard.js';
 import { QualityService } from './quality.service.js';
 import { SupportSlotsService } from './support-slots.service.js';
 
 type StudentRequest = Request & { user?: StudentRequestUser };
+// Savollarni ko'rish (Yoshulli Sozlamalari); o'zgartirish faqat superadmin.
 const LEADERS = ['superadmin', 'head_teacher', 'manager', 'head_manager'] as const;
 
 /** O'quvchi: so'rovnoma va support slotlari. */
@@ -71,11 +70,12 @@ export class QualityController {
   @Roles('support_teacher')
   bookings(@Req() r: AuthenticatedRequest) { return this.slots.mine(r.user!.sub); }
 
-  @Get('quality/report')
-  @Roles(...LEADERS)
-  report(@CurrentFilial() scope: FilialScope, @Query('days') days?: string) {
+  /** Xodim kartasi (HR, Yoshulli): o'quvchilar shu xodim haqida bergan javoblari. */
+  @Get('quality/ratings/:userId')
+  @Roles('superadmin', 'hr')
+  ratings(@Param('userId', ParseIntPipe) userId: number, @Query('days') days?: string) {
     const d = Number(days);
-    return this.quality.report(scope, [7, 30, 90].includes(d) ? d : 30);
+    return this.quality.ratingsFor(userId, [30, 90, 365].includes(d) ? d : 90);
   }
 
   @Get('quality/settings')
@@ -84,7 +84,7 @@ export class QualityController {
 
   @Put('quality/settings')
   @Roles('superadmin')
-  saveSettings(@Body() body: { coinPerSurvey?: number; yes2ThresholdPct?: number; slotCapacity?: number }) { return this.quality.saveSettings(body); }
+  saveSettings(@Body() body: { coinPerSurvey?: number; slotCapacity?: number }) { return this.quality.saveSettings(body); }
 
   @Post('quality/questions')
   @Roles('superadmin')
@@ -93,14 +93,4 @@ export class QualityController {
   @Patch('quality/questions/:id')
   @Roles('superadmin')
   updateQuestion(@Param('id', ParseIntPipe) id: number, @Body() body: { text?: string; isActive?: boolean }) { return this.quality.updateQuestion(id, body); }
-
-  @Get('quality/support-schedules')
-  @Roles(...LEADERS)
-  schedules(@CurrentFilial() scope: FilialScope) { return this.slots.schedules(scope); }
-
-  @Put('quality/support-schedules/:userId')
-  @Roles(...LEADERS)
-  saveSchedule(@CurrentFilial() scope: FilialScope, @Param('userId', ParseIntPipe) userId: number, @Body() body: { weekdays?: unknown; startHour?: unknown; endHour?: unknown }) {
-    return this.slots.saveSchedule(scope, userId, body);
-  }
 }

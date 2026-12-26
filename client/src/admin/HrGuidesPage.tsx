@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarClock, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users,
+  ArrowDown, ArrowLeft, ArrowUp, BookOpen, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users,
 } from "lucide-react";
 import {
-  addGuideLesson, cancelGuideExam, createGuide, deleteGuide, deleteGuideLesson, getGuide, getGuideExamTakers, getGuideProgress, getHrStructure,
-  listGuideExams, listGuides, orderGuideLessons, scheduleGuideExam, updateGuide, updateGuideLesson, uploadGuideFile,
-  type CourseKind, type GuideAudience, type GuideExam, type GuideExamTaker, type GuideInput, type GuideLearner, type GuideLesson,
+  addGuideLesson, createGuide, deleteGuide, deleteGuideLesson, getGuide, getGuideProgress, getHrStructure,
+  listGuides, orderGuideLessons, updateGuide, updateGuideLesson, uploadGuideFile,
+  type GuideAudience, type GuideInput, type GuideLearner, type GuideLesson,
   type HrDepartment, type HrGuide, type HrGuideDetail, type LessonFile, type QuizQuestion,
 } from "../services/hrApi";
 import { assetUrl } from "../services/siteApi";
@@ -16,12 +16,6 @@ import QuizEditor from "./QuizEditor";
 import { quizError } from "./quizError";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
-const KIND_LABEL: Record<CourseKind, string> = { public: "Ommaviy", main: "Asosiy" };
-const KIND_HINT: Record<CourseKind, string> = {
-  public: "Xodim xohlagan payt öqiydi va testlarni işlaydi. Jarima yöq.",
-  main: "Oxirida yakuniy imtihon: HR kunini belgilaydi, e’lon oldindan boradi, bir urinish. Ötolmasa jarima.",
-};
-const todayIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tashkent" });
 
 /** Yo'riqnoma onlayn kurs ko'rinishida: kurslar ro'yxati va tanlangan kurs muharriri. Xodim Telegram'da o'qiydi. */
 export default function HrGuidesPage() {
@@ -41,7 +35,7 @@ export default function HrGuidesPage() {
   return (
     <div className="space-y-5">
       <PageHeader icon={<BookOpen size={22} />} title="Yo‘riqnoma"
-        description="Onlayn kurslar: darslar (video, tavsif, PDF va rasm), har dars oxirida test. Asosiy kursda yakuniy imtihon. Xodim Telegram panelida öqiydi."
+        description="Onlayn kurslar: darslar (video, tavsif, PDF va rasm), har dars oxirida test. Doim oçiq va jarimasiz. Dars testlari savollaridan sinovdagi xodimning testi tuziladi. Xodim Telegram panelida öqiydi."
         actions={<button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Kurs qöşiş</button>} />
       <ErrorNote message={error} />
       {guides === null ? <p className="py-10 text-center text-sm text-gray-500">Yuklanmoqda…</p>
@@ -59,7 +53,6 @@ export default function HrGuidesPage() {
                 </div>
                 <div className="space-y-2 p-4">
                   <div className="flex flex-wrap gap-1.5">
-                    <Badge className={g.kind === "main" ? "bg-green-100 text-green-800" : "bg-sky-100 text-sky-800"}>{KIND_LABEL[g.kind]}</Badge>
                     {!g.published && <Badge className="bg-gray-100 text-gray-600">Qoralama</Badge>}
                     <Badge className="bg-gray-100 text-gray-600">{GUIDE_AUDIENCE_LABEL[g.audience]}</Badge>
                   </div>
@@ -67,7 +60,6 @@ export default function HrGuidesPage() {
                   <p className="text-sm text-gray-500">
                     {g.lessonCount} ta dars · {g.learners ?? 0} xodim{g.positionName ? ` · ${g.positionName}` : g.departmentName ? ` · ${g.departmentName}` : ""}
                   </p>
-                  {g.nextExam && <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700"><CalendarClock size={14} /> Imtihon: {formatIsoDate(g.nextExam)}</p>}
                 </div>
               </button>
             ))}
@@ -79,7 +71,7 @@ export default function HrGuidesPage() {
   );
 }
 
-type Tab = "lessons" | "exam" | "learners" | "schedule";
+type Tab = "lessons" | "learners";
 
 function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepartment[]; onBack: () => void }) {
   const [course, setCourse] = useState<HrGuideDetail | null>(null);
@@ -115,7 +107,6 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
   };
   const tabs: { value: Tab; label: string }[] = [
     { value: "lessons", label: `Darslar (${course.lessons.length})` },
-    ...(course.kind === "main" ? [{ value: "exam" as const, label: `Yakuniy imtihon (${course.examQuestionTotal})` }, { value: "schedule" as const, label: "Imtihon kunlari" }] : []),
     { value: "learners", label: "Xodimlar natijasi" },
   ];
 
@@ -128,13 +119,11 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap gap-1.5">
-            <Badge className={course.kind === "main" ? "bg-green-100 text-green-800" : "bg-sky-100 text-sky-800"}>{KIND_LABEL[course.kind]}</Badge>
             <Badge className={course.published ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}>{course.published ? "Nashr qilingan" : "Qoralama"}</Badge>
             <Badge className="bg-gray-100 text-gray-600">{GUIDE_AUDIENCE_LABEL[course.audience]}{course.positionName ? ` · ${course.positionName}` : course.departmentName ? ` · ${course.departmentName}` : ""}</Badge>
           </div>
           <h2 className="text-xl font-bold text-gray-900">{course.title}</h2>
           {course.description && <p className="text-sm text-gray-600">{course.description}</p>}
-          {course.kind === "main" && <p className="text-sm text-gray-600">Ötiş: <b>{course.passPercent ?? "—"} %</b>{course.examDurationMin ? ` · ${course.examDurationMin} daqiqa` : ""}{course.examQuestionCount ? ` · ${course.examQuestionCount} ta savol tuşadi` : ""}</p>}
         </div>
         <div className="flex gap-2">
           <button type="button" className={secondaryButton} onClick={() => setEditingMeta(true)}><Pencil size={15} /> Sozlamalar</button>
@@ -176,8 +165,6 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
           <button type="button" className={primaryButton} onClick={() => setLesson("new")}><Plus size={16} /> Dars qöşiş</button>
         </section>
       )}
-      {tab === "exam" && <ExamQuestions course={course} onSaved={setCourse} />}
-      {tab === "schedule" && <ExamSchedule course={course} />}
       {tab === "learners" && <Learners course={course} />}
 
       {editingMeta && <CourseDialog course={course} structure={structure} onClose={() => setEditingMeta(false)} onSaved={async (saved) => { setEditingMeta(false); setCourse(saved); }} />}
@@ -188,10 +175,10 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
 }
 
 const inputOf = (c: HrGuideDetail | null): GuideInput => ({
-  title: c?.title ?? "", description: c?.description ?? null, coverUrl: c?.coverUrl ?? null, kind: c?.kind ?? "public", audience: c?.audience ?? "all",
+  title: c?.title ?? "", description: c?.description ?? null, coverUrl: c?.coverUrl ?? null, kind: "public", audience: c?.audience ?? "all",
   departmentId: c?.departmentId ?? null, positionId: c?.positionId ?? null, published: c?.published ?? false, sort: c?.sort,
-  passPercent: c?.passPercent ?? null, examQuestionCount: c?.examQuestionCount ?? null, examDurationMin: c?.examDurationMin ?? null,
-  examQuestions: c?.examQuestions ?? [],
+  // Yakuniy imtihon yo'q (yo'riqnoma jarimasiz): bu maydonlar doim bo'sh.
+  passPercent: null, examQuestionCount: null, examDurationMin: null, examQuestions: [],
 });
 
 function CourseDialog({ course, structure, onClose, onSaved }: {
@@ -203,7 +190,6 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
   const [error, setError] = useState("");
   const set = <K extends keyof GuideInput>(key: K, value: GuideInput[K]) => setForm((c) => ({ ...c, [key]: value }));
   const positions = useMemo(() => structure.find((d) => d.id === form.departmentId)?.positions ?? [], [structure, form.departmentId]);
-  const num = (v: string) => (v.trim() ? Number(v) : null);
 
   const uploadCover = async (file: File | undefined) => {
     if (!file) return;
@@ -213,7 +199,6 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (form.title.trim().length < 2) return setError("Kurs nomini yozing.");
-    if (form.kind === "main" && form.published && !form.passPercent) return setError("Asosiy kursga ötiş foizini yozing.");
     setBusy(true); setError("");
     try {
       const input = { ...form, title: form.title.trim(), description: form.description?.trim() || null };
@@ -231,31 +216,6 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
         <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Qisqa tavsif</span>
           <textarea className={`${inputClass} min-h-16`} value={form.description ?? ""} onChange={(e) => set("description", e.target.value)} maxLength={600} />
         </label>
-        <fieldset className="sm:col-span-2">
-          <legend className="mb-1 text-sm font-semibold text-gray-700">Turi</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(["public", "main"] as const).map((k) => (
-              <label key={k} className={`cursor-pointer rounded-xl border p-3 ${form.kind === k ? "border-green-600 bg-green-50" : "border-gray-200"}`}>
-                <span className="flex items-center gap-2 font-semibold text-gray-900"><input type="radio" name="kind" checked={form.kind === k} onChange={() => set("kind", k)} className="accent-green-700" />{KIND_LABEL[k]}</span>
-                <span className="mt-1 block text-xs text-gray-600">{KIND_HINT[k]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {form.kind === "main" && (
-          <div className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
-            <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Ötiş foizi</span>
-              <input type="number" min={1} max={100} className={inputClass} value={form.passPercent ?? ""} onChange={(e) => set("passPercent", num(e.target.value))} placeholder="70" />
-            </label>
-            <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Neça savol tuşadi</span>
-              <input type="number" min={1} max={200} className={inputClass} value={form.examQuestionCount ?? ""} onChange={(e) => set("examQuestionCount", num(e.target.value))} placeholder="hammasi" />
-            </label>
-            <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Vaqt (daqiqa)</span>
-              <input type="number" min={1} max={240} className={inputClass} value={form.examDurationMin ?? ""} onChange={(e) => set("examDurationMin", num(e.target.value))} placeholder="cheklanmagan" />
-            </label>
-            <p className="text-xs text-gray-500 sm:col-span-3">Jarima summasini Yoshulli «Jarimalar» sahifasida qöyadi.</p>
-          </div>
-        )}
         <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Kimga</span>
           <select className={inputClass} value={form.audience} onChange={(e) => set("audience", e.target.value as GuideAudience)}>
             {(Object.keys(GUIDE_AUDIENCE_LABEL) as GuideAudience[]).map((a) => <option key={a} value={a}>{GUIDE_AUDIENCE_LABEL[a]}</option>)}
@@ -375,116 +335,6 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
       </div>
       <button type="submit" disabled={busy || Boolean(uploading)} className={`${primaryButton} w-full justify-center`}>{busy ? "Saqlanmoqda…" : "Darsni saqlaş"}</button>
     </Dialog>
-  );
-}
-
-function ExamQuestions({ course, onSaved }: { course: HrGuideDetail; onSaved: (c: HrGuideDetail) => void }) {
-  const [questions, setQuestions] = useState<QuizQuestion[]>(course.examQuestions);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const save = async () => {
-    const qe = quizError(questions);
-    if (qe) return setNote(qe);
-    setBusy(true); setNote("");
-    try { onSaved(await updateGuide(course.id, { ...inputOf(course), examQuestions: questions })); setNote("Saqlandi."); }
-    catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
-  };
-  return (
-    <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5">
-      <p className="text-sm text-gray-600">Bu savollar faqat yakuniy imtihonda tuşadi (aralaştirib{course.examQuestionCount ? `, ${course.examQuestionCount} tasi` : ""}). Ötiş: {course.passPercent ?? "—"} %. Xodim bir marta topşiradi.</p>
-      <QuizEditor value={questions} onChange={setQuestions} max={200} />
-      <div className="flex items-center gap-3">
-        <button type="button" disabled={busy} onClick={() => void save()} className={primaryButton}>{busy ? "Saqlanmoqda…" : "Savollarni saqlaş"}</button>
-        {note && <span className={`text-sm ${note === "Saqlandi." ? "text-green-700" : "text-red-600"}`}>{note}</span>}
-      </div>
-    </section>
-  );
-}
-
-const TAKER_STATUS: Record<GuideExamTaker["status"], string> = { pending: "Kutilmoqda", started: "Boşlagan", done: "Topşirgan", missed: "Topşirmadi" };
-
-function ExamSchedule({ course }: { course: HrGuideDetail }) {
-  const [exams, setExams] = useState<GuideExam[] | null>(null);
-  const [date, setDate] = useState("");
-  const [notifyDays, setNotifyDays] = useState("3");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-  const [openExam, setOpenExam] = useState<GuideExam | null>(null);
-  const [takers, setTakers] = useState<GuideExamTaker[] | null>(null);
-  const load = useCallback(() => { listGuideExams(course.id).then(setExams).catch((e: Error) => setError(e.message)); }, [course.id]);
-  useEffect(load, [load]);
-  useEffect(() => { if (openExam) getGuideExamTakers(openExam.id).then(setTakers).catch((e: Error) => setError(e.message)); }, [openExam]);
-
-  const schedule = async (event: FormEvent) => {
-    event.preventDefault();
-    setError("");
-    try {
-      const r = await scheduleGuideExam(course.id, { examDate: date, notifyDays: Number(notifyDays) || 0, note: note.trim() || null });
-      setDate(""); setNote(""); load();
-      window.alert(`Imtihon belgilandi: ${r.takers} ta xodim. E’lon imtihondan ${notifyDays} kun oldin Telegram'ga boradi.`);
-    } catch (e) { setError((e as Error).message); }
-  };
-  const cancel = async (exam: GuideExam) => {
-    if (!window.confirm(`${formatIsoDate(exam.examDate)} imtihoni bekor qilinsinmi? E’lon olgan xodimlarga xabar boradi.`)) return;
-    try { await cancelGuideExam(exam.id); load(); } catch (e) { setError((e as Error).message); }
-  };
-
-  return (
-    <section className="space-y-4">
-      <form onSubmit={(e) => void schedule(e)} className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-5 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
-        <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Imtihon kuni</span>
-          <input type="date" required min={todayIso()} className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">E’lon neça kun oldin</span>
-          <input type="number" min={0} max={30} required className={inputClass} value={notifyDays} onChange={(e) => setNotifyDays(e.target.value)} />
-        </label>
-        <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Izoh (e’longa qöşiladi)</span>
-          <input className={inputClass} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Masalan: soat 10:00 gaça topşiring" />
-        </label>
-        <button type="submit" className={primaryButton}><CalendarClock size={15} /> Belgilaş</button>
-        <p className="text-xs text-gray-500 sm:col-span-4">Kurs kimga bölsa hammasiga belgilanadi. Imtihon kuni ertalab eslatma boradi. Kuni ötguncha topşirmagan xodim ötolmagan hisoblanadi.</p>
-      </form>
-      <ErrorNote message={error} />
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {exams === null ? <p className="p-6 text-center text-sm text-gray-500">Yuklanmoqda…</p> : exams.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">Hali imtihon belgilanmagan.</p> : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500"><tr><th className="px-4 py-3">Kuni</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3 text-right">Xodim</th><th className="px-4 py-3 text-right">Topşirgan</th><th className="px-4 py-3 text-right">Ötgan</th><th className="px-4 py-3 text-right">Topşirmadi</th><th className="px-4 py-3" /></tr></thead>
-            <tbody className="divide-y divide-gray-100">
-              {exams.map((x) => (
-                <tr key={x.id}>
-                  <td className="px-4 py-3 font-semibold">{formatIsoDate(x.examDate)}</td>
-                  <td className="px-4 py-3">{x.status === "cancelled" ? <Badge className="bg-gray-100 text-gray-600">Bekor qilingan</Badge> : x.announcedAt ? <Badge className="bg-green-50 text-green-700">E’lon qilingan</Badge> : <Badge className="bg-amber-50 text-amber-700">E’lon {x.notifyDays} kun oldin</Badge>}</td>
-                  <td className="px-4 py-3 text-right">{x.takers}</td><td className="px-4 py-3 text-right">{x.done}</td>
-                  <td className="px-4 py-3 text-right text-green-700">{x.passed}</td><td className="px-4 py-3 text-right text-red-600">{x.missed}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right">
-                    <button type="button" className="text-xs font-semibold text-green-700 hover:underline" onClick={() => { setTakers(null); setOpenExam(x); }}>Natijalar</button>
-                    {x.status === "scheduled" && x.examDate >= todayIso() && <button type="button" className="ml-3 text-xs font-semibold text-red-600 hover:underline" onClick={() => void cancel(x)}>Bekor qiliş</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      {openExam && (
-        <Dialog title={`Imtihon natijalari: ${formatIsoDate(openExam.examDate)}`} onClose={() => setOpenExam(null)} wide>
-          {takers === null ? <p className="text-sm text-gray-500">Yuklanmoqda…</p> : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-gray-500"><tr><th className="py-2">Xodim</th><th className="py-2">Holat</th><th className="py-2 text-right">Natija</th></tr></thead>
-              <tbody className="divide-y divide-gray-100">
-                {takers.map((t) => (
-                  <tr key={t.id}>
-                    <td className="py-2">{t.fullName}{t.filialName && <span className="block text-xs text-gray-500">{t.filialName}</span>}</td>
-                    <td className="py-2">{TAKER_STATUS[t.status]}</td>
-                    <td className={`py-2 text-right font-semibold ${t.passed ? "text-green-700" : t.passed === false ? "text-red-600" : "text-gray-500"}`}>{t.percent != null ? `${t.percent} %` : "—"}{t.passed === false && " · ötolmadi"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Dialog>
-      )}
-    </section>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ClipboardCheck, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet, MessageSquarePlus, Landmark, ShieldAlert } from 'lucide-react';
+import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet, MessageSquarePlus, Landmark, ShieldAlert } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
@@ -31,7 +31,6 @@ export default function HrShell() {
     { label: 'Xodimlar davomati', path: `${base}/attendance`, icon: CalendarCheck },
     { label: 'Ta‘tillar', path: `${base}/leaves`, icon: CalendarOff },
     { label: 'Oylik', path: `${base}/payroll`, icon: Wallet },
-    { label: 'Sinov testlari', hint: 'Sinovdagi xodimlar uçun', path: `${base}/tests`, icon: ClipboardCheck },
     { label: 'Oylik fan imtihonlari', hint: 'Işdagi xodimlar uçun', path: `${base}/exams`, icon: GraduationCap },
     { label: 'Yo‘riqnoma', path: `${base}/guides`, icon: BookOpen },
     { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn },

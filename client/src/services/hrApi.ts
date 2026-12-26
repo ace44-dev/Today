@@ -206,11 +206,11 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 /** Jarimalar sahifasidagi maydonlar (faqat superadmin). */
-export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"];
+export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"];
 /** Maoş va sinov sahifasidagi maydonlar. */
 export const SALARY_FIELDS: readonly PayField[] = PAY_FIELDS.filter((f) => !FINE_FIELDS.includes(f));
 export type PayScope = "global" | "position" | "employee";
@@ -222,8 +222,9 @@ export const savePaySettings = (scope: PayScope, refId: number | null, layer: Pa
   adminApi<{ removed: boolean }>("/hr/pay-settings", { method: "PUT", body: JSON.stringify({ scope, refId: refId ?? undefined, ...layer }) });
 
 // ---- Xodim sinovi ----
-export interface TestPlanItem { paperId: number; count: number }
-export interface ProbationTopic { paperId: number; title: string; departmentId: number; departmentName: string; available: number }
+/** Sinov testi rejasi: yo'riqnoma darsi (mavzu) va undan nechta savol. */
+export interface TestPlanItem { lessonId: number; count: number }
+export interface ProbationTopic { lessonId: number; title: string; guideId: number; guideTitle: string; available: number }
 export interface ProbationProgress { daysLeft: number; demoTotal: number; demoPaid: number; demoLeft: number; finished: boolean }
 export interface ProbationRound { id: number; round: number; startDate: string; days: number; dailyPay: number; testPlan?: TestPlanItem[] | null; status: "active" | "hired" | "left" | "failed"; endedAt: string | null; note: string | null }
 export interface ProbationPayment { id: number; probationId: number; workDate: string; amount: number; paidAt: string | null; deductedMonth: string | null }
@@ -484,8 +485,6 @@ export interface GuideInput {
 }
 export interface LessonInput { title: string; description: string | null; videoUrl: string | null; files: LessonFile[]; quiz: QuizQuestion[] }
 export interface GuideLearner { id: number; fullName: string; status: string; filialName: string | null; positionName: string | null; done: number; quizAvg: number | null; lastActivity: string | null }
-export interface GuideExam { id: number; examDate: string; notifyDays: number; note: string | null; status: string; announcedAt: string | null; takers: number; done: number; passed: number; missed: number }
-export interface GuideExamTaker { id: number; fullName: string; filialName: string | null; status: "pending" | "started" | "done" | "missed"; percent: number | null; passed: boolean | null; finishedAt: string | null }
 export const listGuides = () => adminApi<HrGuide[]>("/hr/guides");
 export const getGuide = (id: number) => adminApi<HrGuideDetail>(`/hr/guides/${id}`);
 export const createGuide = (body: GuideInput) => adminApi<HrGuideDetail>("/hr/guides", { method: "POST", body: JSON.stringify(body) });
@@ -496,11 +495,6 @@ export const updateGuideLesson = (lessonId: number, body: LessonInput) => adminA
 export const deleteGuideLesson = (lessonId: number) => adminApi<HrGuideDetail>(`/hr/guides/lessons/${lessonId}`, { method: "DELETE" });
 export const orderGuideLessons = (id: number, ids: number[]) => adminApi<HrGuideDetail>(`/hr/guides/${id}/lessons/order`, { method: "PUT", body: JSON.stringify({ ids }) });
 export const getGuideProgress = (id: number) => adminApi<GuideLearner[]>(`/hr/guides/${id}/progress`);
-export const listGuideExams = (id: number) => adminApi<GuideExam[]>(`/hr/guides/${id}/exams`);
-export const scheduleGuideExam = (id: number, body: { examDate: string; notifyDays: number; note: string | null; employeeIds?: number[] }) =>
-  adminApi<{ id: number; takers: number }>(`/hr/guides/${id}/exams`, { method: "POST", body: JSON.stringify(body) });
-export const getGuideExamTakers = (examId: number) => adminApi<GuideExamTaker[]>(`/hr/guides/exams/${examId}`);
-export const cancelGuideExam = (examId: number) => adminApi<{ ok: boolean }>(`/hr/guides/exams/${examId}`, { method: "DELETE" });
 /** Video (MP4/WEBM, 150 MB gacha), PDF yoki rasm yuklaydi, `/uploads/...` manzilini qaytaradi. */
 export const uploadGuideFile = (kind: "video" | "document" | "image", file: File) => {
   const form = new FormData();

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import ExamAccessCard from "./ExamAccessCard";
 import FaceReferenceCard from "./FaceReferenceCard";
-import { ArrowLeft, Banknote, CalendarCheck, ClipboardCheck, Pencil, Phone, UserRound } from "lucide-react";
+import { ArrowLeft, Banknote, CalendarCheck, ClipboardCheck, Pencil, Phone, Star, UserRound } from "lucide-react";
+import StaffRatingsCard from "./StaffRatingsCard";
 import {
   getEmployee, getEmployeeMonth, getHrStructure, getProbation, levelLabel, listEmployeeExams, listTestResults,
   type EmployeeCard, type EmployeeExam, type EmployeeMonth, type HrDepartment, type ProbationOverview, type TestResult,
@@ -16,12 +17,13 @@ import { ErrorNote } from "./studentUi";
 import { Badge, money, secondaryButton } from "./ui";
 import { minutesText } from "../lib/duration";
 
-type Tab = "general" | "pay" | "attendance" | "tests";
+type Tab = "general" | "pay" | "attendance" | "tests" | "ratings";
 const TABS: Array<{ id: Tab; label: string; icon: ReactNode }> = [
   { id: "general", label: "Umumiy", icon: <UserRound size={16} /> },
   { id: "pay", label: "Sinov va oylik", icon: <Banknote size={16} /> },
   { id: "attendance", label: "Davomat", icon: <CalendarCheck size={16} /> },
   { id: "tests", label: "Testlar", icon: <ClipboardCheck size={16} /> },
+  { id: "ratings", label: "Baholar", icon: <Star size={16} /> },
 ];
 const card = "rounded-2xl border border-gray-200 bg-white";
 const PAY_SUFFIX = { monthly: "/ oy", daily: "/ kun", hourly: "/ soat" } as const;
@@ -121,6 +123,7 @@ export default function EmployeeProfilePage() {
         {tab === "general" && <General e={employee} monthly={monthly} />}
         {tab === "pay" && <div className={`${card} p-5`}><ProbationPanel employeeId={id} onChanged={() => void load()} /></div>}
         {tab === "attendance" && <><FaceReferenceCard employeeId={id} hasFace={!!employee.hasFace} samples={employee.faceSamples ?? 0} source={employee.faceSource} onChanged={() => void load()} /><Attendance employeeId={id} /></>}
+        {tab === "ratings" && <StaffRatingsCard userId={employee.userId ?? null} />}
         {tab === "tests" && <><ExamAccessCard employeeId={id} /><Tests employeeId={id} /><ExamResults employeeId={id} /></>}
       </div>
 

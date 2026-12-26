@@ -54,10 +54,8 @@ const EmployeesImportPage = lazyPage(() => import('./admin/EmployeesImportPage')
 const HrAttendancePage = lazyPage(() => import('./admin/HrAttendancePage'));
 const HrGradingPage = lazyPage(() => import('./admin/HrGrading'));
 const HrDashboardPage = lazyPage(() => import('./admin/HrDashboardPage'));
-const HrTestsPage = lazyPage(() => import('./admin/HrTestsPage'));
 const StaffExamEditorPage = lazyPage(() => import('./hr/StaffExams').then((m) => ({ default: m.StaffExamEditorPage })));
 const StaffExamsPage = lazyPage(() => import('./hr/StaffExams').then((m) => ({ default: m.StaffExamsPage })));
-const HrTestEditorPage = lazyPage(() => import('./admin/HrTestEditorPage'));
 const HrLeavesPage = lazyPage(() => import('./admin/HrLeavesPage'));
 const HrResultsPage = lazyPage(() => import('./admin/HrExamResults'));
 const HrPayrollPage = lazyPage(() => import('./admin/HrPayrollPage'));
@@ -106,7 +104,6 @@ const TeacherTodayPage = lazyPage(() => import('./teacher/TeacherTodayPage'));
 const TeacherTasksPage = lazyPage(() => import('./teacher/TeacherTasksPage'));
 const WeeklyReviewPage = lazyPage(() => import('./quality/WeeklyReviewPage'));
 const SupportBookingsPage = lazyPage(() => import('./quality/SupportBookingsPage'));
-const QualityPage = lazyPage(() => import('./quality/QualityPage'));
 const TeacherGroupPage = lazyPage(() => import('./teacher/TeacherGroupPage'));
 const TeacherStudentPage = lazyPage(() => import('./teacher/TeacherStudentPage'));
 const TeacherResultsPage = lazyPage(() => import('./teacher/TeacherResultsPage'));
@@ -218,7 +215,6 @@ function panelRoutes(base: string) {
             <Route path="ended-groups" element={<EndedGroupsPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="makeups" element={<MakeupsPage mode="manage" />} />
-            <Route path="quality" element={<QualityPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
@@ -326,8 +322,9 @@ function hrRoutes(prefix: string) {
         <Route path="exams" element={<StaffExamsPage />} />
         <Route path="exams/:slug" element={<StaffExamsPage />} />
         <Route path="exams/:slug/:id" element={<StaffExamEditorPage />} />
-        <Route path="tests" element={<HrTestsPage />} />
-        <Route path="tests/:id" element={<HrTestEditorPage />} />
+        {/* Sinov testi alohida tuzilmaydi (yo'riqnoma darslaridan): eski havolalar fan imtihonlariga. */}
+        <Route path="tests" element={<Navigate to="../exams" replace />} />
+        <Route path="tests/:id" element={<Navigate to="../../exams" replace />} />
         <Route path="guides" element={<HrGuidesPage />} />
         <Route path="settings" element={<HrSettingsPage />} />
         <Route path="profile" element={<ProfilePage />} />

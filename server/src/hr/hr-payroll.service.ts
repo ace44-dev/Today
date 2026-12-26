@@ -290,13 +290,8 @@ export class HrPayrollService {
                  AND to_char(finished_at, 'YYYY-MM') = $2 AND percent < $3) AS n`,
       [emp.id, month, minPercent],
     );
-    // Kurs yakuniy imtihoni: shu oydagi imtihonda o'tolmagan yoki topshirmagan (bir urinish).
-    const [courseFails] = await this.dataSource.query(
-      `SELECT count(*)::int AS n FROM hr_guide_exam_takers t JOIN hr_guide_exams x ON x.id = t.exam_id
-        WHERE t.employee_id = $1 AND x.status = 'scheduled' AND to_char(x.exam_date, 'YYYY-MM') = $2
-          AND (t.status = 'missed' OR (t.status = 'done' AND t.passed = false))`,
-      [emp.id, month],
-    );
+    // Yo'riqnoma jarimasiz (egasi qarori 26.12): kurs imtihoni yo'q, shuning uchun bu jarima endi yozilmaydi.
+    const courseFails = { n: 0 };
     // O'qituvchi darslari (xodim hisobi user_id orqali): kech boshlangan daqiqalar va hududdan tashqarida tugatilganlar.
     const [lessons] = await this.dataSource.query(
       `SELECT COALESCE(sum(l.late_min), 0)::int AS "lateMin", count(*) FILTER (WHERE l.end_outside)::int AS outside

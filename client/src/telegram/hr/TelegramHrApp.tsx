@@ -219,7 +219,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         const onBreak = hm >= me.breakStart && hm < me.breakEnd;
         return <p className={`hr-note${onBreak ? ' hr-break-now' : ''}`}>{onBreak ? 'Hozir tanaffus vaqti' : 'Tanaffus (ovqatlaniş)'}: {me.breakStart}–{me.breakEnd}</p>;
       })()}
-      {me.breakStart && me.breakEnd && me.state === 'working' && today && <BreakButtons token={session.token} today={today} breakEnd={me.breakEnd} reload={reload} />}
+      {me.breakStart && me.breakEnd && me.state === 'working' && today && <BreakButtons token={session.token} today={today} breakStart={me.breakStart} breakEnd={me.breakEnd} reload={reload} />}
 
       {me.probation && (
         <div className="hr-probation">
@@ -291,7 +291,14 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
 }
 
 /** Tanaffus tugmalari: chiqishda va qaytishda bosiladi. Kech qaytilgan daqiqalar jarimaga yoziladi. */
-function BreakButtons({ token, today, breakEnd, reload }: { token: string; today: HrToday; breakEnd: string; reload: () => Promise<void> }) {
+/** Toshkent vaqti bo'yicha hozirgi daqiqa (kun boshidan). */
+const nowMinutesTashkent = () => {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  return h * 60 + m;
+};
+const hmToMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+
+function BreakButtons({ token, today, breakStart, breakEnd, reload }: { token: string; today: HrToday; breakStart: string; breakEnd: string; reload: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const mark = async (action: 'out' | 'in') => {
@@ -307,13 +314,18 @@ function BreakButtons({ token, today, breakEnd, reload }: { token: string; today
   if (today.breakInAt) {
     return <p className={`hr-note${(today.breakLateMin ?? 0) > 0 ? ' hr-warn-box' : ''}`}>Tanaffus: {timeOf(today.breakOutAt ?? null)}–{timeOf(today.breakInAt)}{(today.breakLateMin ?? 0) > 0 ? ` · ${minutesText(today.breakLateMin ?? 0)} kech qaytdingiz` : ' · vaqtida qaytdingiz'}</p>;
   }
+  // Tanaffusning yarmi o'tgan bo'lsa «chiqdim» so'ralmaydi: faqat «qaytdim» (server ham shunday qabul qiladi).
+  const returnOnly = !today.breakOutAt && nowMinutesTashkent() >= (hmToMin(breakStart) + hmToMin(breakEnd)) / 2;
+  const returning = Boolean(today.breakOutAt) || returnOnly;
   return (
     <div className="hr-break">
-      {today.breakOutAt
+      {returnOnly
+        ? <p className="hr-note hr-break-now">Tanaffus yarmidan ötdi. Qaytganingizda «Tanaffusdan qaytdim» ni bosing ({breakEnd} gaça, keyin har daqiqa kechikiş jarimaga yoziladi).</p>
+        : today.breakOutAt
         ? <p className="hr-note hr-break-now">Siz tanaffusdasiz ({timeOf(today.breakOutAt)} dan). {breakEnd} gaça qayting, keyin har daqiqa kechikiş jarimaga yoziladi.</p>
         : <p className="hr-note">Ovqatlanişga çiqayotganda tugmani bosing, qaytganda yana bosing.</p>}
-      <button type="button" className="hr-go compact" disabled={busy} onClick={() => void mark(today.breakOutAt ? 'in' : 'out')}>
-        {busy ? 'Joylaşuv tekşirilmoqda…' : today.breakOutAt ? 'Tanaffusdan qaytdim' : 'Tanaffusga çiqdim'}
+      <button type="button" className="hr-go compact" disabled={busy} onClick={() => void mark(returning ? 'in' : 'out')}>
+        {busy ? 'Joylaşuv tekşirilmoqda…' : returning ? 'Tanaffusdan qaytdim' : 'Tanaffusga çiqdim'}
       </button>
       {error && <p className="hr-error">{error}</p>}
     </div>

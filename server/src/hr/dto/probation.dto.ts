@@ -109,7 +109,7 @@ export class StartProbationDto {
 }
 
 class TestPlanItemDto {
-  @Type(() => Number) @IsInt() @Min(1) paperId: number;
+  @Type(() => Number) @IsInt() @Min(1) lessonId: number;
   @Type(() => Number) @IsInt() @Min(0) @Max(200) count: number;
 }
 

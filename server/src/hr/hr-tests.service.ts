@@ -6,7 +6,8 @@ import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
 import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 import { buildItems, cleanAnswers, computeLevel, gradeTest, isAutoCorrect, isPeriodicDue, kindOf, pickQuestions, shuffle, type Answer, type BankQuestion, type TestItem } from './hr-test-logic.js';
-import { allocateTopics, weakTopics } from './hr-probation-logic.js';
+import { allocateTopics, lessonOfQid, lessonQid, weakTopics } from './hr-probation-logic.js';
+import type { QuizQuestion } from './hr-course-logic.js';
 import type { GradeItemDto } from './dto/test.dto.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 
@@ -69,7 +70,6 @@ export class HrTestsService {
   async due(employeeId: number, now = new Date()) {
     const emp = await this.employeeRow(employeeId);
     const pay = await this.probation.resolveForEmployee(employeeId);
-    const hiringBank = (await this.papersFor(emp, 'hiring')).length;
     const periodicBank = (await this.papersFor(emp, 'periodic')).length;
     const [grading] = await this.dataSource.query(`SELECT id FROM hr_tests WHERE employee_id = $1 AND status = 'grading' LIMIT 1`, [employeeId]);
     const [active] = await this.dataSource.query(`SELECT id, kind FROM hr_tests WHERE employee_id = $1 AND status = 'active'`, [employeeId]);
@@ -83,8 +83,9 @@ export class HrTestsService {
     const [round] = await this.dataSource.query(
       `SELECT p.days, (SELECT count(*)::int FROM hr_probation_payments x WHERE x.probation_id = p.id) AS paid,
               EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p.test_plan, '[]'::jsonb)) x
-                        JOIN hr_test_papers tp ON tp.id = (x->>'paperId')::int AND tp.status = 'published' AND tp.purpose = 'hiring'
-                       WHERE EXISTS (SELECT 1 FROM hr_test_questions q WHERE q.paper_id = tp.id AND q.is_active)) AS "hasPlan"
+                        JOIN hr_guide_lessons l ON l.id = (x->>'lessonId')::int
+                        JOIN hr_guides g ON g.id = l.guide_id AND g.is_published
+                       WHERE jsonb_array_length(coalesce(l.quiz, '[]'::jsonb)) > 0) AS "hasPlan"
          FROM hr_probations p WHERE p.employee_id = $1 AND p.status = 'active'`, [employeeId]);
     const [doneFinal] = round
       ? await this.dataSource.query(
@@ -95,12 +96,12 @@ export class HrTestsService {
       intervalDays: pay.testIntervalDays.value, lastDoneDate: last?.date ?? null, hireDate: emp.hireDate, today: tashkentClock(now).date,
     });
     return {
-      hasBank: hiringBank + periodicBank > 0 || !!assigned || !!round?.hasPlan,
+      hasBank: periodicBank > 0 || !!assigned || !!round?.hasPlan,
       /** Imtihonchi yoki HR tayinlagan imtihon (aniq varaq). */
       assigned: assigned && !grading ? { id: assigned.id as number, paperTitle: assigned.paperTitle as string, durationMin: assigned.durationMin as number | null } : null,
       /** Yozma javoblari baholanishini kutayotgan test bor: yangisi boshlanmaydi. */
       grading: !!grading,
-      probationFinal: probationFinal && (hiringBank > 0 || !!round?.hasPlan) && !grading,
+      probationFinal: probationFinal && !!round?.hasPlan && !grading,
       periodic: periodic && periodicBank > 0 && !grading,
       inProgress: active ? { id: active.id as number, kind: active.kind as Kind } : null,
       last: last ?? null,
@@ -120,8 +121,10 @@ export class HrTestsService {
 
     const pay = await this.probation.resolveForEmployee(employeeId);
     if (kind === 'probation') {
+      // Sinov testi faqat HR rejasidan (yo'riqnoma darslari savollari); alohida sinov test varag'i yo'q.
       const planned = await this.startFromPlan(employeeId, pay.passPercent.value ?? 80);
       if (planned) return planned;
+      throw new BadRequestException('Sinov testi rejasi tuzilmagan: HR yo‘riqnoma darslaridan mavzu tanlasin.');
     }
     // Bölimdagi nashr qilingan varaqlardan tasodifiy biri; xodim oxirgi 3 testda ko'rmaganlari afzal.
     const [assignment] = kind === 'assigned'
@@ -132,7 +135,7 @@ export class HrTestsService {
       : [];
     const papers = kind === 'assigned'
       ? [{ id: assignment.paperId as number, title: assignment.title as string, durationMin: assignment.durationMin as number | null, passPercent: assignment.passPercent as number | null, questionCount: assignment.questionCount as number | null }]
-      : await this.papersFor(emp, kind === 'probation' ? 'hiring' : 'periodic');
+      : await this.papersFor(emp, 'periodic');
     const recent = await this.dataSource.query(`SELECT items, paper_id AS "paperId" FROM hr_tests WHERE employee_id = $1 ORDER BY started_at DESC LIMIT 3`, [employeeId]);
     const recentPapers = new Set<number>(recent.map((r: { paperId: number | null }) => r.paperId).filter((x: number | null): x is number => x !== null));
     const fresh = papers.filter((p) => !recentPapers.has(p.id));
@@ -147,12 +150,11 @@ export class HrTestsService {
     )) as BankQuestion[];
     const seen = new Set<number>(recent.flatMap((r: { items: TestItem[] }) => r.items.map((i) => i.qid)));
     const items = buildItems(pickQuestions(bank, n, seen));
-    const [probation] = kind === 'probation' ? await this.dataSource.query(`SELECT id FROM hr_probations WHERE employee_id = $1 AND status = 'active'`, [employeeId]) : [];
     try {
       const rows = await this.dataSource.query(
         `INSERT INTO hr_tests (employee_id, kind, probation_id, items, total, pass_percent, paper_id, paper_title, duration_min)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-        [employeeId, kind, probation?.id ?? null, JSON.stringify(items), items.length, passPercent, paper.id, paper.title, paper.durationMin],
+        [employeeId, kind, null, JSON.stringify(items), items.length, passPercent, paper.id, paper.title, paper.durationMin],
       );
       if (assignment) await this.dataSource.query(`UPDATE hr_test_assignments SET status = 'started', test_id = $2 WHERE id = $1`, [assignment.id, rows[0].id]);
       return { id: rows[0].id as number, kind, paperTitle: paper.title, durationMin: paper.durationMin, elapsedSec: 0, items: publicItems(items) };
@@ -163,32 +165,32 @@ export class HrTestsService {
   }
 
   /**
-   * HR rejasi bo'lsa sinov testi mavzulardan tuziladi: har varaqdan rejadagi son, oldingi urinishlarda zaif chiqqan
-   * mavzulardan ko'proq (jami o'zgarmaydi). Reja yo'q yoki mavzular yo'qolgan bo'lsa null (eski usul ishlaydi).
+   * Sinov testi HR rejasidan: har yo'riqnoma darsidan rejadagi son, oldingi urinishlarda zaif chiqqan darslardan
+   * ko'proq (jami o'zgarmaydi). Reja yo'q yoki darslarda savol qolmagan bo'lsa null.
    */
   private async startFromPlan(employeeId: number, passPercent: number) {
     const [round] = await this.dataSource.query(
       `SELECT id, test_plan AS "testPlan" FROM hr_probations WHERE employee_id = $1 AND status = 'active'`, [employeeId]);
-    const plan = (round?.testPlan ?? []) as { paperId: number; count: number }[];
+    const plan = ((round?.testPlan ?? []) as { lessonId?: number; count: number }[]).filter((p): p is { lessonId: number; count: number } => typeof p.lessonId === 'number');
     if (!plan.length) return null;
-    const bank = (await this.dataSource.query(
-      `SELECT q.id, q.paper_id AS "paperId", q.level, q.text, q.options, q.correct, q.image_url AS "imageUrl", q.explanation, q.kind, q.answer
-         FROM hr_test_questions q JOIN hr_test_papers p ON p.id = q.paper_id
-        WHERE q.is_active AND p.status = 'published' AND q.paper_id = ANY($1::int[])`, [plan.map((p) => p.paperId)],
-    )) as (BankQuestion & { paperId: number })[];
-    const byPaper = new Map<number, BankQuestion[]>();
-    for (const q of bank) byPaper.set(q.paperId, [...(byPaper.get(q.paperId) ?? []), q]);
+    const lessons = (await this.dataSource.query(
+      `SELECT l.id, l.quiz FROM hr_guide_lessons l JOIN hr_guides g ON g.id = l.guide_id
+        WHERE g.is_published AND l.id = ANY($1::int[])`, [plan.map((p) => p.lessonId)],
+    )) as { id: number; quiz: QuizQuestion[] | null }[];
+    const byLesson = new Map<number, BankQuestion[]>(lessons.map((l) => [
+      l.id, (l.quiz ?? []).map((q, i) => ({ id: lessonQid(l.id, i), level: null, text: q.text, options: q.options, correct: q.correct })),
+    ]));
     const previous = (await this.dataSource.query(
       `SELECT items, answers FROM hr_tests WHERE employee_id = $1 AND kind = 'probation' AND status = 'done' ORDER BY finished_at DESC LIMIT 5`, [employeeId],
     )) as { items: TestItem[]; answers: Answer[] | null }[];
     const qids = [...new Set(previous.flatMap((t) => t.items.map((i) => i.qid)))];
-    const paperOf = new Map<number, number>(qids.length ? (await this.dataSource.query(
-      `SELECT id, paper_id AS "paperId" FROM hr_test_questions WHERE id = ANY($1::int[])`, [qids])).map((r: { id: number; paperId: number }) => [r.id, r.paperId]) : []);
-    const allocation = allocateTopics(plan.map((p) => ({ ...p, available: byPaper.get(p.paperId)?.length ?? 0 })), weakTopics(previous, paperOf));
+    const lessonOf = new Map<number, number>();
+    for (const qid of qids) { const lesson = lessonOfQid(qid); if (lesson !== undefined) lessonOf.set(qid, lesson); }
+    const allocation = allocateTopics(plan.map((p) => ({ paperId: p.lessonId, count: p.count, available: byLesson.get(p.lessonId)?.length ?? 0 })), weakTopics(previous, lessonOf));
     if (!allocation.length) return null;
     const seen = new Set<number>(qids);
-    const items = buildItems(shuffle(allocation.flatMap((a) => pickQuestions(byPaper.get(a.paperId) ?? [], a.count, seen))));
-    const title = 'Sinov testi (mavzulardan)';
+    const items = buildItems(shuffle(allocation.flatMap((a) => pickQuestions(byLesson.get(a.paperId) ?? [], a.count, seen))));
+    const title = 'Sinov testi (yo‘riqnoma darslaridan)';
     try {
       const rows = await this.dataSource.query(
         `INSERT INTO hr_tests (employee_id, kind, probation_id, items, total, pass_percent, paper_id, paper_title, duration_min)

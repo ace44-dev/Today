@@ -97,7 +97,7 @@ export default function HrDashboardPage() {
         <Panel title="Tug‘ilgan kunlar" empty="Yaqin 7 kunda tug‘ilgan kun yo‘q.">
           {data.birthdays.map((b) => <Row key={b.employeeId} name={b.fullName} note={`${b.turns} yoshga to‘ladi`} right={<span className="inline-flex items-center gap-1"><Cake size={13} />{dayWord(b.inDays)}</span>} />)}
         </Panel>
-        <Panel title="Imtihonlar" to={hrPath("/tests")} empty="Tayinlangan imtihon kutilmayapti.">
+        <Panel title="Imtihonlar" to={hrPath("/exams")} empty="Tayinlangan imtihon kutilmayapti.">
           {data.tests.pendingAssignments > 0 ? [<Row key="a" name={`${data.tests.pendingAssignments} ta tayinlangan imtihon topshirilmagan`} note="Xodim Telegram ilovasida topshiradi" />] : []}
         </Panel>
       </div>

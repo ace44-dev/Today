@@ -10,6 +10,7 @@ import {
   type StaffUser,
 } from "../services/api";
 import { getAdminUser } from "../services/auth";
+import { getActiveFilial } from "../services/filialStore";
 import { getFilials, type FilialFull } from "../services/filialApi";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
@@ -71,6 +72,9 @@ export default function UsersPage() {
   const { items: users, loading, total, reload: load } = list;
   const error = actionError || list.error;
   const hasFilters = Boolean(search || roleFilter || activeFilter || filialFilter);
+  // Yuqoridagi umumiy filial tanlovi bitta filialga qo'yilgan bo'lsa, ro'yxat shu filialga torayadi.
+  const activeFilial = getActiveFilial();
+  const scopedFilial = activeFilial && activeFilial !== "all" ? (filials.find((f) => String(f.id) === activeFilial)?.name ?? "bitta") : null;
 
   async function changeRole(user: StaffUser, role: StaffUser["role"]) {
     setActionError("");
@@ -133,6 +137,11 @@ export default function UsersPage() {
         <FilterSelect label="Filial" value={filialFilter} onChange={setFilialFilter} options={filials.map((item) => ({ value: String(item.id), label: item.name }))} />
         <FilterSelect label="Holati" value={activeFilter} onChange={setActiveFilter} options={[{ value: "true", label: "Faol" }, { value: "false", label: "Öçirilgan" }]} />
       </div>
+      {scopedFilial && (
+        <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          Yuqorida «{scopedFilial}» filiali tanlangan, şuning uçun röyxatda faqat şu filial xodimlari bor. Markaziy xodimlarni (HR, yurist, ombor va boşqalar) va boşqa filiallarni körish uçun yuqoridagi filial tanlovidan «Barçasi»ni tanlang.
+        </p>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {loading && users.length === 0 ? (

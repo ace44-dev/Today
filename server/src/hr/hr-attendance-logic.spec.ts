@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  breakLateMinutes, checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, splitEarlyLeave, splitLateArrival, lateMinutes, monthSummary, tashkentClock, timeToMinutes,
+  breakLateMinutes, breakReturnOnly, checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, splitEarlyLeave, splitLateArrival, lateMinutes, monthSummary, tashkentClock, timeToMinutes,
 } from './hr-attendance-logic.js';
 
 const shift = { startTime: '09:00:00', endTime: '18:00:00', graceMin: 10, workDays: [1, 2, 3, 4, 5, 6] };
@@ -81,5 +81,19 @@ describe('hr-attendance-logic', () => {
     const late = monthSummary({ month: '2026-12', today: '2026-12-05', workDays: [1, 2, 3, 4, 5, 6], records: [], since: '2026-12-03' });
     expect(late.plannedDays).toBe(2);
     expect(late.absentDays).toBe(2);
+  });
+});
+
+describe('breakReturnOnly', () => {
+  const rule = { startTime: '09:00', endTime: '18:00', graceMin: 5, breakStart: '13:00', breakEnd: '14:00' };
+  it('tanaffusning yarmidan oldin «çiqdim» kerak', () => {
+    expect(breakReturnOnly(rule, 13 * 60 + 29)).toBe(false);
+  });
+  it('yarmi ötgach faqat «qaytdim» (13:30 dan)', () => {
+    expect(breakReturnOnly(rule, 13 * 60 + 30)).toBe(true);
+    expect(breakReturnOnly(rule, 14 * 60 + 40)).toBe(true);
+  });
+  it('tanaffus belgilanmagan smenada false', () => {
+    expect(breakReturnOnly({ ...rule, breakStart: null, breakEnd: null }, 13 * 60 + 45)).toBe(false);
   });
 });

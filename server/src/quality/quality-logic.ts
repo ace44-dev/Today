@@ -1,6 +1,6 @@
 /** 7-blok: sifat va support uchun sof funksiyalar. */
 
-export type Answer = 'no' | 'yes' | 'yes2';
+export type Answer = 'no' | 'yes';
 export type ScoreKey = 'behaviour' | 'homework' | 'understanding' | 'memorization';
 export const SCORE_KEYS: ScoreKey[] = ['behaviour', 'homework', 'understanding', 'memorization'];
 const SCORE_LABEL: Record<ScoreKey, string> = { behaviour: 'xulq', homework: 'uy vazifasi', understanding: 'tuşuniş', memorization: 'yodlaş' };
@@ -22,10 +22,10 @@ export function weekStart(date: string): string {
 }
 
 export function isAnswer(v: unknown): v is Answer {
-  return v === 'no' || v === 'yes' || v === 'yes2';
+  return v === 'no' || v === 'yes';
 }
 
-/** Har savolga javob bo'lishi va begona savol bo'lmasligi shart. */
+/** Javoblar ixtiyoriy: savolni o'tkazib yuborsa bo'ladi, lekin kamida bittasiga javob kerak; begona savol bo'lmaydi. */
 export function validateAnswers(questionIds: number[], answers: unknown): Record<number, Answer> {
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw new Error('Javoblar kerak');
   const raw = answers as Record<string, unknown>;
@@ -34,21 +34,21 @@ export function validateAnswers(questionIds: number[], answers: unknown): Record
   const out: Record<number, Answer> = {};
   for (const id of questionIds) {
     const v = raw[String(id)];
-    if (!isAnswer(v)) throw new Error('Hamma savolga javob bering');
+    if (v === undefined || v === null) continue;
+    if (!isAnswer(v)) throw new Error('Javob faqat «Ha» yoki «Yöq»');
     out[id] = v;
   }
+  if (!Object.keys(out).length) throw new Error('Kamida bitta savolga javob bering');
   return out;
 }
 
-/** "Ha, 2+ marta" javoblarining hamma javoblardagi ulushi (butun foiz). */
-export function yes2Share(rows: Array<{ no: number; yes: number; yes2: number }>): number {
-  const total = rows.reduce((s, r) => s + r.no + r.yes + r.yes2, 0);
-  if (!total) return 0;
-  return Math.round((rows.reduce((s, r) => s + r.yes2, 0) / total) * 100);
-}
-
-export function flagged(input: { responses: number; yes2Pct: number; thresholdPct: number }): boolean {
-  return input.responses >= MIN_RESPONSES && input.thresholdPct > 0 && input.yes2Pct >= input.thresholdPct;
+/** Smena vaqtidagi butun 1 soatlik support slotlari: boshlanish yuqoriga, tugash pastga yaxlitlanadi. */
+export function shiftSlotHours(start: string | null, end: string | null): { startHour: number; endHour: number } | null {
+  if (!start || !end) return null;
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh] = end.split(':').map(Number);
+  const startHour = sh + (sm > 0 ? 1 : 0);
+  return { startHour, endHour: Math.max(startHour, eh) };
 }
 
 /** Support sloti ochiqmi: hafta kuni (1 = dushanba … 7 = yakshanba) va [start, end) soat oralig'i. */

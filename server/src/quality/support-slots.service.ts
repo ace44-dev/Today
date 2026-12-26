@@ -1,8 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import type { FilialScope } from '../filials/filial-scope.js';
-import { userInScope } from '../filials/user-scope.js';
-import { slotOpen, updatedRows } from './quality-logic.js';
+import { shiftSlotHours, slotOpen, updatedRows } from './quality-logic.js';
 
 /** Oldindan ko'pi bilan shuncha faol yozuv. */
 export const MAX_FUTURE_BOOKINGS = 2;
@@ -23,7 +21,10 @@ const isFuture = (date: string, hour: number, now: { date: string; hour: number 
 
 type Schedule = { userId: number; name: string; weekdays: number[]; startHour: number; endHour: number };
 
-/** Support ish kunlari va soatlari, 1 soatlik slotga o'quvchi yozilishi (sig'im `quality_settings.slot_capacity`). */
+/**
+ * Support slotlari: ish kunlari va soatlari supportning HR smenasidan olinadi (alohida jadval yo'q),
+ * 1 soatlik slotga o'quvchi yozilishi (sig'im `quality_settings.slot_capacity`).
+ */
 @Injectable()
 export class SupportSlotsService {
   constructor(private readonly db: DataSource) {}
@@ -41,12 +42,20 @@ export class SupportSlotsService {
          LEFT JOIN school_groups sg ON sg.id = s.group_id LEFT JOIN groups g ON g.id = sg.admin_group_id
         WHERE s.id = $1 AND s.is_active`, [studentId]);
     if (!student) throw new NotFoundException('Öquvçi topilmadi');
-    const schedules: Schedule[] = await this.db.query(
-      `SELECT u.id AS "userId", u.full_name AS name, s.weekdays, s.start_hour AS "startHour", s.end_hour AS "endHour"
-         FROM support_schedules s JOIN users u ON u.id = s.user_id
-        WHERE u.role = 'support_teacher' AND u.is_active AND cardinality(s.weekdays) > 0
+    const shifts: Array<{ userId: number; name: string; weekdays: number[]; start: string | null; end: string | null }> = await this.db.query(
+      `SELECT u.id AS "userId", u.full_name AS name, s.work_days AS weekdays,
+              to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS start,
+              to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS "end"
+         FROM users u
+         JOIN employees e ON e.user_id = u.id AND e.status <> 'dismissed'
+         JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active
+        WHERE u.role = 'support_teacher' AND u.is_active AND cardinality(s.work_days) > 0
           AND (u.filial_id = $1 OR EXISTS (SELECT 1 FROM user_filials uf WHERE uf.user_id = u.id AND uf.filial_id = $1))
         ORDER BY u.full_name`, [student.filialId ?? null]);
+    const schedules: Schedule[] = shifts.flatMap((s) => {
+      const hours = shiftSlotHours(s.start, s.end);
+      return hours ? [{ userId: s.userId, name: s.name, weekdays: s.weekdays, ...hours }] : [];
+    });
     const now = nowTashkent();
     const until = addDays(now.date, DAYS_AHEAD);
     const counts: Array<{ userId: number; date: string; hour: number; n: number }> = await this.db.query(
@@ -86,7 +95,7 @@ export class SupportSlotsService {
     return this.db.transaction(async (m) => {
       // Bir o'quvchining va bir support slotining parallel yozilishlari navbatga turadi (o'quvchi avval, keyin support).
       await m.query(`SELECT id FROM school_students WHERE id = $1 FOR UPDATE`, [studentId]);
-      await m.query(`SELECT user_id FROM support_schedules WHERE user_id = $1 FOR UPDATE`, [supportUserId]);
+      await m.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [supportUserId]);
       const [{ n }] = await m.query(
         `SELECT count(*)::int AS n FROM support_bookings WHERE support_user_id = $1 AND slot_date = $2 AND slot_hour = $3 AND status = 'booked'`,
         [supportUserId, date, hour]);
@@ -124,31 +133,5 @@ export class SupportSlotsService {
          FROM support_bookings b JOIN school_students s ON s.id = b.student_id LEFT JOIN school_groups sg ON sg.id = s.group_id
         WHERE b.support_user_id = $1 AND b.status = 'booked' AND b.slot_date >= (now() AT TIME ZONE 'Asia/Tashkent')::date
         ORDER BY b.slot_date, b.slot_hour, s.full_name LIMIT 300`, [userId]);
-  }
-
-  /** Rahbariyat: filialdagi supportlar va jadvali. */
-  schedules(scope: FilialScope) {
-    return this.db.query(
-      `SELECT u.id AS "userId", u.full_name AS name, coalesce(s.weekdays, '{}') AS weekdays,
-              coalesce(s.start_hour, 9) AS "startHour", coalesce(s.end_hour, 18) AS "endHour", s.user_id IS NOT NULL AS "configured"
-         FROM users u LEFT JOIN support_schedules s ON s.user_id = u.id
-        WHERE u.role = 'support_teacher' AND u.is_active AND ${userInScope('u', '$1', scope)}
-        ORDER BY u.full_name`, [scope.ids]);
-  }
-
-  async saveSchedule(scope: FilialScope, userId: number, body: { weekdays?: unknown; startHour?: unknown; endHour?: unknown }) {
-    const weekdays = Array.isArray(body.weekdays) ? [...new Set(body.weekdays.map(Number))].sort() : [];
-    const start = Number(body.startHour);
-    const end = Number(body.endHour);
-    if (weekdays.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) throw new BadRequestException('Hafta kunlari 1–7');
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 24 || end <= start) throw new BadRequestException('Soat oraliği notögri');
-    const [user] = await this.db.query(
-      `SELECT u.id FROM users u WHERE u.id = $1 AND u.role = 'support_teacher' AND ${userInScope('u', '$2', scope)}`, [userId, scope.ids]);
-    if (!user) throw new NotFoundException('Support topilmadi');
-    await this.db.query(
-      `INSERT INTO support_schedules (user_id, weekdays, start_hour, end_hour) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id) DO UPDATE SET weekdays = EXCLUDED.weekdays, start_hour = EXCLUDED.start_hour, end_hour = EXCLUDED.end_hour, updated_at = now()`,
-      [userId, weekdays, start, end]);
-    return { saved: true };
   }
 }
