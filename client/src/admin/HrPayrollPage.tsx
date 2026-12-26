@@ -57,7 +57,7 @@ export default function HrPayrollPage() {
   return (
     <div>
       <PageHeader icon={<Wallet size={20} />} title="Oylik" description={canManage ? "Davomat va ta‘tillar asosida oylik hisoblanadi. Qoralamani tekşirib tasdiqlang." : "Davomat va ta‘tillar asosida hisoblangan oylik."}
-        actions={canManage ? <button type="button" className={primaryButton} disabled={busy} onClick={() => void calculate()}>{busy ? "Hisoblanmoqda…" : "Hisoblaş"}</button> : <span className="text-sm text-gray-500">Faqat körish: oylikni superadmin hisoblaydi va tasdiqlaydi.</span>} />
+        actions={canManage ? <button type="button" className={primaryButton} disabled={busy} onClick={() => void calculate()}>{busy ? "Hisoblanmoqda…" : "Hisoblaş"}</button> : <span className="text-sm text-gray-500">Faqat körish: oylikni Yoshulli hisoblaydi va tasdiqlaydi.</span>} />
       <ErrorNote message={error} />
       <div className="mb-4 mt-4 flex flex-wrap items-center gap-3">
         <div className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white p-1">
@@ -154,7 +154,7 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
     ...(row.lateDeduction ? [[`Kechikiş jarimasi: ${minutesText(row.lateMin)}${row.lateTimes ? `, ${row.lateTimes} marta` : ""}`, `− ${money(row.lateDeduction)}`] as [string, string]] : []),
     ...(row.leaveFine ? [[`Ortiqça ta‘til jarimasi: ${row.leaveExtraDays} kun`, `− ${money(row.leaveFine)}`] as [string, string]] : []),
     ...(row.examFine ? [[`Imtihon jarimasi: ${row.examFails} ta past natija`, `− ${money(row.examFine)}`] as [string, string]] : []),
-    ...(row.courseFine ? [[`Kurs imtihoni jarimasi: ${row.courseFails} ta`, `− ${money(row.courseFine)}`] as [string, string]] : []),
+    ...(row.courseFine ? [[`Yo‘riqnoma imtihoni jarimasi: ${row.courseFails} ta`, `− ${money(row.courseFine)}`] as [string, string]] : []),
     ...(row.absentFine ? [[`Ruxsatsiz kelmagani uçun jarima: ${row.absentDays} kun`, `− ${money(row.absentFine)}`] as [string, string]] : []),
     ...(row.earlyFine ? [[`Ruxsatsiz erta ketiş: ${minutesText(row.earlyMin ?? 0)}`, `− ${money(row.earlyFine)}`] as [string, string]] : []),
     ...(row.breakFine ? [[`Tanaffusdan kech qaytiş: ${minutesText(row.breakLateMin ?? 0)}`, `− ${money(row.breakFine)}`] as [string, string]] : []),
@@ -199,7 +199,7 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
           <button type="button" className={`${primaryButton} col-span-2`} disabled={busy || !text.trim() || !amount} onClick={() => void add()}>Qöşiş</button>
         </div>
       )}
-      {locked && <p className="text-sm text-gray-500">{row.status !== "draft" ? "Tasdiqlangan hisobni o‘zgartirib bö‘lmaydi." : "Mukofot va jarimani faqat superadmin qöşadi."}</p>}
+      {locked && <p className="text-sm text-gray-500">{row.status !== "draft" ? "Tasdiqlangan hisobni o‘zgartirib bö‘lmaydi." : "Mukofot va jarimani faqat Yoshulli qöşadi."}</p>}
     </Dialog>
   );
 }

@@ -16,6 +16,7 @@ import { loadStreets, streetsIn, type StreetMap } from "./khorezmStreets";
 import ComboField from "./ComboField";
 import CompletenessBadge from "./CompletenessBadge";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
+import DayInput from "../components/DayInput";
 
 const SOURCES = ["Telegram", "Instagram", "Televidenie", "Döstimdan"];
 const GRADE_OPTIONS = [
@@ -205,8 +206,8 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                     onExtras={list => updateField("extra_phones", list)}
                   />
                 </Field>
-                <Field required label="Tuğilgan sana">
-                  <input type="date" autoComplete="bday" value={form.birth_date} onChange={event => updateField("birth_date", event.target.value)} className={todo("birth_date")} />
+                <Field required label="Tuğilgan sana (kun.oy.yil)">
+                  <DayInput min="1940-01-01" value={form.birth_date} onChange={iso => updateField("birth_date", iso)} className={todo("birth_date")} />
                 </Field>
                 <Field required label="Sinf">
                   <select value={form.grade} onChange={event => changeGrade(event.target.value)} className={todo("grade")}>

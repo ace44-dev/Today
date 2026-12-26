@@ -15,7 +15,7 @@ const STATE: Record<DeskLesson["state"], { label: string; badge: string }> = {
   started: { label: "Dars boşlangan", badge: "bg-amber-100 text-amber-800" },
   upcoming: { label: "Hali boşlanmagan", badge: "bg-gray-100 text-gray-600" },
 };
-const ROLE: Record<string, string> = { teacher: "Öqituvçi", manager: "Menejer", superadmin: "Superadmin" };
+const ROLE: Record<string, string> = { teacher: "Öqituvçi", manager: "Menejer", superadmin: "Yoshulli" };
 const MARKS: { value: DeskMark; label: string; active: string }[] = [
   { value: "present", label: "Keldi", active: "border-green-600 bg-green-600 text-white" },
   { value: "late", label: "Keçikdi", active: "border-amber-500 bg-amber-500 text-white" },

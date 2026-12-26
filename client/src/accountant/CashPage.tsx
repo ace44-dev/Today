@@ -15,7 +15,7 @@ const STATUS: Record<Handover["status"], { label: string; badge: string }> = {
   confirmed: { label: "Qabul qilindi", badge: "bg-green-50 text-green-700" },
   rejected: { label: "Rad etildi (kassaga qaytdi)", badge: "bg-red-50 text-red-700" },
 };
-const ROLE: Record<string, string> = { accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi", manager: "Menejer", head_manager: "Bosh menejer", superadmin: "Superadmin" };
+const ROLE: Record<string, string> = { accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi", manager: "Menejer", head_manager: "Bosh menejer", superadmin: "Yoshulli" };
 const when = (iso: string) => new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const fmt = (date: string) => date.split("-").reverse().join(".");
 

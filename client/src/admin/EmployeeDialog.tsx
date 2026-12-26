@@ -23,6 +23,7 @@ import {
 import { ErrorNote } from "./studentUi";
 import ProbationPanel from "./ProbationPanel";
 import { Dialog, inputClass, primaryButton, secondaryButton } from "./ui";
+import DayInput from "../components/DayInput";
 
 type Tab = "personal" | "work" | "probation";
 const TABS: Array<{ key: Tab; label: string }> = [
@@ -206,7 +207,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
               <Field label="Familiya" required><input className={inputClass} value={form.lastName} onChange={(e) => set("lastName", e.target.value)} maxLength={80} /></Field>
               <Field label="Ism" required><input className={inputClass} value={form.firstName} onChange={(e) => set("firstName", e.target.value)} maxLength={80} /></Field>
               {!simple && <Field label="Otasining ismi" className="sm:col-span-2"><input className={inputClass} value={form.middleName} onChange={(e) => set("middleName", e.target.value)} maxLength={80} /></Field>}
-              {!simple && <Field label="Tuğilgan sana"><input type="date" className={inputClass} value={form.birthDate} onChange={(e) => set("birthDate", e.target.value)} /></Field>}
+              {!simple && <Field label="Tuğilgan sana (kun.oy.yil)"><DayInput min="1930-01-01" className={inputClass} value={form.birthDate} onChange={(iso) => set("birthDate", iso)} /></Field>}
               {!simple && (<Field label="Jinsi">
                 <select className={inputClass} value={form.gender} onChange={(e) => set("gender", e.target.value)}>
                   <option value="">Tanlang</option><option value="male">Erkak</option><option value="female">Ayol</option>
@@ -269,7 +270,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
                   ))}
                 </div>
               </Field>)}
-              {!simple && !canSetPay && <p className="rounded-xl bg-gray-50 px-3 py-2 text-sm text-gray-600 sm:col-span-2">Oylikni faqat superadmin belgilaydi. Işga qabulda u Sozlamalardagi lavozim oyligidan olinadi.</p>}
+              {!simple && !canSetPay && <p className="rounded-xl bg-gray-50 px-3 py-2 text-sm text-gray-600 sm:col-span-2">Oylikni faqat Yoshulli belgilaydi. Işga qabulda u Sozlamalardagi lavozim oyligidan olinadi.</p>}
               {!simple && canSetPay && <Field label="Iş haqi (söm)"><MoneyInput className={inputClass} value={form.payAmount} onChange={(e) => set("payAmount", e.target.value)} /></Field>}
               {form.status === "dismissed" && (
                 <>

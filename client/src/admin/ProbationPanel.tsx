@@ -98,7 +98,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
 
       {(data.exams.length > 0 || data.pendingExams > 0) && (
         <div>
-          <h4 className="mb-2 text-sm font-bold text-gray-800">Fan imtihonlari</h4>
+          <h4 className="mb-2 text-sm font-bold text-gray-800">Oylik fan imtihonlari</h4>
           {data.pendingExams > 0 && <p className="mb-2 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">Tayinlangan, hali topşirilmagan imtihon: <b>{data.pendingExams}</b></p>}
           <ul className="space-y-1.5">
             {data.exams.map((x) => {

@@ -115,7 +115,7 @@ export default function RetentionPage() {
       <PageHeader
         icon={<UserCheck size={22} />}
         title="Saqlab qolish"
-        description="Oy boshida guruhdagi o‘quvçilardan nechtasi o‘quv markazda qolgani va to‘lovni o‘z vaqtida qilgani. 90% va undan yuqori bölsa, superadmin KPI belgilaydi; kam bölsa, oydagi KPI’lar bekor bölidi."
+        description="Oy boshida guruhdagi o‘quvçilardan nechtasi o‘quv markazda qolgani va to‘lovni o‘z vaqtida qilgani. 80% va undan yuqori bölsa, oy yopilganda menejerga şu oyda guruhlariga tüşgan tölovlarning 0,5% i KPI bölib yoziladi (Yoshulli summani özgartira oladi); kam bölsa, oydagi KPI’lar bekor böladi."
         actions={
           <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white">
             <button type="button" onClick={() => setPeriod(shiftPeriod(period, -1))} className="grid h-10 w-9 place-items-center text-gray-600 hover:bg-gray-50" aria-label="Oldingi oy"><ChevronLeft size={16} /></button>

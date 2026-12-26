@@ -199,7 +199,7 @@ export default function PracticeTab({ token }: { token: string }) {
           </ul>
           {exams.length > 0 && (
             <>
-              <h3 className="hr-leave-title">Fan imtihonlari</h3>
+              <h3 className="hr-leave-title">Oylik fan imtihonlari</h3>
               <p className="hr-sub">Imtihondagi varaqlarni oldindan ishlab körasiz. Natija hisobga kirmaydi.</p>
               <ul className="hr-practice-list">
                 {exams.map((p) => (

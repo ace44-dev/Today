@@ -5,9 +5,13 @@
  *  - ketgan — oy ichida guruhdan chiqarilgan (boshqa guruhga o'tganlar sanalmaydi);
  *  - saqlanib qolgan — guruhda qolgan va kamida 2 oylik kurs pulini hamda har oyning oxirigacha barcha oylik to'lovlarni to'lagan;
  *  - to'lamagan — guruhda qolgan, lekin to'lovi yetarli emas (saqlanib qolgan deb sanalmaydi).
- * Saqlanib qolganlar ulushi 90% va undan yuqori bo'lsa, superadmin KPI belgilaydi; kam bo'lsa oyning KPI'si bekor bo'ladi.
+ * Saqlanib qolganlar ulushi 80% va undan yuqori bo'lsa, oy yopilganda menejerga shu oyda guruhlariga tushgan
+ * to'lovlarning 0,5% i KPI bo'lib yoziladi (superadmin keyin o'zgartira oladi); kam bo'lsa oyning KPI'si bekor bo'ladi.
+ * Bosh menejer: filialdagi menejerlar o'rtacha foizi 80% dan kam bo'lmasa, ular to'lovlari jamining 0,5% i.
  */
-export const RETENTION_THRESHOLD = 90;
+export const RETENTION_THRESHOLD = 80;
+/** Saqlab qolish KPI'si: to'lovlar summasidan ulush. */
+export const RETENTION_RATE = 0.005;
 /** Funksiya ishga tushgan oy: undan oldingi oylar hisoblanmaydi va KPI'ga ta'sir qilmaydi. */
 export const RETENTION_FIRST_PERIOD = '2026-12';
 /** Kamida shuncha oylik kurs puli to'langan bo'lishi kerak. */
@@ -41,6 +45,20 @@ export function classifyStudent(input: { leftInPeriod: boolean; stillEnrolled: b
   if (input.leftInPeriod) return 'left';
   if (!input.stillEnrolled) return 'retained';
   return input.paid + 0.5 >= input.required ? 'retained' : 'unpaid';
+}
+
+/** Menejer KPI'si: shart bajarilsa oydagi to'lovlarning 0,5% i, aks holda 0. */
+export function retentionAward(paidTotal: number, passed: boolean): number {
+  return passed && paidTotal > 0 ? Math.round(paidTotal * RETENTION_RATE) : 0;
+}
+
+/** Bosh menejer KPI'si: menejerlar o'rtacha foizi (ma'lumoti bo'lmaganlar sanalmaydi) chegaradan kam bo'lmasa, jami to'lovlarning 0,5% i. */
+export function headManagerAward(rows: { percent: number | null; paidTotal: number }[]): number {
+  const known = rows.filter((row) => row.percent !== null);
+  if (!known.length) return 0;
+  const average = known.reduce((sum, row) => sum + (row.percent as number), 0) / known.length;
+  const paid = rows.reduce((sum, row) => sum + row.paidTotal, 0);
+  return retentionAward(paid, retentionPassed(average));
 }
 
 /** Oy yopilgan bo'lib, shart bajarilmagan bo'lsa — menejerning shu oydagi KPI'si bekor qilinadi. */

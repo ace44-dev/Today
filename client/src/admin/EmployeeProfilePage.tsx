@@ -221,7 +221,7 @@ function ExamResults({ employeeId }: { employeeId: number }) {
   if (rows.length === 0) return null;
   return (
     <section className="mt-5">
-      <h3 className="mb-2 text-sm font-semibold text-gray-700">Fan imtihonlari</h3>
+      <h3 className="mb-2 text-sm font-semibold text-gray-700">Oylik fan imtihonlari</h3>
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={r.id} className={`${card} px-4 py-3 text-sm`}>

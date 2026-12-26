@@ -5,7 +5,7 @@ import '../teacher/teacher-results.css';
 import { MessageSquare } from 'lucide-react';
 import { PageHeader } from './ui';
 
-const ROLE_LABEL = { superadmin: 'Superadmin', manager: 'Menejer', yurist: 'Yurist' } as const;
+const ROLE_LABEL = { superadmin: 'Yoshulli', manager: 'Menejer', yurist: 'Yurist' } as const;
 
 export default function MessagesInboxPage() {
   const user = getAdminUser();

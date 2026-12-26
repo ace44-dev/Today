@@ -288,7 +288,7 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
     event.preventDefault();
     if (declined && note.trim().length < 3) return setError("Rad etiş sababini yozing.");
     if (!declined) {
-      if (priceNumber <= 0) return setError("Kurs narxi belgilanmagan. Superadmin Röyxatlarda narx qöyişi kerak.");
+      if (priceNumber <= 0) return setError("Kurs narxi belgilanmagan. Yoshulli Röyxatlarda narx qöyişi kerak.");
       if (discountMode === "percent" && discountNumber > 100) return setError("Chegirma 100% dan oşmasin.");
       if (discount > priceNumber || monthly <= 0) return setError("Chegirma oylik narxdan kichik bölişi kerak.");
       if (!startDate) return setError("Dars boshlanadigan sanani kiriting.");
@@ -329,7 +329,7 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
             ) : priceNumber > 0 ? (
               <b className="text-lg text-gray-900">{money(priceNumber)}</b>
             ) : (
-              <span className="text-sm font-semibold text-red-600">Narx belgilanmagan. Superadminga ayting (Röyxatlar)</span>
+              <span className="text-sm font-semibold text-red-600">Narx belgilanmagan. Yoshulliga ayting (Röyxatlar)</span>
             )}
           </div>
 

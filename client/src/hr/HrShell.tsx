@@ -7,7 +7,7 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
-const ROLE_LABEL = { hr: 'HR', superadmin: 'Superadmin' } as const;
+const ROLE_LABEL = { hr: 'HR', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
@@ -32,7 +32,7 @@ export default function HrShell() {
     { label: 'Ta‘tillar', path: `${base}/leaves`, icon: CalendarOff },
     { label: 'Oylik', path: `${base}/payroll`, icon: Wallet },
     { label: 'Sinov testlari', hint: 'Sinovdagi xodimlar uçun', path: `${base}/tests`, icon: ClipboardCheck },
-    { label: 'Fan imtihonlari', hint: 'Işdagi xodimlar uçun', path: `${base}/exams`, icon: GraduationCap },
+    { label: 'Oylik fan imtihonlari', hint: 'Işdagi xodimlar uçun', path: `${base}/exams`, icon: GraduationCap },
     { label: 'Yo‘riqnoma', path: `${base}/guides`, icon: BookOpen },
     { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },

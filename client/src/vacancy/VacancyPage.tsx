@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
+import DayInput from "../components/DayInput";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 type Option = { id: number; name: string };
@@ -87,8 +88,8 @@ export default function VacancyPage() {
               </select></label>
           )}
           <div className="grid gap-5 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-sm font-semibold text-gray-800">Tug‘ilgan sana <span className="font-normal text-gray-400">(ixtiyoriy)</span></span>
-              <input className={field} type="date" value={values.birthDate} onChange={set("birthDate")} max={new Date().toISOString().slice(0, 10)} /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-semibold text-gray-800">Tug‘ilgan sana <span className="font-normal text-gray-400">(kun.oy.yil, ixtiyoriy)</span></span>
+              <DayInput className={field} min="1940-01-01" value={values.birthDate} onChange={(iso) => setValues((v) => ({ ...v, birthDate: iso }))} max={new Date().toISOString().slice(0, 10)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-semibold text-gray-800">Ma’lumoti <span className="font-normal text-gray-400">(ixtiyoriy)</span></span>
               <input className={field} value={values.education} onChange={set("education")} placeholder="Masalan: oliy, til fakulteti" maxLength={200} /></label>
           </div>

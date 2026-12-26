@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Phone, Plus, UserRound, X } from "lucide-react";
 import PhoneInput from "../components/PhoneInput";
 import { submitLead, type ChildInput } from "../services/salesApi";
+import DayInput from "../components/DayInput";
 
 const fieldIcon = "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-moss";
 const inputClass =
@@ -91,28 +92,28 @@ export default function PublicLeadForm({ courses, campaign, defaultCourse }: { c
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor={`lead-first-${index}`} className={labelClass}>Öquvçining ismi</label>
+              <label htmlFor={`lead-first-${index}`} className={labelClass}>Öquvçining ismi <span className="text-red-500">*</span></label>
               <div className="relative">
                 <UserRound size={17} className={fieldIcon} />
                 <input id={`lead-first-${index}`} required minLength={2} maxLength={80} value={child.firstName} onChange={(e) => update(index, { firstName: e.target.value })} placeholder="Masalan: Hasan" className={inputClass} />
               </div>
             </div>
             <div>
-              <label htmlFor={`lead-last-${index}`} className={labelClass}>Familiyasi</label>
+              <label htmlFor={`lead-last-${index}`} className={labelClass}>Familiyasi <span className="text-red-500">*</span></label>
               <div className="relative">
                 <UserRound size={17} className={fieldIcon} />
                 <input id={`lead-last-${index}`} required minLength={2} maxLength={80} value={child.lastName} onChange={(e) => update(index, { lastName: e.target.value })} placeholder="Masalan: Karimov" className={inputClass} />
               </div>
             </div>
             <div>
-              <label htmlFor={`lead-birth-${index}`} className={labelClass}>Tuğilgan sanasi</label>
+              <label htmlFor={`lead-birth-${index}`} className={labelClass}>Tuğilgan sanasi <span className="text-red-500">*</span> <span className="font-normal text-ink/40">(kun.oy.yil)</span></label>
               <div className="relative">
                 <CalendarDays size={17} className={fieldIcon} />
-                <input id={`lead-birth-${index}`} type="date" required min="1940-01-01" max={today()} value={child.birthDate} onChange={(e) => update(index, { birthDate: e.target.value })} className={inputClass} />
+                <DayInput id={`lead-birth-${index}`} required min="1940-01-01" max={today()} value={child.birthDate} onChange={(iso) => update(index, { birthDate: iso })} className={inputClass} />
               </div>
             </div>
             <div>
-              <label htmlFor={`lead-course-${index}`} className={labelClass}>Qaysi kursda öqimoqçi</label>
+              <label htmlFor={`lead-course-${index}`} className={labelClass}>Qaysi kursda öqimoqçi <span className="font-normal text-ink/40">(ixtiyoriy)</span></label>
               <div className="relative">
                 <BookOpen size={17} className={fieldIcon} />
                 <select id={`lead-course-${index}`} value={child.course} onChange={(e) => update(index, { course: e.target.value })} className={`${inputClass} cursor-pointer appearance-none pr-10`}>
@@ -132,7 +133,7 @@ export default function PublicLeadForm({ courses, campaign, defaultCourse }: { c
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="lead-phone" className={labelClass}>Telefon raqami</label>
+          <label htmlFor="lead-phone" className={labelClass}>Telefon raqami <span className="text-red-500">*</span></label>
           <div className="relative">
             <Phone size={17} className={fieldIcon} />
             <PhoneInput id="lead-phone" required value={phone} onChange={setPhone} className={inputClass} />

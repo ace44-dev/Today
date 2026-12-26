@@ -25,7 +25,7 @@ const LABEL: Record<PayField, string> = {
   examMinPercent: "Imtihonda eng kam natija",
   examPenalty: "Past natija uçun",
   absentPenaltyPerDay: "Ruxsatsiz kelmagan kun uçun",
-  courseExamPenalty: "Kurs imtihonidan ötolmaslik",
+  courseExamPenalty: "Yo‘riqnoma imtihonidan ötolmaslik",
   lateBigAfterMin: "Katta kechikiş çegarasi",
   lateBigPenalty: "Katta kechikiş jarimasi",
   earlyPenaltyPerMin: "Ruxsatsiz erta ketiş (daqiqasiga)", breakPenaltyPerMin: "Tanaffusdan kech qaytiş (daqiqasiga)", noCheckoutPenalty: "Chiqiş belgilanmagan kun",

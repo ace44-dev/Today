@@ -139,7 +139,7 @@ export default function ListsPage() {
           })}
           {methods.length === 0 && <li className="px-4 py-6 text-center text-sm text-gray-500">Yuklanmoqda…</li>}
         </ul>
-        {!isOwner && <p className="mt-3 text-xs text-gray-500">Nomini özgartiriş va yashirishni faqat superadmin qila oladi.</p>}
+        {!isOwner && <p className="mt-3 text-xs text-gray-500">Nomini özgartiriş va yashirishni faqat Yoshulli qila oladi.</p>}
       </section>
     </div>
   );

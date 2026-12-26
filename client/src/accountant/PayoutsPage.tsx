@@ -37,7 +37,7 @@ export default function PayoutsPage() {
       <PageHeader icon={<Banknote size={20} />} title="Oylik va avans beriş"
         description="Har xodimga oyda qança tegişi: oylik (jarimalar ayirilgan) + darslar uçun + KPI. Berilgan avans va oylik ayirilib, qolgani körinadi. Har beriş yozib qöyiladi." />
       <ErrorNote message={error} />
-      {data && !data.canPay && <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Sizda oylik beriş huquqi yöq: faqat körasiz. Huquqni superadmin yoki bosh moliyaçi «Kassa» bölimida beradi.</p>}
+      {data && !data.canPay && <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Sizda oylik beriş huquqi yöq: faqat körasiz. Huquqni Yoshulli yoki bosh moliyaçi «Kassa» bölimida beradi.</p>}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input type="month" className={inputClass} style={{ width: 180 }} value={month} onChange={(e) => setMonth(e.target.value || thisMonth())} aria-label="Oy" />
         <div className="relative min-w-[220px] flex-1">
@@ -56,7 +56,7 @@ export default function PayoutsPage() {
         <table className="w-full min-w-[1080px] whitespace-nowrap text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500">
             <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Oylik</th><th className="px-3 py-2.5 text-right">Jarima va ushlanma</th>
-              <th className="px-3 py-2.5 text-right">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right">Jami</th>
+              <th className="px-3 py-2.5 text-right" title="Faqat öqituvçi va supportda">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right">Jami</th>
               <th className="px-3 py-2.5 text-right">Berilgan</th><th className="px-3 py-2.5 text-right">Qolgan</th><th className="px-4 py-2.5" /></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -65,8 +65,8 @@ export default function PayoutsPage() {
                 <td className="px-4 py-2.5"><b className="text-gray-900">{r.fullName}</b><span className="block text-xs text-gray-500">{ROLE[r.role] ?? r.role}{r.filialName ? ` · ${r.filialName}` : ""}{r.payrollStatus ? "" : r.base > 0 ? " · HR hisobi hali yöq" : ""}</span></td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{money(r.base)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-red-600">{r.fines > 0 ? `− ${money(r.fines)}` : "—"}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{r.lessonPay > 0 ? money(r.lessonPay) : "—"}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-green-700">{r.kpi > 0 ? `+ ${money(r.kpi)}` : "—"}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{r.lessonPay === null ? "" : r.lessonPay > 0 ? money(r.lessonPay) : "—"}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-green-700">{r.kpi > 0 ? `+ ${money(r.kpi)}` : r.kpiHint ? <span className="text-xs font-normal text-gray-500">{r.kpiHint}</span> : "—"}</td>
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{money(r.total)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{r.paid > 0 ? money(r.paid) : "—"}{r.advance > 0 && <span className="block text-xs text-gray-500">avans {money(r.advance)}</span>}</td>
                 <td className={`px-3 py-2.5 text-right font-bold tabular-nums ${r.remaining > 0 ? "text-gray-900" : "text-green-700"}`}>{r.remaining > 0 ? money(r.remaining) : "Berildi"}</td>

@@ -681,7 +681,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       </div>
       <label className="block text-sm font-semibold text-gray-700">Nimaga işlatildi
         <textarea required minLength={5} maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Masalan: dekabr ijarasi, 2-xona uçun 4 ta stul" className={`mt-1.5 ${inputClass}`} />
-        <span className="mt-1 block text-xs font-normal text-gray-500">Har xarajatga aniq sababi yoziladi: superadmin statistikada shuni köradi.</span>
+        <span className="mt-1 block text-xs font-normal text-gray-500">Har xarajatga aniq sababi yoziladi: Yoshulli statistikada shuni köradi.</span>
       </label>
       <FileUpload kind="image" label="Çek yoki hujjat rasmi (ixtiyoriy)" value={receiptUrl} onChange={setReceiptUrl} aspect="aspect-[3/4]" />
       <button type="submit" disabled={saving} className={`${primaryButton} w-full justify-center`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>

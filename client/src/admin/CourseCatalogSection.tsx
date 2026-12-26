@@ -144,7 +144,7 @@ export default function CourseCatalogSection({ canEdit }: { canEdit: boolean }) 
               </ul>
             </div>
           ))}
-          {!canEdit && <p className="text-xs text-gray-500">Kurs va narxni faqat superadmin özgartiradi.</p>}
+          {!canEdit && <p className="text-xs text-gray-500">Kurs va narxni faqat Yoshulli özgartiradi.</p>}
         </div>
       )}
     </section>

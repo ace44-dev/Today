@@ -21,7 +21,7 @@ import { Badge, Dialog, Drawer, EmptyState, inputClass, money, PageHeader, prima
 import MoneyInput from "../components/MoneyInput";
 
 const ROLE_LABELS: Record<string, string> = {
-  superadmin: "Superadmin",
+  superadmin: "Yoshulli",
   manager: "Menejer",
   examiner: "Examiner",
   publisher: "Naşriyot",
@@ -668,7 +668,7 @@ export default function TasksPage() {
       <PageHeader
         icon={<ClipboardCheck size={24} />}
         title="Vazifalar"
-        description={isSuperadmin ? "Xodimlarga bosqiçma-bosqiç vazifa bering va bajarilişini kuzating." : isAdmin ? "Superadmin bergan vazifalarni bajaring, öqituvçilarga esa özingiz vazifa bering." : "Sizga berilgan vazifalar va ularning bosqiçlari."}
+        description={isSuperadmin ? "Xodimlarga bosqiçma-bosqiç vazifa bering va bajarilişini kuzating." : isAdmin ? "Yoshulli bergan vazifalarni bajaring, öqituvçilarga esa özingiz vazifa bering." : "Sizga berilgan vazifalar va ularning bosqiçlari."}
         actions={
           <>
             <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilaş" disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>

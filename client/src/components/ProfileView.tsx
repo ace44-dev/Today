@@ -9,7 +9,7 @@ import MyEarningsCard from '../teacher/MyEarningsCard';
 export function PasswordNote() {
   return (
     <p className="flex items-center gap-2 rounded-2xl border border-gray-200 bg-white p-4 text-sm text-gray-600">
-      <KeyRound size={16} className="shrink-0 text-gray-500" /> Parolni faqat superadmin almaştiradi. Unutsangiz, unga murojaat qiling.
+      <KeyRound size={16} className="shrink-0 text-gray-500" /> Parolni faqat Yoshulli almaştiradi. Unutsangiz, unga murojaat qiling.
     </p>
   );
 }

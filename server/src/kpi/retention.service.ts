@@ -7,8 +7,10 @@ import {
   RETENTION_PREPAID_MONTHS,
   RETENTION_THRESHOLD,
   classifyStudent,
+  headManagerAward,
   isKpiCancelled,
   previousPeriod,
+  retentionAward,
   retentionPassed,
   retentionPercent,
   type RetentionStatus,
@@ -237,9 +239,11 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
         WHERE u.role = 'manager' AND u.is_active AND EXISTS (SELECT 1 FROM groups g WHERE g.manager_user_id = u.id)`,
     );
     for (const period of periods) {
+      let settledNow = false;
       for (const manager of managers) {
         const [done] = await this.dataSource.query(`SELECT 1 FROM retention_results WHERE period = $1 AND manager_user_id = $2`, [period, manager.id]);
         if (done) continue;
+        settledNow = true;
         const counts = await this.compute(manager.id, period);
         const percent = retentionPercent(counts);
         await this.dataSource.query(
@@ -247,8 +251,46 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true) ON CONFLICT (period, manager_user_id) DO NOTHING`,
           [period, manager.id, manager.filialId, counts.total, counts.left, counts.unpaid, counts.retained, percent, retentionPassed(percent)],
         );
+        const amount = retentionAward(await this.paidInPeriod([manager.id], period), retentionPassed(percent));
+        if (amount > 0) await this.autoAward(manager.id, period, `${manager.id}:${period}`, amount, `${period}: saqlab qolish ${percent}% — to‘lovlarning 0,5%`, manager.filialId);
       }
+      // Faqat oy shu safar yopilganda: keyin bekor qilingan KPI qayta yozilib qolmasin.
+      if (settledNow) await this.settleHeadManagers(period);
     }
+  }
+
+  /** Oy ichida menejer(lar) guruhlariga tushgan to'lovlar jami. */
+  private async paidInPeriod(managerIds: number[], period: string): Promise<number> {
+    if (!managerIds.length) return 0;
+    const [row] = await this.dataSource.query(
+      `SELECT COALESCE(SUM(p.amount), 0)::float8 AS total FROM payments p JOIN groups g ON g.id = p.group_id
+        WHERE g.manager_user_id = ANY($1::int[]) AND p.paid_at >= ($2 || '-01')::date AND p.paid_at < (($2 || '-01')::date + interval '1 month')`,
+      [managerIds, period],
+    );
+    return Number(row?.total ?? 0);
+  }
+
+  /** Avtomatik KPI: superadmin keyin o'zgartirgan summa qayta yozilmaydi. */
+  private async autoAward(userId: number, period: string, refId: string, amount: number, label: string, filialId: number | null) {
+    await this.dataSource.query(
+      `INSERT INTO kpi_entries (user_id, rule_key, amount, period, ref_type, ref_id, label, filial_id)
+       VALUES ($1, 'retention', $2, $3, 'retention', $4, $5, $6) ON CONFLICT (rule_key, ref_type, ref_id) DO NOTHING`,
+      [userId, amount, period, refId, label, filialId],
+    );
+  }
+
+  /** Bosh menejer (markaziy rol, filiali yo'q): hamma menejerlarning yopilgan oy natijalari o'rtachasi bo'yicha. */
+  private async settleHeadManagers(period: string) {
+    const heads: { id: number }[] = await this.dataSource.query(`SELECT id FROM users WHERE role = 'head_manager' AND is_active`);
+    if (!heads.length) return;
+    const results: { managerId: number; percent: string | null }[] = await this.dataSource.query(
+      `SELECT manager_user_id AS "managerId", percent FROM retention_results WHERE period = $1 AND closed`, [period]);
+    if (!results.length) return;
+    const rows = [];
+    for (const result of results) rows.push({ percent: result.percent === null ? null : Number(result.percent), paidTotal: await this.paidInPeriod([result.managerId], period) });
+    const amount = headManagerAward(rows);
+    if (amount <= 0) return;
+    for (const head of heads) await this.autoAward(head.id, period, `head:${head.id}:${period}`, amount, `${period}: menejerlar saqlab qolishi — to‘lovlarning 0,5%`, null);
   }
 
   /**

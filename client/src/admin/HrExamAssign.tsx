@@ -71,7 +71,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="rounded-2xl border border-gray-200 bg-white p-4">
-        <h2 className="mb-3 text-base font-semibold text-gray-900">Fan imtihonini tayinlaş</h2>
+        <h2 className="mb-3 text-base font-semibold text-gray-900">Oylik fan imtihonini tayinlaş</h2>
         <ErrorNote message={error} />
         {note && <p className="mb-3 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">{note}</p>}
         <label className="mb-1 block text-sm font-semibold text-gray-700" htmlFor="exam-subject">Fan</label>

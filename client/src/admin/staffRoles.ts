@@ -1,7 +1,7 @@
 import type { StaffUser } from "../services/api";
 
 export const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
-  { value: "superadmin", label: "Superadmin" },
+  { value: "superadmin", label: "Yoshulli" },
   { value: "manager", label: "Menejer (qabul)" },
   { value: "examiner", label: "Examiner (imtihon)" },
   { value: "publisher", label: "Naşriyot (tipografiya)" },

@@ -11,7 +11,7 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
-const ROLE_LABEL = { accountant: 'Buxgalter', chief_accountant: 'Bosh moliyachi', superadmin: 'Superadmin' } as const;
+const ROLE_LABEL = { accountant: 'Buxgalter', chief_accountant: 'Bosh moliyachi', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {

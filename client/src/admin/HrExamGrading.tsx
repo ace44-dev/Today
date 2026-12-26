@@ -9,7 +9,7 @@ export function ExamGradingList({ queue, onOpen }: { queue: ExamGradingQueueItem
   if (queue.length === 0) return null;
   return (
     <section className="mt-5">
-      <h2 className="mb-2 text-sm font-semibold text-gray-700">Fan imtihonlari</h2>
+      <h2 className="mb-2 text-sm font-semibold text-gray-700">Oylik fan imtihonlari</h2>
       <ul className="space-y-2">
         {queue.map((g) => (
           <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3">

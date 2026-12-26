@@ -8,7 +8,7 @@ import {
 import { Dialog, inputClass, primaryButton } from "../admin/ui";
 
 const ROLE: Record<string, string> = {
-  superadmin: "Superadmin", manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi",
+  superadmin: "Yoshulli", manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi",
   teacher: "Öqituvçi", support_teacher: "Support teacher", head_teacher: "Head teacher", examiner: "Imtihonçi", author: "Savol tuzuvçi",
   hr: "HR", yurist: "Yurist", warehouse: "Ombor", branch: "Filial", sales: "Sotuv",
 };
@@ -315,7 +315,7 @@ function CreateDialog({ departments, anonymousDepartments, onClose, onDone }: { 
       {canBeAnonymous && (
         <label className="flex cursor-pointer items-start gap-2 rounded-[10px] border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm">
           <input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)} className="mt-0.5 accent-green-600" />
-          <span><b className="block text-gray-900">Anonim yuborish</b><small className="text-gray-500">Ismingiz, lavozimingiz va filialingiz bölim xodimlariga ko‘rinmaydi. Javobni «Yuborilgan» bölimida olasiz. Suiiste’mol bölsa, faqat superadmin muallifni ko‘ra oladi.</small></span>
+          <span><b className="block text-gray-900">Anonim yuborish</b><small className="text-gray-500">Ismingiz, lavozimingiz va filialingiz bölim xodimlariga ko‘rinmaydi. Javobni «Yuborilgan» bölimida olasiz. Suiiste’mol bölsa, faqat Yoshulli muallifni ko‘ra oladi.</small></span>
         </label>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}

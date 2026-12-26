@@ -7,8 +7,8 @@ import {
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 
-const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Imtihon", absent: "Ruxsatsiz kelmaslik", course: "Kurs imtihoni",
-  early: "Erta ketiş", break: "Tanaffus", no_checkout: "Chiqiş belgilanmagan", permit: "Ruxsat bilan" };
+const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Oylik fan imtihoni", absent: "Ruxsatsiz kelmaslik", course: "Yo‘riqnoma imtihoni",
+  early: "Erta ketiş", break: "Tanaffusdan kech qaytiş", no_checkout: "Çiqiş belgilanmagan", permit: "Ruxsat bilan kelmaslik" };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 type FineInput = { field: PayField; label: string; unit: string; money?: boolean; max?: number; optional?: boolean; hint?: string };
@@ -21,8 +21,8 @@ const GROUPS: FineGroup[] = [
     text: "Smena boşlanişidan keyin kelgan har kun alohida hisoblanadi. Çegaragaça har kech qolgan daqiqa uçun jarima, çegaraga yetsa yoki oşsa şu kun uçun daqiqalar emas, bitta katta jarima olinadi.",
     inputs: [
       { field: "latePenaltyPerMin", label: "Har kech qolgan daqiqa uçun", unit: "söm", money: true },
-      { field: "lateBigAfterMin", label: "Katta jarima boşlanadigan kechikiş", unit: "daqiqa", max: 1440, optional: true, hint: "Masalan 60: bir soat va undan köp kech qolsa katta jarima." },
-      { field: "lateBigPenalty", label: "Katta jarima (bir kun uçun)", unit: "söm", money: true, hint: "Çegaraga yetgan kun uçun, daqiqalik jarima öriniga." },
+      { field: "lateBigAfterMin", label: "Necha daqiqa kech qolsa katta jarima", unit: "daqiqa", max: 1440, optional: true, hint: "Masalan 60: bir soat va undan köp kech qolgan kun daqiqalab emas, bitta katta jarima bilan hisoblanadi." },
+      { field: "lateBigPenalty", label: "Katta jarima summasi (şu kun uçun)", unit: "söm", money: true, hint: "Yuqoridagi daqiqaga yetgan kun uçun, daqiqalik jarima öriniga olinadi." },
       { field: "latePenaltyPerTime", label: "Har kech qolgan kun uçun qöşimça", unit: "söm", money: true, hint: "Daqiqaga qaramay, har kech qolgan kun uçun. Kerak bölmasa böş qoldiring." },
     ],
     example: (f) => {
@@ -39,13 +39,13 @@ const GROUPS: FineGroup[] = [
       { field: "leavePenaltyPerDay", label: "Ortiqça har kun uçun", unit: "söm", money: true },
     ],
     example: (f) => (n(f.leavePenaltyPerDay) ? `Misol: oyiga ${n(f.leaveFreeDaysPerMonth)} kun ruxsat, xodim ${n(f.leaveFreeDaysPerMonth) + 2} kun olsa ${som(2 * n(f.leavePenaltyPerDay))}.` : null) },
-  { kind: "exam", title: "Imtihonda past natija", icon: ClipboardX, text: "Fan imtihoni yoki davriy test natijasi belgilangan foizdan past bölsa, har biri uçun. Maşq hisobga olinmaydi.",
+  { kind: "exam", title: "Oylik fan imtihonida past natija", icon: ClipboardX, text: "Oylik fan imtihoni yoki davriy test natijasi belgilangan foizdan past bölsa, har biri uçun. Maşq hisobga olinmaydi.",
     inputs: [
       { field: "examMinPercent", label: "Eng kam natija", unit: "%", max: 100 },
       { field: "examPenalty", label: "Har past natija uçun", unit: "söm", money: true },
     ],
     example: (f) => (n(f.examPenalty) && f.examMinPercent ? `Misol: ${n(f.examMinPercent)} % dan past, masalan ${Math.max(0, n(f.examMinPercent) - 10)} % olsa ${som(n(f.examPenalty))}.` : null) },
-  { kind: "course", title: "Kurs imtihonidan ötolmaslik", icon: GraduationCap, text: "Yo‘riqnomadagi asosiy kursning yakuniy imtihonidan ötolmagan yoki belgilangan kuni topşirmagan har holat uçun. Ötiş foizini HR kursda yozadi.",
+  { kind: "course", title: "Yo‘riqnoma imtihonidan ötolmaslik", icon: GraduationCap, text: "Yo‘riqnomadagi asosiy kursning yakuniy imtihonidan ötolmagan yoki belgilangan kuni topşirmagan har holat uçun. Ötiş foizini HR kursda yozadi.",
     inputs: [{ field: "courseExamPenalty", label: "Har holat uçun", unit: "söm", money: true }] },
   { kind: "early", title: "Ruxsatsiz erta ketiş", icon: LogOut,
     text: "Smena tugaşidan oldin ruxsat sörmasdan ketgan har daqiqa uçun. Tanaffus vaqti hisoblanmaydi: 8:00 da kelib 10:00 da ketsa, qolgan iş vaqti tanaffussiz sanaladi.",

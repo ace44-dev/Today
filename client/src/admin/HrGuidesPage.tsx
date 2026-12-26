@@ -253,7 +253,7 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
             <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Vaqt (daqiqa)</span>
               <input type="number" min={1} max={240} className={inputClass} value={form.examDurationMin ?? ""} onChange={(e) => set("examDurationMin", num(e.target.value))} placeholder="cheklanmagan" />
             </label>
-            <p className="text-xs text-gray-500 sm:col-span-3">Jarima summasini superadmin «Jarimalar» sahifasida qöyadi.</p>
+            <p className="text-xs text-gray-500 sm:col-span-3">Jarima summasini Yoshulli «Jarimalar» sahifasida qöyadi.</p>
           </div>
         )}
         <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Kimga</span>

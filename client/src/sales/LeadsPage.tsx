@@ -8,23 +8,23 @@ import {
 } from "../services/salesApi";
 import PhoneInput from "../components/PhoneInput";
 import { Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
+import DayInput from "../components/DayInput";
 
-/** Tez tanlash: kun tugmasi + soat tugmasi (sana-soatni qo'lda yozib o'tirmaslik uchun). */
-const DAYS: Array<[string, number]> = [["Bugun", 0], ["Ertaga", 1], ["Indinga", 2], ["1 haftadan keyin", 7]];
-const HOURS = ["10:00", "12:00", "14:00", "16:00", "18:00"];
+/** Qayta qo'ng'iroq: sana kun.oy.yil ko'rinishida (yoki "Bugun"), soat qo'lda HH:MM. Tugmalar ko'paytirilmaydi. */
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ymd = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function QuickWhen({ day, time, onDay, onTime }: { day: string; time: string; onDay: (v: string) => void; onTime: (v: string) => void }) {
-  const chip = (active: boolean) => `rounded-full border px-3 py-1.5 text-sm font-semibold ${active ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:border-green-400"}`;
+  const today = ymd(0);
   return (
-    <div className="mt-1 space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {DAYS.map(([label, offset]) => <button key={label} type="button" className={chip(day === ymd(offset))} onClick={() => onDay(ymd(offset))}>{label}</button>)}
-        <input type="date" aria-label="Boşqa kun" value={day} min={ymd(0)} onChange={(e) => e.target.value && onDay(e.target.value)} className="h-9 rounded-full border border-gray-200 px-3 text-sm" />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {HOURS.map((h) => <button key={h} type="button" className={chip(time === h)} onClick={() => onTime(h)}>{h}</button>)}
-      </div>
+    <div className="mt-1 flex flex-wrap items-end gap-2">
+      <button type="button" onClick={() => onDay(today)} className={`h-10 rounded-xl border px-3 text-sm font-semibold ${day === today ? "border-green-600 bg-green-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:border-green-400"}`}>Bugun</button>
+      <label className="text-xs font-semibold text-gray-500">Sana (kun.oy.yil)
+        <DayInput min={today} value={day} onChange={onDay} className="mt-1 block h-10 w-36 rounded-xl border border-gray-200 px-3 text-sm text-gray-900" aria-label="Sana (kun.oy.yil)" />
+      </label>
+      <label className="text-xs font-semibold text-gray-500">Soat
+        <input value={time} onChange={(e) => onTime(e.target.value.replace(/[^\d:]/g, "").slice(0, 5))} inputMode="numeric" placeholder="11:00" pattern="([01]\d|2[0-3]):[0-5]\d" title="Soat:daqiqa, masalan 11:00" className="mt-1 block h-10 w-24 rounded-xl border border-gray-200 px-3 text-sm text-gray-900" aria-label="Soat (11:00)" />
+      </label>
     </div>
   );
 }
@@ -174,6 +174,7 @@ function LeadDialog({ id, canLink, isSuper, onClose, onChanged }: { id: number; 
     event.preventDefault();
     setSaving(true); setError("");
     try {
+      if ((needsTime || withTime) && (!day || !TIME.test(time))) throw new Error("Sana (kun.oy.yil) va soatni (masalan 11:00) töğri yozing.");
       const callbackAt = needsTime || withTime ? new Date(`${day}T${time}`).toISOString() : undefined;
       await addLeadCall(id, { result, callbackAt });
       setWithTime(false); setDay(ymd(1)); setTime("10:00"); reload(); onChanged();
@@ -301,18 +302,25 @@ function ManualLeadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: 
 
   return (
     <Dialog wide title="Leadni qölda qöşiş" description="Telefon qilib yoki markazga kelib sörağan odam. Lead sizga biriktiriladi." onClose={onClose} onSubmit={submit}>
+      <div className="hidden gap-2 text-xs font-semibold text-gray-500 sm:grid sm:grid-cols-4">
+        <span>Ismi <span className="text-red-500">*</span></span><span>Familiyasi</span><span>Tuğilgan sana (kun.oy.yil)</span><span>Kurs (ixtiyoriy)</span>
+      </div>
       {children.map((child, i) => (
         <div key={i} className="grid gap-2 sm:grid-cols-4">
-          <input required minLength={2} value={child.firstName} onChange={(e) => update(i, { firstName: e.target.value })} className={inputClass} placeholder="Ismi" aria-label={`${i + 1}-bola ismi`} />
+          <input required minLength={2} value={child.firstName} onChange={(e) => update(i, { firstName: e.target.value })} className={inputClass} placeholder="Ismi *" aria-label={`${i + 1}-bola ismi`} />
           <input value={child.lastName} onChange={(e) => update(i, { lastName: e.target.value })} className={inputClass} placeholder="Familiyasi" aria-label={`${i + 1}-bola familiyasi`} />
-          <input type="date" value={child.birthDate} onChange={(e) => update(i, { birthDate: e.target.value })} className={inputClass} aria-label={`${i + 1}-bola tuğilgan sanasi`} />
+          <DayInput value={child.birthDate} onChange={(iso) => update(i, { birthDate: iso })} className={inputClass} aria-label={`${i + 1}-bola tuğilgan sanasi (kun.oy.yil)`} />
           <input value={child.course} onChange={(e) => update(i, { course: e.target.value })} className={inputClass} placeholder="Kurs" aria-label={`${i + 1}-bola kursi`} />
         </div>
       ))}
       {children.length < 5 && <button type="button" className={secondaryButton} onClick={() => setChildren((l) => [...l, emptyChild()])}><Plus size={15} /> Yana farzand (egizak, aka-uka)</button>}
       <div className="grid gap-2 sm:grid-cols-2">
-        <PhoneInput required value={phone} onChange={setPhone} className={inputClass} aria-label="Telefon" />
-        <input value={parentName} onChange={(e) => setParentName(e.target.value)} className={inputClass} placeholder="Ota-onaning ismi (ixtiyoriy)" />
+        <label className="text-xs font-semibold text-gray-500">Telefon <span className="text-red-500">*</span>
+          <PhoneInput required value={phone} onChange={setPhone} className={`${inputClass} mt-1`} aria-label="Telefon" />
+        </label>
+        <label className="text-xs font-semibold text-gray-500">Ota-onaning ismi (ixtiyoriy)
+          <input value={parentName} onChange={(e) => setParentName(e.target.value)} className={`${inputClass} mt-1`} placeholder="Masalan, Dilnoza" />
+        </label>
       </div>
       <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputClass} h-auto py-2`} placeholder="Izoh (ixtiyoriy)" />
       {error && <p className="text-sm text-red-600">{error}</p>}

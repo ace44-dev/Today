@@ -13,7 +13,7 @@ import './manager-shell.css';
 import './manager-glass.css';
 
 const ROLE_LABELS: Record<AppRole, string> = {
-  superadmin: "Superadmin",
+  superadmin: "Yoshulli",
   manager: "Menejer",
   examiner: "Examiner",
   teacher: "Öqituvçi",

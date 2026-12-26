@@ -10,7 +10,7 @@ import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 import './legal.css';
 
-const ROLE_LABEL = { yurist: 'Yurist', superadmin: 'Superadmin', manager: 'Menejer' } as const;
+const ROLE_LABEL = { yurist: 'Yurist', superadmin: 'Yoshulli', manager: 'Menejer' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {

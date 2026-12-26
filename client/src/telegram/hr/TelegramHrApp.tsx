@@ -252,7 +252,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
             </div>
           ) : (
             <div key={item.id} className="hr-test-card">
-              <p>{item.title}<span>{item.status === 'started' ? 'Boşlangan imtihon, davom ettiring' : `Fan imtihoni${item.durationMin ? ` · ${item.durationMin} daqiqa` : ''}`}</span></p>
+              <p>{item.title}<span>{item.status === 'started' ? 'Boşlangan imtihon, davom ettiring' : `Oylik fan imtihoni${item.durationMin ? ` · ${item.durationMin} daqiqa` : ''}`}</span></p>
               <button onClick={() => { haptic.tap(); void startExam(item); }}>{item.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>
             </div>
           ))}

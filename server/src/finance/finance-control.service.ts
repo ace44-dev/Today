@@ -5,12 +5,15 @@ import { returnedRows } from '../common/returned-rows.js';
 import { clearRepayment, loanDueByUser, recordRepayment } from './credit-ledger.js';
 import { deduction } from './credit-logic.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
+import { handoverTargets } from './cash-chain.js';
 
 export type Actor = { userId: number; role: string };
 const ADMIN_ROLES = ['superadmin', 'chief_accountant'];
 const COVER_ADMINS = ['superadmin', 'chief_accountant', 'head_manager'];
 /** Oylik varaqasi va berish ro'yxatidan chiqariladigan rollar (filial hisobi, planshet va h.k.). */
 const NO_PAY_ROLES = ['superadmin', 'support', 'tablet', 'branch', 'student'];
+/** "Darslar uchun" faqat dars o'tadigan rollarda bo'ladi. */
+const LESSON_ROLES = ['teacher', 'support_teacher'];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -137,8 +140,9 @@ export class FinanceControlService {
     const cash = await this.cashOf(userId);
     const [settings] = await this.dataSource.query(`SELECT to_char(start_date, 'YYYY-MM-DD') AS "startDate" FROM cash_settings WHERE id = 1`);
     const handovers = await this.handoverList('h.from_user_id = $1 OR h.to_user_id = $1', [userId], 50);
+    const targets = await this.handoverTargetsFor(userId);
     const recipients = await this.dataSource.query(
-      `SELECT id, full_name AS "fullName", role FROM users WHERE is_active AND role IN ('chief_accountant', 'superadmin') AND id <> $1 ORDER BY role, full_name`, [userId]);
+      `SELECT id, full_name AS "fullName", role FROM users WHERE is_active AND role = ANY($2::text[]) AND id <> $1 ORDER BY role, full_name`, [userId, targets]);
     const [cover] = await this.dataSource.query(
       `SELECT count(*)::int AS n FROM owner_covers WHERE cover_user_id = $1 AND cancelled_at IS NULL
           AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN date_from AND date_to`, [userId]);
@@ -157,10 +161,21 @@ export class FinanceControlService {
     );
   }
 
+  /** Kimga pul topshirish mumkin: kassa zanjiri bo'yicha (cash-chain.ts). */
+  private async handoverTargetsFor(userId: number) {
+    const [row] = await this.dataSource.query(
+      `SELECT u.role, EXISTS (SELECT 1 FROM users c WHERE c.role = 'chief_accountant' AND c.is_active AND c.id <> u.id) AS "hasChief"
+         FROM users u WHERE u.id = $1`, [userId]);
+    return handoverTargets(row?.role ?? '', Boolean(row?.hasChief));
+  }
+
   async createHandover(userId: number, dto: { toUserId: number; amount: number; note?: string }) {
     if (!(dto.amount > 0)) throw new BadRequestException('Summa notöğri');
-    const [to] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND is_active AND role IN ('chief_accountant', 'superadmin')`, [dto.toUserId]);
-    if (!to || to.id === userId) throw new BadRequestException('Pulni faqat bosh moliyaçi yoki superadminga topshirish mümkin');
+    const targets = await this.handoverTargetsFor(userId);
+    const [to] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND is_active AND role = ANY($2::text[])`, [dto.toUserId, targets]);
+    if (!to || to.id === userId) {
+      throw new BadRequestException(targets[0] === 'chief_accountant' ? 'Pulni faqat bosh moliyaçiga topşirasiz' : 'Pulni faqat Yoshulliga topşirasiz');
+    }
     const cash = await this.cashOf(userId);
     if (dto.amount > cash.balance + 0.001) {
       throw new BadRequestException(`Kassangizda ${cash.balance.toLocaleString('ru-RU')} söm bor: undan ko‘p topshirib bölmaydi`);
@@ -265,12 +280,15 @@ export class FinanceControlService {
       for (const t of [...pay.teachers, ...pay.supports]) lessons.set(t.userId, (lessons.get(t.userId) ?? 0) + t.share);
     } catch { /* darslar hisobi bo'lmasa 0 */ }
     const loanDue = await loanDueByUser(this.dataSource, month, ids);
+    const [planRule] = await this.dataSource.query(`SELECT min_percent::float8 AS "minPercent" FROM kpi_rules WHERE key = 'accountant_plan' AND active`);
+    const planMin = Number(planRule?.minPercent ?? 0);
     const by = <T extends { userId: number }>(rows: T[]) => new Map(rows.map((r) => [r.userId, r]));
     const payroll = by(payrollRows); const kpi = by(kpiRows); const paid = by(paidRows); const lessonPaid = by(lessonPaidRows);
     const items = users.map((u) => {
       const p = payroll.get(u.userId);
       const salary = p ? p.net : u.base;
-      const lessonPay = round(lessons.get(u.userId) ?? 0);
+      const teaches = LESSON_ROLES.includes(u.role);
+      const lessonPay = teaches ? round(lessons.get(u.userId) ?? 0) : 0;
       const kpiSum = kpi.get(u.userId)?.total ?? 0;
       const gross = round(salary + lessonPay + kpiSum);
       // Foizsiz kredit: oylik bo'lagi yalpi oylikdan ushlanadi (yetmagan qismi keyingi oyga o'tadi).
@@ -283,7 +301,8 @@ export class FinanceControlService {
       return {
         userId: u.userId, fullName: u.fullName, role: u.role, filialName: u.filialName,
         base: p ? p.base : u.base, fines: p ? round(Math.max(0, p.fines)) : 0, payrollStatus: p?.status ?? null,
-        salary: round(salary), lessonPay, kpi: round(kpiSum), loan, total,
+        salary: round(salary), lessonPay: teaches ? lessonPay : null, kpi: round(kpiSum), loan, total,
+        kpiHint: u.role === 'accountant' && kpiSum <= 0 && planMin > 0 ? `Plan ${planMin}% ga yetmagan` : null,
         advance, paidSalary, paidLessons, paid: paidTotal, remaining: round(total - paidTotal),
       };
     }).filter((r) => onlyUserId || r.total > 0 || r.paid > 0 || r.loan > 0);

@@ -7,6 +7,7 @@ import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
 import { applicationText, examAssignedText, leaveDecisionText, leaveManagerApprovedText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
+import { fineIncreases, fineMessage, type FineIncrease } from './hr-fine-notify.js';
 
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name))`;
 const MAX_LEAVE_DAYS = 60;
@@ -341,14 +342,18 @@ export class HrPayrollService {
     const details: Record<FineKind, string> = {
       late: `${result.lateTimes} marta, jami ${result.lateMin} daqiqa kech qoldi`,
       leave: `${result.leaveExtraDays} kun ruxsat etilgandan ortiq ta'til`,
-      exam: `${result.examFails} ta imtihon yoki test belgilangan natijadan past`,
+      exam: `${result.examFails} ta oylik fan imtihoni yoki test belgilangan natijadan past`,
       absent: `${result.absent} kun ruxsatsiz kelmadi`,
-      course: `${result.courseFails} ta kurs imtihonidan ötolmadi yoki topşirmadi`,
+      course: `${result.courseFails} ta yo‘riqnoma imtihonidan ötolmadi yoki topşirmadi`,
       early: `Ruxsatsiz ${result.earlyMin} daqiqa erta ketdi (tanaffus hisoblanmadi)`,
       break: `Tanaffusdan jami ${result.breakLateMin} daqiqa kech qaytdi`,
       no_checkout: `${result.noCheckoutDays} kun chiqiş belgilanmadi`,
       permit: `Ruxsat bilan: ${result.permitMin} daqiqa va ${result.permitDays} kun`,
     };
+    const prevRows: { kind: FineKind; amount: number; waived: boolean }[] = await this.dataSource.query(
+      `SELECT kind, amount::float8 AS amount, cancelled_at IS NOT NULL AS waived FROM hr_fines WHERE employee_id = $1 AND month = $2`, [employeeId, month]);
+    const prev = Object.fromEntries(prevRows.filter((row) => !row.waived).map((row) => [row.kind, Number(row.amount)])) as Partial<Record<FineKind, number>>;
+    const waived = prevRows.filter((row) => row.waived).map((row) => row.kind);
     for (const kind of Object.keys(result.fines) as FineKind[]) {
       const amount = result.fines[kind];
       if (amount > 0) {
@@ -360,6 +365,20 @@ export class HrPayrollService {
         await this.dataSource.query(`DELETE FROM hr_fines WHERE employee_id = $1 AND month = $2 AND kind = $3 AND cancelled_at IS NULL`, [employeeId, month, kind]);
       }
     }
+    await this.notifyFines(employeeId, month, fineIncreases(prev, result.fines, waived), details);
+  }
+
+  /** Joriy oyda jarima oshsa xodimga darhol xabar: kabinetda va HR botida. */
+  private async notifyFines(employeeId: number, month: string, items: FineIncrease[], details: Partial<Record<FineKind, string>>) {
+    if (!items.length) return;
+    const [{ current }] = await this.dataSource.query(`SELECT to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') AS current`);
+    if (month !== current) return;
+    const text = fineMessage(items, details);
+    const [emp] = await this.dataSource.query(`SELECT user_id AS "userId" FROM employees WHERE id = $1`, [employeeId]);
+    if (emp?.userId) {
+      await this.dataSource.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'fine', 'Jarima yozildi', $2)`, [emp.userId, text]);
+    }
+    await this.notify.toEmployees([employeeId], text).catch(() => undefined);
   }
 
   /** Jarimalar tarixi (superadmin). */

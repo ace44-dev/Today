@@ -11,7 +11,7 @@ import '../admin/manager-glass.css';
 import './author.css';
 import { usePaperPages } from './paperPages';
 
-const ROLE_LABEL = { author: 'Savol tuzuvçi', superadmin: 'Superadmin' } as const;
+const ROLE_LABEL = { author: 'Savol tuzuvçi', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const EXAMS_OPEN_KEY = 'author-exams-open';
 const BANK_OPEN_KEY = 'author-bank-open';
