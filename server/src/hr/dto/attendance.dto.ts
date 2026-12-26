@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min,
   MinLength, ValidateIf,
 } from 'class-validator';
 
@@ -32,6 +32,10 @@ export class UpsertShiftDto {
 
   @ValidateIf((_o, v) => v != null && v !== '') @Matches(TIME, { message: 'Tanaffus tugaşi SS:DD ko‘rinişida bölişi kerak' })
   breakEnd?: string | null;
+
+  /** Kunlik vaqt (ixtiyoriy): hafta kuni (1-7) → { start, end }. Ko'rsatilmagan kun umumiy vaqtni oladi. */
+  @IsOptional() @IsObject()
+  dayTimes?: Record<string, { start: string; end: string }>;
 }
 
 export class AssignShiftDto {

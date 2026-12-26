@@ -9,6 +9,7 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import type { FilialGeoDto, ReviewAttendanceDto, UpsertShiftDto } from './dto/attendance.dto.js';
 import {
   breakLateMinutes, breakReturnOnly, checkGeofence, dayStatus, monthSummary, splitEarlyLeave, splitLateArrival, tashkentClock, timeToMinutes, type DayStatus,
+  normalizeDayTimes, shiftTimeSql, TODAY_DOW_SQL,
 } from './hr-attendance-logic.js';
 import { returnedRows } from '../common/returned-rows.js';
 
@@ -50,7 +51,7 @@ export class HrAttendanceService {
     const rows = await this.dataSource.query(
       `SELECT s.id, s.name, to_char(s.start_time, 'HH24:MI') AS "startTime", to_char(s.end_time, 'HH24:MI') AS "endTime",
               s.grace_min AS "graceMin", s.work_days AS "workDays", s.is_active AS "isActive",
-              to_char(s.break_start, 'HH24:MI') AS "breakStart", to_char(s.break_end, 'HH24:MI') AS "breakEnd",
+              to_char(s.break_start, 'HH24:MI') AS "breakStart", to_char(s.break_end, 'HH24:MI') AS "breakEnd", s.day_times AS "dayTimes",
               (SELECT count(*)::int FROM employees e WHERE e.shift_id = s.id) AS "employeeCount"
        FROM hr_shifts s ORDER BY s.id`,
     );
@@ -68,15 +69,18 @@ export class HrAttendanceService {
       if (b1 <= b0) throw new BadRequestException('Tanaffus tugaşi boşlanişidan keyin bölişi kerak');
       if (b0 < s0 || b1 > s1) throw new BadRequestException('Tanaffus smena vaqti içida bölişi kerak');
     }
-    return [...new Set(dto.workDays)].sort((a, b) => a - b);
+    const days = [...new Set(dto.workDays)].sort((a, b) => a - b);
+    const dayTimes = normalizeDayTimes(dto.dayTimes, days);
+    if (!dayTimes.ok) throw new BadRequestException(dayTimes.error);
+    return { days, dayTimes: JSON.stringify(dayTimes.value) };
   }
 
   async createShift(dto: UpsertShiftDto) {
-    const days = this.checkShift(dto);
+    const { days, dayTimes } = this.checkShift(dto);
     try {
       const rows = await this.dataSource.query(
-        `INSERT INTO hr_shifts (name, start_time, end_time, grace_min, work_days, break_start, break_end) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.breakStart || null, dto.breakEnd || null],
+        `INSERT INTO hr_shifts (name, start_time, end_time, grace_min, work_days, break_start, break_end, day_times) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING id`,
+        [dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.breakStart || null, dto.breakEnd || null, dayTimes],
       );
       return { id: rows[0].id };
     } catch (error) {
@@ -86,13 +90,13 @@ export class HrAttendanceService {
   }
 
   async updateShift(id: number, dto: UpsertShiftDto) {
-    const days = this.checkShift(dto);
+    const { days, dayTimes } = this.checkShift(dto);
     try {
       const rows = returnedRows(await this.dataSource.query(
         `UPDATE hr_shifts SET name = $2, start_time = $3, end_time = $4, grace_min = $5, work_days = $6, is_active = COALESCE($7, is_active),
-                break_start = $8, break_end = $9
+                break_start = $8, break_end = $9, day_times = $10::jsonb
          WHERE id = $1 RETURNING id`,
-        [id, dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.isActive ?? null, dto.breakStart || null, dto.breakEnd || null],
+        [id, dto.name, dto.startTime, dto.endTime, dto.graceMin, days, dto.isActive ?? null, dto.breakStart || null, dto.breakEnd || null, dayTimes],
       ));
       if (!rows.length) throw new NotFoundException('Smena topilmadi');
       return { id };
@@ -186,7 +190,7 @@ export class HrAttendanceService {
     }
     const rows: EmployeeRow[] = await this.dataSource.query(
       `SELECT e.id, e.filial_id, e.status, CASE WHEN s.id IS NULL THEN NULL ELSE e.shift_id END AS shift_id, (e.face_embeddings IS NOT NULL) AS has_face,
-              to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS shift_start, to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS shift_end,
+              ${shiftTimeSql('start', TODAY_DOW_SQL)} AS shift_start, ${shiftTimeSql('end', TODAY_DOW_SQL)} AS shift_end,
               s.grace_min AS shift_grace, s.work_days AS shift_days,
               to_char(s.break_start, 'HH24:MI') AS break_start, to_char(s.break_end, 'HH24:MI') AS break_end,
               f.geo_lat AS geo_lat, f.geo_lng AS geo_lng, f.geo_radius_m AS geo_radius
@@ -399,7 +403,7 @@ export class HrAttendanceService {
     const filialIds = filialId ? [filialId] : scope.ids;
     const rows = await this.dataSource.query(
       `SELECT e.id, ${FULL_NAME} AS "fullName", e.status, e.filial_id AS "filialId", f.name AS "filialName", p.name AS "positionName",
-              s.id AS "shiftId", s.name AS "shiftName", to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS "startTime", to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS "endTime",
+              s.id AS "shiftId", s.name AS "shiftName", ${shiftTimeSql('start', 'extract(isodow FROM $2::date)')} AS "startTime", ${shiftTimeSql('end', 'extract(isodow FROM $2::date)')} AS "endTime",
               s.grace_min AS "graceMin", s.work_days AS "workDays",
               a.id AS "attendanceId", a.check_in_at AS "checkInAt", a.check_out_at AS "checkOutAt", a.late_min AS "lateMin",
               a.early_leave_min AS "earlyLeaveMin", a.flags, a.review_status AS "reviewStatus", a.review_note AS "reviewNote",
@@ -468,7 +472,7 @@ export class HrAttendanceService {
     const clock = tashkentClock(now);
     const rows = await this.dataSource.query(
       `SELECT e.id, ${FULL_NAME} AS "fullName", e.status, e.filial_id AS "filialId", f.name AS "filialName", p.name AS "positionName",
-              s.name AS "shiftName", to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS "startTime", to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS "endTime",
+              s.name AS "shiftName", ${shiftTimeSql('start', TODAY_DOW_SQL)} AS "startTime", ${shiftTimeSql('end', TODAY_DOW_SQL)} AS "endTime",
               s.grace_min AS "graceMin", s.work_days AS "workDays",
               to_char(s.break_start, 'HH24:MI') AS "breakStart", to_char(s.break_end, 'HH24:MI') AS "breakEnd",
               (f.geo_lat IS NOT NULL AND f.geo_lng IS NOT NULL) AS "geoReady", f.geo_radius_m AS "radiusM", (e.face_embeddings IS NOT NULL) AS "hasFace"

@@ -159,8 +159,11 @@ export interface Shift {
   id: number; name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive: boolean; employeeCount: number;
   /** Tanaffus (ovqatlanish) vaqti, bo'lmasa null. */
   breakStart: string | null; breakEnd: string | null;
+  /** Kunlik vaqt: hafta kuni (1 = dushanba) → boshlanish va tugash. Ko'rsatilmagan kun umumiy vaqtni oladi. */
+  dayTimes: ShiftDayTimes;
 }
-export interface ShiftInput { name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive?: boolean; breakStart?: string | null; breakEnd?: string | null }
+export type ShiftDayTimes = Record<string, { start: string; end: string }>;
+export interface ShiftInput { name: string; startTime: string; endTime: string; graceMin: number; workDays: number[]; isActive?: boolean; breakStart?: string | null; breakEnd?: string | null; dayTimes?: ShiftDayTimes }
 export interface FilialGeo { id: number; name: string; lat: number | null; lng: number | null; radiusM: number }
 
 export type DayStatus = "working" | "done" | "late" | "absent" | "upcoming" | "off" | "leave" | "rejected";

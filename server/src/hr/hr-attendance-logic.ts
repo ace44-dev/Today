@@ -174,3 +174,33 @@ export function monthSummary(args: { month: string; today: string; workDays: num
     workedMinutes: records.reduce((sum, r) => sum + r.workedMin, 0),
   };
 }
+
+/** Smenaning kunlik vaqti: ISO hafta kuni (1 = dushanba) → boshlanish va tugash. Ko'rsatilmagan kun smenaning umumiy vaqtini oladi. */
+export type DayTimes = Record<string, { start: string; end: string }>;
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Kunlik vaqtlarni tekshiradi: faqat ish kunlari, ikkala vaqt ham SS:DD, tugash boshlanishdan keyin. Bo'sh qator tashlanadi. */
+export function normalizeDayTimes(raw: unknown, workDays: number[]): { ok: true; value: DayTimes } | { ok: false; error: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: true, value: {} };
+  const value: DayTimes = {};
+  for (const day of [...new Set(workDays)].sort((a, b) => a - b)) {
+    const item = (raw as Record<string, unknown>)[String(day)] as { start?: unknown; end?: unknown } | undefined;
+    if (!item || typeof item !== 'object') continue;
+    const start = typeof item.start === 'string' ? item.start.trim() : '';
+    const end = typeof item.end === 'string' ? item.end.trim() : '';
+    if (!start && !end) continue;
+    if (!HHMM.test(start) || !HHMM.test(end)) return { ok: false, error: 'Kunlik vaqt SS:DD ko‘rinişida bölişi kerak (ikkalasi ham)' };
+    if (timeToMinutes(end) <= timeToMinutes(start)) return { ok: false, error: 'Kunlik vaqtda tugaş boşlanişdan keyin bölişi kerak' };
+    value[String(day)] = { start, end };
+  }
+  return { ok: true, value };
+}
+
+/** Xodimning shu hafta kunidagi smena vaqti (SQL): xodimga alohida vaqt → smenaning shu kungi vaqti → smenaning umumiy vaqti. */
+export function shiftTimeSql(kind: 'start' | 'end', dow: string, s = 's', e = 'e'): string {
+  return `to_char(COALESCE(${e}.shift_${kind}_override, (${s}.day_times -> (${dow})::text ->> '${kind}')::time, ${s}.${kind}_time), 'HH24:MI')`;
+}
+
+/** Bugungi ISO hafta kuni, Toshkent vaqti bilan (SQL). */
+export const TODAY_DOW_SQL = `extract(isodow FROM (now() AT TIME ZONE 'Asia/Tashkent'))::int`;

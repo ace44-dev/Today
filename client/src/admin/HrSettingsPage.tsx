@@ -23,7 +23,7 @@ const canSeePay = () => getUserRole() === "superadmin";
 const nowrapButton = `${secondaryButton} whitespace-nowrap`;
 
 const DAYS = ["Du", "Se", "Çö", "Pa", "Ju", "Şa", "Ya"];
-const emptyShift: ShiftInput = { name: "", startTime: "09:00", endTime: "18:00", graceMin: 10, workDays: [1, 2, 3, 4, 5, 6], isActive: true, breakStart: null, breakEnd: null };
+const emptyShift: ShiftInput = { name: "", startTime: "09:00", endTime: "18:00", graceMin: 10, workDays: [1, 2, 3, 4, 5, 6], isActive: true, breakStart: null, breakEnd: null, dayTimes: {} };
 
 /** HR sozlamalari: smenalar, filial joylaşuvi (davomat radiusi) va xodimlarga smena biriktirish. */
 export default function HrSettingsPage() {
@@ -61,7 +61,7 @@ export default function HrSettingsPage() {
 
       {tab === "pay" && canSeePay() && <HrPaySettings />}
       {tab === "shifts" && (
-        <ShiftsSection shifts={shifts} onAdd={() => setDialog({ id: null, value: emptyShift })} onEdit={(shift) => setDialog({ id: shift.id, value: { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMin: shift.graceMin, workDays: shift.workDays, isActive: shift.isActive, breakStart: shift.breakStart, breakEnd: shift.breakEnd } })} />
+        <ShiftsSection shifts={shifts} onAdd={() => setDialog({ id: null, value: emptyShift })} onEdit={(shift) => setDialog({ id: shift.id, value: { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMin: shift.graceMin, workDays: shift.workDays, isActive: shift.isActive, breakStart: shift.breakStart, breakEnd: shift.breakEnd, dayTimes: shift.dayTimes ?? {} } })} />
       )}
       {tab === "geo" && <GeoSection filials={filials} onSaved={load} onError={setError} />}
       {tab === "assign" && <AssignSection employees={employees} shifts={activeShifts} onChanged={load} onError={setError} />}
@@ -84,6 +84,18 @@ const Section = ({ icon, title, text, action, children }: { icon: React.ReactNod
   </section>
 );
 
+/** Kunlik vaqtlarni bir xil vaqtli kunlar bo'yicha guruhlaydi: «Se, Pa, Sha: 14:00–16:00». */
+function dayTimeGroups(shift: Shift): Array<{ days: string; time: string }> {
+  const groups = new Map<string, number[]>();
+  for (const day of shift.workDays) {
+    const t = shift.dayTimes?.[String(day)];
+    if (!t) continue;
+    const key = `${t.start}–${t.end}`;
+    groups.set(key, [...(groups.get(key) ?? []), day]);
+  }
+  return [...groups].map(([time, days]) => ({ time, days: days.map((d) => DAYS[d - 1]).join(", ") }));
+}
+
 function ShiftsSection({ shifts, onAdd, onEdit }: { shifts: Shift[]; onAdd: () => void; onEdit: (shift: Shift) => void }) {
   return (
     <Section icon={<Clock size={18} />} title="Smenalar" text="Ish vaqti va imtiyoz daqiqasi: şu vaqtgacha kelgan xodim kech qolgan hisoblanmaydi." action={<button type="button" className={primaryButton} onClick={onAdd}><Plus size={16} /> Smena qöşiş</button>}>
@@ -99,7 +111,10 @@ function ShiftsSection({ shifts, onAdd, onEdit }: { shifts: Shift[]; onAdd: () =
               {shifts.map((shift) => (
                 <tr key={shift.id} className={shift.isActive ? "" : "opacity-50"}>
                   <td className="px-3 py-3 font-semibold text-gray-900">{shift.name}{!shift.isActive && <Badge className="ml-2 bg-gray-100 text-gray-500">Öçiq</Badge>}</td>
-                  <td className="whitespace-nowrap px-3 py-3 tabular-nums">{shift.startTime}–{shift.endTime}</td>
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                    {shift.startTime}–{shift.endTime}
+                    {dayTimeGroups(shift).map((g) => <span key={g.days} className="block text-xs text-gray-500">{g.days}: {g.time}</span>)}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-3 tabular-nums text-gray-600">{shift.breakStart && shift.breakEnd ? `${shift.breakStart}–${shift.breakEnd}` : "—"}</td>
                   <td className="px-3 py-3 text-gray-600">{shift.graceMin} daq</td>
                   <td className="px-3 py-3 text-gray-600">{DAYS.filter((_, i) => shift.workDays.includes(i + 1)).join(", ")}</td>
@@ -117,6 +132,7 @@ function ShiftsSection({ shifts, onAdd, onEdit }: { shifts: Shift[]; onAdd: () =
 
 function ShiftDialog({ id, initial, onClose, onSaved }: { id: number | null; initial: ShiftInput; onClose: () => void; onSaved: () => Promise<void> }) {
   const [form, setForm] = useState<ShiftInput>(initial);
+  const [perDay, setPerDay] = useState(Object.keys(initial.dayTimes ?? {}).length > 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const toggle = (day: number) => setForm((f) => ({ ...f, workDays: f.workDays.includes(day) ? f.workDays.filter((d) => d !== day) : [...f.workDays, day].sort() }));
@@ -126,7 +142,8 @@ function ShiftDialog({ id, initial, onClose, onSaved }: { id: number | null; ini
     setBusy(true);
     setError("");
     try {
-      const body = { ...form, name: form.name.trim(), graceMin: Number(form.graceMin) };
+      const dayTimes = Object.fromEntries(Object.entries(form.dayTimes ?? {}).filter(([day, t]) => form.workDays.includes(Number(day)) && (t.start || t.end)));
+      const body = { ...form, name: form.name.trim(), graceMin: Number(form.graceMin), dayTimes };
       if (id === null) await createShift(body); else await updateShift(id, body);
       await onSaved();
     } catch (e) { setError((e as Error).message); setBusy(false); }
@@ -174,6 +191,30 @@ function ShiftDialog({ id, initial, onClose, onSaved }: { id: number | null; ini
           })}
         </div>
       </fieldset>
+      <label className="mt-3 flex items-center gap-2 text-sm text-gray-700">
+        <input type="checkbox" checked={perDay} onChange={(e) => { setPerDay(e.target.checked); if (!e.target.checked) setForm((f) => ({ ...f, dayTimes: {} })); }} />
+        Kunlarga qarab boşqa vaqt (masalan, toq va juft kunlari)
+      </label>
+      {perDay && (
+        <div className="mt-2 rounded-lg border border-gray-200 p-3">
+          <p className="mb-2 text-xs text-gray-500">Bös qoldirilgan kun yuqoridagi umumiy vaqtni oladi.</p>
+          {form.workDays.map((day) => {
+            const t = form.dayTimes?.[String(day)] ?? { start: "", end: "" };
+            const set = (patch: Partial<{ start: string; end: string }>) => setForm((f) => ({ ...f, dayTimes: { ...(f.dayTimes ?? {}), [String(day)]: { ...t, ...patch } } }));
+            return (
+              <div key={day} className="mb-1.5 grid grid-cols-[3rem_1fr_1fr_2rem] items-center gap-2">
+                <span className="text-sm font-semibold text-gray-700">{DAYS[day - 1]}</span>
+                <TimeInput value={t.start} onChange={(value) => set({ start: value })} className={inputClass} ariaLabel={`${DAYS[day - 1]} boşlaniş`} />
+                <TimeInput value={t.end} onChange={(value) => set({ end: value })} className={inputClass} ariaLabel={`${DAYS[day - 1]} tugaş`} />
+                {(t.start || t.end) ? (
+                  <button type="button" aria-label={`${DAYS[day - 1]} vaqtini tozalaş`} title="Umumiy vaqtga qaytariş" className="h-9 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                    onClick={() => setForm((f) => { const next = { ...(f.dayTimes ?? {}) }; delete next[String(day)]; return { ...f, dayTimes: next }; })}>×</button>
+                ) : <span />}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {id !== null && (
         <label className="mt-3 flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={form.isActive ?? true} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Smena faol

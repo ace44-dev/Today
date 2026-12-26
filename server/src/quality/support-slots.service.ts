@@ -42,19 +42,26 @@ export class SupportSlotsService {
          LEFT JOIN school_groups sg ON sg.id = s.group_id LEFT JOIN groups g ON g.id = sg.admin_group_id
         WHERE s.id = $1 AND s.is_active`, [studentId]);
     if (!student) throw new NotFoundException('Öquvçi topilmadi');
-    const shifts: Array<{ userId: number; name: string; weekdays: number[]; start: string | null; end: string | null }> = await this.db.query(
+    const shifts: Array<{ userId: number; name: string; weekdays: number[]; start: string | null; end: string | null; custom: boolean; dayTimes: Record<string, { start: string; end: string }> | null }> = await this.db.query(
       `SELECT u.id AS "userId", u.full_name AS name, s.work_days AS weekdays,
               to_char(COALESCE(e.shift_start_override, s.start_time), 'HH24:MI') AS start,
-              to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS "end"
+              to_char(COALESCE(e.shift_end_override, s.end_time), 'HH24:MI') AS "end",
+              (e.shift_start_override IS NOT NULL) AS custom, s.day_times AS "dayTimes"
          FROM users u
          JOIN employees e ON e.user_id = u.id AND e.status <> 'dismissed'
          JOIN hr_shifts s ON s.id = e.shift_id AND s.is_active
         WHERE u.role = 'support_teacher' AND u.is_active AND cardinality(s.work_days) > 0
           AND (u.filial_id = $1 OR EXISTS (SELECT 1 FROM user_filials uf WHERE uf.user_id = u.id AND uf.filial_id = $1))
         ORDER BY u.full_name`, [student.filialId ?? null]);
+    // Kunlik vaqti bor kunlar alohida jadval bo'ladi; qolgan kunlar smenaning umumiy vaqtini oladi.
     const schedules: Schedule[] = shifts.flatMap((s) => {
-      const hours = shiftSlotHours(s.start, s.end);
-      return hours ? [{ userId: s.userId, name: s.name, weekdays: s.weekdays, ...hours }] : [];
+      const own = s.custom ? {} : (s.dayTimes ?? {});
+      const plain = s.weekdays.filter((d) => !own[String(d)]);
+      const parts = [
+        { weekdays: plain, hours: shiftSlotHours(s.start, s.end) },
+        ...s.weekdays.filter((d) => own[String(d)]).map((d) => ({ weekdays: [d], hours: shiftSlotHours(own[String(d)].start, own[String(d)].end) })),
+      ];
+      return parts.flatMap((p) => (p.hours && p.weekdays.length ? [{ userId: s.userId, name: s.name, weekdays: p.weekdays, ...p.hours }] : []));
     });
     const now = nowTashkent();
     const until = addDays(now.date, DAYS_AHEAD);
@@ -77,7 +84,13 @@ export class SupportSlotsService {
         }
       }
       return { userId: s.userId, name: s.name, slots };
-    }).filter((s) => s.slots.length > 0);
+    }).reduce<Array<{ userId: number; name: string; slots: Array<{ date: string; hour: number; free: number }> }>>((acc, s) => {
+      // Bir support'ning kunlik vaqtlari bir nechta jadval bo'lib keladi: bitta kartaga yig'iladi.
+      const same = acc.find((x) => x.userId === s.userId);
+      if (same) same.slots.push(...s.slots); else acc.push(s);
+      return acc;
+    }, []).map((s) => ({ ...s, slots: s.slots.sort((x, y) => (x.date === y.date ? x.hour - y.hour : x.date < y.date ? -1 : 1)) }))
+      .filter((s) => s.slots.length > 0);
     return { capacity: cap, maxBookings: MAX_FUTURE_BOOKINGS, supports, mine: mine.filter((b: { date: string; hour: number }) => isFuture(b.date, b.hour, now)) };
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   breakLateMinutes, breakReturnOnly, checkGeofence, dayStatus, distanceMeters, earlyLeaveMinutes, splitEarlyLeave, splitLateArrival, lateMinutes, monthSummary, tashkentClock, timeToMinutes,
+  normalizeDayTimes,
 } from './hr-attendance-logic.js';
 
 const shift = { startTime: '09:00:00', endTime: '18:00:00', graceMin: 10, workDays: [1, 2, 3, 4, 5, 6] };
@@ -95,5 +96,27 @@ describe('breakReturnOnly', () => {
   });
   it('tanaffus belgilanmagan smenada false', () => {
     expect(breakReturnOnly({ ...rule, breakStart: null, breakEnd: null }, 13 * 60 + 45)).toBe(false);
+  });
+});
+
+describe('normalizeDayTimes', () => {
+  it('ish kunlaridagi to‘g‘ri vaqtlarni saralab qaytaradi', () => {
+    expect(normalizeDayTimes({ '2': { start: '14:00', end: '16:00' }, '1': { start: '14:00', end: '18:00' } }, [1, 2, 3])).toEqual({
+      ok: true, value: { '1': { start: '14:00', end: '18:00' }, '2': { start: '14:00', end: '16:00' } },
+    });
+  });
+  it('ish kuni bo‘lmagan kunni va bo‘sh qatorni tashlaydi', () => {
+    expect(normalizeDayTimes({ '7': { start: '10:00', end: '12:00' }, '3': { start: '', end: '' } }, [1, 3])).toEqual({ ok: true, value: {} });
+  });
+  it('tugash boshlanishdan oldin bo‘lsa rad etadi', () => {
+    expect(normalizeDayTimes({ '1': { start: '16:00', end: '14:00' } }, [1]).ok).toBe(false);
+  });
+  it('noto‘g‘ri format yoki yarim to‘ldirilgan qatorni rad etadi', () => {
+    expect(normalizeDayTimes({ '1': { start: '9', end: '14:00' } }, [1]).ok).toBe(false);
+    expect(normalizeDayTimes({ '1': { start: '09:00', end: '' } }, [1]).ok).toBe(false);
+  });
+  it('null yoki obyekt bo‘lmasa bo‘sh qaytaradi', () => {
+    expect(normalizeDayTimes(null, [1])).toEqual({ ok: true, value: {} });
+    expect(normalizeDayTimes('x', [1])).toEqual({ ok: true, value: {} });
   });
 });
