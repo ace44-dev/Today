@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowLeft, CheckCircle2, MessageSquarePlus, RotateCcw, Search, Send, UserRoundCheck, XCircle } from "lucide-react";
 import { getAdminUser } from "../services/auth";
+import { getAnnouncementsUnread } from "../services/announcementsApi";
+import { AnnouncementsChannel, AnnouncementsRow } from "./AnnouncementsChannel";
 import {
   assignTicket, createTicket, DEPARTMENT_HINT, getTickets, getTicketStaff, postTicket, seenTicket, setTicketStatus,
   STATUS_CLASS, STATUS_LABEL, type Department, type StaffUser, type Ticket,
@@ -41,6 +43,9 @@ export default function TicketsPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
+  const [channel, setChannel] = useState(false);
+  const [announcementsUnread, setAnnouncementsUnread] = useState(0);
+  const refreshAnnouncements = useCallback(() => { void getAnnouncementsUnread().then((r) => setAnnouncementsUnread(r.count)).catch(() => undefined); }, []);
 
   const load = useCallback(async () => {
     try {
@@ -53,7 +58,8 @@ export default function TicketsPage() {
     void load().then((next) => { if (next && (next.canRoute || next.inbox.length > 0)) setTab("inbox"); });
   }, [load]);
   // Yangi xabarlar uchun har 20 soniyada yangilanadi.
-  useEffect(() => { const timer = window.setInterval(() => void load(), 20000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => { const timer = window.setInterval(() => { void load(); refreshAnnouncements(); }, 20000); return () => window.clearInterval(timer); }, [load, refreshAnnouncements]);
+  useEffect(() => { refreshAnnouncements(); }, [refreshAnnouncements]);
 
   const all = useMemo(() => (tab === "inbox" ? data?.inbox : data?.mine) ?? [], [data, tab]);
   const list = useMemo(() => {
@@ -67,6 +73,7 @@ export default function TicketsPage() {
   const openCount = data?.inbox.filter((t) => t.status === "new" || t.status === "in_progress").length ?? 0;
 
   function select(ticket: Ticket) {
+    setChannel(false);
     setOpenId(ticket.id);
     if (unread(ticket)) void seenTicket(ticket.id).then(() => load()).catch(() => undefined);
   }
@@ -77,14 +84,15 @@ export default function TicketsPage() {
       inbox: current.inbox.map((item) => item.id === ticket.id ? ticket : item),
     }));
   }
+  const clearAnnouncements = useCallback(() => setAnnouncementsUnread(0), []);
   const tabButton = (value: "inbox" | "mine", label: string) => (
-    <button type="button" onClick={() => { setTab(value); setOpenId(null); }}
+    <button type="button" onClick={() => { setTab(value); setOpenId(null); setChannel(false); }}
       className={`flex-1 rounded-full px-3 py-1.5 text-sm font-semibold transition ${tab === value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}>{label}</button>
   );
 
   return (
     <div className="flex h-[calc(100dvh-7rem)] min-h-[520px] overflow-hidden rounded-3xl bg-white shadow-sm">
-      <aside className={`${open ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r border-gray-100 md:w-[340px]`}>
+      <aside className={`${open || channel ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r border-gray-100 md:w-[340px]`}>
         <div className="space-y-3 px-4 pb-3 pt-4">
           <div className="flex items-center justify-between">
             <h1 className="text-xl font-bold text-gray-900">Murojaatlar</h1>
@@ -104,6 +112,7 @@ export default function TicketsPage() {
         </div>
         {error && <p className="mx-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <ul className="flex-1 overflow-y-auto">
+          {!query && <li><AnnouncementsRow active={channel} unread={announcementsUnread} onClick={() => { setOpenId(null); setChannel(true); }} /></li>}
           {!data && !error && <li className="px-4 py-6 text-sm text-gray-500">Yuklanmoqda…</li>}
           {data && list.length === 0 && (
             <li className="px-6 py-10 text-center text-sm text-gray-500">
@@ -139,8 +148,10 @@ export default function TicketsPage() {
           })}
         </ul>
       </aside>
-      <main className={`${open ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
-        {open ? (
+      <main className={`${open || channel ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+        {channel ? (
+          <AnnouncementsChannel role={me?.role ?? ""} onBack={() => setChannel(false)} onRead={clearAnnouncements} />
+        ) : open ? (
           <TicketChat key={open.id} ticket={open} myId={me?.id ?? 0} staffView={tab === "inbox"} canRoute={Boolean(data?.canRoute)}
             departmentLabel={data?.departments[open.department] ?? open.department} onChange={replace} onBack={() => setOpenId(null)} />
         ) : (

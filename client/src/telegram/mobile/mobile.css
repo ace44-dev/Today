@@ -605,3 +605,11 @@ button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;fo
 .st-sp-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .st-sp-slot{display:grid;gap:2px;min-height:52px;padding:8px;border:1px solid var(--m-line);border-radius:12px;background:var(--m-surface);color:var(--m-ink);font-size:13px;font-weight:600}
 .st-sp-slot small{color:var(--m-mute);font-size:11px;font-weight:500}.st-sp-slot:disabled{opacity:.45}
+/* O'quvchi: rahbariyat e'lonlari */
+.st-ann{display:grid;gap:4px;padding:12px 14px;margin-top:8px;border-radius:18px;background:#fff8e6;box-shadow:inset 3px 0 0 #f2b33d}
+.st-ann:first-of-type{margin-top:0}
+.st-ann-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.st-ann-head b{font-size:15px;line-height:20px;font-weight:600}
+.st-ann-new{flex:none;padding:1px 8px;border-radius:999px;background:#f2b33d;color:#3d2a00;font-size:11px;font-style:normal;font-weight:700}
+.st-ann p{margin:0;color:var(--m-ink);font-size:14px;line-height:1.45;white-space:pre-wrap}
+.st-ann.is-clamp p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.st-ann small{color:var(--m-mute);font-size:12px}

@@ -11,6 +11,7 @@ import { homeworkKind, subjectInfo } from './subjects';
 import StudentTopicTests from './StudentTopicTests';
 import StudentFeedback from './StudentFeedback';
 import StudentSupportSlots from './StudentSupportSlots';
+import StudentAnnouncements from './StudentAnnouncements';
 import PartnerCard from '../components/PartnerCard';
 import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
 import '../telegram/telegram-teacher.css';
@@ -306,6 +307,7 @@ export default function StudentApp() {
         <span className="st-hello"><small>{todayLabel()}</small><b>Salom, {firstName || 'öquvçi'}</b></span>
         <button type="button" className="m-coins" onClick={() => goTab('shop')} aria-label={`${coins} coin. Dökonni oçiş`}><Coins size={16} />{coins}</button>
       </header>
+      <StudentAnnouncements />
       {loading && !dashboard ? <Loading /> : dashboard && <>
         <div className="st-bento">
           <section className="st-tile is-mint st-cal" aria-label="Yaqin darslar">

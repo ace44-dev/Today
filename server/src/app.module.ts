@@ -39,6 +39,7 @@ import { TeacherResultsModule } from './teacher-results/teacher-results.module.j
 import { BookflowModule } from './bookflow/bookflow.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { TicketsModule } from './tickets/tickets.module.js';
+import { AnnouncementsModule } from './announcements/announcements.module.js';
 import { SalesModule } from './sales/sales.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { PushModule } from './push/push.module.js';
@@ -119,6 +120,7 @@ import { HealthController } from './health.controller.js';
     BookflowModule,
     MessagesModule,
     TicketsModule,
+    AnnouncementsModule,
     SalesModule,
     ProjectsModule,
     PsychModule,
