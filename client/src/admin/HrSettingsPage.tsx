@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Banknote, Clock, LocateFixed, MapPin, Pencil, Plus, Settings2, Users } from "lucide-react";
+import { Banknote, Cake, Clock, LocateFixed, MapPin, Pencil, Plus, Settings2, Users } from "lucide-react";
 import {
   assignPositionShift, assignShift, createShift, getHrStructure, listEmployees, listFilialGeo, listShifts, saveFilialGeo, updateShift,
   type EmployeeListItem, type FilialGeo, type Shift, type ShiftInput,
 } from "../services/hrApi";
 import HrPaySettings from "./HrPaySettings";
+import HrBirthdaySettings from "./HrBirthdaySettings";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 import TimeInput from '../components/TimeInput';
@@ -15,6 +16,7 @@ const TABS = [
   { id: "shifts", label: "Smenalar", icon: Clock },
   { id: "assign", label: "Kim qaysi smenada", icon: Users },
   { id: "geo", label: "Filial joylaşuvi", icon: MapPin },
+  { id: "birthday", label: "Tug‘ilgan kun", icon: Cake },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 /** Maoş va sinov sozlamalari faqat superadmin uchun: HR oylik bilan shug'ullanmaydi. */
@@ -63,6 +65,7 @@ export default function HrSettingsPage() {
       {tab === "shifts" && (
         <ShiftsSection shifts={shifts} onAdd={() => setDialog({ id: null, value: emptyShift })} onEdit={(shift) => setDialog({ id: shift.id, value: { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMin: shift.graceMin, workDays: shift.workDays, isActive: shift.isActive, breakStart: shift.breakStart, breakEnd: shift.breakEnd, dayTimes: shift.dayTimes ?? {} } })} />
       )}
+      {tab === "birthday" && <HrBirthdaySettings />}
       {tab === "geo" && <GeoSection filials={filials} onSaved={load} onError={setError} />}
       {tab === "assign" && <AssignSection employees={employees} shifts={activeShifts} onChanged={load} onError={setError} />}
 

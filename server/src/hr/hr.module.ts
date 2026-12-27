@@ -24,6 +24,8 @@ import { HrProbationController } from './hr-probation.controller.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
 import { HrDashboardController } from './hr-dashboard.controller.js';
+import { HrBirthdayController } from './hr-birthday.controller.js';
+import { HrBirthdayService } from './hr-birthday.service.js';
 import { HrDashboardService } from './hr-dashboard.service.js';
 import { HrFaceService } from './hr-face.service.js';
 import { FaceEngineService } from './face/face-engine.service.js';
@@ -35,8 +37,8 @@ import { UploadsModule } from '../uploads/uploads.module.js';
 
 @Module({
   imports: [AuthModule, ExamPapersModule, UploadsModule],
-  controllers: [QuestionFilesController, HrGuidesController, HrExamKioskController, HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
-  providers: [HrGuidesService, ExamAiGraderService, HrExamsService, HrService, HrSyncService, HrFaceService, FaceEngineService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrTestPapersService, HrTestImportService, HrPracticeService, HrApplicationsService, HrPayrollService, HrDashboardService, HrNotifyService, HrMeGuard],
+  controllers: [HrBirthdayController, QuestionFilesController, HrGuidesController, HrExamKioskController, HrController, HrAttendanceController, HrMeController, HrProbationController, HrTestsController, HrApplicationsController, HrPublicVacancyController, HrPayrollController, HrDashboardController],
+  providers: [HrBirthdayService, HrGuidesService, ExamAiGraderService, HrExamsService, HrService, HrSyncService, HrFaceService, FaceEngineService, HrImportService, HrAttendanceService, HrProbationService, HrTestsService, HrTestPapersService, HrTestImportService, HrPracticeService, HrApplicationsService, HrPayrollService, HrDashboardService, HrNotifyService, HrMeGuard],
   exports: [HrAttendanceService, HrSyncService],
 })
 export class HrModule {}

@@ -515,3 +515,12 @@ export interface HrFine {
 export const listFines = (month?: string) => adminApi<HrFine[]>(`/hr/fines${month ? `?month=${month}` : ""}`);
 export const cancelFine = (id: number, reason: string) => adminApi<{ ok: boolean }>(`/hr/fines/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) });
 export const restoreFine = (id: number) => adminApi<{ ok: boolean }>(`/hr/fines/${id}/restore`, { method: "POST" });
+
+/** Tug'ilgan kun tabrigi: `{ism}` va `{yosh}` o'rniga xodim ismi va yoshi qo'yiladi. */
+export interface BirthdaySettings { enabled: boolean; template: string; sendHour: number; notifyHr: boolean }
+export interface BirthdaySent { employeeId: number; fullName: string; sentAt: string; channels: string[] }
+export const getBirthdaySettings = () => adminApi<BirthdaySettings>("/hr/birthdays/settings");
+export const saveBirthdaySettings = (body: Partial<BirthdaySettings>) =>
+  adminApi<BirthdaySettings>("/hr/birthdays/settings", { method: "PUT", body: JSON.stringify(body) });
+export const getBirthdaysSent = () => adminApi<BirthdaySent[]>("/hr/birthdays/sent");
+export const runBirthdays = () => adminApi<{ sent: number }>("/hr/birthdays/run", { method: "POST" });
