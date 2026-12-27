@@ -1,0 +1,2 @@
+# PDF fayllar matn sifatida o'zgartirilmasin (CRLF PDF ichidagi joylashuvlarni buzadi)
+*.pdf binary
