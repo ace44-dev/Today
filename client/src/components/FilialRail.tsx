@@ -41,7 +41,7 @@ export default function FilialRail() {
     let alive = true;
     getMyFilials().then((list) => alive && setFilials(list)).catch(() => alive && setFilials([]));
     // Ko'chirish so'rovlari HR'ga yopiq: ular uchun ustun faqat filial tanlaydi.
-    if (role === 'hr') return () => { alive = false; };
+    if (role === 'hr' || role === 'head_manager') return () => { alive = false; };
     getStudentTransfers('incoming')
       .then((rows) => {
         if (!alive) return;

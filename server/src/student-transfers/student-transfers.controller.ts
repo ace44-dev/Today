@@ -9,7 +9,8 @@ import { CreateTransferDto, DecideTransferDto, StudentTransfersService } from '.
 @ApiTags('Student transfers')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('superadmin', 'manager', 'head_manager')
+// Ko'chirishni servis menejer yuboradi va qabul qiluvchi filial menejeri tasdiqlaydi; bosh menejer qatnashmaydi.
+@Roles('superadmin', 'manager')
 @Controller('student-transfers')
 export class StudentTransfersController {
   constructor(private readonly transfers: StudentTransfersService) {}

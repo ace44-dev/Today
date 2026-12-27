@@ -20,6 +20,8 @@ interface NavItem {
   section: string;
   /** Faqat bosh menejerga. */
   headOnly?: boolean;
+  /** Faqat oddiy (servis) menejerga, bosh menejerga emas. */
+  serviceOnly?: boolean;
 }
 
 /** Menejer — bitta filial rahbari: vazifani superadmindan oladi, o‘qituvchilarga topshiradi. */
@@ -30,7 +32,7 @@ const navigation: NavItem[] = [
   { section: "ÖQUVÇI YÖLI", label: "Öquvçilar", path: "/admin/roster", icon: Users },
   { section: "ÖQUVÇI YÖLI", label: "Guruhga qöyiş", path: "/admin/deals", icon: Handshake },
   { section: "ÖQUVÇI YÖLI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
-  { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft },
+  { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft, serviceOnly: true },
   { section: "DAVOMAT", label: "Öquvçilar davomati", path: "/admin/attendance", icon: CalendarCheck },
   { section: "DAVOMAT", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay },
   { section: "DAVOMAT", label: "Xodimlar davomati", path: "/admin/staff-attendance", icon: UserCheck },
@@ -67,7 +69,7 @@ export default function ManagerLayout() {
   const { pathname } = useLocation();
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
-  const visibleNav = navigation.filter((item) => !item.headOnly || user?.role === "head_manager");
+  const visibleNav = navigation.filter((item) => (!item.headOnly || user?.role === "head_manager") && (!item.serviceOnly || user?.role !== "head_manager"));
   const sections = Array.from(new Set(visibleNav.map((item) => item.section)));
   const untested = useUntestedCount(true);
   useEffect(() => { setDrawer(false); }, [pathname]);
