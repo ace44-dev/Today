@@ -66,7 +66,7 @@ export default function HeaderMonthStats() {
           {(data.kpiEarned !== 0 || data.kpiPenalty > 0) && <Row label="KPI (topilgan)" value={`${sign(data.kpiEarned)}${num(data.kpiEarned)} söm`} tone={data.kpiEarned > 0 ? "good" : undefined} />}
           {data.kpiPenalty > 0 && <Row label="KPI dan olib qo‘yilgan" value={`−${num(data.kpiPenalty)} söm`} tone="bad" />}
           {data.fines > 0 && <Row label="Oylikdan jarimalar (HR)" value={`−${num(data.fines)} söm`} tone="bad" />}
-          {data.loan > 0 && <Row label="Kredit ushlanmasi" value={`−${num(data.loan)} söm`} />}
+          {data.loan > 0 && <Row label="Avans uşlanmasi" value={`−${num(data.loan)} söm`} />}
           <Row label="Jami hisoblandi" value={`${num(data.total)} söm`} strong />
           <Row label="Berilgan (avans va oylik)" value={`${num(data.paid)} söm`} />
           <Row label="Qoldi" value={`${num(data.remaining)} söm`} strong tone="good" />

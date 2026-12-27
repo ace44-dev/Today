@@ -1,91 +1,82 @@
 /**
- * Xodim krediti (foizsiz): ball va limit hisobi, qaytarish jadvali. Hamma qoida shu yerda (DB siz), `credit-logic.spec.ts` da sinalgan.
+ * Avans / Qarz so'rovi (sobiq "Kredit", foizsiz): ball yo'q, oddiy mezonlar tekshiriladi (ishlagan muddat, jarimalar, KPI).
+ * Hamma qoida shu yerda (DB siz), `credit-logic.spec.ts` da sinalgan.
  */
 
-/** Oylikdan ushlab bo'lmaydigan rollar (oylik varaqasi yo'q): kredit berilmaydi. */
+/** Oylikdan ushlab bo'lmaydigan rollar (oylik varaqasi yo'q): avans berilmaydi. */
 export const NO_CREDIT_ROLES = ['superadmin', 'support', 'tablet', 'branch', 'student'];
-/** Boshlang'ich holatda kredit berilmaydigan rollar (superadmin sozlamalarda o'zgartiradi). */
+/** Boshlang'ich holatda avans berilmaydigan rollar (superadmin sozlamalarda o'zgartiradi). */
 export const DEFAULT_DISABLED_ROLES = ['publisher', 'yurist'];
-/** Kredit KPI hisobiga kiradigan rollar (kpi.dto dagi `KPI_ROLES` bilan bir xil). */
+/** KPI hisobiga kiradigan rollar (kpi.dto dagi `KPI_ROLES` bilan bir xil). */
 export const KPI_CREDIT_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher', 'sales', 'hr', 'head_manager', 'project_manager'];
 /** Oylik ushlanma xodim oylik asosining shu ulushidan oshmasligi kerak. */
 export const MAX_INSTALLMENT_SHARE = 0.5;
 export const LIMIT_STEP = 10_000;
 
-export const COMPONENT_KEYS = ['tenure', 'discipline', 'attendance', 'kpi', 'retention'] as const;
-export type ComponentKey = (typeof COMPONENT_KEYS)[number];
-export type Weights = Record<ComponentKey, number>;
-
-export const COMPONENT_LABEL: Record<ComponentKey, string> = {
-  tenure: 'Ishlagan muddati', discipline: 'Jarimalar', attendance: 'Davomat', kpi: 'KPI', retention: 'Saqlab qolish',
-};
-
 export interface CreditSettings {
   disabledRoles: string[];
   minTenureMonths: number;
-  minScore: number;
+  /** So'nggi 3 oydagi jarimalar oylikning shu foizidan oshmasligi kerak. */
+  maxFineShare: number;
+  /** So'nggi 3 oydagi KPI kamida shu summa bo'lishi kerak (KPI'si bor lavozimlar uchun; 0 — manfiy bo'lmasa bo'ldi). */
+  minKpi: number;
   maxMonths: number;
   maxMultiplier: number;
-  weights: Weights;
 }
 
 export const DEFAULT_SETTINGS: CreditSettings = {
   disabledRoles: DEFAULT_DISABLED_ROLES,
   minTenureMonths: 3,
-  minScore: 50,
+  maxFineShare: 20,
+  minKpi: 0,
   maxMonths: 6,
   maxMultiplier: 3,
-  weights: { tenure: 30, discipline: 25, attendance: 20, kpi: 25, retention: 20 },
 };
 
-const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+const fmt = (value: number) => `${new Intl.NumberFormat('ru-RU').format(Math.round(value))} söm`;
 
-/** Ishlagan muddati: 12 oyda to'liq ball. */
-export const tenureValue = (months: number) => clamp01(months / 12);
-/** Oxirgi 3 oydagi jarimalar asosning yarmiga yetsa — 0 ball. */
-export const disciplineValue = (fines: number, basis: number) => (basis > 0 ? clamp01(1 - fines / (basis * 0.5)) : 1);
-/** Har kelmagan kun 10%, har 60 daqiqa kechikish 5% kamaytiradi. */
-export const attendanceValue = (absentDays: number, lateMinutes: number) => clamp01(1 - absentDays * 0.1 - (lateMinutes / 60) * 0.05);
-/** O'rtacha oylik KPI asosning 10% iga yetsa — to'liq ball (manfiy bo'lsa 0). */
-export const kpiValue = (averageKpi: number, basis: number) => (basis > 0 ? clamp01(averageKpi / (basis * 0.1)) : 0);
-/** Saqlab qolish foizi (0–100). */
-export const retentionValue = (percent: number) => clamp01(percent / 100);
+export type CriterionKey = 'tenure' | 'fines' | 'kpi';
+/** `ok: null` — bu lavozimga tegishli emas (hisobga olinmaydi). */
+export interface Criterion { key: CriterionKey; label: string; ok: boolean | null; detail: string }
 
-export interface ScoreInput { key: ComponentKey; value: number | null; detail: string }
-export interface ScorePart { key: ComponentKey; label: string; value: number | null; weight: number; detail: string }
-
-/** Ball 0–100: ma'lumoti bor ko'rsatkichlar og'irligi bo'yicha o'rtacha (ma'lumot yo'qlari hisobga olinmaydi). */
-export function computeScore(inputs: ScoreInput[], weights: Weights): { score: number | null; parts: ScorePart[] } {
-  const parts: ScorePart[] = inputs.map((input) => ({ key: input.key, label: COMPONENT_LABEL[input.key], value: input.value, weight: weights[input.key], detail: input.detail }));
-  const used = parts.filter((part) => part.value !== null && part.weight > 0);
-  const total = used.reduce((sum, part) => sum + part.weight, 0);
-  if (total === 0) return { score: null, parts };
-  return { score: Math.round((used.reduce((sum, part) => sum + part.weight * (part.value as number), 0) / total) * 100), parts };
+/** Mezonlar ro'yxati: xodim va rahbar nimadan o'tgani va nimadan o'tmaganini bir qarashda ko'radi. */
+export function advanceCriteria(input: { tenureMonths: number; fines3m: number; kpi3m: number | null; basis: number; settings: CreditSettings }): Criterion[] {
+  const { settings } = input;
+  const fineCap = Math.round((input.basis * settings.maxFineShare) / 100);
+  return [
+    { key: 'tenure', label: 'Ishlagan muddati', ok: input.tenureMonths >= settings.minTenureMonths, detail: `${input.tenureMonths} oy (kamida ${settings.minTenureMonths} oy kerak)` },
+    { key: 'fines', label: 'Jarimalar (so‘nggi 3 oy)', ok: input.fines3m <= fineCap, detail: `${fmt(input.fines3m)} (ruxsat: ${fmt(fineCap)} gaça, oylikning ${settings.maxFineShare}%)` },
+    input.kpi3m === null
+      ? { key: 'kpi', label: 'KPI (so‘nggi 3 oy)', ok: null, detail: 'Bu lavozimda KPI yöq' }
+      : { key: 'kpi', label: 'KPI (so‘nggi 3 oy)', ok: input.kpi3m >= settings.minKpi, detail: `${fmt(input.kpi3m)} (kamida ${fmt(settings.minKpi)} kerak)` },
+  ];
 }
 
-/** Limit: asos × ko'paytma × ball, 10 000 so'mga yaxlitlanadi. */
-export const creditLimit = (basis: number, multiplier: number, score: number) => Math.floor((basis * multiplier * score) / 100 / LIMIT_STEP) * LIMIT_STEP;
+/** Eng ko'p summa: oylik × ko'paytma, 10 000 so'mga yaxlitlanadi. */
+export const advanceLimit = (basis: number, multiplier: number) => Math.floor((basis * multiplier) / LIMIT_STEP) * LIMIT_STEP;
 
 export interface EligibilityInput {
   role: string;
   active: boolean;
   settings: CreditSettings;
-  tenureMonths: number;
   basis: number;
-  score: number | null;
+  criteria: Criterion[];
   openLoan: boolean;
 }
 
-/** Kredit so'ray oladimi; olmasa — sabablari (xodimga ko'rsatiladi). */
+/** So'rov yubora oladimi; olmasa — sabablari (xodimga ko'rsatiladi). */
 export function eligibility(input: EligibilityInput): { eligible: boolean; reasons: string[] } {
   const reasons: string[] = [];
   if (!input.active) reasons.push('Xodim faol emas.');
-  if (NO_CREDIT_ROLES.includes(input.role) || input.settings.disabledRoles.includes(input.role)) reasons.push('Bu lavozimga kredit berilmaydi.');
-  if (input.openLoan) reasons.push('Sizda tugallanmagan kredit yoki so‘rov bor.');
-  if (input.tenureMonths < input.settings.minTenureMonths) reasons.push(`Kamida ${input.settings.minTenureMonths} oy ishlagan bölişingiz kerak (hozir ${input.tenureMonths} oy).`);
+  if (NO_CREDIT_ROLES.includes(input.role) || input.settings.disabledRoles.includes(input.role)) reasons.push('Bu lavozimga avans berilmaydi.');
+  if (input.openLoan) reasons.push('Sizda tugallanmagan avans yoki so‘rov bor.');
   if (input.basis <= 0) reasons.push('Oylik summangiz aniqlanmagan.');
-  if (input.score === null) reasons.push('Ball hisoblash uçun ma’lumot yetarli emas.');
-  else if (input.score < input.settings.minScore) reasons.push(`Ballingiz ${input.score}: kamida ${input.settings.minScore} kerak.`);
+  for (const c of input.criteria) {
+    if (c.ok !== false) continue;
+    if (c.key === 'tenure') reasons.push(`Kamida ${input.settings.minTenureMonths} oy işlagan bölişingiz kerak: ${c.detail}.`);
+    else if (c.key === 'fines') reasons.push(`So‘nggi 3 oydagi jarimalar köp: ${c.detail}.`);
+    else reasons.push(`KPI yetarli emas: ${c.detail}.`);
+  }
   return { eligible: reasons.length === 0, reasons };
 }
 

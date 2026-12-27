@@ -1,46 +1,38 @@
-import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_SETTINGS, addMonths, attendanceValue, computeScore, creditLimit, deduction, disciplineValue, dueFor, eligibility, installmentPlan, kpiValue, minMonthsFor, tenureValue,
+  DEFAULT_SETTINGS, addMonths, advanceCriteria, advanceLimit, deduction, dueFor, eligibility, installmentPlan, minMonthsFor,
 } from './credit-logic.js';
 
-describe('credit score and limit', () => {
-  it('scores only the components that have data, weighted', () => {
-    const { score, parts } = computeScore([
-      { key: 'tenure', value: 1, detail: '' },
-      { key: 'discipline', value: 0.5, detail: '' },
-      { key: 'attendance', value: null, detail: 'ma’lumot yöq' },
-    ], DEFAULT_SETTINGS.weights);
-    // (30*1 + 25*0.5) / (30 + 25) = 0.7727 → 77
-    expect(score).toBe(77);
-    expect(parts).toHaveLength(3);
-    expect(computeScore([{ key: 'kpi', value: null, detail: '' }], DEFAULT_SETTINGS.weights).score).toBeNull();
+describe('advance criteria and limit', () => {
+  const crit = (over: Partial<Parameters<typeof advanceCriteria>[0]> = {}) => advanceCriteria({
+    tenureMonths: 8, fines3m: 0, kpi3m: 50_000, basis: 3_000_000, settings: DEFAULT_SETTINGS, ...over,
   });
 
-  it('turns metrics into 0..1 values', () => {
-    expect(tenureValue(6)).toBe(0.5);
-    expect(tenureValue(30)).toBe(1);
-    expect(disciplineValue(0, 4_000_000)).toBe(1);
-    expect(disciplineValue(2_000_000, 4_000_000)).toBe(0);
-    expect(attendanceValue(0, 0)).toBe(1);
-    expect(attendanceValue(2, 120)).toBeCloseTo(0.7);
-    expect(attendanceValue(20, 0)).toBe(0);
-    expect(kpiValue(-5, 1_000_000)).toBe(0);
-    expect(kpiValue(100_000, 1_000_000)).toBe(1);
+  it('checks tenure, fines against a share of the salary, and KPI', () => {
+    expect(crit().map((c) => [c.key, c.ok])).toEqual([['tenure', true], ['fines', true], ['kpi', true]]);
+    expect(crit({ tenureMonths: 2 }).find((c) => c.key === 'tenure')?.ok).toBe(false);
+    // 20% of 3 000 000 = 600 000: equal passes, more fails
+    expect(crit({ fines3m: 600_000 }).find((c) => c.key === 'fines')?.ok).toBe(true);
+    expect(crit({ fines3m: 600_001 }).find((c) => c.key === 'fines')?.ok).toBe(false);
+    expect(crit({ kpi3m: -1 }).find((c) => c.key === 'kpi')?.ok).toBe(false);
   });
 
-  it('limits by basis x multiplier x score, rounded down to 10 000', () => {
-    expect(creditLimit(3_000_000, 3, 80)).toBe(7_200_000);
-    expect(creditLimit(1_234_567, 3, 77)).toBe(2_850_000);
+  it('skips KPI for roles without KPI', () => {
+    expect(crit({ kpi3m: null }).find((c) => c.key === 'kpi')?.ok).toBeNull();
   });
 
-  it('explains why a user cannot take credit', () => {
-    const base = { role: 'teacher', active: true, settings: DEFAULT_SETTINGS, tenureMonths: 8, basis: 3_000_000, score: 80, openLoan: false };
+  it('limits by basis x multiplier, rounded down to 10 000', () => {
+    expect(advanceLimit(3_000_000, 3)).toBe(9_000_000);
+    expect(advanceLimit(1_234_567, 2.5)).toBe(3_080_000);
+  });
+
+  it('explains why a user cannot request', () => {
+    const base = { role: 'teacher', active: true, settings: DEFAULT_SETTINGS, basis: 3_000_000, criteria: crit(), openLoan: false };
     expect(eligibility(base)).toEqual({ eligible: true, reasons: [] });
     expect(eligibility({ ...base, role: 'publisher' }).eligible).toBe(false);
-    expect(eligibility({ ...base, role: 'yurist' }).eligible).toBe(false);
     expect(eligibility({ ...base, role: 'branch' }).eligible).toBe(false);
-    expect(eligibility({ ...base, tenureMonths: 1 }).reasons.join(' ')).toContain('Kamida 3 oy');
-    expect(eligibility({ ...base, score: 40 }).reasons.join(' ')).toContain('kamida 50');
+    expect(eligibility({ ...base, criteria: crit({ tenureMonths: 1 }) }).reasons.join(' ')).toContain('Kamida 3 oy');
+    expect(eligibility({ ...base, criteria: crit({ fines3m: 900_000 }) }).reasons.join(' ')).toContain('jarima');
+    expect(eligibility({ ...base, criteria: crit({ kpi3m: null }) }).eligible).toBe(true);
     expect(eligibility({ ...base, openLoan: true }).eligible).toBe(false);
     expect(eligibility({ ...base, basis: 0 }).eligible).toBe(false);
   });

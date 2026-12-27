@@ -68,7 +68,7 @@
 .mx-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mx-status{flex:none;padding:3px 10px;border-radius:12px;background:var(--m-fill);font-size:12px;font-style:normal;font-weight:700}
 .mx-status.s-active,.mx-status.s-approved{background:var(--m-accent-soft);color:var(--m-on-accent)}
-.mx-status.s-pending{background:var(--m-warn-soft);color:var(--m-warn)}
+.mx-status.s-pending,.mx-status.s-reviewed{background:var(--m-warn-soft);color:var(--m-warn)}
 .mx-status.s-rejected{background:var(--m-danger-soft);color:var(--m-danger)}
 .mx-link{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:var(--m-danger);font-size:14px;font-weight:600}
 .mx-label{display:grid;gap:6px;margin:0 0 12px;color:var(--m-sub);font-size:14px;font-weight:600}

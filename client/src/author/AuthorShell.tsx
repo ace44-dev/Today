@@ -53,7 +53,7 @@ export default function AuthorShell() {
   ];
   const planItem = { label: 'Dars rejalari', path: `${base}/course-plans`, icon: BookOpenCheck, end: false };
   const ticketsItem = { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false };
-  const creditItem = { label: 'Kreditim', path: `${base}/credit`, icon: Landmark, end: false };
+  const creditItem = { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false };
   const items = [...bankItems, ...examItems, planItem, ticketsItem, creditItem];
   const inExams = examItems.some((item) => pathname.startsWith(item.path));
   const examsShown = examsOpen || inExams;

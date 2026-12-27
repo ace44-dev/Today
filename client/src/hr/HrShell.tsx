@@ -37,7 +37,7 @@ export default function HrShell() {
     { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
-    { label: 'Kreditim', path: `${base}/credit`, icon: Landmark },
+    { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark },
     ...(user?.role === 'examiner' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert }] : []),
   ];
   const items = allItems;

@@ -33,7 +33,7 @@ const navigation = [
     { label: 'Qayta ötiş', path: '/teacher/retakes', Icon: RotateCcw },
     { label: 'Tadbirlar', path: '/teacher/events', Icon: CalendarCheck },
     { label: 'Murojaatlar', path: '/teacher/tickets', Icon: MessageSquarePlus },
-    { label: 'Kreditim', path: '/teacher/credit', Icon: Landmark },
+    { label: 'Avans / Qarz', path: '/teacher/credit', Icon: Landmark },
   ] },
 ];
 const COLLAPSE_KEY = 'mg-collapsed';

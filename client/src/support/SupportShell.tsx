@@ -34,7 +34,7 @@ export default function SupportShell() {
     { label: 'Haftalik sörovnoma', path: `${base}/weekly-review`, icon: ClipboardList },
     { label: 'Oyligim', path: `${base}/earnings`, icon: Banknote },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
-    { label: 'Kreditim', path: `${base}/credit`, icon: Landmark },
+    { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';

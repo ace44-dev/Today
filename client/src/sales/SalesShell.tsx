@@ -33,7 +33,7 @@ export default function SalesShell() {
     { label: 'Reklama havolalari', path: `${base}/campaigns`, icon: Link2 },
     { label: 'Kutilayotgan guruhlar', path: `${base}/waiting-groups`, icon: Hourglass },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
-    { label: 'Kreditim', path: `${base}/credit`, icon: Landmark },
+    { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark },
     { label: 'Profil', path: `${base}/profile`, icon: UserRound },
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));

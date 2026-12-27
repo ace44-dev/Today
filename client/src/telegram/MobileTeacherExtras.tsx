@@ -165,7 +165,7 @@ export function MobileCoursePlan() {
   </div>;
 }
 
-/* ---------- Kreditim ---------- */
+/* ---------- Avans / Qarz ---------- */
 const firstInstallment = (amount: number, months: number) => Math.ceil(amount / months / 1000) * 1000;
 export function MobileCredit() {
   const [data, setData] = useState<{ profile: CreditProfile; loans: CreditLoan[] } | null>(null);
@@ -175,29 +175,29 @@ export function MobileCredit() {
   const load = useCallback(() => { getMyCredit().then(setData).catch((cause: Error) => setError(cause.message)); }, []);
   useEffect(() => { load(); }, [load]);
   const profile = data?.profile;
-  const hasOpen = (data?.loans ?? []).some((l) => ['pending', 'approved', 'active'].includes(l.status));
+  const hasOpen = (data?.loans ?? []).some((l) => ['pending', 'reviewed', 'approved', 'active'].includes(l.status));
   return <div className="mx-page">
-    <PageTitle title="Kreditim" lead="Foizsiz kredit: oylikdan teng bölib uşlab qolinadi." />
+    <PageTitle title="Avans / Qarz" lead="Foizsiz avans: Bosh moliyaçi va Yoshulli tasdiqlaydi, oylikdan teng bölib uşlanadi." />
     {error && <Notice tone="error">{error}</Notice>}
     {!data ? !error && <Loading /> : <>
       <div className="mx-hero">
-        <span>Kredit limiti</span>
+        <span>Eng köp so‘raş mumkin</span>
         <b>{profile!.eligible ? som(profile!.limit) : '—'}</b>
-        <small>Ball: {profile!.score ?? '—'} / 100{profile!.eligible ? ` · ${profile!.maxMonths} oygaça` : ''}</small>
+        {profile!.eligible && <small>{profile!.maxMonths} oygaça</small>}
       </div>
-      {!profile!.eligible && profile!.reasons.length > 0 && <div className="mx-reasons"><b>Hozir kredit ololmaysiz</b><ul>{profile!.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
-      {profile!.eligible && !hasOpen && <button type="button" className="m-btn is-block" onClick={() => setAsking(true)}>Kredit söraş</button>}
-      {profile!.parts.length > 0 && <section className="mx-section"><h2>Ball qanday yiğildi</h2><ul className="mx-plain">
-        {profile!.parts.map((part) => <li key={part.key}><span><b>{part.label}</b><small>{part.detail}</small></span><em>{part.value === null ? '—' : `${Math.round(part.value * 100)}%`}</em></li>)}
-      </ul></section>}
-      {data.loans.length > 0 && <section className="mx-section"><h2>Kreditlarim</h2><ul className="mx-cards">
+      {!profile!.eligible && profile!.reasons.length > 0 && <div className="mx-reasons"><b>Hozir so‘rab bölmaydi</b><ul>{profile!.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
+      {profile!.eligible && !hasOpen && <button type="button" className="m-btn is-block" onClick={() => setAsking(true)}>Avans söraş</button>}
+      <section className="mx-section"><h2>Mezonlar</h2><ul className="mx-plain">
+        {profile!.criteria.map((c) => <li key={c.key}><span><b>{c.label}</b><small>{c.detail}</small></span><em>{c.ok === null ? '—' : c.ok ? '✓' : '✕'}</em></li>)}
+      </ul></section>
+      {data.loans.length > 0 && <section className="mx-section"><h2>So‘rovlarim</h2><ul className="mx-cards">
         {data.loans.map((loan) => <li key={loan.id} className="mx-card"><div className="mx-card-pad">
           <span className="mx-row"><b>{som(loan.amount)} · {loan.months} oy</b><em className={`mx-status s-${loan.status}`}>{CREDIT_STATUS[loan.status]}</em></span>
           {loan.amount > 0 && ['active', 'paid'].includes(loan.status) && <><i className="mx-bar"><i style={{ width: `${Math.min(100, Math.round((loan.repaid / loan.amount) * 100))}%` }} /></i>
             <span className="mx-meta">Qaytarilgan: {som(loan.repaid)} / {som(loan.amount)}</span></>}
           {loan.reason && <p className="mx-desc">{loan.reason}</p>}
           {loan.decisionNote && <p className="mx-desc">Izoh: {loan.decisionNote}</p>}
-          {loan.status === 'pending' && <button type="button" className="mx-link" onClick={() => setCancelId(loan.id)}>Sörovni bekor qiliş</button>}
+          {(loan.status === 'pending' || loan.status === 'reviewed') && <button type="button" className="mx-link" onClick={() => setCancelId(loan.id)}>Sörovni bekor qiliş</button>}
         </div></li>)}
       </ul></section>}
     </>}
@@ -222,7 +222,7 @@ function CreditSheet({ profile, onClose, onDone }: { profile: CreditProfile; onC
     try { await requestCredit({ amount, months, reason: reason.trim() }); haptic.success(); onDone(); }
     catch (cause) { setError(fail(cause, 'Yuborib bölmadi.')); } finally { setBusy(false); }
   }
-  return <Sheet title="Kredit söraş" subtitle={`Eng köpi: ${som(profile.limit)}`} onClose={onClose}
+  return <Sheet title="Avans söraş" subtitle={`Eng köpi: ${som(profile.limit)}`} onClose={onClose}
     footer={<button type="button" className="m-btn is-block" disabled={!ok || busy} onClick={() => void send()}>{busy ? 'Yuborilmoqda…' : 'Sörov yuboriş'}</button>}>
     <label className="mx-label">Summa
       <input className="mx-input" inputMode="numeric" value={amount ? new Intl.NumberFormat('uz-UZ').format(amount) : ''} placeholder="0"

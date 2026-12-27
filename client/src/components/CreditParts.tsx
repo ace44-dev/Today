@@ -1,33 +1,23 @@
 import type { ReactNode } from "react";
 import { money } from "../admin/ui";
-import { EVENT_LABEL, type CreditLoan, type CreditScorePart } from "../services/creditsApi";
+import { EVENT_LABEL, type CreditCriterion, type CreditLoan } from "../services/creditsApi";
 
 const when = (value: string | null) => (value ? new Date(value).toLocaleString("uz-UZ", { dateStyle: "short", timeStyle: "short" }) : "—");
 
-/** Ball tarkibi: har ko'rsatkich qancha ball berganini va nima uchunligini ko'rsatadi. */
-export function ScoreParts({ parts }: { parts: CreditScorePart[] }) {
+/** Avans mezonlari: har biridan o'tdimi va nima uchun. */
+export function CriteriaList({ criteria }: { criteria: CreditCriterion[] }) {
   return (
     <ul className="space-y-2">
-      {parts.map((part) => (
-        <li key={part.key} className="text-sm">
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-medium text-gray-800">{part.label} <small className="text-gray-400">(og‘irligi {part.weight})</small></span>
-            <b className={part.value === null ? "text-gray-400" : "text-gray-900"}>{part.value === null ? "ma’lumot yöq" : `${Math.round(part.value * 100)}%`}</b>
-          </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100">
-            <div className="h-full rounded-full bg-green-500" style={{ width: `${part.value === null ? 0 : Math.round(part.value * 100)}%` }} />
-          </div>
-          <small className="text-gray-500">{part.detail}</small>
+      {criteria.map((c) => (
+        <li key={c.key} className="flex items-start gap-3 text-sm">
+          <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${c.ok === null ? "bg-gray-100 text-gray-400" : c.ok ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+            {c.ok === null ? "–" : c.ok ? "✓" : "✕"}
+          </span>
+          <span><b className="font-medium text-gray-800">{c.label}</b><br /><small className="text-gray-500">{c.detail}</small></span>
         </li>
       ))}
     </ul>
   );
-}
-
-export function ScoreBadge({ score, minScore }: { score: number | null; minScore?: number }) {
-  if (score === null) return <span className="text-gray-400">—</span>;
-  const ok = minScore === undefined || score >= minScore;
-  return <b className={ok ? "text-green-700" : "text-red-600"}>{score}</b>;
 }
 
 /** Qaytarish jadvali: har oy qancha ushlanishi va allaqachon ushlangani. */

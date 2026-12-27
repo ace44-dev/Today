@@ -39,8 +39,8 @@ export default function AccountantShell() {
     { label: 'Loyihalar (2+6)', path: `${base}/projects`, icon: Scale, end: false },
     { label: 'Röyxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false },
-    { label: 'Kreditim', path: `${base}/credit`, icon: Landmark, end: false },
-    ...(user?.role === 'chief_accountant' ? [{ label: 'Kreditlar', path: `${base}/credits`, icon: Landmark, end: false }] : []),
+    { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false },
+    ...(user?.role === 'chief_accountant' ? [{ label: 'Avans / Qarz so‘rovlari', path: `${base}/credits`, icon: Landmark, end: false }] : []),
     ...(user?.role === 'chief_accountant' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert, end: false }] : []),
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));

@@ -4,12 +4,12 @@ import { cancelCredit, getMyCredit, requestCredit, STATUS_CLASS, STATUS_LABEL, t
 import { ErrorNote } from "../admin/studentUi";
 import { Badge, inputClass, money, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
 import MoneyInput from "./MoneyInput";
-import { LoanHistory, LoanProgress, ScoreParts } from "./CreditParts";
+import { CriteriaList, LoanHistory, LoanProgress } from "./CreditParts";
 
 /** Birinchi bo'lak (so'm): 1000 ga yuqoriga yaxlitlangan teng bo'lak (serverdagi `installmentPlan` bilan bir xil). */
 const firstInstallment = (amount: number, months: number) => Math.ceil(amount / months / 1000) * 1000;
 
-/** "Mening kreditim": xodimning ball, limit va foizsiz kredit so'rovi. */
+/** "Avans / Qarz": xodim mezonlardan o'tsa foizsiz avans so'raydi; Bosh moliyachi va Yoshulli tasdiqlaydi. */
 export default function MyCreditPage() {
   const [data, setData] = useState<{ profile: CreditProfile; loans: CreditLoan[] } | null>(null);
   const [error, setError] = useState("");
@@ -19,35 +19,27 @@ export default function MyCreditPage() {
   const profile = data?.profile;
   return (
     <div className="space-y-4">
-      <PageHeader icon={<Landmark size={22} />} title="Mening kreditim" description="Ishingiz va ko‘rsatkichlaringizga qarab foizsiz kredit. Qaytarish oylikdan avtomatik ushlanadi." />
+      <PageHeader icon={<Landmark size={22} />} title="Avans / Qarz so‘rovi" description="Foizsiz avans: so‘rovni Bosh moliyaçi, keyin Yoshulli tasdiqlaydi. Qaytariş har oy oylikdan avtomatik uşlanadi." />
       <ErrorNote message={error} />
       {!data && !error && <p className="py-10 text-center text-sm text-gray-400">Yuklanmoqda…</p>}
 
       {profile && (
         <section className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-gray-200 bg-white p-5">
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <div className="text-xs font-medium text-gray-500">Sizning balingiz</div>
-                <div className={`text-4xl font-bold ${profile.score === null ? "text-gray-400" : "text-gray-900"}`}>{profile.score ?? "—"}<small className="text-base font-medium text-gray-400"> / 100</small></div>
-              </div>
-              <div className="text-right">
-                <div className="text-xs font-medium text-gray-500">Kredit limiti</div>
-                <div className={`text-2xl font-bold ${profile.eligible ? "text-green-700" : "text-gray-400"}`}>{profile.eligible ? money(profile.limit) : "—"}</div>
-              </div>
-            </div>
+            <div className="text-xs font-medium text-gray-500">Eng köp so‘raş mumkin</div>
+            <div className={`text-3xl font-bold ${profile.eligible ? "text-green-700" : "text-gray-400"}`}>{profile.eligible ? money(profile.limit) : "—"}</div>
             {profile.eligible
-              ? <p className="mt-3 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">Siz {money(profile.limit)} gacha, {profile.maxMonths} oygacha foizsiz kredit so‘ray olasiz.</p>
+              ? <p className="mt-3 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">Siz {money(profile.limit)} gaça, {profile.maxMonths} oygaça foizsiz avans so‘ray olasiz.</p>
               : (
                 <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <b>Hozir kredit so‘rab bölmaydi:</b>
+                  <b>Hozir so‘rab bölmaydi:</b>
                   <ul className="mt-1 list-disc pl-5">{profile.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
                 </div>
               )}
           </div>
           <div className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h2 className="mb-3 text-sm font-semibold text-gray-700">Ball nimalardan tashkil topgan</h2>
-            <ScoreParts parts={profile.parts} />
+            <h2 className="mb-3 text-sm font-semibold text-gray-700">Mezonlar</h2>
+            <CriteriaList criteria={profile.criteria} />
           </div>
         </section>
       )}
@@ -56,7 +48,7 @@ export default function MyCreditPage() {
 
       {data && data.loans.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-base font-bold text-gray-900">Kreditlarim</h2>
+          <h2 className="text-base font-bold text-gray-900">So‘rovlarim</h2>
           {data.loans.map((loan) => <LoanCard key={loan.id} loan={loan} onChange={load} />)}
         </section>
       )}
@@ -83,7 +75,7 @@ function RequestForm({ profile, onDone }: { profile: CreditProfile; onDone: () =
 
   return (
     <form onSubmit={submit} className="space-y-3 rounded-2xl border border-gray-200 bg-white p-5">
-      <h2 className="text-base font-bold text-gray-900">Kredit so‘rash</h2>
+      <h2 className="text-base font-bold text-gray-900">Avans so‘raş</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-semibold text-gray-700">Summa (söm)
           <div className="mt-1"><MoneyInput value={amount} min={0} max={profile.limit} onChange={(event) => setAmount(Number(event.target.value) || 0)} className={inputClass} /></div>
@@ -121,7 +113,7 @@ function LoanCard({ loan, onChange }: { loan: CreditLoan; onChange: () => void }
       {loan.decisionNote && <p className="mt-1 text-sm text-gray-600">Izoh: {loan.decisionNote}</p>}
       {(loan.status === "active" || loan.status === "paid") && <div className="mt-3"><LoanProgress loan={loan} /></div>}
       <LoanHistory events={loan.events} />
-      {loan.status === "pending" && <button type="button" disabled={busy} onClick={cancel} className={`${secondaryButton} mt-3`}>So‘rovni bekor qilish</button>}
+      {(loan.status === "pending" || loan.status === "reviewed") && <button type="button" disabled={busy} onClick={cancel} className={`${secondaryButton} mt-3`}>So‘rovni bekor qilish</button>}
     </article>
   );
 }

@@ -444,7 +444,7 @@ export default function TelegramTeacherApp() {
         <small>+{monthPoints.earned} olingan · {monthPoints.revoked} bekor qilingan (ming söm)</small>
       </button>
       <ul className="m-menu">
-        {([['plan', 'Kurs rejasi', <BookOpenCheck size={18} />], ['results', 'Natijalar', <Trophy size={18} />], ['retakes', 'Qayta ötiş', <RotateCcw size={18} />], ['credit', 'Kreditim', <Landmark size={18} />]] as const).map(([id, label, icon]) =>
+        {([['plan', 'Kurs rejasi', <BookOpenCheck size={18} />], ['results', 'Natijalar', <Trophy size={18} />], ['retakes', 'Qayta ötiş', <RotateCcw size={18} />], ['credit', 'Avans / Qarz', <Landmark size={18} />]] as const).map(([id, label, icon]) =>
           <li key={id}><button type="button" onClick={() => setView(id)}>
             <span className="m-ico">{icon}</span>
             <span className="m-menu-t">{label}</span>
