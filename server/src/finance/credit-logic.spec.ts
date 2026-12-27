@@ -4,15 +4,12 @@ import {
 
 describe('advance criteria and limit', () => {
   const crit = (over: Partial<Parameters<typeof advanceCriteria>[0]> = {}) => advanceCriteria({
-    tenureMonths: 8, fines3m: 0, kpi3m: 50_000, basis: 3_000_000, settings: DEFAULT_SETTINGS, ...over,
+    tenureMonths: 8, kpi3m: 50_000, basis: 3_000_000, settings: DEFAULT_SETTINGS, ...over,
   });
 
-  it('checks tenure, fines against a share of the salary, and KPI', () => {
-    expect(crit().map((c) => [c.key, c.ok])).toEqual([['tenure', true], ['fines', true], ['kpi', true]]);
+  it('checks tenure and KPI (fines do not matter)', () => {
+    expect(crit().map((c) => [c.key, c.ok])).toEqual([['tenure', true], ['kpi', true]]);
     expect(crit({ tenureMonths: 2 }).find((c) => c.key === 'tenure')?.ok).toBe(false);
-    // 20% of 3 000 000 = 600 000: equal passes, more fails
-    expect(crit({ fines3m: 600_000 }).find((c) => c.key === 'fines')?.ok).toBe(true);
-    expect(crit({ fines3m: 600_001 }).find((c) => c.key === 'fines')?.ok).toBe(false);
     expect(crit({ kpi3m: -1 }).find((c) => c.key === 'kpi')?.ok).toBe(false);
   });
 
@@ -31,7 +28,6 @@ describe('advance criteria and limit', () => {
     expect(eligibility({ ...base, role: 'publisher' }).eligible).toBe(false);
     expect(eligibility({ ...base, role: 'branch' }).eligible).toBe(false);
     expect(eligibility({ ...base, criteria: crit({ tenureMonths: 1 }) }).reasons.join(' ')).toContain('Kamida 3 oy');
-    expect(eligibility({ ...base, criteria: crit({ fines3m: 900_000 }) }).reasons.join(' ')).toContain('jarima');
     expect(eligibility({ ...base, criteria: crit({ kpi3m: null }) }).eligible).toBe(true);
     expect(eligibility({ ...base, openLoan: true }).eligible).toBe(false);
     expect(eligibility({ ...base, basis: 0 }).eligible).toBe(false);

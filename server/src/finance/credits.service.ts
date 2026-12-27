@@ -42,7 +42,7 @@ const LOAN_SELECT = `
     LEFT JOIN users rb ON rb.id = l.reviewed_by
     LEFT JOIN users pb ON pb.id = l.disbursed_by`;
 
-type SettingsRow = { disabledRoles: string[]; minTenureMonths: number; maxFineShare: number; minKpi: string | number; maxMonths: number; maxMultiplier: string | number };
+type SettingsRow = { disabledRoles: string[]; minTenureMonths: number; minKpi: string | number; maxMonths: number; maxMultiplier: string | number };
 /** So'rov holatlari: pul berilguncha "ochiq" hisoblanadi (bitta xodimda bittadan ortiq bo'lmaydi). */
 const OPEN = `('pending', 'reviewed', 'approved', 'active')`;
 
@@ -58,7 +58,7 @@ export class CreditsService {
 
   async getSettings(db: DataSource | EntityManager = this.dataSource): Promise<CreditSettings> {
     const [row]: SettingsRow[] = await db.query(
-      `SELECT disabled_roles AS "disabledRoles", min_tenure_months AS "minTenureMonths", max_fine_share AS "maxFineShare", min_kpi AS "minKpi",
+      `SELECT disabled_roles AS "disabledRoles", min_tenure_months AS "minTenureMonths", min_kpi AS "minKpi",
               max_months AS "maxMonths", max_multiplier AS "maxMultiplier" FROM credit_settings WHERE id = 1`);
     if (!row) return DEFAULT_SETTINGS;
     return { ...row, minKpi: Number(row.minKpi), maxMultiplier: Number(row.maxMultiplier) };
@@ -69,14 +69,13 @@ export class CreditsService {
     const next: CreditSettings = {
       disabledRoles: dto.disabledRoles ?? current.disabledRoles,
       minTenureMonths: dto.minTenureMonths ?? current.minTenureMonths,
-      maxFineShare: dto.maxFineShare ?? current.maxFineShare,
       minKpi: dto.minKpi ?? current.minKpi,
       maxMonths: dto.maxMonths ?? current.maxMonths,
       maxMultiplier: dto.maxMultiplier ?? current.maxMultiplier,
     };
     await this.dataSource.query(
-      `UPDATE credit_settings SET disabled_roles = $1, min_tenure_months = $2, max_fine_share = $3, min_kpi = $4, max_months = $5, max_multiplier = $6, updated_at = now() WHERE id = 1`,
-      [next.disabledRoles, next.minTenureMonths, next.maxFineShare, next.minKpi, next.maxMonths, next.maxMultiplier]);
+      `UPDATE credit_settings SET disabled_roles = $1, min_tenure_months = $2, min_kpi = $3, max_months = $4, max_multiplier = $5, updated_at = now() WHERE id = 1`,
+      [next.disabledRoles, next.minTenureMonths, next.minKpi, next.maxMonths, next.maxMultiplier]);
     void actor;
     return next;
   }
@@ -108,17 +107,12 @@ export class CreditsService {
       basis = Math.round((paid?.total ?? 0) / 3);
     }
 
-    let fines3m = 0;
-    if (user.employeeId) {
-      const [fines] = await this.dataSource.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM hr_fines WHERE employee_id = $1 AND month = ANY($2::text[])`, [user.employeeId, window]);
-      fines3m = fines.total;
-    }
     let kpi3m: number | null = null;
     if (KPI_CREDIT_ROLES.includes(user.role)) {
       const [kpi] = await this.dataSource.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM kpi_entries WHERE user_id = $1 AND period = ANY($2::text[])`, [userId, window]);
       kpi3m = kpi.total;
     }
-    const criteria = advanceCriteria({ tenureMonths, fines3m, kpi3m, basis, settings });
+    const criteria = advanceCriteria({ tenureMonths, kpi3m, basis, settings });
     const [open] = await this.dataSource.query(`SELECT 1 FROM credit_loans WHERE user_id = $1 AND status IN ${OPEN} LIMIT 1`, [userId]);
     let { eligible, reasons } = eligibility({
       role: user.role, active: user.active && user.employeeStatus !== 'dismissed', settings, basis, criteria, openLoan: Boolean(open),

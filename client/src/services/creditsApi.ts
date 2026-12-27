@@ -3,7 +3,7 @@ import { adminApi } from "./adminApi";
 export type CreditStatus = "pending" | "reviewed" | "approved" | "active" | "paid" | "rejected" | "cancelled";
 
 /** Avans mezoni: `ok: null` — bu lavozimga tegishli emas. */
-export interface CreditCriterion { key: "tenure" | "fines" | "kpi"; label: string; ok: boolean | null; detail: string }
+export interface CreditCriterion { key: "tenure" | "kpi"; label: string; ok: boolean | null; detail: string }
 
 export interface CreditProfile {
   userId: number; fullName: string; role: string;
@@ -24,7 +24,7 @@ export interface CreditLoan {
 }
 
 export interface CreditSettings {
-  disabledRoles: string[]; minTenureMonths: number; maxFineShare: number; minKpi: number; maxMonths: number; maxMultiplier: number;
+  disabledRoles: string[]; minTenureMonths: number; minKpi: number; maxMonths: number; maxMultiplier: number;
 }
 
 export const getMyCredit = () => adminApi<{ profile: CreditProfile; loans: CreditLoan[] }>("/credits/me");

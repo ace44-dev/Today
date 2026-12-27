@@ -1,5 +1,5 @@
 /**
- * Avans / Qarz so'rovi (sobiq "Kredit", foizsiz): ball yo'q, oddiy mezonlar tekshiriladi (ishlagan muddat, jarimalar, KPI).
+ * Avans / Qarz so'rovi (sobiq "Kredit", foizsiz): ball yo'q, oddiy mezonlar tekshiriladi (ishlagan muddat, KPI).
  * Hamma qoida shu yerda (DB siz), `credit-logic.spec.ts` da sinalgan.
  */
 
@@ -16,8 +16,6 @@ export const LIMIT_STEP = 10_000;
 export interface CreditSettings {
   disabledRoles: string[];
   minTenureMonths: number;
-  /** So'nggi 3 oydagi jarimalar oylikning shu foizidan oshmasligi kerak. */
-  maxFineShare: number;
   /** So'nggi 3 oydagi KPI kamida shu summa bo'lishi kerak (KPI'si bor lavozimlar uchun; 0 — manfiy bo'lmasa bo'ldi). */
   minKpi: number;
   maxMonths: number;
@@ -27,7 +25,6 @@ export interface CreditSettings {
 export const DEFAULT_SETTINGS: CreditSettings = {
   disabledRoles: DEFAULT_DISABLED_ROLES,
   minTenureMonths: 3,
-  maxFineShare: 20,
   minKpi: 0,
   maxMonths: 6,
   maxMultiplier: 3,
@@ -35,17 +32,15 @@ export const DEFAULT_SETTINGS: CreditSettings = {
 
 const fmt = (value: number) => `${new Intl.NumberFormat('ru-RU').format(Math.round(value))} söm`;
 
-export type CriterionKey = 'tenure' | 'fines' | 'kpi';
+export type CriterionKey = 'tenure' | 'kpi';
 /** `ok: null` — bu lavozimga tegishli emas (hisobga olinmaydi). */
 export interface Criterion { key: CriterionKey; label: string; ok: boolean | null; detail: string }
 
 /** Mezonlar ro'yxati: xodim va rahbar nimadan o'tgani va nimadan o'tmaganini bir qarashda ko'radi. */
-export function advanceCriteria(input: { tenureMonths: number; fines3m: number; kpi3m: number | null; basis: number; settings: CreditSettings }): Criterion[] {
+export function advanceCriteria(input: { tenureMonths: number; kpi3m: number | null; basis: number; settings: CreditSettings }): Criterion[] {
   const { settings } = input;
-  const fineCap = Math.round((input.basis * settings.maxFineShare) / 100);
   return [
     { key: 'tenure', label: 'Ishlagan muddati', ok: input.tenureMonths >= settings.minTenureMonths, detail: `${input.tenureMonths} oy (kamida ${settings.minTenureMonths} oy kerak)` },
-    { key: 'fines', label: 'Jarimalar (so‘nggi 3 oy)', ok: input.fines3m <= fineCap, detail: `${fmt(input.fines3m)} (ruxsat: ${fmt(fineCap)} gaça, oylikning ${settings.maxFineShare}%)` },
     input.kpi3m === null
       ? { key: 'kpi', label: 'KPI (so‘nggi 3 oy)', ok: null, detail: 'Bu lavozimda KPI yöq' }
       : { key: 'kpi', label: 'KPI (so‘nggi 3 oy)', ok: input.kpi3m >= settings.minKpi, detail: `${fmt(input.kpi3m)} (kamida ${fmt(settings.minKpi)} kerak)` },
@@ -74,7 +69,6 @@ export function eligibility(input: EligibilityInput): { eligible: boolean; reaso
   for (const c of input.criteria) {
     if (c.ok !== false) continue;
     if (c.key === 'tenure') reasons.push(`Kamida ${input.settings.minTenureMonths} oy işlagan bölişingiz kerak: ${c.detail}.`);
-    else if (c.key === 'fines') reasons.push(`So‘nggi 3 oydagi jarimalar köp: ${c.detail}.`);
     else reasons.push(`KPI yetarli emas: ${c.detail}.`);
   }
   return { eligible: reasons.length === 0, reasons };

@@ -193,7 +193,6 @@ function SettingsTab() {
       <ErrorNote message={error} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm font-semibold text-gray-700">Kamida ishlagan muddat (oy){number(settings.minTenureMonths, (v) => set("minTenureMonths", v), { min: 0, max: 120 })}</label>
-        <label className="text-sm font-semibold text-gray-700">Jarimalar oylikning necha % idan oshmasin (so‘nggi 3 oy){number(settings.maxFineShare, (v) => set("maxFineShare", v), { min: 0, max: 100 })}</label>
         <label className="text-sm font-semibold text-gray-700">KPI kamida (söm, so‘nggi 3 oy){number(settings.minKpi, (v) => set("minKpi", v), { min: -1_000_000_000, max: 1_000_000_000, step: 1000 })}</label>
         <label className="text-sm font-semibold text-gray-700">Eng uzoq muddat (oy){number(settings.maxMonths, (v) => set("maxMonths", v), { min: 1, max: 36 })}</label>
         <label className="text-sm font-semibold text-gray-700">Eng köp summa: oylikning necha baravari{number(settings.maxMultiplier, (v) => set("maxMultiplier", v), { min: 0.1, max: 10, step: 0.1 })}</label>

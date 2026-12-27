@@ -34,7 +34,6 @@ class ReviewDto {
 class SettingsDto {
   @IsOptional() @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(30, { each: true }) disabledRoles?: string[];
   @IsOptional() @IsInt() @Min(0) @Max(120) minTenureMonths?: number;
-  @IsOptional() @IsInt() @Min(0) @Max(100) maxFineShare?: number;
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(-1_000_000_000) @Max(1_000_000_000) minKpi?: number;
   @IsOptional() @IsInt() @Min(1) @Max(36) maxMonths?: number;
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.1) @Max(10) maxMultiplier?: number;
