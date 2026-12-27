@@ -148,7 +148,7 @@ export type HrPracticeCheck = { correct: boolean | null; correctAnswer: string |
 export const hrPractice = (token: string) => request<HrPracticePaper[]>('/hr/me/practice', token);
 export type HrGuideItem = {
   id: number; title: string; description: string | null; coverUrl: string | null; kind: 'public' | 'main'; updatedAt: string;
-  lessonCount: number; done: number;
+  departmentName: string | null; lessonCount: number; done: number;
 };
 export type HrLessonFile = { url: string; name: string };
 export type HrQuizQuestion = { text: string; options: string[] };

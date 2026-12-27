@@ -44,8 +44,12 @@ export default function HrGuidesPage() {
             <EmptyState icon={<BookOpen size={34} />} title="Kurslar yöq" text="Birinçi kursni qöşing: masalan «Birinçi kun» yoki «Menejer standarti»." />
           </div>
         ) : (
+          <div className="space-y-6">
+          {groupByDepartment(guides).map(([dept, items]) => (
+          <section key={dept} className="space-y-3">
+            <h2 className="text-sm font-semibold text-gray-700">{dept} <span className="font-normal text-gray-400">{items.length}</span></h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {guides.map((g) => (
+            {items.map((g) => (
               <button key={g.id} type="button" onClick={() => setOpenId(g.id)}
                 className="overflow-hidden rounded-2xl border border-gray-200 bg-white text-left transition hover:border-green-300 hover:shadow-sm">
                 <div className="grid aspect-[16/7] place-items-center bg-gradient-to-br from-green-50 to-slate-100">
@@ -64,11 +68,21 @@ export default function HrGuidesPage() {
               </button>
             ))}
           </div>
+          </section>
+          ))}
+          </div>
         )}
       {creating && <CourseDialog structure={structure} onClose={() => setCreating(false)}
         onSaved={async (saved) => { setCreating(false); await load(); setOpenId(saved.id); }} />}
     </div>
   );
+}
+
+/** Kurslar bo'lim bo'yicha (Sotuv, Servis, Moliya...); bo'limsizlari "Umumiy" ostida birinchi. */
+function groupByDepartment(guides: HrGuide[]): [string, HrGuide[]][] {
+  const map = new Map<string, HrGuide[]>();
+  for (const g of guides) { const k = g.departmentName ?? "Umumiy (hamma uçun)"; map.set(k, [...(map.get(k) ?? []), g]); }
+  return [...map.entries()].sort(([a], [b]) => (a.startsWith("Umumiy") ? -1 : b.startsWith("Umumiy") ? 1 : a.localeCompare(b)));
 }
 
 type Tab = "lessons" | "learners";

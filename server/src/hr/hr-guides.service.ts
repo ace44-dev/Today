@@ -220,13 +220,14 @@ export class HrGuidesService {
   async forEmployee(employeeId: number) {
     return this.dataSource.query(
       `SELECT g.id, g.title, g.description, g.cover_url AS "coverUrl", g.kind, g.updated_at AS "updatedAt",
+              (SELECT d.name FROM hr_departments d WHERE d.id = g.department_id) AS "departmentName",
               (SELECT count(*)::int FROM hr_guide_lessons l WHERE l.guide_id = g.id) AS "lessonCount",
               (SELECT count(*)::int FROM hr_guide_lessons l LEFT JOIN hr_guide_progress p ON p.lesson_id = l.id AND p.employee_id = e.id
                 WHERE l.guide_id = g.id AND ${LESSON_DONE}) AS "done",
               NULL AS "exam"
          FROM employees e JOIN hr_guides g ON g.is_published AND ${ELIGIBLE}
         WHERE e.id = $1
-        ORDER BY g.sort, g.id DESC`,
+        ORDER BY g.department_id NULLS FIRST, g.sort, g.id DESC`,
       [employeeId],
     );
   }
