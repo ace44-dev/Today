@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, BookOpen, FileDown, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users, Wand2,
+  ArrowDown, ArrowLeft, ArrowUp, BookOpen, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users, Wand2,
 } from "lucide-react";
 import {
   addGuideLesson, createGuide, deleteGuide, deleteGuideLesson, getGuide, getGuideProgress, getHrStructure,
@@ -15,6 +15,7 @@ import { ErrorNote } from "./studentUi";
 import QuizEditor from "./QuizEditor";
 import { cleanQuiz, quizError } from "./quizError";
 import QuestionFileTools from "../components/QuestionFileTools";
+import { QUESTION_RULE } from "../components/questionFormat";
 import { adminApi } from "../services/adminApi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
@@ -336,12 +337,11 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold text-gray-700">Dars testi (maşq, jarima yöq) <span className="font-normal text-gray-400">{quiz.length} / 50</span></span>
           <div className="flex flex-wrap items-center gap-2">
-            <a href="/namuna-yoriqnoma-test.pdf" download className={secondaryButton}><FileDown size={15} />Namuna PDF</a>
             <QuestionFileTools title={title || "Dars testi"} questions={quiz} limit={50}
               onImport={(added, note) => { setQuiz((c) => [...c, ...added.map(({ text, options, correct }) => ({ text, options, correct }))].slice(0, 50)); setNotice(note); }} />
           </div>
         </div>
-        <p className="text-xs text-gray-500">Eng oson yöli: savollarni Word, PDF yoki Excel faylda yozib «Yuklaş» ni bosing yoki pastdagi oynaga nusxa qöyib «Savollarga aylantiriş» ni bosing. Qanday yoziliş «Namuna PDF» da körsatilgan.</p>
+        <p className="text-xs text-gray-500">{QUESTION_RULE} Faylni «Yuklaş» bilan yuboring yoki pastdagi oynaga nusxa qöyib «Savollarga aylantiriş» ni bosing.</p>
         <PasteQuestions disabled={quiz.length >= 50} onImport={(added, note) => { setQuiz((c) => [...c, ...added].slice(0, 50)); setNotice(note); }} />
         {notice && <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{notice}</p>}
         <QuizEditor value={quiz} onChange={setQuiz} max={50} />

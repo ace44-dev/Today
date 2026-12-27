@@ -256,6 +256,10 @@ button.au-link:hover { text-decoration: underline; }
 .au-files { display: grid; gap: 8px; }
 .au-files-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .au-files-btn { cursor: pointer; }
+/* .au-form label ustun (grid) qiladi: fayl tugmalari ikonka va matn bir qatorda turishi kerak. */
+.au-files-pick .au-files-btn { display: inline-flex; gap: 8px; }
+.au-sample-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: #0f1b33; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.au-sample-link:hover { color: #15803d; }
 .au-file-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; }
 .au-file-list li { display: flex; align-items: center; gap: 8px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; padding: 6px 10px; font-size: 13px; }
 .au-file-list li > svg { flex: 0 0 auto; color: #6b7280; }

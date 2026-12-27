@@ -92,7 +92,7 @@ export class ExamController {
   /** Fayldan savol import: matn (.txt), .json yoki .csv (2 MB gacha). `subject` va `level` — fayl o'zida bermagan qiymatlar uchun. */
   @Post('questions/import')
   @Roles(...QUESTION_MANAGERS)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   importQuestions(
     @UploadedFile() file?: { originalname: string; buffer: Buffer },
     @Query('subject') subject?: string,

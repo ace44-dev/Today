@@ -9,6 +9,8 @@ import { returnedRows } from '../common/returned-rows.js';
 import { ExamSubjectsService } from '../exam-papers/exam-subjects.service.js';
 import type { ExamQuestion } from './exam-scoring.js';
 import { looksLikeQuestionText, parseQuestionText } from './question-text-import.js';
+import { readPdfPages } from '../common/pdf-text.js';
+import { docxToText } from '../common/document-text.js';
 import { EXAM_LEVEL_COUNT, EXAM_MAX_QUESTIONS_PER_LEVEL, EXAM_MIN_QUESTIONS_PER_LEVEL, EXAM_QUESTIONS_PER_LEVEL } from './exam-scoring.js';
 import type {
   CreateExamQuestionDto,
@@ -317,7 +319,13 @@ export class ExamService {
    */
   async importQuestions(filename: string, buffer: Buffer, defaults: { subject?: string; level?: number } = {}) {
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-    const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
+    // PDF va Word ham qabul qilinadi: ulardan matn olinib, oddiy matn qoidasi bilan o'qiladi.
+    const text = ext === 'pdf'
+      ? (await readPdfPages(buffer, { maxPages: 80, noTextMessage: 'Bu PDF da öqiladigan matn topilmadi (skaner yoki rasm). Matnli PDF, Word yoki TXT yuboring.' })).join('\n')
+      : ext === 'docx' ? docxToText(buffer) : buffer.toString('utf8').replace(/^\uFEFF/, '');
+    if ((ext === 'pdf' || ext === 'docx') && !looksLikeQuestionText(text)) {
+      throw new BadRequestException("Fayldan savol topilmadi. «Namuna PDF» dagi tartibda yozing: 1. savol, A) B) C) variantlar, töğri javob yonida *.");
+    }
     const errors: string[] = [];
     let rows: CreateExamQuestionDto[];
     if (ext !== 'json' && looksLikeQuestionText(text)) {

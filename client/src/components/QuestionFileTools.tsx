@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
-import { Download, Eye, Upload } from 'lucide-react';
+import { Download, Eye, FileDown, Upload } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { downloadQuestionTemplate, openCheckSheet, type ToolQuestion } from './questionFiles';
 import { secondaryButton } from '../admin/ui';
+import { SAMPLE_PDF_URL } from './questionFormat';
 
 type ImportResult = { questions: ToolQuestion[]; skipped: number; source: 'ai' | 'excel'; needsReview: number };
 
 /**
- * Test kiritiladigan joydagi uch tugma: Namuna (fanga mos Excel), Yuklash (Excel/PDF/Word/TXT), Tekshirish (çop etiş).
+ * Test kiritiladigan joydagi tugmalar: Namuna PDF (yozish qoidasi), Namuna Excel (fanga mos), Yuklash (Excel/PDF/Word/TXT), Tekshirish (çop etiş).
  * `limit` berilsa, yuklangan savollar shu songacha kesiladi.
  */
 export default function QuestionFileTools({ subject, title, questions, onImport, showTemplate = true, limit }: {
@@ -50,7 +51,8 @@ export default function QuestionFileTools({ subject, title, questions, onImport,
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {showTemplate && <button type="button" className={secondaryButton} onClick={() => void downloadTemplate()}><Download size={15} />Namuna</button>}
+      {showTemplate && <a href={SAMPLE_PDF_URL} download className={secondaryButton}><FileDown size={15} />Namuna PDF</a>}
+      {showTemplate && <button type="button" className={secondaryButton} onClick={() => void downloadTemplate()}><Download size={15} />Namuna Excel</button>}
       <button type="button" className={secondaryButton} disabled={busy || (limit !== undefined && questions.length >= limit)} onClick={() => fileRef.current?.click()}>
         <Upload size={15} />{busy ? 'Yuklanmoqda…' : 'Yuklaş'}
       </button>

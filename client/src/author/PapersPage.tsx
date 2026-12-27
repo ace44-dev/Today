@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Archive, ArchiveRestore, Copy, FilePlus2, FileText, FolderOpen, Headphones, KeyRound, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FileDown, FilePlus2, FileText, FolderOpen, Headphones, KeyRound, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
 import { uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
 import { createPaper, deletePaper, duplicatePaper, getPapers, importPaperPdfs, setPaperStatus, type PaperKind, type PaperSkill, type PaperStatus, type PaperSummary } from "../services/academicApi";
 import { useAuthorScope } from "./authorScope";
+import { SAMPLE_PDF_URL } from "../components/questionFormat";
 import { Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "../admin/ui";
 import { ErrorNote } from "../admin/studentUi";
 import { isEnglishSubject, KIND_LABEL, SKILL_LABEL, STATUS_LABEL } from "./authorUi";
@@ -277,6 +278,7 @@ function PapersList({ page }: { page: PaperPage }) {
                 </label>
               </div>
               <span className="au-hint">Papka tanlang (masalan «1-varaq»): ichidagi papka nomlari bölim bölib oladi (Listening, Reading, Writing, Speaking). PDF, Word (.docx) va matn (.txt), {MAX_DOCS} tagaça fayl, hammasi birgalikda 150 sahifagaça. Nomida «javob» yoki «answers» bölgan fayl javoblar kaliti hisoblanadi.</span>
+              <a className="au-sample-link" href={SAMPLE_PDF_URL} download><FileDown size={15} /> Savol va javobni yozish namunasi (PDF)</a>
               {(pdfFiles.length > 0 || pdfAudio.length > 0) && (
                 <ul className="au-file-list">
                   {pdfFiles.map((item, index) => (

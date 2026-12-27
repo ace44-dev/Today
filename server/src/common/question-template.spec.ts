@@ -15,6 +15,14 @@ describe('question template', () => {
     expect(parsed.questions).toHaveLength(2);
     expect(parsed.questions[0].options.length).toBeGreaterThanOrEqual(2);
   });
+  it('shablonda A–F ustunlari bor: 5 va 6 variantli savol ham o‘qiladi', async () => {
+    const buffer = await buildQuestionTemplate(undefined);
+    const rows = await rowsOf(buffer);
+    expect(rows[0].slice(0, 7)).toEqual(['Savol', 'A', 'B', 'C', 'D', 'E', 'F']);
+    const parsed = parseSheetRows(rows);
+    expect(parsed.questions.map((q) => q.options.length)).toEqual([4, 5]);
+    expect(parsed.questions[1].correct).toBe(2);
+  });
   it('fanga qarab namuna: matematika, ingliz tili, boshqa fan', () => {
     expect(subjectSample('Matematika')[0][0]).toMatch(/\d/);
     expect(subjectSample('Ingliz tili')[0][0]).toMatch(/[A-Za-z]{3}/);

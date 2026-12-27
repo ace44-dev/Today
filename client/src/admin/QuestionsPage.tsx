@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { CircleHelp, ClipboardPaste, Download, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { CircleHelp, ClipboardPaste, FileDown, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import {
   createExamQuestion,
   deleteExamQuestion,
@@ -15,16 +15,17 @@ import {
 import { Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { ErrorNote } from "./studentUi";
+import { QUESTION_RULE, SAMPLE_PDF_URL } from "../components/questionFormat";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const LEVEL_NAMES = ["1-bosqich (oson)", "2-bosqiç (örta)", "3-bosqich (murakkab)"];
 const REQUIRED_PER_LEVEL = 5; // server ham shuni talab qiladi (har bosqichda kamida 5; test 15 tagacha oladi)
 
-/** Matn formati namunasi: muallif Word yoki Telegramdan shu ko'rinishda nusxalaydi. */
+/** Matn oynasidagi misol: hamma joydagi umumiy qoida (namuna PDF) bilan bir xil, faqat bosqiç sarlavhasi qo'shiladi. */
 const SAMPLE_TEXT = `1-bosqich
 1. Kuchning SI birligi?
 A) Joul
-*B) Nyuton
+B) Nyuton *
 C) Vatt
 D) Paskal
 
@@ -33,24 +34,15 @@ A) Kilogramm
 B) Gramm
 C) Tonna
 D) Milligramm
-Javob: A
+E) Funt
+Javoblar: 2-A
 
 2-bosqich
 1. Tezlikni topish formulasi?
 A) v = s * t
-*B) v = s / t
+B) v = s / t *
 C) v = t / s
-D) v = s + t
 `;
-
-function downloadSample() {
-  const url = URL.createObjectURL(new Blob([SAMPLE_TEXT], { type: "text/plain;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "savollar-namuna.txt";
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 /** CEFR/IELTS kursi uçun qabul savol banki emas, skill varağı (Listening, Reading, Writing) bilan öttadi. */
 const SKILL_ENTRANCE: Record<string, { slug: string; text: string }> = {
@@ -219,10 +211,11 @@ export default function QuestionsPage() {
           <input
             ref={fileInput}
             type="file"
-            accept=".txt,.json,.csv"
+            accept=".pdf,.docx,.txt,.json,.csv"
             className="hidden"
             onChange={(e) => void onImportFile(e)}
           />
+          <a href={SAMPLE_PDF_URL} download className={secondaryButton}><FileDown size={16} /> Namuna PDF</a>
           <button type="button" disabled={!subject} onClick={() => setPasting(true)} className={secondaryButton}>
             <ClipboardPaste size={16} /> Matndan yuklaş
           </button>
@@ -510,15 +503,14 @@ function PasteDialog({ subject, level, busy, onClose, onImport }: {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={SAMPLE_TEXT}
-        className={`${inputClass} font-mono text-[13px] leading-relaxed`}
+        className={`${inputClass} h-auto min-h-72 py-2.5 font-mono text-[13px] leading-relaxed`}
       />
       <p className="text-xs leading-relaxed text-gray-500">
-        Savol raqami bilan boşlanadi, variantlar A) B) C) D). Töğri variant oldiga * qöyiladi yoki savoldan keyin “Javob: B” yoziladi.
-        “2-bosqich” sarlavhasi keyingi savollarni şu bosqiçga qöyadi.
+        {QUESTION_RULE} “2-bosqich” sarlavhasi keyingi savollarni şu bosqiçga qöyadi.
       </p>
       <div className="flex gap-2">
         <button type="submit" disabled={busy || !text.trim()} className={`${primaryButton} flex-1 justify-center`}>{busy ? "Yuklanmoqda…" : "Yuklaş"}</button>
-        <button type="button" onClick={downloadSample} className={secondaryButton}><Download size={16} /> Namuna</button>
+        <a href={SAMPLE_PDF_URL} download className={secondaryButton}><FileDown size={16} /> Namuna PDF</a>
       </div>
     </Dialog>
   );
