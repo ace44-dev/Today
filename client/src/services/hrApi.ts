@@ -474,7 +474,7 @@ export interface HrDashboard {
   leaves: { pending: number; upcoming: Array<{ id: number; fullName: string; kind: string; dateFrom: string; dateTo: string }> };
   applications: { new: number };
   probation: Array<{ employeeId: number; fullName: string; positionName: string | null; days: number; paidDays: number }>;
-  tests: { grading: number; pendingAssignments: number };
+  tests: { grading: number; pendingAssignments: number; examsPending?: number };
   birthdays: Array<{ employeeId: number; fullName: string; date: string; inDays: number; turns: number }>;
   employees: { total: number; active: number; probation: number; leave: number };
 }

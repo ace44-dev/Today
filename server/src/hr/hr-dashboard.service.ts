@@ -21,7 +21,7 @@ export class HrDashboardService {
     const withCenter = scope.all && !filialId;
     const mine = (alias: string) => withCenter ? `(${alias}.filial_id = ANY($1::int[]) OR ${alias}.filial_id IS NULL)` : `${alias}.filial_id = ANY($1::int[])`;
 
-    const [leavePending, leaveUpcoming, applications, probation, grading, assignments, birthdays, people, noFace] = await Promise.all([
+    const [leavePending, leaveUpcoming, applications, probation, grading, assignments, birthdays, people, noFace, examsPending] = await Promise.all([
       this.dataSource.query(`SELECT count(*)::int AS n FROM hr_leave_requests l JOIN employees e ON e.id = l.employee_id WHERE l.status = 'pending' AND ${mine('e')}`, [ids]),
       this.dataSource.query(
         `SELECT l.id, ${NAME} AS "fullName", l.kind, to_char(l.date_from, 'YYYY-MM-DD') AS "dateFrom", to_char(l.date_to, 'YYYY-MM-DD') AS "dateTo"
@@ -48,6 +48,10 @@ export class HrDashboardService {
            FROM b WHERE next_date - $2::date <= 7 ORDER BY next_date, "fullName" LIMIT ${TOP}`, [ids, today]),
       this.dataSource.query(`SELECT status, count(*)::int AS n FROM employees e WHERE ${mine('e')} AND status <> 'dismissed' GROUP BY status`, [ids]),
       this.dataSource.query(`SELECT count(*)::int AS n FROM employees e WHERE ${mine('e')} AND status IN ('active', 'probation') AND face_embeddings IS NULL`, [ids]),
+      // Tayinlangan, hali topshirilmagan oylik fan imtihonlari (vaqti tugaganlari "kirmadi" bo'ladi, sanalmaydi).
+      this.dataSource.query(
+        `SELECT count(*)::int AS n FROM hr_exam_assignments a JOIN employees e ON e.id = a.employee_id LEFT JOIN hr_exam_sessions s ON s.id = a.session_id
+          WHERE a.status IN ('pending', 'started') AND (s.id IS NULL OR s.ends_at >= now()) AND ${mine('e')}`, [ids]),
     ]);
 
     const byStatus = Object.fromEntries((people as { status: string; n: number }[]).map((r) => [r.status, r.n]));
@@ -59,7 +63,7 @@ export class HrDashboardService {
       leaves: { pending: leavePending[0].n as number, upcoming: leaveUpcoming },
       applications: { new: applications[0].n as number },
       probation,
-      tests: { grading: grading[0].n as number, pendingAssignments: assignments[0].n as number },
+      tests: { grading: grading[0].n as number, pendingAssignments: assignments[0].n as number, examsPending: examsPending[0].n as number },
       birthdays,
       noFace: noFace[0].n as number,
       employees: { total: Object.values(byStatus).reduce((a, b) => a + b, 0), active: byStatus.active ?? 0, probation: byStatus.probation ?? 0, leave: byStatus.leave ?? 0 },
