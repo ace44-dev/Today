@@ -395,9 +395,17 @@ export const cancelTestAssignment = (id: number) => adminApi<{ ok: boolean }>(`/
 export interface ExamLevel { level: string; scale: string; points: string }
 export interface ExamPaperChoice { id: number; title: string; subject: string; kind: string; durationMin: number | null; skills: string[]; unsupported: string | null }
 export interface ExamAssignment {
-  id: number; status: "pending" | "started" | "done"; createdAt: string; employeeId: number; employeeName: string; paperTitle: string; subject: string;
+  id: number; status: "pending" | "started" | "done" | "missed"; createdAt: string; employeeId: number; employeeName: string; paperTitle: string; subject: string;
   attemptId: number | null; attemptStatus: "in_progress" | "submitted" | null; score: number | null; maxScore: number | null; needsGrading: boolean | null; level: ExamLevel | null;
+  /** Imtihon vaqti va joyi (seans bo'lsa). */
+  startsAt: string | null; endsAt: string | null; place: string | null;
 }
+export type ExamTargetKind = "subject" | "department" | "probation" | "all";
+export interface ExamSchedule { date: string; from: string; to: string; mode: "online" | "offline"; filialId?: number | null; room?: string | null }
+export interface ExamRatingRow { employeeId: number; name: string; filialName: string | null; positionName: string | null; average: number; exams: number; missed: number; rank: number }
+export const getExamRating = () => adminApi<{ items: ExamRatingRow[]; of: number }>("/hr/tests/exam-rating");
+export const getEmployeeExamRating = (employeeId: number) =>
+  adminApi<{ item: ExamRatingRow | null; of: number }>(`/hr/tests/exam-rating?employeeId=${employeeId}`);
 export const listExamPapers = () => adminApi<ExamPaperChoice[]>("/hr/tests/exam-papers");
 export const listExamAssignments = () => adminApi<ExamAssignment[]>("/hr/tests/exam-assignments");
 export const assignExam = (paperId: number, employeeIds: number[]) =>
@@ -405,8 +413,12 @@ export const assignExam = (paperId: number, employeeIds: number[]) =>
 export interface ExamSubjectChoice { subject: string; papers: number }
 export const listExamSubjects = () => adminApi<ExamSubjectChoice[]>("/hr/tests/exam-subjects");
 /** Imtihon boshlash: har xodimga fan bo'yicha tasodifiy, oldin ishlamagan varaq tushadi. */
-export const assignExamRandom = (subject: string, employeeIds: number[]) =>
-  adminApi<{ created: number; skipped: number; repeated: number }>("/hr/tests/exam-assignments/random", { method: "POST", body: JSON.stringify({ subject, employeeIds }) });
+export const assignExamRandom = (
+  subject: string, employeeIds: number[], target?: { kind: ExamTargetKind; departmentId?: number }, schedule?: ExamSchedule,
+) =>
+  adminApi<{ created: number; skipped: number; repeated: number; total: number }>("/hr/tests/exam-assignments/random", {
+    method: "POST", body: JSON.stringify({ subject, employeeIds, target, schedule }),
+  });
 export interface ExamResultRow {
   id: number; employeeId: number; employeeName: string; filialName: string | null; subject: string; title: string;
   score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string; level: ExamLevel | null;

@@ -62,6 +62,12 @@ function useNow(offsetMs: number) {
   return now;
 }
 
+const hmTk = (iso: string) => new Date(iso).toLocaleTimeString('ru-RU', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit' });
+/** "28.12, 09:00–10:30" (Toshkent vaqti). */
+const examWhen = (item: { startsAt: string | null; endsAt: string | null }) => item.startsAt && item.endsAt
+  ? `${new Date(item.startsAt).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit' })}, ${hmTk(item.startsAt)}–${hmTk(item.endsAt)}`
+  : '';
+
 export default function TelegramHrApp() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [message, setMessage] = useState('');
@@ -246,14 +252,24 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
 
       {exams.length > 0 && (
         <div className="hr-exam-list">
-          {exams.map((item) => item.status === 'done' ? (
+          {exams.map((item) => item.status === 'missed' ? (
+            <div key={item.id} className="hr-test-card is-done">
+              <p>{item.title}<span>Imtihon vaqtida kirilmadi{item.endsAt ? ` (${examWhen(item)})` : ''}</span></p>
+            </div>
+          ) : item.status === 'done' ? (
             <div key={item.id} className="hr-test-card is-done">
               <p>{item.title}<span>{item.needsGrading ? 'Yozma va og‘zaki qismlar baholanmoqda' : `Natija: ${item.score ?? 0} / ${item.maxScore ?? 0} ball${item.level ? ` · Daraja: ${item.level.level}` : ''}`}</span></p>
             </div>
           ) : (
             <div key={item.id} className="hr-test-card">
-              <p>{item.title}<span>{item.status === 'started' ? 'Boşlangan imtihon, davom ettiring' : `Oylik fan imtihoni${item.durationMin ? ` · ${item.durationMin} daqiqa` : ''}`}</span></p>
-              <button onClick={() => { haptic.tap(); void startExam(item); }}>{item.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>
+              <p>{item.title}<span>{item.status === 'started' ? 'Boşlangan imtihon, davom ettiring' : `Oylik fan imtihoni${item.durationMin ? ` · ${item.durationMin} daqiqa` : ''}`}</span>
+                {item.startsAt && item.status !== 'started' && <span>{examWhen(item)}{item.place ? ` · ${item.place}` : ''}</span>}</p>
+              {(() => {
+                // Vaqti kelmagan imtihonni boshlab bo'lmaydi; offline imtihon markazda planşetda topshiriladi.
+                const early = item.startsAt ? Date.now() < new Date(item.startsAt).getTime() : false;
+                if (item.status === 'pending' && early) return <button disabled>{`${hmTk(item.startsAt!)} da`}</button>;
+                return <button onClick={() => { haptic.tap(); void startExam(item); }}>{item.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>;
+              })()}
             </div>
           ))}
           {examError && <p className="hr-note">{examError}</p>}

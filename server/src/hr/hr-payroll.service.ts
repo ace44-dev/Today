@@ -290,6 +290,11 @@ export class HrPayrollService {
                  AND to_char(finished_at, 'YYYY-MM') = $2 AND percent < $3) AS n`,
       [emp.id, month, minPercent],
     );
+    // Belgilangan vaqtda imtihonga kirmagan (seans tugagan oy bo'yicha): past natija kabi jarima.
+    const [missed] = await this.dataSource.query(
+      `SELECT count(*)::int AS n FROM hr_exam_assignments a JOIN hr_exam_sessions s ON s.id = a.session_id
+        WHERE a.employee_id = $1 AND (a.status = 'missed' OR (a.status = 'pending' AND s.ends_at < now()))
+          AND to_char(s.ends_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $2`, [emp.id, month]);
     // Yo'riqnoma jarimasiz (egasi qarori 26.12): kurs imtihoni yo'q, shuning uchun bu jarima endi yozilmaydi.
     const courseFails = { n: 0 };
     // O'qituvchi darslari (xodim hisobi user_id orqali): kech boshlangan daqiqalar va hududdan tashqarida tugatilganlar.
@@ -331,7 +336,7 @@ export class HrPayrollService {
       lateDayMinutes: attendance.map((a: { lateMin: number }) => a.lateMin || 0).filter((m: number) => m > 0),
       lateBigAfterMin: cfg.bigAfter ?? null, lateBigPenalty: cfg.bigPenalty ?? 0,
       leaveFreeDays: cfg.leaveFree ?? null, leavePenaltyPerDay: cfg.leavePerDay ?? 0,
-      examFails: Number(fails?.n ?? 0), examPenalty: cfg.examPenalty ?? 0, absentPenaltyPerDay: cfg.absentPerDay ?? 0, waived,
+      examFails: Number(fails?.n ?? 0) + Number(missed?.n ?? 0), examPenalty: cfg.examPenalty ?? 0, absentPenaltyPerDay: cfg.absentPerDay ?? 0, waived,
       courseFails: Number(courseFails?.n ?? 0), coursePenalty: cfg.coursePenalty ?? 0,
       earlyMinutes: sumOf(attendance, 'earlyMin'), earlyPenaltyPerMin: cfg.earlyPerMin ?? 0,
       breakLateMinutes: sumOf(attendance, 'breakLateMin'), breakPenaltyPerMin: cfg.breakPerMin ?? 0,
@@ -382,7 +387,7 @@ export class HrPayrollService {
     const details: Record<FineKind, string> = {
       late: `${result.lateTimes} marta, jami ${result.lateMin} daqiqa kech qoldi`,
       leave: `${result.leaveExtraDays} kun ruxsat etilgandan ortiq ta'til`,
-      exam: `${result.examFails} ta oylik fan imtihoni yoki test belgilangan natijadan past`,
+      exam: `${result.examFails} ta oylik fan imtihoni yoki test belgilangan natijadan past yoki imtihonga kirilmagan`,
       absent: `${result.absent} kun ruxsatsiz kelmadi`,
       course: `${result.courseFails} ta yo‘riqnoma imtihonidan ötolmadi yoki topşirmadi`,
       early: `Ruxsatsiz ${result.earlyMin} daqiqa erta ketdi (tanaffus hisoblanmadi)`,

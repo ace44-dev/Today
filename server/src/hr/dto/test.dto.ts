@@ -148,9 +148,28 @@ export class AssignExamDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsInt({ each: true }) employeeIds!: number[];
 }
 
+/** Imtihon kimlarga: guruh bo'yicha (tanlangan xodimlar o'rniga). */
+export class ExamTargetDto {
+  @IsIn(['subject', 'department', 'probation', 'all']) kind!: 'subject' | 'department' | 'probation' | 'all';
+  @IsOptional() @IsInt() @Min(1) departmentId?: number;
+}
+
+/** Imtihon vaqti va joyi (Toshkent vaqti). */
+export class ExamScheduleDto {
+  @IsString() @MaxLength(10) date!: string;
+  @IsString() @MaxLength(5) from!: string;
+  @IsString() @MaxLength(5) to!: string;
+  @IsIn(['online', 'offline']) mode!: 'online' | 'offline';
+  @IsOptional() @IsInt() @Min(1) filialId?: number | null;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(40) room?: string | null;
+}
+
 export class AssignRandomExamDto {
   @IsString() @MinLength(1) @MaxLength(100) subject!: string;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsInt({ each: true }) employeeIds!: number[];
+  // Guruh tanlansa bo'sh bo'lishi mumkin.
+  @IsArray() @ArrayMaxSize(500) @IsInt({ each: true }) employeeIds!: number[];
+  @IsOptional() @ValidateNested() @Type(() => ExamTargetDto) target?: ExamTargetDto;
+  @IsOptional() @ValidateNested() @Type(() => ExamScheduleDto) schedule?: ExamScheduleDto;
 }
 
 export class SubmitExamDto {

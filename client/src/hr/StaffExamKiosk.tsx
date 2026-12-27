@@ -3,7 +3,7 @@ import PaperTestRunner, { type PaperRunnerSource } from "../qabul/PaperTestRunne
 import "../qabul/exam-test.css";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
-type ExamItem = { id: number; status: "pending" | "started"; title: string; subject: string; durationMin: number | null };
+type ExamItem = { id: number; status: "pending" | "started"; title: string; subject: string; durationMin: number | null; startsAt?: string | null; endsAt?: string | null; place?: string | null };
 type Session = { token: string; fullName: string; exams: ExamItem[] };
 type Done = { score: number; maxScore: number; needsGrading: boolean };
 
@@ -110,6 +110,7 @@ export default function StaffExamKiosk() {
             <div key={exam.id} className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
               <p className="text-sm text-gray-500">{exam.subject}</p>
               <p className="mt-1 text-xl font-semibold text-gray-900">{exam.title}</p>
+              {exam.startsAt && exam.endsAt && <p className="mt-2 text-gray-600">Vaqti: <b>{new Date(exam.startsAt).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} – {new Date(exam.endsAt).toLocaleTimeString("ru-RU", { timeZone: "Asia/Tashkent", hour: "2-digit", minute: "2-digit" })}</b>{exam.place ? ` · ${exam.place}` : ""}</p>}
               {exam.durationMin && <p className="mt-2 text-gray-600">Umumiy vaqt: <b>{exam.durationMin} daqiqa</b>. Har bölim o‘z vaqti bilan, orqaga qaytib bö‘lmaydi.</p>}
               <button type="button" onClick={() => void start(exam)} disabled={busy} className="mt-4 w-full rounded-2xl bg-gray-900 px-8 py-4 text-lg font-semibold text-white disabled:opacity-60">
                 {busy ? "Ochilmoqda…" : exam.status === "started" ? "Davom ettiriş" : "Boşlaş"}

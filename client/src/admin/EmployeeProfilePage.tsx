@@ -5,8 +5,8 @@ import FaceReferenceCard from "./FaceReferenceCard";
 import { ArrowLeft, Banknote, CalendarCheck, ClipboardCheck, Pencil, Phone, Star, UserRound } from "lucide-react";
 import StaffRatingsCard from "./StaffRatingsCard";
 import {
-  getEmployee, getEmployeeMonth, getHrStructure, getProbation, levelLabel, listEmployeeExams, listTestResults,
-  type EmployeeCard, type EmployeeExam, type EmployeeMonth, type HrDepartment, type ProbationOverview, type TestResult,
+  getEmployee, getEmployeeExamRating, getEmployeeMonth, getHrStructure, getProbation, levelLabel, listEmployeeExams, listTestResults,
+  type EmployeeCard, type ExamRatingRow, type EmployeeExam, type EmployeeMonth, type HrDepartment, type ProbationOverview, type TestResult,
 } from "../services/hrApi";
 import { displayPhone, telHref } from "../lib/phone";
 import { hrPath } from "../services/subdomains";
@@ -220,11 +220,21 @@ function Attendance({ employeeId }: { employeeId: number }) {
 
 function ExamResults({ employeeId }: { employeeId: number }) {
   const [rows, setRows] = useState<EmployeeExam[]>([]);
-  useEffect(() => { listEmployeeExams(employeeId).then(setRows).catch(() => setRows([])); }, [employeeId]);
-  if (rows.length === 0) return null;
+  const [rating, setRating] = useState<{ item: ExamRatingRow | null; of: number } | null>(null);
+  useEffect(() => {
+    listEmployeeExams(employeeId).then(setRows).catch(() => setRows([]));
+    getEmployeeExamRating(employeeId).then(setRating).catch(() => setRating(null));
+  }, [employeeId]);
+  if (rows.length === 0 && !rating?.item) return null;
   return (
     <section className="mt-5">
       <h3 className="mb-2 text-sm font-semibold text-gray-700">Oylik fan imtihonlari</h3>
+      {rating?.item && (
+        <p className="mb-2 text-sm text-gray-700">
+          Reyting: <b>{rating.item.rank}-örin</b> ({rating.of} xodim içida) · örtaça <b>{rating.item.average} %</b> · {rating.item.exams} ta imtihon
+          {rating.item.missed > 0 && <span className="text-red-600"> · {rating.item.missed} tasiga kirmagan</span>}
+        </p>
+      )}
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={r.id} className={`${card} px-4 py-3 text-sm`}>

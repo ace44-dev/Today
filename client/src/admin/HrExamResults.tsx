@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChartColumn, Search } from "lucide-react";
-import { levelLabel, listExamResults, listExamSubjects, listTestResults, type ExamResults, type ExamSubjectChoice, type TestResult } from "../services/hrApi";
+import { getExamRating, levelLabel, listExamResults, listExamSubjects, listTestResults, type ExamRatingRow, type ExamResults, type ExamSubjectChoice, type TestResult } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, PageHeader, inputClass } from "./ui";
 
@@ -9,17 +9,49 @@ const fmt = (iso: string) => { const d = new Date(iso); return `${String(d.getDa
 
 /** Natijalar: ikki tab, Fan imtihonlari va Testlar (bölim testlari). Mashq natijalari körinmaydi. */
 export default function HrResultsPage() {
-  const [view, setView] = useState<"exams" | "tests">("exams");
+  const [view, setView] = useState<"exams" | "rating" | "tests">("exams");
   return (
     <div className="space-y-5">
       <PageHeader icon={<ChartColumn size={20} />} title="Natijalar" description="Xodimlar topşirgan imtihon va testlar natijalari. Mashq natijalari bu yerda körinmaydi." />
       <div className="inline-flex gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
-        {([["exams", "Fan imtihonlari"], ["tests", "Sinov testlari"]] as const).map(([id, label]) => (
+        {([["exams", "Fan imtihonlari"], ["rating", "Reyting"], ["tests", "Sinov testlari"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>{label}</button>
         ))}
       </div>
-      {view === "exams" ? <ExamResultsView /> : <TestResultsView />}
+      {view === "exams" ? <ExamResultsView /> : view === "rating" ? <RatingView /> : <TestResultsView />}
+    </div>
+  );
+}
+
+/** Reyting: rasmiy imtihonlar o'rtacha foizi bo'yicha (kirmagan imtihon 0 %). */
+function RatingView() {
+  const [rows, setRows] = useState<ExamRatingRow[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { getExamRating().then((r) => setRows(r.items)).catch((err: Error) => setError(err.message)); }, []);
+  if (error) return <ErrorNote message={error} />;
+  if (rows && rows.length === 0) return <p className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-12 text-center text-sm text-gray-500">Reyting uçun hali baholangan imtihon yöq.</p>;
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+      <p className="border-b border-gray-100 px-4 py-3 text-sm text-gray-600">Xodimning barça rasmiy fan imtihonlari örtaça foizi. Vaqtida kirmagan imtihon 0 % deb hisoblanadi. Mashqlar hisobga olinmaydi.</p>
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="bg-gray-50 text-xs text-gray-500"><tr>
+          <th className="px-4 py-3 font-semibold">Örni</th><th className="px-4 py-3 font-semibold">Xodim</th><th className="px-4 py-3 font-semibold">Filial</th>
+          <th className="px-4 py-3 text-right font-semibold">Imtihonlar</th><th className="px-4 py-3 text-right font-semibold">Kirmagan</th><th className="px-4 py-3 text-right font-semibold">Örtaça</th>
+        </tr></thead>
+        <tbody className="divide-y divide-gray-100">
+          {(rows ?? []).map((r) => (
+            <tr key={r.employeeId}>
+              <td className="px-4 py-3 font-semibold tabular-nums text-gray-900">{r.rank}</td>
+              <td className="px-4 py-3"><span className="font-semibold text-gray-900">{r.name}</span>{r.positionName && <span className="block text-xs text-gray-500">{r.positionName}</span>}</td>
+              <td className="px-4 py-3 text-gray-600">{r.filialName ?? "—"}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{r.exams}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{r.missed ? <span className="text-red-600">{r.missed}</span> : "0"}</td>
+              <td className="px-4 py-3 text-right"><Badge className={r.average >= 70 ? "bg-green-50 text-green-700" : r.average >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}>{r.average} %</Badge></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

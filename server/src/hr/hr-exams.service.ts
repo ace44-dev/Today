@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, UnauthorizedException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -17,6 +17,7 @@ import { HrNotifyService } from './hr-notify.service.js';
 import { examAssignedText, examResultText } from './hr-notify-logic.js';
 import { examLevel, type ExamLevel } from './hr-exam-levels.js';
 import { issueEmployeeCredentials } from './hr-exam-credentials.js';
+import { examNoticeText, parseWindow, placeLabel, rankEmployees, windowLabel, windowState, type ExamMode } from './hr-exam-session-logic.js';
 import { decryptPassword } from '../students/password-vault.js';
 import { ExamAiGraderService } from '../exam-events/exam-ai-grader.service.js';
 
@@ -34,8 +35,21 @@ function withLevel<T extends { subject?: unknown; score?: unknown; maxScore?: un
   return { ...row, level: done ? examLevel(row.subject as string, row.score as number, row.maxScore as number) : null };
 }
 
+/** Imtihon kimlarga: tanlangan xodimlar yoki guruh (fan o'qituvchilari, bo'lim, sinovdagilar, hammasi). */
+export type ExamTarget = { kind: 'subject' | 'department' | 'probation' | 'all'; departmentId?: number };
+export type ExamSchedule = { date: string; from: string; to: string; mode: ExamMode; filialId?: number | null; room?: string | null };
+
+/** Tayinlash qatoriga seans vaqti va joyini qo'shadi. */
+const SESSION_COLS = `s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.mode, sf.name AS "sessionFilial", s.room`;
+const SESSION_JOIN = `LEFT JOIN hr_exam_sessions s ON s.id = a.session_id LEFT JOIN filials sf ON sf.id = s.filial_id`;
+function withPlace<T extends { mode?: ExamMode | null; sessionFilial?: string | null; room?: string | null }>(row: T) {
+  return { ...row, place: row.mode ? placeLabel(row.mode, row.sessionFilial ?? null, row.room ?? null) : null };
+}
+
 @Injectable()
-export class HrExamsService {
+export class HrExamsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(HrExamsService.name);
+  private timer?: NodeJS.Timeout;
   private readonly loginFailures = new Map<string, { count: number; until: number }>();
 
   constructor(
@@ -44,6 +58,20 @@ export class HrExamsService {
     private readonly notify: HrNotifyService,
     private readonly aiGrader: ExamAiGraderService,
   ) {}
+
+  onModuleInit() {
+    this.timer = setInterval(() => void this.markMissed().catch((error) => this.logger.warn(`Imtihon: ${error instanceof Error ? error.message : error}`)), 10 * 60_000);
+  }
+
+  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+
+  /** Vaqti tugagan seansda boshlanmagan tayinlashlar "kirmadi" bo'ladi (oylikda past natija kabi jarima). */
+  async markMissed(): Promise<number> {
+    const rows = returnedRows(await this.dataSource.query(
+      `UPDATE hr_exam_assignments a SET status = 'missed' FROM hr_exam_sessions s
+        WHERE a.session_id = s.id AND a.status = 'pending' AND s.ends_at < now() RETURNING a.id`));
+    return rows.length;
+  }
 
   private scopeSql(scope: FilialScope, param: string) {
     return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
@@ -64,14 +92,15 @@ export class HrExamsService {
   }
 
   async assignments(scope: FilialScope) {
+    await this.markMissed();
     const rows = await this.dataSource.query(
       `SELECT a.id, a.status, a.created_at AS "createdAt", a.employee_id AS "employeeId", ${FULL_NAME} AS "employeeName", p.title AS "paperTitle", p.subject,
-              t.id AS "attemptId", t.status AS "attemptStatus", t.score, t.max_score AS "maxScore", t.needs_grading AS "needsGrading"
+              t.id AS "attemptId", t.status AS "attemptStatus", t.score, t.max_score AS "maxScore", t.needs_grading AS "needsGrading", ${SESSION_COLS}
        FROM hr_exam_assignments a JOIN employees e ON e.id = a.employee_id JOIN exam_papers p ON p.id = a.paper_id
-       LEFT JOIN hr_exam_attempts t ON t.id = a.attempt_id
+       LEFT JOIN hr_exam_attempts t ON t.id = a.attempt_id ${SESSION_JOIN}
        WHERE a.status <> 'cancelled' AND ${this.scopeSql(scope, '$1')}
        ORDER BY (a.status IN ('pending', 'started')) DESC, a.created_at DESC LIMIT 150`, [scope.ids]);
-    return rows.map(withLevel);
+    return rows.map(withLevel).map(withPlace);
   }
 
   async assign(userId: number, scope: FilialScope, paperId: number, employeeIds: number[]) {
@@ -139,11 +168,13 @@ export class HrExamsService {
   }
 
   /** Xodimning tayinlangan, hali topşirilmagan imtihonlari (planşet ro‘yxati). */
-  private kioskExamList(employeeId: number) {
-    return this.dataSource.query(
-      `SELECT a.id, a.status, p.title, p.subject, p.duration_min AS "durationMin", a.attempt_id AS "attemptId"
-       FROM hr_exam_assignments a JOIN exam_papers p ON p.id = a.paper_id
+  private async kioskExamList(employeeId: number) {
+    await this.markMissed();
+    const rows = await this.dataSource.query(
+      `SELECT a.id, a.status, p.title, p.subject, p.duration_min AS "durationMin", a.attempt_id AS "attemptId", ${SESSION_COLS}
+       FROM hr_exam_assignments a JOIN exam_papers p ON p.id = a.paper_id ${SESSION_JOIN}
        WHERE a.employee_id = $1 AND a.status IN ('pending', 'started') ORDER BY a.created_at`, [employeeId]);
+    return rows.map(withPlace);
   }
 
   /** Xodim planşetda o‘z kodi va paroli bilan kiradi (o‘quvchi kabineti kabi): ochiq sahifa, urinishlar cheklangan. */
@@ -192,13 +223,14 @@ export class HrExamsService {
 
   /** Xodimning o'z imtihonlari (Mini App bosh sahifasi). */
   async mine(employeeId: number) {
+    await this.markMissed();
     const rows = await this.dataSource.query(
       `SELECT a.id, a.status, p.title, p.subject, p.duration_min AS "durationMin", a.attempt_id AS "attemptId",
-              t.status AS "attemptStatus", t.score, t.max_score AS "maxScore", t.needs_grading AS "needsGrading"
-       FROM hr_exam_assignments a JOIN exam_papers p ON p.id = a.paper_id LEFT JOIN hr_exam_attempts t ON t.id = a.attempt_id
+              t.status AS "attemptStatus", t.score, t.max_score AS "maxScore", t.needs_grading AS "needsGrading", ${SESSION_COLS}
+       FROM hr_exam_assignments a JOIN exam_papers p ON p.id = a.paper_id LEFT JOIN hr_exam_attempts t ON t.id = a.attempt_id ${SESSION_JOIN}
        WHERE a.employee_id = $1 AND a.status <> 'cancelled' AND (a.status IN ('pending', 'started') OR a.created_at > now() - interval '30 days')
        ORDER BY (a.status IN ('pending', 'started')) DESC, a.created_at DESC LIMIT 20`, [employeeId]);
-    return rows.map(withLevel);
+    return rows.map(withLevel).map(withPlace);
   }
 
   async start(employeeId: number, assignmentId: number) {
@@ -206,7 +238,15 @@ export class HrExamsService {
       `SELECT id, status, paper_id AS "paperId", attempt_id AS "attemptId" FROM hr_exam_assignments WHERE id = $1 AND employee_id = $2`, [assignmentId, employeeId]);
     if (!assignment || assignment.status === 'cancelled') throw new NotFoundException('Imtihon topilmadi.');
     if (assignment.status === 'done') throw new ConflictException('Bu imtihon allaqaçon topşirilgan.');
+    if (assignment.status === 'missed') throw new ConflictException('Imtihon vaqti tugagan: siz kirmadingiz.');
     if (assignment.status === 'started' && assignment.attemptId) return { attemptId: assignment.attemptId as number };
+    const [session] = await this.dataSource.query(
+      `SELECT s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM hr_exam_assignments a JOIN hr_exam_sessions s ON s.id = a.session_id WHERE a.id = $1`, [assignmentId]);
+    if (session) {
+      const state = windowState(new Date(), new Date(session.startsAt), new Date(session.endsAt));
+      if (state === 'early') throw new BadRequestException(`Imtihon ${windowLabel(new Date(session.startsAt), new Date(session.endsAt))} oralig‘ida oçiladi.`);
+      if (state === 'closed') { await this.markMissed(); throw new ConflictException('Imtihon vaqti tugagan: siz kirmadingiz.'); }
+    }
     const paper = (await this.papers.getWithSpeakingAudio(assignment.paperId)) as SourcePaper & { status: string };
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan.');
     const reason = unsupportedReason(paper);
@@ -278,13 +318,57 @@ export class HrExamsService {
    * Imtihon boshlash: har xodimga fan bo'yicha nashr qilingan varaqlardan tasodifiy biri tushadi.
    * Xodim avval ishlagan (imtihon yoki mashq) varaq tushmaydi; hammasi ishlangan bo'lsa eng eskisi qaytadi.
    */
-  async assignRandom(userId: number, scope: FilialScope, subject: string, employeeIds: number[]) {
+  /** Guruh bo'yicha xodimlar (filial doirasida, faol yoki sinovdagi). */
+  private async targetEmployees(scope: FilialScope, subject: string, target: ExamTarget): Promise<number[]> {
+    const filter: Record<ExamTarget['kind'], string> = {
+      // Fan o'qituvchilari: shu fandan faol guruhi bor yoki hisobida shu fan yozilgan xodimlar.
+      subject: `(EXISTS (SELECT 1 FROM groups g WHERE g.teacher_user_id = e.user_id AND g.is_active AND lower(btrim(g.subject)) = lower(btrim($2)))
+                 OR EXISTS (SELECT 1 FROM users u WHERE u.id = e.user_id AND lower(btrim(u.subject)) = lower(btrim($2))))`,
+      department: `e.department_id = $2::int`,
+      probation: `e.status = 'probation'`,
+      all: `true`,
+    };
+    if (target.kind === 'department' && !target.departmentId) throw new BadRequestException('Bölimni tanlang.');
+    // Faqat ishlatiladigan parametr yuboriladi: Postgres ishlatilmagan parametr turini aniqlay olmaydi.
+    const extra = target.kind === 'subject' ? [subject] : target.kind === 'department' ? [target.departmentId] : [];
+    const rows = await this.dataSource.query(
+      `SELECT e.id FROM employees e WHERE e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$1')} AND ${filter[target.kind]}`,
+      [scope.ids, ...extra]);
+    return rows.map((row: { id: number }) => row.id);
+  }
+
+  /** Imtihon seansi: vaqt oralig'i va joy. Offline imtihonda filial shart. */
+  private async createSession(userId: number, subject: string, schedule: ExamSchedule) {
+    const { startsAt, endsAt } = parseWindow(schedule.date, schedule.from, schedule.to);
+    let filialName: string | null = null;
+    if (schedule.mode === 'offline') {
+      if (!schedule.filialId) throw new BadRequestException('Offline imtihon uçun filialni tanlang.');
+      const [filial] = await this.dataSource.query(`SELECT name FROM filials WHERE id = $1`, [schedule.filialId]);
+      if (!filial) throw new NotFoundException('Filial topilmadi.');
+      filialName = filial.name;
+    }
+    const room = schedule.mode === 'offline' ? schedule.room?.trim() || null : null;
+    const [row] = await this.dataSource.query(
+      `INSERT INTO hr_exam_sessions (subject, starts_at, ends_at, mode, filial_id, room, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [subject, startsAt, endsAt, schedule.mode, schedule.mode === 'offline' ? schedule.filialId : null, room, userId]);
+    return { id: row.id as number, text: examNoticeText(subject, startsAt, endsAt, placeLabel(schedule.mode, filialName, room)) };
+  }
+
+  async assignRandom(userId: number, scope: FilialScope, subject: string, employeeIds: number[], target?: ExamTarget, schedule?: ExamSchedule) {
     const papers = (await this.papersForAssign()).filter((p) => p.subject === subject && !p.unsupported);
     if (papers.length === 0) throw new BadRequestException('Bu fan bo‘yiça nashr qilingan va topşirish mumkin bo‘lgan varaq yöq.');
-    const allowed = await this.dataSource.query(
-      `SELECT e.id FROM employees e WHERE e.id = ANY($1::int[]) AND e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$2')}`, [employeeIds, scope.ids]);
-    if (allowed.length !== new Set(employeeIds).size) throw new NotFoundException('Xodim topilmadi yoki faol emas.');
-    const ids = (allowed as { id: number }[]).map((r) => r.id);
+    let ids: number[];
+    if (target) {
+      ids = await this.targetEmployees(scope, subject, target);
+      if (ids.length === 0) throw new BadRequestException('Tanlangan guruhda faol xodim yöq.');
+    } else {
+      if (!employeeIds.length) throw new BadRequestException('Xodimlarni tanlang.');
+      const allowed = await this.dataSource.query(
+        `SELECT e.id FROM employees e WHERE e.id = ANY($1::int[]) AND e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$2')}`, [employeeIds, scope.ids]);
+      if (allowed.length !== new Set(employeeIds).size) throw new NotFoundException('Xodim topilmadi yoki faol emas.');
+      ids = (allowed as { id: number }[]).map((r) => r.id);
+    }
+    const session = schedule ? await this.createSession(userId, subject, schedule) : null;
     const seen: { employeeId: number; paperId: number; last: string }[] = await this.dataSource.query(
       `SELECT employee_id AS "employeeId", paper_id AS "paperId", max(COALESCE(submitted_at, started_at))::text AS last
        FROM hr_exam_attempts WHERE employee_id = ANY($1::int[]) AND paper_id = ANY($2::int[]) GROUP BY employee_id, paper_id`, [ids, papers.map((p) => p.id)]);
@@ -305,10 +389,13 @@ export class HrExamsService {
         repeated += 1;
       }
       const inserted = returnedRows(await this.dataSource.query(
-        `INSERT INTO hr_exam_assignments (employee_id, paper_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id`, [id, chosen.id, userId]));
-      if (inserted.length) { created += 1; await issueEmployeeCredentials(this.dataSource, [id]); void this.notify.toEmployees([id], examAssignedText(chosen.title)); }
+        `INSERT INTO hr_exam_assignments (employee_id, paper_id, assigned_by, session_id) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id`,
+        [id, chosen.id, userId, session?.id ?? null]));
+      if (inserted.length) { created += 1; await issueEmployeeCredentials(this.dataSource, [id]); void this.notify.toEmployees([id], session?.text ?? examAssignedText(chosen.title)); }
     }
-    return { created, skipped: ids.length - created, repeated };
+    // Hech kimga tushmagan seans keraksiz.
+    if (session && created === 0) await this.dataSource.query(`DELETE FROM hr_exam_sessions WHERE id = $1`, [session.id]);
+    return { created, skipped: ids.length - created, repeated, total: ids.length };
   }
 
   /** Natijalar paneli: rasmiy (mashq emas) topşirilgan fan imtihonlari. */
@@ -327,6 +414,26 @@ export class HrExamsService {
   }
 
   /** Varaq xodimga javob kalitisiz beriladi (o'quvchi imtihoni bilan bir xil shakl). */
+  /**
+   * Reyting: rasmiy (mashq emas) baholangan imtihonlar foizi o'rtachasi; kirmagan imtihon 0% hisoblanadi.
+   * `employeeId` berilsa, faqat o'sha xodim qatori (o'rni filial doirasidagi hamma orasida).
+   */
+  async rating(scope: FilialScope, employeeId?: number) {
+    await this.markMissed();
+    const rows: Array<{ employeeId: number; name: string; filialName: string | null; positionName: string | null; percents: number[] | null; missed: number }> = await this.dataSource.query(
+      `SELECT e.id AS "employeeId", ${FULL_NAME} AS name, f.name AS "filialName", p.name AS "positionName",
+              (SELECT array_agg(round(t.score * 100.0 / t.max_score)::int) FROM hr_exam_attempts t
+                WHERE t.employee_id = e.id AND t.status = 'submitted' AND NOT t.practice AND NOT t.needs_grading AND t.max_score > 0) AS percents,
+              (SELECT count(*)::int FROM hr_exam_assignments a WHERE a.employee_id = e.id AND a.status = 'missed') AS missed
+         FROM employees e LEFT JOIN filials f ON f.id = e.filial_id LEFT JOIN hr_positions p ON p.id = e.position_id
+        WHERE e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$1')}`, [scope.ids]);
+    const byId = new Map(rows.map((row) => [row.employeeId, row]));
+    const ranked = rankEmployees(rows.map((row) => ({ employeeId: row.employeeId, percents: [...(row.percents ?? []), ...Array(row.missed).fill(0)] })))
+      .map((row) => { const info = byId.get(row.employeeId)!; return { ...row, name: info.name, filialName: info.filialName, positionName: info.positionName, missed: info.missed }; });
+    if (employeeId !== undefined) return { item: ranked.find((row) => row.employeeId === employeeId) ?? null, of: ranked.length };
+    return { items: ranked, of: ranked.length };
+  }
+
   async getPaper(employeeId: number, attemptId: number) {
     const [row] = await this.dataSource.query(
       `SELECT t.id, t.status, t.title, t.subject, t.snapshot, t.question_order AS "order", ${FULL_NAME} AS "fullName",

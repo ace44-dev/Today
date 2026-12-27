@@ -110,7 +110,13 @@ export class HrTestsController {
   @Post('exam-assignments/random')
   @HttpCode(HttpStatus.CREATED)
   assignRandomExam(@Body() dto: AssignRandomExamDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
-    return this.exams.assignRandom(request.user!.sub, scope, dto.subject, dto.employeeIds);
+    return this.exams.assignRandom(request.user!.sub, scope, dto.subject, dto.employeeIds, dto.target, dto.schedule);
+  }
+
+  @Roles('superadmin', 'hr')
+  @Get('exam-rating')
+  examRating(@CurrentFilial() scope: FilialScope, @Query('employeeId') employeeId?: string) {
+    return this.exams.rating(scope, employeeId ? Number(employeeId) : undefined);
   }
 
   @Roles('superadmin', 'hr')
