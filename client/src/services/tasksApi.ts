@@ -24,6 +24,8 @@ export interface Task {
   kpiAmount: number;
   /** KPI xodimga allaqachon yozilganmi. */
   kpiAwarded: boolean;
+  /** Biriktirilgan rasmlar (`/uploads/...`). */
+  images: string[];
   steps: TaskStep[];
   status: TaskStatus;
   doneSteps: number;
@@ -57,9 +59,9 @@ export const getTasks = (params: { assigneeId?: number; status?: string } = {}) 
 };
 export const getTaskAssignees = () => adminApi<TaskAssignee[]>("/tasks/assignees");
 /** Bitta xodimga (`assigneeId`) yoki butun rolga (`assigneeRole`: har xodimga alohida vazifa) beriladi. */
-export const createTask = (input: { title: string; description?: string; assigneeId?: number; assigneeRole?: string; kpiAmount?: number; dueDate?: string; steps: Array<{ title: string }> }) =>
+export const createTask = (input: { title: string; description?: string; assigneeId?: number; assigneeRole?: string; kpiAmount?: number; dueDate?: string; steps: Array<{ title: string }>; images?: string[] }) =>
   adminApi<Task[]>("/tasks", { method: "POST", body: JSON.stringify(input) });
-export const updateTask = (id: number, input: { title?: string; description?: string; assigneeId?: number; kpiAmount?: number; dueDate?: string; addSteps?: Array<{ title: string }> }) =>
+export const updateTask = (id: number, input: { title?: string; description?: string; assigneeId?: number; kpiAmount?: number; dueDate?: string; addSteps?: Array<{ title: string }>; images?: string[] }) =>
   adminApi<Task>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 export const completeTaskStep = (taskId: number, stepId: number) =>
   adminApi<Task>(`/tasks/${taskId}/steps/${stepId}/complete`, { method: "PATCH" });

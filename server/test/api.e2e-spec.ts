@@ -530,6 +530,51 @@ describe.skipIf(!process.env.E2E)('API (role matrix + order flow + exam flow)', 
     expect((await call('DELETE', `/tasks/${task.id}`, 'superadmin')).status).toBe(200);
   });
 
+  it('attaches uploaded images to tasks, rejects foreign URLs and removes unused files', async () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+    const upload = async () => {
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'vazifa.png');
+      const response = await fetch(`${BASE}/uploads/image`, { method: 'POST', headers: { authorization: `Bearer ${tokens.superadmin}` }, body: form });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { url: string }).url;
+    };
+    const served = async (url: string) => (await fetch(`${BASE}${url}`)).status;
+    const assignees = await call('GET', '/tasks/assignees', 'superadmin');
+    const manager = assignees.data.find((u: { fullName: string }) => u.fullName === 'E2E manager');
+    const one = (await upload());
+    const two = (await upload());
+    expect(await served(one)).toBe(200);
+
+    // Faqat o'zimiz yuklagan rasm manzillari qabul qilinadi.
+    const base = { title: 'E2E rasmli vazifa', assigneeId: manager.id, steps: [{ title: 'Bir' }] };
+    for (const bad of ['http://example.com/x.png', '/uploads/../.env', '/uploads/x.exe', 'data:image/png;base64,AAAA']) {
+      expect((await call('POST', '/tasks', 'superadmin', { ...base, images: [bad] })).status, bad).toBe(400);
+    }
+    expect((await call('POST', '/tasks', 'superadmin', { ...base, images: Array(7).fill(one) })).status, 'too many').toBe(400);
+
+    const created = await call('POST', '/tasks', 'superadmin', { ...base, images: [one, one, two] });
+    expect(created.status).toBe(201);
+    const task = Array.isArray(created.data) ? created.data[0] : created.data;
+    expect(task.images, 'duplicates removed').toEqual([one, two]);
+    expect((await call('GET', `/tasks/${task.id}`, 'manager')).data.images).toEqual([one, two]);
+
+    // Boshqa vazifa ham shu rasmni ishlatadi: birinchisidan olib tashlansa fayl o'chmaydi.
+    const shared = await call('POST', '/tasks', 'superadmin', { ...base, images: [one] });
+    const sharedId = (Array.isArray(shared.data) ? shared.data[0] : shared.data).id;
+    const trimmed = await call('PATCH', `/tasks/${task.id}`, 'superadmin', { images: [one] });
+    expect(trimmed.data.images).toEqual([one]);
+    expect(await served(two), 'unused file removed').toBe(404);
+    expect(await served(one)).toBe(200);
+    expect((await call('PATCH', `/tasks/${task.id}`, 'superadmin', { title: 'E2E rasmli 2' })).data.images, 'images kept when not sent').toEqual([one]);
+    expect((await call('PATCH', `/tasks/${task.id}`, 'manager', { images: [] })).status).toBe(403);
+
+    expect((await call('DELETE', `/tasks/${task.id}`, 'superadmin')).status).toBe(200);
+    expect(await served(one), 'still used by the other task').toBe(200);
+    expect((await call('DELETE', `/tasks/${sharedId}`, 'superadmin')).status).toBe(200);
+    expect(await served(one), 'last user gone').toBe(404);
+  });
+
   it('reports attendance and notifies parents about absences', async () => {
     const date = '2099-02-03';
     const teacher = await db.query(

@@ -21,6 +21,7 @@ import { DataSource } from 'typeorm';
 import { STAFF_ROLES } from '../auth/roles.js';
 import { recordKpi } from '../kpi/kpi-rules.js';
 import { KPI_ROLES } from '../kpi/kpi.dto.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 /** Vazifa oladigan rollar: tizimga kira oladigan barcha xodimlar (o'quvchilar bundan tashqari). */
 /** Vazifa olishi mumkin bo'lganlar: planshet akkaunti shaxs emas, unga vazifa berilmaydi. */
 const ASSIGNEE_ROLES: readonly string[] = STAFF_ROLES.filter((role) => role !== 'tablet');
@@ -32,6 +33,9 @@ const ASSIGNER_TARGETS: Record<string, readonly string[]> = {
   chief_accountant: ['accountant'],
 };
 const MAX_KPI = 500_000_000;
+/** Vazifaga biriktiriladigan rasmlar: faqat `POST /uploads/image` qaytargan o'zimizning fayllar (tashqi havola emas). */
+const MAX_TASK_IMAGES = 6;
+const TASK_IMAGE_URL = /^\/uploads\/[a-z0-9]+-[a-f0-9]{16}\.(jpg|png|webp)$/;
 
 export class TaskStepDto {
   @IsString()
@@ -80,6 +84,13 @@ export class CreateTaskDto {
   @ValidateNested({ each: true })
   @Type(() => TaskStepDto)
   steps: TaskStepDto[];
+
+  /** Biriktirilgan rasmlar (`/uploads/...`), eng ko'pi 6 ta. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_TASK_IMAGES)
+  @Matches(TASK_IMAGE_URL, { each: true, message: 'Rasm manzili noto‘g‘ri: avval rasmni yuklang.' })
+  images?: string[];
 }
 
 export class UpdateTaskDto {
@@ -119,6 +130,13 @@ export class UpdateTaskDto {
   @ValidateNested({ each: true })
   @Type(() => TaskStepDto)
   addSteps?: TaskStepDto[];
+
+  /** To'liq yangi ro'yxat: berilsa mavjud rasmlar shu ro'yxatga almashadi (bo'sh ro'yxat hammasini olib tashlaydi). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_TASK_IMAGES)
+  @Matches(TASK_IMAGE_URL, { each: true, message: 'Rasm manzili noto‘g‘ri: avval rasmni yuklang.' })
+  images?: string[];
 }
 
 export type TaskStatus = 'pending' | 'in_progress' | 'completed';
@@ -136,6 +154,7 @@ interface TaskRow {
   createdAt: string;
   kpiAmount: number;
   kpiAwarded: boolean;
+  images: string[];
   steps: Array<{ id: number; position: number; title: string; completedAt: string | null }>;
 }
 
@@ -143,7 +162,7 @@ const TASK_SELECT = `
   SELECT t.id, t.title, t.description,
     t.assignee_id AS "assigneeId", a.full_name AS "assigneeName", a.role AS "assigneeRole",
     c.full_name AS "createdByName", t.created_by AS "createdById", to_char(t.due_date, 'YYYY-MM-DD') AS "dueDate",
-    t.created_at AS "createdAt", t.kpi_amount AS "kpiAmount",
+    t.created_at AS "createdAt", t.kpi_amount AS "kpiAmount", t.images,
     EXISTS (SELECT 1 FROM kpi_entries k WHERE k.rule_key = 'task' AND k.ref_type = 'task' AND k.ref_id = t.id::text) AS "kpiAwarded",
     COALESCE((
       SELECT json_agg(json_build_object('id', s.id, 'position', s.position, 'title', s.title,
@@ -171,7 +190,20 @@ function present(row: TaskRow) {
 
 @Injectable()
 export class TasksService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource, private readonly uploads: UploadsService) {}
+
+  /** Rasm ro'yxatini takrorlarsiz tozalaydi. */
+  private cleanImages(images: string[] | undefined): string[] {
+    return [...new Set((images ?? []).map((url) => url.trim()))];
+  }
+
+  /** Vazifadan olib tashlangan rasm faylini diskdan o'chiradi, lekin boshqa vazifa (rolga berilgan nusxalar) hali ishlatsa tegmaydi. */
+  private async purgeUnusedImages(urls: string[]) {
+    for (const url of urls) {
+      const [used] = await this.dataSource.query(`SELECT 1 FROM tasks WHERE images @> $1::jsonb LIMIT 1`, [JSON.stringify([url])]);
+      if (!used) await this.uploads.remove(url);
+    }
+  }
 
   /** Superadmin hammasini, menejer o'ziga berilgan va o'zi bergan vazifalarni, boshqalar faqat o'ziga berilganlarni ko'radi. */
   async list(user: { sub: number; role: string }, scope: FilialScope, filters: { assigneeId?: number; status?: string } = {}) {
@@ -303,13 +335,14 @@ export class TasksService {
     const titles = dto.steps.map((step) => step.title.trim()).filter(Boolean);
     if (!titles.length) throw new BadRequestException('Kamida bitta bosqiç kiriting.');
 
+    const images = JSON.stringify(this.cleanImages(dto.images));
     const taskIds = await this.dataSource.transaction(async (manager) => {
       const ids: number[] = [];
       for (const person of assignees) {
         const [task] = await manager.query(
-          `INSERT INTO tasks (title, description, assignee_id, created_by, due_date, kpi_amount)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [dto.title.trim(), (dto.description ?? '').trim(), person.id, creatorId, dto.dueDate ?? null, kpiAmount],
+          `INSERT INTO tasks (title, description, assignee_id, created_by, due_date, kpi_amount, images)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) RETURNING id`,
+          [dto.title.trim(), (dto.description ?? '').trim(), person.id, creatorId, dto.dueDate ?? null, kpiAmount, images],
         );
         for (const [index, title] of titles.entries()) {
           await manager.query(`INSERT INTO task_steps (task_id, position, title) VALUES ($1, $2, $3)`, [task.id, index + 1, title]);
@@ -360,7 +393,8 @@ export class TasksService {
       await manager.query(
         `UPDATE tasks SET title = COALESCE($2, title), description = COALESCE($3, description),
            due_date = CASE WHEN $4::boolean THEN $5::date ELSE due_date END,
-           assignee_id = COALESCE($6, assignee_id), kpi_amount = COALESCE($7, kpi_amount), updated_at = now()
+           assignee_id = COALESCE($6, assignee_id), kpi_amount = COALESCE($7, kpi_amount),
+           images = COALESCE($8::jsonb, images), updated_at = now()
          WHERE id = $1`,
         [
           id,
@@ -370,6 +404,7 @@ export class TasksService {
           dto.dueDate || null,
           reassigned ? dto.assigneeId : null,
           dto.kpiAmount ?? null,
+          dto.images === undefined ? null : JSON.stringify(this.cleanImages(dto.images)),
         ],
       );
       for (const [index, title] of newTitles.entries()) {
@@ -396,6 +431,10 @@ export class TasksService {
         );
       }
     });
+    if (dto.images !== undefined) {
+      const kept = new Set(this.cleanImages(dto.images));
+      await this.purgeUnusedImages(task.images.filter((url) => !kept.has(url)));
+    }
     return present(await this.getRow(id));
   }
 
@@ -436,9 +475,10 @@ export class TasksService {
   }
 
   async remove(id: number, actor: { sub: number; role: string }) {
-    await this.assertCanManage(id, actor);
+    const task = await this.assertCanManage(id, actor);
     const result = await this.dataSource.query(`DELETE FROM tasks WHERE id = $1 RETURNING id`, [id]);
     if (!result.length) throw new NotFoundException('Vazifa topilmadi.');
+    await this.purgeUnusedImages(task.images);
     return { deleted: true };
   }
 

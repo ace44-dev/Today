@@ -19,6 +19,7 @@ import { FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, Drawer, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
 import MoneyInput from "../components/MoneyInput";
+import { TaskImageGallery, TaskImagePicker } from "../components/TaskImages";
 
 const ROLE_LABELS: Record<string, string> = {
   superadmin: "Yoshulli",
@@ -318,6 +319,11 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
           <p className="whitespace-pre-line rounded-xl bg-gray-50 px-4 py-3.5 text-sm leading-6 text-gray-700">{task.description}</p>
         </div>
       )}
+      {(task.images?.length ?? 0) > 0 && (
+        <div className="px-6 pt-1">
+          <TaskImageGallery images={task.images} />
+        </div>
+      )}
 
       <section className="px-6 pb-6 pt-5" aria-label="Bosqiçlar">
         <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-gray-900">
@@ -337,6 +343,7 @@ const KPI_ROLES = ["manager", "examiner", "teacher", "author", "warehouse", "bra
 function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assignees: TaskAssignee[]; onClose: () => void; onSaved: () => void }) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
+  const [images, setImages] = useState<string[]>(task?.images ?? []);
   const me = getAdminUser();
   const isSuper = me?.role === "superadmin";
   const [target, setTarget] = useState<"person" | "role">("person");
@@ -376,6 +383,7 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
           ...(kpiEditable && kpiValue !== task.kpiAmount ? { kpiAmount: kpiValue } : {}),
           dueDate,
           addSteps: cleaned.map((item) => ({ title: item })),
+          images,
         });
       } else {
         await createTask({
@@ -385,6 +393,7 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
           ...(isSuper && kpiValue > 0 ? { kpiAmount: kpiValue } : {}),
           dueDate: dueDate || undefined,
           steps: cleaned.map((item) => ({ title: item })),
+          ...(images.length ? { images } : {}),
         });
       }
       onSaved();
@@ -406,6 +415,7 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
         Izoh
         <textarea className={`${inputClass} mt-1`} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} />
       </label>
+      <TaskImagePicker value={images} onChange={setImages} />
       <div className="text-sm font-semibold text-gray-700">
         Kimga beriladi
         {!task && (

@@ -4,6 +4,7 @@ import { completeTaskStep, getTasks, type Task } from '../services/tasksApi';
 import { getMyRetakes, retakeDone, retakeToSupport, type Makeup } from '../makeups/makeupsApi';
 import { getCoursePlan, listCoursePlans, type CoursePlan, type CoursePlanSummary } from '../services/coursePlansApi';
 import { cancelCredit, getMyCredit, requestCredit, STATUS_LABEL as CREDIT_STATUS, type CreditLoan, type CreditProfile } from '../services/creditsApi';
+import { TaskImageGallery } from '../components/TaskImages';
 import { ConfirmSheet, Empty, Loading, Notice, Sheet } from './mobile/ui';
 import { haptic } from './mobile/telegramChrome';
 import './mobile-extras.css';
@@ -67,6 +68,7 @@ export function MobileTasks({ onCount }: { onCount?: (open: number) => void }) {
           </button>
           {isOpen && <div className="mx-card-body">
             {task.description && <p className="mx-desc">{task.description}</p>}
+            <TaskImageGallery images={task.images} />
             <ol className="mx-steps">
               {task.steps.map((step) => {
                 const isDone = Boolean(step.completedAt); const isNext = step.id === next?.id;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Check, ChevronDown, Lock, RefreshCw, User } from 'lucide-react';
 import { completeTaskStep, getTasks, type Task, type TaskStatus } from '../services/tasksApi';
+import { TaskImageGallery } from '../components/TaskImages';
 import './tp.css';
 
 const STATUS_LABEL: Record<TaskStatus, string> = { pending: 'Boşlanmagan', in_progress: 'Jarayonda', completed: 'Bajarilgan' };
@@ -101,6 +102,7 @@ function TaskCard({ task, onChanged }: { task: Task; onChanged: (task: Task) => 
 
     {open && <div className="tp-task-body">
       {task.description && <p className="tp-task-desc">{task.description}</p>}
+      <TaskImageGallery images={task.images} />
       <ol className="tp-steps">
         {task.steps.map((step, index) => {
           const done = Boolean(step.completedAt);
