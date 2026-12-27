@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
 import { BookEconomicsService } from './book-economics.service.js';
 import { ReportsService } from './reports.service.js';
+import { DailyControlService } from './daily-control.service.js';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -16,11 +17,18 @@ export class ReportsController {
   constructor(
     private readonly reportsService: ReportsService,
     private readonly bookEconomics: BookEconomicsService,
+    private readonly dailyControl: DailyControlService,
   ) {}
 
   @Get('ceo')
   ceo(@CurrentFilial() scope: FilialScope) {
     return this.reportsService.ceo(scope);
+  }
+
+  /** Bosh ekran: bugungi va shu oygi sotuv (lid → keldi → to'ladi), saqlab qolish va guruhlar. */
+  @Get('daily')
+  daily(@CurrentFilial() scope: FilialScope) {
+    return this.dailyControl.overview(scope);
   }
 
   @Get('books')

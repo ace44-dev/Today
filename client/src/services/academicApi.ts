@@ -606,3 +606,11 @@ export const unmarkTeacherPaid = (period: string, userId: number, kind: "teacher
   adminApi<{ ok: boolean }>(`/finance/teacher-payroll/paid?period=${period}&userId=${userId}&kind=${kind}`, { method: "DELETE" });
 export const setTeacherShare = (groupId: number, studentId: string, pct: number) =>
   adminApi<{ pct: number }>(`/finance/teacher-payroll/groups/${groupId}/students/${studentId}`, { method: "PUT", body: JSON.stringify({ pct }) });
+
+/** Yoshulli bosh ekrani: bugungi va shu oygi sotuv, saqlab qolish va guruhlar (tanlangan filial). */
+export interface DailyControl {
+  sales: { today: { leads: number; came: number; paid: number }; month: { leads: number; came: number; paid: number }; pool: number };
+  groups: { active: number; seats: number; filled: number; waiting: number; waitingStudents: number };
+  retention: { total: number; retained: number; percent: number | null; threshold: number; passed: boolean } | null;
+}
+export const getDailyControl = () => adminApi<DailyControl>("/reports/daily");

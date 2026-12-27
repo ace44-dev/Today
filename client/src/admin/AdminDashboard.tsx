@@ -9,6 +9,7 @@ import { panelPath, moduleUrl } from "../services/subdomains";
 import { useLegal } from "../legal/useLegal";
 import { money } from "./ui";
 import { AreaChart, Columns } from "./analytics-charts";
+import DailyControl from "./DailyControl";
 import "./analytics.css";
 import "./ceo-dashboard.css";
 
@@ -150,6 +151,8 @@ export default function AdminDashboard() {
         </Kpi>
         <Kpi to="/admin/students" icon={<Users size={20} />} label="Faol öquvçilar" value={ceo ? ceo.students.active : "—"} hint={current ? `Şu oy yangi röyxatdan ötgan: ${current.students}` : undefined} />
       </section>
+
+      <DailyControl debt={ceo?.debt ?? null} />
 
       <div className="cd-grid">
         <section className="cd-card cd-span-2 cd-chart-card">
