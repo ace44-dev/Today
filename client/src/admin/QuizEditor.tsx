@@ -8,7 +8,7 @@ export default function QuizEditor({ value, onChange, max, addLabel = "Savol qö
 }) {
   const update = (index: number, patch: Partial<QuizQuestion>) => onChange(value.map((q, i) => (i === index ? { ...q, ...patch } : q)));
   const remove = (index: number) => onChange(value.filter((_, i) => i !== index));
-  const add = () => onChange([...value, { text: "", options: ["", ""], correct: 0 }]);
+  const add = () => onChange([...value, { text: "", options: ["", "", "", ""], correct: 0 }]);
 
   return (
     <div className="space-y-3">

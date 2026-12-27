@@ -10,23 +10,23 @@ import { isAllowedVideoUrl } from './hr-guide-logic.js';
 /** Xodim kursni ko'ra oladimi (kurs `g`, xodim `e`). */
 const ELIGIBLE = `e.status <> 'dismissed'
   AND (g.audience = 'all' OR (g.audience = 'probation' AND e.status = 'probation') OR (g.audience = 'active' AND e.status IN ('active', 'leave')))
-  AND (g.department_id IS NULL OR g.department_id = e.department_id)
-  AND (g.position_id IS NULL OR g.position_id = e.position_id)`;
+  AND ((cardinality(g.department_ids) = 0 AND cardinality(g.position_ids) = 0)
+       OR e.department_id = ANY(g.department_ids) OR e.position_id = ANY(g.position_ids))`;
 
 /** Darsi tugagan: video bo'lsa ko'rilgan, test bo'lsa ishlangan (`l` dars, `p` progress). */
 const LESSON_DONE = `(p.watched_at IS NOT NULL AND (jsonb_array_length(l.quiz) = 0 OR COALESCE(p.quiz_attempts, 0) > 0))`;
 
 const COURSE_COLUMNS = `
   g.id, g.title, g.description, g.cover_url AS "coverUrl", g.kind, g.audience,
-  g.department_id AS "departmentId", d.name AS "departmentName", g.position_id AS "positionId", ps.name AS "positionName",
+  g.department_ids AS "departmentIds", g.position_ids AS "positionIds",
+  (SELECT coalesce(array_agg(d.name ORDER BY d.name), '{}') FROM hr_departments d WHERE d.id = ANY(g.department_ids)) AS "departmentNames",
+  (SELECT coalesce(array_agg(ps.name ORDER BY ps.name), '{}') FROM hr_positions ps WHERE ps.id = ANY(g.position_ids)) AS "positionNames",
   g.is_published AS "published", g.sort, g.pass_percent AS "passPercent", g.exam_question_count AS "examQuestionCount",
   g.exam_duration_min AS "examDurationMin", jsonb_array_length(g.exam_questions)::int AS "examQuestionTotal", g.updated_at AS "updatedAt",
   (SELECT count(*)::int FROM hr_guide_lessons l WHERE l.guide_id = g.id) AS "lessonCount"`;
 
 const COURSE_FROM = `
-  FROM hr_guides g
-  LEFT JOIN hr_departments d ON d.id = g.department_id
-  LEFT JOIN hr_positions ps ON ps.id = g.position_id`;
+  FROM hr_guides g`;
 
 const isOwnUpload = (url: string | null | undefined): url is string => Boolean(url && url.startsWith('/uploads/'));
 const FULL_NAME = `concat_ws(' ', e.last_name, e.first_name)`;
@@ -70,9 +70,9 @@ export class HrGuidesService {
   async create(dto: GuideDto, userId: number) {
     const v = await this.validateCourse(dto, null);
     const [row] = await this.dataSource.query(
-      `INSERT INTO hr_guides (title, description, cover_url, kind, audience, department_id, position_id, is_published, sort,
+      `INSERT INTO hr_guides (title, description, cover_url, kind, audience, department_ids, position_ids, is_published, sort,
                               pass_percent, exam_question_count, exam_duration_min, exam_questions, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14) RETURNING id`,
+       VALUES ($1,$2,$3,$4,$5,$6::int[],$7::int[],$8,$9,$10,$11,$12,$13::jsonb,$14) RETURNING id`,
       [...v, userId],
     );
     return this.get(row.id);
@@ -82,7 +82,8 @@ export class HrGuidesService {
     const before = await this.get(id);
     const v = await this.validateCourse(dto, id);
     await this.dataSource.query(
-      `UPDATE hr_guides SET title = $2, description = $3, cover_url = $4, kind = $5, audience = $6, department_id = $7, position_id = $8,
+      `UPDATE hr_guides SET title = $2, description = $3, cover_url = $4, kind = $5, audience = $6, department_ids = $7::int[], position_ids = $8::int[],
+              department_id = NULL, position_id = NULL,
               is_published = $9, sort = $10, pass_percent = $11, exam_question_count = $12, exam_duration_min = $13, exam_questions = $14::jsonb,
               updated_at = now()
         WHERE id = $1`,
@@ -103,16 +104,15 @@ export class HrGuidesService {
   private async validateCourse(dto: GuideDto, id: number | null): Promise<unknown[]> {
     const coverUrl = dto.coverUrl?.trim() || null;
     if (coverUrl && !/^\/uploads\/[A-Za-z0-9._-]+\.(png|jpe?g|webp)$/i.test(coverUrl)) throw new BadRequestException('Muqova faqat yuklangan rasm bölsin.');
-    const departmentId = dto.departmentId ?? null;
-    const positionId = dto.positionId ?? null;
-    if (departmentId) {
-      const [found] = await this.dataSource.query(`SELECT 1 FROM hr_departments WHERE id = $1`, [departmentId]);
-      if (!found) throw new BadRequestException('Bölim topilmadi');
+    const departmentIds = [...new Set(dto.departmentIds ?? [])];
+    const positionIds = [...new Set(dto.positionIds ?? [])];
+    if (departmentIds.length) {
+      const [{ n }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_departments WHERE id = ANY($1::int[])`, [departmentIds]);
+      if (n !== departmentIds.length) throw new BadRequestException('Bölim topilmadi');
     }
-    if (positionId) {
-      const [found] = await this.dataSource.query(`SELECT department_id AS "departmentId" FROM hr_positions WHERE id = $1`, [positionId]);
-      if (!found) throw new BadRequestException('Lavozim topilmadi');
-      if (departmentId && found.departmentId !== departmentId) throw new BadRequestException('Lavozim tanlangan bölimga tegişli emas');
+    if (positionIds.length) {
+      const [{ n }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_positions WHERE id = ANY($1::int[])`, [positionIds]);
+      if (n !== positionIds.length) throw new BadRequestException('Lavozim topilmadi');
     }
     if (dto.published) {
       const [{ n }] = id ? await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_guide_lessons WHERE guide_id = $1`, [id]) : [{ n: 0 }];
@@ -120,7 +120,7 @@ export class HrGuidesService {
     }
     // Kurs turi bitta (ommaviy): imtihon maydonlari bo'sh saqlanadi.
     return [
-      dto.title.trim(), dto.description?.trim() || null, coverUrl, 'public', dto.audience, departmentId, positionId, dto.published, dto.sort ?? 0,
+      dto.title.trim(), dto.description?.trim() || null, coverUrl, 'public', dto.audience, departmentIds, positionIds, dto.published, dto.sort ?? 0,
       null, null, null, JSON.stringify([]),
     ];
   }
@@ -220,14 +220,13 @@ export class HrGuidesService {
   async forEmployee(employeeId: number) {
     return this.dataSource.query(
       `SELECT g.id, g.title, g.description, g.cover_url AS "coverUrl", g.kind, g.updated_at AS "updatedAt",
-              (SELECT d.name FROM hr_departments d WHERE d.id = g.department_id) AS "departmentName",
               (SELECT count(*)::int FROM hr_guide_lessons l WHERE l.guide_id = g.id) AS "lessonCount",
               (SELECT count(*)::int FROM hr_guide_lessons l LEFT JOIN hr_guide_progress p ON p.lesson_id = l.id AND p.employee_id = e.id
                 WHERE l.guide_id = g.id AND ${LESSON_DONE}) AS "done",
               NULL AS "exam"
          FROM employees e JOIN hr_guides g ON g.is_published AND ${ELIGIBLE}
         WHERE e.id = $1
-        ORDER BY g.department_id NULLS FIRST, g.sort, g.id DESC`,
+        ORDER BY g.sort, g.id DESC`,
       [employeeId],
     );
   }

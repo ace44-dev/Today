@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, BookOpen, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users,
+  ArrowDown, ArrowLeft, ArrowUp, BookOpen, FileDown, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users, Wand2,
 } from "lucide-react";
 import {
   addGuideLesson, createGuide, deleteGuide, deleteGuideLesson, getGuide, getGuideProgress, getHrStructure,
@@ -13,11 +13,16 @@ import { GUIDE_AUDIENCE_LABEL, guideVideo } from "../lib/guideMedia";
 import { formatIsoDate } from "../services/dates";
 import { ErrorNote } from "./studentUi";
 import QuizEditor from "./QuizEditor";
-import { quizError } from "./quizError";
+import { cleanQuiz, quizError } from "./quizError";
+import QuestionFileTools from "../components/QuestionFileTools";
+import { adminApi } from "../services/adminApi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
 
-/** Yo'riqnoma onlayn kurs ko'rinishida: kurslar ro'yxati va tanlangan kurs muharriri. Xodim Telegram'da o'qiydi. */
+/**
+ * Yo'riqnoma bo'limlari (Moliya, Sotuv, Birinchi kun...): har bo'limda darslar. Bitta bo'lim bir nechta bo'lim va
+ * lavozimga ko'rinadi (masalan Moliya: moliyachi va menejer). Xodim Telegram'da o'qiydi.
+ */
 export default function HrGuidesPage() {
   const [guides, setGuides] = useState<HrGuide[] | null>(null);
   const [structure, setStructure] = useState<HrDepartment[]>([]);
@@ -35,21 +40,17 @@ export default function HrGuidesPage() {
   return (
     <div className="space-y-5">
       <PageHeader icon={<BookOpen size={22} />} title="Yo‘riqnoma"
-        description="Onlayn kurslar: darslar (video, tavsif, PDF va rasm), har dars oxirida test. Doim oçiq va jarimasiz. Dars testlari savollaridan sinovdagi xodimning testi tuziladi. Xodim Telegram panelida öqiydi."
-        actions={<button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Kurs qöşiş</button>} />
+        description="Yo‘riqnoma bölimlari: har bölimda darslar (video, tavsif, PDF va rasm) va dars testi. Bölimni kerakli lavozimlarga belgilaysiz, masalan «Moliya» moliyaçi va menejerga. Doim oçiq va jarimasiz, xodim Telegram panelida öqiydi."
+        actions={<button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Bölim qöşiş</button>} />
       <ErrorNote message={error} />
       {guides === null ? <p className="py-10 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         : guides.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white">
-            <EmptyState icon={<BookOpen size={34} />} title="Kurslar yöq" text="Birinçi kursni qöşing: masalan «Birinçi kun» yoki «Menejer standarti»." />
+            <EmptyState icon={<BookOpen size={34} />} title="Bölimlar yöq" text="Birinçi bölimni qöşing: masalan «Birinçi kun», «Moliya» yoki «Sotuv standarti»." />
           </div>
         ) : (
-          <div className="space-y-6">
-          {groupByDepartment(guides).map(([dept, items]) => (
-          <section key={dept} className="space-y-3">
-            <h2 className="text-sm font-semibold text-gray-700">{dept} <span className="font-normal text-gray-400">{items.length}</span></h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((g) => (
+            {guides.map((g) => (
               <button key={g.id} type="button" onClick={() => setOpenId(g.id)}
                 className="overflow-hidden rounded-2xl border border-gray-200 bg-white text-left transition hover:border-green-300 hover:shadow-sm">
                 <div className="grid aspect-[16/7] place-items-center bg-gradient-to-br from-green-50 to-slate-100">
@@ -61,15 +62,11 @@ export default function HrGuidesPage() {
                     <Badge className="bg-gray-100 text-gray-600">{GUIDE_AUDIENCE_LABEL[g.audience]}</Badge>
                   </div>
                   <h3 className="font-bold text-gray-900">{g.title}</h3>
-                  <p className="text-sm text-gray-500">
-                    {g.lessonCount} ta dars · {g.learners ?? 0} xodim{g.positionName ? ` · ${g.positionName}` : g.departmentName ? ` · ${g.departmentName}` : ""}
-                  </p>
+                  <p className="text-sm text-gray-500">{g.lessonCount} ta dars · {g.learners ?? 0} xodim</p>
+                  <p className="text-xs text-gray-500">Kimlar uçun: {targetLabel(g)}</p>
                 </div>
               </button>
             ))}
-          </div>
-          </section>
-          ))}
           </div>
         )}
       {creating && <CourseDialog structure={structure} onClose={() => setCreating(false)}
@@ -78,11 +75,10 @@ export default function HrGuidesPage() {
   );
 }
 
-/** Kurslar bo'lim bo'yicha (Sotuv, Servis, Moliya...); bo'limsizlari "Umumiy" ostida birinchi. */
-function groupByDepartment(guides: HrGuide[]): [string, HrGuide[]][] {
-  const map = new Map<string, HrGuide[]>();
-  for (const g of guides) { const k = g.departmentName ?? "Umumiy (hamma uçun)"; map.set(k, [...(map.get(k) ?? []), g]); }
-  return [...map.entries()].sort(([a], [b]) => (a.startsWith("Umumiy") ? -1 : b.startsWith("Umumiy") ? 1 : a.localeCompare(b)));
+/** Bo'lim kimlarga ko'rinadi: tanlangan bo'limlar va lavozimlar; hech biri tanlanmasa hamma xodim. */
+function targetLabel(g: HrGuide): string {
+  const names = [...g.departmentNames.map((n) => `${n} (butun bölim)`), ...g.positionNames];
+  return names.length ? names.join(", ") : "hamma xodim";
 }
 
 type Tab = "lessons" | "learners";
@@ -116,7 +112,7 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
     void run(() => orderGuideLessons(course.id, ids));
   };
   const removeCourse = async () => {
-    if (!window.confirm(`«${course.title}» kursi, uning darslari va natijalari öçirilsinmi?`)) return;
+    if (!window.confirm(`«${course.title}» bölimi, uning darslari va natijalari öçirilsinmi?`)) return;
     try { await deleteGuide(course.id); onBack(); } catch (e) { setError((e as Error).message); }
   };
   const tabs: { value: Tab; label: string }[] = [
@@ -126,7 +122,7 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
 
   return (
     <div className="space-y-5">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-gray-900"><ArrowLeft size={16} /> Kurslar</button>
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-gray-900"><ArrowLeft size={16} /> Bölimlar</button>
       <section className="flex flex-wrap items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5">
         <div className="grid h-20 w-32 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-green-50 to-slate-100">
           {course.coverUrl ? <img src={assetUrl(course.coverUrl)} alt="" className="h-full w-full object-cover" /> : <GraduationCap size={30} className="text-green-700/60" />}
@@ -134,14 +130,15 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap gap-1.5">
             <Badge className={course.published ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}>{course.published ? "Nashr qilingan" : "Qoralama"}</Badge>
-            <Badge className="bg-gray-100 text-gray-600">{GUIDE_AUDIENCE_LABEL[course.audience]}{course.positionName ? ` · ${course.positionName}` : course.departmentName ? ` · ${course.departmentName}` : ""}</Badge>
+            <Badge className="bg-gray-100 text-gray-600">{GUIDE_AUDIENCE_LABEL[course.audience]}</Badge>
           </div>
+          <p className="text-xs text-gray-500">Kimlar uçun: {targetLabel(course)}</p>
           <h2 className="text-xl font-bold text-gray-900">{course.title}</h2>
           {course.description && <p className="text-sm text-gray-600">{course.description}</p>}
         </div>
         <div className="flex gap-2">
           <button type="button" className={secondaryButton} onClick={() => setEditingMeta(true)}><Pencil size={15} /> Sozlamalar</button>
-          <button type="button" className={`${secondaryButton} !text-red-600`} onClick={() => void removeCourse()} aria-label="Kursni öçiriş"><Trash2 size={15} /></button>
+          <button type="button" className={`${secondaryButton} !text-red-600`} onClick={() => void removeCourse()} aria-label="Bölimni öçiriş"><Trash2 size={15} /></button>
         </div>
       </section>
       <ErrorNote message={error} />
@@ -190,7 +187,7 @@ function CourseEditor({ id, structure, onBack }: { id: number; structure: HrDepa
 
 const inputOf = (c: HrGuideDetail | null): GuideInput => ({
   title: c?.title ?? "", description: c?.description ?? null, coverUrl: c?.coverUrl ?? null, kind: "public", audience: c?.audience ?? "all",
-  departmentId: c?.departmentId ?? null, positionId: c?.positionId ?? null, published: c?.published ?? false, sort: c?.sort,
+  departmentIds: c?.departmentIds ?? [], positionIds: c?.positionIds ?? [], published: c?.published ?? false, sort: c?.sort,
   // Yakuniy imtihon yo'q (yo'riqnoma jarimasiz): bu maydonlar doim bo'sh.
   passPercent: null, examQuestionCount: null, examDurationMin: null, examQuestions: [],
 });
@@ -203,7 +200,6 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const set = <K extends keyof GuideInput>(key: K, value: GuideInput[K]) => setForm((c) => ({ ...c, [key]: value }));
-  const positions = useMemo(() => structure.find((d) => d.id === form.departmentId)?.positions ?? [], [structure, form.departmentId]);
 
   const uploadCover = async (file: File | undefined) => {
     if (!file) return;
@@ -212,7 +208,7 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (form.title.trim().length < 2) return setError("Kurs nomini yozing.");
+    if (form.title.trim().length < 2) return setError("Bölim nomini yozing.");
     setBusy(true); setError("");
     try {
       const input = { ...form, title: form.title.trim(), description: form.description?.trim() || null };
@@ -221,30 +217,18 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
   };
 
   return (
-    <Dialog title={course ? "Kurs sozlamalari" : "Yangi kurs"} onClose={onClose} onSubmit={(e) => void submit(e)} wide>
+    <Dialog title={course ? "Bölim sozlamalari" : "Yangi bölim"} onClose={onClose} onSubmit={(e) => void submit(e)} wide>
       <ErrorNote message={error} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Kurs nomi</span>
-          <input className={inputClass} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={160} placeholder="Masalan: Menejer standarti" />
+        <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Bölim nomi</span>
+          <input className={inputClass} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={160} placeholder="Masalan: Moliya" />
         </label>
         <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Qisqa tavsif</span>
           <textarea className={`${inputClass} min-h-16`} value={form.description ?? ""} onChange={(e) => set("description", e.target.value)} maxLength={600} />
         </label>
-        <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Kimga</span>
+        <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Xodim holati</span>
           <select className={inputClass} value={form.audience} onChange={(e) => set("audience", e.target.value as GuideAudience)}>
             {(Object.keys(GUIDE_AUDIENCE_LABEL) as GuideAudience[]).map((a) => <option key={a} value={a}>{GUIDE_AUDIENCE_LABEL[a]}</option>)}
-          </select>
-        </label>
-        <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Bölim</span>
-          <select className={inputClass} value={form.departmentId ?? ""} onChange={(e) => setForm((c) => ({ ...c, departmentId: e.target.value ? Number(e.target.value) : null, positionId: null }))}>
-            <option value="">Hamma bölim</option>
-            {structure.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-        </label>
-        <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Lavozim</span>
-          <select className={inputClass} value={form.positionId ?? ""} disabled={!form.departmentId} onChange={(e) => set("positionId", e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Hamma lavozim</option>
-            {positions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
         <div><span className="mb-1 block text-sm font-semibold text-gray-700">Muqova rasmi</span>
@@ -255,13 +239,15 @@ function CourseDialog({ course, structure, onClose, onSaved }: {
             {form.coverUrl && <button type="button" className="text-xs font-semibold text-red-600" onClick={() => set("coverUrl", null)}>Olib taşlaş</button>}
           </div>
         </div>
+        <TargetPicker structure={structure} departmentIds={form.departmentIds} positionIds={form.positionIds}
+          onChange={(departmentIds, positionIds) => setForm((c) => ({ ...c, departmentIds, positionIds }))} />
         {course && (
           <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 sm:col-span-2">
             <input type="checkbox" checked={form.published} onChange={(e) => set("published", e.target.checked)} className="accent-green-700" /> Nashr qiliş (xodimlarga körinadi)
           </label>
         )}
       </div>
-      <button type="submit" disabled={busy} className={`${primaryButton} w-full justify-center`}>{busy ? "Saqlanmoqda…" : course ? "Saqlaş" : "Kurs yaratiş va darslarga ötiş"}</button>
+      <button type="submit" disabled={busy} className={`${primaryButton} w-full justify-center`}>{busy ? "Saqlanmoqda…" : course ? "Saqlaş" : "Bölim yaratiş va darslarga ötiş"}</button>
     </Dialog>
   );
 }
@@ -272,6 +258,7 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
   const [videoUrl, setVideoUrl] = useState(lesson?.videoUrl ?? "");
   const [files, setFiles] = useState<LessonFile[]>(lesson?.files ?? []);
   const [quiz, setQuiz] = useState<QuizQuestion[]>(lesson?.quiz ?? []);
+  const [notice, setNotice] = useState("");
   const [uploading, setUploading] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -298,11 +285,12 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (title.trim().length < 2) return setError("Dars nomini yozing.");
-    const qe = quizError(quiz);
+    const cleaned = cleanQuiz(quiz);
+    const qe = quizError(cleaned);
     if (qe) return setError(qe);
     if (!videoUrl.trim() && !description.trim() && files.length === 0 && quiz.length === 0) return setError("Video, tavsif, fayl yoki testdan kamida bittasini qöşing.");
     setBusy(true); setError("");
-    try { await onSave({ title: title.trim(), description: description.trim() || null, videoUrl: videoUrl.trim() || null, files, quiz }); }
+    try { await onSave({ title: title.trim(), description: description.trim() || null, videoUrl: videoUrl.trim() || null, files, quiz: cleaned }); }
     catch (e) { setError((e as Error).message); setBusy(false); }
   };
 
@@ -344,7 +332,18 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
           </label>
         )}
       </div>
-      <div><span className="mb-1 block text-sm font-semibold text-gray-700">Dars testi (maşq, jarima yöq)</span>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-gray-700">Dars testi (maşq, jarima yöq) <span className="font-normal text-gray-400">{quiz.length} / 50</span></span>
+          <div className="flex flex-wrap items-center gap-2">
+            <a href="/namuna-yoriqnoma-test.pdf" download className={secondaryButton}><FileDown size={15} />Namuna PDF</a>
+            <QuestionFileTools title={title || "Dars testi"} questions={quiz} limit={50}
+              onImport={(added, note) => { setQuiz((c) => [...c, ...added.map(({ text, options, correct }) => ({ text, options, correct }))].slice(0, 50)); setNotice(note); }} />
+          </div>
+        </div>
+        <p className="text-xs text-gray-500">Eng oson yöli: savollarni Word, PDF yoki Excel faylda yozib «Yuklaş» ni bosing yoki pastdagi oynaga nusxa qöyib «Savollarga aylantiriş» ni bosing. Qanday yoziliş «Namuna PDF» da körsatilgan.</p>
+        <PasteQuestions disabled={quiz.length >= 50} onImport={(added, note) => { setQuiz((c) => [...c, ...added].slice(0, 50)); setNotice(note); }} />
+        {notice && <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{notice}</p>}
         <QuizEditor value={quiz} onChange={setQuiz} max={50} />
       </div>
       <button type="submit" disabled={busy || Boolean(uploading)} className={`${primaryButton} w-full justify-center`}>{busy ? "Saqlanmoqda…" : "Darsni saqlaş"}</button>
@@ -361,7 +360,7 @@ function Learners({ course }: { course: HrGuideDetail }) {
     <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
       <ErrorNote message={error} />
       {rows === null ? <p className="p-6 text-center text-sm text-gray-500">Yuklanmoqda…</p> : rows.length === 0 ? (
-        <EmptyState icon={<Users size={34} />} title="Xodim yöq" text="Bu kurs kimga bölsa, şu xodimlar şu yerda körinadi." />
+        <EmptyState icon={<Users size={34} />} title="Xodim yöq" text="Bu bölim kimlarga belgilangan bölsa, şu xodimlar şu yerda körinadi." />
       ) : (
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500"><tr><th className="px-4 py-3">Xodim</th><th className="px-4 py-3">Darslar</th><th className="px-4 py-3 text-right">Testlar ortaça</th><th className="px-4 py-3 text-right">Oxirgi faollik</th></tr></thead>
@@ -383,5 +382,75 @@ function Learners({ course }: { course: HrGuideDetail }) {
         </table>
       )}
     </section>
+  );
+}
+
+/** Kimlar uchun: butun bo'lim yoki alohida lavozimlar (bir nechtasi). Hech biri tanlanmasa hamma xodimga ko'rinadi. */
+function TargetPicker({ structure, departmentIds, positionIds, onChange }: {
+  structure: HrDepartment[]; departmentIds: number[]; positionIds: number[]; onChange: (departmentIds: number[], positionIds: number[]) => void;
+}) {
+  const toggleDept = (dept: HrDepartment) => {
+    const own = new Set(dept.positions.map((p) => p.id));
+    if (departmentIds.includes(dept.id)) onChange(departmentIds.filter((id) => id !== dept.id), positionIds);
+    else onChange([...departmentIds, dept.id], positionIds.filter((id) => !own.has(id)));
+  };
+  const togglePos = (id: number) => onChange(departmentIds, positionIds.includes(id) ? positionIds.filter((x) => x !== id) : [...positionIds, id]);
+  // Tanlangan holat inline rang bilan: glass mavzu Tailwind kulrang/oq sinflarini qayta bo'yaydi.
+  const chip = "rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors";
+  const chipStyle = (on: boolean) => (on ? { background: "#0f1b33", borderColor: "#0f1b33", color: "#fff" } : { background: "#fff", borderColor: "#d8dfeb", color: "#334155" });
+  const none = departmentIds.length === 0 && positionIds.length === 0;
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="mb-1 text-sm font-semibold text-gray-700">Kimlar uçun</legend>
+      <p className="mb-2 text-xs text-gray-500">{none ? "Heç narsa tanlanmagan: bölim hamma xodimga körinadi." : "Faqat tanlanganlarga körinadi."} «Butun bölim» ni bossangiz, undagi hamma lavozim kiradi; yoki kerakli lavozimlarni alohida tanlang (masalan «Moliya» uçun moliyaçi va menejer).</p>
+      <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-gray-200 p-3">
+        {structure.length === 0 && <p className="text-sm text-gray-500">Bölim va lavozimlar Sozlamalarda qöşiladi.</p>}
+        {structure.map((dept) => {
+          const whole = departmentIds.includes(dept.id);
+          return (
+            <div key={dept.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-gray-100 pb-2 last:border-b-0 last:pb-0">
+              <span className="w-24 shrink-0 pt-1.5 text-xs font-bold uppercase tracking-wide text-gray-500">{dept.name}</span>
+              <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                <button type="button" aria-pressed={whole} className={`${chip} font-semibold`} style={chipStyle(whole)} onClick={() => toggleDept(dept)}>{whole ? "✓ Butun bölim" : "Butun bölim"}</button>
+                {!whole && dept.positions.map((p) => (
+                  <button key={p.id} type="button" aria-pressed={positionIds.includes(p.id)} className={chip} style={chipStyle(positionIds.includes(p.id))} onClick={() => togglePos(p.id)}>{p.name}</button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Matndan test: savollarni nusxa qo'yib yuboradi, server (AI) savol, variant va to'g'ri javobga ajratadi. */
+function PasteQuestions({ disabled, onImport }: { disabled: boolean; onImport: (added: QuizQuestion[], note: string) => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const convert = async () => {
+    if (text.trim().length < 10) return setError("Avval savollarni yozing yoki nusxa qöying.");
+    setBusy(true); setError("");
+    try {
+      const body = new FormData();
+      body.append("file", new Blob([text], { type: "text/plain" }), "savollar.txt");
+      const res = await adminApi<{ questions: Array<QuizQuestion & { needsReview?: boolean }>; skipped: number }>("/tests/files/import", { method: "POST", body });
+      if (!res.questions.length) return setError("Savol topilmadi. Namuna PDF dagi tartibda yozing.");
+      const review = res.questions.filter((q) => q.needsReview).length;
+      onImport(res.questions.map(({ text: t, options, correct }) => ({ text: t, options, correct })),
+        `${res.questions.length} ta savol qöşildi${review ? `, ${review} tasining javobini tekşiring` : ""}.`);
+      setText("");
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-2 rounded-xl border border-dashed border-gray-300 p-3">
+      <textarea className={`${inputClass} min-h-24`} value={text} onChange={(e) => setText(e.target.value)} disabled={disabled || busy}
+        placeholder={"1. Ish kuni soat neçada boşlanadi?\nA) 08:00\nB) 09:00 *\nC) 10:00\n\nTö‘g‘ri javob yoniga * qöying."} aria-label="Savollar matni" />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={secondaryButton} disabled={disabled || busy || !text.trim()} onClick={() => void convert()}><Wand2 size={15} />{busy ? "Ajratilmoqda…" : "Savollarga aylantiriş"}</button>
+        {error && <span className="text-sm text-red-600">{error}</span>}
+      </div>
+    </div>
   );
 }

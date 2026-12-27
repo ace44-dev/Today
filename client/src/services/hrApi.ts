@@ -487,7 +487,7 @@ export interface QuizQuestion { text: string; options: string[]; correct: number
 export interface LessonFile { url: string; name: string }
 export interface HrGuide {
   id: number; title: string; description: string | null; coverUrl: string | null; kind: CourseKind; audience: GuideAudience;
-  departmentId: number | null; departmentName: string | null; positionId: number | null; positionName: string | null;
+  departmentIds: number[]; positionIds: number[]; departmentNames: string[]; positionNames: string[];
   published: boolean; sort: number; passPercent: number | null; examQuestionCount: number | null; examDurationMin: number | null;
   examQuestionTotal: number; updatedAt: string; lessonCount: number; learners?: number; nextExam?: string | null;
 }
@@ -495,7 +495,7 @@ export interface GuideLesson { id: number; sort: number; title: string; descript
 export interface HrGuideDetail extends HrGuide { examQuestions: QuizQuestion[]; lessons: GuideLesson[] }
 export interface GuideInput {
   title: string; description: string | null; coverUrl: string | null; kind: CourseKind; audience: GuideAudience;
-  departmentId: number | null; positionId: number | null; published: boolean; sort?: number;
+  departmentIds: number[]; positionIds: number[]; published: boolean; sort?: number;
   passPercent: number | null; examQuestionCount: number | null; examDurationMin: number | null; examQuestions: QuizQuestion[];
 }
 export interface LessonInput { title: string; description: string | null; videoUrl: string | null; files: LessonFile[]; quiz: QuizQuestion[] }

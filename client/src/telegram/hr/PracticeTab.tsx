@@ -7,12 +7,6 @@ import { hrExamPractice, hrGuides, hrPractice, hrPracticeCheck, hrPracticeStart,
 
 type Run = { paperId: number; title: string; items: HrPracticeItem[] };
 
-/** Kurslar bo'lim bo'yicha (Sotuv, Servis, Moliya...): bo'limsizlari "Umumiy" ostida birinchi turadi. */
-function guideGroups(guides: HrGuideItem[]): [string, HrGuideItem[]][] {
-  const map = new Map<string, HrGuideItem[]>();
-  for (const g of guides) { const k = g.departmentName ?? 'Umumiy'; map.set(k, [...(map.get(k) ?? []), g]); }
-  return [...map.entries()];
-}
 
 /** Mashq: bölimingiz testlarini istalgan vaqt ishlang. Natija saqlanmaydi, har savoldan keyin to'g'ri javob ko'rsatiladi. */
 export default function PracticeTab({ token }: { token: string }) {
@@ -143,7 +137,6 @@ export default function PracticeTab({ token }: { token: string }) {
     );
   }
 
-  const groups = guideGroups(guides);
   const newGuides = guides.filter((g) => g.done === 0 && g.lessonCount > 0).length;
 
   return (
@@ -157,11 +150,10 @@ export default function PracticeTab({ token }: { token: string }) {
       </div>
       {view === 'guides' && (
         <>
-          <p className="hr-sub">Işingiz uçun kurslar: video darslar, qöllanmalar va testlar. Doim oçiq, jarima yöq.</p>
-          {guides.length === 0 && <p className="hr-sub hr-learn-empty">Hozircha siz uçun kurs yöq.</p>}
-          {groups.map(([dept, items]) => (
-            <section key={dept} className="hr-guide-group">
-              {groups.length > 1 && <h3 className="hr-guide-group-title">{dept}</h3>}
+          <p className="hr-sub">Işingiz uçun yo‘riqnoma bölimlari: video darslar, qöllanmalar va testlar. Doim oçiq, jarima yöq.</p>
+          {guides.length === 0 && <p className="hr-sub hr-learn-empty">Hozircha siz uçun yo‘riqnoma yöq.</p>}
+          {[guides].map((items) => (
+            <section key="all" className="hr-guide-group">
           <ul className="hr-guide-list big">
             {items.map((g) => {
               const pct = g.lessonCount ? Math.round((g.done / g.lessonCount) * 100) : 0;

@@ -7,7 +7,7 @@ import { GUIDE_AUDIENCES, type GuideAudience } from '../hr-guide-logic.js';
 
 const emptyToNull = ({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? null : value);
 
-/** Kurs (yo'riqnoma): nomi, kimga, turi. Asosiy kursda yakuniy imtihon savollari va o'tish foizi (HR). */
+/** Yo'riqnoma bo'limi: nomi, kimga (holat), kimlar uchun (bir nechta bo'lim va lavozim). */
 export class GuideDto {
   @IsString() @MinLength(2) @MaxLength(160) title: string;
 
@@ -21,11 +21,10 @@ export class GuideDto {
 
   @IsIn(GUIDE_AUDIENCES) audience: GuideAudience;
 
-  @IsOptional() @Transform(emptyToNull) @ValidateIf((_o, v) => v !== null) @Type(() => Number) @IsInt() @Min(1)
-  departmentId?: number | null;
+  /** Kimlar uchun: tanlangan bo'limlar (butun bo'lim) va lavozimlar; ikkalasi bo'sh bo'lsa hammaga. */
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsInt({ each: true }) departmentIds?: number[];
 
-  @IsOptional() @Transform(emptyToNull) @ValidateIf((_o, v) => v !== null) @Type(() => Number) @IsInt() @Min(1)
-  positionId?: number | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(300) @IsInt({ each: true }) positionIds?: number[];
 
   @IsBoolean() published: boolean;
 
