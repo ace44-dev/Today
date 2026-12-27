@@ -492,6 +492,23 @@ export interface GroupDeparture {
   removedBy: string | null;
   at: string;
 }
+export interface StudentHistoryEvent {
+  at: string;
+  kind: "sale" | "registered" | "deal" | "group_join" | "departure" | "transfer" | "absent" | "late" | "makeup" | "topic_test" | "exam" | "payment";
+  title: string;
+  detail: string | null;
+  by: string | null;
+  contactNote?: string | null;
+  makeupStatus?: "open" | "assigned" | "done" | "cancelled";
+  passed?: boolean | null;
+  amount?: number;
+}
+export interface StudentHistory {
+  student: { id: string; fullName: string; status: string; filialName: string | null };
+  summary: { absent: number; late: number; contacted: number; notContacted: number; makeupTotal: number; makeupDone: number; salesCalls: number; testsFailed: number; paid: number; lastPaymentAt: string | null };
+  events: StudentHistoryEvent[];
+}
+export const getStudentHistory = (id: string) => adminApi<StudentHistory>(`/students/${id}/history`);
 export interface GroupDepartures {
   days: number;
   total: number;

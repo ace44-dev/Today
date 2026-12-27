@@ -38,6 +38,7 @@ import { DataWrongDto, DealDecisionDto } from './dto/deal.dto.js';
 import { StartStudentTestDto } from './dto/start-student-test.dto.js';
 import { STUDENT_STATUSES, StudentsService } from './students.service.js';
 import { ownerOfRequest } from '../groups/group-owner.js';
+import { StudentHistoryService } from './student-history.service.js';
 
 @ApiTags('Students')
 @ApiBearerAuth()
@@ -49,6 +50,7 @@ export class StudentsController {
     private readonly studentsService: StudentsService,
     private readonly intakeExtract: IntakeExtractService,
     private readonly studentImport: StudentImportService,
+    private readonly studentHistory: StudentHistoryService,
   ) {}
 
   // ---- Qabul (menejer) ----
@@ -139,6 +141,13 @@ export class StudentsController {
     @CurrentFilial() scope: FilialScope,
   ) {
     return this.studentsService.create(dto, request.user!.sub, scope);
+  }
+
+  /** To'liq tarix (ketganlar ro'yxatidan): sotuv, davomat va menejer izohlari, support, testlar, imtihon, to'lov. */
+  @Get(':id/history')
+  @Roles('superadmin', 'manager', 'head_manager')
+  history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentHistory.history(id);
   }
 
   @Get(':id/intake-form')

@@ -6,6 +6,7 @@ import {
   type DepartureReasonItem, type GroupDepartures,
 } from "../services/api";
 import { ErrorNote } from "./studentUi";
+import { StudentHistoryDialog } from "./StudentHistoryDialog";
 import { Dialog, inputClass, primaryButton, secondaryButton } from "./ui";
 
 const dateText = (iso: string) => new Date(iso).toLocaleDateString("ru-RU");
@@ -136,6 +137,7 @@ export function DeparturesDialog({ onClose }: { onClose: () => void }) {
   const [days, setDays] = useState(90);
   const [data, setData] = useState<GroupDepartures | null>(null);
   const [error, setError] = useState("");
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -173,7 +175,7 @@ export function DeparturesDialog({ onClose }: { onClose: () => void }) {
               <tbody className="divide-y divide-gray-100">
                 {data.items.map((item) => (
                   <tr key={item.id} className="align-top">
-                    <td className="px-3 py-2.5 font-semibold text-gray-900">{item.fullName}{item.note && <p className="mt-0.5 text-xs font-normal text-gray-500">{item.note}</p>}</td>
+                    <td className="px-3 py-2.5 font-semibold text-gray-900"><button type="button" onClick={() => setHistoryOf(item.studentId)} className="text-left text-indigo-700 underline-offset-2 hover:underline" title="Töliq tarixni körish">{item.fullName}</button>{item.note && <p className="mt-0.5 text-xs font-normal text-gray-500">{item.note}</p>}</td>
                     <td className="px-3 py-2.5 text-gray-700">{item.groupName}</td>
                     <td className="px-3 py-2.5 text-gray-700">{item.reasonLabels?.length ? item.reasonLabels.join(", ") : data.byReason.find((row) => row.reason === item.reason)?.label ?? item.reason}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-gray-500">{dateText(item.at)}</td>
@@ -184,6 +186,7 @@ export function DeparturesDialog({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
+      {historyOf && <StudentHistoryDialog studentId={historyOf} onClose={() => setHistoryOf(null)} />}
     </Dialog>
   );
 }
