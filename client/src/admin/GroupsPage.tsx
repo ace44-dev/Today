@@ -1,4 +1,5 @@
 import { displayPhone } from "../lib/phone";
+import { asGroupCapacity, DEFAULT_GROUP_CAPACITY, GROUP_CAPACITIES } from "../lib/groupCapacity";
 import { levelName, levelNames, LEVEL_NUMBERS } from "../qabul/levels";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -324,7 +325,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [name, setName] = useState("");
   const [subject, setSubject] = useState(SUBJECTS[0]);
   const [level, setLevel] = useState(1);
-  const [capacity, setCapacity] = useState(15);
+  const [capacity, setCapacity] = useState(DEFAULT_GROUP_CAPACITY);
   const [pending, setPending] = useState(false);
   const [roomId, setRoomId] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -336,7 +337,7 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
 
   useEffect(() => {
     getRooms().then((all) => setRooms(all.filter((r) => r.isActive))).catch(() => undefined);
-    getSettings().then((s) => setCapacity(s.defaultGroupCapacity)).catch(() => undefined);
+    getSettings().then((s) => setCapacity(asGroupCapacity(s.defaultGroupCapacity))).catch(() => undefined);
     getGroupTeachers().then(setTeachers).catch(() => undefined);
   }, []);
 
@@ -371,7 +372,10 @@ function CreateGroupDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           </select>
         </label>
         <label className="block text-sm font-semibold text-gray-700">Siğim
-          <input type="number" min={1} max={200} required value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
+          <select required value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
+            {GROUP_CAPACITIES.map((n) => <option key={n} value={n}>{n} öquvçi</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">Guruh faqat 16, 18, 20 yoki 24 öquvçiga oçiladi.</span>
         </label>
       </div>
       <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-700">

@@ -1,5 +1,5 @@
 import type { FilialScope } from '../filials/filial-scope.js';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DataSource } from 'typeorm';
@@ -8,6 +8,8 @@ import { createSmsProvider, type SmsProvider } from '../notifications/sms-provid
 import { likeTerm, toPaged, type PageParams } from '../common/pagination.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { absenceContacts, type ExtraPhones } from './absence-contacts.js';
+import { contactNoteError, contactOnTime } from './absence-rules.js';
+import { awardKpi } from '../kpi/kpi-rules.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -117,8 +119,11 @@ export class AttendanceService {
     const rows: Array<{
       id: number; fullName: string; groupName: string; note: string; phones: string[]; intakeId: string | null; notified: boolean;
       roomName: string | null; start: string | null; fatherName: string; motherName: string; extra: ExtraPhones | null;
+      entryId: number; contactNote: string | null; contactAt: string | null; contactByName: string | null; contactDeadline: string | null;
     }> = await this.dataSource.query(
       `SELECT s.id, s.full_name AS "fullName", g.name AS "groupName", e.note, s.intake_id AS "intakeId",
+              e.id AS "entryId", e.contact_note AS "contactNote", e.contact_at AS "contactAt", cu.full_name AS "contactByName",
+              l.attendance_at + make_interval(mins => (SELECT contact_minutes FROM attendance_settings WHERE id = 1)) AS "contactDeadline",
               ARRAY[i.father_phone, i.mother_phone, i.phone1, i.phone2] AS phones,
               i.father_name AS "fatherName", i.mother_name AS "motherName", i.extra_phones AS extra,
               rm.name AS "roomName",
@@ -133,6 +138,7 @@ export class AttendanceService {
        LEFT JOIN groups ag ON ag.id = g.admin_group_id
        LEFT JOIN rooms rm ON rm.id = ag.room_id
        LEFT JOIN student_intakes i ON i.id = s.intake_id
+       LEFT JOIN users cu ON cu.id = e.contact_by
        WHERE e.attendance = 'absent' AND l.lesson_date = $1::date ${groupFilter}
        ORDER BY g.name, s.full_name`,
       params,
@@ -145,12 +151,46 @@ export class AttendanceService {
       start: row.start,
       note: row.note,
       notified: row.notified,
+      entryId: row.entryId,
+      contactNote: row.contactNote,
+      contactAt: row.contactAt,
+      contactByName: row.contactByName,
+      contactDeadline: row.contactDeadline,
       canNotify: Boolean(row.intakeId && row.phones.some((phone) => normalizePhone(phone))),
       contacts: absenceContacts({
         phone1: row.phones[2], phone2: row.phones[3], fatherPhone: row.phones[0], motherPhone: row.phones[1],
         fatherName: row.fatherName, motherName: row.motherName, extra: row.extra,
       }),
     }));
+  }
+
+  /**
+   * "Bog'lanish kerak": menejer kelmagan o'quvchi (yoki ota-onasi) bilan gaplashib izoh yozadi.
+   * Birinchi izoh davomat olinganidan keyin belgilangan daqiqa ichida yozilsa — yozgan menejerga KPI (qoida faqat menejer roliga).
+   */
+  async saveContact(entryId: number, note: string, actor: { sub: number; role: string }, scope: FilialScope) {
+    const problem = contactNoteError(note);
+    if (problem) throw new BadRequestException(problem);
+    const [row]: { id: number; attendanceAt: Date | null; contactAt: Date | null; studentName: string; minutes: number }[] = await this.dataSource.query(
+      `SELECT e.id, l.attendance_at AS "attendanceAt", e.contact_at AS "contactAt", s.full_name AS "studentName",
+              (SELECT contact_minutes FROM attendance_settings WHERE id = 1) AS minutes
+         FROM lesson_journal_entries e
+         JOIN lesson_plans l ON l.id = e.lesson_id
+         JOIN school_students s ON s.id = e.student_id
+         JOIN school_groups g ON g.id = l.group_id
+        WHERE e.id = $1 AND e.attendance = 'absent' AND g.filial_id = ANY($2::int[])`,
+      [entryId, scope.ids],
+    );
+    if (!row) throw new NotFoundException('Kelmagan öquvçi topilmadi.');
+    await this.dataSource.query(
+      `UPDATE lesson_journal_entries SET contact_note = $2, contact_by = $3, contact_at = coalesce(contact_at, now()) WHERE id = $1`,
+      [entryId, note.trim(), actor.sub],
+    );
+    const onTime = !row.contactAt && row.attendanceAt !== null && contactOnTime(new Date(), new Date(row.attendanceAt), Number(row.minutes));
+    if (onTime) {
+      await awardKpi(this.dataSource, { userId: actor.sub, ruleKey: 'absence_contact', refType: 'journal_entry', refId: entryId, label: `${row.studentName}: kelmagani sababi aniqlandi` });
+    }
+    return { ok: true, onTime };
   }
 
   /**

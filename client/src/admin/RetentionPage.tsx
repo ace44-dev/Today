@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, UserCheck } from "lucide-react";
-import { awardRetention, getRetention, type RetentionResult, type RetentionStatus, type RetentionView } from "../services/kpiApi";
+import { awardRetention, getRetention, saveRetentionConfig, type RetentionConfig, type RetentionResult, type RetentionStatus, type RetentionView } from "../services/kpiApi";
 import { getAdminUser } from "../services/auth";
 import { ErrorNote } from "./studentUi";
 import { Badge, EmptyState, inputClass, money, PageHeader, primaryButton } from "./ui";
@@ -109,13 +109,14 @@ export default function RetentionPage() {
   const selected = data?.managers.find((item) => item.managerId === managerId) ?? (supervisor ? undefined : data?.managers[0]);
   const students = useMemo(() => (data?.students ?? []).filter((item) => filter === "all" || item.status === filter), [data, filter]);
   const atEnd = period >= nowPeriod();
+  const cfg = data?.config ?? { threshold: data?.threshold ?? 80, ratePct: 0.5, settleDay: 10 };
 
   return (
     <div className="space-y-4">
       <PageHeader
         icon={<UserCheck size={22} />}
         title="Saqlab qolish"
-        description="Oy boshida guruhdagi o‘quvçilardan nechtasi o‘quv markazda qolgani va to‘lovni o‘z vaqtida qilgani. 80% va undan yuqori bölsa, oy yopilganda menejerga şu oyda guruhlariga tüşgan tölovlarning 0,5% i KPI bölib yoziladi (Yoshulli summani özgartira oladi); kam bölsa, oydagi KPI’lar bekor böladi."
+        description={`Oy boşida guruhdagi o‘quvçilardan nechtasi o‘quv markazda qolgani va to‘lovni o‘z vaqtida qilgani. ${cfg.threshold}% va undan yuqori bölsa, keyingi oyning ${cfg.settleDay}-sanasida menejerga şu oyda guruhlariga tüşgan tölovlarning ${cfg.ratePct}% i KPI bölib yoziladi (Yoshulli summani özgartira oladi); kam bölsa, oydagi KPI’lar bekor böladi.`}
         actions={
           <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white">
             <button type="button" onClick={() => setPeriod(shiftPeriod(period, -1))} className="grid h-10 w-9 place-items-center text-gray-600 hover:bg-gray-50" aria-label="Oldingi oy"><ChevronLeft size={16} /></button>
@@ -125,6 +126,7 @@ export default function RetentionPage() {
         }
       />
       <ErrorNote message={error} />
+      {canAward && data?.config && <ConfigCard key={JSON.stringify(data.config)} value={data.config} onSaved={load} />}
       {!data && !error && <p className="py-10 text-center text-sm text-gray-400">Yuklanmoqda…</p>}
 
       {data && period < data.firstPeriod && (
@@ -210,5 +212,41 @@ export default function RetentionPage() {
       )}
       {data && supervisor && !selected && data.managers.length > 0 && <p className="text-sm text-gray-500">Öquvçilar ro‘yxatini ko‘rish uçun menejerni tanlang.</p>}
     </div>
+  );
+}
+
+/** Yoshulli: saqlab qolish chegarasi, bonus foizi va oy natijasi yopiladigan sana. */
+function ConfigCard({ value, onSaved }: { value: RetentionConfig; onSaved: () => void }) {
+  const [form, setForm] = useState({ threshold: String(value.threshold), ratePct: String(value.ratePct), settleDay: String(value.settleDay) });
+  const [msg, setMsg] = useState("");
+  const [saving, setSaving] = useState(false);
+  const changed = form.threshold !== String(value.threshold) || form.ratePct !== String(value.ratePct) || form.settleDay !== String(value.settleDay);
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true); setMsg("");
+    try {
+      await saveRetentionConfig({ threshold: Number(form.threshold.replace(",", ".")), ratePct: Number(form.ratePct.replace(",", ".")), settleDay: Number(form.settleDay) });
+      setMsg("Saqlandi."); onSaved();
+    } catch (err) { setMsg(err instanceof Error ? err.message : "Saqlanmadi."); } finally { setSaving(false); }
+  }
+  const field = (key: keyof typeof form, label: string, hint: string) => (
+    <label className="text-xs font-semibold text-gray-500">{label}
+      <input inputMode="decimal" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value.replace(/[^\d.,]/g, "") })} className={`${inputClass} mt-1`} />
+      <span className="mt-1 block font-normal text-gray-400">{hint}</span>
+    </label>
+  );
+  return (
+    <form onSubmit={save} className="rounded-xl border border-gray-200 bg-white p-4">
+      <div className="text-sm font-semibold text-gray-900">Bonus qoidasi</div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {field("threshold", "Saqlab qolish kamida, %", "Masalan 80 yoki 90")}
+        {field("ratePct", "Bonus: tölovlarning, %", "Masalan 0,5")}
+        {field("settleDay", "Keyingi oyning qaysi sanasida", "1 dan 28 gaça")}
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button type="submit" disabled={saving || !changed} className={primaryButton}>Saqlaş</button>
+        {msg && <span className="text-sm text-gray-600">{msg}</span>}
+      </div>
+    </form>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyStudent, headManagerAward, isKpiCancelled, previousPeriod, retentionAward, retentionPassed, retentionPercent } from './retention.js';
+import { classifyStudent, headManagerAward, isKpiCancelled, normalizeRetentionConfig, periodDue, previousPeriod, retentionAward, retentionPassed, retentionPercent } from './retention.js';
 
 describe('retention', () => {
   it('computes the retained share', () => {
@@ -46,5 +46,25 @@ describe('retention', () => {
   it('steps back a period across years', () => {
     expect(previousPeriod('2027-01')).toBe('2026-12');
     expect(previousPeriod('2026-12')).toBe('2026-11');
+  });
+});
+
+describe('saqlab qolish sozlamalari', () => {
+  it('chegara va foiz sozlanadi', () => {
+    expect(retentionPassed(85, 90)).toBe(false);
+    expect(retentionPassed(90, 90)).toBe(true);
+    expect(retentionAward(100_000_000, true, 0.01)).toBe(1_000_000);
+    expect(headManagerAward([{ percent: 85, paidTotal: 1e8 }], { threshold: 90, rate: 0.005 })).toBe(0);
+  });
+  it('noto‘g‘ri qiymat o‘rniga standart', () => {
+    expect(normalizeRetentionConfig({})).toEqual({ threshold: 80, ratePct: 0.5, settleDay: 10 });
+    expect(normalizeRetentionConfig({ threshold: '90', ratePct: 0.7, settleDay: 5 })).toEqual({ threshold: 90, ratePct: 0.7, settleDay: 5 });
+    expect(normalizeRetentionConfig({ threshold: 150, ratePct: -1, settleDay: 40 })).toEqual({ threshold: 80, ratePct: 0.5, settleDay: 10 });
+  });
+  it('o‘tgan oy keyingi oyning 10-sanasida yopiladi', () => {
+    expect(periodDue('2026-12', '2027-01-09', 10)).toBe(false);
+    expect(periodDue('2026-12', '2027-01-10', 10)).toBe(true);
+    expect(periodDue('2026-11', '2027-01-02', 10)).toBe(true);
+    expect(periodDue('2027-01', '2027-01-20', 10)).toBe(false);
   });
 });

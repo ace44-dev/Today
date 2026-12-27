@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
+import { CAPACITY_ERROR, DEFAULT_GROUP_CAPACITY, GROUP_CAPACITIES, isGroupCapacity } from '../groups/group-capacity.js';
 import { DataSource } from 'typeorm';
 
 export class UpdateSettingsDto {
@@ -22,8 +23,7 @@ export class UpdateSettingsDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(200)
+  @IsIn(GROUP_CAPACITIES, { message: CAPACITY_ERROR })
   defaultGroupCapacity?: number;
 }
 
@@ -38,7 +38,7 @@ const DEFAULTS: AppSettings = {
   centerName: 'Today Ta’lim Markazi',
   phone: '',
   address: '',
-  defaultGroupCapacity: 15,
+  defaultGroupCapacity: DEFAULT_GROUP_CAPACITY,
 };
 
 @Injectable()
@@ -56,7 +56,7 @@ export class SettingsService {
       phone: stored.phone ?? DEFAULTS.phone,
       address: stored.address ?? DEFAULTS.address,
       defaultGroupCapacity:
-        Number.isInteger(capacity) && capacity > 0 ? capacity : DEFAULTS.defaultGroupCapacity,
+        isGroupCapacity(capacity) ? capacity : DEFAULTS.defaultGroupCapacity,
     };
   }
 

@@ -8,7 +8,6 @@ import { fixedPlanAmount, openPlanPeriods, planKpiAmount } from './kpi-plan.js';
 import { recordKpi } from './kpi-rules.js';
 import { KPI_ROLES, PERIOD_PATTERN, type PenalizeKpiDto, type UpdateKpiRuleDto } from './kpi.dto.js';
 import { RetentionService } from './retention.service.js';
-import { RETENTION_THRESHOLD } from './retention.js';
 
 /**
  * Xodimning KPI'si oy bo'yicha manbalarga ajratiladi:
@@ -161,7 +160,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
         return {
           ...employee,
           cancelled: Boolean(cancel),
-          cancelReason: cancel ? `Saqlab qolish ${cancel.percent ?? 0}% (${RETENTION_THRESHOLD}% dan kam): shu oy KPI'si bekor qilindi` : null,
+          cancelReason: cancel ? `Saqlab qolish ${cancel.percent ?? 0}% (chegaradan kam): shu oy KPI'si bekor qilindi` : null,
           cancelledAmount: cancel ? autoTotal(row) : 0,
           resultsAmount: row?.resultsAmount ?? 0,
           eventsAmount: row?.eventsAmount ?? 0,
@@ -187,7 +186,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
       .map((row) => {
         const cancel = cancelled?.get(row.period);
         const kpiAmount = cancel ? 0 : autoTotal(row);
-        return { ...row, kpiAmount, total: monthlySalary + kpiAmount, cancelled: Boolean(cancel), cancelReason: cancel ? `Saqlab qolish ${cancel.percent ?? 0}% (${RETENTION_THRESHOLD}% dan kam): KPI bekor qilindi` : null };
+        return { ...row, kpiAmount, total: monthlySalary + kpiAmount, cancelled: Boolean(cancel), cancelReason: cancel ? `Saqlab qolish ${cancel.percent ?? 0}% (chegaradan kam): KPI bekor qilindi` : null };
       })
       .sort((a, b) => b.period.localeCompare(a.period))
       .slice(0, 12)

@@ -2,7 +2,7 @@ import { displayPhone, telHref } from "../lib/phone";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ClipboardCheck, Phone, RefreshCw, UserX } from "lucide-react";
 import {
-  getAbsentStudents, getDesk, getDeskSettings, getDeskSheet, saveDeskSettings, saveDeskSheet,
+  getAbsentStudents, getDesk, getDeskSettings, getDeskSheet, saveAbsenceContact, saveDeskSettings, saveDeskSheet,
   type AbsentStudent, type AttendanceSettings, type DeskLesson, type DeskMark, type DeskSheet,
 } from "../services/attendanceApi";
 import { getUserRole } from "../services/auth";
@@ -140,15 +140,15 @@ export default function AttendanceToday() {
       </section>
 
       <section className="space-y-2" aria-label="Kelmaganlar">
-        <h3 className="text-base font-bold text-gray-900">{when} kelmaganlar</h3>
-        <p className="text-sm text-gray-500">Qönğiroq qilib sababini bilib oling. Raqamlar anketada yozilgan: avval özi, keyin ota va ona.</p>
+        <h3 className="text-base font-bold text-gray-900">{when} kelmaganlar: boğlaniş kerak</h3>
+        <p className="text-sm text-gray-500">Qönğiroq qilib sababini bilib oling va izohga yozing: kim bilan gaplaşdingiz, nima dedi. Raqamlar anketada: avval özi, keyin ota va ona.{settings ? ` Davomat olinganidan keyin ${settings.contactMinutes} daqiqa içida yozilsa KPI yoziladi.` : ""}</p>
         {absent.length === 0 && !loading ? (
           <EmptyState icon={<UserX size={40} />} title="Kelmaganlar yöq" text="Davomati olingan darslarda kelmagan deb belgilangan öquvçi topilmadi." />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3">Qönğiroq uçun raqamlar</th></tr>
+                <tr><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3">Qönğiroq uçun raqamlar</th><th className="px-4 py-3">Izoh (nima deyildi)</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {absent.map((student) => (
@@ -167,6 +167,7 @@ export default function AttendanceToday() {
                         </ul>
                       )}
                     </td>
+                    <td className="px-4 py-3 align-top"><ContactNote student={student} onSaved={() => void load()} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -236,6 +237,8 @@ function SheetDialog({ lesson, date, onClose, onSaved }: { lesson: DeskLesson; d
 
 function SettingsDialog({ settings, onClose, onSaved }: { settings: AttendanceSettings; onClose: () => void; onSaved: () => void }) {
   const [grace, setGrace] = useState(String(settings.graceMinutes));
+  const [warn, setWarn] = useState(String(settings.warnMinutes));
+  const [contact, setContact] = useState(String(settings.contactMinutes));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const field = (label: string, value: string, set: (value: string) => void, hint?: string) => (
@@ -243,16 +246,46 @@ function SettingsDialog({ settings, onClose, onSaved }: { settings: AttendanceSe
   );
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const graceMinutes = Number(grace);
+    const graceMinutes = Number(grace), warnMinutes = Number(warn), contactMinutes = Number(contact);
     if (!Number.isInteger(graceMinutes) || graceMinutes < 1 || graceMinutes > 180) return setError("Daqiqa 1–180 oraliğida butun son bölsin.");
+    if (!Number.isInteger(warnMinutes) || warnMinutes < 1 || warnMinutes >= graceMinutes) return setError("Ogohlantiriş menejer davomat oladigan vaqtdan oldin bölsin.");
+    if (!Number.isInteger(contactMinutes) || contactMinutes < 5 || contactMinutes > 240) return setError("Boğlaniş muddati 5–240 daqiqa bölsin.");
     setBusy(true); setError("");
-    try { await saveDeskSettings({ graceMinutes }); onSaved(); } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); setBusy(false); }
+    try { await saveDeskSettings({ graceMinutes, warnMinutes, contactMinutes }); onSaved(); } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); setBusy(false); }
   };
   return (
     <Dialog title="Davomat sozlamalari" description="Davomat uçun KPI summasi “KPI → Qoidalar” bölimida belgilanadi." onClose={onClose} onSubmit={submit}>
-      {field("Xabar beriş muddati (daqiqa)", grace, setGrace, "Dars boşlanganidan keyin şunça daqiqada davomat olinmasa menejerga xabar boradi.")}
+      {field("Ogohlantiriş (daqiqa)", warn, setWarn, "Dars boşlanganidan keyin şunça daqiqada davomat olinmasa, guruh menejeri va o‘qituvçiga ogohlantiriş boradi.")}
+      {field("Davomatni menejer oladi (daqiqa)", grace, setGrace, "Şunça daqiqadan keyin o‘qituvçi davomat ola olmaydi, uni menejer oladi.")}
+      {field("Kelmaganlar bilan boğlaniş (daqiqa)", contact, setContact, "Davomat olinganidan keyin şu vaqt içida izoh yozilsa, menejerga KPI yoziladi.")}
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
     </Dialog>
+  );
+}
+
+/** "Bog'lanish kerak": menejer kelmagan o'quvchi bo'yicha izoh yozadi (muddat ichida yozsa KPI). */
+function ContactNote({ student, onSaved }: { student: AbsentStudent; onSaved: () => void }) {
+  const [note, setNote] = useState(student.contactNote ?? "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [now] = useState(() => Date.now());
+  const deadline = student.contactDeadline ? new Date(student.contactDeadline) : null;
+  const time = (d: Date) => d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  const save = async () => {
+    setBusy(true); setError("");
+    try { await saveAbsenceContact(student.entryId, note); onSaved(); } catch (err) { setError(err instanceof Error ? err.message : "Saqlanmadi."); } finally { setBusy(false); }
+  };
+  return (
+    <div className="min-w-[240px] space-y-1">
+      <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={`${inputClass} h-auto py-2`} placeholder="Masalan: onasi bilan gaplaşdim, kasal, ertaga keladi" aria-label={`${student.fullName}: izoh`} />
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <button type="button" disabled={busy || note.trim() === (student.contactNote ?? "")} onClick={() => void save()} className={secondaryButton}>Saqlaş</button>
+        {student.contactAt
+          ? <span className="text-green-700">Yozildi: {student.contactByName ?? ""}, {time(new Date(student.contactAt))}{deadline && new Date(student.contactAt) > deadline ? " (muddatdan keyin)" : ""}</span>
+          : deadline && <span className={now > deadline.getTime() ? "font-semibold text-red-600" : "text-amber-700"}>{now > deadline.getTime() ? `Muddat ötdi (${time(deadline)})` : `${time(deadline)} gaça yozing`}</span>}
+      </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
   );
 }

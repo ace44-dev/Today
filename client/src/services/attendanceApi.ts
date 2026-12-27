@@ -37,6 +37,12 @@ export interface AbsentStudent {
   note: string;
   notified: boolean;
   canNotify: boolean;
+  /** "Bog'lanish kerak": menejer izohi va uni yozish muddati (KPI faqat muddat ichida). */
+  entryId: number;
+  contactNote: string | null;
+  contactAt: string | null;
+  contactByName: string | null;
+  contactDeadline: string | null;
 }
 
 export interface AbsenceStreak {
@@ -90,7 +96,7 @@ export interface DeskSheet {
   topic: string;
   students: { id: number; fullName: string; attendance: DeskMark; marked: boolean }[];
 }
-export interface AttendanceSettings { graceMinutes: number }
+export interface AttendanceSettings { graceMinutes: number; warnMinutes: number; contactMinutes: number }
 
 export const getDesk = (date: string) => adminApi<DeskLesson[]>(`/attendance/desk?date=${encodeURIComponent(date)}`);
 export const getDeskSheet = (groupId: number, date: string) =>
@@ -98,5 +104,7 @@ export const getDeskSheet = (groupId: number, date: string) =>
 export const saveDeskSheet = (body: { groupId: number; date: string; entries: { studentId: number; attendance: DeskMark }[] }) =>
   adminApi<{ saved: true }>("/attendance/desk/sheet", { method: "PUT", body: JSON.stringify(body) });
 export const getDeskSettings = () => adminApi<AttendanceSettings>("/attendance/desk/settings");
-export const saveDeskSettings = (body: AttendanceSettings) =>
+export const saveAbsenceContact = (entryId: number, note: string) =>
+  adminApi<{ ok: true; onTime: boolean }>(`/attendance/absent/${entryId}/contact`, { method: "PUT", body: JSON.stringify({ note }) });
+export const saveDeskSettings = (body: Partial<AttendanceSettings>) =>
   adminApi<AttendanceSettings>("/attendance/desk/settings", { method: "PUT", body: JSON.stringify(body) });

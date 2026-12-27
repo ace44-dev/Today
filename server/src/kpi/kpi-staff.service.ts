@@ -1,7 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { tashkentClock } from '../hr/hr-attendance-logic.js';
-import { FILLED_COUNT, GROUP_KPI_SINCE, attendanceRate, groupAwards, tenureMilestones } from './kpi-staff-logic.js';
+import { FILLED_COUNT, GROUP_KPI_SINCE, STUDENT_TENURE_SINCE, attendanceRate, groupAwards, tenureMilestones } from './kpi-staff-logic.js';
 import { awardKpi } from './kpi-rules.js';
 
 const SWEEP_MS = 60 * 60 * 1000;
@@ -37,7 +37,7 @@ export class KpiStaffService implements OnModuleInit, OnModuleDestroy {
 
   async sweep(now = new Date()) {
     const today = tashkentClock(now).date;
-    return { tenure: await this.tenure(today), attendance: await this.attendance(today), groups: await this.groups() };
+    return { tenure: await this.tenure(today), students: await this.studentTenure(today), attendance: await this.attendance(today), groups: await this.groups() };
   }
 
   /** HR qabul qilgan xodim 3 / 6 / 12 oy ishlasa — o'sha HR ga. Ketgan xodimga yozilmaydi. */
@@ -55,6 +55,33 @@ export class KpiStaffService implements OnModuleInit, OnModuleDestroy {
     for (const row of rows) {
       for (const m of tenureMilestones(row.hireDate, today)) {
         await awardKpi(this.dataSource, { userId: row.hrId, ruleKey: `hr_tenure_${m}`, refType: 'employee', refId: `${row.id}:${m}`, label: `Xodim #${row.id}: ${m === '12m' ? '1 yil' : m.replace('m', ' oy')} işladi` });
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  /**
+   * Menejer o'zi ro'yxatdan o'tkazgan o'quvchi birinchi guruhga qo'shilgan kundan 3 / 6 / 12 oy o'tib hali faol guruhda o'qisa — o'sha menejerga.
+   * Funksiya boshlanishidan oldin qo'shilganlar (eski import) sanalmaydi.
+   */
+  async studentTenure(today: string): Promise<number> {
+    const [{ n: enabled }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM kpi_rules WHERE key LIKE 'mgr_student_%' AND active AND amount > 0`);
+    if (!enabled) return 0;
+    const rows: Array<{ id: string; name: string; since: string; managerId: number }> = await this.dataSource.query(
+      `SELECT s.id, s.full_name AS name, s.registered_by AS "managerId",
+              to_char(min(m.joined_at) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS since
+         FROM student_intakes s
+         JOIN group_members m ON m.student_id = s.id
+        WHERE s.registered_by IS NOT NULL
+          AND EXISTS (SELECT 1 FROM group_members cm JOIN groups g ON g.id = cm.group_id
+                       WHERE cm.student_id = s.id AND g.is_active AND g.ended_at IS NULL)
+        GROUP BY s.id
+       HAVING min(m.joined_at) >= $1::timestamptz`, [STUDENT_TENURE_SINCE]);
+    let n = 0;
+    for (const row of rows) {
+      for (const m of tenureMilestones(row.since, today)) {
+        await awardKpi(this.dataSource, { userId: row.managerId, ruleKey: `mgr_student_${m}`, refType: 'student', refId: `${row.id}:${m}`, label: `${row.name}: ${m === '12m' ? '1 yil' : m.replace('m', ' oy')} öqidi` });
         n += 1;
       }
     }

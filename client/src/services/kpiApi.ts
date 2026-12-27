@@ -145,9 +145,13 @@ export interface RetentionView {
   today: string;
   threshold: number;
   firstPeriod: string;
+  config?: RetentionConfig;
   managers: RetentionResult[];
   students: RetentionStudent[];
 }
+
+export interface RetentionConfig { threshold: number; ratePct: number; settleDay: number }
+export const saveRetentionConfig = (body: Partial<RetentionConfig>) => adminApi<RetentionConfig>("/retention/config", { method: "PUT", body: JSON.stringify(body) });
 
 export const getRetention = (period: string, managerId?: number) =>
   adminApi<RetentionView>(`/retention?period=${encodeURIComponent(period)}${managerId ? `&managerId=${managerId}` : ""}`);

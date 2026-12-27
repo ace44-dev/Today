@@ -1,6 +1,6 @@
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, ParseIntPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
@@ -8,7 +8,7 @@ import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { parsePage } from '../common/pagination.js';
 import { AbsenceNoticesDto, AttendanceService, DEFAULT_ABSENCE_STREAK } from './attendance.service.js';
 import { AttendanceDeskService } from './attendance-desk.service.js';
-import { SaveSheetDto, UpdateAttendanceSettingsDto } from './attendance-desk.dto.js';
+import { AbsenceContactDto, SaveSheetDto, UpdateAttendanceSettingsDto } from './attendance-desk.dto.js';
 import { ownerOfRequest } from '../groups/group-owner.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -86,6 +86,13 @@ export class AttendanceController {
     const day = date ?? today();
     if (!DATE.test(day)) throw new BadRequestException('Sana YYYY-MM-DD körinişida bölsin.');
     return this.attendanceService.absentOn(day, Number(groupId) || undefined, scope);
+  }
+
+  /** "Bog'lanish kerak": kelmagan o'quvchi bo'yicha izoh (kim bilan gaplashildi, sababi). */
+  @Put('absent/:entryId/contact')
+  @Roles('superadmin', 'manager', 'head_manager')
+  contact(@Param('entryId', ParseIntPipe) entryId: number, @Body() dto: AbsenceContactDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
+    return this.attendanceService.saveContact(entryId, dto.note, request.user!, scope);
   }
 
   @Get('streaks')

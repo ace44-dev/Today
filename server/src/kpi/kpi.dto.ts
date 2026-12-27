@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 /** KPI beriladigan rollar: tipografiya (publisher), planshet, talaba va superadmin hisobga olinmaydi. */
 export const KPI_ROLES = ['manager', 'examiner', 'teacher', 'author', 'warehouse', 'branch', 'yurist', 'accountant', 'support_teacher', 'sales', 'hr', 'head_manager', 'project_manager'] as const;
@@ -48,4 +48,11 @@ export class AwardRetentionDto {
   @Min(0)
   @Max(1_000_000_000)
   amount!: number;
+}
+
+/** Saqlab qolish sozlamalari (Yoshulli): chegara %, bonus % va oy natijasi yopiladigan sana. */
+export class RetentionConfigDto {
+  @IsOptional() @IsNumber() @Min(1) @Max(100) threshold?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(10) ratePct?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(28) settleDay?: number;
 }

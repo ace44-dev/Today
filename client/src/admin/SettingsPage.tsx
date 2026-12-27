@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { asGroupCapacity, DEFAULT_GROUP_CAPACITY, GROUP_CAPACITIES } from "../lib/groupCapacity";
 import { Navigate } from "react-router-dom";
 import { Settings } from "lucide-react";
 import { getSettings, saveSettings } from "../services/academicApi";
@@ -42,7 +43,7 @@ function CenterCard() {
   const [centerName, setCenterName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  const [capacity, setCapacity] = useState(15);
+  const [capacity, setCapacity] = useState(DEFAULT_GROUP_CAPACITY);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -54,7 +55,7 @@ function CenterCard() {
         setCenterName(s.centerName);
         setPhone(s.phone);
         setAddress(s.address);
-        setCapacity(s.defaultGroupCapacity);
+        setCapacity(asGroupCapacity(s.defaultGroupCapacity));
         setLoaded(true);
       })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Sozlamalarni yuklab bölmadi."));
@@ -90,7 +91,10 @@ function CenterCard() {
           <input maxLength={300} disabled={!loaded} value={address} onChange={(e) => setAddress(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Yangi guruh uçun standart siğim
-          <input type="number" required min={1} max={200} disabled={!loaded} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
+          <select required disabled={!loaded} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
+            {GROUP_CAPACITIES.map((n) => <option key={n} value={n}>{n} öquvçi</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">Guruh faqat 16, 18, 20 yoki 24 öquvçiga oçiladi.</span>
         </label>
         <button type="submit" disabled={saving || !loaded} className={primaryButton}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
       </Card>

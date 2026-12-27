@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { generateLessonPlans } from '../school/lesson-plan-generator.js';
 import { syncMakeups } from '../makeups/makeups-sync.js';
 import { markAttendanceTaken } from './attendance-mark.js';
+import { applyLateRule, lateMarkedAtSql } from './late-rule.js';
 import type { SaveSheetDto, UpdateAttendanceSettingsDto } from './attendance-desk.dto.js';
 
 const CHECK_EVERY_MS = 60_000;
@@ -37,25 +38,65 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
 
   async getSettings() {
     const [row] = await this.dataSource.query(
-      `SELECT grace_minutes AS "graceMinutes" FROM attendance_settings WHERE id = 1`,
+      `SELECT grace_minutes AS "graceMinutes", warn_minutes AS "warnMinutes", contact_minutes AS "contactMinutes" FROM attendance_settings WHERE id = 1`,
     );
-    return row as { graceMinutes: number };
+    return row as { graceMinutes: number; warnMinutes: number; contactMinutes: number };
   }
 
   async updateSettings(dto: UpdateAttendanceSettingsDto) {
+    const current = await this.getSettings();
+    const next = { ...current, ...Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined)) };
+    if (next.warnMinutes >= next.graceMinutes) throw new BadRequestException('Ogohlantiriş vaqti menejer davomat oladigan vaqtdan oldin bölsin.');
     await this.dataSource.query(
-      `UPDATE attendance_settings SET grace_minutes = $1, updated_at = now() WHERE id = 1`,
-      [dto.graceMinutes],
+      `UPDATE attendance_settings SET grace_minutes = $1, warn_minutes = $2, contact_minutes = $3, updated_at = now() WHERE id = 1`,
+      [next.graceMinutes, next.warnMinutes, next.contactMinutes],
     );
     return this.getSettings();
   }
 
-  /** Bugungi jadval bo'yicha darsi bor va davomati olinmagan guruhlar uchun menejerlarga xabar (bir marta). */
+  /**
+   * Davomat olinmagan darslar: `warn_minutes` (7) da guruh menejeri va o'qituvchiga ogohlantirish,
+   * `grace_minutes` (15) da filial menejerlariga "davomatni oling" xabari (har biri bir marta).
+   */
   async alertMissing(): Promise<void> {
-    const { graceMinutes } = await this.getSettings();
-    const rows: { groupId: number; groupName: string; teacherName: string; start: string; date: string; filialId: number; managerId: number | null }[] = await this.dataSource.query(
+    const { graceMinutes, warnMinutes } = await this.getSettings();
+    for (const row of await this.missingAfter(warnMinutes)) {
+      if (!(await this.claim(`attn-warn:${row.groupId}:${row.date}:${row.start}`))) continue;
+      const title = `Dars boşlanmadi: ${row.groupName}`;
+      await this.notifyManagers(row, title,
+        `${row.teacherName} ning soat ${row.start} dagi darsi boşlanganiga ${warnMinutes} daqiqa böldi, davomat olinmagan. O‘qituvçi bilan boğlanib aniqlang; ${graceMinutes} daqiqadan keyin davomatni siz olasiz.`);
+      await this.dataSource.query(
+        `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'attendance_missing', $2, $3)`,
+        [row.teacherUserId, 'Davomatni oling', `Soat ${row.start} dagi «${row.groupName}» darsi boşlanganiga ${warnMinutes} daqiqa böldi. ${graceMinutes} daqiqagaça davomatni oling, keyin uni menejer oladi.`],
+      );
+    }
+    for (const row of await this.missingAfter(graceMinutes)) {
+      if (!(await this.claim(`attn-missing:${row.groupId}:${row.date}:${row.start}`))) continue;
+      await this.notifyManagers(row, `Davomat olinmadi: ${row.groupName}`,
+        `${row.teacherName} ning soat ${row.start} dagi darsi boşlanganiga ${graceMinutes} daqiqadan oşdi, davomat hali olinmagan. “Davomat” bölimidan davomatni oling.`);
+    }
+  }
+
+  private async claim(key: string): Promise<boolean> {
+    const claimed = await this.dataSource.query(`INSERT INTO push_log ("key") VALUES ($1) ON CONFLICT DO NOTHING RETURNING "key"`, [key]);
+    return claimed.length > 0;
+  }
+
+  /** Guruh menejeriga; u biriktirilmagan yoki faol bo'lmasa — filialning hamma menejerlariga. */
+  private async notifyManagers(row: { filialId: number; managerId: number | null }, title: string, body: string) {
+    await this.dataSource.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body)
+       SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true AND u.filial_id = $3
+          AND ($4::int IS NULL OR u.id = $4::int OR NOT EXISTS (SELECT 1 FROM users m WHERE m.id = $4::int AND m.is_active = true))`,
+      [title, body, row.filialId, row.managerId],
+    );
+  }
+
+  /** Bugun dars boshlanganiga `minutes` daqiqa (ALERT_WINDOW_MIN gacha) o'tgan va davomati olinmagan guruhlar. */
+  private async missingAfter(minutes: number) {
+    const rows: { groupId: number; groupName: string; teacherName: string; teacherUserId: number; start: string; date: string; filialId: number; managerId: number | null }[] = await this.dataSource.query(
       `WITH t AS (SELECT now() AT TIME ZONE 'Asia/Tashkent' AS ts)
-       SELECT g.id AS "groupId", g.filial_id AS "filialId", g.name AS "groupName", u.full_name AS "teacherName", t.ts::date::text AS date,
+       SELECT g.id AS "groupId", g.filial_id AS "filialId", g.name AS "groupName", u.full_name AS "teacherName", u.id AS "teacherUserId", t.ts::date::text AS date,
               to_char((slot->>'start_time')::time, 'HH24:MI') AS start, ag.manager_user_id AS "managerId"
        FROM school_groups g
        LEFT JOIN groups ag ON ag.id = g.admin_group_id
@@ -69,26 +110,9 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
          AND t.ts::time <= (slot->>'start_time')::time + make_interval(mins => $1 + $2)
          AND EXISTS (SELECT 1 FROM school_students s WHERE s.group_id = g.id AND s.is_active = true)
          AND NOT EXISTS (SELECT 1 FROM lesson_plans l WHERE l.group_id = g.id AND l.lesson_date = t.ts::date AND l.attendance_at IS NOT NULL)`,
-      [graceMinutes, ALERT_WINDOW_MIN],
+      [minutes, ALERT_WINDOW_MIN],
     );
-    for (const row of rows) {
-      const claimed = await this.dataSource.query(
-        `INSERT INTO push_log ("key") VALUES ($1) ON CONFLICT DO NOTHING RETURNING "key"`,
-        [`attn-missing:${row.groupId}:${row.date}:${row.start}`],
-      );
-      if (!claimed.length) continue;
-      await this.dataSource.query(
-        `INSERT INTO user_notifications (user_id, kind, title, body)
-         SELECT u.id, 'attendance_missing', $1, $2 FROM users u WHERE u.role = 'manager' AND u.is_active = true AND u.filial_id = $3
-            AND ($4::int IS NULL OR u.id = $4::int OR NOT EXISTS (SELECT 1 FROM users m WHERE m.id = $4::int AND m.is_active = true))`,
-        [
-          `Davomat olinmadi: ${row.groupName}`,
-          `${row.teacherName} ning soat ${row.start} dagi darsi boşlanganiga ${graceMinutes} daqiqadan oşdi, davomat hali olinmagan. “Davomat” bölimidan davomatni oling.`,
-          row.filialId,
-          row.managerId,
-        ],
-      );
-    }
+    return rows;
   }
 
   /** Guruh foydalanuvchi ko'radigan filialda bo'lishi shart (aks holda 404). */
@@ -176,8 +200,9 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
     await this.dataSource.transaction(async (manager) => {
       for (const entry of dto.entries) {
         await manager.query(
-          `INSERT INTO lesson_journal_entries (lesson_id, student_id, attendance) VALUES ($1, $2, $3)
+          `INSERT INTO lesson_journal_entries (lesson_id, student_id, attendance, late_marked_at) VALUES ($1, $2, $3, CASE WHEN $3 = 'late' THEN now() END)
            ON CONFLICT (lesson_id, student_id) DO UPDATE SET
+             late_marked_at = ${lateMarkedAtSql()},
              attendance = EXCLUDED.attendance,
              lesson_grade = CASE WHEN EXCLUDED.attendance = 'absent' THEN NULL ELSE lesson_journal_entries.lesson_grade END,
              conduct_grade = CASE WHEN EXCLUDED.attendance = 'absent' THEN NULL ELSE lesson_journal_entries.conduct_grade END,
@@ -186,6 +211,7 @@ export class AttendanceDeskService implements OnModuleInit, OnModuleDestroy {
         );
       }
       await markAttendanceTaken(manager, lesson.id, actor.sub, actor.role);
+      await applyLateRule(manager, lesson.id);
       await syncMakeups(manager, lesson.id);
       await manager.query(
         `INSERT INTO user_notifications (user_id, kind, title, body)

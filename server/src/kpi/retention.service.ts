@@ -5,16 +5,20 @@ import { userInScope } from '../filials/user-scope.js';
 import {
   RETENTION_FIRST_PERIOD,
   RETENTION_PREPAID_MONTHS,
-  RETENTION_THRESHOLD,
   classifyStudent,
   headManagerAward,
   isKpiCancelled,
+  normalizeRetentionConfig,
+  periodDue,
   previousPeriod,
   retentionAward,
   retentionPassed,
   retentionPercent,
+  type RetentionConfig,
   type RetentionStatus,
 } from './retention.js';
+
+const CONFIG_KEYS: Record<keyof RetentionConfig, string> = { threshold: 'retentionThreshold', ratePct: 'retentionRatePct', settleDay: 'retentionSettleDay' };
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 const SETTLE_EVERY_MS = 30 * 60_000;
@@ -68,6 +72,23 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Yoshulli sozlagan chegara, bonus foizi va yopish sanasi. */
+  async config(): Promise<RetentionConfig> {
+    const rows: { key: string; value: string }[] = await this.dataSource.query(`SELECT key, value FROM settings WHERE key = ANY($1::text[])`, [Object.values(CONFIG_KEYS)]);
+    const byKey = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    return normalizeRetentionConfig({ threshold: byKey[CONFIG_KEYS.threshold], ratePct: byKey[CONFIG_KEYS.ratePct], settleDay: byKey[CONFIG_KEYS.settleDay] });
+  }
+
+  async saveConfig(input: Partial<RetentionConfig>): Promise<RetentionConfig> {
+    const next = normalizeRetentionConfig({ ...(await this.config()), ...input });
+    for (const [field, value] of Object.entries(next) as [keyof RetentionConfig, number][]) {
+      if (input[field] !== undefined && Number(input[field]) !== value) throw new BadRequestException('Qiymat noto‘g‘ri: chegara 1–100 %, bonus 0–10 %, sana 1–28.');
+      await this.dataSource.query(
+        `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [CONFIG_KEYS[field], String(value)]);
+    }
+    return next;
   }
 
   async currentPeriod(): Promise<string> {
@@ -177,12 +198,14 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
   async resultFor(managerId: number, managerName: string, period: string, today: string): Promise<RetentionResult & { students?: RetentionStudent[] }> {
     const closed = period < today;
     const [snapshot] = await this.dataSource.query(
-      `SELECT total, left_count AS "left", unpaid_count AS unpaid, retained_count AS retained FROM retention_results WHERE period = $1 AND manager_user_id = $2`,
+      `SELECT total, left_count AS "left", unpaid_count AS unpaid, retained_count AS retained, passed FROM retention_results WHERE period = $1 AND manager_user_id = $2`,
       [period, managerId],
     );
+    const cfg = await this.config();
     const counts = snapshot ?? (await this.compute(managerId, period));
     const percent = retentionPercent(counts);
-    const passed = retentionPassed(percent);
+    // Yopilgan oy: o'sha paytdagi chegara bilan muhrlangan natija (keyin sozlama o'zgarsa ham o'zgarmaydi).
+    const passed = snapshot ? Boolean(snapshot.passed) : retentionPassed(percent, cfg.threshold);
     const [award] = await this.dataSource.query(`SELECT amount FROM kpi_entries WHERE rule_key = 'retention' AND ref_type = 'retention' AND ref_id = $1`, [`${managerId}:${period}`]);
     return {
       managerId,
@@ -197,7 +220,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       closed,
       provisional: !closed,
       cancelled: period >= RETENTION_FIRST_PERIOD && isKpiCancelled({ closed, total: counts.total, passed }),
-      threshold: RETENTION_THRESHOLD,
+      threshold: cfg.threshold,
       awardAmount: award?.amount ?? null,
     };
   }
@@ -214,7 +237,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       const [me] = await this.dataSource.query(`SELECT full_name AS "fullName" FROM users WHERE id = $1`, [user.sub]);
       const own = await this.resultFor(user.sub, me?.fullName ?? '', period, today);
       const { students } = await this.compute(user.sub, period);
-      return { period, today, threshold: RETENTION_THRESHOLD, firstPeriod: RETENTION_FIRST_PERIOD, managers: [own], students };
+      return { period, today, threshold: own.threshold, firstPeriod: RETENTION_FIRST_PERIOD, managers: [own], students, config: await this.config() };
     }
 
     const managers: { id: number; fullName: string }[] = await this.dataSource.query(
@@ -226,13 +249,18 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
     for (const manager of managers) results.push(await this.resultFor(manager.id, manager.fullName, period, today));
     let students: RetentionStudent[] | undefined;
     if (managerId && managers.some((manager) => manager.id === managerId)) students = (await this.compute(managerId, period)).students;
-    return { period, today, threshold: RETENTION_THRESHOLD, firstPeriod: RETENTION_FIRST_PERIOD, managers: results, students: students ?? [] };
+    const config = await this.config();
+    return { period, today, threshold: config.threshold, firstPeriod: RETENTION_FIRST_PERIOD, managers: results, students: students ?? [], config };
   }
 
   /** Yopilgan oylarni muhrlaydi (har menejer uchun bir marta). Oldingi ikki oy tekshiriladi, funksiya boshlanishidan oldingilari emas. */
   async settleClosedPeriods(): Promise<void> {
     const today = await this.currentPeriod();
-    const periods = [previousPeriod(today), previousPeriod(previousPeriod(today))].filter((period) => period >= RETENTION_FIRST_PERIOD).reverse();
+    const [{ day }] = await this.dataSource.query(`SELECT to_char(now() AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS day`);
+    const cfg = await this.config();
+    const rate = cfg.ratePct / 100;
+    const periods = [previousPeriod(today), previousPeriod(previousPeriod(today))]
+      .filter((period) => period >= RETENTION_FIRST_PERIOD && periodDue(period, day, cfg.settleDay)).reverse();
     if (!periods.length) return;
     const managers: { id: number; filialId: number | null }[] = await this.dataSource.query(
       `SELECT u.id, u.filial_id AS "filialId" FROM users u
@@ -249,13 +277,13 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
         await this.dataSource.query(
           `INSERT INTO retention_results (period, manager_user_id, filial_id, total, left_count, unpaid_count, retained_count, percent, passed, closed)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true) ON CONFLICT (period, manager_user_id) DO NOTHING`,
-          [period, manager.id, manager.filialId, counts.total, counts.left, counts.unpaid, counts.retained, percent, retentionPassed(percent)],
+          [period, manager.id, manager.filialId, counts.total, counts.left, counts.unpaid, counts.retained, percent, retentionPassed(percent, cfg.threshold)],
         );
-        const amount = retentionAward(await this.paidInPeriod([manager.id], period), retentionPassed(percent));
-        if (amount > 0) await this.autoAward(manager.id, period, `${manager.id}:${period}`, amount, `${period}: saqlab qolish ${percent}% — to‘lovlarning 0,5%`, manager.filialId);
+        const amount = retentionAward(await this.paidInPeriod([manager.id], period), retentionPassed(percent, cfg.threshold), rate);
+        if (amount > 0) await this.autoAward(manager.id, period, `${manager.id}:${period}`, amount, `${period}: saqlab qolish ${percent}% — to‘lovlarning ${cfg.ratePct}%`, manager.filialId);
       }
       // Faqat oy shu safar yopilganda: keyin bekor qilingan KPI qayta yozilib qolmasin.
-      if (settledNow) await this.settleHeadManagers(period);
+      if (settledNow) await this.settleHeadManagers(period, cfg);
     }
   }
 
@@ -280,7 +308,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Bosh menejer (markaziy rol, filiali yo'q): hamma menejerlarning yopilgan oy natijalari o'rtachasi bo'yicha. */
-  private async settleHeadManagers(period: string) {
+  private async settleHeadManagers(period: string, cfg: RetentionConfig) {
     const heads: { id: number }[] = await this.dataSource.query(`SELECT id FROM users WHERE role = 'head_manager' AND is_active`);
     if (!heads.length) return;
     const results: { managerId: number; percent: string | null }[] = await this.dataSource.query(
@@ -288,9 +316,9 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
     if (!results.length) return;
     const rows = [];
     for (const result of results) rows.push({ percent: result.percent === null ? null : Number(result.percent), paidTotal: await this.paidInPeriod([result.managerId], period) });
-    const amount = headManagerAward(rows);
+    const amount = headManagerAward(rows, { threshold: cfg.threshold, rate: cfg.ratePct / 100 });
     if (amount <= 0) return;
-    for (const head of heads) await this.autoAward(head.id, period, `head:${head.id}:${period}`, amount, `${period}: menejerlar saqlab qolishi — to‘lovlarning 0,5%`, null);
+    for (const head of heads) await this.autoAward(head.id, period, `head:${head.id}:${period}`, amount, `${period}: menejerlar saqlab qolishi — to‘lovlarning ${cfg.ratePct}%`, null);
   }
 
   /**
@@ -315,7 +343,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'retention' AND ref_type = 'retention' AND ref_id = $1`, [refId]);
       return { ok: true, awardAmount: null };
     }
-    if (!result.passed) throw new ForbiddenException(`KPI belgilaş uçun saqlab qolish ${RETENTION_THRESHOLD}% dan kam bölmasligi kerak (hozir ${result.percent ?? 0}%).`);
+    if (!result.passed) throw new ForbiddenException(`KPI belgilaş uçun saqlab qolish ${result.threshold}% dan kam bölmasligi kerak (hozir ${result.percent ?? 0}%).`);
     await this.dataSource.query(
       `INSERT INTO kpi_entries (user_id, rule_key, amount, period, ref_type, ref_id, label, filial_id)
        VALUES ($1, 'retention', $2, $3, 'retention', $4, $5, $6)

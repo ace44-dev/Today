@@ -10,6 +10,7 @@ import {
 import { syncMakeups } from '../makeups/makeups-sync.js';
 import { markAttendanceTaken } from '../attendance/attendance-mark.js';
 import { attendanceColumnsSql, attendanceWindowOf, getGraceMinutes } from '../attendance/attendance-window.js';
+import { applyLateRule, lateMarkedAtSql } from '../attendance/late-rule.js';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { generateLessonPlans, LESSON_WINDOW_DAYS } from './lesson-plan-generator.js';
@@ -374,9 +375,10 @@ export class SchoolService {
       }
       for (const entry of dto.entries) {
         await manager.query(`
-          INSERT INTO lesson_journal_entries (lesson_id, student_id, lesson_grade, homework_grade, conduct_grade, attendance, note)
-          VALUES ($1, $2, $3, $4, $5, $6, $7)
+          INSERT INTO lesson_journal_entries (lesson_id, student_id, lesson_grade, homework_grade, conduct_grade, attendance, note, late_marked_at)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $6 = 'late' THEN now() END)
           ON CONFLICT (lesson_id, student_id) DO UPDATE SET
+            late_marked_at = ${lateMarkedAtSql()},
             lesson_grade = EXCLUDED.lesson_grade,
             homework_grade = EXCLUDED.homework_grade,
             conduct_grade = EXCLUDED.conduct_grade,
@@ -394,7 +396,8 @@ export class SchoolService {
         ]);
       }
       await this.studentService.awardJournalCoins(manager, lesson.id, dto.entries);
-      // Kelmagan o'quvchining darsi darhol support teacherning "Qoldirilgan darslar" bo'limiga tushadi.
+      // Darsning yarmidan ko'piga kechikkan — kelmadi; kelmagan o'quvchining darsi darhol support teacherning "Qoldirilgan darslar" bo'limiga tushadi.
+      await applyLateRule(manager, lesson.id);
       await syncMakeups(manager, lesson.id);
       await markAttendanceTaken(manager, lesson.id, teacherId, 'teacher');
     });

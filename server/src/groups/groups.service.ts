@@ -17,6 +17,7 @@ import { issueStudentCredentials, type StudentCredentials } from '../students/st
 import { settleLeadKpi } from '../sales/sales.service.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { ACTIVATE_MIN, FILLED_COUNT, GROUP_KPI_SINCE, canActivate } from '../kpi/kpi-staff-logic.js';
+import { capacityError, DEFAULT_GROUP_CAPACITY, isGroupCapacity } from './group-capacity.js';
 
 const SELECT = `
   SELECT g.id, g.filial_id AS "filialId", g.name, g.subject, g.level, g.capacity, g.monthly_fee::float8 AS "monthlyFee",
@@ -197,6 +198,9 @@ export class GroupsService {
       `SELECT value FROM settings WHERE key = 'defaultGroupCapacity'`,
     );
     const defaultCapacity = Number(setting?.value);
+    const capacity = dto.capacity ?? (isGroupCapacity(defaultCapacity) ? defaultCapacity : DEFAULT_GROUP_CAPACITY);
+    const capacityProblem = capacityError(capacity);
+    if (capacityProblem) throw new BadRequestException(capacityProblem);
     const rows = await this.dataSource.query(
       `INSERT INTO groups (name, subject, level, capacity, room_id, monthly_fee, teacher_user_id, schedule, filial_id, manager_user_id, accountant_user_id,
                            is_active, was_pending, activated_at)
@@ -205,7 +209,7 @@ export class GroupsService {
         dto.name.trim(),
         dto.subject.trim(),
         dto.level,
-        dto.capacity ?? (defaultCapacity > 0 ? defaultCapacity : 15),
+        capacity,
         dto.roomId ?? null,
         dto.monthlyFee ?? 0,
         dto.teacherId ?? null,
@@ -218,6 +222,9 @@ export class GroupsService {
     );
     const id = rows[0].id as number;
     if (managerId) await this.awardOpened(id, actor);
+    if (dto.isActive === false && actor?.role === 'head_manager') {
+      await awardKpi(this.dataSource, { userId: actor.userId, ruleKey: 'hm_group_waiting', refType: 'group', refId: id, label: `«${dto.name.trim()}» kutilayotgan guruhi yaratildi` });
+    }
     if (dto.teacherId) await this.dataSource.transaction((manager) => this.syncJournalMembers(manager, id));
     return this.findOne(id);
   }
@@ -231,6 +238,8 @@ export class GroupsService {
     await this.assertRoom(dto.roomId, current.filialId);
     const schedule = this.normalizeSchedule(dto.schedule) ?? current.schedule ?? [];
     const capacity = dto.capacity ?? current.capacity;
+    const capacityProblem = capacityError(capacity, current);
+    if (capacityProblem) throw new BadRequestException(capacityProblem);
     const pending = !current.isActive && !current.endedAt && !current.activatedAt;
     const opening = pending && dto.isActive === true;
     if (opening && !canActivate(current.memberCount)) {
@@ -541,6 +550,8 @@ export class GroupsService {
           RETURNING g.id`, [id, scope.ids]);
       const rows: unknown[] = Array.isArray(result[0]) ? result[0] : result;
       if (!rows.length) throw new BadRequestException("Faqat bo'sh, hali ochilmagan guruhni bekor qilish mumkin. Avval o'quvchilarni boshqa guruhga o'tkazing.");
+      // Bo'sh guruh bekor qilindi: uni yaratgani uchun yozilgan KPI qaytarib olinadi.
+      await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'hm_group_waiting' AND ref_type = 'group' AND ref_id = $1`, [String(id)]);
       return { ok: true };
     } catch (error) {
       if ((error as { code?: string }).code === '23503') throw new BadRequestException('Bu guruhga bog‘liq yozuvlar bor, uni bekor qilib bo‘lmaydi.');

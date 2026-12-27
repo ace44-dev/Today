@@ -8,6 +8,8 @@ export const ACTIVATE_MIN = 7;
 export const FAST_FILL_DAYS = 7;
 /** Guruh KPI'lari shu vaqtdan keyin ochilgan guruhlarga (eski to'la guruhlar uchun birdaniga yozilmasin). */
 export const GROUP_KPI_SINCE = '2026-12-26T00:00:00+05:00';
+/** O'quvchi saqlab qolish (3/6/12 oy) KPI'si shu sanadan keyin guruhga qo'shilganlarga. */
+export const STUDENT_TENURE_SINCE = '2026-12-01T00:00:00+05:00';
 
 export type TenureMilestone = '3m' | '6m' | '12m';
 const MILESTONES: Array<[TenureMilestone, number]> = [['3m', 3], ['6m', 6], ['12m', 12]];

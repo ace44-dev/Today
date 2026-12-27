@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -15,5 +15,13 @@ export class SaveSheetDto {
 }
 
 export class UpdateAttendanceSettingsDto {
-  @Type(() => Number) @IsInt() @Min(1) @Max(180) graceMinutes: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(180) graceMinutes?: number;
+  /** O'qituvchi davomat olmasa, shu daqiqada guruh menejeri va o'qituvchiga ogohlantirish. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(179) warnMinutes?: number;
+  /** Kelmagan o'quvchi bilan bog'lanib izoh yozish muddati (davomat olinganidan keyin, KPI uchun). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(5) @Max(240) contactMinutes?: number;
+}
+
+export class AbsenceContactDto {
+  @IsString() @MaxLength(500) note: string;
 }
