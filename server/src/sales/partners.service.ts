@@ -3,6 +3,8 @@ import { FinanceControlService } from '../finance/finance-control.service.js';
 import { DataSource } from 'typeorm';
 import { partnerKind } from './partners-logic.js';
 import { makeSlug, phoneKey } from './sales-logic.js';
+import { formatSum, maskCard, walletOf } from './partner-bot-logic.js';
+import { notifyPartnerTelegram } from './partner-telegram.js';
 
 type Actor = { sub: number; role: string };
 
@@ -137,9 +139,11 @@ export class PartnersService {
     return this.dataSource.query(
       `SELECT r.id, r.amount::float8 AS amount, r.created_at AS "createdAt", r.paid_at AS "paidAt", r.method, pu.full_name AS "paidByName",
               p.id AS "partnerId", p.full_name AS "partnerName", p.kind AS "partnerKind", p.phone AS "partnerPhone",
-              trim(l.first_name || ' ' || l.last_name) AS "leadName"
+              trim(l.first_name || ' ' || l.last_name) AS "leadName",
+              po.method AS "payoutMethod", po.card AS "payoutCard"
          FROM sales_partner_rewards r
          JOIN sales_partners p ON p.id = r.partner_id
+         LEFT JOIN sales_partner_payouts po ON po.partner_id = p.id AND po.status = 'open' AND r.paid_at IS NULL
          JOIN sales_leads l ON l.id = r.lead_id
          LEFT JOIN users pu ON pu.id = r.paid_by
         ${unpaidOnly ? 'WHERE r.paid_at IS NULL' : ''}
@@ -162,7 +166,120 @@ export class PartnersService {
       [id, actor.sub, method],
     );
     if (!rows.length) throw new BadRequestException('Mukofot topilmadi yoki allaqachon to‘langan.');
+    const [paid] = await this.dataSource.query(
+      `SELECT r.partner_id AS "partnerId", r.amount::float8 AS amount,
+              (SELECT COALESCE(SUM(x.amount), 0)::float8 FROM sales_partner_rewards x WHERE x.partner_id = r.partner_id AND x.paid_at IS NULL) AS balance
+         FROM sales_partner_rewards r WHERE r.id = $1`,
+      [id],
+    );
+    // Hamyon bo'shasa, pul so'rovi yopiladi.
+    if (Number(paid.balance) <= 0) {
+      await this.dataSource.query(`UPDATE sales_partner_payouts SET status = 'done', closed_at = now() WHERE partner_id = $1 AND status = 'open'`, [paid.partnerId]);
+    }
+    await notifyPartnerTelegram(this.dataSource, paid.partnerId,
+      `✅ <b>${formatSum(paid.amount)}</b> ${method === 'card' ? 'kartangizga ötkazildi' : 'naqd berildi'}.\nHamyonda qoldi: ${formatSum(paid.balance)}.`);
     return { ok: true };
+  }
+
+  // ---------- Hamkor boti ----------
+
+  /** Bir o'quvchi uchun hamkor mukofoti (Yoshulli sozlaydi). */
+  async reward(): Promise<number> {
+    const [settings] = await this.dataSource.query(`SELECT partner_reward::float8 AS reward FROM sales_settings WHERE id = 1`);
+    return Number(settings?.reward ?? 0);
+  }
+
+  /** Telegram hisobi ulangan hamkor. */
+  async byTelegram(telegramUserId: string) {
+    const [row] = await this.dataSource.query(
+      `SELECT id, full_name AS "fullName", slug, is_active AS "isActive" FROM sales_partners WHERE telegram_user_id = $1`, [telegramUserId]);
+    return row as { id: number; fullName: string; slug: string; isActive: boolean } | undefined;
+  }
+
+  /**
+   * Botda raqam ulash: shu raqamli hamkor bo'lsa Telegram'ga bog'lanadi, bo'lmasa saytdagi anketa kabi
+   * yangi tashqi hamkor yaratiladi (sotuvchilarga xabar boradi).
+   */
+  async linkTelegram(input: { telegramUserId: string; phone: string; fullName: string }):
+    Promise<{ status: 'linked' | 'created' | 'inactive' | 'taken' | 'bad_phone'; partner?: { id: number; fullName: string; slug: string } }> {
+    const digits = phoneKey(input.phone);
+    if (digits.length !== 9) return { status: 'bad_phone' };
+    const findByPhone = async () => (await this.dataSource.query(
+      `SELECT id, full_name AS "fullName", slug, is_active AS "isActive", telegram_user_id AS "telegramUserId"
+         FROM sales_partners WHERE phone_digits = $1 ORDER BY (kind = 'outside') DESC, id LIMIT 1`, [digits]))[0] as
+      { id: number; fullName: string; slug: string; isActive: boolean; telegramUserId: string | null } | undefined;
+    let partner = await findByPhone();
+    let status: 'linked' | 'created' = 'linked';
+    if (!partner) {
+      await this.publicSignup({ fullName: input.fullName.trim().length >= 3 ? input.fullName : `Hamkor ${input.fullName}`.trim(), phone: input.phone, about: 'Telegram bot orqali röyxatdan ötdi' });
+      partner = await findByPhone();
+      status = 'created';
+      if (!partner) return { status: 'bad_phone' };
+    }
+    if (!partner.isActive) return { status: 'inactive' };
+    if (partner.telegramUserId && partner.telegramUserId !== input.telegramUserId) return { status: 'taken' };
+    try {
+      await this.dataSource.query(`UPDATE sales_partners SET telegram_user_id = $1 WHERE id = $2`, [input.telegramUserId, partner.id]);
+    } catch (error) {
+      // Bu Telegram hisobi boshqa hamkorga ulangan (noyob indeks).
+      if ((error as { code?: string }).code === '23505') return { status: 'taken' };
+      throw error;
+    }
+    return { status, partner: { id: partner.id, fullName: partner.fullName, slug: partner.slug } };
+  }
+
+  /** Botdagi "Natijalar" va "Hamyon": lidlar voronkasi, mukofotlar va ochiq pul so'rovi. */
+  async botSummary(partnerId: number) {
+    const [funnel] = await this.dataSource.query(
+      `SELECT count(*)::int AS leads, count(*) FILTER (WHERE visited_at IS NOT NULL OR student_id IS NOT NULL)::int AS visited,
+              count(*) FILTER (WHERE student_id IS NOT NULL)::int AS registered
+         FROM sales_leads WHERE partner_id = $1`, [partnerId]);
+    const rewards = await this.dataSource.query(
+      `SELECT r.amount::float8 AS amount, r.paid_at AS "paidAt", r.created_at AS "createdAt", trim(l.first_name || ' ' || l.last_name) AS "leadName"
+         FROM sales_partner_rewards r JOIN sales_leads l ON l.id = r.lead_id WHERE r.partner_id = $1 ORDER BY r.id DESC`, [partnerId]);
+    const [payout] = await this.dataSource.query(
+      `SELECT method, card, amount::float8 AS amount, created_at AS "createdAt" FROM sales_partner_payouts WHERE partner_id = $1 AND status = 'open'`, [partnerId]);
+    const [settings] = await this.dataSource.query(`SELECT partner_reward::float8 AS reward FROM sales_settings WHERE id = 1`);
+    return {
+      funnel: funnel as { leads: number; visited: number; registered: number },
+      paidLeads: rewards.length,
+      wallet: walletOf(rewards),
+      lastRewards: rewards.slice(0, 5) as Array<{ amount: number; paidAt: string | null; createdAt: string; leadName: string }>,
+      payout: payout as { method: 'cash' | 'card'; card: string | null; amount: number; createdAt: string } | undefined,
+      reward: Number(settings?.reward ?? 0),
+    };
+  }
+
+  /** Hamkor hamyondagi pulni so'raydi: kassirlar va Yoshulli xabar oladi. Bir vaqtda bitta ochiq so'rov. */
+  async requestPayout(partnerId: number, method: 'cash' | 'card', card: string | null): Promise<{ amount: number }> {
+    const summary = await this.botSummary(partnerId);
+    if (summary.wallet.balance <= 0) throw new BadRequestException('Hamyonda hozircha pul yöq.');
+    if (summary.payout) throw new BadRequestException('Sörovingiz allaqachon yuborilgan.');
+    if (method === 'card' && !/^\d{16}$/.test(card ?? '')) throw new BadRequestException('Karta raqami 16 ta raqam bölişi kerak.');
+    try {
+      await this.dataSource.query(
+        `INSERT INTO sales_partner_payouts (partner_id, method, card, amount) VALUES ($1, $2, $3, $4)`,
+        [partnerId, method, method === 'card' ? card : null, Math.round(summary.wallet.balance)],
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') throw new BadRequestException('Sörovingiz allaqachon yuborilgan.');
+      throw error;
+    }
+    const [partner] = await this.dataSource.query(`SELECT full_name AS "fullName", phone FROM sales_partners WHERE id = $1`, [partnerId]);
+    const how = method === 'card' ? `kartaga (${maskCard(card!)})` : 'naqd';
+    // Hamkor filialga bog'lanmagan: xabar mukofot olib kelgan o'quvchilar filiali kassirlariga va markaziy rollarga boradi.
+    const filials = (await this.dataSource.query(
+      `SELECT DISTINCT si.filial_id AS id FROM sales_partner_rewards r JOIN sales_leads l ON l.id = r.lead_id
+         JOIN student_intakes si ON si.id = l.student_id WHERE r.partner_id = $1 AND r.paid_at IS NULL AND si.filial_id IS NOT NULL`,
+      [partnerId],
+    )).map((row: { id: number }) => row.id);
+    await this.dataSource.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body)
+       SELECT id, 'finance', 'Hamkor pulini söradi', $1 FROM users
+        WHERE is_active AND role IN ('accountant', 'chief_accountant', 'superadmin') AND (filial_id IS NULL OR filial_id = ANY($2::int[]))`,
+      [`${partner.fullName}${partner.phone ? ` (${partner.phone})` : ''} hamkorlik mukofotini ${how} söradi: ${formatSum(summary.wallet.balance)}. Moliya → Hamkorlarga mukofot.`, filials],
+    );
+    return { amount: summary.wallet.balance };
   }
 
   async settings() {

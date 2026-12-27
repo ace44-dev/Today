@@ -3,6 +3,8 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { awardKpi, recordKpi } from '../kpi/kpi-rules.js';
 import { partnerRewardFor } from './partners-logic.js';
 import { LOCK_DAYS, canWorkOn, firstMonthPaid, firstMonthRequired, firstPaymentMade, funnelCounts, isMissedCall, lockExpired, makeSlug, phoneKey, pickLead } from './sales-logic.js';
+import { notifyPartnerTelegram } from './partner-telegram.js';
+import { formatSum } from './partner-bot-logic.js';
 
 const MISSED_SWEEP_MS = 10 * 60_000;
 
@@ -180,6 +182,10 @@ async function rewardPartner(db: Db, lead: { id: number; partnerId: number; stud
     `INSERT INTO sales_partner_rewards (partner_id, lead_id, amount) VALUES ($1, $2, $3) ON CONFLICT (lead_id) DO NOTHING RETURNING id`,
     [lead.partnerId, lead.id, amount],
   );
+  if (inserted.length) {
+    await notifyPartnerTelegram(db, lead.partnerId,
+      `🎉 <b>${lead.studentName}</b> sizning havolangiz orqali keldi va birinchi oyni töladi.\nHamyoningizga <b>${formatSum(amount)}</b> yozildi.`);
+  }
   if (inserted.length && partner.userId) {
     await db.query(
       `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'sales', 'Hamkorlik mukofoti', $2)`,

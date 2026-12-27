@@ -125,7 +125,11 @@ export interface Partner {
 }
 export interface PartnerReward { id: number; amount: number; createdAt: string; paidAt: string | null; method: "cash" | "card" | null; leadName: string }
 export interface PartnerMe { partner: Partner; reward: number; rewards: PartnerReward[] }
-export interface PartnerRewardRow extends PartnerReward { paidByName: string | null; partnerId: number; partnerName: string; partnerKind: PartnerKind; partnerPhone: string | null }
+export interface PartnerRewardRow extends PartnerReward {
+  paidByName: string | null; partnerId: number; partnerName: string; partnerKind: PartnerKind; partnerPhone: string | null;
+  /** Hamkor botda pulni so'ragan bo'lsa (faqat berilmagan mukofotlarda). */
+  payoutMethod: "cash" | "card" | null; payoutCard: string | null;
+}
 export interface SalesSettings {
   missedGraceMin: number; missedFine: number; partnerReward: number;
   rules: { key: "sales_enrolled" | "sales_enrolled_partner"; amount: number; active: boolean }[];

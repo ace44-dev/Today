@@ -39,6 +39,7 @@ export default function PartnerRewardsSection() {
                   <td className="py-2.5 pr-3">
                     <div className="font-semibold text-gray-900">{row.partnerName}</div>
                     <div className="text-xs text-gray-500">{PARTNER_KIND_LABEL[row.partnerKind]}{row.partnerPhone ? ` · ${row.partnerPhone}` : ""}</div>
+                    {row.payoutMethod && <div className="mt-1 text-xs font-semibold text-amber-700">{payoutText(row)}</div>}
                   </td>
                   <td className="py-2.5 pr-3 text-gray-700">{row.leadName}<div className="text-xs text-gray-500">{date(row.createdAt)}</div></td>
                   <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{money(row.amount)}</td>
@@ -57,8 +58,14 @@ export default function PartnerRewardsSection() {
   );
 }
 
+/** Hamkor botda so'ragan usul: karta raqami to'liq ko'rinadi, kassir shunga o'tkazadi. */
+function payoutText(row: PartnerRewardRow): string {
+  if (row.payoutMethod === "card" && row.payoutCard) return `Botda kartaga söradi: ${row.payoutCard.replace(/(\d{4})(?=\d)/g, "$1 ")}`;
+  return "Botda naqd söradi";
+}
+
 function PayRewardDialog({ row, onClose, onDone }: { row: PartnerRewardRow; onClose: () => void; onDone: () => void }) {
-  const [method, setMethod] = useState<"cash" | "card">("cash");
+  const [method, setMethod] = useState<"cash" | "card">(row.payoutMethod ?? "cash");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(event: FormEvent) {
@@ -68,6 +75,7 @@ function PayRewardDialog({ row, onClose, onDone }: { row: PartnerRewardRow; onCl
   }
   return (
     <Dialog title="Hamkorga mukofot beriş" description={`${row.partnerName}: ${money(row.amount)} (${row.leadName} uçun). Berilgani yozib qöyiladi.`} onClose={onClose} onSubmit={submit}>
+      {row.payoutMethod && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">{payoutText(row)}</p>}
       <fieldset className="flex gap-2 text-sm">
         <legend className="mb-1 font-semibold text-gray-700">Qanday berdingiz</legend>
         {([["cash", "Naqd"], ["card", "Kartaga"]] as const).map(([value, label]) => (
