@@ -3,6 +3,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
 import type { CreateEmployeeDto, UpdateEmployeeDto } from './dto/employee.dto.js';
 import { EMPLOYEE_STATUSES } from './hr-import-logic.js';
+import { positionKey } from './hr-sync-logic.js';
 
 export type EmployeeListQuery = { q?: string; status?: string; departmentId?: number };
 
@@ -214,9 +215,9 @@ export class HrService {
 
   async ensurePosition(manager: EntityManager, departmentId: number, name: string): Promise<{ id: number; name: string }> {
     const clean = name.trim().replace(/\s+/g, ' ');
-    const [found] = await manager.query(
-      `SELECT id, name FROM hr_positions WHERE department_id = $1 AND lower(name) = lower($2)`, [departmentId, clean],
-    );
+    // "Moliyaçi" va "Moliyachi" bitta lavozim: alifbo farqi bilan takror lavozim ochilmaydi.
+    const rows: Array<{ id: number; name: string }> = await manager.query(`SELECT id, name FROM hr_positions WHERE department_id = $1`, [departmentId]);
+    const found = rows.find((row) => positionKey(row.name) === positionKey(clean));
     if (found) return found;
     const [created] = await manager.query(
       `INSERT INTO hr_positions (department_id, name) VALUES ($1, $2) RETURNING id, name`, [departmentId, clean],

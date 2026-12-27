@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { ROLE_POSITIONS, splitFullName, syncRoles } from './hr-sync-logic.js';
+import { ROLE_POSITIONS, positionKey, splitFullName, syncRoles } from './hr-sync-logic.js';
 
 /** Tizim hisoblarini (o'qituvchi, menejer, moliyachi...) HR xodim kartalariga bog'laydi. Takror ishlatish xavfsiz. */
 @Injectable()
@@ -26,7 +26,11 @@ export class HrSyncService {
       let positions = 0;
       const depIds = new Map<string, number>();
       const posIds = new Map<string, number>();
-      for (const { department, position } of Object.values(ROLE_POSITIONS)) {
+      // Faqat tizimda haqiqatan hisobi bor rollar uchun bo'lim va lavozim ochiladi (bo'sh lavozim ro'yxatni to'ldirmasin).
+      const usedRoles: string[] = (await manager.query(
+        `SELECT DISTINCT role FROM users WHERE is_active AND role = ANY($1::text[])`, [syncRoles()],
+      )).map((r: { role: string }) => r.role);
+      for (const { department, position } of usedRoles.map((role) => ROLE_POSITIONS[role])) {
         if (!depIds.has(department)) {
           const [found] = await manager.query(`SELECT id FROM hr_departments WHERE lower(name) = lower($1) LIMIT 1`, [department]);
           if (found) depIds.set(department, found.id);
@@ -34,7 +38,8 @@ export class HrSyncService {
         }
         const key = `${department}|${position}`;
         const depId = depIds.get(department)!;
-        const [foundPos] = await manager.query(`SELECT id FROM hr_positions WHERE department_id = $1 AND lower(name) = lower($2) LIMIT 1`, [depId, position]);
+        const depPositions: Array<{ id: number; name: string }> = await manager.query(`SELECT id, name FROM hr_positions WHERE department_id = $1 ORDER BY id`, [depId]);
+        const foundPos = depPositions.find((row) => positionKey(row.name) === positionKey(position));
         if (foundPos) posIds.set(key, foundPos.id);
         else { const [row] = await manager.query(`INSERT INTO hr_positions (department_id, name) VALUES ($1, $2) RETURNING id`, [depId, position]); posIds.set(key, row.id); positions += 1; }
       }

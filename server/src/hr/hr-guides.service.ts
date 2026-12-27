@@ -104,15 +104,14 @@ export class HrGuidesService {
   private async validateCourse(dto: GuideDto, id: number | null): Promise<unknown[]> {
     const coverUrl = dto.coverUrl?.trim() || null;
     if (coverUrl && !/^\/uploads\/[A-Za-z0-9._-]+\.(png|jpe?g|webp)$/i.test(coverUrl)) throw new BadRequestException('Muqova faqat yuklangan rasm bölsin.');
-    const departmentIds = [...new Set(dto.departmentIds ?? [])];
-    const positionIds = [...new Set(dto.positionIds ?? [])];
-    if (departmentIds.length) {
-      const [{ n }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_departments WHERE id = ANY($1::int[])`, [departmentIds]);
-      if (n !== departmentIds.length) throw new BadRequestException('Bölim topilmadi');
-    }
-    if (positionIds.length) {
-      const [{ n }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_positions WHERE id = ANY($1::int[])`, [positionIds]);
-      if (n !== positionIds.length) throw new BadRequestException('Lavozim topilmadi');
+    // O'chirilgan yoki birlashtirilgan bo'lim/lavozim id'lari tashlab yuboriladi: ochiq qolgan sahifa
+    // yoki eski yozuv saqlashni to'smasin. Hammasi yo'qolsa, maqsad "hammaga"ga aylanib ketmasin.
+    const askedDepartments = [...new Set(dto.departmentIds ?? [])];
+    const askedPositions = [...new Set(dto.positionIds ?? [])];
+    const departmentIds = await this.existingIds('hr_departments', askedDepartments);
+    const positionIds = await this.existingIds('hr_positions', askedPositions);
+    if ((askedDepartments.length || askedPositions.length) && !departmentIds.length && !positionIds.length) {
+      throw new BadRequestException("Tanlangan lavozimlar endi yöq. Sahifani yangilab, qaytadan tanlang.");
     }
     if (dto.published) {
       const [{ n }] = id ? await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_guide_lessons WHERE guide_id = $1`, [id]) : [{ n: 0 }];
@@ -123,6 +122,12 @@ export class HrGuidesService {
       dto.title.trim(), dto.description?.trim() || null, coverUrl, 'public', dto.audience, departmentIds, positionIds, dto.published, dto.sort ?? 0,
       null, null, null, JSON.stringify([]),
     ];
+  }
+
+  private async existingIds(table: 'hr_departments' | 'hr_positions', ids: number[]): Promise<number[]> {
+    if (!ids.length) return [];
+    const rows: Array<{ id: number }> = await this.dataSource.query(`SELECT id FROM ${table} WHERE id = ANY($1::int[]) ORDER BY id`, [ids]);
+    return rows.map((r) => r.id);
   }
 
   // ---------- HR: darslar ----------

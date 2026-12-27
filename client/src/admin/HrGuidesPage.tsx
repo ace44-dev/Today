@@ -77,7 +77,7 @@ export default function HrGuidesPage() {
 
 /** Bo'lim kimlarga ko'rinadi: tanlangan bo'limlar va lavozimlar; hech biri tanlanmasa hamma xodim. */
 function targetLabel(g: HrGuide): string {
-  const names = [...g.departmentNames.map((n) => `${n} (butun bölim)`), ...g.positionNames];
+  const names = [...g.departmentNames.map((n) => `${n} bölimi`), ...g.positionNames];
   return names.length ? names.join(", ") : "hamma xodim";
 }
 
@@ -385,40 +385,38 @@ function Learners({ course }: { course: HrGuideDetail }) {
   );
 }
 
-/** Kimlar uchun: butun bo'lim yoki alohida lavozimlar (bir nechtasi). Hech biri tanlanmasa hamma xodimga ko'rinadi. */
+/** Kimlar uchun: kerakli lavozimlar (bir nechtasi), bo'lim bo'yicha qatorlarda. Hech biri tanlanmasa hamma xodimga ko'rinadi. */
 function TargetPicker({ structure, departmentIds, positionIds, onChange }: {
   structure: HrDepartment[]; departmentIds: number[]; positionIds: number[]; onChange: (departmentIds: number[], positionIds: number[]) => void;
 }) {
-  const toggleDept = (dept: HrDepartment) => {
-    const own = new Set(dept.positions.map((p) => p.id));
-    if (departmentIds.includes(dept.id)) onChange(departmentIds.filter((id) => id !== dept.id), positionIds);
-    else onChange([...departmentIds, dept.id], positionIds.filter((id) => !own.has(id)));
+  // Eski "butun bo'lim" tanlovi lavozimlarga yoyiladi: endi faqat lavozim tanlanadi.
+  // Faqat hozir mavjud lavozimlar sanaladi: o'chirilgan lavozim id'si formada qolib ketsa, u tashlanadi.
+  const known = new Set(structure.flatMap((d) => d.positions.map((p) => p.id)));
+  const chosen = new Set([...positionIds, ...structure.filter((d) => departmentIds.includes(d.id)).flatMap((d) => d.positions.map((p) => p.id))].filter((id) => known.has(id)));
+  const toggle = (id: number) => {
+    const next = new Set(chosen);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    onChange([], [...next]);
   };
-  const togglePos = (id: number) => onChange(departmentIds, positionIds.includes(id) ? positionIds.filter((x) => x !== id) : [...positionIds, id]);
   // Tanlangan holat inline rang bilan: glass mavzu Tailwind kulrang/oq sinflarini qayta bo'yaydi.
-  const chip = "rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors";
   const chipStyle = (on: boolean) => (on ? { background: "#0f1b33", borderColor: "#0f1b33", color: "#fff" } : { background: "#fff", borderColor: "#d8dfeb", color: "#334155" });
-  const none = departmentIds.length === 0 && positionIds.length === 0;
   return (
     <fieldset className="sm:col-span-2">
       <legend className="mb-1 text-sm font-semibold text-gray-700">Kimlar uçun</legend>
-      <p className="mb-2 text-xs text-gray-500">{none ? "Heç narsa tanlanmagan: bölim hamma xodimga körinadi." : "Faqat tanlanganlarga körinadi."} «Butun bölim» ni bossangiz, undagi hamma lavozim kiradi; yoki kerakli lavozimlarni alohida tanlang (masalan «Moliya» uçun moliyaçi va menejer).</p>
+      <p className="mb-2 text-xs text-gray-500">{chosen.size === 0 ? "Heç narsa tanlanmagan: bölim hamma xodimga körinadi." : `${chosen.size} ta lavozimga körinadi.`} Kerakli lavozimlarni tanlang, masalan «Moliya» uçun moliyaçi va servis menejeri.</p>
       <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-gray-200 p-3">
         {structure.length === 0 && <p className="text-sm text-gray-500">Bölim va lavozimlar Sozlamalarda qöşiladi.</p>}
-        {structure.map((dept) => {
-          const whole = departmentIds.includes(dept.id);
-          return (
-            <div key={dept.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-gray-100 pb-2 last:border-b-0 last:pb-0">
-              <span className="w-24 shrink-0 pt-1.5 text-xs font-bold uppercase tracking-wide text-gray-500">{dept.name}</span>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                <button type="button" aria-pressed={whole} className={`${chip} font-semibold`} style={chipStyle(whole)} onClick={() => toggleDept(dept)}>{whole ? "✓ Butun bölim" : "Butun bölim"}</button>
-                {!whole && dept.positions.map((p) => (
-                  <button key={p.id} type="button" aria-pressed={positionIds.includes(p.id)} className={chip} style={chipStyle(positionIds.includes(p.id))} onClick={() => togglePos(p.id)}>{p.name}</button>
-                ))}
-              </div>
+        {structure.filter((dept) => dept.positions.length > 0).map((dept) => (
+          <div key={dept.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-gray-100 pb-2 last:border-b-0 last:pb-0">
+            <span className="w-24 shrink-0 pt-1.5 text-xs font-bold uppercase tracking-wide text-gray-500">{dept.name}</span>
+            <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+              {dept.positions.map((p) => (
+                <button key={p.id} type="button" aria-pressed={chosen.has(p.id)} className="rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors"
+                  style={chipStyle(chosen.has(p.id))} onClick={() => toggle(p.id)}>{p.name}</button>
+              ))}
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
     </fieldset>
   );
