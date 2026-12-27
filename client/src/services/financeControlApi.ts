@@ -55,6 +55,8 @@ export const setPayoutRight = (userId: number, enabled: boolean) =>
 export interface Payslip {
   userId: number; fullName: string; role: string; filialName: string | null;
   base: number; fines: number; payrollStatus: string | null; salary: number; lessonPay: number | null; kpi: number; kpiHint: string | null; total: number;
+  /** Shu oy kredit (avans) bo'yicha ushlanadigan summa. */
+  loan: number;
   advance: number; paidSalary: number; paidLessons: number; paid: number; remaining: number;
 }
 export interface Payout {

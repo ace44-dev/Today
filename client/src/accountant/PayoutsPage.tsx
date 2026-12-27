@@ -57,7 +57,7 @@ export default function PayoutsPage() {
         <table className="w-full min-w-[1080px] whitespace-nowrap text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500">
             <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Oylik</th><th className="px-3 py-2.5 text-right">Jarima va ushlanma</th>
-              <th className="px-3 py-2.5 text-right" title="Faqat öqituvçi va supportda">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right">Jami</th>
+              <th className="px-3 py-2.5 text-right" title="Faqat öqituvçi va supportda">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right" title="Kredit bo‘yiça shu oy uşlanadigan böla">Kredit</th><th className="px-3 py-2.5 text-right">Jami</th>
               <th className="px-3 py-2.5 text-right">Berilgan</th><th className="px-3 py-2.5 text-right">Qolgan</th><th className="px-4 py-2.5" /></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -68,6 +68,7 @@ export default function PayoutsPage() {
                 <td className="px-3 py-2.5 text-right tabular-nums text-red-600">{r.fines > 0 ? `− ${money(r.fines)}` : "—"}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{r.lessonPay === null ? "" : r.lessonPay > 0 ? money(r.lessonPay) : "—"}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-green-700">{r.kpi > 0 ? `+ ${money(r.kpi)}` : r.kpiHint ? <span className="text-xs font-normal text-gray-500">{r.kpiHint}</span> : "—"}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-red-600">{r.loan > 0 ? `− ${money(r.loan)}` : "—"}</td>
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{money(r.total)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{r.paid > 0 ? money(r.paid) : "—"}{r.advance > 0 && <span className="block text-xs text-gray-500">avans {money(r.advance)}</span>}</td>
                 <td className={`px-3 py-2.5 text-right font-bold tabular-nums ${r.remaining > 0 ? "text-gray-900" : "text-green-700"}`}>{r.remaining > 0 ? money(r.remaining) : "Berildi"}</td>
@@ -76,7 +77,7 @@ export default function PayoutsPage() {
                 </td>
               </tr>
             ))}
-            {items.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-500">Bu oy uçun hisob yöq.</td></tr>}
+            {items.length === 0 && <tr><td colSpan={10} className="px-4 py-10 text-center text-gray-500">Bu oy uçun hisob yöq.</td></tr>}
           </tbody>
         </table>
       </div>
