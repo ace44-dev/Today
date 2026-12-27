@@ -1,14 +1,12 @@
 /** Sinov davri: sof qoidalar (bazasiz). */
 import { isAutoCorrect, kindOf, type Answer, type TestItem } from './hr-test-logic.js';
 
-/** Demo kunlik pul kunma-kun: necha kun qoldi, qancha olindi va qancha qoldi. */
+/** Sinov davri: necha kun ishladi, shu kunlar uchun qancha pul hisoblandi va necha kun qoldi (rejadagi "bo'lajak" pul ko'rsatilmaydi). */
 export function probationProgress(input: { days: number; paidDays: number; dailyPay: number }) {
   const days = Math.max(0, Math.round(input.days));
-  const paid = Math.min(days, Math.max(0, Math.round(input.paidDays)));
+  const worked = Math.min(days, Math.max(0, Math.round(input.paidDays)));
   const daily = Math.max(0, Number(input.dailyPay) || 0);
-  const demoTotal = Math.round(days * daily);
-  const demoPaid = Math.round(paid * daily);
-  return { daysLeft: days - paid, demoTotal, demoPaid, demoLeft: demoTotal - demoPaid, finished: paid >= days };
+  return { daysLeft: days - worked, workedDays: worked, earned: Math.round(worked * daily), finished: worked >= days };
 }
 
 /**

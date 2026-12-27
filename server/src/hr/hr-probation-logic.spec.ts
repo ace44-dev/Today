@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { allocateTopics, lessonOfQid, lessonQid, probationProgress, weakTopics } from './hr-probation-logic.js';
 
 describe('probationProgress', () => {
-  it('counts demo money down day by day', () => {
-    expect(probationProgress({ days: 7, paidDays: 3, dailyPay: 100_000 })).toEqual({ daysLeft: 4, demoTotal: 700_000, demoPaid: 300_000, demoLeft: 400_000, finished: false });
+  it('shows only the real money for days actually worked', () => {
+    expect(probationProgress({ days: 7, paidDays: 3, dailyPay: 100_000 })).toEqual({ daysLeft: 4, workedDays: 3, earned: 300_000, finished: false });
   });
-  it('is finished when all days are paid (never negative)', () => {
-    expect(probationProgress({ days: 5, paidDays: 6, dailyPay: 50_000 })).toEqual({ daysLeft: 0, demoTotal: 250_000, demoPaid: 250_000, demoLeft: 0, finished: true });
+  it('is finished when all days are worked (never negative)', () => {
+    expect(probationProgress({ days: 5, paidDays: 6, dailyPay: 50_000 })).toEqual({ daysLeft: 0, workedDays: 5, earned: 250_000, finished: true });
   });
 });
 

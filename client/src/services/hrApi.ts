@@ -228,7 +228,7 @@ export const savePaySettings = (scope: PayScope, refId: number | null, layer: Pa
 /** Sinov testi rejasi: yo'riqnoma darsi (mavzu) va undan nechta savol. */
 export interface TestPlanItem { lessonId: number; count: number }
 export interface ProbationTopic { lessonId: number; title: string; guideId: number; guideTitle: string; available: number }
-export interface ProbationProgress { daysLeft: number; demoTotal: number; demoPaid: number; demoLeft: number; finished: boolean }
+export interface ProbationProgress { daysLeft: number; workedDays: number; earned: number; finished: boolean }
 export interface ProbationRound { id: number; round: number; startDate: string; days: number; dailyPay: number; testPlan?: TestPlanItem[] | null; status: "active" | "hired" | "left" | "failed"; endedAt: string | null; note: string | null }
 export interface ProbationPayment { id: number; probationId: number; workDate: string; amount: number; paidAt: string | null; deductedMonth: string | null }
 export interface ProbationOverview {
@@ -241,7 +241,7 @@ export interface ProbationOverview {
   exams: Array<{ id: number; title: string; subject: string; score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string; level: ExamLevel | null }>;
   pendingExams: number;
   totals: { earned: number; toDeduct: number; firstMonth: { net: number; shortfall: number } };
-  /** Faol sinov davri: qolgan kun, olingan va qolgan demo pul. */
+  /** Faol sinov davri: ishlagan va qolgan kun, ishlangan kunlar puli. */
   progress: ProbationProgress | null;
   /** Sinov testi uçun mavzular: nashr qilingan qabul varaqlari. */
   topics: ProbationTopic[];

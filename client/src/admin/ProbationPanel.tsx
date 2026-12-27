@@ -13,7 +13,7 @@ const SOURCE: Record<string, string> = { employee: "xodimga alohida", position: 
 const FIELDS: Array<{ key: PayField; label: string; unit: string }> = [
   { key: "monthlySalary", label: "Oylik", unit: "söm" },
   { key: "probationDays", label: "Sinov", unit: "kun" },
-  { key: "probationDailyPay", label: "Demo kunlik pul", unit: "söm" },
+  { key: "probationDailyPay", label: "Sinov kunlik puli", unit: "söm" },
   { key: "passPercent", label: "Ötiş foizi", unit: "%" },
 ];
 const fmt = (key: PayField, v: number | null) => (v === null ? "belgilanmagan" : key === "monthlySalary" || key === "probationDailyPay" ? money(v) : String(v));
@@ -75,14 +75,13 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
           <div className="flex items-baseline justify-between text-sm"><b className="text-gray-900">Sinov kunlari</b><span className="text-gray-500">{paidDays}/{active.days} kun · {active.startDate} dan</span></div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-green-600" style={{ width: `${Math.min(100, (paidDays / active.days) * 100)}%` }} /></div>
           {data.progress && (
-            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <dl className="mt-3 grid grid-cols-3 gap-3">
+              <div><dt className="text-xs text-gray-500">Ishlagan kunlari</dt><dd className="text-lg font-bold text-gray-900">{data.progress.workedDays}</dd></div>
               <div><dt className="text-xs text-gray-500">Qolgan kun</dt><dd className="text-lg font-bold text-gray-900">{data.progress.daysLeft}</dd></div>
-              <div><dt className="text-xs text-gray-500">Demo oylik</dt><dd className="text-lg font-bold text-gray-900">{money(data.progress.demoTotal)}</dd></div>
-              <div><dt className="text-xs text-gray-500">Olindi</dt><dd className="text-lg font-bold text-green-700">{money(data.progress.demoPaid)}</dd></div>
-              <div><dt className="text-xs text-gray-500">Qoldi</dt><dd className="text-lg font-bold text-amber-700">{money(data.progress.demoLeft)}</dd></div>
+              <div><dt className="text-xs text-gray-500">Ishlagan kunlari puli</dt><dd className="text-lg font-bold text-green-700">{money(data.progress.earned)}</dd></div>
             </dl>
           )}
-          <p className="mt-2 text-sm text-gray-600">Demo kunlik pul: {money(active.dailyPay)}. Xodim kiriş belgilaganda avtomatik yoziladi va birinçi oyligidan ayriladi.</p>
+          <p className="mt-2 text-sm text-gray-600">Bir kunlik pul: {money(active.dailyPay)}. Xodim işga kelib kiriş belgilagan har kun uçun yoziladi; işga qabul qilinsa birinçi oyligidan ayriladi.</p>
           {data.progress?.finished && <p className="mt-2 rounded-xl bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800">Sinov kunlari tugadi: qaror qiling yoki muddatni cho‘zing.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className={primaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "hire"), "Xodim ishga qabul qilinsinmi? Sinov to‘lovlari birinçi oy oyligidan ushlab qolinadi.")}>Ishga qabul qiliş</button>
@@ -111,7 +110,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
           {last && <p className="mt-0.5 text-xs text-gray-500">Qayta urinişlar qoldi: {Math.max(0, retriesLeft)}</p>}
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <label className="text-xs text-gray-500">Kun<input className={`${inputClass} mt-1 w-24`} inputMode="numeric" value={days} placeholder={String(data.effective.probationDays.value ?? "")} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} /></label>
-            <label className="text-xs text-gray-500">Demo kunlik pul (söm)<MoneyInput className={`${inputClass} mt-1 w-36`} value={dailyPay} placeholder={String(data.effective.probationDailyPay.value ?? "")} onChange={(e) => setDailyPay(e.target.value)} /></label>
+            <label className="text-xs text-gray-500">Sinov kunlik puli (söm)<MoneyInput className={`${inputClass} mt-1 w-36`} value={dailyPay} placeholder={String(data.effective.probationDailyPay.value ?? "")} onChange={(e) => setDailyPay(e.target.value)} /></label>
             <button type="button" className={primaryButton} disabled={busy || retriesLeft <= 0}
               onClick={() => run(() => startProbation(employeeId, { days: days ? Number(days) : undefined, dailyPay: dailyPay ? Number(dailyPay) : undefined }))}>Boşlaş</button>
             {last?.status === "failed" && <button type="button" className={secondaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "leave"), "Xodim ketdimi? Karta yopiladi.")}>Ketdi</button>}

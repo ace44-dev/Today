@@ -311,7 +311,7 @@ export class HrPayrollService {
       [emp.id, month],
     );
     const result = computePayroll({
-      // Oy o'rtasida boshlagan (birinchi sinov kuni yoki ishga qabul): oylik qolgan ish kunlariga bo'linadi, demo pullar ayriladi.
+      // Oy o'rtasida boshlagan (birinchi sinov kuni yoki ishga qabul): oylik qolgan ish kunlariga bo'linadi, sinov kunlari puli ayriladi.
       month, today, base, workDays: emp.workDays, since: emp.hireDate,
       presentDates: attendance.filter((a: { checkInAt: string | null }) => a.checkInAt).map((a: { date: string }) => a.date),
       lateMinutes: attendance.reduce((sum: number, a: { lateMin: number }) => sum + (a.lateMin || 0), 0),
