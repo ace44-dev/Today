@@ -152,9 +152,10 @@ export class ExamPapersService {
     return { url: await this.uploads.saveGeneratedMp3(await this.voice.speak(prompt)), voiceId: this.voice.voiceId };
   }
 
-  async list(filter: { kind?: string; subject?: string; status?: string; format?: string; audience?: PaperAudience }) {
-    const params: unknown[] = [filter.audience === 'staff' ? 'staff' : 'student'];
-    const where: string[] = [`p.audience = $1`];
+  async list(filter: { kind?: string; subject?: string; status?: string; format?: string; audience?: PaperAudience | 'all' }) {
+    const params: unknown[] = [];
+    const where: string[] = [];
+    if (filter.audience !== 'all') { params.push(filter.audience === 'staff' ? 'staff' : 'student'); where.push(`p.audience = $1`); }
     if (filter.kind && (PAPER_KINDS as readonly string[]).includes(filter.kind)) { params.push(filter.kind); where.push(`p.kind = $${params.length}`); }
     const formats = (filter.format ?? '').split(',').map((f) => f.trim()).filter(isPaperFormat);
     if (formats.length) { params.push(formats); where.push(`p.format = ANY($${params.length})`); }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Archive, ArchiveRestore, Copy, FilePlus2, FileText, FolderOpen, Headphones, KeyRound, LoaderCircle, Search, Sparkles, Trash2, X } from "lucide-react";
 import { uploadFile, UPLOAD_LIMIT_MB } from "../services/siteApi";
@@ -37,7 +37,8 @@ export default function PapersPage() {
 }
 
 function PapersList({ page }: { page: PaperPage }) {
-  const { base, audience } = useAuthorScope();
+  /** readOnly: HR savol tuzuvchi nashr qilgan varaqlarni faqat ko'radi va imtihonga qo'yadi. */
+  const { base, audience, readOnly } = useAuthorScope();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind") ?? "";
@@ -48,7 +49,7 @@ function PapersList({ page }: { page: PaperPage }) {
   const [papers, setPapers] = useState<PaperSummary[] | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [creating, setCreating] = useState(params.get("new") === "1");
+  const [creating, setCreating] = useState(!readOnly && params.get("new") === "1");
   const [form, setForm] = useState({ kind: (kind || "mock") as PaperKind, title: "", ...withTemplate(firstTemplate, "", page.subject) });
   const [busy, setBusy] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
@@ -170,7 +171,7 @@ function PapersList({ page }: { page: PaperPage }) {
 
   return (
     <div className="au-page">
-      <PageHeader
+      {!readOnly && <PageHeader
         icon={<PageIcon size={24} />}
         title={page.label}
         description={page.description}
@@ -178,7 +179,7 @@ function PapersList({ page }: { page: PaperPage }) {
           <button type="button" className={secondaryButton} onClick={() => { setPdfError(""); setPdfOpen(true); }}><Sparkles size={16} /> Fayl yoki papkadan yuklaş (AI)</button>
           <button type="button" className={primaryButton} onClick={() => setCreating(true)}><FilePlus2 size={16} /> Yangi varaq</button>
         </>}
-      />
+      />}
       <ErrorNote message={error} />
       {notice && <p className="au-notice" role="status">{notice}</p>}
 
@@ -189,7 +190,7 @@ function PapersList({ page }: { page: PaperPage }) {
         </div>
       )}
 
-      {(total > 0 || filtering) && (
+      {(total > 0 || filtering) && (!readOnly || manyPapers || !!search) && (
         <div className="au-toolbar">
           {(manyPapers || search) && <label className="au-search"><Search size={16} aria-hidden /><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Varaq nomi böyiça qidiriş" aria-label="Qidiriş" /></label>}
           {!staff && templates.length > 1 && (formatsPresent || formatChoice) && (
@@ -205,14 +206,14 @@ function PapersList({ page }: { page: PaperPage }) {
               <option value="questions">Savollar soni böyiça</option>
             </select>
           )}
-          <div className="au-chips" role="group" aria-label="Holat">
+          {!readOnly && <div className="au-chips" role="group" aria-label="Holat">
             {([["active", "Faol", counts.active], ["draft", "Qoralama", counts.draft], ["published", "Naşr qilingan", counts.published], ["archived", "Arxiv", counts.archived]] as const)
               .filter(([value, , count]) => value === "active" || count > 0 || statusFilter === value)
               .map(([value, label, count]) => (
                 <button key={value} type="button" aria-pressed={statusFilter === value} className={statusFilter === value ? "is-on" : ""} onClick={() => setStatusFilter(value)}>{label} <i>{count}</i></button>
               ))}
-          </div>
-          {emptyDrafts.length > 0 && statusFilter !== "archived" && (
+          </div>}
+          {!readOnly && emptyDrafts.length > 0 && statusFilter !== "archived" && (
             <button type="button" className="au-link is-danger" onClick={() => void removeEmptyDrafts()}><Trash2 size={14} /> {emptyDrafts.length} ta böş qoralamani öçiriş</button>
           )}
         </div>
@@ -222,12 +223,14 @@ function PapersList({ page }: { page: PaperPage }) {
         {!papers ? <p className="au-empty">Yuklanmoqda…</p> : shown.length === 0 ? (
           filtering
             ? <EmptyState icon={<Search size={34} />} title="Heç narsa topilmadi" text="Qidiruv yoki filtrni özgartiring." />
-            : <EmptyState icon={<PageIcon size={34} />} title="Imtihon varaği yöq" text="«Yangi varaq» ni bosing. Bölimlar şablondan tayyor böladi." />
+            : readOnly
+              ? <EmptyState icon={<PageIcon size={34} />} title="Naşr qilingan varaq yöq" text="Savol tuzuvchi bu fandan varaq naşr qilgaç, u şu yerda çiqadi." />
+              : <EmptyState icon={<PageIcon size={34} />} title="Imtihon varaği yöq" text="«Yangi varaq» ni bosing. Bölimlar şablondan tayyor böladi." />
         ) : (
           <ul className="au-papers">
             {shown.map((paper) => (
               <li key={paper.id}>
-                <Link to={`${base}/exams/${page.slug}/${paper.id}`} className="au-paper-main">
+                <PaperMain readOnly={!!readOnly} to={`${base}/exams/${page.slug}/${paper.id}`}>
                   <span className="au-paper-kind">{KIND_LABEL[paper.kind]}</span>
                   <b>{paper.title}{isEmptyDraft(paper) && paper.importStatus !== "failed" && <span className="au-flag">Böş</span>}</b>
                   <small>{showFormat && templateById(paper.format) ? `${templateById(paper.format)?.label} · ` : ""}{paper.durationMin ? `${paper.durationMin} daqiqa · ` : ""} {paper.sections} bölim · {paper.questions} savol · {paper.points} ball · {new Date(paper.updatedAt).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small>
@@ -236,7 +239,12 @@ function PapersList({ page }: { page: PaperPage }) {
                   {paper.importStatus === "failed" && <span className="au-import is-failed">PDF öqilmadi: {paper.importError}</span>}
                   {paper.importStatus === "done" && paper.importError && <span className="au-import is-failed">{paper.importError}</span>}
                   {paper.importStatus !== "processing" && (paper.reviewCount ?? 0) > 0 && <span className="au-import is-review"><FileText size={14} /> {paper.reviewCount} ta savol tekşirilişi kerak</span>}
-                </Link>
+                </PaperMain>
+                {readOnly ? (
+                  <div className="au-row-actions">
+                    <button type="button" className={primaryButton} onClick={() => navigate(`${base}/exams?view=start&subject=${encodeURIComponent(paper.subject)}`)}>Imtihon boşlaş</button>
+                  </div>
+                ) : <>
                 <em className={`au-status is-${paper.status}`}>{STATUS_LABEL[paper.status]}</em>
                 <div className="au-row-actions">
                   {paper.status === "draft" && <button type="button" className={secondaryButton} disabled={paper.importStatus === "processing"} onClick={() => void act(() => setPaperStatus(paper.id, "published"), "Varaq naşr qilindi.")}>Naşr qiliş</button>}
@@ -247,6 +255,7 @@ function PapersList({ page }: { page: PaperPage }) {
                     : <button type="button" className="au-icon-btn" title="Arxivga oliş" aria-label="Arxivga oliş" onClick={() => void act(() => setPaperStatus(paper.id, "archived"), "Arxivga olindi.")}><Archive size={16} /></button>}
                   <button type="button" className="au-icon-btn is-danger" title="Öçiriş" aria-label="Öçiriş" onClick={() => { if (window.confirm(`“${paper.title}” varağini öçirasizmi? Qaytarib bölmaydi.`)) void act(() => deletePaper(paper.id), "Varaq öçirildi."); }}><Trash2 size={16} /></button>
                 </div>
+                </>}
               </li>
             ))}
           </ul>
@@ -337,4 +346,9 @@ function PapersList({ page }: { page: PaperPage }) {
       )}
     </div>
   );
+}
+
+/** Varaq qatori: muallif uchun muharrirga havola, HR uchun oddiy ko'rinish (tahrirlab bo'lmaydi). */
+function PaperMain({ readOnly, to, children }: { readOnly: boolean; to: string; children: ReactNode }) {
+  return readOnly ? <div className="au-paper-main">{children}</div> : <Link to={to} className="au-paper-main">{children}</Link>;
 }

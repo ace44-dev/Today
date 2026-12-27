@@ -77,15 +77,21 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
     return scope.all ? `(e.filial_id = ANY(${param}::int[]) OR e.filial_id IS NULL)` : `e.filial_id = ANY(${param}::int[])`;
   }
 
-  /** Tayinlash uchun nashr qilingan xodim varaqlari; qo'llab-quvvatlanmaydiganlarning sababi ko'rsatiladi. */
+  /**
+   * Tayinlash uchun nashr qilingan varaqlar. HR varaq tuzmaydi: savol tuzuvchi (muallif) nashr qilgan
+   * varaqlar va avval tuzilgan xodim varaqlari ishlatiladi; qo'llab-quvvatlanmaydiganlarning sababi ko'rsatiladi.
+   */
   async papersForAssign() {
-    const rows = await this.dataSource.query(`SELECT id FROM exam_papers WHERE audience = 'staff' AND status = 'published' ORDER BY subject, title`);
-    const out: { id: number; title: string; subject: string; kind: string; durationMin: number | null; skills: string[]; unsupported: string | null }[] = [];
-    for (const row of rows as { id: number }[]) {
+    const rows = await this.dataSource.query(
+      `SELECT p.id, u.full_name AS "authorName" FROM exam_papers p LEFT JOIN users u ON u.id = p.created_by
+       WHERE p.status = 'published' ORDER BY p.subject, p.title`);
+    const out: { id: number; title: string; subject: string; kind: string; durationMin: number | null; skills: string[]; questions: number; authorName: string | null; unsupported: string | null }[] = [];
+    for (const row of rows as { id: number; authorName: string | null }[]) {
       const paper = (await this.papers.get(row.id)) as SourcePaper;
       out.push({
         id: paper.id, title: paper.title, subject: paper.subject, kind: paper.kind, durationMin: paper.durationMin,
-        skills: [...new Set(paper.sections.map((s) => s.skill))], unsupported: unsupportedReason(paper),
+        skills: [...new Set(paper.sections.map((s) => s.skill))], questions: paper.sections.reduce((n, s) => n + s.questions.length, 0),
+        authorName: row.authorName, unsupported: unsupportedReason(paper),
       });
     }
     return out;
@@ -105,7 +111,6 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
 
   async assign(userId: number, scope: FilialScope, paperId: number, employeeIds: number[]) {
     const paper = (await this.papers.get(paperId)) as SourcePaper & { status: string; audience?: string };
-    if (paper.audience !== 'staff') throw new NotFoundException('Varaq topilmadi.');
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan.');
     const reason = unsupportedReason(paper);
     if (reason) throw new BadRequestException(reason);
@@ -297,7 +302,7 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
       `SELECT id FROM hr_exam_attempts WHERE employee_id = $1 AND paper_id = $2 AND practice AND status = 'in_progress' AND (deadline_at IS NULL OR deadline_at > now()) ORDER BY id DESC LIMIT 1`, [employeeId, paperId]);
     if (open) return { attemptId: open.id as number };
     const paper = (await this.papers.getWithSpeakingAudio(paperId)) as SourcePaper & { status: string; audience?: string };
-    if (paper.audience !== 'staff' || paper.status !== 'published') throw new NotFoundException('Varaq topilmadi.');
+    if (paper.status !== 'published') throw new NotFoundException('Varaq topilmadi.');
     const mine = (await this.employeeSubjects(employeeId)).map((subject) => subject.toLowerCase());
     if (!mine.includes(String((paper as { subject?: string }).subject ?? '').toLowerCase())) throw new NotFoundException('Varaq topilmadi.');
     const reason = unsupportedReason(paper);

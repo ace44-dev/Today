@@ -35,11 +35,11 @@ const stateOf = (a: ExamAssignment) => {
 };
 
 /** Imtihon boşlaş: fan tanlanadi, har xodimga nashr qilingan varaqlardan tasodifiy, oldin ishlamagani tüşadi. */
-export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) {
+export default function HrExamAssign({ onChanged, initialSubject = "" }: { onChanged?: () => void; initialSubject?: string }) {
   const [subjects, setSubjects] = useState<ExamSubjectChoice[]>([]);
   const [employees, setEmployees] = useState<AssignableEmployee[]>([]);
   const [assignments, setAssignments] = useState<ExamAssignment[]>([]);
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(initialSubject);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -116,7 +116,7 @@ export default function HrExamAssign({ onChanged }: { onChanged?: () => void }) 
           <option value="">Fanni tanlang</option>
           {subjects.map((s) => <option key={s.subject} value={s.subject}>{s.subject} · {s.papers} ta varaq</option>)}
         </select>
-        {subjects.length === 0 && <p className="mb-3 text-xs text-gray-500">Nashr qilingan xodim varag‘i yöq. «Fan imtihonlari» bölimida varaq yarating va nashr qiling.</p>}
+        {subjects.length === 0 && <p className="mb-3 text-xs text-gray-500">Naşr qilingan varaq yöq. Savol tuzuvchi varaq tayyorlab naşr qilgaç, fan şu yerda çiqadi.</p>}
         {chosen && <p className="mb-3 text-xs text-gray-500">Har xodimga {chosen.papers} ta varaqdan tasodifiy biri tüşadi. Xodim avval ishlagan varaq (imtihon yoki mashq) takrorlanmaydi.</p>}
         <p className="mb-1 mt-3 text-sm font-semibold text-gray-700">Kimlarga</p>
         <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Kimlarga">

@@ -8,7 +8,10 @@ import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { ExamPapersService, type PaperAudience, type PaperInput } from './exam-papers.service.js';
 import { PDF_MAX_BYTES, PdfImportService } from './pdf-import.service.js';
 
-/** Savol tuzuvchi paneli: mock / oraliq / yakuniy imtihon varaqlari (bo'limlar, skillar, savollar). */
+/**
+ * Savol tuzuvchi paneli: mock / oraliq / yakuniy imtihon varaqlari (bo'limlar, skillar, savollar).
+ * HR faqat o'qiydi (xodim imtihonlari savol tuzuvchi varaqlaridan olinadi), yozish faqat muallif va Yoshullida.
+ */
 @ApiTags('Exam papers')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -31,12 +34,14 @@ export class ExamPapersController {
   /** Mavjud varaq shu foydalanuvchi uchun ochiq bo'lishi shart; aks holda 404 (boshqa auditoriya varag'ini bilib bo'lmaydi). */
   private async guard(request: AuthenticatedRequest, id: number) {
     const role = request.user!.role;
-    if (role === 'superadmin') { await this.papers.audienceOf(id); return; }
+    if (role === 'superadmin' || role === 'hr') { await this.papers.audienceOf(id); return; }
     if ((await this.papers.audienceOf(id)) !== this.audienceFor(request)) throw new NotFoundException('Imtihon varaği topilmadi.');
   }
 
   @Get()
   list(@Req() request: AuthenticatedRequest, @Query('kind') kind?: string, @Query('subject') subject?: string, @Query('status') status?: string, @Query('format') format?: string, @Query('audience') audience?: string) {
+    // HR varaq tuzmaydi: savol tuzuvchi va avvalgi xodim varaqlaridan faqat nashr qilinganlarini ko'radi.
+    if (request.user!.role === 'hr') return this.papers.list({ kind, subject, status: 'published', format, audience: 'all' });
     return this.papers.list({ kind, subject, status, format, audience: this.audienceFor(request, audience) });
   }
 
@@ -46,14 +51,14 @@ export class ExamPapersController {
     return this.papers.get(id);
   }
 
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Post()
   create(@Body() body: PaperInput, @Req() request: AuthenticatedRequest) {
     return this.papers.create({ ...body, audience: this.audienceFor(request, body?.audience) }, request.user!.sub);
   }
 
   /** JSON fayldan varaq(lar) import (2 MB gacha). */
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Post('import')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }))
   import(@UploadedFile() file: { buffer: Buffer } | undefined, @Req() request: AuthenticatedRequest, @Body() body?: { audience?: string }) {
@@ -62,7 +67,7 @@ export class ExamPapersController {
   }
 
   /** PDF/Word/matn fayldan AI yordamida qoralama varaq (orqa fonda qayta ishlanadi, holat varaqda ko'rinadi). */
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Post('import-pdf')
   @UseGuards(RateLimitGuard)
   @RateLimit(6, 600)
@@ -77,7 +82,7 @@ export class ExamPapersController {
   }
 
   /** Butun papka bitta varaqqa: har fayl o'z bo'limiga. `skills`, `roles` (savollar/javoblar kaliti), `audioMap` (fayl uchun audio) — fayllar tartibida. */
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Post('import-pdfs')
   @UseGuards(RateLimitGuard)
   @RateLimit(6, 600)
@@ -92,28 +97,28 @@ export class ExamPapersController {
     return this.pdfImport.startMany(list, { ...body, audience: this.audienceFor(request, body?.audience) }, request.user!.sub);
   }
 
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Put(':id')
   async replace(@Param('id', ParseIntPipe) id: number, @Body() body: PaperInput, @Req() request: AuthenticatedRequest) {
     await this.guard(request, id);
     return this.papers.replace(id, body);
   }
 
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Post(':id/status')
   async status(@Param('id', ParseIntPipe) id: number, @Body() body: { status?: string }, @Req() request: AuthenticatedRequest) {
     await this.guard(request, id);
     return this.papers.setStatus(id, body?.status);
   }
 
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Post(':id/duplicate')
   async duplicate(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
     await this.guard(request, id);
     return this.papers.duplicate(id, request.user!.sub);
   }
 
-  @Roles('superadmin', 'author', 'hr')
+  @Roles('superadmin', 'author')
   @Delete(':id')
   async remove(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
     await this.guard(request, id);

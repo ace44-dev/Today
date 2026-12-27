@@ -393,7 +393,7 @@ export const cancelTestAssignment = (id: number) => adminApi<{ ok: boolean }>(`/
 // ---- Fan va til imtihonlari (savol tuzuvchi varaqlari) ----
 /** Fan o'z tizimida daraja: CEFR, IELTS band, TOPIK, Goethe, milliy sertifikat. */
 export interface ExamLevel { level: string; scale: string; points: string }
-export interface ExamPaperChoice { id: number; title: string; subject: string; kind: string; durationMin: number | null; skills: string[]; unsupported: string | null }
+export interface ExamPaperChoice { id: number; title: string; subject: string; kind: string; durationMin: number | null; skills: string[]; questions: number; authorName: string | null; unsupported: string | null }
 export interface ExamAssignment {
   id: number; status: "pending" | "started" | "done" | "missed"; createdAt: string; employeeId: number; employeeName: string; paperTitle: string; subject: string;
   attemptId: number | null; attemptStatus: "in_progress" | "submitted" | null; score: number | null; maxScore: number | null; needsGrading: boolean | null; level: ExamLevel | null;
