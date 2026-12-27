@@ -112,7 +112,7 @@ export class FinanceControlController {
   /** Yuqori paneldagi "mening oyim": KPI, jarimalar, oylik va qolgan summa (faqat o'zining). */
   @Get('my-month')
   @Roles('superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant', 'teacher', 'support_teacher', 'head_teacher', 'examiner', 'author',
-    'hr', 'yurist', 'warehouse', 'sales', 'publisher', 'branch')
+    'hr', 'yurist', 'warehouse', 'sales', 'publisher', 'branch', 'project_manager')
   myMonth(@Req() request: AuthenticatedRequest) {
     return this.control.mySummary(request.user!.sub, request.user!.role);
   }

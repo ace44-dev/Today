@@ -7,7 +7,7 @@ import { DEPARTMENTS, TICKET_STATUSES, TicketsService, type Department, type Tic
 
 /** Murojaat yozadigan hamma xodim rollari (planshet va o'quvchidan boshqa). */
 const STAFF_ROLES = ['superadmin', 'manager', 'head_manager', 'accountant', 'chief_accountant', 'teacher', 'support_teacher', 'head_teacher',
-  'examiner', 'author', 'hr', 'yurist', 'warehouse', 'branch', 'sales'] as const;
+  'examiner', 'author', 'hr', 'yurist', 'warehouse', 'branch', 'sales', 'project_manager'] as const;
 
 class CreateTicketDto {
   @IsIn(DEPARTMENTS) department: Department;

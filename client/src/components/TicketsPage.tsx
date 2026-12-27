@@ -10,7 +10,7 @@ import { Dialog, inputClass, primaryButton } from "../admin/ui";
 const ROLE: Record<string, string> = {
   superadmin: "Yoshulli", manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi",
   teacher: "Öqituvçi", support_teacher: "Support teacher", head_teacher: "Head teacher", examiner: "Imtihonçi", author: "Savol tuzuvçi",
-  hr: "HR", yurist: "Yurist", warehouse: "Ombor", branch: "Filial", sales: "Sotuv",
+  hr: "HR", yurist: "Yurist", warehouse: "Ombor", branch: "Filial", sales: "Sotuv", project_manager: "Loyihalar",
 };
 const DEPARTMENTS: Department[] = ["finance", "hr", "manager", "academic", "legal", "superadmin"];
 const time = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });

@@ -11,6 +11,7 @@ import { SetMetadata } from '@nestjs/common';
  * `hr` — kadrlar bo'limi: xodimlar kartasi, davomat va smenalar (markaziy rol).
  * `head_manager` — bosh menejer: hamma filial menejerlari, qabul va guruhlar ustidan nazorat (markaziy rol).
  * `chief_accountant` — bosh moliyachi: hamma filial moliyasi, moliyachilar KPI va rejasi (markaziy rol).
+ * `project_manager` — loyihalar menejeri: davlat loyihalari (2+6, UzEdu, Vaucher) o'quvchilari, davomati va sverkasi.
  * `head_teacher` — head teacher: o'qituvchilar, kurs rejasi, guruhlar va akademik sifat nazorati (markaziy rol).
  */
 export const STAFF_ROLES = [
@@ -31,6 +32,7 @@ export const STAFF_ROLES = [
   'chief_accountant',
   'head_teacher',
   'sales',
+  'project_manager',
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 

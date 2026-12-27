@@ -408,7 +408,7 @@ export interface StaffUser {
   fullName: string;
   email: string;
   phone: string | null;
-  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher" | "hr" | "head_manager" | "chief_accountant" | "head_teacher" | "sales";
+  role: "superadmin" | "manager" | "examiner" | "publisher" | "teacher" | "author" | "warehouse" | "branch" | "tablet" | "yurist" | "accountant" | "support_teacher" | "hr" | "head_manager" | "chief_accountant" | "head_teacher" | "sales" | "project_manager";
   isActive: boolean;
   position: string | null;
   /** Xodim filiali (markaziy rollarda va yuristda null; yurist uchun `filialIds`). */

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert } from 'lucide-react';
+import { Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
@@ -36,6 +36,7 @@ export default function AccountantShell() {
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
     { label: 'Kassa', path: `${base}/cash`, icon: Coins, end: false },
     { label: 'Oylik beriş', path: `${base}/payouts`, icon: Banknote, end: false },
+    { label: 'Loyihalar (2+6)', path: `${base}/projects`, icon: Scale, end: false },
     { label: 'Röyxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false },
     { label: 'Kreditim', path: `${base}/credit`, icon: Landmark, end: false },

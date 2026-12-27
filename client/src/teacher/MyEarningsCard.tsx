@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getMyProjectEarnings, type MyProjectEarnings } from "../services/projectsApi";
 import { Banknote, ChevronDown, Gauge } from "lucide-react";
 import { adminApi } from "../services/adminApi";
 
@@ -45,6 +46,7 @@ export default function MyEarningsCard() {
           : "Öquvçi kelgan har dars uçun: kurs narxi ÷ 12,5 × şu öquvçining foizi. Kelmagan kun hisoblanmaydi, u darsni support ötadi."}
       </p>
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {!support && <ProjectPay period={period} />}
       {data && (
         <>
           <div className="mt-4 grid grid-cols-3 gap-2">
@@ -116,6 +118,33 @@ export default function MyEarningsCard() {
         </>
       )}
     </section>
+  );
+}
+
+/** Davlat loyihalari (2+6, UzEdu) ulushi: oddiy kurslar oyligidan alohida, faqat loyiha o'quvchisi bo'lsa ko'rinadi. */
+function ProjectPay({ period }: { period: string }) {
+  const [data, setData] = useState<MyProjectEarnings | null>(null);
+  useEffect(() => { getMyProjectEarnings(period).then(setData).catch(() => setData(null)); }, [period]);
+  if (!data || (!data.students && !data.earned)) return null;
+  return (
+    <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+      <p className="text-sm font-bold text-sky-900">Loyiha oyligi (2+6, UzEdu)</p>
+      <p className="text-xs text-sky-800">Oddiy kurslar oyligidan alohida. Loyiha oyi tugab, pul tuşgaç yoziladi. {data.students} ta loyiha öquvçisi.</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Tile label="Hisoblandi" value={sum(data.earned)} strong />
+        <Tile label="Berildi" value={sum(data.paid)} />
+      </div>
+      {data.items.length > 0 && (
+        <ul className="mt-2 divide-y divide-sky-100 text-xs">
+          {data.items.map((i, n) => (
+            <li key={n} className="flex justify-between gap-2 py-1.5">
+              <span className="min-w-0 truncate">{i.fullName} · {i.projectName}, {i.no}-oy{i.kind === "self" ? `, davomat ${i.attendancePct ?? 0} %` : ""}</span>
+              <b className="tabular-nums">{sum(i.amount)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

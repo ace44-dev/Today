@@ -5,7 +5,7 @@ export const CENTRAL_ROLES = ['superadmin', 'warehouse', 'publisher', 'author', 
 /** Faqat `yurist` bir nechta filialga biriktirilishi mumkin. */
 export const MULTI_FILIAL_ROLES = ['yurist'] as const;
 /** Filial tanlash majburiy rollar (markaziy bo'lmagan hamma xodim). */
-export const FILIAL_ROLES = ['manager', 'examiner', 'accountant', 'teacher', 'support_teacher', 'tablet', 'branch', 'yurist'] as const;
+export const FILIAL_ROLES = ['manager', 'examiner', 'accountant', 'teacher', 'support_teacher', 'tablet', 'branch', 'yurist', 'project_manager'] as const;
 
 export const isCentralRole = (role: string) => (CENTRAL_ROLES as readonly string[]).includes(role);
 export const isFilialRole = (role: string) => (FILIAL_ROLES as readonly string[]).includes(role);

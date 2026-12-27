@@ -6,6 +6,7 @@ export const DEPARTURE_REASONS = {
   finished: 'Maqsadiga erişdi',
   no_interest: 'Qiziqişi yöqoldi',
   moved_group: 'Boşqa guruhga ötadi',
+  to_project: 'Loyihaga ötdi (2+6, UzEdu)',
   other: 'Boşqa sabab',
 } as const;
 

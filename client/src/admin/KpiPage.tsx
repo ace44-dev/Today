@@ -7,11 +7,11 @@ import MoneyInput from "../components/MoneyInput";
 
 const ROLE_LABELS: Record<string, string> = {
   hr: "HR", head_manager: "Bosh menejer", manager: "Menejer", examiner: "Imtihonçi", teacher: "Öqituvçi", author: "Savol tuzuvçi", warehouse: "Ombor mudiri",
-  branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", support_teacher: "Support öqituvçi", sales: "Sotuv", staff: "Hamma xodim",
+  branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", support_teacher: "Support öqituvçi", sales: "Sotuv", project_manager: "Loyihalar", staff: "Hamma xodim",
 };
 const ROLE_PLURAL: Record<string, string> = {
   hr: "HR", head_manager: "Bosh menejerlar", manager: "Menejerlar", examiner: "Imtihonçilar", teacher: "Öqituvçilar", author: "Savol tuzuvçilar", warehouse: "Ombor mudirlari",
-  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", support_teacher: "Support öqituvçilar", sales: "Sotuv menejerlari", staff: "Hamma xodimlar (davomat)",
+  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", support_teacher: "Support öqituvçilar", sales: "Sotuv menejerlari", project_manager: "Loyihalar menejerlari", staff: "Hamma xodimlar (davomat)",
 };
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];

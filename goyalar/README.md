@@ -54,3 +54,4 @@ Nima va nima uchun. Kim aytdi yoki qaror qildi.
 
 ## Keyingi qadam
 ```
+| 28 | [Uchrashuv 2026-12-26: loyihalar (2+6), sotuv bazasi, davomat nazorati](28-uchrashuv-2026-12-26.md) | Qaror | 2026-12-27 |

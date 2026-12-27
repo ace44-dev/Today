@@ -24,7 +24,8 @@ export type UserRole =
   | 'head_manager'
   | 'chief_accountant'
   | 'head_teacher'
-  | 'sales';
+  | 'sales'
+  | 'project_manager';
 
 @Entity('users')
 export class User {

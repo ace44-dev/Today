@@ -14,6 +14,7 @@ export const ROLE_POSITIONS: Record<string, { department: string; position: stri
   accountant: { department: 'Moliya', position: 'Moliyachi' },
   warehouse: { department: 'Ombor', position: 'Omborchi' },
   sales: { department: 'Marketing', position: 'Sotuv menejeri' },
+  project_manager: { department: 'Boshqaruv', position: 'Loyihalar menejeri' },
 };
 
 export function syncRoles(): string[] {

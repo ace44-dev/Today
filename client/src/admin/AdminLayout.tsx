@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -26,7 +26,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   head_manager: "Bosh menejer",
   chief_accountant: "Bosh moliyachi",
   head_teacher: "Head teacher",
-  sales: "Sotuv",
+  sales: "Sotuv", project_manager: 'Loyihalar menejeri',
   support_teacher: "Support teacher",
   warehouse: "Ombor mudiri",
   branch: "Filial",
@@ -169,6 +169,12 @@ export default function AdminLayout() {
             <a className="mg-side-btn" href={moduleUrl('sotuv', '/')} title="Sotuv paneli (leadlar)">
               <PhoneCall size={18} />
               <span>Sotuv paneli</span>
+            </a>
+          )}
+          {role === 'superadmin' && (
+            <a className="mg-side-btn" href={moduleUrl('loyiha', '/')} title="Loyihalar paneli (2+6, UzEdu, Vaucher)">
+              <Scale size={18} />
+              <span>Loyihalar paneli</span>
             </a>
           )}
           {(role === 'examiner' || role === 'superadmin') && (

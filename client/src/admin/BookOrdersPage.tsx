@@ -68,6 +68,7 @@ const ROLE_TARGETS: Record<AppRole, OrderStatus[]> = {
   branch: ["cancelled", "delivered"],
   tablet: [],
   sales: [],
+  project_manager: [],
 };
 
 const FILTERS: { value: OrderStatus | "active" | "all"; label: string }[] = [
