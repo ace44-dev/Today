@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -156,14 +157,40 @@ export class AuthService {
     return this.buildSession(user);
   }
 
-  private async buildSession(user: User) {
+  /** Yoshulli kira oladigan xodimlar ro'yxati (o'zi va planshetlardan tashqari). */
+  async impersonationTargets() {
+    return this.userRepository.query(
+      `SELECT u.id, u.full_name AS "fullName", u.role, u.position, f.name AS "filialName"
+         FROM users u LEFT JOIN filials f ON f.id = u.filial_id
+        WHERE u.is_active AND u.role = ANY($1::text[]) AND u.role NOT IN ('superadmin', 'tablet')
+        ORDER BY u.role, f.name NULLS FIRST, u.full_name`,
+      [[...LOGIN_ROLES]],
+    );
+  }
+
+  /**
+   * Yoshulli parolsiz boshqa xodim paneliga kiradi: token shu xodim nomidan, lekin `imp` da Yoshulli id si
+   * turadi va 2 soatda tugaydi. Har kirish jurnalga yoziladi.
+   */
+  async impersonate(superadminId: number, userId: number) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user || !user.isActive || !(LOGIN_ROLES as readonly string[]).includes(user.role)) throw new NotFoundException('Xodim topilmadi yoki faol emas.');
+    if (user.role === 'superadmin' || user.role === 'tablet') throw new BadRequestException('Bu hisob paneliga kirib bölmaydi.');
+    await this.userRepository.query(`INSERT INTO impersonation_log (superadmin_id, user_id) VALUES ($1, $2)`, [superadminId, user.id]);
+    return this.buildSession(user, { imp: superadminId, expiresIn: '2h' });
+  }
+
+  private async buildSession(user: User, extra?: { imp: number; expiresIn: '2h' }) {
     const payload = {
       sub: user.id,
       email: user.email,
       role: user.role,
+      ...(extra ? { imp: extra.imp } : {}),
     };
 
-    const accessToken = await this.jwtService.signAsync(payload);
+    const accessToken = extra
+      ? await this.jwtService.signAsync(payload, { expiresIn: extra.expiresIn })
+      : await this.jwtService.signAsync(payload);
     // Profilda (veb va Telegram) filial nomi ko'rinishi uchun.
     // Profilda ko'rsatish uchun; topilmasa kirishga xalaqit bermaydi.
     const filialName = await this.filialNameOf(user.filialId);

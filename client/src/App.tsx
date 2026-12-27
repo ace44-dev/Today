@@ -8,6 +8,7 @@ import { getUserRole, peekSignedOutFlag } from './services/auth';
 import ProtectedRoute from './admin/ProtectedRoute';
 
 import FilialRail from './components/FilialRail';
+import { ImpersonationBar } from './components/ImpersonationBar';
 import AccountantProtectedRoute from './accountant/AccountantProtectedRoute';
 import HrProtectedRoute from './hr/HrProtectedRoute';
 import SupportProtectedRoute from './support/SupportProtectedRoute';
@@ -512,6 +513,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <FilialRail />
+      <ImpersonationBar />
       <Routes>
         <Route path="/telegram" element={<TelegramEntry />} />
         <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />

@@ -224,6 +224,9 @@ export function logoutAdmin(intentional = false): void {
   sessionStorage.removeItem(USER_KEY);
   removeSharedCookie(TOKEN_KEY);
   removeSharedCookie(USER_KEY);
+  // Yoshulli boshqa panelda chiqib ketsa, saqlangan asl sessiya ham o'chadi.
+  removeSharedCookie('today_origin_token');
+  removeSharedCookie('today_origin_user');
 }
 
 /** Belgini o'chirmasdan o'qiydi (React dev rejimida effekt ikki marta ishlaydi). */

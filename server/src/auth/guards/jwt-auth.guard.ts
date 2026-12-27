@@ -20,6 +20,8 @@ export interface JwtPayload {
   role: AppRole;
   /** Token berilgan vaqt (soniya); jsonwebtoken o'zi qo'yadi. */
   iat?: number;
+  /** Yoshulli boshqa xodim paneliga kirganda: Yoshullining id si. */
+  imp?: number;
 }
 
 type SessionRow = { isActive: boolean; role: string; passwordChangedAt: Date | null };

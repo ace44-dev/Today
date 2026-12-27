@@ -2,8 +2,11 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseIntPipe,
   Post,
   Req,
   UseGuards,
@@ -50,6 +53,26 @@ export class AuthController {
   @ApiOperation({ summary: 'Planşetni bir martalik kod bilan ulaş' })
   pairTablet(@Body() dto: PairTabletDto) {
     return this.authService.pairTablet(dto);
+  }
+
+  @Get('impersonate/targets')
+  @Roles('superadmin')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Yoshulli kira oladigan xodimlar' })
+  impersonationTargets(@Req() request: AuthenticatedRequest) {
+    if (request.user?.imp) throw new ForbiddenException('Avval admin panelga qayting.');
+    return this.authService.impersonationTargets();
+  }
+
+  @Post('impersonate/:userId')
+  @Roles('superadmin')
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
+  @RateLimit(30, 60)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Yoshulli parolsiz xodim paneliga kiradi' })
+  impersonate(@Param('userId', ParseIntPipe) userId: number, @Req() request: AuthenticatedRequest) {
+    if (request.user?.imp) throw new ForbiddenException('Avval admin panelga qayting.');
+    return this.authService.impersonate(request.user!.sub, userId);
   }
 
   @Post('change-password')

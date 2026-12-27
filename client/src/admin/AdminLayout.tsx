@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { LogIn, Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -9,6 +9,7 @@ import HeaderMonthStats from '../components/HeaderMonthStats';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
 import { isGlobalPage } from '../lib/globalPages';
 import NavGroup from '../components/NavGroup';
+import { PanelSwitchDialog } from './PanelSwitchDialog';
 import { useUntestedCount } from '../lib/useUntestedCount';
 import './manager-shell.css';
 import './manager-glass.css';
@@ -115,6 +116,7 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
+  const [switching, setSwitching] = useState(false);
   const user = getAdminUser();
   const role = user?.role ?? "superadmin";
   const isAdminSubdomain = isPanelHost();
@@ -224,10 +226,16 @@ export default function AdminLayout() {
             )}
             <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
+            {role === "superadmin" && (
+              <button type="button" className="mg-date" style={{ cursor: "pointer" }} onClick={() => setSwitching(true)} title="Istalgan xodim paneliga parolsiz kiriş">
+                <LogIn size={16} />Panelga kiriş
+              </button>
+            )}
             <NotificationBell tasksHref={panelPath('/admin/tasks')} />
             <span className="mg-role"><i />{ROLE_LABELS[role]}</span>
           </div>
         </header>
+        {switching && <PanelSwitchDialog onClose={() => setSwitching(false)} />}
 
         <section className="mg-content">
           <Outlet />
