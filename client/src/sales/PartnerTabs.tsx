@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Handshake, Phone } from "lucide-react";
+import { Check, Handshake, Pencil, Phone } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import {
-  getPartners, getSalesSettings, patchPartner, saveSalesSettings, PARTNER_KIND_LABEL, type Partner, type SalesSettings,
+  getPartners, getSalesSettings, patchPartner, saveSalesSettings, PARTNER_KIND_LABEL, type Partner, type PartnerKind, type SalesSettings,
 } from "../services/salesApi";
 import { Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("ru-RU");
 
-/** "Yangi hamkorlar": saytdagi anketadan kelgan tizimdan tashqari odamlar. Sotuvchi qo'ng'iroq qilib tanishadi. */
-export function NewPartners() {
+type KindFilter = "all" | PartnerKind;
+const KIND_FILTERS: [KindFilter, string][] = [["all", "Hammasi"], ["outside", "Tizimdan taşqari"], ["student", "Öquvçilar"], ["staff", "Xodimlar"]];
+
+/**
+ * Hamkorlar: saytdagi anketa yoki Telegram bot orqali kelganlar (tizimdan tashqari), o'quvchi va xodim hamkorlar.
+ * Sotuvchi yangilari bilan tanishadi; Yoshulli har hamkorga alohida mukofot summasini qo'ya oladi.
+ */
+export function NewPartners({ isSuper }: { isSuper: boolean }) {
   const [items, setItems] = useState<Partner[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [globalReward, setGlobalReward] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Partner | null>(null);
   const load = useCallback(() => {
-    getPartners("outside").then((list) => { setItems(list); setError(""); }).catch((e: Error) => setError(e.message));
-  }, []);
+    getPartners(kind === "all" ? undefined : kind).then((list) => { setItems(list); setError(""); }).catch((e: Error) => setError(e.message));
+  }, [kind]);
   useEffect(load, [load]);
+  useEffect(() => { getSalesSettings().then((s) => setGlobalReward(s.partnerReward)).catch(() => setGlobalReward(null)); }, []);
 
   async function contacted(partner: Partner) {
     setBusy(partner.id);
@@ -25,18 +35,28 @@ export function NewPartners() {
     finally { setBusy(null); }
   }
 
-  if (error) return <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>;
-  if (!items) return <p className="text-sm text-gray-500">Yuklanmoqda…</p>;
+  const filters = (
+    <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Hamkor turi">
+      {KIND_FILTERS.map(([key, label]) => (
+        <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold ${kind === key ? "bg-gray-900 text-white" : "bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50"}`}>{label}</button>
+      ))}
+    </div>
+  );
+  if (error) return <>{filters}<p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p></>;
+  if (!items) return <>{filters}<p className="text-sm text-gray-500">Yuklanmoqda…</p></>;
   if (items.length === 0) {
-    return <EmptyState icon={<Handshake className="h-6 w-6" />} title="Hali hamkor yöq" text="Saytdagi «Bizlar bilan hamkorlik» anketasini töldirgan odamlar şu yerda çiqadi." />;
+    return <>{filters}<EmptyState icon={<Handshake className="h-6 w-6" />} title="Hali hamkor yöq" text="Saytdagi «Bizlar bilan hamkorlik» anketasini töldirgan yoki @todayhamkorbot orqali röyxatdan ötgan odamlar şu yerda çiqadi." /></>;
   }
   return (
+    <>
+    {filters}
     <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-      <table className="w-full min-w-[860px] text-sm">
+      <table className="w-full min-w-[960px] text-sm">
         <thead>
           <tr className="text-left text-xs text-gray-500">
             <th className="px-4 py-3">Hamkor</th><th className="px-4 py-3">Telefon</th><th className="px-4 py-3">Özi haqida</th>
-            <th className="px-4 py-3">Taklif qilganlari</th><th className="px-4 py-3">Hamyon</th><th className="px-4 py-3" />
+            <th className="px-4 py-3">Taklif qilganlari</th><th className="px-4 py-3">Hamyon</th><th className="px-4 py-3">Bir öquvçi uçun</th><th className="px-4 py-3" />
           </tr>
         </thead>
         <tbody>
@@ -52,8 +72,14 @@ export function NewPartners() {
               <td className="max-w-xs px-4 py-3 text-gray-600">{partner.about ?? "—"}</td>
               <td className="px-4 py-3 text-gray-700">{partner.leads} ta ariza<div className="text-xs text-emerald-700">{partner.enrolled} ta öquvçi böldi</div></td>
               <td className="px-4 py-3 text-gray-700">{money(partner.unpaid)}<div className="text-xs text-gray-500">Jami: {money(partner.earned)}</div></td>
+              <td className="px-4 py-3 whitespace-nowrap text-gray-700">
+                {partner.rewardAmount !== null
+                  ? <><b>{money(partner.rewardAmount)}</b><div className="text-xs text-amber-700">Alohida summa</div></>
+                  : <>{globalReward !== null ? money(globalReward) : "—"}<div className="text-xs text-gray-500">Umumiy summa</div></>}
+                {isSuper && <button type="button" onClick={() => setEditing(partner)} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-green-700 hover:underline"><Pencil size={12} /> Özgartiriş</button>}
+              </td>
               <td className="px-4 py-3 text-right">
-                {partner.status === "new"
+                {partner.kind !== "outside" ? null : partner.status === "new"
                   ? <button type="button" disabled={busy === partner.id} onClick={() => contacted(partner)} className={primaryButton}><Check size={16} /> Tanişdim</button>
                   : <span className="text-xs font-semibold text-gray-500">Tanişilgan</span>}
               </td>
@@ -62,6 +88,39 @@ export function NewPartners() {
         </tbody>
       </table>
     </div>
+    {editing && <PartnerRewardDialog partner={editing} globalReward={globalReward} onClose={(saved) => { setEditing(null); if (saved) load(); }} />}
+    </>
+  );
+}
+
+/** Faqat Yoshulli: hamkorga alohida mukofot yoki umumiy summaga qaytarish. */
+function PartnerRewardDialog({ partner, globalReward, onClose }: { partner: Partner; globalReward: number | null; onClose: (saved: boolean) => void }) {
+  const [amount, setAmount] = useState(partner.rewardAmount ?? globalReward ?? 0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function save(rewardAmount: number | null) {
+    setSaving(true);
+    setError("");
+    try { await patchPartner(partner.id, { rewardAmount }); onClose(true); }
+    catch (e) { setError(e instanceof Error ? e.message : "Saqlanmadi."); }
+    finally { setSaving(false); }
+  }
+  return (
+    <Dialog title="Hamkor mukofoti" description={`${partner.fullName}: taklif qilgan öquvçisi birinçi oyni tölaganda yoziladigan summa.`}
+      onClose={() => onClose(false)} onSubmit={(event: FormEvent) => { event.preventDefault(); void save(amount); }}>
+      <div className="space-y-4 text-sm">
+        {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        <label className="block font-semibold text-gray-700">Bir öquvçi uçun
+          <MoneyInput value={amount} onChange={(e) => setAmount(Number(e.target.value || 0))} className={`${inputClass} mt-1`} />
+        </label>
+        <p className="text-xs text-gray-500">Umumiy summa: {globalReward !== null ? money(globalReward) : "—"}. Uni Sotuv sozlamalarida özgartirasiz.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={saving} className={`${primaryButton} flex-1`}>Saqlaş</button>
+          {partner.rewardAmount !== null && <button type="button" disabled={saving} onClick={() => void save(null)} className={secondaryButton}>Umumiy summaga qaytariş</button>}
+          <button type="button" onClick={() => onClose(false)} className={secondaryButton}>Bekor qiliş</button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

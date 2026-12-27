@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { APP_ROLES, Roles } from '../auth/roles.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
@@ -15,6 +15,8 @@ class SignupDto {
 class PartnerPatchDto {
   @IsOptional() @IsIn(['new', 'contacted']) status?: 'new' | 'contacted';
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** Faqat Yoshulli: hamkorga alohida mukofot; null — umumiy summaga qaytish. */
+  @IsOptional() @ValidateIf((_, value) => value !== null) @IsInt() @Min(0) @Max(100_000_000) rewardAmount?: number | null;
 }
 class PayDto { @IsIn(['cash', 'card']) method: 'cash' | 'card' }
 class RuleDto {
@@ -60,7 +62,9 @@ export class SalesPartnersController {
 
   @Patch('partners/:id')
   @Roles('superadmin', 'sales')
-  patch(@Param('id', ParseIntPipe) id: number, @Body() dto: PartnerPatchDto) { return this.partners.setStatus(id, dto); }
+  patch(@Param('id', ParseIntPipe) id: number, @Body() dto: PartnerPatchDto, @Req() request: AuthenticatedRequest) {
+    return this.partners.setStatus(id, dto, request.user!.role);
+  }
 
   @Get('partner-rewards')
   @Roles('superadmin', 'accountant', 'chief_accountant')

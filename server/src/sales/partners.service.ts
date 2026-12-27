@@ -1,15 +1,16 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceControlService } from '../finance/finance-control.service.js';
 import { DataSource } from 'typeorm';
 import { partnerKind } from './partners-logic.js';
 import { makeSlug, phoneKey } from './sales-logic.js';
-import { formatSum, maskCard, walletOf } from './partner-bot-logic.js';
+import { effectiveReward, formatSum, maskCard, partnerLeadStage, walletOf, type PartnerLeadStage } from './partner-bot-logic.js';
 import { notifyPartnerTelegram } from './partner-telegram.js';
 
 type Actor = { sub: number; role: string };
 
 const PARTNER_SELECT = `
   SELECT p.id, p.kind, p.full_name AS "fullName", p.phone, p.about, p.slug, p.status, p.is_active AS "isActive", p.created_at AS "createdAt",
+         p.reward_amount AS "rewardAmount",
          (SELECT count(*)::int FROM sales_leads l WHERE l.partner_id = p.id) AS leads,
          (SELECT count(*)::int FROM sales_leads l WHERE l.partner_id = p.id AND l.student_id IS NOT NULL) AS enrolled,
          (SELECT coalesce(sum(r.amount), 0)::float8 FROM sales_partner_rewards r WHERE r.partner_id = p.id) AS earned,
@@ -80,7 +81,7 @@ export class PartnersService {
          FROM sales_partner_rewards r JOIN sales_leads l ON l.id = r.lead_id WHERE r.partner_id = $1 ORDER BY r.id DESC LIMIT 50`,
       [id],
     );
-    return { partner, reward: Number(settings?.reward ?? 0), rewards };
+    return { partner, reward: effectiveReward(partner?.rewardAmount, Number(settings?.reward ?? 0)), rewards };
   }
 
   /** Saytdagi "Bizlar bilan hamkorlik" anketasi: tizimda hisobi yo'q odam. Bir telefon bir marta. */
@@ -125,10 +126,15 @@ export class PartnersService {
     );
   }
 
-  async setStatus(id: number, input: { status?: 'new' | 'contacted'; isActive?: boolean }) {
+  async setStatus(id: number, input: { status?: 'new' | 'contacted'; isActive?: boolean; rewardAmount?: number | null }, role: string) {
+    // Pul bilan bog'liq: hamkorning alohida mukofotini faqat Yoshulli o'zgartiradi (null — umumiy summaga qaytadi).
+    const setReward = input.rewardAmount !== undefined;
+    if (setReward && role !== 'superadmin') throw new ForbiddenException('Mukofot summasini faqat Yoshulli özgartiradi.');
     const rows = await this.dataSource.query(
-      `UPDATE sales_partners SET status = coalesce($2, status), is_active = coalesce($3, is_active) WHERE id = $1 RETURNING id`,
-      [id, input.status ?? null, input.isActive ?? null],
+      `UPDATE sales_partners SET status = coalesce($2, status), is_active = coalesce($3, is_active),
+              reward_amount = CASE WHEN $4 THEN $5::int ELSE reward_amount END
+        WHERE id = $1 RETURNING id`,
+      [id, input.status ?? null, input.isActive ?? null, setReward, setReward ? input.rewardAmount : null],
     );
     if (!rows.length) throw new NotFoundException('Hamkor topilmadi.');
     return { ok: true };
@@ -183,10 +189,26 @@ export class PartnersService {
 
   // ---------- Hamkor boti ----------
 
-  /** Bir o'quvchi uchun hamkor mukofoti (Yoshulli sozlaydi). */
-  async reward(): Promise<number> {
-    const [settings] = await this.dataSource.query(`SELECT partner_reward::float8 AS reward FROM sales_settings WHERE id = 1`);
-    return Number(settings?.reward ?? 0);
+  /** Shu hamkorga bir o'quvchi uchun mukofot: alohida summa yoki umumiy summa (ikkalasini Yoshulli qo'yadi). */
+  async rewardFor(partnerId: number): Promise<number> {
+    const [row] = await this.dataSource.query(
+      `SELECT p.reward_amount AS "rewardAmount", (SELECT partner_reward::float8 FROM sales_settings WHERE id = 1) AS global
+         FROM sales_partners p WHERE p.id = $1`, [partnerId]);
+    return effectiveReward(row?.rewardAmount, Number(row?.global ?? 0));
+  }
+
+  /** Hamkor ilovasi: o'zi chaqirgan o'quvchilar va har birining bosqichi (eng yangisi birinchi). */
+  async partnerLeads(partnerId: number): Promise<Array<{ id: number; name: string; birthDate: string | null; createdAt: string; stage: PartnerLeadStage; reward: number | null; rewardPaid: boolean }>> {
+    const rows = await this.dataSource.query(
+      `SELECT l.id, trim(l.first_name || ' ' || l.last_name) AS name, to_char(l.birth_date, 'YYYY-MM-DD') AS "birthDate", l.created_at AS "createdAt",
+              l.status, l.visited_at AS "visitedAt", l.student_id AS "studentId", r.amount::float8 AS reward, r.paid_at IS NOT NULL AS "rewardPaid"
+         FROM sales_leads l LEFT JOIN sales_partner_rewards r ON r.lead_id = l.id
+        WHERE l.partner_id = $1 ORDER BY l.id DESC LIMIT 200`, [partnerId]);
+    return rows.map((row: { id: number; name: string; birthDate: string | null; createdAt: string; status: string; visitedAt: unknown; studentId: unknown; reward: number | null; rewardPaid: boolean }) => ({
+      id: row.id, name: row.name, birthDate: row.birthDate, createdAt: row.createdAt,
+      stage: partnerLeadStage({ status: row.status, visitedAt: row.visitedAt, studentId: row.studentId, rewarded: row.reward !== null }),
+      reward: row.reward, rewardPaid: Boolean(row.rewardPaid),
+    }));
   }
 
   /** Telegram hisobi ulangan hamkor. */
@@ -239,14 +261,13 @@ export class PartnersService {
          FROM sales_partner_rewards r JOIN sales_leads l ON l.id = r.lead_id WHERE r.partner_id = $1 ORDER BY r.id DESC`, [partnerId]);
     const [payout] = await this.dataSource.query(
       `SELECT method, card, amount::float8 AS amount, created_at AS "createdAt" FROM sales_partner_payouts WHERE partner_id = $1 AND status = 'open'`, [partnerId]);
-    const [settings] = await this.dataSource.query(`SELECT partner_reward::float8 AS reward FROM sales_settings WHERE id = 1`);
     return {
       funnel: funnel as { leads: number; visited: number; registered: number },
       paidLeads: rewards.length,
       wallet: walletOf(rewards),
       lastRewards: rewards.slice(0, 5) as Array<{ amount: number; paidAt: string | null; createdAt: string; leadName: string }>,
       payout: payout as { method: 'cash' | 'card'; card: string | null; amount: number; createdAt: string } | undefined,
-      reward: Number(settings?.reward ?? 0),
+      reward: await this.rewardFor(partnerId),
     };
   }
 

@@ -1,0 +1,40 @@
+/* Hamkor Mini App: mobile.css (m-) tizimi ustiga faqat forma, hamyon va bosqich belgilari. */
+.pa-wallet{display:grid;gap:8px;padding:18px;border-radius:18px;background:var(--m-ink);color:#fff}
+.pa-wallet>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pa-wallet span{color:var(--m-navy-soft);font-size:14px;font-weight:600}
+.pa-wallet strong{font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--m-accent-hi)}
+.pa-wallet p{margin:0;color:var(--m-navy-soft);font-size:13px;line-height:18px}
+.pa-wallet p b{color:#fff;font-weight:700}
+
+.pa-form{display:block}
+.pa-fields{display:grid;gap:14px;padding-top:10px}
+.pa-field{display:grid;gap:6px;min-width:0}
+.pa-field>span{color:var(--m-sub);font-size:13px;line-height:18px;font-weight:600}
+.pa-field>span em{color:var(--m-mute);font-style:normal;font-weight:500}
+.pa-field input,.pa-field select,.pa-field textarea,.pa-birth-input{box-sizing:border-box;width:100%;min-height:50px;padding:0 14px;border:1px solid var(--m-line);border-radius:14px;background:var(--m-surface);color:var(--m-ink);font-size:16px;font-weight:500;outline:0;transition:border-color .2s ease,box-shadow .2s ease}
+.pa-field textarea{padding:12px 14px;line-height:22px;resize:none}
+.pa-field select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--m-mute) 50%),linear-gradient(135deg,var(--m-mute) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:40px}
+.pa-field input:focus,.pa-field select:focus,.pa-field textarea:focus,.pa-birth-input:focus{border-color:var(--m-accent-lo);box-shadow:0 0 0 3px var(--m-accent-soft)}
+.pa-field input::placeholder,.pa-field textarea::placeholder,.pa-birth-input::placeholder{color:#a3a8b8;font-weight:400}
+.pa-birth-label{display:block;margin-bottom:4px;color:var(--m-mute);font-size:12px;line-height:16px;font-weight:500}
+.pa-birth-input{text-align:center;font-variant-numeric:tabular-nums}
+.pa-birth [role=alert]{margin-top:6px;color:var(--m-danger);font-size:13px;font-weight:600}
+
+.pa-remove{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 6px;border:0;background:none;color:var(--m-danger);font-size:13px;font-weight:600}
+.pa-more{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:18px;border:1px dashed var(--m-navy-soft);border-radius:14px;background:none;color:var(--m-ink);font-size:15px;font-weight:600}
+.pa-submit{margin-top:24px}
+.pa-hint{margin:10px 0 0;color:var(--m-mute);font-size:13px;line-height:18px;text-align:center}
+.pa-actions{display:grid;gap:10px;margin-top:4px}
+
+.pa-funnel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px;border-radius:16px;background:var(--m-surface);border:1px solid var(--m-line)}
+.pa-funnel>div{display:grid;gap:2px;padding:14px 12px}
+.pa-funnel>div+div{border-left:1px solid var(--m-line)}
+.pa-funnel b{font-size:22px;line-height:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.pa-funnel small{color:var(--m-mute);font-size:12px;line-height:16px}
+
+.pa-stage{flex:none;max-width:44%;padding:4px 10px;border-radius:999px;font-size:12px;line-height:16px;font-weight:700;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa-stage.is-mute{background:var(--m-fill);color:var(--m-sub)}
+.pa-stage.is-warn{background:var(--m-warn-soft);color:var(--m-warn)}
+.pa-stage.is-danger{background:var(--m-danger-soft);color:var(--m-danger)}
+.pa-stage.is-ok{background:var(--m-accent-soft);color:var(--m-accent-ink)}
+.pa-form .m-notice{margin:16px 0 0}

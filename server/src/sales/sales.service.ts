@@ -4,7 +4,7 @@ import { awardKpi, recordKpi } from '../kpi/kpi-rules.js';
 import { partnerRewardFor } from './partners-logic.js';
 import { LOCK_DAYS, canWorkOn, firstMonthPaid, firstMonthRequired, firstPaymentMade, funnelCounts, isMissedCall, lockExpired, makeSlug, phoneKey, pickLead } from './sales-logic.js';
 import { notifyPartnerTelegram } from './partner-telegram.js';
-import { formatSum } from './partner-bot-logic.js';
+import { effectiveReward, formatSum } from './partner-bot-logic.js';
 
 const MISSED_SWEEP_MS = 10 * 60_000;
 
@@ -158,7 +158,7 @@ async function rewardPartner(db: Db, lead: { id: number; partnerId: number; stud
   const [settings] = await db.query(`SELECT partner_reward::float8 AS reward FROM sales_settings WHERE id = 1`);
   // Telefonlar oxirgi 9 raqam bo'yicha solishtiriladi: hamkor o'z farzandini o'zi chaqirgan bo'lsa mukofot yozilmaydi.
   const [partner] = await db.query(
-    `SELECT p.id, p.student_id AS "studentId", p.user_id AS "userId",
+    `SELECT p.id, p.student_id AS "studentId", p.user_id AS "userId", p.reward_amount AS "rewardAmount",
             array_remove(ARRAY[p.phone_digits, right(regexp_replace(coalesce(u.phone, ''), '\\D', '', 'g'), 9),
               right(regexp_replace(coalesce(si.phone1, ''), '\\D', '', 'g'), 9), right(regexp_replace(coalesce(si.phone2, ''), '\\D', '', 'g'), 9)], '') AS phones
        FROM sales_partners p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN student_intakes si ON si.id = p.student_id
@@ -175,7 +175,7 @@ async function rewardPartner(db: Db, lead: { id: number; partnerId: number; stud
   );
   const amount = partnerRewardFor(
     { partnerId: lead.partnerId, studentId: lead.studentId, phones: leadRow?.phones ?? [], assigneeId: leadRow?.assigneeId ?? null },
-    partner ?? null, Number(settings?.reward ?? 0),
+    partner ?? null, effectiveReward(partner?.rewardAmount, Number(settings?.reward ?? 0)),
   );
   if (amount <= 0) return;
   const inserted = await db.query(
@@ -304,6 +304,17 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
   /** Saytdagi va reklama havolasidagi forma: har farzand alohida lead, bitta oila raqami bilan. */
   createPublic(input: PublicLeadInput) {
     return this.createLeads(input, { source: null, assigneeId: null });
+  }
+
+  /**
+   * Hamkor ilovasidan: lid shu hamkorniki bo'lib tushadi. Tug'ilgan sana majburiy, chunki o'quvchi markazga
+   * o'zi kelib qolsa, anketa shu sana va ism bo'yicha lidga ulanadi (mukofot hamkorga qoladi).
+   */
+  async createPartnerLead(partnerSlug: string, input: PublicLeadInput) {
+    for (const child of input.children ?? []) {
+      if (!child.birthDate) throw new BadRequestException('Har bir öquvchining tuğilgan sanasini kiriting.');
+    }
+    return this.createLeads({ ...input, campaign: undefined, partner: partnerSlug }, { source: null, assigneeId: null });
   }
 
   private async createLeads(input: PublicLeadInput, opts: { source: 'manual' | null; assigneeId: number | null }) {

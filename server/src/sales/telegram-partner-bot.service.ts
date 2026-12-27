@@ -15,15 +15,16 @@ type TgCallback = { id: string; from: TgUser; data?: string; message?: { chat: {
 type TgUpdate = { update_id: number; message?: TgMessage; callback_query?: TgCallback };
 
 const BTN = {
+  add: '📝 Öquvchi qöşiş',
   link: '🔗 Havolam',
-  stats: '📊 Natijalarim',
+  stats: '👥 Öquvchilarim',
   wallet: '💰 Hamyon',
   payout: '💸 Pulni oliş',
   help: 'ℹ️ Qanday işlaydi',
 } as const;
 
 const MENU = {
-  keyboard: [[{ text: BTN.link }, { text: BTN.stats }], [{ text: BTN.wallet }, { text: BTN.payout }], [{ text: BTN.help }]],
+  keyboard: [[{ text: BTN.add }], [{ text: BTN.stats }, { text: BTN.link }], [{ text: BTN.wallet }, { text: BTN.payout }], [{ text: BTN.help }]],
   resize_keyboard: true,
   is_persistent: true,
 };
@@ -39,6 +40,8 @@ export class TelegramPartnerBotService implements OnModuleInit, OnModuleDestroy 
   private offset = 0;
   /** Karta raqamini kutayotgan hamkorlar (Telegram id → hamkor id). Qayta ishga tushsa, qaytadan so'raladi. */
   private readonly awaitingCard = new Map<string, number>();
+  /** Mini App keshini yangilash uchun: har qayta ishga tushishda o'zgaradi. */
+  private readonly bootStamp = Date.now().toString(36);
 
   constructor(private readonly config: ConfigService, private readonly partners: PartnersService) {}
 
@@ -99,11 +102,12 @@ export class TelegramPartnerBotService implements OnModuleInit, OnModuleDestroy 
     this.awaitingCard.delete(tgId);
 
     switch (text) {
+      case BTN.add: return this.sendAddForm(chatId);
       case BTN.link: return this.sendLink(chatId, partner.slug);
       case BTN.stats: return this.sendStats(chatId, partner.id);
       case BTN.wallet: return this.sendWallet(chatId, partner.id);
       case BTN.payout: return this.askPayout(chatId, partner.id);
-      case BTN.help: return this.sendHelp(chatId);
+      case BTN.help: return this.sendHelp(chatId, partner.id);
       default:
         return this.send(chatId, `Salom, <b>${this.escape(partner.fullName)}</b>! Kerakli bölimni pastdagi tugmalardan tanlang.`, MENU);
     }
@@ -140,6 +144,42 @@ export class TelegramPartnerBotService implements OnModuleInit, OnModuleDestroy 
     }
   }
 
+  /**
+   * Mini App manzili: TELEGRAM_PARTNER_WEBAPP_URL, bo'lmasa boshqa Mini App manzilining domeniga /telegram/partner.
+   * Telegram faqat HTTPS manzilni ochadi.
+   */
+  private appUrl(view: 'add' | 'list'): string | undefined {
+    const explicit = this.config.get<string>('TELEGRAM_PARTNER_WEBAPP_URL')?.trim();
+    const base = explicit || this.config.get<string>('TELEGRAM_HR_WEBAPP_URL')?.trim() || this.config.get<string>('TELEGRAM_WEBAPP_URL')?.trim();
+    if (!base) return undefined;
+    try {
+      const parsed = new URL(base);
+      if (parsed.protocol !== 'https:') return undefined;
+      if (!explicit) parsed.pathname = '/telegram/partner';
+      parsed.search = `?v=${this.bootStamp}&view=${view}`;
+      return parsed.toString();
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Inline web_app tugma: faqat shunda Mini App imzolangan initData oladi. */
+  private appButton(text: string, view: 'add' | 'list') {
+    const url = this.appUrl(view);
+    return url ? { inline_keyboard: [[{ text, web_app: { url } }]] } : undefined;
+  }
+
+  private async sendAddForm(chatId: number) {
+    const button = this.appButton('📝 Anketani oçiş', 'add');
+    if (!button) return this.send(chatId, `Öquvchi qöşiş hozircha işlamayapti. «${BTN.link}» orqali havolangizni yuboring.`, MENU);
+    await this.send(chatId, [
+      '📝 <b>Öquvchi qöşiş</b>',
+      '',
+      'Öquvchining ismi, tuğilgan sanasi va ota-onasining telefonini kiriting. Sotuv bölimi u bilan özi boğlanadi.',
+      'Öquvchi markazga özi kelib qolsa ham, sizniki bölib qoladi.',
+    ].join('\n'), button);
+  }
+
   private async sendLink(chatId: number, slug: string) {
     const link = partnerSiteLink(this.config.get<string>('PUBLIC_SITE_URL'), slug);
     const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Today Ta‘lim öquv markaziga yoziliş uçun ariza qoldiring:')}`;
@@ -155,13 +195,13 @@ export class TelegramPartnerBotService implements OnModuleInit, OnModuleDestroy 
   private async sendStats(chatId: number, partnerId: number) {
     const s = await this.partners.botSummary(partnerId);
     await this.send(chatId, [
-      '📊 <b>Natijalaringiz</b>',
+      '👥 <b>Öquvchilaringiz</b>',
       '',
-      `Havolangiz orqali ariza qoldirdi: <b>${s.funnel.leads}</b>`,
+      `Siz qöşgan yoki havolangiz orqali kelgan: <b>${s.funnel.leads}</b>`,
       `Markazga keldi: <b>${s.funnel.visited}</b>`,
       `Öqişga yozildi: <b>${s.funnel.registered}</b>`,
       `Birinchi oyni töladi (mukofot yozildi): <b>${s.paidLeads}</b>`,
-    ].join('\n'));
+    ].join('\n'), this.appButton('👥 Röyxatni oçiş', 'list'));
   }
 
   private async sendWallet(chatId: number, partnerId: number) {
@@ -203,13 +243,13 @@ export class TelegramPartnerBotService implements OnModuleInit, OnModuleDestroy 
     }
   }
 
-  private async sendHelp(chatId: number) {
-    const s = await this.partners.reward();
+  private async sendHelp(chatId: number, partnerId: number) {
+    const s = await this.partners.rewardFor(partnerId);
     await this.send(chatId, [
       'ℹ️ <b>Hamkorlik qanday işlaydi</b>',
       '',
-      `1. «${BTN.link}» dan shaxsiy havolangizni oling va tanişlaringizga yuboring.`,
-      '2. Ular şu havola orqali ariza qoldiradi, sotuv bölimi ular bilan boğlanadi.',
+      `1. «${BTN.add}» orqali öquvchi ma'lumotini özingiz kiriting yoki «${BTN.link}» dan shaxsiy havolangizni tanişlaringizga yuboring.`,
+      '2. Sotuv bölimi ular bilan boğlanadi. Öquvchi markazga özi kelib qolsa ham sizniki hisoblanadi.',
       `3. Odam öqişga yozilib, birinchi oyni tölasa, hamyoningizga${s > 0 ? ` <b>${formatSum(s)}</b>` : ''} mukofot yoziladi.`,
       `4. Pulni istalgan payt «${BTN.payout}» orqali naqd yoki kartaga söraysiz.`,
       '',

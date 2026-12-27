@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardDigits, formatSum, maskCard, partnerSiteLink, walletOf } from './partner-bot-logic.js';
+import { cardDigits, effectiveReward, formatSum, maskCard, partnerLeadStage, partnerSiteLink, walletOf } from './partner-bot-logic.js';
 
 describe('partner bot logic', () => {
   it('karta raqamini 16 ta raqamdan oladi, bo‘sh joy va chiziqni tashlaydi', () => {
@@ -31,5 +31,23 @@ describe('partner bot logic', () => {
   it('havola sayt manzilidan quriladi, oxiridagi / tashlanadi', () => {
     expect(partnerSiteLink('https://todaytalim.uz/', 'ab12cd')).toBe('https://todaytalim.uz/kurs?h=ab12cd');
     expect(partnerSiteLink(undefined, 'ab12cd')).toBe('https://todaytalim.uz/kurs?h=ab12cd');
+  });
+
+  it('hamkor uchun alohida summa bo‘lsa o‘sha, bo‘lmasa umumiy summa', () => {
+    expect(effectiveReward(100000, 50000)).toBe(100000);
+    expect(effectiveReward(0, 50000)).toBe(0);
+    expect(effectiveReward(null, 50000)).toBe(50000);
+    expect(effectiveReward(undefined, 50000)).toBe(50000);
+  });
+
+  it('lid bosqichi: to‘ladi > yozildi > keldi > rad etdi > bog‘lanilmoqda > yangi', () => {
+    const base = { status: 'new', visitedAt: null, studentId: null, rewarded: false };
+    expect(partnerLeadStage(base)).toBe('new');
+    expect(partnerLeadStage({ ...base, status: 'callback' })).toBe('contacting');
+    expect(partnerLeadStage({ ...base, status: 'visit_planned' })).toBe('contacting');
+    expect(partnerLeadStage({ ...base, status: 'rejected' })).toBe('rejected');
+    expect(partnerLeadStage({ ...base, status: 'rejected', visitedAt: '2026-12-01' })).toBe('visited');
+    expect(partnerLeadStage({ ...base, status: 'enrolled', visitedAt: '2026-12-01', studentId: 'x' })).toBe('enrolled');
+    expect(partnerLeadStage({ ...base, status: 'enrolled', studentId: 'x', rewarded: true })).toBe('paid');
   });
 });

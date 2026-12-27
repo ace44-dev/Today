@@ -145,6 +145,7 @@ const PublisherAccounts = lazyPage(() => import('./publisher/AccountsPage'));
 const TelegramTeacherApp = lazyPage(() => import('./telegram/TelegramTeacherApp'));
 const TelegramEntry = lazyPage(() => import('./telegram/TelegramEntry'));
 const TelegramHrApp = lazyPage(() => import('./telegram/hr/TelegramHrApp'));
+const TelegramPartnerApp = lazyPage(() => import('./telegram/partner/TelegramPartnerApp'));
 const StudentApp = lazyPage(() => import('./student/StudentApp'));
 const PortalShell = lazyPage(() => import('./bookflow/PortalShell'));
 const BranchDashboard = lazyPage(() => import('./bookflow/branch/BranchDashboard'));
@@ -518,6 +519,7 @@ export default function App() {
         <Route path="/telegram" element={<TelegramEntry />} />
         <Route path="/telegram/teacher" element={<TelegramTeacherApp />} />
         <Route path="/telegram/hr" element={<TelegramHrApp />} />
+        <Route path="/telegram/partner" element={<TelegramPartnerApp />} />
         <Route path="/vakansiya" element={<VacancyPage />} />
         <Route path="/xodim-imtihon" element={<StaffExamKiosk />} />
         <Route path="/telegram/student" element={<StudentApp />} />

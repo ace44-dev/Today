@@ -28,3 +28,21 @@ export function partnerSiteLink(siteUrl: string | undefined, slug: string): stri
   const base = (siteUrl?.trim() || 'https://todaytalim.uz').replace(/\/+$/, '');
   return `${base}/kurs?h=${encodeURIComponent(slug)}`;
 }
+
+/** Yoshulli hamkorga alohida summa qo'ygan bo'lsa o'sha (0 ham), aks holda umumiy summa. */
+export function effectiveReward(override: number | null | undefined, global: number): number {
+  return override === null || override === undefined ? global : Number(override);
+}
+
+export type PartnerLeadStage = 'new' | 'contacting' | 'rejected' | 'visited' | 'enrolled' | 'paid';
+const CONTACTING = ['no_answer', 'callback', 'interested', 'visit_planned', 'missed'];
+
+/** Hamkor ilovasidagi lid bosqichi: eng oldinga borgan qadam ko'rsatiladi. */
+export function partnerLeadStage(lead: { status: string; visitedAt: unknown; studentId: unknown; rewarded: boolean }): PartnerLeadStage {
+  if (lead.rewarded) return 'paid';
+  if (lead.studentId) return 'enrolled';
+  if (lead.visitedAt) return 'visited';
+  if (lead.status === 'rejected') return 'rejected';
+  if (CONTACTING.includes(lead.status)) return 'contacting';
+  return 'new';
+}

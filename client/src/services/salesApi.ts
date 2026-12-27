@@ -122,6 +122,8 @@ export const PARTNER_KIND_LABEL: Record<PartnerKind, string> = { student: "Öquv
 export interface Partner {
   id: number; kind: PartnerKind; fullName: string; phone: string | null; about: string | null; slug: string; status: "new" | "contacted";
   isActive: boolean; createdAt: string; leads: number; enrolled: number; earned: number; unpaid: number;
+  /** Yoshulli qo'ygan alohida mukofot; null bo'lsa umumiy summa ishlaydi. */
+  rewardAmount: number | null;
 }
 export interface PartnerReward { id: number; amount: number; createdAt: string; paidAt: string | null; method: "cash" | "card" | null; leadName: string }
 export interface PartnerMe { partner: Partner; reward: number; rewards: PartnerReward[] }
@@ -139,7 +141,7 @@ export const getMyPartner = () => adminApi<PartnerMe>("/partners/me");
 export const signupPartner = (input: { fullName: string; phone: string; about?: string }) =>
   publicRequest<{ slug: string; existing: boolean }>("/partners/public", { method: "POST", body: JSON.stringify(input) });
 export const getPartners = (kind?: PartnerKind) => adminApi<Partner[]>(`/sales/partners${kind ? `?kind=${kind}` : ""}`);
-export const patchPartner = (id: number, input: { status?: "new" | "contacted"; isActive?: boolean }) =>
+export const patchPartner = (id: number, input: { status?: "new" | "contacted"; isActive?: boolean; rewardAmount?: number | null }) =>
   adminApi<{ ok: true }>(`/sales/partners/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 export const getPartnerRewards = (unpaid: boolean) => adminApi<PartnerRewardRow[]>(`/sales/partner-rewards${unpaid ? "?unpaid=1" : ""}`);
 export const payPartnerReward = (id: number, method: "cash" | "card") =>

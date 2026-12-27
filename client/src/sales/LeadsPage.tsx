@@ -16,7 +16,7 @@ import { NewPartners, SalesSettingsDialog } from "./PartnerTabs";
 type Tab = "pool" | "mine" | "all" | "partnerLeads" | "partners";
 const tabsFor = (isSuper: boolean): [Tab, string][] => [
   ["pool", "Umumiy baza"], isSuper ? ["all", "Hamma lidlar"] : ["mine", "Mening lidlarim"],
-  ["partnerLeads", "Hamkorlardan tuşgan lidlar"], ["partners", "Yangi hamkorlar"],
+  ["partnerLeads", "Hamkorlardan tuşgan lidlar"], ["partners", "Hamkorlar"],
 ];
 
 /** Qayta qo'ng'iroq: sana kun.oy.yil ko'rinishida (yoki "Bugun"), soat qo'lda HH:MM. Tugmalar ko'paytirilmaydi. */
@@ -113,7 +113,7 @@ export default function LeadsPage() {
         ))}
       </div>
 
-      {tab === "partners" ? <NewPartners /> : <>
+      {tab === "partners" ? <NewPartners isSuper={isSuper} /> : <>
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
