@@ -53,6 +53,10 @@ services:
       TELEGRAM_HR_BOT_TOKEN: ${TELEGRAM_HR_BOT_TOKEN:-}
       TELEGRAM_HR_BOT_USERNAME: ${TELEGRAM_HR_BOT_USERNAME:-}
       TELEGRAM_HR_WEBAPP_URL: ${TELEGRAM_HR_WEBAPP_URL:-}
+      # Hamkor boti (sotuv hamkorlari uchun; bo'sh bo'lsa o'chiq). PUBLIC_SITE_URL — hamkor havolasi (?h=) uchun sayt manzili.
+      TELEGRAM_PARTNER_BOT_TOKEN: ${TELEGRAM_PARTNER_BOT_TOKEN:-}
+      TELEGRAM_PARTNER_WEBAPP_URL: ${TELEGRAM_PARTNER_WEBAPP_URL:-}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       # AI: anketa to'ldirish, PDF dan savollar, uyga vazifa (bo'sh bo'lsa AI funksiyalari o'chiq)
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
