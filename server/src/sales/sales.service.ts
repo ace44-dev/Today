@@ -94,6 +94,13 @@ export async function matchLeadForIntake(
   return picked;
 }
 
+/** Menejer kelgan mijoz anketasini aniq lead bilan bog'laydi (bog'lanmasa false — chaqiruvchi tug'ilgan sana bo'yicha qidiradi). */
+export async function linkLeadToIntake(db: Db, leadId: number, intake: { id: string; fullName: string }, actorId: number | null): Promise<boolean> {
+  await linkLead(db, leadId, intake.id, intake.fullName, actorId);
+  const [row] = await db.query(`SELECT 1 FROM sales_leads WHERE id = $1 AND student_id = $2`, [leadId, intake.id]);
+  return Boolean(row);
+}
+
 async function linkLead(db: Db, leadId: number, studentId: string, studentName: string, actorId: number | null): Promise<void> {
   const [lead] = await updateReturning<{ assigneeId: number | null; firstName: string; lastName: string }>(db,
     `UPDATE sales_leads SET student_id = $2, matched_at = now(), matched_by = $3, status = 'enrolled', visited_at = coalesce(visited_at, now()), updated_at = now()
@@ -488,6 +495,68 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
       }
       return { ok: true };
     });
+  }
+
+  /** Menejer faqat o'z filialidagi mijozlarni ko'radi; superadmin va bosh menejer hammasini. */
+  private async visitFilial(actor: Actor): Promise<number | null> {
+    if (actor.role !== 'manager') return null;
+    const [user] = await this.dataSource.query(`SELECT filial_id AS "filialId" FROM users WHERE id = $1`, [actor.sub]);
+    return user?.filialId ?? null;
+  }
+
+  /** Qabul: sotuv markazga kelishini kelishgan, hali anketasi to'ldirilmagan mijozlar (kelmaganlar birinchi, vaqt bo'yicha). */
+  async expectedVisits(actor: Actor) {
+    const filialId = await this.visitFilial(actor);
+    return this.dataSource.query(
+      `SELECT l.id, trim(l.first_name || ' ' || l.last_name) AS name, l.phone, l.course, l.parent_name AS "parentName",
+              l.birth_date::text AS "birthDate", l.callback_at AS "visitAt", l.visited_at AS "arrivedAt",
+              vf.name AS "filialName", au.full_name AS "assigneeName"
+         FROM sales_leads l
+         LEFT JOIN filials vf ON vf.id = l.visit_filial_id
+         LEFT JOIN users au ON au.id = l.assignee_id
+        WHERE l.status = 'visit_planned' AND l.student_id IS NULL AND ($1::int IS NULL OR l.visit_filial_id = $1)
+        ORDER BY (l.visited_at IS NOT NULL), l.callback_at NULLS LAST, l.id
+        LIMIT 200`,
+      [filialId],
+    );
+  }
+
+  /** Mijoz markazga keldi: menejer belgilaydi, uchrashuvni belgilagan sotuvchiga xabar ketadi. Anketa keyin to'ldiriladi. */
+  async markArrived(id: number, actor: Actor) {
+    const filialId = await this.visitFilial(actor);
+    const rows = await updateReturning<{ assigneeId: number | null; name: string }>(
+      this.dataSource,
+      `UPDATE sales_leads SET visited_at = now(), updated_at = now()
+        WHERE id = $1 AND status = 'visit_planned' AND student_id IS NULL AND visited_at IS NULL AND ($2::int IS NULL OR visit_filial_id = $2)
+        RETURNING assignee_id AS "assigneeId", trim(first_name || ' ' || last_name) AS name`,
+      [id, filialId],
+    );
+    const lead = rows[0];
+    if (!lead) {
+      const [exists] = await this.dataSource.query(
+        `SELECT 1 FROM sales_leads WHERE id = $1 AND status = 'visit_planned' AND student_id IS NULL AND ($2::int IS NULL OR visit_filial_id = $2)`, [id, filialId]);
+      if (!exists) throw new NotFoundException('Mijoz topilmadi yoki allaqachon ro‘yxatdan o‘tgan.');
+      return { ok: true, already: true };
+    }
+    if (lead.assigneeId) {
+      await this.dataSource.query(
+        `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'sales', $2, $3)`,
+        [lead.assigneeId, 'Mijoz markazga keldi', `${lead.name} markazga keldi (lead #${id}). Menejer qabulda anketasini to‘ldiradi.`],
+      );
+    }
+    return { ok: true, already: false };
+  }
+
+  /** Anketani oldindan to'ldirish uchun: kelgan mijozning ma'lumotlari. */
+  async visitPrefill(id: number, actor: Actor) {
+    const filialId = await this.visitFilial(actor);
+    const [row] = await this.dataSource.query(
+      `SELECT trim(first_name || ' ' || last_name) AS "fullName", phone, extra_phone AS "extraPhone", birth_date::text AS "birthDate", parent_name AS "parentName", course
+         FROM sales_leads WHERE id = $1 AND status = 'visit_planned' AND student_id IS NULL AND ($2::int IS NULL OR visit_filial_id = $2)`,
+      [id, filialId],
+    );
+    if (!row) throw new NotFoundException('Mijoz topilmadi yoki allaqachon ro‘yxatdan o‘tgan.');
+    return row;
   }
 
   /** Superadmin leadni boshqa sotuvchiga o'tkazadi. */

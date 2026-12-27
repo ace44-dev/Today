@@ -69,6 +69,15 @@ export const addLeadCall = (id: number, input: { result: CallResult; note?: stri
   adminApi<{ ok: true }>(`/sales/leads/${id}/calls`, { method: "POST", body: JSON.stringify(input) });
 export const createManualLead = (input: LeadInput) => adminApi<{ ok: true; count: number }>("/sales/leads", { method: "POST", body: JSON.stringify(input) });
 export const assignLead = (id: number, assigneeId: number | null) => adminApi<{ ok: true }>(`/sales/leads/${id}/assign`, { method: "PATCH", body: JSON.stringify({ assigneeId }) });
+export interface ExpectedVisit {
+  id: number; name: string; phone: string; course: string | null; parentName: string | null; birthDate: string | null;
+  visitAt: string | null; arrivedAt: string | null; filialName: string | null; assigneeName: string | null;
+}
+export interface VisitPrefill { fullName: string; phone: string; extraPhone: string | null; birthDate: string | null; parentName: string | null; course: string | null }
+/** Menejer qabuli: sotuv markazga kelishini kelishgan mijozlar. */
+export const getExpectedVisits = () => adminApi<ExpectedVisit[]>("/sales/link/expected");
+export const markVisitArrived = (id: number) => adminApi<{ ok: true; already: boolean }>(`/sales/link/${id}/arrived`, { method: "POST" });
+export const getVisitPrefill = (id: number) => adminApi<VisitPrefill>(`/sales/link/${id}/prefill`);
 export const getSalesStaff = () => adminApi<{ id: number; fullName: string }[]>("/sales/staff");
 export type FunnelRow = { leads: number; planned: number; came: number; paid: number };
 export interface SalesOverview {

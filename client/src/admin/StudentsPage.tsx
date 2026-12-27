@@ -24,6 +24,7 @@ import { Badge, Dialog, primaryButton } from "./ui";
 import { ErrorNote, formatDate, ResultChips, schoolLabel, STATUS_META, STATUS_ORDER, StatusBadge } from "./studentUi";
 import CompletenessBadge from "./CompletenessBadge";
 import TabletsStrip from "./TabletsStrip";
+import ExpectedVisits from "./ExpectedVisits";
 
 const GRADE_OPTIONS = [
   ...Array.from({ length: 11 }, (_, index) => `${index + 1}-sinf`),
@@ -122,6 +123,8 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
       </div>
 
       <ErrorNote message={error} />
+
+      {canManage && mode === "admission" && <ExpectedVisits />}
 
       {canManage && mode === "admission" && <TabletsStrip />}
 

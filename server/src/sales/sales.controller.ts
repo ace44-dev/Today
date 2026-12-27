@@ -105,6 +105,15 @@ export class SalesController {
 export class SalesLinkController {
   constructor(private readonly sales: SalesService) {}
 
+  @Get('expected')
+  expected(@Req() request: AuthenticatedRequest) { return this.sales.expectedVisits(request.user!); }
+
+  @Post(':id/arrived')
+  arrived(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) { return this.sales.markArrived(id, request.user!); }
+
+  @Get(':id/prefill')
+  prefill(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) { return this.sales.visitPrefill(id, request.user!); }
+
   @Get(':id/candidates')
   candidates(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) { return this.sales.candidates(id, request.user!); }
 

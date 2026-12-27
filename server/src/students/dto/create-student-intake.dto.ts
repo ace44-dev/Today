@@ -2,10 +2,13 @@ import {
   ArrayMaxSize,
   IsArray,
   IsIn,
+  IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 
@@ -43,6 +46,12 @@ export class CreateStudentIntakeDto {
   @IsNotEmpty()
   @MaxLength(200)
   full_name: string;
+
+  /** Sotuvdan kelgan mijoz bo'lsa — lead raqami (anketa shu lead bilan aniq bog'lanadi). */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  lead_id?: number;
 
   @Filled()
   @Matches(PHONE)

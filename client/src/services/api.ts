@@ -79,7 +79,7 @@ export function submitApplication(input: {
   });
 }
 
-export function submitStudentIntake(input: StudentForm & { claimed_cefr?: string; preferred_times?: string[] }) {
+export function submitStudentIntake(input: StudentForm & { claimed_cefr?: string; preferred_times?: string[]; lead_id?: number }) {
 	return adminApi<{ id: string; saved: boolean; completeness: Completeness }>("/students", { method: "POST", body: JSON.stringify(input) });
 }
 

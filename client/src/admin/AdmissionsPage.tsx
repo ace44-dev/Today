@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { getVisitPrefill } from "../services/salesApi";
 import {
   ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, CircleCheck, Info, Loader2, Plus, UserPlus, X,
 } from "lucide-react";
@@ -50,6 +52,26 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
   /** Saqlangan anketaning to'liqligi (server hisoblagan). */
   const [saved, setSaved] = useState<Completeness | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
+  /** Sotuvdan kelgan mijoz: `?lead=ID` bilan ochiladi, ma'lumotlari oldindan to'ldiriladi va anketa shu lead bilan bog'lanadi. */
+  const [searchParams] = useSearchParams();
+  const leadParam = Number(searchParams.get("lead"));
+  const leadId = !editId && Number.isInteger(leadParam) && leadParam > 0 ? leadParam : undefined;
+  useEffect(() => {
+    if (!leadId) return;
+    let alive = true;
+    getVisitPrefill(leadId)
+      .then(lead => {
+        if (!alive) return;
+        setForm(current => ({
+          ...current,
+          full_name: current.full_name || lead.fullName,
+          phone1: current.phone1 || formatUzPhone(lead.phone),
+          birth_date: current.birth_date || lead.birthDate || "",
+        }));
+      })
+      .catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : "Mijoz ma’lumotini yuklab bölmadi."); });
+    return () => { alive = false; };
+  }, [leadId]);
 
   // Chala anketani tahrirlash: saqlangan ma'lumot formaga yuklanadi.
   useEffect(() => {
@@ -129,6 +151,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
         mother_extra_phones: keep(form.mother_extra_phones),
         faculty: isStudent ? form.faculty : "",
         preferred_times: slots,
+        ...(leadId ? { lead_id: leadId } : {}),
       };
       const result = editId ? await updateStudentIntake(editId, payload) : await submitStudentIntake(payload);
       setSaved(result.completeness ?? completeness);

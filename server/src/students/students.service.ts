@@ -37,7 +37,7 @@ function timeExpired(intake: TimedIntake): boolean {
 }
 import { CEFR_SUBJECTS, CreateStudentIntakeDto } from './dto/create-student-intake.dto.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
-import { matchLeadForIntake } from '../sales/sales.service.js';
+import { linkLeadToIntake, matchLeadForIntake } from '../sales/sales.service.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { intakeCompleteness, missingRequired } from './completeness.js';
 import { validateDeal } from './deal-logic.js';
@@ -428,9 +428,14 @@ export class StudentsService {
       await awardKpi(this.dataSource, { userId: registeredBy, ruleKey: 'intake_complete', refType: 'intake', refId: intake.id, label: `Anketa: ${intake.fullName}` });
     }
     // Sotuv bo'limi olib kelgan lead bo'lsa — tug'ilgan sana (+ ism yoki telefon) bo'yicha bog'lanadi, sotuvchiga KPI yoziladi.
-    await matchLeadForIntake(this.dataSource, intake, registeredBy).catch((error: unknown) => {
-      this.logger.warn(`Lead moslashda xato: ${error instanceof Error ? error.message : String(error)}`);
-    });
+    const linked = dto.lead_id
+      ? await linkLeadToIntake(this.dataSource, dto.lead_id, intake, registeredBy).catch(() => false)
+      : false;
+    if (!linked) {
+      await matchLeadForIntake(this.dataSource, intake, registeredBy).catch((error: unknown) => {
+        this.logger.warn(`Lead moslashda xato: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
     return {
       id: intake.id,
       saved: true,
