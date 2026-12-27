@@ -94,6 +94,7 @@ const AccountantProjectsPage = lazyPage(() => import('./projects/AccountantProje
 const SupportEarningsPage = lazyPage(() => import('./support/SupportEarningsPage'));
 const MakeupsPage = lazyPage(() => import('./makeups/MakeupsPage'));
 const AnalyticsPage = lazyPage(() => import('./admin/AnalyticsPage'));
+const SalesOverviewPage = lazyPage(() => import('./admin/SalesOverviewPage'));
 const SettingsPage = lazyPage(() => import('./admin/SettingsPage'));
 const ListsPage = lazyPage(() => import('./admin/ListsPage'));
 const TasksPage = lazyPage(() => import('./admin/TasksPage'));
@@ -273,6 +274,7 @@ function panelRoutes(base: string) {
             <Route path="site" element={<SitePage />} />
             <Route path="reports" element={<Navigate to={`${base}/analytics`} replace />} />
             <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="sales-overview" element={<SalesOverviewPage />} />
             <Route path="kpi" element={<KpiPage />} />
             <Route path="credits" element={<CreditsPage />} />
           </Route>

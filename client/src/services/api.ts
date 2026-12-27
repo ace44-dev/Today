@@ -503,13 +503,13 @@ export const getGroupDepartures = (days: number) => adminApi<GroupDepartures>(`/
 export const getStaffUsers = () => adminApi<StaffUser[]>("/users");
 export const getStaffUsersPage = (params: Record<string, QueryValue>) =>
   adminApi<Paged<StaffUser>>(`/users${buildQuery(params)}`);
-export type StaffProfileInput = { position?: string; filialId?: number; filialIds?: number[]; subject?: string };
+export type StaffProfileInput = { position?: string; filialId?: number | null; filialIds?: number[]; subject?: string };
 
 export const createStaffUser = (input: { fullName: string; email: string; phone?: string; password?: string; monthlySalary?: number; role: StaffUser["role"] } & StaffProfileInput) =>
   adminApi<StaffUser & { generatedPassword?: string }>("/users", { method: "POST", body: JSON.stringify(input) });
 export const resetStaffPassword = (id: number) =>
   adminApi<{ id: number; email: string; password: string }>(`/users/${id}/reset-password`, { method: "POST" });
-export const updateStaffUser = (id: number, input: Partial<{ monthlySalary: number | null; fullName: string; email: string; filialId: number; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
+export const updateStaffUser = (id: number, input: Partial<{ monthlySalary: number | null; fullName: string; email: string; filialId: number | null; phone: string; role: StaffUser["role"]; isActive: boolean; password: string; unlock: boolean } & StaffProfileInput>) =>
   adminApi<StaffUser>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 
 /** O'quvchi kartasi (GET /students/:id/profile). */

@@ -31,7 +31,7 @@ export default function CampaignsPage() {
           <table className="w-full min-w-[860px] text-sm">
             <thead><tr className="text-left text-xs text-gray-500">
               <th className="px-4 py-3">E’lon</th><th className="px-4 py-3">Qayerda</th><th className="px-4 py-3">Havola</th>
-              <th className="px-4 py-3 text-right">Lead</th><th className="px-4 py-3 text-right">Öquvçi böldi</th><th className="px-4 py-3">Holat</th>
+              <th className="px-4 py-3 text-right">Lead</th><th className="px-4 py-3 text-right">Röyxatdan ötdi</th><th className="px-4 py-3 text-right">Tölov qildi</th><th className="px-4 py-3">Holat</th>
             </tr></thead>
             <tbody>
               {items.map((item) => (
@@ -46,6 +46,7 @@ export default function CampaignsPage() {
                   </td>
                   <td className="px-4 py-3 text-right font-semibold">{item.leads}</td>
                   <td className="px-4 py-3 text-right font-semibold">{item.enrolled}{item.leads ? <span className="ml-1 text-xs font-normal text-gray-500">({Math.round((item.enrolled / item.leads) * 100)} %)</span> : null}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-emerald-700">{item.paid}{item.leads ? <span className="ml-1 text-xs font-normal text-gray-500">({Math.round((item.paid / item.leads) * 100)} %)</span> : null}</td>
                   <td className="px-4 py-3">
                     <button type="button" className={secondaryButton} onClick={() => setCampaignActive(item.id, !item.isActive).then(load).catch((err: Error) => setError(err.message))}>
                       {item.isActive ? "Öçiriş" : "Yoqiş"}

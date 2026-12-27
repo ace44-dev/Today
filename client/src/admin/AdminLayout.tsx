@@ -54,6 +54,7 @@ const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boşqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: OWNER, end: true },
   { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: OWNER },
   { section: "ASOSIY", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: OWNER },
+  { section: "ASOSIY", label: "Sotuv bölimi", path: "/admin/sales-overview", icon: PhoneCall, roles: OWNER },
   { section: "ASOSIY", label: "Xarajatlar", path: "/admin/expenses", icon: Receipt, roles: OWNER },
   { section: "ASOSIY", label: "Kassa nazorati", path: "/admin/cash", icon: Coins, roles: OWNER },
   { section: "ASOSIY", label: "Oylik beriş", path: "/admin/payouts", icon: HandCoins, roles: OWNER },

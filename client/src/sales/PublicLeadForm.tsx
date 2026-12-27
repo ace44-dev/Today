@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Phone, Plus, UserRound, X } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Phone, Plus, UserRound, X } from "lucide-react";
 import PhoneInput from "../components/PhoneInput";
 import { submitLead, type ChildInput } from "../services/salesApi";
-import DayInput from "../components/DayInput";
+import BirthDateInput from "../components/BirthDateInput";
 
 const fieldIcon = "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-moss";
 const inputClass =
@@ -17,7 +17,7 @@ function normalizePhone(raw: string) {
 }
 
 const emptyChild = (course: string): ChildInput => ({ firstName: "", lastName: "", birthDate: "", course });
-const today = () => new Date().toISOString().slice(0, 10);
+const dateBox = "w-full rounded-2xl border border-line bg-white px-4 py-3.5 text-center text-sm text-ink outline-none transition placeholder:text-ink/30 focus:border-moss focus:ring-4 focus:ring-moss/15";
 
 /**
  * Kursga yozilish formasi (saytda va reklama havolasida). Har farzand alohida yoziladi:
@@ -27,7 +27,6 @@ export default function PublicLeadForm({ courses, campaign, partner, defaultCour
   const firstCourse = defaultCourse && courses.includes(defaultCourse) ? defaultCourse : courses[0] ?? "";
   const [children, setChildren] = useState<ChildInput[]>([emptyChild(firstCourse)]);
   const [phone, setPhone] = useState("");
-  const [parentName, setParentName] = useState("");
   const [extraPhone, setExtraPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -46,18 +45,18 @@ export default function PublicLeadForm({ courses, campaign, partner, defaultCour
     if (!normalized) { setError("Telefon raqamini töğri kiriting, masalan: +998 90 123 45 67"); return; }
     const extra = extraPhone.trim() ? normalizePhone(extraPhone) : "";
     if (extraPhone.trim() && !extra) { setError("Qöşimça telefon raqamini töğri kiriting"); return; }
+    if (children.some((child) => !child.birthDate)) { setError("Tuğilgan kunni töliq yozing: kun, oy va yil."); return; }
     setSubmitting(true);
     setError("");
     try {
       const result = await submitLead({
-        phone: normalized, extraPhone: extra || undefined, parentName: parentName.trim() || undefined, campaign, partner,
-        children: children.map((child) => ({ ...child, firstName: child.firstName.trim(), lastName: child.lastName.trim() })),
+        phone: normalized, extraPhone: extra || undefined, campaign, partner,
+        children: children.map((child) => ({ ...child, firstName: child.firstName.trim(), lastName: "" })),
       });
       setSent(result.count);
       setChildren([emptyChild(firstCourse)]);
       setPhone("");
       setExtraPhone("");
-      setParentName("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ariza yuborilmadi. Qayta urinib köring.");
     } finally {
@@ -103,20 +102,6 @@ export default function PublicLeadForm({ courses, campaign, partner, defaultCour
               </div>
             </div>
             <div>
-              <label htmlFor={`lead-last-${index}`} className={labelClass}>Familiyasi <span className="text-red-500">*</span></label>
-              <div className="relative">
-                <UserRound size={17} className={fieldIcon} />
-                <input id={`lead-last-${index}`} required minLength={2} maxLength={80} value={child.lastName} onChange={(e) => update(index, { lastName: e.target.value })} placeholder="Masalan: Karimov" className={inputClass} />
-              </div>
-            </div>
-            <div>
-              <label htmlFor={`lead-birth-${index}`} className={labelClass}>Tuğilgan sanasi <span className="text-red-500">*</span> <span className="font-normal text-ink/40">(kun.oy.yil)</span></label>
-              <div className="relative">
-                <CalendarDays size={17} className={fieldIcon} />
-                <DayInput id={`lead-birth-${index}`} required min="1940-01-01" max={today()} value={child.birthDate} onChange={(iso) => update(index, { birthDate: iso })} className={inputClass} />
-              </div>
-            </div>
-            <div>
               <label htmlFor={`lead-course-${index}`} className={labelClass}>Qaysi kursda öqimoqçi <span className="font-normal text-ink/40">(ixtiyoriy)</span></label>
               <div className="relative">
                 <BookOpen size={17} className={fieldIcon} />
@@ -124,6 +109,10 @@ export default function PublicLeadForm({ courses, campaign, partner, defaultCour
                   {courses.map((title) => <option key={title} value={title}>{title}</option>)}
                 </select>
               </div>
+            </div>
+            <div className="sm:col-span-2">
+              <span className={labelClass}>Tuğilgan kuni <span className="text-red-500">*</span></span>
+              <BirthDateInput required value={child.birthDate} onChange={(iso) => update(index, { birthDate: iso })} inputClassName={dateBox} labelClassName="mb-1 block text-[11px] font-semibold text-forest/60" />
             </div>
           </div>
         </fieldset>
@@ -148,13 +137,6 @@ export default function PublicLeadForm({ courses, campaign, partner, defaultCour
           <div className="relative">
             <Phone size={17} className={fieldIcon} />
             <PhoneInput id="lead-extra-phone" value={extraPhone} onChange={setExtraPhone} className={inputClass} />
-          </div>
-        </div>
-        <div>
-          <label htmlFor="lead-parent" className={labelClass}>Ota-onaning ismi <span className="font-normal text-ink/40">(ixtiyoriy)</span></label>
-          <div className="relative">
-            <UserRound size={17} className={fieldIcon} />
-            <input id="lead-parent" maxLength={120} value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="Qöng‘iroq qilganda kimni söraymiz" className={inputClass} />
           </div>
         </div>
       </div>

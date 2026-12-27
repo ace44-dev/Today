@@ -227,7 +227,15 @@ function ProfileFields({ role, value, onChange, filials }: { role: StaffUser["ro
   return (
     <>
       <FileUpload kind="image" label="Profil rasmi (ixtiyoriy)" value={value.avatarUrl} onChange={(url) => set({ avatarUrl: url })} aspect="aspect-square" />
-      {isCentral(role) ? (
+      {role === "sales" ? (
+        <label className="block text-sm font-semibold text-gray-700">Filial <span className="font-normal text-gray-500">(ixtiyoriy)</span>
+          <select value={value.filialId} onChange={(e) => set({ filialId: e.target.value })} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Markaziy (hamma filial uçun)</option>
+            {filials.map((item) => <option key={item.id} value={String(item.id)}>{item.name}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">Lidlar hamma sotuvçilarga umumiy. Filial faqat hisobotda sotuvçi qaysi filialniki ekanini körsatadi.</span>
+        </label>
+      ) : isCentral(role) ? (
         <p className="rounded-xl bg-gray-50 px-4 py-3 text-xs leading-5 text-gray-600">Bu rol markaziy: hamma filialni ko‘radi, filialga biriktirilmaydi.</p>
       ) : role === "yurist" ? (
         <fieldset className="text-sm">
@@ -268,7 +276,7 @@ function ProfileFields({ role, value, onChange, filials }: { role: StaffUser["ro
 
 const profilePayload = (role: StaffUser["role"], value: Profile) => ({
   avatarUrl: value.avatarUrl,
-  ...(isCentral(role) ? {} : role === "yurist" ? { filialIds: value.filialIds } : { filialId: Number(value.filialId) || undefined }),
+  ...(role === "sales" ? { filialId: Number(value.filialId) || null } : isCentral(role) ? {} : role === "yurist" ? { filialIds: value.filialIds } : { filialId: Number(value.filialId) || undefined }),
   ...(role === "teacher" ? { subject: value.subject.trim() } : {}),
 });
 

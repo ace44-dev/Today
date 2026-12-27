@@ -72,7 +72,7 @@ export class CreateUserDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  filialId?: number;
+  filialId?: number | null;
 
   /** Yurist biriktirilgan filiallar (kamida bitta). */
   @IsOptional()
@@ -134,7 +134,7 @@ export class UpdateUserDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  filialId?: number;
+  filialId?: number | null;
 
   /** Yurist biriktirilgan filiallar (kamida bitta). */
   @IsOptional()

@@ -61,15 +61,15 @@ export class SalesController {
   constructor(private readonly sales: SalesService) {}
 
   @Get('leads')
-  list(@Req() request: AuthenticatedRequest, @Query('status') status?: string, @Query('mine') mine?: string, @Query('q') q?: string, @Query('due') due?: string, @Query('partner') partner?: string) {
-    return this.sales.list(request.user!, { status, mine: mine === '1', q, due: due === '1', partner: partner === '1' ? true : partner === '0' ? false : undefined });
+  list(@Req() request: AuthenticatedRequest, @Query('status') status?: string, @Query('mine') mine?: string, @Query('pool') pool?: string, @Query('q') q?: string, @Query('due') due?: string, @Query('partner') partner?: string) {
+    return this.sales.list(request.user!, { status, mine: mine === '1', pool: pool === '1', q, due: due === '1', partner: partner === '1' ? true : partner === '0' ? false : undefined });
   }
 
   @Post('leads')
   createManual(@Req() request: AuthenticatedRequest, @Body() dto: LeadDto) { return this.sales.createManual(request.user!, dto); }
 
   @Get('leads/:id')
-  detail(@Param('id', ParseIntPipe) id: number) { return this.sales.detail(id); }
+  detail(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) { return this.sales.detail(id, request.user!); }
 
   @Post('leads/:id/calls')
   call(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest, @Body() dto: CallDto) { return this.sales.addCall(id, request.user!, dto); }
@@ -80,6 +80,11 @@ export class SalesController {
 
   @Get('staff')
   staff() { return this.sales.staff(); }
+
+  /** Yoshulli uchun "Sotuv bo'limi": lid → uchrashuv → keldi → to'ladi, filial, sotuvchi, manba va havola bo'yicha. */
+  @Roles('superadmin', 'head_manager')
+  @Get('overview')
+  overview(@Query('from') from?: string, @Query('to') to?: string) { return this.sales.overview(from, to); }
 
   @Get('campaigns')
   campaigns() { return this.sales.campaigns(); }

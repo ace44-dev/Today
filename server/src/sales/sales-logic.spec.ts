@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstMonthPaid, firstMonthRequired, nameMatches, phoneKey, pickLead, isMissedCall, funnelCounts, pickAssignee } from './sales-logic.js';
+import { firstMonthPaid, firstMonthRequired, nameMatches, phoneKey, pickLead, isMissedCall, funnelCounts, lockExpired, canWorkOn, firstPaymentMade } from './sales-logic.js';
 
 describe('sales-logic', () => {
   it('telefonni oxirgi 9 raqam bo‘yicha solishtiradi', () => {
@@ -78,19 +78,6 @@ describe('funnelCounts', () => {
   });
 });
 
-describe('pickAssignee', () => {
-  const sellers = [{ id: 7, open: 5 }, { id: 3, open: 2 }, { id: 9, open: 2 }];
-  it('gives the lead to the campaign owner when they are a seller', () => {
-    expect(pickAssignee(sellers, 7)).toBe(7);
-  });
-  it('otherwise picks the seller with fewest open leads, lower id on ties', () => {
-    expect(pickAssignee(sellers, 42)).toBe(3);
-    expect(pickAssignee(sellers, null)).toBe(3);
-  });
-  it('returns null when there are no sellers', () => {
-    expect(pickAssignee([], 7)).toBeNull();
-  });
-});
 
 describe('pickLead extra phone', () => {
   it('matches a lead by its extra phone when the name differs', () => {
@@ -99,5 +86,31 @@ describe('pickLead extra phone', () => {
       { id: 2, firstName: 'Vali', lastName: 'Aliyev', phoneKey: '902222222' },
     ];
     expect(pickLead(candidates, { fullName: 'Hasan Karimov', phones: ['+998 93 555 55 55'] })).toEqual({ leadId: 1, ambiguous: false });
+  });
+});
+
+describe('umumiy baza', () => {
+  const now = new Date('2026-12-27T10:00:00Z');
+  it('uchrashuv belgilangandan 10 kun o‘tsa lid bazaga qaytadi', () => {
+    expect(lockExpired(new Date('2026-12-17T09:59:00Z'), now)).toBe(true);
+    expect(lockExpired(new Date('2026-12-17T10:01:00Z'), now)).toBe(false);
+    expect(lockExpired(null, now)).toBe(false);
+  });
+  it('sotuvchi bazadagi va o‘z lidida ishlaydi, boshqaning qulflangan lidida emas', () => {
+    expect(canWorkOn({ assigneeId: null }, { sub: 5, role: 'sales' })).toBe(true);
+    expect(canWorkOn({ assigneeId: 5 }, { sub: 5, role: 'sales' })).toBe(true);
+    expect(canWorkOn({ assigneeId: 7 }, { sub: 5, role: 'sales' })).toBe(false);
+    expect(canWorkOn({ assigneeId: 7 }, { sub: 1, role: 'superadmin' })).toBe(true);
+  });
+  it('sotuvchi KPI birinchi haqiqiy to‘lovda: oz bo‘lsa ham yoki bo‘lib to‘lasa ham', () => {
+    expect(firstPaymentMade(0)).toBe(false);
+    expect(firstPaymentMade(50_000)).toBe(true);
+  });
+  it('voronka: keldi = markazda ro‘yxatdan o‘tdi, to‘ladi = birinchi to‘lov', () => {
+    expect(funnelCounts([
+      { status: 'new', visitedAt: null, studentId: null, firstPaid: false, leftEarly: false },
+      { status: 'enrolled', visitedAt: null, studentId: 'a', firstPaid: true, leftEarly: false },
+      { status: 'enrolled', visitedAt: null, studentId: 'b', firstPaid: false, leftEarly: true },
+    ])).toEqual({ leads: 3, came: 2, paid: 1, leftEarly: 1 });
   });
 });

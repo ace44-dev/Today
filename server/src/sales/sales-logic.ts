@@ -69,12 +69,17 @@ export function funnelCounts(rows: { status: string; visitedAt: unknown; student
   return { leads: rows.length, came, paid, leftEarly };
 }
 
-/** Yangi lid kimga: reklama havolasi egasi sotuvchi bo'lsa — unga, aks holda ochiq lidlari eng kam sotuvchiga (teng bo'lsa kichik id). */
-export function pickAssignee(sellers: { id: number; open: number }[], campaignOwner: number | null): number | null {
-  if (campaignOwner !== null && sellers.some((seller) => seller.id === campaignOwner)) return campaignOwner;
-  let best: { id: number; open: number } | null = null;
-  for (const seller of sellers) {
-    if (!best || seller.open < best.open || (seller.open === best.open && seller.id < best.id)) best = seller;
-  }
-  return best ? best.id : null;
+/** Uchrashuv belgilangan lid shu sotuvchida necha kun turadi; shu muddatda markazda ro'yxatdan o'tmasa umumiy bazaga qaytadi. */
+export const LOCK_DAYS = 10;
+
+export function lockExpired(lockedAt: Date | null, now: Date, days = LOCK_DAYS): boolean {
+  return lockedAt !== null && now.getTime() - lockedAt.getTime() >= days * 86_400_000;
 }
+
+/** Sotuvchi umumiy bazadagi (egasiz) va o'zining lidida ishlaydi; boshqa sotuvchiga qulflangan lidga tegmaydi. */
+export function canWorkOn(lead: { assigneeId: number | null }, actor: { sub: number; role: string }): boolean {
+  return actor.role !== 'sales' || lead.assigneeId === null || lead.assigneeId === actor.sub;
+}
+
+/** Sotuvchi KPI'si birinchi haqiqiy to'lovda yoziladi: oz bo'lsa ham, bo'lib to'lasa ham. */
+export const firstPaymentMade = (paid: number) => paid > 0;

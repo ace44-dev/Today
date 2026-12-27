@@ -2,16 +2,16 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { DataSource, type EntityManager } from 'typeorm';
 import { awardKpi, recordKpi } from '../kpi/kpi-rules.js';
 import { partnerRewardFor } from './partners-logic.js';
-import { firstMonthPaid, firstMonthRequired, funnelCounts, isMissedCall, pickAssignee, makeSlug, phoneKey, pickLead } from './sales-logic.js';
+import { LOCK_DAYS, canWorkOn, firstMonthPaid, firstMonthRequired, firstPaymentMade, funnelCounts, isMissedCall, lockExpired, makeSlug, phoneKey, pickLead } from './sales-logic.js';
 
 const MISSED_SWEEP_MS = 10 * 60_000;
 
 type Actor = { sub: number; role: string };
 type Db = DataSource | EntityManager;
 
-export const LEAD_STATUSES = ['new', 'no_answer', 'callback', 'interested', 'visit_planned', 'enrolled', 'rejected', 'missed', 'visited'] as const;
+export const LEAD_STATUSES = ['new', 'no_answer', 'callback', 'interested', 'visit_planned', 'enrolled', 'rejected', 'missed'] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
-export const CALL_RESULTS = ['no_answer', 'callback', 'interested', 'visit_planned', 'visited', 'rejected', 'note'] as const;
+export const CALL_RESULTS = ['no_answer', 'callback', 'interested', 'visit_planned', 'rejected', 'note'] as const;
 export type CallResult = (typeof CALL_RESULTS)[number];
 export const CAMPAIGN_CHANNELS = ['instagram', 'telegram', 'facebook', 'youtube', 'other'] as const;
 
@@ -29,12 +29,18 @@ const LEAD_SELECT = `
          l.matched_at AS "matchedAt", l.created_at AS "createdAt", l.updated_at AS "updatedAt",
          l.partner_id AS "partnerId", pt.full_name AS "partnerName", pt.kind AS "partnerKind", pt.phone AS "partnerPhone",
          (SELECT count(*)::int FROM sales_calls sc WHERE sc.lead_id = l.id) AS "calls",
+         l.locked_at AS "lockedAt", l.locked_at + make_interval(days => ${LOCK_DAYS}) AS "releaseAt",
+         l.visit_filial_id AS "visitFilialId", vf.name AS "visitFilialName",
+         l.last_call_at AS "lastCallAt", lc.full_name AS "lastCallByName", cb.full_name AS "callbackByName",
          dup.id AS "sameBirthLeadId", dup.name AS "sameBirthLeadName", dup.same_family AS "sameBirthTwin",
          (SELECT count(*)::int FROM sales_leads o WHERE o.birth_date = l.birth_date AND o.id <> l.id) AS "sameBirthCount"
   FROM sales_leads l
   LEFT JOIN sales_campaigns c ON c.id = l.campaign_id
   LEFT JOIN sales_partners pt ON pt.id = l.partner_id
   LEFT JOIN users a ON a.id = l.assignee_id
+  LEFT JOIN users lc ON lc.id = l.last_call_by
+  LEFT JOIN users cb ON cb.id = l.callback_by
+  LEFT JOIN filials vf ON vf.id = l.visit_filial_id
   LEFT JOIN student_intakes si ON si.id = l.student_id
   LEFT JOIN LATERAL (
     SELECT o.id, trim(o.first_name || ' ' || o.last_name) AS name,
@@ -125,14 +131,16 @@ export async function settleLeadKpi(db: Db, studentId: string): Promise<boolean>
     [studentId],
   );
   const [{ paid }] = await db.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS paid FROM payments WHERE student_id = $1`, [studentId]);
-  if (!firstMonthPaid(Number(paid), firstMonthRequired(fees.map((row) => row.fee)))) return false;
+  // Sotuvchi KPI'si birinchi haqiqiy to'lovda (oz bo'lsa ham); hamkor mukofoti birinchi oy to'liq to'langanda.
+  if (!firstPaymentMade(Number(paid))) return false;
+  const firstMonthDone = firstMonthPaid(Number(paid), firstMonthRequired(fees.map((row) => row.fee)));
   if (lead.assigneeId) {
     await awardKpi(db, {
       userId: lead.assigneeId, ruleKey: lead.partnerId ? 'sales_enrolled_partner' : 'sales_enrolled', refType: 'lead', refId: lead.id,
       label: `${lead.partnerId ? 'Hamkor lidi' : 'Sotuv'}: ${lead.studentName}`,
     });
   }
-  if (lead.partnerId) await rewardPartner(db, { id: lead.id, partnerId: lead.partnerId, studentId, studentName: lead.studentName });
+  if (lead.partnerId && firstMonthDone) await rewardPartner(db, { id: lead.id, partnerId: lead.partnerId, studentId, studentName: lead.studentName });
   return true;
 }
 
@@ -178,15 +186,12 @@ export async function createLeadFromApplication(db: Db, application: { fullName:
   const digits = phoneKey(application.phone);
   if (digits.length !== 9) return;
   const [first, ...rest] = cleanName(application.fullName, 160).split(' ');
-  // Lid ham boshqa arizalar kabi ochiq lidlari eng kam sotuvchiga biriktiriladi.
-  const sellers: { id: number; open: number }[] = await db.query(
-    `SELECT u.id, (SELECT count(*) FROM sales_leads l WHERE l.assignee_id = u.id AND l.status NOT IN ('enrolled', 'rejected'))::int AS open
-     FROM users u WHERE u.role = 'sales' AND u.is_active`,
-  );
+  // Lid umumiy bazaga tushadi: hech kimga biriktirilmaydi, kim tezroq ishlasa o'shaniki.
+  const sellers: { id: number }[] = await db.query(`SELECT id FROM users WHERE role = 'sales' AND is_active`);
   await db.query(
-    `INSERT INTO sales_leads (source, first_name, last_name, phone, phone_digits, course, assignee_id)
-     VALUES ('site', $1, $2, $3, $4, $5, $6)`,
-    [first.slice(0, 80), rest.join(' ').slice(0, 80), cleanName(application.phone, 30), digits, cleanName(application.course, 150) || null, pickAssignee(sellers, null)],
+    `INSERT INTO sales_leads (source, first_name, last_name, phone, phone_digits, course)
+     VALUES ('site', $1, $2, $3, $4, $5)`,
+    [first.slice(0, 80), rest.join(' ').slice(0, 80), cleanName(application.phone, 30), digits, cleanName(application.course, 150) || null],
   );
   const ids: number[] = sellers.map((row) => row.id);
   if (ids.length === 0) return;
@@ -205,7 +210,10 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
-    const run = () => void this.sweepMissedCalls().catch((error) => this.logger.warn(`Ötkazib yuborilgan qöng'iroqlar: ${error instanceof Error ? error.message : error}`));
+    const run = () => {
+      void this.sweepMissedCalls().catch((error) => this.logger.warn(`Ötkazib yuborilgan qöng'iroqlar: ${error instanceof Error ? error.message : error}`));
+      void this.releaseExpiredLocks().catch((error) => this.logger.warn(`Lidlarni bazaga qaytarish: ${error instanceof Error ? error.message : error}`));
+    };
     this.timer = setInterval(run, MISSED_SWEEP_MS);
     this.timer.unref();
     run();
@@ -220,8 +228,9 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     const [settings] = await this.dataSource.query(`SELECT missed_grace_min AS "graceMin", missed_fine AS "fine" FROM sales_settings WHERE id = 1`);
     const graceMin = Number(settings?.graceMin ?? 60);
     const fine = Number(settings?.fine ?? 0);
+    // Jarima qayta qo'ng'iroqni va'da qilgan sotuvchiga (umumiy bazadagi lidda egasi bo'lmaydi).
     const rows: { id: number; status: string; callbackAt: Date | null; missedFor: Date | null; assigneeId: number | null; name: string }[] = await this.dataSource.query(
-      `SELECT id, status, callback_at AS "callbackAt", missed_for AS "missedFor", assignee_id AS "assigneeId", trim(first_name || ' ' || last_name) AS name
+      `SELECT id, status, callback_at AS "callbackAt", missed_for AS "missedFor", coalesce(callback_by, assignee_id) AS "assigneeId", trim(first_name || ' ' || last_name) AS name
          FROM sales_leads WHERE status IN ('callback', 'interested', 'no_answer') AND callback_at IS NOT NULL
           AND callback_at < $1::timestamptz - make_interval(mins => $2)`,
       [now.toISOString(), graceMin],
@@ -250,6 +259,35 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     return count;
   }
 
+  /**
+   * Uchrashuv belgilanganiga 10 kun bo'lib, o'quvchi markazda ro'yxatdan o'tmagan lidlar umumiy bazaga qaytadi
+   * (boshqa sotuvchi ham urinib ko'rishi uchun). Qo'lda kiritilgan lid ham qaytadi: 10 kunda kelmadi.
+   */
+  async releaseExpiredLocks(now = new Date()): Promise<number> {
+    const rows: { id: number; assigneeId: number | null; lockedAt: Date; name: string }[] = await this.dataSource.query(
+      `SELECT id, assignee_id AS "assigneeId", locked_at AS "lockedAt", trim(first_name || ' ' || last_name) AS name
+         FROM sales_leads WHERE locked_at IS NOT NULL AND student_id IS NULL AND locked_at <= $1::timestamptz - make_interval(days => $2)`,
+      [now.toISOString(), LOCK_DAYS],
+    );
+    let count = 0;
+    for (const lead of rows.filter((row) => lockExpired(new Date(row.lockedAt), now))) {
+      await this.dataSource.transaction(async (db) => {
+        const [updated] = await updateReturning<{ id: number }>(db,
+          `UPDATE sales_leads SET assignee_id = NULL, locked_at = NULL, status = 'interested', callback_at = NULL, callback_by = NULL, updated_at = now()
+            WHERE id = $1 AND student_id IS NULL AND locked_at <= $2::timestamptz - make_interval(days => $3) RETURNING id`, [lead.id, now.toISOString(), LOCK_DAYS]);
+        if (!updated) return;
+        count += 1;
+        await db.query(`INSERT INTO sales_calls (lead_id, user_id, result, note) VALUES ($1, NULL, 'released', $2)`,
+          [lead.id, `${LOCK_DAYS} kun ichida markazga kelmadi: umumiy bazaga qaytdi.`]);
+        if (lead.assigneeId) {
+          await db.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'sales', 'Lid bazaga qaytdi', $2)`,
+            [lead.assigneeId, `${lead.name} ${LOCK_DAYS} kun ichida markazga kelmadi. Lid umumiy bazaga qaytdi, endi boşqa sotuvçi ham qöng‘iroq qila oladi.`]);
+        }
+      });
+    }
+    return count;
+  }
+
   /** Saytdagi va reklama havolasidagi forma: har farzand alohida lead, bitta oila raqami bilan. */
   createPublic(input: PublicLeadInput) {
     return this.createLeads(input, { source: null, assigneeId: null });
@@ -270,25 +308,17 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
       return { firstName, lastName: cleanName(child.lastName), birthDate: validBirthDate(child.birthDate), course: cleanName(child.course, 150) || null };
     });
     let campaignId: number | null = null;
-    let campaignOwner: number | null = null;
     if (input.campaign) {
-      const [campaign] = await this.dataSource.query(`SELECT id, created_by AS "ownerId" FROM sales_campaigns WHERE slug = $1 AND is_active`, [input.campaign.trim().toLowerCase().slice(0, 40)]);
+      const [campaign] = await this.dataSource.query(`SELECT id FROM sales_campaigns WHERE slug = $1 AND is_active`, [input.campaign.trim().toLowerCase().slice(0, 40)]);
       campaignId = campaign?.id ?? null;
-      campaignOwner = campaign?.ownerId ?? null;
     }
     let partnerId: number | null = null;
     if (input.partner) {
       const [partner] = await this.dataSource.query(`SELECT id FROM sales_partners WHERE slug = $1 AND is_active`, [input.partner.trim().toLowerCase().slice(0, 40)]);
       partnerId = partner?.id ?? null;
     }
-    let assigneeId = opts.assigneeId;
-    if (!opts.source) {
-      const sellers: { id: number; open: number }[] = await this.dataSource.query(
-        `SELECT u.id, (SELECT count(*) FROM sales_leads l WHERE l.assignee_id = u.id AND l.status NOT IN ('enrolled', 'rejected'))::int AS open
-         FROM users u WHERE u.role = 'sales' AND u.is_active`,
-      );
-      assigneeId = pickAssignee(sellers, campaignOwner);
-    }
+    // Saytdan va havoladan kelgan lid umumiy bazaga (egasiz); qo'lda kiritilgani kiritgan sotuvchiniki.
+    const assigneeId = opts.assigneeId;
     return this.dataSource.transaction(async (db) => {
       const ids: number[] = [];
       for (const row of rows) {
@@ -316,9 +346,12 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  async list(actor: Actor, filter: { status?: string; mine?: boolean; q?: string; due?: boolean; partner?: boolean }) {
+  async list(actor: Actor, filter: { status?: string; mine?: boolean; pool?: boolean; q?: string; due?: boolean; partner?: boolean }) {
     const where: string[] = [];
     const params: unknown[] = [];
+    // Sotuvchi umumiy bazani va o'z lidlarini ko'radi; boshqa sotuvchiga qulflangan lid unga ko'rinmaydi.
+    if (actor.role === 'sales') { params.push(actor.sub); where.push(`(l.assignee_id IS NULL OR l.assignee_id = $${params.length})`); }
+    if (filter.pool) where.push(`l.assignee_id IS NULL AND l.student_id IS NULL`);
     if (filter.status && (LEAD_STATUSES as readonly string[]).includes(filter.status)) { params.push(filter.status); where.push(`l.status = $${params.length}`); }
     if (filter.mine) { params.push(actor.sub); where.push(`l.assignee_id = $${params.length}`); }
     if (filter.partner !== undefined) where.push(filter.partner ? 'l.partner_id IS NOT NULL' : 'l.partner_id IS NULL');
@@ -339,6 +372,8 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     );
     const [stats] = await this.dataSource.query(
       `SELECT count(*) FILTER (WHERE status = 'new')::int AS "new",
+              count(*) FILTER (WHERE assignee_id IS NULL AND student_id IS NULL AND status NOT IN ('rejected', 'enrolled'))::int AS "pool",
+              count(*) FILTER (WHERE assignee_id = $1 AND student_id IS NULL)::int AS "mine",
               count(*) FILTER (WHERE status IN ('callback', 'no_answer', 'interested', 'missed') AND callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day')::int AS "due",
               count(*) FILTER (WHERE created_at >= m.start)::int AS "monthLeads",
               count(*) FILTER (WHERE matched_at >= m.start)::int AS "monthEnrolled",
@@ -375,14 +410,15 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     );
     return funnelCounts(rows.map((row) => ({
       status: row.status, visitedAt: row.visitedAt, studentId: row.studentId,
-      firstPaid: firstMonthPaid(Number(row.paid), firstMonthRequired(row.fees ?? [])),
+      firstPaid: firstPaymentMade(Number(row.paid)),
       leftEarly: row.departed && !row.inGroup,
     })));
   }
 
-  async detail(id: number) {
+  async detail(id: number, actor: Actor) {
     const [lead] = await this.dataSource.query(`${LEAD_SELECT} WHERE l.id = $1`, [id]);
     if (!lead) throw new NotFoundException('Lead topilmadi.');
+    if (!canWorkOn(lead, actor)) throw new ForbiddenException('Bu lid boşqa sotuvçiga biriktirilgan.');
     const calls = await this.dataSource.query(
       `SELECT c.id, c.result, c.note, c.callback_at AS "callbackAt", c.at, u.full_name AS "userName"
        FROM sales_calls c LEFT JOIN users u ON u.id = c.user_id WHERE c.lead_id = $1 ORDER BY c.at DESC`,
@@ -402,7 +438,10 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     return { lead, calls, family, sameBirth };
   }
 
-  /** Qo'ng'iroq natijasi: lead holati yangilanadi; leadni hali hech kim olmagan bo'lsa, qo'ng'iroq qilgan sotuvchiga biriktiriladi. */
+  /**
+   * Qo'ng'iroq natijasi. Lid umumiy bazada qoladi; faqat "Uchrashuv belgilandi" bo'lsa qo'ng'iroq qilgan sotuvchiga qulflanadi
+   * (boshqalar ko'rmaydi) va kelishilgan filial menejerlariga xabar boradi. Rad etsa yoki uchrashuv bekor bo'lsa umumiy bazaga qaytadi.
+   */
   async addCall(id: number, actor: Actor, input: { result: CallResult; note?: string; callbackAt?: string; filialId?: number }) {
     const note = cleanName(input.note, 2000);
     if (input.result === 'note' && !note) throw new BadRequestException('Izoh yozing.');
@@ -411,29 +450,40 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     if ((input.result === 'callback' || input.result === 'visit_planned') && !callbackAt) {
       throw new BadRequestException(input.result === 'callback' ? 'Qachon qayta qo‘ng‘iroq qilishni belgilang.' : 'Markazga qachon kelishini belgilang.');
     }
-    if (input.result === 'visited' && !input.filialId) throw new BadRequestException('Qaysi filialga kelganini tanlang.');
+    if (input.result === 'visit_planned' && !input.filialId) throw new BadRequestException('Qaysi filialga kelishini tanlang: xabar şu filial menejerlariga boradi.');
     return this.dataSource.transaction(async (db) => {
-      const [lead] = await db.query(`SELECT id, status, assignee_id AS "assigneeId" FROM sales_leads WHERE id = $1 FOR UPDATE`, [id]);
+      const [lead] = await db.query(`SELECT id, status, assignee_id AS "assigneeId", source FROM sales_leads WHERE id = $1 FOR UPDATE`, [id]);
       if (!lead) throw new NotFoundException('Lead topilmadi.');
       if (lead.status === 'enrolled') throw new BadRequestException('Bu lead allaqachon o‘quvchi bo‘lgan.');
-      if (lead.assigneeId && lead.assigneeId !== actor.sub && actor.role === 'sales') {
-        throw new ForbiddenException('Bu lead boshqa sotuvchiga biriktirilgan.');
+      if (!canWorkOn(lead, actor)) throw new ForbiddenException('Bu lid boşqa sotuvçiga biriktirilgan: u uçrashuv belgilagan.');
+      if (input.result === 'visit_planned') {
+        const [filial] = await db.query(`SELECT id FROM filials WHERE id = $1 AND is_active`, [input.filialId]);
+        if (!filial) throw new BadRequestException('Filial topilmadi.');
       }
       await db.query(`INSERT INTO sales_calls (lead_id, user_id, result, note, callback_at) VALUES ($1, $2, $3, $4, $5)`, [id, actor.sub, input.result, note || null, callbackAt]);
-      const status = input.result === 'note' ? (lead.status === 'new' ? 'no_answer' : lead.status) : input.result;
+      if (input.result === 'note') {
+        await db.query(`UPDATE sales_leads SET status = CASE WHEN status = 'new' THEN 'no_answer' ELSE status END, last_call_at = now(), last_call_by = $2, updated_at = now() WHERE id = $1`, [id, actor.sub]);
+        return { ok: true };
+      }
+      const status = input.result;
+      const visit = status === 'visit_planned';
+      // Egasi: uchrashuvda — qo'ng'iroq qilgan sotuvchi; qo'lda kiritilgan lid (rad etilmaguncha) — kiritgan sotuvchi; qolganda — umumiy baza.
+      const owner = visit ? (actor.role === 'sales' ? actor.sub : lead.assigneeId) : lead.source === 'manual' && status !== 'rejected' ? lead.assigneeId : null;
       await db.query(
-        `UPDATE sales_leads SET status = $2::text, callback_at = $3, updated_at = now(),
-                visited_at = CASE WHEN $2::text = 'visited' THEN coalesce(visited_at, now()) ELSE visited_at END,
-                assignee_id = coalesce(assignee_id, CASE WHEN $5::text = 'sales' THEN $4::int END)
+        `UPDATE sales_leads SET status = $2::text, callback_at = $3, callback_by = CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE $4::int END,
+                assignee_id = $5::int, locked_at = CASE WHEN $6::boolean THEN now() ELSE NULL END,
+                visit_filial_id = CASE WHEN $6::boolean THEN $7::int ELSE visit_filial_id END,
+                last_call_at = now(), last_call_by = $4, updated_at = now()
          WHERE id = $1`,
-        [id, status, status === 'rejected' || status === 'visited' ? null : callbackAt, actor.sub, actor.role],
+        [id, status, status === 'rejected' ? null : callbackAt, actor.sub, owner, visit, input.filialId ?? null],
       );
-      if (status === 'visited' && lead.status !== 'visited') {
+      if (visit) {
         const [info] = await db.query(`SELECT trim(first_name || ' ' || last_name) AS name, phone, course FROM sales_leads WHERE id = $1`, [id]);
+        const when = callbackAt!.toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short' });
         await db.query(
           `INSERT INTO user_notifications (user_id, kind, title, body)
-           SELECT id, 'sales', 'Sotuvdan odam keldi', $1 FROM users WHERE role = 'manager' AND is_active AND filial_id = $2`,
-          [`${info.name} (${info.phone}${info.course ? `, ${info.course}` : ''}) markazga keldi. Qabulda ro‘yxatdan o‘tkazing (lead #${id}).`, input.filialId],
+           SELECT id, 'sales', 'Sotuvdan odam keladi', $1 FROM users WHERE role = 'manager' AND is_active AND filial_id = $2`,
+          [`${info.name} (${info.phone}${info.course ? `, ${info.course}` : ''}) ${when} da markazga keladi. Kelganda qabulda ro‘yxatdan o‘tkazing (lead #${id}).`, input.filialId],
         );
       }
       return { ok: true };
@@ -446,7 +496,9 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
       const [user] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND role = 'sales' AND is_active`, [assigneeId]);
       if (!user) throw new BadRequestException('Sotuvchi topilmadi.');
     }
-    const [row] = await updateReturning(this.dataSource, `UPDATE sales_leads SET assignee_id = $2, updated_at = now() WHERE id = $1 AND student_id IS NULL RETURNING id`, [id, assigneeId]);
+    const [row] = await updateReturning(this.dataSource,
+      `UPDATE sales_leads SET assignee_id = $2, locked_at = CASE WHEN $2::int IS NULL THEN NULL ELSE now() END, updated_at = now()
+        WHERE id = $1 AND student_id IS NULL RETURNING id`, [id, assigneeId]);
     if (!row) throw new BadRequestException('Lead topilmadi yoki allaqachon o‘quvchi bo‘lgan.');
     return { ok: true };
   }
@@ -486,12 +538,51 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     return { ok: true };
   }
 
+  /** Davr bo'yicha sotuv hisoboti (sana Toshkent vaqti; standart: shu oy). Lid shu davrda kelganlar bo'yicha sanaladi. */
+  async overview(fromRaw?: string, toRaw?: string) {
+    const iso = /^\d{4}-\d{2}-\d{2}$/;
+    const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+    const from = fromRaw && iso.test(fromRaw) ? fromRaw : `${today.slice(0, 8)}01`;
+    const to = toRaw && iso.test(toRaw) ? toRaw : today;
+    if (from > to) throw new BadRequestException('Davr noto‘g‘ri: boşlanişi tugaşidan keyin.');
+    const base = `
+      WITH lead AS (
+        SELECT l.*, (l.created_at AT TIME ZONE 'Asia/Tashkent')::date AS day,
+               coalesce(si.filial_id, l.visit_filial_id) AS fid,
+               l.student_id IS NOT NULL AS came,
+               EXISTS (SELECT 1 FROM payments p WHERE p.student_id = l.student_id) AS paid,
+               (l.status = 'visit_planned' OR l.student_id IS NOT NULL
+                 OR EXISTS (SELECT 1 FROM sales_calls c WHERE c.lead_id = l.id AND c.result = 'visit_planned')) AS planned
+        FROM sales_leads l LEFT JOIN student_intakes si ON si.id = l.student_id
+        WHERE (l.created_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN $1::date AND $2::date)`;
+    const agg = `count(*)::int AS leads, count(*) FILTER (WHERE planned)::int AS planned, count(*) FILTER (WHERE came)::int AS came, count(*) FILTER (WHERE paid)::int AS paid`;
+    const [totals] = await this.dataSource.query(`${base} SELECT ${agg}, count(*) FILTER (WHERE day = $3::date)::int AS today,
+        count(*) FILTER (WHERE assignee_id IS NULL AND student_id IS NULL AND status NOT IN ('rejected', 'enrolled'))::int AS pool,
+        count(*) FILTER (WHERE status = 'rejected')::int AS rejected FROM lead`, [from, to, today]);
+    const byFilial = await this.dataSource.query(`${base} SELECT f.id, coalesce(f.name, 'Filial hali aniq emas') AS name, ${agg}
+        FROM lead LEFT JOIN filials f ON f.id = lead.fid GROUP BY f.id, f.name ORDER BY f.id NULLS LAST`, [from, to]);
+    const bySeller = await this.dataSource.query(`${base} SELECT u.id, u.full_name AS name, f.name AS "filialName",
+          (SELECT count(DISTINCT c.lead_id)::int FROM sales_calls c WHERE c.user_id = u.id AND (c.at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN $1::date AND $2::date) AS called,
+          (SELECT count(*)::int FROM sales_calls c WHERE c.user_id = u.id AND c.result = 'visit_planned' AND (c.at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN $1::date AND $2::date) AS planned,
+          (SELECT count(*)::int FROM lead WHERE lead.assignee_id = u.id AND lead.came) AS came,
+          (SELECT count(*)::int FROM lead WHERE lead.assignee_id = u.id AND lead.paid) AS paid,
+          (SELECT count(*)::int FROM sales_leads o WHERE o.assignee_id = u.id AND o.student_id IS NULL AND o.locked_at IS NOT NULL) AS "lockedNow"
+        FROM users u LEFT JOIN filials f ON f.id = u.filial_id WHERE u.role = 'sales' AND u.is_active ORDER BY u.full_name`, [from, to]);
+    const bySource = await this.dataSource.query(`${base} SELECT CASE WHEN partner_id IS NOT NULL THEN 'partner' ELSE source END AS source, ${agg}
+        FROM lead GROUP BY 1 ORDER BY 2 DESC`, [from, to]);
+    const byCampaign = await this.dataSource.query(`${base} SELECT c.id, c.name, c.channel, ${agg}
+        FROM lead JOIN sales_campaigns c ON c.id = lead.campaign_id GROUP BY c.id, c.name, c.channel ORDER BY count(*) FILTER (WHERE paid) DESC, count(*) DESC`, [from, to]);
+    return { from, to, totals, byFilial, bySeller, bySource, byCampaign };
+  }
+
   async campaigns() {
     return this.dataSource.query(
       `SELECT c.id, c.name, c.slug, c.channel, c.course, c.is_active AS "isActive", c.created_at AS "createdAt",
-              count(l.id)::int AS leads, count(l.student_id)::int AS enrolled
-       FROM sales_campaigns c LEFT JOIN sales_leads l ON l.campaign_id = c.id
-       GROUP BY c.id ORDER BY c.is_active DESC, c.id DESC`,
+              count(l.id)::int AS leads, count(l.student_id)::int AS enrolled,
+              count(l.id) FILTER (WHERE EXISTS (SELECT 1 FROM payments p WHERE p.student_id = l.student_id))::int AS paid,
+              u.full_name AS "createdByName"
+       FROM sales_campaigns c LEFT JOIN sales_leads l ON l.campaign_id = c.id LEFT JOIN users u ON u.id = c.created_by
+       GROUP BY c.id, u.full_name ORDER BY c.is_active DESC, c.id DESC`,
     );
   }
 

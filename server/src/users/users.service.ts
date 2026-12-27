@@ -16,7 +16,7 @@ import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
 import { generateNamedPassword } from './password.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { FilialScopeService } from '../filials/filial-scope.service.js';
-import { isCentralRole, isMultiFilialRole } from '../filials/filial-scope.js';
+import { isCentralRole, isMultiFilialRole, isOptionalFilialRole } from '../filials/filial-scope.js';
 
 type FilialInfo = { filialName: string | null; filialIds: number[] };
 
@@ -310,9 +310,17 @@ export class UsersService {
    */
   private async resolveFilials(
     role: string,
-    input: { filialId?: number; filialIds?: number[] },
+    input: { filialId?: number | null; filialIds?: number[] },
     current: { filialId: number | null; filialIds: number[] } | null,
   ): Promise<{ filialId: number | null; filialIds: number[]; filialName: string | null; branchName: string | null }> {
+    if (isOptionalFilialRole(role)) {
+      // Filial ixtiyoriy: berilsa bitta filial, `null` yoki 0 — markaziy, umuman berilmasa joriysi qoladi.
+      const raw = input.filialId === undefined ? current?.filialId ?? null : input.filialId || null;
+      if (!raw) return { filialId: null, filialIds: [], filialName: null, branchName: null };
+      const [found] = await this.dataSource.query(`SELECT id, name FROM filials WHERE id = $1 AND is_active`, [raw]);
+      if (!found) throw new BadRequestException('Tanlangan filial topilmadi yoki faol emas.');
+      return { filialId: found.id, filialIds: [found.id], filialName: found.name, branchName: null };
+    }
     if (isCentralRole(role)) {
       if (input.filialId || input.filialIds?.length) {
         throw new BadRequestException('Bu rol markaziy: filialga biriktirilmaydi.');

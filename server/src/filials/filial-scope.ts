@@ -2,6 +2,9 @@ import { ForbiddenException } from '@nestjs/common';
 
 /** Rolning filialga munosabati: markaziy rollar hamma filialni ko'radi, qolganlari faqat o'ziniki. */
 export const CENTRAL_ROLES = ['superadmin', 'warehouse', 'publisher', 'author', 'hr', 'head_manager', 'chief_accountant', 'head_teacher', 'sales'] as const;
+/** Markaziy, lekin xohlasa bitta filialga biriktiriladigan rollar (sotuvchi: hamma lidni ko'radi, hisobotda filiali ko'rinadi). */
+export const OPTIONAL_FILIAL_ROLES = ['sales'] as const;
+export const isOptionalFilialRole = (role: string) => (OPTIONAL_FILIAL_ROLES as readonly string[]).includes(role);
 /** Faqat `yurist` bir nechta filialga biriktirilishi mumkin. */
 export const MULTI_FILIAL_ROLES = ['yurist'] as const;
 /** Filial tanlash majburiy rollar (markaziy bo'lmagan hamma xodim). */
