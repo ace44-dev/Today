@@ -98,6 +98,9 @@ export class UpsertPaySettingsDto {
 
   @ValidateIf((o: UpsertPaySettingsDto) => o.weeklyReviewPenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
   weeklyReviewPenalty?: number | null;
+
+  @ValidateIf((o: UpsertPaySettingsDto) => o.taskOverduePenalty != null) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  taskOverduePenalty?: number | null;
 }
 
 export class StartProbationDto {

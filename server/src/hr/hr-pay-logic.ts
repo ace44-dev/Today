@@ -5,7 +5,7 @@ export const PAY_FIELDS = [
   'latePenaltyPerMin', 'lateFreeMin', 'vacationDaysPerYear',
   'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty', 'lateBigAfterMin', 'lateBigPenalty',
   'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty',
-  'lessonLatePerMin', 'lessonOutsidePenalty', 'weeklyReviewPenalty',
+  'lessonLatePerMin', 'lessonOutsidePenalty', 'weeklyReviewPenalty', 'taskOverduePenalty',
 ] as const;
 
 export type PayField = (typeof PAY_FIELDS)[number];
@@ -15,14 +15,14 @@ export const SUPERADMIN_FIELDS: readonly PayField[] = [
   'monthlySalary', 'probationDailyPay', 'latePenaltyPerMin', 'lateFreeMin',
   'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty', 'lateBigAfterMin', 'lateBigPenalty',
   'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty',
-  'lessonLatePerMin', 'lessonOutsidePenalty', 'weeklyReviewPenalty',
+  'lessonLatePerMin', 'lessonOutsidePenalty', 'weeklyReviewPenalty', 'taskOverduePenalty',
 ];
 
 /** Jarima maydonlari: hamma xodimga bitta (umumiy) qiymat, lavozim yoki xodim bo'yicha alohida emas. */
 export const FINE_FIELDS: readonly PayField[] = [
   'latePenaltyPerMin', 'lateFreeMin', 'latePenaltyPerTime', 'leaveFreeDaysPerMonth', 'leavePenaltyPerDay', 'examMinPercent', 'examPenalty', 'absentPenaltyPerDay', 'courseExamPenalty', 'lateBigAfterMin', 'lateBigPenalty',
   'earlyPenaltyPerMin', 'breakPenaltyPerMin', 'noCheckoutPenalty', 'permitPenaltyPerMin', 'permitDayPenalty',
-  'lessonLatePerMin', 'lessonOutsidePenalty', 'weeklyReviewPenalty',
+  'lessonLatePerMin', 'lessonOutsidePenalty', 'weeklyReviewPenalty', 'taskOverduePenalty',
 ];
 export type PayLayer = Partial<Record<PayField, number | null>>;
 export type PaySource = 'employee' | 'position' | 'global' | null;

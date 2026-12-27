@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MonitorPlay, CalendarCheck, ClipboardList, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
+import { MonitorPlay, CalendarCheck, ClipboardList, ListChecks, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import {
   cancelFine, getPaySettings, listFines, restoreFine, savePaySettings, type FineKind, type HrFine, type PayField, type PayLayer,
@@ -8,7 +8,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "./ui";
 
 const KIND: Record<FineKind, string> = { late: "Kechikiş", leave: "Ortiqça ta’til", exam: "Oylik fan imtihoni", absent: "Ruxsatsiz kelmaslik", course: "Yo‘riqnoma imtihoni",
-  early: "Erta ketiş", break: "Tanaffusdan kech qaytiş", no_checkout: "Çiqiş belgilanmagan", permit: "Ruxsat bilan kelmaslik", lesson: "Darsga keçikiş yoki taşqarida tugatiş", weekly_review: "Haftalik sörovnoma" };
+  early: "Erta ketiş", break: "Tanaffusdan kech qaytiş", no_checkout: "Çiqiş belgilanmagan", permit: "Ruxsat bilan kelmaslik", lesson: "Darsga keçikiş yoki taşqarida tugatiş", weekly_review: "Haftalik sörovnoma", task: "Vazifa muddatida bajarilmadi" };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 type FineInput = { field: PayField; label: string; unit: string; money?: boolean; max?: number; optional?: boolean; hint?: string };
@@ -69,6 +69,10 @@ const GROUPS: FineGroup[] = [
     text: "Öqituvçi va support har hafta (duşanbadan yakşanbagaça) har öquvçisi haqida sörovnoma töldiradi: xulq, uy vazifasi, tuşuniş, yodlaş. Töldirilmagan har öquvçi uçun hafta tugagach shu summa ushlanadi.",
     inputs: [{ field: "weeklyReviewPenalty", label: "Har öquvçi uçun", unit: "söm", money: true }],
     example: (f) => (n(f.weeklyReviewPenalty) ? `Misol: bir haftada 3 ta öquvçi uçun töldirilmasa ${som(3 * n(f.weeklyReviewPenalty))}.` : null) },
+  { kind: "task", title: "Vazifa muddatida bajarilmasa", icon: ListChecks,
+    text: "Vazifaning hamma qadamlari muddat kuni tugaguncha belgilanmasa (yoki keyin bajarilsa), har şunday vazifa uçun oy oxirida oylikdan ushlanadi. Muddatsiz vazifalarga jarima yozilmaydi.",
+    inputs: [{ field: "taskOverduePenalty", label: "Har vazifa uçun", unit: "söm", money: true }],
+    example: (f) => (n(f.taskOverduePenalty) ? `Misol: oyda 2 ta vazifa muddatida bajarilmasa ${som(2 * n(f.taskOverduePenalty))}.` : null) },
 ];
 
 /** Ruxsat bilan: HR tasdiqlagan kech kelish, erta ketish va dam olish kuni uchun yengil jarima. */

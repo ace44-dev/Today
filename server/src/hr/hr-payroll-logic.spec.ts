@@ -195,3 +195,18 @@ describe('oy o\'rtasida ishga kirgan', () => {
     expect(r.net).toBe(2_100_000);
   });
 });
+
+describe('vazifa muddati jarimasi', () => {
+  it('muddatida bajarilmagan har vazifa uchun oylikdan ayriladi', () => {
+    const r = computePayroll({ ...base, presentDates: monthDates('2026-11'), taskOverdue: 2, taskOverduePenalty: 20_000 });
+    expect(r.taskOverdue).toBe(2);
+    expect(r.taskFine).toBe(40_000);
+    expect(r.fines.task).toBe(40_000);
+    const zero = computePayroll({ ...base, presentDates: monthDates('2026-11'), taskOverdue: 2 });
+    expect(zero.taskFine).toBe(0);
+    expect(r.net).toBe(zero.net - 40_000);
+    const waived = computePayroll({ ...base, presentDates: monthDates('2026-11'), taskOverdue: 2, taskOverduePenalty: 20_000, waived: ['task'] });
+    expect(waived.taskFine).toBe(0);
+    expect(computePayroll({ ...base, presentDates: monthDates('2026-11'), taskOverdue: -1, taskOverduePenalty: 20_000 }).taskFine).toBe(0);
+  });
+});

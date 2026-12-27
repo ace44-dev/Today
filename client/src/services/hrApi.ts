@@ -209,11 +209,11 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty", "taskOverduePenalty"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 /** Jarimalar sahifasidagi maydonlar (faqat superadmin). */
-export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty"];
+export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty", "taskOverduePenalty"];
 /** Maoş va sinov sahifasidagi maydonlar. */
 export const SALARY_FIELDS: readonly PayField[] = PAY_FIELDS.filter((f) => !FINE_FIELDS.includes(f));
 export type PayScope = "global" | "position" | "employee";
@@ -506,7 +506,7 @@ export const uploadGuideFile = (kind: "video" | "document" | "image", file: File
 };
 
 /* ---- Jarimalar tarixi (superadmin) ---- */
-export type FineKind = "late" | "leave" | "exam" | "absent" | "course" | "early" | "break" | "no_checkout" | "permit" | "lesson" | "weekly_review";
+export type FineKind = "late" | "leave" | "exam" | "absent" | "course" | "early" | "break" | "no_checkout" | "permit" | "lesson" | "weekly_review" | "task";
 export interface HrFine {
   id: number; employeeId: number; fullName: string; positionName: string | null; filialName: string | null;
   month: string; kind: FineKind; amount: number; details: string | null;

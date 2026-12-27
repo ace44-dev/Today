@@ -275,7 +275,7 @@ export class HrPayrollService {
               early_penalty_per_min::float8 AS "earlyPerMin", break_penalty_per_min::float8 AS "breakPerMin", no_checkout_penalty::float8 AS "noCheckout",
               permit_penalty_per_min::float8 AS "permitPerMin", permit_day_penalty::float8 AS "permitPerDay",
               lesson_late_per_min::float8 AS "lessonPerMin", lesson_outside_penalty::float8 AS "lessonOutside",
-              weekly_review_penalty::float8 AS "weeklyReview"
+              weekly_review_penalty::float8 AS "weeklyReview", task_overdue_penalty::float8 AS "taskOverdue"
          FROM hr_pay_settings WHERE scope = 'global' LIMIT 1`);
     const cfg = (fineCfg ?? {}) as Record<string, number | null>;
     const waived = (await this.dataSource.query(
@@ -310,6 +310,16 @@ export class HrPayrollService {
                             AND lr.date_from <= w.week_start + 6 AND lr.date_to >= w.week_start)`,
       [emp.id, month],
     );
+    // Vazifalar: muddati shu oyda bo'lib, o'tib ketgan va muddatgacha (oxirgi qadam muddat kunida yoki oldin) tugatilmaganlar.
+    const [tasks] = await this.dataSource.query(
+      `SELECT count(*)::int AS n FROM tasks t JOIN employees e ON e.user_id = t.assignee_id
+        WHERE e.id = $1 AND t.due_date IS NOT NULL AND to_char(t.due_date, 'YYYY-MM') = $2
+          AND t.due_date < (now() AT TIME ZONE 'Asia/Tashkent')::date
+          AND EXISTS (SELECT 1 FROM task_steps s WHERE s.task_id = t.id)
+          AND (EXISTS (SELECT 1 FROM task_steps s WHERE s.task_id = t.id AND s.completed_at IS NULL)
+               OR (SELECT max(s.completed_at) FROM task_steps s WHERE s.task_id = t.id) AT TIME ZONE 'Asia/Tashkent' >= t.due_date + 1)`,
+      [emp.id, month],
+    );
     const result = computePayroll({
       // Oy o'rtasida boshlagan (birinchi sinov kuni yoki ishga qabul): oylik qolgan ish kunlariga bo'linadi, sinov kunlari puli ayriladi.
       month, today, base, workDays: emp.workDays, since: emp.hireDate,
@@ -330,6 +340,7 @@ export class HrPayrollService {
       lessonLateMinutes: Number(lessons?.lateMin ?? 0), lessonPenaltyPerMin: cfg.lessonPerMin ?? 0,
       lessonOutsideCount: Number(lessons?.outside ?? 0), lessonOutsidePenalty: cfg.lessonOutside ?? 0,
       weeklyReviewMissed: Number(weekly?.n ?? 0), weeklyReviewPenalty: cfg.weeklyReview ?? 0,
+      taskOverdue: Number(tasks?.n ?? 0), taskOverduePenalty: cfg.taskOverdue ?? 0,
       attendanceTiers: await this.attendanceTiers(),
       leaves: await this.approvedLeaves(emp.id, month), probationDeduction: advance.total, adjustments,
     });
@@ -339,8 +350,8 @@ export class HrPayrollService {
                                late_times, leave_extra_days, leave_fine, exam_fails, exam_fine, absent_fine, course_fails, course_fine,
                                early_min, early_fine, break_late_min, break_fine, no_checkout_days, no_checkout_fine,
                                permit_min, permit_days, permit_fine, attendance_pct, attendance_bonus, lesson_late_min, lesson_fine,
-                               weekly_review_missed, weekly_review_fine, base_full)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40)
+                               weekly_review_missed, weekly_review_fine, base_full, task_overdue, task_fine)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42)
        ON CONFLICT (employee_id, month) DO UPDATE SET base = EXCLUDED.base, planned_days = EXCLUDED.planned_days,
          present_days = EXCLUDED.present_days, paid_leave_days = EXCLUDED.paid_leave_days, unpaid_leave_days = EXCLUDED.unpaid_leave_days,
          absent_days = EXCLUDED.absent_days, late_min = EXCLUDED.late_min, day_rate = EXCLUDED.day_rate,
@@ -353,13 +364,14 @@ export class HrPayrollService {
          no_checkout_days = EXCLUDED.no_checkout_days, no_checkout_fine = EXCLUDED.no_checkout_fine, permit_min = EXCLUDED.permit_min,
          permit_days = EXCLUDED.permit_days, permit_fine = EXCLUDED.permit_fine, attendance_pct = EXCLUDED.attendance_pct,
          attendance_bonus = EXCLUDED.attendance_bonus, lesson_late_min = EXCLUDED.lesson_late_min, lesson_fine = EXCLUDED.lesson_fine,
-         weekly_review_missed = EXCLUDED.weekly_review_missed, weekly_review_fine = EXCLUDED.weekly_review_fine, base_full = EXCLUDED.base_full, updated_at = now()`,
+         weekly_review_missed = EXCLUDED.weekly_review_missed, weekly_review_fine = EXCLUDED.weekly_review_fine, base_full = EXCLUDED.base_full,
+         task_overdue = EXCLUDED.task_overdue, task_fine = EXCLUDED.task_fine, updated_at = now()`,
       [emp.id, month, result.base, result.planned, result.present, result.paidLeave, result.unpaidLeave, result.absent,
         result.lateMin, result.dayRate, result.absentDeduction, result.unpaidDeduction, result.lateDeduction, result.probationDeduction, result.adjustmentsTotal, result.net,
         result.lateTimes, result.leaveExtraDays, result.leaveFine, result.examFails, result.examFine, result.absentFine, result.courseFails, result.courseFine,
         result.earlyMin, result.earlyFine, result.breakLateMin, result.breakFine, result.noCheckoutDays, result.noCheckoutFine,
         result.permitMin, result.permitDays, result.permitFine, result.attendancePct, result.attendanceBonus, result.lessonLateMin, result.lessonFine,
-        result.weeklyReviewMissed, result.weeklyReviewFine, result.baseFull],
+        result.weeklyReviewMissed, result.weeklyReviewFine, result.baseFull, result.taskOverdue, result.taskFine],
     );
     await this.saveFines(emp.id, month, result);
     return true;
@@ -379,6 +391,7 @@ export class HrPayrollService {
       lesson: `Darslar jami ${result.lessonLateMin} daqiqa kech boşlandi, ${result.lessonOutside} ta dars hududdan taşqarida tugatildi`,
       permit: `Ruxsat bilan: ${result.permitMin} daqiqa va ${result.permitDays} kun`,
       weekly_review: `Haftalik sörovnoma: ${result.weeklyReviewMissed} ta öquvçi uçun töldirilmadi`,
+      task: `${result.taskOverdue} ta vazifa muddatida bajarilmadi`,
     };
     const prevRows: { kind: FineKind; amount: number; waived: boolean }[] = await this.dataSource.query(
       `SELECT kind, amount::float8 AS amount, cancelled_at IS NOT NULL AS waived FROM hr_fines WHERE employee_id = $1 AND month = $2`, [employeeId, month]);

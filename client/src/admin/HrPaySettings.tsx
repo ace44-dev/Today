@@ -29,14 +29,14 @@ const LABEL: Record<PayField, string> = {
   lateBigPenalty: "Katta kechikiş jarimasi",
   earlyPenaltyPerMin: "Ruxsatsiz erta ketiş (daqiqasiga)", breakPenaltyPerMin: "Tanaffusdan kech qaytiş (daqiqasiga)", noCheckoutPenalty: "Chiqiş belgilanmagan kun",
   permitPenaltyPerMin: "Ruxsat bilan kech/erta (daqiqasiga)", permitDayPenalty: "Ruxsat bilan dam olish kuni",
-  lessonLatePerMin: "Darsga keçikiş (daqiqasiga)", lessonOutsidePenalty: "Darsni filialdan taşqarida tugatiş", weeklyReviewPenalty: "Haftalik sörovnoma (har öquvçi)",
+  lessonLatePerMin: "Darsga keçikiş (daqiqasiga)", lessonOutsidePenalty: "Darsni filialdan taşqarida tugatiş", weeklyReviewPenalty: "Haftalik sörovnoma (har öquvçi)", taskOverduePenalty: "Vazifa muddati (har vazifa)",
 };
 const SUFFIX: Record<PayField, string> = {
   monthlySalary: "söm", probationDays: "kun", probationDailyPay: "söm", testQuestionCount: "ta", passPercent: "%", maxRetries: "marta", testIntervalDays: "kunda bir", latePenaltyPerMin: "söm / daq", lateFreeMin: "daq", vacationDaysPerYear: "kun / yil",
   latePenaltyPerTime: "söm", leaveFreeDaysPerMonth: "kun", leavePenaltyPerDay: "söm / kun", examMinPercent: "%", examPenalty: "söm", absentPenaltyPerDay: "söm / kun", lateBigAfterMin: "daqiqa", lateBigPenalty: "söm", earlyPenaltyPerMin: "söm / daqiqa", breakPenaltyPerMin: "söm / daqiqa", noCheckoutPenalty: "söm / kun", permitPenaltyPerMin: "söm / daqiqa", permitDayPenalty: "söm / kun",
-  lessonLatePerMin: "söm", lessonOutsidePenalty: "söm", weeklyReviewPenalty: "söm",
+  lessonLatePerMin: "söm", lessonOutsidePenalty: "söm", weeklyReviewPenalty: "söm", taskOverduePenalty: "söm",
 };
-const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null, testIntervalDays: null, latePenaltyPerMin: null, lateFreeMin: null, vacationDaysPerYear: null, latePenaltyPerTime: null, leaveFreeDaysPerMonth: null, leavePenaltyPerDay: null, examMinPercent: null, examPenalty: null, absentPenaltyPerDay: null, lateBigAfterMin: null, lateBigPenalty: null, earlyPenaltyPerMin: null, breakPenaltyPerMin: null, noCheckoutPenalty: null, permitPenaltyPerMin: null, permitDayPenalty: null, lessonLatePerMin: null, lessonOutsidePenalty: null, weeklyReviewPenalty: null };
+const EMPTY: PayLayer = { monthlySalary: null, probationDays: null, probationDailyPay: null, testQuestionCount: null, passPercent: null, maxRetries: null, testIntervalDays: null, latePenaltyPerMin: null, lateFreeMin: null, vacationDaysPerYear: null, latePenaltyPerTime: null, leaveFreeDaysPerMonth: null, leavePenaltyPerDay: null, examMinPercent: null, examPenalty: null, absentPenaltyPerDay: null, lateBigAfterMin: null, lateBigPenalty: null, earlyPenaltyPerMin: null, breakPenaltyPerMin: null, noCheckoutPenalty: null, permitPenaltyPerMin: null, permitDayPenalty: null, lessonLatePerMin: null, lessonOutsidePenalty: null, weeklyReviewPenalty: null, taskOverduePenalty: null };
 
 const show = (field: PayField, value: number | null) =>
   value == null ? "—" : MONEY_SHOWN.includes(field) ? money(value) : `${value} ${SUFFIX[field]}`;

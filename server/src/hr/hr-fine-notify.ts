@@ -13,6 +13,7 @@ export const FINE_LABEL: Record<FineKind, string> = {
   permit: 'Ruxsat bilan kelmaslik',
   lesson: 'Darsga keçikiş yoki filialdan taşqarida tugatiş',
   weekly_review: 'Haftalik sörovnoma töldirilmadi',
+  task: 'Vazifa muddatida bajarilmadi',
 };
 
 export type FineIncrease = { kind: FineKind; added: number };
