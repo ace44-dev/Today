@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { MonitorPlay, BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, Landmark, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
@@ -18,36 +18,47 @@ interface NavItem {
   path: string;
   icon: LucideIcon;
   section: string;
-  /** Faqat bosh menejerga. */
-  headOnly?: boolean;
-  /** Faqat oddiy (servis) menejerga, bosh menejerga emas. */
-  serviceOnly?: boolean;
+  /** Kimga: servis menejeri (filialdagi kundalik ish), bosh menejer (guruhlar va nazorat) yoki ikkalasiga. */
+  for: "service" | "head" | "both";
 }
 
-/** Menejer — bitta filial rahbari: vazifani superadmindan oladi, o‘qituvchilarga topshiradi. */
+/**
+ * Menejer paneli ikki rolga alohida (26.12 uchrashuvi):
+ * - servis menejeri: o'quvchini qabul qiladi, guruhga qo'yadi, davomat oladi, ko'chirish yuboradi, o'z o'quvchilarini saqlab qoladi;
+ * - bosh menejer: guruh ochadi, o'qituvchi va menejer biriktiradi, o'qituvchilar bilan ishlaydi, markaz bo'yicha saqlab qolish,
+ *   sinfxona, tadbirlar va do'kon.
+ */
 const navigation: NavItem[] = [
-  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck },
-  { section: "ÖQUVÇI YÖLI", label: "Qabul", path: "/admin/students", icon: UserPlus },
-  { section: "ÖQUVÇI YÖLI", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff },
-  { section: "ÖQUVÇI YÖLI", label: "Öquvçilar", path: "/admin/roster", icon: Users },
-  { section: "ÖQUVÇI YÖLI", label: "Guruhga qöyiş", path: "/admin/deals", icon: Handshake },
-  { section: "ÖQUVÇI YÖLI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound },
-  { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft, serviceOnly: true },
-  { section: "DAVOMAT", label: "Öquvçilar davomati", path: "/admin/attendance", icon: CalendarCheck },
-  { section: "DAVOMAT", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay },
-  { section: "DAVOMAT", label: "Xodimlar davomati", path: "/admin/staff-attendance", icon: UserCheck },
-  { section: "DAVOMAT", label: "Xodim ruxsatlari", path: "/admin/staff-leaves", icon: CalendarClock },
-  { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2 },
-  { section: "NATIJA VA MOLIYA", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap },
-  { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays },
-  { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet },
-  { section: "NATIJA VA MOLIYA", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck },
-  { section: "NATIJA VA MOLIYA", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus },
-  { section: "NATIJA VA MOLIYA", label: "Avans / Qarz", path: "/admin/credit", icon: Landmark },
-  { section: "NATIJA VA MOLIYA", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, headOnly: true },
-  { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, headOnly: true },
-  { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
-  { section: "SOZLASH", label: "Dökon", path: "/admin/shop", icon: Gift, headOnly: true },
+  { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, for: "both" },
+  { section: "ÖQUVÇI YÖLI", label: "Qabul", path: "/admin/students", icon: UserPlus, for: "service" },
+  { section: "ÖQUVÇI YÖLI", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff, for: "service" },
+  { section: "ÖQUVÇI YÖLI", label: "Öquvçilar", path: "/admin/roster", icon: Users, for: "service" },
+  { section: "ÖQUVÇI YÖLI", label: "Guruhga qöyiş", path: "/admin/deals", icon: Handshake, for: "service" },
+  { section: "ÖQUVÇI YÖLI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, for: "service" },
+  { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft, for: "service" },
+  { section: "DAVOMAT", label: "Öquvçilar davomati", path: "/admin/attendance", icon: CalendarCheck, for: "service" },
+  { section: "DAVOMAT", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, for: "service" },
+  { section: "DAVOMAT", label: "Xodimlar davomati", path: "/admin/staff-attendance", icon: UserCheck, for: "service" },
+  { section: "DAVOMAT", label: "Xodim ruxsatlari", path: "/admin/staff-leaves", icon: CalendarClock, for: "service" },
+  { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2, for: "service" },
+  { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet, for: "service" },
+  { section: "NATIJA VA MOLIYA", label: "Saqlab qoliş", path: "/admin/retention", icon: UserCheck, for: "service" },
+  { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, for: "service" },
+
+  { section: "GURUHLAR", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, for: "head" },
+  { section: "GURUHLAR", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap, for: "head" },
+  { section: "NAZORAT", label: "Saqlab qoliş", path: "/admin/retention", icon: UserCheck, for: "head" },
+  { section: "NAZORAT", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, for: "head" },
+  { section: "NAZORAT", label: "Natijalar", path: "/admin/results", icon: FileCheck2, for: "head" },
+  { section: "NAZORAT", label: "Xodim ruxsatlari", path: "/admin/staff-leaves", icon: CalendarClock, for: "head" },
+  { section: "NAZORAT", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, for: "head" },
+  { section: "MARKAZ", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, for: "head" },
+  { section: "MARKAZ", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, for: "head" },
+  { section: "MARKAZ", label: "Dökon", path: "/admin/shop", icon: Gift, for: "head" },
+
+  { section: "BOŞQA", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, for: "both" },
+  { section: "BOŞQA", label: "Avans / Qarz", path: "/admin/credit", icon: Landmark, for: "both" },
+  { section: "BOŞQA", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, for: "service" },
 ];
 
 const COLLAPSE_KEY = "mg-collapsed";
@@ -66,10 +77,14 @@ export default function ManagerLayout() {
   const user = getAdminUser();
   const branch = user?.branchName?.trim();
   const roleName = user?.role === "head_manager" ? "Bosh menejer" : "Menejer";
+  const panelName = user?.role === "head_manager" ? "Bosh menejer paneli" : "Menejer paneli";
   const { pathname } = useLocation();
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
-  const visibleNav = navigation.filter((item) => (!item.headOnly || user?.role === "head_manager") && (!item.serviceOnly || user?.role !== "head_manager"));
+  const isHead = user?.role === "head_manager";
+  const visibleNav = navigation.filter((item) => item.for === "both" || item.for === (isHead ? "head" : "service"));
+  // Boshqa rolning sahifasiga to'g'ridan-to'g'ri havola bilan kirilsa, o'z menyusining birinchi sahifasiga qaytadi.
+  const foreign = navigation.some((item) => isHere(item.path)) && !visibleNav.some((item) => isHere(item.path));
   const sections = Array.from(new Set(visibleNav.map((item) => item.section)));
   const untested = useUntestedCount(true);
   useEffect(() => { setDrawer(false); }, [pathname]);
@@ -78,17 +93,17 @@ export default function ManagerLayout() {
     <div className={`mg-app mg-t-glass${collapsed ? " is-collapsed" : ""}${drawer ? " has-drawer" : ""}`}>
       <button type="button" className="mg-backdrop" aria-label="Menyuni yopiş" onClick={() => setDrawer(false)} />
       <aside className={`mg-sidebar${drawer ? " is-open" : ""}`}>
-        <a href={panelPath(navigation[0].path)} className="mg-brand" title="Today Ta’lim — Menejer paneli">
+        <a href={panelPath(visibleNav[0].path)} className="mg-brand" title={`Today Ta’lim — ${panelName}`}>
           <span className="mg-brand-mark"><GraduationCap size={22} /></span>
           <span>
             <b>Today Ta’lim</b>
-            <small>MENEJER PANELI</small>
+            <small>{panelName.toUpperCase()}</small>
           </span>
         </a>
 
         <nav className="mg-nav" aria-label="Menejer menyusi">
           {sections.map((section) => (
-            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen={section !== "SOZLASH"} hasActive={visibleNav.some((item) => item.section === section && isHere(item.path))}>
+            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen hasActive={visibleNav.some((item) => item.section === section && isHere(item.path))}>
               {visibleNav.filter((item) => item.section === section).map(({ label, path, icon: Icon }) => (
                 <NavLink
                   key={path}
@@ -125,8 +140,8 @@ export default function ManagerLayout() {
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : 'Filial boşqaruvi'}</span>
-            <h1>Menejer paneli</h1>
+            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : isHead ? 'Barça filiallar' : 'Filial boşqaruvi'}</span>
+            <h1>{panelName}</h1>
             </div>
           </div>
           <div className="mg-topbar-right">
@@ -139,7 +154,7 @@ export default function ManagerLayout() {
         </header>
 
         <section className="mg-content">
-          <Outlet />
+          {foreign ? <Navigate to={panelPath(visibleNav[0].path)} replace /> : <Outlet />}
         </section>
       </main>
     </div>
