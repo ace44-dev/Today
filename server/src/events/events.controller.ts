@@ -23,22 +23,23 @@ export class EventsController {
     return this.events.list(request.user!, scope);
   }
 
+  // Tadbirni bosh menejer rejalashtiradi va yakunlaydi; davomatni menejer ham belgilaydi.
   @Post()
-  @Roles('superadmin', 'manager', 'head_manager')
+  @Roles('superadmin', 'head_manager')
   create(@Body() dto: CreateEventDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.events.create(dto, request.user!.sub, scope);
   }
 
   @Post(':id/complete')
   @FilialOwned('events')
-  @Roles('superadmin', 'manager', 'head_manager')
+  @Roles('superadmin', 'head_manager')
   complete(@Param('id', ID) id: number) {
     return this.events.complete(id);
   }
 
   @Post(':id/cancel')
   @FilialOwned('events')
-  @Roles('superadmin', 'manager', 'head_manager')
+  @Roles('superadmin', 'head_manager')
   cancel(@Param('id', ID) id: number) {
     return this.events.cancel(id);
   }

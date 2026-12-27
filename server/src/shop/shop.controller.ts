@@ -8,7 +8,8 @@ import { CreateShopItemDto, ShopService, UpdateShopItemDto } from './shop.servic
 @ApiTags('Shop')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('superadmin', 'manager', 'head_manager')
+// Do'konni (coin, vaucherlar) bosh menejer boshqaradi.
+@Roles('superadmin', 'head_manager')
 @Controller('shop-items')
 export class ShopController {
   constructor(private readonly shop: ShopService) {}

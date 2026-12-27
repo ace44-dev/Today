@@ -45,9 +45,9 @@ const navigation: NavItem[] = [
   { section: "NATIJA VA MOLIYA", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus },
   { section: "NATIJA VA MOLIYA", label: "Avans / Qarz", path: "/admin/credit", icon: Landmark },
   { section: "NATIJA VA MOLIYA", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, headOnly: true },
-  { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen },
+  { section: "SOZLASH", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, headOnly: true },
   { section: "SOZLASH", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck },
-  { section: "SOZLASH", label: "Dökon", path: "/admin/shop", icon: Gift },
+  { section: "SOZLASH", label: "Dökon", path: "/admin/shop", icon: Gift, headOnly: true },
 ];
 
 const COLLAPSE_KEY = "mg-collapsed";

@@ -7,6 +7,7 @@ import { assetUrl } from '../services/siteApi';
 import '../teacher/teacher-results.css';
 import { ModalEffects, PageHeader } from './ui';
 import TimeInput from '../components/TimeInput';
+import { getAdminUser } from '../services/auth';
 
 type RoleDraft = { name: string; kpi: number; slots: number };
 const emptyRole = (): RoleDraft => ({ name: '', kpi: 5, slots: 1 });
@@ -15,6 +16,8 @@ const statusLabel = { active: 'Faol', completed: 'Yakunlangan', cancelled: 'Beko
 
 export default function EventsManagePage() {
   const { events, appeals } = useEvents();
+  // Tadbirni bosh menejer rejalashtiradi va yakunlaydi; menejer faqat qatnaşuv va e'tirozlarni belgilaydi.
+  const canPlan = ['superadmin', 'head_manager'].includes(getAdminUser()?.role ?? '');
   const [responses, setResponses] = useState<Record<string, string>>({});
   const pending = appeals.filter((appeal) => appeal.status === 'pending');
   const resolved = appeals.filter((appeal) => appeal.status !== 'pending');
@@ -51,8 +54,8 @@ export default function EventsManagePage() {
     <PageHeader
       icon={<CalendarDays size={24} />}
       title="Tadbirlar"
-      description="Tadbir va rollarni yarating. Tadbir yakunlanganda qatnaşgan öqituvçilarga rol KPI’si beriladi."
-      actions={<button type="button" className="results-primary" onClick={() => { setFormError(''); setNotice(''); setOpen(true); }}><Plus size={17} /> Yangi tadbir</button>}
+      description={canPlan ? "Tadbir va rollarni yarating. Tadbir yakunlanganda qatnaşgan öqituvçilarga rol KPI’si beriladi." : "Tadbirlarni bosh menejer rejalaştiradi. Siz qatnaşganlarni va e’tirozlarni belgilaysiz."}
+      actions={canPlan && <button type="button" className="results-primary" onClick={() => { setFormError(''); setNotice(''); setOpen(true); }}><Plus size={17} /> Yangi tadbir</button>}
     />
     {error && <p className="results-alert" role="alert">{error}</p>}
     {notice && <p className="results-notice" role="status">{notice}</p>}
@@ -94,7 +97,7 @@ export default function EventsManagePage() {
               </label>)}
             </div>)}
           </div>
-          {event.status === 'active' && <div className="results-side">
+          {canPlan && event.status === 'active' && <div className="results-side">
             <button type="button" className="results-primary" onClick={() => act(completeEvent(event.id), 'Tadbir yakunlandi, qatnaşgan öqituvçilarga KPI berildi.')}>Yakunlaş</button>
             <button type="button" className="results-secondary" onClick={() => act(cancelEvent(event.id), 'Tadbir bekor qilindi.')}>Bekor qiliş</button>
           </div>}

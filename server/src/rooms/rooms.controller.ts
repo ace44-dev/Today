@@ -31,13 +31,13 @@ export class RoomsController {
   }
 
   @Post()
-  @Roles('superadmin', 'manager', 'head_manager')
+  @Roles('superadmin', 'head_manager')
   create(@Body() dto: CreateRoomDto, @CurrentFilial() scope: FilialScope) {
     return this.roomsService.create(dto, scope);
   }
 
   @Patch(':id')
-  @Roles('superadmin', 'manager', 'head_manager')
+  @Roles('superadmin', 'head_manager')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateRoomDto) {
     return this.roomsService.update(id, dto);
   }
