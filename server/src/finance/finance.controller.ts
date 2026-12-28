@@ -122,6 +122,32 @@ export class FinanceController {
     return this.financeService.listExpenses(from, to, { q, category, paging: parsePage(page, pageSize) }, scope!);
   }
 
+  /** Xarajatlarni yuklab olish: PDF (chop etish sahifasi) uchun ma'lumot. */
+  @Get('expenses/export')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
+  exportExpensesData(@Query('from') from?: string, @Query('to') to?: string, @Query('category') category?: string, @CurrentFilial() scope?: FilialScope) {
+    return this.financeService.expenseExport(from, to, category, scope!);
+  }
+
+  /** Xarajatlarni yuklab olish: Excel. */
+  @Get('expenses/export.xlsx')
+  @Roles('superadmin', 'accountant', 'chief_accountant')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(20, 60)
+  async exportExpensesXlsx(
+    @Res({ passthrough: true }) response: Response,
+    @Query('from') from?: string, @Query('to') to?: string, @Query('category') category?: string,
+    @CurrentFilial() scope?: FilialScope,
+  ) {
+    const { buffer, filename } = await this.report.buildExpenses(from, to, category, scope!);
+    response.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+    });
+    return new StreamableFile(buffer);
+  }
+
   @Post('expenses')
   @Roles('superadmin', 'accountant', 'chief_accountant')
   createExpense(@Body() dto: CreateExpenseDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {

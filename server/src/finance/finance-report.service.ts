@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import ExcelJS from 'exceljs';
 import { FinanceService } from './finance.service.js';
+import { expenseMethodLabel } from './expense-export-logic.js';
 
 const MONEY = '#,##0';
 const HEAD_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
@@ -127,6 +128,49 @@ export class FinanceReportService {
 
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());
     return { buffer, filename: `moliya-hisobot-${data.range.from}_${data.range.to}.xlsx` };
+  }
+
+  /** Xarajatlar (.xlsx): ro'yxat va turlar bo'yicha xulosa. */
+  async buildExpenses(from: string | undefined, to: string | undefined, category: string | undefined, scope: FilialScope) {
+    const data = await this.finance.expenseExport(from, to, category, scope);
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Today Ta’lim';
+    wb.created = new Date();
+    const many = data.filialCount > 1;
+
+    const list = wb.addWorksheet('Xarajatlar', { views: [{ state: 'frozen', ySplit: 1 }] });
+    list.columns = [
+      { header: 'Sana', key: 'spentAt', width: 13 },
+      ...(many ? [{ header: 'Filial', key: 'filialName', width: 16 }] : []),
+      { header: 'Turi', key: 'category', width: 24 },
+      { header: 'Nimaga (izoh)', key: 'note', width: 42 },
+      { header: 'Qaysi puldan', key: 'method', width: 13 },
+      { header: 'Summa', key: 'amount', width: 16, style: { numFmt: MONEY } },
+      { header: 'Kiritdi', key: 'createdByName', width: 22 },
+    ];
+    const cols = many ? 7 : 6;
+    const sumCol = many ? 6 : 5;
+    this.styleHead(list.getRow(1), cols);
+    for (const row of data.rows) {
+      list.addRow({ ...row, spentAt: row.spentAt.slice(0, 10).split('-').reverse().join('.'), filialName: row.filialName ?? '', note: row.note ?? '',
+        method: expenseMethodLabel(row.method), createdByName: row.createdByName ?? '' });
+    }
+    this.addTotal(list, data.rows.length, sumCol, 'Jami', data.total, sumCol - 1);
+    if (data.rows.length) list.autoFilter = { from: 'A1', to: `${list.getColumn(cols).letter}${data.rows.length + 1}` };
+
+    const byType = wb.addWorksheet('Turlar böyiça', { views: [{ state: 'frozen', ySplit: 1 }] });
+    byType.columns = [
+      { header: 'Turi', key: 'category', width: 28 },
+      { header: 'Neçta', key: 'count', width: 10 },
+      { header: 'Summa', key: 'amount', width: 18, style: { numFmt: MONEY } },
+      { header: 'Ulushi, %', key: 'percent', width: 12 },
+    ];
+    this.styleHead(byType.getRow(1), 4);
+    for (const g of data.groups) byType.addRow(g);
+    this.addTotal(byType, data.groups.length, 3, 'Jami', data.total, 1);
+
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    return { buffer, filename: `xarajatlar-${data.from}_${data.to}.xlsx` };
   }
 
   private styleHead(row: ExcelJS.Row, cols: number) {

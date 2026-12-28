@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { compact, pctText, share, useCountUp } from "./analytics-utils";
+import "./analytics.css";
 
 /* ---------- Umumiy yordamchilar ---------- */
 

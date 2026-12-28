@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, Gavel, Pencil, Plus, Receipt, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
+import { Download, FileText, Gavel, Pencil, Plus, Receipt, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
 import { usePaymentMethods } from "../lib/paymentMethods";
 import { displayPhone } from "../lib/phone";
 import {
@@ -24,7 +24,7 @@ import {
 import FilialTag from "../components/FilialTag";
 import { getGroups, getStudents, type Group, type Student } from "../services/api";
 import { getUserRole } from "../services/auth";
-import { downloadFinanceReport } from "../services/financeReport";
+import { downloadExpensesXlsx, downloadFinanceReport, printExpenses } from "../services/financeReport";
 import { useLegal } from "../legal/useLegal";
 import { createCase, hasOpenCase } from "../legal/legalStore";
 import { formatIsoDate } from "../services/dates";
@@ -136,6 +136,19 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
     }
   }
 
+  async function exportExpenses(kind: "xlsx" | "pdf") {
+    setActionError("");
+    setExporting(true);
+    try {
+      if (kind === "xlsx") await downloadExpensesXlsx(from, to);
+      else await printExpenses(from, to);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Xarajatlarni tayyorlab bölmadi.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const busy = activeList ? activeList.loading && activeList.items.length === 0 : false;
 
   const tabs: { value: Tab; label: string }[] = [
@@ -211,6 +224,10 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
           {canSeeAll && !expensesOnly && <button type="button" onClick={() => void exportExcel()} disabled={exporting} title={`Davr: ${from} — ${to}`} className={secondaryButton}><Download size={16} /> {exporting ? "Tayyorlanmoqda…" : "Excel hisobot"}</button>}
           {tab === "debts" && <button type="button" onClick={() => void exportDebts()} disabled={debtsList.total === 0} className={secondaryButton}><Download size={16} /> CSV</button>}
           {tab === "payments" && <button type="button" onClick={() => setAdding("payment")} className={primaryButton}><Plus size={16} /> Tölov qabul qiliş</button>}
+          {(expensesOnly || tab === "expenses") && <>
+            <button type="button" onClick={() => void exportExpenses("xlsx")} disabled={exporting} title={`Davr: ${formatIsoDate(from)} — ${formatIsoDate(to)}`} className={secondaryButton}><Download size={16} /> Excel</button>
+            <button type="button" onClick={() => void exportExpenses("pdf")} disabled={exporting} title="Çop etiş oynasida «PDF sifatida saqlaş» ni tanlang" className={secondaryButton}><FileText size={16} /> PDF</button>
+          </>}
           {tab === "expenses" && <button type="button" onClick={() => setAdding("expense")} className={primaryButton}><Plus size={16} /> Xarajat</button>}
         </div>
       </div>

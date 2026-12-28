@@ -27,9 +27,12 @@ export function PageHeader({ icon, title, description, actions }: { icon: ReactN
 
 export const money = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} söm`;
 
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+/** Mahalliy (Toshkent) sana: UTC bo'yicha olinsa, tun 00:00–05:00 da kechagi kun chiqib qoladi. */
+const localIso = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
-export const daysAgoIso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+export const todayIso = () => localIso(new Date());
+
+export const daysAgoIso = (days: number) => localIso(new Date(Date.now() - days * 86_400_000));
 
 export function Badge({ className, children }: { className: string; children: ReactNode }) {
   return <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${className}`}>{children}</span>;

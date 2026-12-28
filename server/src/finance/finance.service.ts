@@ -20,6 +20,7 @@ import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CourseCatalogService } from '../course-catalog/course-catalog.service.js';
 import { PAYMENT_METHOD_LABEL_MAX, type CreateExpenseDto, type CreatePaymentDto, type UpdateExpenseDto, type UpdatePaymentDto, type UpdatePaymentMethodDto } from './finance.dto.js';
+import { groupExpenses } from './expense-export-logic.js';
 
 const PAYMENT_SELECT = `
   SELECT p.id, p.filial_id AS "filialId", p.student_id AS "studentId", s.full_name AS "studentName",
@@ -504,6 +505,24 @@ export class FinanceService {
   // ---- Excel hisobot uchun ma'lumot ----
 
   /** Davr bo'yicha barcha to'lov va xarajatlar (sahifalashsiz, har biri 20 000 tagacha), joriy qarzlar va 12 oylik xulosa. */
+  /** Xarajatlarni yuklab olish (Excel va PDF): davr, ixtiyoriy turi, filial nomi bilan; turlar bo'yicha xulosa. */
+  async expenseExport(from: string | undefined, to: string | undefined, category: string | undefined, scope: FilialScope) {
+    const range = this.range(from, to);
+    if (range.from > range.to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
+    const cat = category?.trim() || null;
+    const rows: Array<{ spentAt: string; filialName: string | null; category: string; note: string | null; method: string | null; amount: number; createdByName: string | null }> =
+      await this.dataSource.query(
+        `SELECT e.spent_at::text AS "spentAt", f.name AS "filialName", e.category, e.note, e.method, e.amount::float8 AS amount,
+                u.full_name AS "createdByName"
+           FROM expenses e LEFT JOIN users u ON u.id = e.created_by LEFT JOIN filials f ON f.id = e.filial_id
+          WHERE e.spent_at >= $1::date AND e.spent_at <= $2::date AND e.filial_id = ANY($3::int[])
+            AND ($4::text IS NULL OR lower(trim(e.category)) = lower($4))
+          ORDER BY e.spent_at, e.id LIMIT 20000`,
+        [range.from, range.to, scope.ids, cat]);
+    const total = rows.reduce((s, r) => s + r.amount, 0);
+    return { from: range.from, to: range.to, category: cat, rows, groups: groupExpenses(rows), total, filialCount: scope.ids.length };
+  }
+
   async reportData(from: string | undefined, to: string | undefined, scope: FilialScope, owner?: GroupOwner) {
     const range = this.range(from, to);
     if (range.from > range.to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');

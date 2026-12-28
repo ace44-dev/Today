@@ -4,6 +4,7 @@ import { BookOpen, Boxes, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { getBookEconomics, getExpenseStats, type BookEconomics, type ExpenseStats } from "../services/academicApi";
 import { Columns, Num, Shares } from "./analytics-charts";
 import { compact, pctText } from "./analytics-utils";
+import "./analytics.css";
 
 const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyun", "iyul", "avg", "sen", "okt", "noy", "dek"];
 const monthLabel = (value: string) => `${MONTHS[Number(value.slice(5, 7)) - 1]} ${value.slice(2, 4)}`;
