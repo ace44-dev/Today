@@ -1,14 +1,17 @@
 import { ForbiddenException } from '@nestjs/common';
 
 /** Rolning filialga munosabati: markaziy rollar hamma filialni ko'radi, qolganlari faqat o'ziniki. */
-export const CENTRAL_ROLES = ['superadmin', 'warehouse', 'publisher', 'author', 'hr', 'head_manager', 'chief_accountant', 'head_teacher', 'sales'] as const;
+export const CENTRAL_ROLES = ['superadmin', 'warehouse', 'publisher', 'author', 'hr', 'head_teacher', 'sales'] as const;
 /** Markaziy, lekin xohlasa bitta filialga biriktiriladigan rollar (sotuvchi: hamma lidni ko'radi, hisobotda filiali ko'rinadi). */
 export const OPTIONAL_FILIAL_ROLES = ['sales'] as const;
 export const isOptionalFilialRole = (role: string) => (OPTIONAL_FILIAL_ROLES as readonly string[]).includes(role);
+/** Bosh menejer va bosh moliyachi — har filialda bittadan. Filialga biriktirilmagan eski hisoblar (filial_id NULL) tahrirlanguncha hamma filialni ko'rishda davom etadi. */
+export const BRANCH_HEAD_ROLES = ['head_manager', 'chief_accountant'] as const;
+export const isBranchHeadRole = (role: string) => (BRANCH_HEAD_ROLES as readonly string[]).includes(role);
 /** Faqat `yurist` bir nechta filialga biriktirilishi mumkin. */
 export const MULTI_FILIAL_ROLES = ['yurist'] as const;
 /** Filial tanlash majburiy rollar (markaziy bo'lmagan hamma xodim). */
-export const FILIAL_ROLES = ['manager', 'examiner', 'accountant', 'teacher', 'support_teacher', 'tablet', 'branch', 'yurist', 'project_manager'] as const;
+export const FILIAL_ROLES = ['manager', 'head_manager', 'chief_accountant', 'examiner', 'accountant', 'teacher', 'support_teacher', 'tablet', 'branch', 'yurist', 'project_manager'] as const;
 
 export const isCentralRole = (role: string) => (CENTRAL_ROLES as readonly string[]).includes(role);
 export const isFilialRole = (role: string) => (FILIAL_ROLES as readonly string[]).includes(role);

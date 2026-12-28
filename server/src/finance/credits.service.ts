@@ -160,12 +160,12 @@ export class CreditsService {
            VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8) RETURNING id`,
           [userId, user?.filialId ?? null, dto.amount, dto.months, (dto.reason ?? '').trim(), profile.basis, profile.limit, JSON.stringify({ criteria: profile.criteria, tenureMonths: profile.tenureMonths })]);
         await this.event(db, row.id, userId, 'requested', `${money(dto.amount)}, ${dto.months} oy`);
-        // 1-bosqich: Bosh moliyachi (markaziy, filiali yo'q). U yo'q bo'lsa — to'g'ridan-to'g'ri Yoshulliga.
-        const hasChief = await this.hasChief(db);
+        // 1-bosqich: shu filial bosh moliyachisi. U yo'q bo'lsa — to'g'ridan-to'g'ri Yoshulliga.
+        const hasChief = await this.hasChief(db, user?.filialId ?? null);
         await db.query(
           `INSERT INTO user_notifications (user_id, kind, title, body)
-           SELECT u.id, 'credit', $1, $2 FROM users u WHERE u.is_active AND u.role = $3 AND u.filial_id IS NULL`,
-          [`Yangi avans / qarz so‘rovi: ${profile.fullName}`, `${money(dto.amount)}, ${dto.months} oy. «Avans / Qarz so‘rovlari» bölimida ko‘ring.`, hasChief ? 'chief_accountant' : 'superadmin']);
+           SELECT u.id, 'credit', $1, $2 FROM users u WHERE u.is_active AND u.role = $3 AND ($4::int IS NULL OR u.filial_id IS NULL OR u.filial_id = $4::int)`,
+          [`Yangi avans / qarz so‘rovi: ${profile.fullName}`, `${money(dto.amount)}, ${dto.months} oy. «Avans / Qarz so‘rovlari» bölimida ko‘ring.`, hasChief ? 'chief_accountant' : 'superadmin', user?.filialId ?? null]);
         return row;
       });
       return this.one(loan.id);
@@ -219,8 +219,8 @@ export class CreditsService {
     return db.query(`INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'credit', $2, $3)`, [userId, title, body]);
   }
 
-  private async hasChief(db: DataSource | EntityManager = this.dataSource) {
-    const [row] = await db.query(`SELECT 1 FROM users WHERE is_active AND role = 'chief_accountant' AND filial_id IS NULL LIMIT 1`);
+  private async hasChief(db: DataSource | EntityManager, filialId: number | null) {
+    const [row] = await db.query(`SELECT 1 FROM users WHERE is_active AND role = 'chief_accountant' AND ($1::int IS NULL OR filial_id IS NULL OR filial_id = $1::int) LIMIT 1`, [filialId]);
     return Boolean(row);
   }
 
@@ -257,10 +257,10 @@ export class CreditsService {
     const note = (dto.note ?? '').trim();
     if (dto.decision === 'rejected' && note.length < 3) throw new BadRequestException('Rad etiş sababini yozing.');
     await this.dataSource.transaction(async (db) => {
-      const [loan] = await db.query(`SELECT id, user_id AS "userId", amount::float8 AS amount, months, basis::float8 AS basis, status FROM credit_loans WHERE id = $1 FOR UPDATE`, [id]);
+      const [loan] = await db.query(`SELECT id, user_id AS "userId", amount::float8 AS amount, months, basis::float8 AS basis, status, filial_id AS "filialId" FROM credit_loans WHERE id = $1 FOR UPDATE`, [id]);
       if (!loan) throw new NotFoundException('So‘rov topilmadi.');
       if (loan.status !== 'pending' && loan.status !== 'reviewed') throw new ConflictException('So‘rov allaqachon ko‘rib chiqilgan.');
-      if (dto.decision === 'approved' && loan.status === 'pending' && (await this.hasChief(db))) {
+      if (dto.decision === 'approved' && loan.status === 'pending' && (await this.hasChief(db, loan.filialId ?? null))) {
         throw new ConflictException('Avval Bosh moliyachi ko‘rib chiqişi kerak.');
       }
       let amount = loan.amount;

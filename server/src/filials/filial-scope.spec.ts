@@ -27,6 +27,10 @@ describe('rol guruhlari', () => {
   it('markaziy, filialga bog‘liq va ko‘p filialli rollarni ajratadi', () => {
     expect(isCentralRole('superadmin')).toBe(true);
     expect(isCentralRole('manager')).toBe(false);
+    expect(isCentralRole('head_manager')).toBe(false);
+    expect(isCentralRole('chief_accountant')).toBe(false);
+    expect(isFilialRole('head_manager')).toBe(true);
+    expect(isFilialRole('chief_accountant')).toBe(true);
     expect(isFilialRole('manager')).toBe(true);
     expect(isFilialRole('warehouse')).toBe(false);
     expect(isMultiFilialRole('yurist')).toBe(true);

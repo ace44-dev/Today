@@ -143,7 +143,8 @@ export class FinanceControlService {
     const handovers = await this.handoverList('h.from_user_id = $1 OR h.to_user_id = $1', [userId], 50);
     const targets = await this.handoverTargetsFor(userId);
     const recipients = await this.dataSource.query(
-      `SELECT id, full_name AS "fullName", role FROM users WHERE is_active AND role = ANY($2::text[]) AND id <> $1 ORDER BY role, full_name`, [userId, targets]);
+      `SELECT id, full_name AS "fullName", role FROM users WHERE is_active AND role = ANY($2::text[]) AND id <> $1
+          AND (role <> 'chief_accountant' OR filial_id IS NULL OR filial_id IS NOT DISTINCT FROM (SELECT filial_id FROM users WHERE id = $1)) ORDER BY role, full_name`, [userId, targets]);
     const [cover] = await this.dataSource.query(
       `SELECT count(*)::int AS n FROM owner_covers WHERE cover_user_id = $1 AND cancelled_at IS NULL
           AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN date_from AND date_to`, [userId]);
@@ -165,7 +166,7 @@ export class FinanceControlService {
   /** Kimga pul topshirish mumkin: kassa zanjiri bo'yicha (cash-chain.ts). */
   private async handoverTargetsFor(userId: number) {
     const [row] = await this.dataSource.query(
-      `SELECT u.role, EXISTS (SELECT 1 FROM users c WHERE c.role = 'chief_accountant' AND c.is_active AND c.id <> u.id) AS "hasChief"
+      `SELECT u.role, EXISTS (SELECT 1 FROM users c WHERE c.role = 'chief_accountant' AND c.is_active AND c.id <> u.id AND (c.filial_id IS NULL OR c.filial_id IS NOT DISTINCT FROM u.filial_id)) AS "hasChief"
          FROM users u WHERE u.id = $1`, [userId]);
     return handoverTargets(row?.role ?? '', Boolean(row?.hasChief));
   }
@@ -173,7 +174,8 @@ export class FinanceControlService {
   async createHandover(userId: number, dto: { toUserId: number; amount: number; note?: string }) {
     if (!(dto.amount > 0)) throw new BadRequestException('Summa notöğri');
     const targets = await this.handoverTargetsFor(userId);
-    const [to] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND is_active AND role = ANY($2::text[])`, [dto.toUserId, targets]);
+    const [to] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND is_active AND role = ANY($2::text[])
+        AND (role <> 'chief_accountant' OR filial_id IS NULL OR filial_id IS NOT DISTINCT FROM (SELECT filial_id FROM users WHERE id = $3))`, [dto.toUserId, targets, userId]);
     if (!to || to.id === userId) {
       throw new BadRequestException(targets[0] === 'chief_accountant' ? 'Pulni faqat bosh moliyaçiga topşirasiz' : 'Pulni faqat Yoshulliga topşirasiz');
     }

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { JwtPayload } from '../auth/guards/jwt-auth.guard.js';
-import { buildScope, isCentralRole, isMultiFilialRole, type FilialScope } from './filial-scope.js';
+import { buildScope, isBranchHeadRole, isCentralRole, isMultiFilialRole, type FilialScope } from './filial-scope.js';
 
 const TTL_MS = 30_000;
 
@@ -34,6 +34,11 @@ export class FilialScopeService {
         `SELECT f.id FROM users u JOIN filials f ON f.id = u.filial_id WHERE u.id = $1 AND f.is_active`,
         [user.sub],
       );
+    }
+    // Eski (filialga biriktirilmagan) bosh menejer / bosh moliyachi hisoblari hamma filialni ko'rishda davom etadi.
+    if (!rows.length && isBranchHeadRole(user.role)) {
+      const [self] = await this.dataSource.query(`SELECT filial_id FROM users WHERE id = $1`, [user.sub]);
+      if (self && self.filial_id === null) rows = await this.dataSource.query(`SELECT id FROM filials WHERE is_active ORDER BY id`);
     }
     const ids = rows.map((row) => Number(row.id));
     this.cache.set(user.sub, { at: Date.now(), ids });

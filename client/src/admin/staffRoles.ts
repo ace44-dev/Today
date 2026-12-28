@@ -2,7 +2,7 @@ import type { StaffUser } from "../services/api";
 
 export const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "superadmin", label: "Yoshulli" },
-  { value: "manager", label: "Menejer (qabul)" },
+  { value: "manager", label: "Menejer (servis)" },
   { value: "examiner", label: "Examiner (imtihon)" },
   { value: "publisher", label: "Naşriyot (tipografiya)" },
   { value: "teacher", label: "Öqituvçi" },
@@ -13,8 +13,8 @@ export const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "yurist", label: "Yurist (yuridik bölim)" },
   { value: "accountant", label: "Buxgalter (moliya)" },
   { value: "hr", label: "HR (kadrlar bölimi)" },
-  { value: "head_manager", label: "Bosh menejer (hamma filial)" },
-  { value: "chief_accountant", label: "Bosh moliyachi (hamma filial)" },
+  { value: "head_manager", label: "Bosh menejer" },
+  { value: "chief_accountant", label: "Bosh moliyachi" },
   { value: "head_teacher", label: "Head teacher (akademik nazorat)" },
   { value: "support_teacher", label: "Support teacher (qoldirilgan darslar)" },
   { value: "sales", label: "Sotuv (saytdan kelgan arizalar, qöng‘iroqlar)" },
