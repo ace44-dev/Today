@@ -40,6 +40,8 @@ export class UpdateProjectStudentDto {
   @IsOptional() @IsNumber() @Min(1000) coursePrice?: number;
   @IsOptional() @IsNumber() @Min(0) stateMonthly?: number;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+  /** Loyiha boshlanish sanasi; markazdagi guruhdan o'tgan bo'lsa guruhdagi o'tish kuni ham o'zgaradi. */
+  @IsOptional() @IsISO8601({ strict: true }) startDate?: string;
 }
 
 export class LeaveDto {

@@ -79,6 +79,8 @@ export type LedgerRow = Period & {
   due: number; received: number; net: number;
   expectedState: number; expectedDiff: number; receivedState: number; receivedDiff: number;
   attendancePct: number | null; ended: boolean; teacher: number; teacherMonth: string | null;
+  /** Tizimgacha hisob-kitob qilingan davr: undan pul kutilmaydi, o'qituvchiga yozilmaydi. */
+  settled: boolean;
 };
 
 /**
@@ -87,20 +89,22 @@ export type LedgerRow = Period & {
  * - `diff` va `state` to'lovi aniq davrga yoziladi.
  * - O'qituvchi ulushi faqat davr tugagach va pul tushgan bo'lsa yoziladi; oyi davr tugashi yoki oxirgi to'lov sanasi (qaysi keyin bo'lsa).
  * - Ketgan o'quvchida (`leftAt`) ketgan kunidan keyin boshlanadigan davlat davrlari olinmaydi; o'zi to'laydigan davrlar qoladi.
+ * - `settledBefore` dan oldin tugagan davrlar tizimgacha yopilgan: ulardan pul kutilmaydi va o'qituvchiga yozilmaydi.
  */
 export function ledger(input: {
   start: string; selfMonths: number; stateMonths: number; coursePrice: number; stateMonthly: number;
   minAttendancePct: number; teacherPct: number; payments: LedgerPayment[]; attendance: { day: string; present: boolean }[];
-  today: string; leftAt?: string | null;
+  today: string; leftAt?: string | null; settledBefore?: string | null;
 }): LedgerRow[] {
   const list = periods(input.start, input.selfMonths, input.stateMonths)
     .filter((p) => !(p.kind === 'state' && input.leftAt && p.from > input.leftAt));
   const rows = list.map((p) => {
     const days = input.attendance.filter((a) => a.day >= p.from && a.day <= p.to);
     const att = attendancePct(days.filter((a) => a.present).length, days.length);
-    const exp = p.kind === 'state' ? expectedState({ coursePrice: input.coursePrice, stateMonthly: input.stateMonthly, attendancePct: att, minAttendancePct: input.minAttendancePct }) : { state: 0, diff: 0 };
+    const settled = !!input.settledBefore && p.to < input.settledBefore;
+    const exp = settled ? { state: 0, diff: 0 } : p.kind === 'state' ? expectedState({ coursePrice: input.coursePrice, stateMonthly: input.stateMonthly, attendancePct: att, minAttendancePct: input.minAttendancePct }) : { state: 0, diff: 0 };
     return {
-      ...p, due: p.kind === 'self' ? Math.round(input.coursePrice) : exp.state + exp.diff,
+      ...p, due: settled ? 0 : p.kind === 'self' ? Math.round(input.coursePrice) : exp.state + exp.diff, settled,
       received: 0, net: 0, expectedState: exp.state, expectedDiff: exp.diff, receivedState: 0, receivedDiff: 0,
       attendancePct: att, ended: input.today > p.to, teacher: 0, teacherMonth: null as string | null, lastPaid: '',
     };
@@ -112,7 +116,7 @@ export function ledger(input: {
     if (pay.kind === 'diff') row.receivedDiff += amount;
     if (pay.paidOn > row.lastPaid) row.lastPaid = pay.paidOn;
   };
-  const selfRows = rows.filter((r) => r.kind === 'self');
+  const selfRows = rows.filter((r) => r.kind === 'self' && !r.settled);
   for (const pay of [...input.payments].sort((a, b) => a.paidOn.localeCompare(b.paidOn))) {
     if (pay.kind !== 'self') {
       const row = rows.find((r) => r.no === pay.periodNo);
@@ -128,7 +132,7 @@ export function ledger(input: {
     if (left > 0 && selfRows.length) add(selfRows[selfRows.length - 1], left, pay);
   }
   return rows.map(({ lastPaid, ...row }) => {
-    if (!row.ended || row.net <= 0) return row;
+    if (!row.ended || row.net <= 0 || row.settled) return row;
     const teacher = teacherEarning({ kind: row.kind, net: row.net, teacherPct: input.teacherPct, attendancePct: row.attendancePct });
     const month = (lastPaid > row.to ? lastPaid : row.to).slice(0, 7);
     return { ...row, teacher, teacherMonth: teacher > 0 ? month : null };

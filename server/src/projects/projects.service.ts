@@ -15,7 +15,7 @@ type StudentRow = {
   id: number; projectId: number; filialId: number; fullName: string; phone: string | null; birthDate: string | null; subject: string | null;
   teacherUserId: number | null; teacherName: string | null; startDate: string; coursePrice: number; stateMonthly: number;
   status: 'active' | 'finished' | 'left'; leftAt: string | null; leftNote: string | null; note: string | null; createdAt: string;
-  studentId: string | null; groupId: number | null; groupName: string | null;
+  studentId: string | null; groupId: number | null; groupName: string | null; settledBefore: string | null;
 };
 type PaymentRow = LedgerPayment & { id: number; studentId: number; note: string | null; createdByName: string | null; createdAt: string; voidedAt: string | null; voidReason: string | null };
 
@@ -27,7 +27,7 @@ const STUDENT_SELECT = `SELECT s.id, s.project_id AS "projectId", s.filial_id AS
   s.birth_date::text AS "birthDate", s.subject, s.teacher_user_id AS "teacherUserId", t.full_name AS "teacherName",
   s.start_date::text AS "startDate", s.course_price::float8 AS "coursePrice", s.state_monthly::float8 AS "stateMonthly",
   s.status, s.left_at::text AS "leftAt", s.left_note AS "leftNote", s.note, s.created_at AS "createdAt",
-  s.student_id AS "studentId", s.group_id AS "groupId", lg.name AS "groupName"
+  s.student_id AS "studentId", s.group_id AS "groupId", lg.name AS "groupName", s.settled_before::text AS "settledBefore"
   FROM project_students s LEFT JOIN users t ON t.id = s.teacher_user_id LEFT JOIN groups lg ON lg.id = s.group_id`;
 
 /** Toshkent bo'yicha bugungi sana. */
@@ -140,17 +140,22 @@ export class ProjectsService {
   async updateStudent(id: number, dto: UpdateProjectStudentDto, scope: FilialScope) {
     const current = await this.student(id, scope);
     if (dto.teacherUserId !== undefined) await this.checkTeacher(dto.teacherUserId, current.filialId);
+    if (dto.startDate && dto.startDate > todayIso()) throw new BadRequestException('Boşlanish sanasi kelajakda bölişi mumkin emas.');
+    if (dto.startDate && current.leftAt && dto.startDate > current.leftAt) throw new BadRequestException('Boşlanish sanasi ketgan kundan keyin bölişi mumkin emas.');
+    if (dto.startDate && current.studentId && current.groupId) {
+      await this.db.query(`UPDATE group_members SET project_from = $3 WHERE group_id = $1 AND student_id = $2`, [current.groupId, current.studentId, dto.startDate]);
+    }
     await this.db.query(
       `UPDATE project_students SET
          full_name = COALESCE($2, full_name), phone = CASE WHEN $3::boolean THEN $4 ELSE phone END,
          birth_date = CASE WHEN $5::boolean THEN $6::date ELSE birth_date END, subject = CASE WHEN $7::boolean THEN $8 ELSE subject END,
          teacher_user_id = CASE WHEN $9::boolean THEN $10::int ELSE teacher_user_id END,
          course_price = COALESCE($11, course_price), state_monthly = COALESCE($12, state_monthly),
-         note = CASE WHEN $13::boolean THEN $14 ELSE note END, updated_at = now()
+         note = CASE WHEN $13::boolean THEN $14 ELSE note END, start_date = COALESCE($15::date, start_date), updated_at = now()
        WHERE id = $1`,
       [id, dto.fullName?.trim() || null, dto.phone !== undefined, dto.phone?.trim() || null, dto.birthDate !== undefined, dto.birthDate || null,
         dto.subject !== undefined, dto.subject?.trim() || null, dto.teacherUserId !== undefined, dto.teacherUserId ?? null,
-        dto.coursePrice ?? null, dto.stateMonthly ?? null, dto.note !== undefined, dto.note?.trim() || null]);
+        dto.coursePrice ?? null, dto.stateMonthly ?? null, dto.note !== undefined, dto.note?.trim() || null, dto.startDate ?? null]);
     return this.studentDetail(id, scope);
   }
 
@@ -196,7 +201,7 @@ export class ProjectsService {
       const project = byProject.get(s.projectId)!;
       const rows = ledger({
         start: s.startDate, selfMonths: project.selfMonths, stateMonths: project.stateMonths, coursePrice: s.coursePrice, stateMonthly: s.stateMonthly,
-        minAttendancePct: project.minAttendancePct, teacherPct: project.teacherPct, today, leftAt: s.leftAt,
+        minAttendancePct: project.minAttendancePct, teacherPct: project.teacherPct, today, leftAt: s.leftAt, settledBefore: s.settledBefore,
         payments: payments.filter((p: { studentId: number }) => p.studentId === s.id),
         attendance: attendance.filter((a: { studentId: number }) => a.studentId === s.id),
       });
@@ -334,7 +339,7 @@ export class ProjectsService {
     const rows: Array<Record<string, unknown>> = [];
     for (const { student, project, rows: list } of all.values()) {
       for (const r of list) {
-        if (r.to.slice(0, 7) !== month) continue;
+        if (r.to.slice(0, 7) !== month || r.settled) continue;
         rows.push({
           studentId: student.id, fullName: student.fullName, projectName: project.name, teacherName: student.teacherName,
           no: r.no, kind: r.kind, from: r.from, to: r.to, attendancePct: r.attendancePct, minAttendancePct: project.minAttendancePct,

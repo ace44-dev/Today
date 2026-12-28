@@ -16,8 +16,9 @@ export const isPeriod = (value: unknown): value is string =>
 /**
  * `projectPeriod`: o'quvchi 2+6 ga o'tgan oy; undan keyingi oylarni oddiy kurs emas, loyiha hisoblaydi.
  * `projectEndPeriod`: loyihadan chiqib oddiy kursga qaytgan oy; shu oydan oddiy narx yana hisoblanadi.
+ * `projectFromStart`: 2+6 ga guruhga qo'shilgan kunining o'zidan kirgan; qo'shilgan oyi ham oddiy kurs emas.
  */
-export type FeeInput = { joinedPeriod: string; monthlyFee: number; firstMonthFee: number | null; projectPeriod?: string | null; projectEndPeriod?: string | null };
+export type FeeInput = { joinedPeriod: string; monthlyFee: number; firstMonthFee: number | null; projectPeriod?: string | null; projectEndPeriod?: string | null; projectFromStart?: boolean };
 
 /**
  * Shu oyda o'quvchi uchun hisoblanadigan narx: qo'shilgan oydan oldin 0, qo'shilgan oyda
@@ -27,7 +28,7 @@ export function feeForPeriod(input: FeeInput, period: string): number {
   const joined = periodIndex(input.joinedPeriod);
   const target = periodIndex(period);
   if (target < joined) return 0;
-  if (input.projectPeriod && target > periodIndex(input.projectPeriod)
+  if (input.projectPeriod && (input.projectFromStart || target > periodIndex(input.projectPeriod))
     && !(input.projectEndPeriod && target >= periodIndex(input.projectEndPeriod))) return 0;
   if (target === joined && input.firstMonthFee !== null) return input.firstMonthFee;
   return input.monthlyFee;

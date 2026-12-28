@@ -18,6 +18,7 @@ export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: n
   const [paying, setPaying] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [teachers, setTeachers] = useState<{ id: number; fullName: string }[]>([]);
+  const [startEdit, setStart] = useState("");
 
   const load = useCallback(() => getProjectStudent(id).then(setData).catch((err: Error) => setError(err.message)), [id]);
   useEffect(() => { load(); }, [load]);
@@ -28,6 +29,7 @@ export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: n
   if (!data) return <Dialog title="Öquvçi" onClose={onClose}>{error ? <p className="text-sm text-red-700">{error}</p> : <p className="text-sm text-gray-500">Yuklanmoqda…</p>}</Dialog>;
   const { student: s, project: p, periods, payments, totals } = data;
   const present = data.attendance.filter((a) => a.present).length;
+  const start = startEdit || s.startDate;
 
   return (
     <Dialog title={s.fullName} description={`${p.name} · ${s.startDate} dan · ${PHASE_LABEL[s.phase]}${s.leftAt ? ` (${s.leftAt})` : ""}${s.groupName ? ` · guruhi: ${s.groupName}` : ""}`} onClose={onClose} large>
@@ -41,9 +43,17 @@ export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: n
       </div>
 
       <div className="flex flex-wrap items-end gap-2 text-sm">
-        <span className="text-gray-600">Kurs narxi {money(s.coursePrice)} / oy · Davlat {money(s.stateMonthly)} / oy · Davomat: {present} / {data.attendance.length} kun keldi</span>
+        <span className="basis-full text-gray-600">Kurs narxi {money(s.coursePrice)} / oy · Davlat {money(s.stateMonthly)} / oy · Davomat: {present} / {data.attendance.length} kun keldi</span>
         {canManage && (
-          <label className="ml-auto flex items-center gap-2 text-gray-700">Öqituvçi
+          <form className="flex items-center gap-2 text-gray-700" onSubmit={(e) => { e.preventDefault(); act(() => updateProjectStudent(s.id, { startDate: start })); }}>
+            <label className="flex items-center gap-2">Boşlangan kuni
+              <DayInput required className={`${inputClass} w-36`} value={start} max={tashkentToday()} onChange={setStart} />
+            </label>
+            {start !== s.startDate && <button type="submit" className={secondaryButton}>Saqlaş</button>}
+          </form>
+        )}
+        {canManage && (
+          <label className="flex items-center gap-2 text-gray-700">Öqituvçi
             <select className={`${inputClass} w-auto`} value={s.teacherUserId ?? 0} onChange={(e) => act(() => updateProjectStudent(s.id, { teacherUserId: Number(e.target.value) || null }))}>
               <option value={0}>Biriktirilmagan</option>
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
@@ -62,6 +72,13 @@ export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: n
               const today = tashkentToday();
               const now = r.from <= today && today <= r.to;
               const short = r.received < r.due && r.from <= today;
+              if (r.settled) return (
+                <tr key={r.no} className="text-gray-400">
+                  <td className="px-3 py-2"><b>{r.no}-oy</b><div className="text-xs">{r.from} — {r.to}</div></td>
+                  <td className="px-3 py-2">{r.kind === "self" ? "Öquvçi" : "Davlat"}</td>
+                  <td colSpan={4} className="px-3 py-2 text-right text-xs">Tizimgaça yopilgan: bu oy uçun pul kutilmaydi</td>
+                </tr>
+              );
               return (
                 <tr key={r.no} className={now ? "bg-green-50/50" : undefined}>
                   <td className="px-3 py-2"><b>{r.no}-oy</b><div className="text-xs text-gray-500">{r.from} — {r.to}</div></td>

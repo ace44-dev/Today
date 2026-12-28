@@ -74,3 +74,14 @@ describe('feeForPeriod: 2+6 dan chiqib oddiy kursga qaytgan o‘quvchi', () => {
     expect(feeForPeriod(base, '2027-03')).toBe(500000);
   });
 });
+
+describe('feeForPeriod: guruhga qo‘shilgan kunidan 2+6 da (projectFromStart)', () => {
+  const base = { joinedPeriod: '2026-12', monthlyFee: 500000, firstMonthFee: null, projectPeriod: '2026-12', projectFromStart: true };
+  it('qo‘shilgan oyi ham oddiy kurs emas', () => {
+    expect(feeForPeriod(base, '2026-12')).toBe(0);
+    expect(feeForPeriod(base, '2027-01')).toBe(0);
+  });
+  it('loyihadan chiqib qaytgach oddiy narx hisoblanadi', () => {
+    expect(feeForPeriod({ ...base, projectEndPeriod: '2027-03' }, '2027-03')).toBe(500000);
+  });
+});

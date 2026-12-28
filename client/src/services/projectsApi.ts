@@ -24,7 +24,7 @@ export const getProjectCandidates = (q: string) => adminApi<ProjectCandidate[]>(
 export type PeriodRow = {
   no: number; kind: "self" | "state"; from: string; to: string; due: number; received: number; net: number;
   expectedState: number; expectedDiff: number; receivedState: number; receivedDiff: number;
-  attendancePct: number | null; ended: boolean; teacher: number; teacherMonth: string | null;
+  attendancePct: number | null; ended: boolean; teacher: number; teacherMonth: string | null; settled: boolean;
 };
 export type ProjectPayment = {
   id: number; kind: "self" | "diff" | "state"; periodNo: number | null; method: "bank" | "cash"; amount: number; net: number; deductionPct: number;

@@ -31,7 +31,7 @@ export type StatusGroup = {
 type MemberRow = {
   groupId: number; groupName: string; subject: string; teacherId: number | null; teacherName: string | null;
   studentId: string; fullName: string; phone: string; joinedPeriod: string; fee: number; firstMonthFee: number | null; pct: number; joinedAt: string;
-  projectPeriod: string | null; projectEndPeriod: string | null;
+  projectPeriod: string | null; projectEndPeriod: string | null; projectFromStart: boolean;
 };
 
 const MEMBERS = `
@@ -39,7 +39,8 @@ const MEMBERS = `
          m.student_id AS "studentId", s.full_name AS "fullName", COALESCE(s.phone1, '') AS phone,
          to_char(m.joined_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') AS "joinedPeriod", m.joined_at::text AS "joinedAt",
          COALESCE(m.monthly_fee_override, g.monthly_fee)::float8 AS fee, m.first_month_fee::float8 AS "firstMonthFee",
-         m.teacher_share_pct::float8 AS pct, to_char(m.project_from, 'YYYY-MM') AS "projectPeriod", to_char(m.project_to, 'YYYY-MM') AS "projectEndPeriod"
+         m.teacher_share_pct::float8 AS pct, to_char(m.project_from, 'YYYY-MM') AS "projectPeriod", to_char(m.project_to, 'YYYY-MM') AS "projectEndPeriod",
+         COALESCE(m.project_from <= (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date, false) AS "projectFromStart"
   FROM group_members m
   JOIN groups g ON g.id = m.group_id
   JOIN student_intakes s ON s.id = m.student_id
@@ -78,7 +79,7 @@ export class TeacherPayrollService {
         GROUP BY sg.admin_group_id, ss.intake_id`, [period, range?.from ?? null, range?.to ?? null]) as Array<{ groupId: number; studentId: string; attended: number; missed: number }>) {
       att.set(key(r.groupId, r.studentId), { attended: r.attended, missed: r.missed });
     }
-    const feeOf = (row: MemberRow) => feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee, projectPeriod: row.projectPeriod, projectEndPeriod: row.projectEndPeriod }, period);
+    const feeOf = (row: MemberRow) => feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee, projectPeriod: row.projectPeriod, projectEndPeriod: row.projectEndPeriod, projectFromStart: row.projectFromStart }, period);
 
     const teachers = new Map<number, PayrollTeacher>();
     const groups = new Map<number, PayrollGroup>();
@@ -280,7 +281,7 @@ export class TeacherPayrollService {
     const paidOf = new Map<string, number>(); // `${studentId}:${groupId}`
     for (const [studentId, rows] of byStudent) {
       const withFee = rows
-        .map((row) => ({ row, expected: feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee, projectPeriod: row.projectPeriod, projectEndPeriod: row.projectEndPeriod }, period) }))
+        .map((row) => ({ row, expected: feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee, projectPeriod: row.projectPeriod, projectEndPeriod: row.projectEndPeriod, projectFromStart: row.projectFromStart }, period) }))
         .filter((item) => item.expected > 0)
         .sort((a, b) => a.row.joinedAt.localeCompare(b.row.joinedAt));
       const mine = payments.filter((payment) => payment.studentId === studentId);
@@ -290,7 +291,7 @@ export class TeacherPayrollService {
 
     const groups = new Map<number, StatusGroup>();
     for (const row of members) {
-      const expected = feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee, projectPeriod: row.projectPeriod, projectEndPeriod: row.projectEndPeriod }, period);
+      const expected = feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee, projectPeriod: row.projectPeriod, projectEndPeriod: row.projectEndPeriod, projectFromStart: row.projectFromStart }, period);
       if (expected <= 0) continue;
       let group = groups.get(row.groupId);
       if (!group) { group = { groupId: row.groupId, name: row.groupName, subject: row.subject, teacher: row.teacherName ?? '—', expected: 0, paid: 0, paidCount: 0, partialCount: 0, unpaidCount: 0, students: [] }; groups.set(row.groupId, group); }

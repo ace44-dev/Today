@@ -118,3 +118,18 @@ describe('ledger', () => {
     expect(rows[1]).toMatchObject({ due: 450000, received: 0 });
   });
 });
+
+describe('ledger: tizimgacha yopilgan davrlar (settledBefore)', () => {
+  const base = { start: '2026-10-01', selfMonths: 2, stateMonths: 6, coursePrice: 500000, stateMonthly: 412000, minAttendancePct: 70, teacherPct: 30 };
+  it('tizimgacha tugagan davrlar kutilmaydi va o‘qituvchiga yozilmaydi, keyingilari odatdagidek', () => {
+    const rows = ledger({ ...base, payments: [], attendance: [], today: '2026-12-28', settledBefore: '2026-12-01' });
+    expect(rows[0]).toMatchObject({ no: 1, kind: 'self', due: 0, settled: true, teacher: 0 });
+    expect(rows[1]).toMatchObject({ no: 2, kind: 'self', due: 0, settled: true });
+    expect(rows[2]).toMatchObject({ no: 3, kind: 'state', settled: false, expectedDiff: 88000 });
+  });
+  it('o‘zi to‘lagan puli yopilgan davrlarga emas, keyingi ochiq davrga tushadi', () => {
+    const rows = ledger({ ...base, start: '2026-11-01', payments: [{ kind: 'self', periodNo: null, amount: 500000, method: 'cash', deductionPct: 0, paidOn: '2026-12-05' }], attendance: [], today: '2026-12-28', settledBefore: '2026-12-01' });
+    expect(rows[0]).toMatchObject({ no: 1, due: 0, received: 0, settled: true });
+    expect(rows[1]).toMatchObject({ no: 2, due: 500000, received: 500000, settled: false });
+  });
+});
