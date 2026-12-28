@@ -10,7 +10,7 @@ import {
 /** Bitta loyiha o'quvchisining to'liq hisobi: oylar, to'lovlar, davomat; menejer va moliyachi amallari. */
 export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
   const role = getUserRole();
-  const canManage = role === "project_manager" || role === "superadmin";
+  const canManage = role === "manager" || role === "head_manager" || role === "superadmin";
   const canMoney = role === "accountant" || role === "chief_accountant" || role === "superadmin";
   const [data, setData] = useState<StudentDetail | null>(null);
   const [error, setError] = useState("");

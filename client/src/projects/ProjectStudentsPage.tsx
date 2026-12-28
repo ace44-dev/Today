@@ -14,7 +14,7 @@ const PHASE_CLASS = { self: "bg-sky-50 text-sky-700", state: "bg-green-50 text-g
 /** Loyiha o'quvchilari: ro'yxat, qo'shish va bitta o'quvchining to'liq hisobi. */
 export default function ProjectStudentsPage() {
   const role = getUserRole();
-  const canManage = role === "project_manager" || role === "superadmin";
+  const canManage = role === "manager" || role === "head_manager" || role === "superadmin";
   const [projects, setProjects] = useState<Project[]>([]);
   const [items, setItems] = useState<ProjectStudent[] | null>(null);
   const [projectId, setProjectId] = useState(0);

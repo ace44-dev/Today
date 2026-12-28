@@ -4,9 +4,9 @@ import { EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } fr
 import { getUserRole } from "../services/auth";
 import { getProjectAttendance, saveProjectAttendance, tashkentToday, type AttendanceRow } from "../services/projectsApi";
 
-/** Kunlik davomat: faqat loyihalar menejeri belgilaydi. Davlat puli va o'qituvchi ulushi shu davomatga bog'liq. */
+/** Kunlik davomat: menejer belgilaydi. Davlat puli va o'qituvchi ulushi shu davomatga bog'liq. */
 export default function ProjectAttendancePage() {
-  const canMark = ["project_manager", "superadmin"].includes(getUserRole() ?? "");
+  const canMark = ["manager", "head_manager", "superadmin"].includes(getUserRole() ?? "");
   const [day, setDay] = useState(tashkentToday());
   const [rows, setRows] = useState<AttendanceRow[] | null>(null);
   const [marks, setMarks] = useState<Record<number, boolean>>({});

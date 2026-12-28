@@ -13,7 +13,6 @@ import AccountantProtectedRoute from './accountant/AccountantProtectedRoute';
 import HrProtectedRoute from './hr/HrProtectedRoute';
 import SupportProtectedRoute from './support/SupportProtectedRoute';
 import SalesProtectedRoute from './sales/SalesProtectedRoute';
-import ProjectsProtectedRoute from './projects/ProjectsProtectedRoute';
 import AuthorProtectedRoute from './author/AuthorProtectedRoute';
 import TeacherProtectedRoute from './admin/TeacherProtectedRoute';
 import YuristProtectedRoute from './legal/YuristProtectedRoute';
@@ -86,12 +85,7 @@ const CampaignsPage = lazyPage(() => import('./sales/CampaignsPage'));
 const WaitingGroupsPage = lazyPage(() => import('./sales/WaitingGroupsPage'));
 const CourseLeadPage = lazyPage(() => import('./sales/CourseLeadPage'));
 const PartnerPage = lazyPage(() => import('./sales/PartnerPage'));
-const ProjectsShell = lazyPage(() => import('./projects/ProjectsShell'));
-const ProjectStudentsPage = lazyPage(() => import('./projects/ProjectStudentsPage'));
-const ProjectAttendancePage = lazyPage(() => import('./projects/ProjectAttendancePage'));
-const ProjectMoneyPage = lazyPage(() => import('./projects/ProjectMoneyPage'));
-const ProjectSettingsPage = lazyPage(() => import('./projects/ProjectSettingsPage'));
-const AccountantProjectsPage = lazyPage(() => import('./projects/AccountantProjectsPage'));
+const ProjectsHub = lazyPage(() => import('./projects/ProjectsHub'));
 const SupportEarningsPage = lazyPage(() => import('./support/SupportEarningsPage'));
 const MakeupsPage = lazyPage(() => import('./makeups/MakeupsPage'));
 const AnalyticsPage = lazyPage(() => import('./admin/AnalyticsPage'));
@@ -237,6 +231,7 @@ function panelRoutes(base: string) {
             <Route path="students/:id/edit" element={<RegisterStudentPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="transfers" element={<TransfersPage />} />
+            <Route path="projects" element={<ProjectsHub />} />
             <Route path="shop" element={<ShopPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="staff-attendance" element={<HrAttendancePage readOnly />} />
@@ -358,7 +353,7 @@ function accountantRoutes(prefix: string) {
         <Route path="finance" element={<FinancePage />} />
         <Route path="cash" element={<CashPage />} />
         <Route path="payouts" element={<PayoutsPage />} />
-        <Route path="projects" element={<AccountantProjectsPage />} />
+        <Route path="projects" element={<ProjectsHub tabs={["students", "money"]} />} />
         <Route path="lists" element={<ListsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
@@ -393,22 +388,6 @@ function salesRoutes(prefix: string) {
         <Route path="waiting-groups" element={<WaitingGroupsPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-      </Route>
-    </Route>
-  );
-}
-
-/** Loyihalar moduli (2+6, UzEdu, Vaucher): `loyiha.` subdomenida ildizdan, asosiy saytda `/loyiha` ostida. */
-function projectsRoutes(prefix: string) {
-  return (
-    <Route element={<ProjectsProtectedRoute />}>
-      <Route path={prefix || '/'} element={<ProjectsShell />}>
-        <Route index element={<ProjectStudentsPage />} />
-        <Route path="attendance" element={<ProjectAttendancePage />} />
-        <Route path="money" element={<ProjectMoneyPage />} />
-        <Route path="settings" element={<ProjectSettingsPage />} />
-        <Route path="tickets" element={<TicketsPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>
@@ -508,7 +487,6 @@ export default function App() {
   const isHrSubdomain = hostname.startsWith('hr.');
   const isSupportSubdomain = hostname.startsWith('support.');
   const isSalesSubdomain = hostname.startsWith('sotuv.');
-  const isProjectsSubdomain = hostname.startsWith('loyiha.');
   const isAuthorSubdomain = hostname.startsWith('author.');
 
   return (
@@ -566,12 +544,6 @@ export default function App() {
           <>
             <Route path="/login" element={<SharedLoginEntry />} />
             {salesRoutes('')}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </>
-        ) : isProjectsSubdomain ? (
-          <>
-            <Route path="/login" element={<SharedLoginEntry />} />
-            {projectsRoutes('')}
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         ) : isAuthorSubdomain ? (
@@ -697,7 +669,7 @@ export default function App() {
             {hrRoutes('/hr')}
             {supportRoutes('/support')}
             {salesRoutes('/sotuv')}
-            {projectsRoutes('/loyiha')}
+            <Route path="/loyiha/*" element={<Navigate to="/" replace />} />
             {authorRoutes('/author')}
             <Route element={<PublisherProtectedRoute />}>
               <Route path="/publisher" element={<PublisherShell />}>

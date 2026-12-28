@@ -7,9 +7,10 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import { AttendanceDto, LeaveDto, PayoutDto, ProjectDto, ProjectPaymentDto, ProjectStudentDto, UpdateProjectStudentDto, VoidDto } from './projects.dto.js';
 import { ProjectsService } from './projects.service.js';
 
-const MANAGE = ['project_manager', 'superadmin'] as const;
+// O'quvchi va davomat — menejer; pul (to'lov, sverka, o'qituvchi ulushi) — moliyachi; shartlar — Yoshulli.
+const MANAGE = ['manager', 'head_manager', 'superadmin'] as const;
 const MONEY = ['accountant', 'chief_accountant', 'superadmin'] as const;
-const VIEW = ['project_manager', 'accountant', 'chief_accountant', 'head_manager', 'superadmin'] as const;
+const VIEW = ['manager', 'head_manager', 'accountant', 'chief_accountant', 'superadmin'] as const;
 
 /** Davlat loyihalari (2+6, UzEdu, Vaucher): oddiy kurslardan alohida hisob. */
 @ApiTags('Projects')
@@ -75,15 +76,15 @@ export class ProjectsController {
     return this.service.voidPayment(id, dto.reason, req.user!.sub, scope);
   }
 
-  @Get('sverka') @Roles(...VIEW)
+  @Get('sverka') @Roles(...MONEY)
   sverka(@CurrentFilial() scope: FilialScope, @Query('month') month?: string, @Query('projectId') projectId?: string) {
     return this.service.sverka(scope, this.service.assertMonth(month), projectId ? Number(projectId) || undefined : undefined);
   }
 
-  @Get('summary') @Roles(...VIEW)
+  @Get('summary') @Roles(...MONEY)
   summary(@CurrentFilial() scope: FilialScope, @Query('month') month?: string) { return this.service.summary(scope, this.service.assertMonth(month)); }
 
-  @Get('teacher-earnings') @Roles(...MONEY, 'project_manager')
+  @Get('teacher-earnings') @Roles(...MONEY)
   earnings(@CurrentFilial() scope: FilialScope, @Query('month') month?: string) { return this.service.teacherEarnings(scope, this.service.assertMonth(month)); }
 
   @Post('teacher-payouts') @Roles(...MONEY)

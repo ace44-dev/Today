@@ -59,6 +59,7 @@ const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Xarajatlar", path: "/admin/expenses", icon: Receipt, roles: OWNER },
   { section: "ASOSIY", label: "Kassa nazorati", path: "/admin/cash", icon: Coins, roles: OWNER },
   { section: "ASOSIY", label: "Oylik beriş", path: "/admin/payouts", icon: HandCoins, roles: OWNER },
+  { section: "ASOSIY", label: "Davlat loyihalari (2+6)", path: "/admin/projects", icon: Scale, roles: OWNER },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher", "head_teacher"] },
   { section: "ÖQUV NAZORATI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Davomat", path: "/admin/attendance", icon: CalendarCheck, roles: HEAD_TEACHER },
@@ -172,12 +173,6 @@ export default function AdminLayout() {
             <a className="mg-side-btn" href={moduleUrl('sotuv', '/')} title="Sotuv paneli (leadlar)">
               <PhoneCall size={18} />
               <span>Sotuv paneli</span>
-            </a>
-          )}
-          {role === 'superadmin' && (
-            <a className="mg-side-btn" href={moduleUrl('loyiha', '/')} title="Loyihalar paneli (2+6, UzEdu, Vaucher)">
-              <Scale size={18} />
-              <span>Loyihalar paneli</span>
             </a>
           )}
           {(role === 'examiner' || role === 'superadmin') && (
