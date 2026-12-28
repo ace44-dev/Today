@@ -72,7 +72,11 @@ try {
     const plain = password();
     if (apply) {
       const hash = await bcrypt.hash(plain, 12);
-      await client.query('UPDATE users SET password_hash = $2, password_changed_at = NOW(), updated_at = NOW() WHERE id = $1', [u.id, hash]);
+      // Xato urinishlar sanog'i va vaqtinchalik blok ham tozalanadi: yangi parol bilan darhol kira olsin.
+      await client.query(
+        'UPDATE users SET password_hash = $2, password_changed_at = NOW(), failed_logins = 0, locked_until = NULL, updated_at = NOW() WHERE id = $1',
+        [u.id, hash],
+      );
     }
     rows.push({ ...u, plain });
   }
