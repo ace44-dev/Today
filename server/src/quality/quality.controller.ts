@@ -29,6 +29,18 @@ export class StudentQualityController {
     return this.quality.submit(r.user!.sub, body);
   }
 
+  /** Xohlagan payt fikr bildirish: kim haqida yozish mumkinligi va yuborish. */
+  @Get('feedback/people')
+  @UseGuards(StudentAuthGuard)
+  people(@Req() r: StudentRequest) { return this.quality.commentPeople(r.user!.sub); }
+
+  @Post('feedback/comment')
+  @UseGuards(StudentAuthGuard, RateLimitGuard)
+  @RateLimit(10, 60)
+  comment(@Req() r: StudentRequest, @Body() body: { subjectUserId?: unknown; text?: unknown }) {
+    return this.quality.freeComment(r.user!.sub, body);
+  }
+
   @Get('support-slots')
   @UseGuards(StudentAuthGuard)
   supportSlots(@Req() r: StudentRequest) { return this.slots.forStudent(r.user!.sub); }

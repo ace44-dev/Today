@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aiWeek, editableWeeks, fallbackTask, lowScores, parseAiTasks, shiftSlotHours, slotOpen, updatedRows, validateAnswers, weekClosed, weekMonth, weekStart,
+  aiWeek, cleanComment, editableWeeks, fallbackTask, lowScores, parseAiTasks, shiftSlotHours, slotOpen, updatedRows, validateAnswers, freeCommentRef, weekClosed, weekMonth, weekStart,
 } from './quality-logic.js';
 
 describe('weekStart', () => {
@@ -106,5 +106,23 @@ describe('hafta muddatlari (imtiyoz: keyingi seshanbagacha)', () => {
   it('hafta tugagan oyga tegishli', () => {
     expect(weekMonth('2026-12-28')).toBe('2027-01'); // 28.12–03.01
     expect(weekMonth('2026-12-21')).toBe('2026-12');
+  });
+});
+
+describe('cleanComment', () => {
+  it('bo‘sh matn null, ortiqcha bo‘shliqlar qisqaradi, 1000 belgigacha', () => {
+    expect(cleanComment(undefined)).toBeNull();
+    expect(cleanComment('   ')).toBeNull();
+    expect(cleanComment(42)).toBeNull();
+    expect(cleanComment('  Dars   kech \n\n\n boshlandi  ')).toBe('Dars kech\n\nboshlandi');
+    expect(cleanComment('a'.repeat(1500))).toHaveLength(1000);
+  });
+});
+
+describe('freeCommentRef', () => {
+  it('alohida fikr ref_id si "free:" bilan boshlanadi va har safar boshqa', () => {
+    const a = freeCommentRef(new Date('2026-12-28T10:00:00Z'), 'x1');
+    expect(a.startsWith('free:')).toBe(true);
+    expect(a).not.toBe(freeCommentRef(new Date('2026-12-28T10:00:00Z'), 'x2'));
   });
 });

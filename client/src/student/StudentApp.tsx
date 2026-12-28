@@ -10,6 +10,7 @@ import { ConfirmSheet, Empty, Loading, Notice, ScreenHeader, Section, Sheet, Tab
 import { homeworkKind, subjectInfo } from './subjects';
 import StudentTopicTests from './StudentTopicTests';
 import StudentFeedback from './StudentFeedback';
+import StudentComment from './StudentComment';
 import StudentSupportSlots from './StudentSupportSlots';
 import StudentAnnouncements from './StudentAnnouncements';
 import PartnerCard from '../components/PartnerCard';
@@ -511,6 +512,8 @@ export default function StudentApp() {
             <span className="st-hist-cost">{som(payment.amount)}</span>
           </li>)}</ul>}
         </Section>}
+
+        <StudentComment />
 
         {profile.telegramLinked && <Section title="Sozlamalar">
           <div className="st-settings">

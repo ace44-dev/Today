@@ -487,6 +487,8 @@ export interface QuizQuestion { text: string; options: string[]; correct: number
 export interface LessonFile { url: string; name: string }
 export interface HrGuide {
   id: number; title: string; description: string | null; coverUrl: string | null; kind: CourseKind; audience: GuideAudience;
+  /** Hamma xodim uchun; aks holda faqat bu bo'limni tanlagan lavozimlarga ko'rinadi. */
+  forAll: boolean;
   departmentIds: number[]; positionIds: number[]; departmentNames: string[]; positionNames: string[];
   published: boolean; sort: number; passPercent: number | null; examQuestionCount: number | null; examDurationMin: number | null;
   examQuestionTotal: number; updatedAt: string; lessonCount: number; learners?: number; nextExam?: string | null;
@@ -495,7 +497,7 @@ export interface GuideLesson { id: number; sort: number; title: string; descript
 export interface HrGuideDetail extends HrGuide { examQuestions: QuizQuestion[]; lessons: GuideLesson[] }
 export interface GuideInput {
   title: string; description: string | null; coverUrl: string | null; kind: CourseKind; audience: GuideAudience;
-  departmentIds: number[]; positionIds: number[]; published: boolean; sort?: number;
+  forAll: boolean; published: boolean; sort?: number;
   passPercent: number | null; examQuestionCount: number | null; examDurationMin: number | null; examQuestions: QuizQuestion[];
 }
 export interface LessonInput { title: string; description: string | null; videoUrl: string | null; files: LessonFile[]; quiz: QuizQuestion[] }
@@ -504,6 +506,9 @@ export const listGuides = () => adminApi<HrGuide[]>("/hr/guides");
 export const getGuide = (id: number) => adminApi<HrGuideDetail>(`/hr/guides/${id}`);
 export const createGuide = (body: GuideInput) => adminApi<HrGuideDetail>("/hr/guides", { method: "POST", body: JSON.stringify(body) });
 export const updateGuide = (id: number, body: GuideInput) => adminApi<HrGuideDetail>(`/hr/guides/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+/** Lavozim bilishi kerak bo'lgan bo'limlar: tanlanmaganlaridan lavozim olib tashlanadi. */
+export const setPositionGuides = (positionId: number, guideIds: number[]) =>
+  adminApi<{ ok: true }>(`/hr/guides/positions/${positionId}`, { method: "PUT", body: JSON.stringify({ guideIds }) });
 export const deleteGuide = (id: number) => adminApi<{ ok: boolean }>(`/hr/guides/${id}`, { method: "DELETE" });
 export const addGuideLesson = (id: number, body: LessonInput) => adminApi<HrGuideDetail>(`/hr/guides/${id}/lessons`, { method: "POST", body: JSON.stringify(body) });
 export const updateGuideLesson = (lessonId: number, body: LessonInput) => adminApi<HrGuideDetail>(`/hr/guides/lessons/${lessonId}`, { method: "PATCH", body: JSON.stringify(body) });

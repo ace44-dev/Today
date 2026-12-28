@@ -22,5 +22,9 @@ export const updateFeedbackQuestion = (id: number, body: { text?: string; isActi
   adminApi<{ id: number }>(`/quality/questions/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 
 /** Xodim kartasi: o'quvchilar shu xodim haqida bergan javoblari (har savol bo'yicha "Ha" / "Yo'q"). */
-export type StaffRatings = { days: number; responses: number; questions: Array<{ target: FeedbackTarget; questionId: number; text: string; yes: number; no: number }> };
+export type StaffRatings = {
+  days: number; responses: number; questions: Array<{ target: FeedbackTarget; questionId: number; text: string; yes: number; no: number }>;
+  /** O'quvchilar yozgan shikoyat va fikrlar (o'quvchi nomisiz). */
+  comments: Array<{ target: FeedbackTarget; text: string; createdAt: string }>;
+};
 export const getStaffRatings = (userId: number, days = 90) => adminApi<StaffRatings>(`/quality/ratings/${userId}?days=${days}`);

@@ -42,6 +42,23 @@ export function validateAnswers(questionIds: number[], answers: unknown): Record
   return out;
 }
 
+export const COMMENT_MAX = 1000;
+
+/** O'quvchi yozgan shikoyat yoki fikr: bo'sh bo'lsa null, qatorlar ichidagi ortiqcha bo'shliqlar va 2 tadan ortiq bo'sh qator olib tashlanadi. */
+export function cleanComment(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw.split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return text ? text.slice(0, COMMENT_MAX) : null;
+}
+
+/** O'quvchi xohlagan payt yozgan fikr: so'rovnoma emas, shuning uchun ref_id har safar yangi (`free:` bilan boshlanadi, 40 belgidan oshmaydi). */
+export function freeCommentRef(now: Date, nonce: string): string {
+  return `free:${now.getTime().toString(36)}:${nonce}`.slice(0, 40);
+}
+
+/** O'quvchi bir kunda shuncha fikr yozishi mumkin (spamdan himoya). */
+export const FREE_COMMENTS_PER_DAY = 5;
+
 /** Smena vaqtidagi butun 1 soatlik support slotlari: boshlanish yuqoriga, tugash pastga yaxlitlanadi. */
 export function shiftSlotHours(start: string | null, end: string | null): { startHour: number; endHour: number } | null {
   if (!start || !end) return null;

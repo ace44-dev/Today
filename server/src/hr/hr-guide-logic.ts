@@ -45,3 +45,18 @@ export function audienceMatches(audience: GuideAudience, employeeStatus: string)
   if (audience === 'probation') return employeeStatus === 'probation';
   return employeeStatus === 'active' || employeeStatus === 'leave';
 }
+
+/**
+ * Lavozimga yo'riqnoma bo'limlarini belgilash: tanlangan bo'limlarga lavozim qo'shiladi, qolganlaridan olib tashlanadi.
+ * Faqat o'zgargan bo'limlar qaytadi; boshqa lavozimlar tegilmaydi.
+ */
+export function positionGuidesPatch(guides: Array<{ id: number; positionIds: number[] }>, positionId: number, guideIds: number[]): Array<{ id: number; positionIds: number[] }> {
+  const wanted = new Set(guideIds);
+  const out: Array<{ id: number; positionIds: number[] }> = [];
+  for (const guide of guides) {
+    const has = guide.positionIds.includes(positionId);
+    if (wanted.has(guide.id) && !has) out.push({ id: guide.id, positionIds: [...guide.positionIds, positionId] });
+    else if (!wanted.has(guide.id) && has) out.push({ id: guide.id, positionIds: guide.positionIds.filter((id) => id !== positionId) });
+  }
+  return out;
+}

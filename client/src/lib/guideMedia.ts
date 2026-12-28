@@ -45,7 +45,7 @@ export function guideVideo(url: string | null | undefined): GuideVideo | null {
 }
 
 export const GUIDE_AUDIENCE_LABEL: Record<"all" | "probation" | "active", string> = {
-  all: "Hammaga",
-  probation: "Sinovdagilarga",
-  active: "Işdagilarga",
+  all: "Sinovdagi va işdagilar",
+  probation: "Faqat sinovdagilar",
+  active: "Faqat işdagilar",
 };

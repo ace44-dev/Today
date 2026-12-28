@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, R
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { GuideDto, LessonDto, LessonOrderDto } from './dto/guide.dto.js';
+import { GuideDto, LessonDto, LessonOrderDto, PositionGuidesDto } from './dto/guide.dto.js';
 import { HrGuidesService } from './hr-guides.service.js';
 
 /** Yo'riqnoma (onlayn kurslar) boshqaruvi: HR va superadmin. Xodim tomoni: `hr/me/guides`. */
@@ -22,6 +22,12 @@ export class HrGuidesController {
   @Post()
   create(@Body() dto: GuideDto, @Req() request: AuthenticatedRequest) {
     return this.guides.create(dto, request.user!.sub);
+  }
+
+  /** Lavozim bilishi kerak bo'lgan bo'limlar (masalan menejerga moliya va sotuv). */
+  @Put('positions/:positionId')
+  setPositionGuides(@Param('positionId', ParseIntPipe) positionId: number, @Body() dto: PositionGuidesDto) {
+    return this.guides.setPositionGuides(positionId, dto.guideIds);
   }
 
   @Patch('lessons/:lessonId')

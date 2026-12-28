@@ -613,3 +613,12 @@ button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;fo
 .st-ann p{margin:0;color:var(--m-ink);font-size:14px;line-height:1.45;white-space:pre-wrap}
 .st-ann.is-clamp p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .st-ann small{color:var(--m-mute);font-size:12px}
+.st-fb-comment{display:grid;gap:8px;margin-top:4px}
+.st-fb-comment>span{font-size:15px;font-weight:600;color:var(--m-ink)}
+.st-fb-comment>span em{font-style:normal;font-weight:500;color:var(--m-mute)}
+.m-app:has(.m-sheet-backdrop) .m-tabbar{display:none}
+.st-cm-people{display:grid;gap:8px}
+.st-cm-person{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:10px 14px;border:1px solid var(--m-line);border-radius:14px;background:var(--m-surface);color:var(--m-ink);text-align:left}
+.st-cm-person b{font-size:15px;font-weight:600}.st-cm-person small{flex:none;color:var(--m-mute);font-size:13px}
+.st-cm-person.is-on{border-color:var(--m-accent-lo);background:var(--m-accent-soft);box-shadow:0 0 0 2px var(--m-accent-soft)}
+.st-cm-person.is-on small{color:var(--m-accent-ink)}

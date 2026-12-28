@@ -21,10 +21,8 @@ export class GuideDto {
 
   @IsIn(GUIDE_AUDIENCES) audience: GuideAudience;
 
-  /** Kimlar uchun: tanlangan bo'limlar (butun bo'lim) va lavozimlar; ikkalasi bo'sh bo'lsa hammaga. */
-  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsInt({ each: true }) departmentIds?: number[];
-
-  @IsOptional() @IsArray() @ArrayMaxSize(300) @IsInt({ each: true }) positionIds?: number[];
+  /** Hamma xodim uchun (masalan "Birinchi kun"). Boshqa bo'limlarni lavozimlar o'zi tanlaydi. */
+  @IsOptional() @IsBoolean() forAll?: boolean;
 
   @IsBoolean() published: boolean;
 
@@ -76,4 +74,8 @@ export class ScheduleExamDto {
 
 export class QuizAnswersDto {
   @IsArray() @ArrayMaxSize(200) @IsInt({ each: true }) answers: number[];
+}
+
+export class PositionGuidesDto {
+  @IsArray() @ArrayMaxSize(500) @IsInt({ each: true }) guideIds: number[];
 }

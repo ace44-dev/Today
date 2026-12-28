@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { randomUUID } from 'node:crypto';
 import { AiChatService } from '../ai/ai-chat.service.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { userInScope } from '../filials/user-scope.js';
 import {
-  SCORE_KEYS, aiWeek, editableWeeks, fallbackTask, updatedRows, lowScores, parseAiTasks, validateAnswers, weekStart, type ScoreKey,
+  SCORE_KEYS, aiWeek, editableWeeks, fallbackTask, updatedRows, lowScores, parseAiTasks, validateAnswers, cleanComment, freeCommentRef, FREE_COMMENTS_PER_DAY, weekStart, type ScoreKey,
 } from './quality-logic.js';
 
 export type FeedbackTarget = 'lesson' | 'support' | 'manager' | 'accountant';
@@ -183,6 +184,37 @@ export class QualityService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** O'quvchi fikr yoza oladigan xodimlar: guruhining o'qituvchisi, menejeri va moliyachisi. */
+  async commentPeople(studentId: number): Promise<Array<{ userId: number; name: string; target: FeedbackTarget; role: string }>> {
+    return this.db.query(
+      `SELECT "userId", name, target, role FROM (
+       SELECT DISTINCT ON (p.user_id) p.user_id AS "userId", u.full_name AS name, p.target, p.role, p.ord
+         FROM school_students s
+         JOIN school_groups sg ON sg.id = s.group_id
+         LEFT JOIN teachers t ON t.id = sg.teacher_id
+         LEFT JOIN groups g ON g.id = sg.admin_group_id
+         CROSS JOIN LATERAL (VALUES (t.user_id, 'lesson', 'O''qituvçi', 1), (g.manager_user_id, 'manager', 'Menejer', 2), (g.accountant_user_id, 'accountant', 'Moliyaçi', 3)) AS p(user_id, target, role, ord)
+         JOIN users u ON u.id = p.user_id AND u.is_active
+        WHERE s.id = $1 AND s.is_active
+        ORDER BY p.user_id, p.ord) x ORDER BY ord, name`, [studentId]);
+  }
+
+  /** O'quvchi xohlagan payt yozadigan fikr yoki shikoyat: coin berilmaydi, xodim kartasida (HR, Yoshulli) ko'rinadi. */
+  async freeComment(studentId: number, body: { subjectUserId?: unknown; text?: unknown }) {
+    const text = cleanComment(body.text);
+    if (!text) throw new BadRequestException('Fikringizni yozing');
+    const person = (await this.commentPeople(studentId)).find((p) => p.userId === Number(body.subjectUserId));
+    if (!person) throw new BadRequestException('Kim haqida yozayotganingizni tanlang');
+    const [{ today }] = await this.db.query(
+      `SELECT count(*)::int AS today FROM feedback_responses
+        WHERE student_id = $1 AND ref_id LIKE 'free:%' AND (created_at AT TIME ZONE ${TZ})::date = ${TODAY_SQL}`, [studentId]);
+    if (today >= FREE_COMMENTS_PER_DAY) throw new BadRequestException(`Bir kunda ${FREE_COMMENTS_PER_DAY} tadan köp fikr yozib bölmaydi. Ertaga yana yozing.`);
+    await this.db.query(
+      `INSERT INTO feedback_responses (student_id, target, ref_id, subject_user_id, answers, comment) VALUES ($1, $2, $3, $4, '{}', $5)`,
+      [studentId, person.target, freeCommentRef(new Date(), randomUUID().slice(0, 8)), person.userId, text]);
+    return { ok: true };
+  }
+
   // ---------- Haftalik so'rovnoma ----------
   /** Joriy hafta qatorlarini yaratadi (takror ishlasa ham bir xil). Faol bo'lmagan o'quvchining to'ldirilmagan qatori o'chadi. */
   async ensureWeek(week = weekStart(todayIso())) {
@@ -331,7 +363,13 @@ export class QualityService implements OnModuleInit, OnModuleDestroy {
         WHERE f.subject_user_id = $1 AND f.created_at >= now() - make_interval(days => $2)
         GROUP BY f.target, q.id, q.text ORDER BY f.target, q.id`, [userId, days]);
     const [{ responses }] = await this.db.query(
-      `SELECT count(*)::int AS responses FROM feedback_responses WHERE subject_user_id = $1 AND created_at >= now() - make_interval(days => $2)`, [userId, days]);
-    return { days, responses, questions: rows };
+      `SELECT count(*)::int AS responses FROM feedback_responses
+        WHERE subject_user_id = $1 AND ref_id NOT LIKE 'free:%' AND created_at >= now() - make_interval(days => $2)`, [userId, days]);
+    // Shikoyatlar o'quvchi nomisiz ko'rsatiladi: o'quvchi xodimdan qo'rqmasdan yozishi uchun.
+    const comments: Array<{ target: FeedbackTarget; text: string; createdAt: string }> = await this.db.query(
+      `SELECT target, comment AS text, created_at AS "createdAt" FROM feedback_responses
+        WHERE subject_user_id = $1 AND comment IS NOT NULL AND created_at >= now() - make_interval(days => $2)
+        ORDER BY created_at DESC LIMIT 200`, [userId, days]);
+    return { days, responses, questions: rows, comments };
   }
 }

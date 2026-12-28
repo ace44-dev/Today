@@ -205,6 +205,12 @@ export const getPendingFeedback = () => request<{ coin: number; items: FeedbackI
 export const submitFeedback = (target: FeedbackItem['target'], refId: string, answers: Record<number, FeedbackAnswer>) =>
   request<{ saved: boolean; coinsAwarded: number }>('/student/feedback', { method: 'POST', body: JSON.stringify({ target, refId, answers }) });
 
+/** Xohlagan payt fikr bildirish: kim haqida yozish mumkin (guruh o'qituvchisi, menejeri, moliyachisi). */
+export type CommentPerson = { userId: number; name: string; role: string };
+export const getCommentPeople = () => request<CommentPerson[]>('/student/feedback/people');
+export const sendComment = (subjectUserId: number, text: string) =>
+  request<{ ok: true }>('/student/feedback/comment', { method: 'POST', body: JSON.stringify({ subjectUserId, text }) });
+
 export type SupportSlot = { date: string; hour: number; free: number };
 export type SupportSlotsView = {
   capacity: number; maxBookings: number;

@@ -5,6 +5,7 @@ import { ErrorNote } from './studentUi';
 const TARGET_LABEL: Record<FeedbackTarget, string> = {
   lesson: 'Darslar haqida', support: 'Support mashğulotlari haqida', manager: 'Menejer sifatida', accountant: 'Moliyaçi sifatida',
 };
+const COMMENT_LABEL: Record<FeedbackTarget, string> = { lesson: "O'qituvçi sifatida", support: 'Support sifatida', manager: 'Menejer sifatida', accountant: 'Moliyaçi sifatida' };
 const PERIODS = [30, 90, 365] as const;
 
 /**
@@ -39,7 +40,7 @@ export default function StaffRatingsCard({ userId }: { userId: number | null }) 
         </div>
       </div>
       <ErrorNote message={error} />
-      {data && data.questions.length === 0 && <p className="text-sm text-gray-500">Bu davrda öquvçilar bu xodim haqida javob bermagan.</p>}
+      {data && data.questions.length === 0 && data.comments.length === 0 && <p className="text-sm text-gray-500">Bu davrda öquvçilar bu xodim haqida javob bermagan.</p>}
       {targets.map((target) => (
         <div key={target} className="mt-3">
           <h4 className="mb-1 text-sm font-semibold text-gray-800">{TARGET_LABEL[target]}</h4>
@@ -62,6 +63,20 @@ export default function StaffRatingsCard({ userId }: { userId: number | null }) 
           </table>
         </div>
       ))}
+      {data && data.comments.length > 0 && (
+        <div className="mt-5">
+          <h4 className="text-sm font-semibold text-gray-800">Öquvçilar yozgan şikoyat va fikrlar <span className="font-normal text-gray-500">({data.comments.length})</span></h4>
+          <p className="mb-2 text-xs text-gray-500">Öquvçi ismi körsatilmaydi: u xodimdan qörqmasdan yozişi uçun.</p>
+          <ul className="space-y-2">
+            {data.comments.map((c, i) => (
+              <li key={i} className="rounded-xl border border-gray-200 px-4 py-3">
+                <p className="whitespace-pre-line text-sm text-gray-900">{c.text}</p>
+                <p className="mt-1 text-xs text-gray-500">{COMMENT_LABEL[c.target]} · {new Date(c.createdAt).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

@@ -2,21 +2,14 @@ import { getUserRole } from "../services/auth";
 import { useCallback, useEffect, useState } from "react";
 import {
   extendProbation, getProbation, levelLabel, markProbationPaid, probationAction, startProbation,
-  type PayField, type ProbationOverview,
+  type ProbationOverview,
 } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
 import { Badge, inputClass, money, primaryButton, secondaryButton } from "./ui";
 import MoneyInput from "../components/MoneyInput";
 import ProbationTestPlan from "./ProbationTestPlan";
 
-const SOURCE: Record<string, string> = { employee: "xodimga alohida", position: "lavozim bo‘yicha", global: "umumiy" };
-const FIELDS: Array<{ key: PayField; label: string; unit: string }> = [
-  { key: "monthlySalary", label: "Oylik", unit: "söm" },
-  { key: "probationDays", label: "Sinov", unit: "kun" },
-  { key: "probationDailyPay", label: "Sinov kunlik puli", unit: "söm" },
-  { key: "passPercent", label: "Ötiş foizi", unit: "%" },
-];
-const fmt = (key: PayField, v: number | null) => (v === null ? "belgilanmagan" : key === "monthlySalary" || key === "probationDailyPay" ? money(v) : String(v));
+const SOURCE: Record<string, string> = { employee: "xodimga alohida", position: "lavozim böyiça", global: "umumiy sozlama" };
 
 /** Xodim kartasidagi "Sinov" tabi: holat, kunlik to'lovlar, ishga qabul / yaramadi / ketdi. */
 export default function ProbationPanel({ employeeId, onChanged }: { employeeId: number; onChanged: () => void }) {
@@ -60,15 +53,6 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
         {data.status === "dismissed" && <Badge className="bg-gray-100 text-gray-600">Ketgan</Badge>}
       </div>
 
-      <dl className="grid gap-3 rounded-2xl border border-gray-200 bg-gray-50/60 p-4 sm:grid-cols-4">
-        {FIELDS.map(({ key, label, unit }) => (
-          <div key={key}>
-            <dt className="text-xs text-gray-500">{label}{data.effective[key].value !== null && <span> ({unit})</span>}</dt>
-            <dd className="mt-0.5 text-sm font-bold text-gray-900">{fmt(key, data.effective[key].value)}</dd>
-            <dd className="text-[11px] text-gray-400">{data.effective[key].source ? SOURCE[data.effective[key].source!] : "HR → Sozlamalar"}</dd>
-          </div>
-        ))}
-      </dl>
 
       {active && (
         <div className="rounded-2xl border border-gray-200 p-4">
@@ -115,7 +99,7 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
               onClick={() => run(() => startProbation(employeeId, { days: days ? Number(days) : undefined, dailyPay: dailyPay ? Number(dailyPay) : undefined }))}>Boşlaş</button>
             {last?.status === "failed" && <button type="button" className={secondaryButton} disabled={busy} onClick={() => run(() => probationAction(employeeId, "leave"), "Xodim ketdimi? Karta yopiladi.")}>Ketdi</button>}
           </div>
-          <p className="mt-2 text-xs text-gray-400">Bo‘sh qoldirilsa, sozlamadagi qiymat olinadi.</p>
+          <p className="mt-2 text-xs text-gray-400">{defaultsHint(data)}</p>
         </div>
       )}
 
@@ -195,4 +179,14 @@ export default function ProbationPanel({ employeeId, onChanged }: { employeeId: 
       )}
     </div>
   );
+}
+
+/** Bo'sh qoldirilsa olinadigan qiymatlar: qayerdan kelgani bilan (xodimga alohida, lavozim yoki umumiy). */
+function defaultsHint(data: ProbationOverview) {
+  const days = data.effective.probationDays;
+  const pay = data.effective.probationDailyPay;
+  if (days.value === null && pay.value === null) return "Kun va kunlik pulni kiriting: HR → Sozlamalarda umumiy qiymat belgilanmagan.";
+  const parts = [days.value !== null && `${days.value} kun`, pay.value !== null && `kuniga ${money(pay.value)}`].filter(Boolean).join(", ");
+  const source = SOURCE[(days.source ?? pay.source) as string] ?? "sozlama";
+  return `Böş qoldirilsa: ${parts} (${source}).`;
 }

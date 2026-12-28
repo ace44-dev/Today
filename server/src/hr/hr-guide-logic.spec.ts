@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audienceMatches, isAllowedVideoUrl, youtubeId } from './hr-guide-logic.js';
+import { audienceMatches, isAllowedVideoUrl, positionGuidesPatch, youtubeId } from './hr-guide-logic.js';
 
 describe('youtubeId', () => {
   it('turli YouTube havolalaridan identifikator oladi', () => {
@@ -37,5 +37,20 @@ describe('audienceMatches', () => {
     expect(audienceMatches('active', 'leave')).toBe(true);
     expect(audienceMatches('active', 'probation')).toBe(false);
     expect(audienceMatches('all', 'dismissed')).toBe(false);
+  });
+});
+
+describe('positionGuidesPatch', () => {
+  const guides = [{ id: 1, positionIds: [5, 7] }, { id: 2, positionIds: [] }, { id: 3, positionIds: [7] }];
+  it('lavozimga tanlangan bo‘limlar qo‘shiladi, tanlanmaganlardan olib tashlanadi, boshqa lavozimlar tegilmaydi', () => {
+    expect(positionGuidesPatch(guides, 7, [2])).toEqual([
+      { id: 1, positionIds: [5] },
+      { id: 2, positionIds: [7] },
+      { id: 3, positionIds: [] },
+    ]);
+  });
+  it('o‘zgarmagan bo‘lim natijaga kirmaydi; noma’lum bo‘lim id si e’tiborsiz', () => {
+    expect(positionGuidesPatch(guides, 5, [1, 99])).toEqual([]);
+    expect(positionGuidesPatch(guides, 9, [3])).toEqual([{ id: 3, positionIds: [7, 9] }]);
   });
 });
