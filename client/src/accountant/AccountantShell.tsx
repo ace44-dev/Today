@@ -12,7 +12,7 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
-const ROLE_LABEL = { accountant: 'Buxgalter', chief_accountant: 'Bosh moliyachi', superadmin: 'Yoshulli' } as const;
+const ROLE_LABEL = { accountant: 'Moliyachi', chief_accountant: 'Bosh moliyachi', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
@@ -44,16 +44,17 @@ export default function AccountantShell() {
     ...(user?.role === 'chief_accountant' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert, end: false }] : []),
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
+  const panelName = user?.role === 'chief_accountant' ? 'Bosh moliyachi paneli' : 'Moliyachi paneli';
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 
   return (
     <div className={`mg-app mg-t-glass${collapsed ? ' is-collapsed' : ''}`}>
       <aside className="mg-sidebar">
-        <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Moliya">
+        <a href={base || '/'} className="mg-brand" title={`Today Ta’lim — ${panelName}`}>
           <span className="mg-brand-mark"><Wallet size={22} /></span>
           <span>
             <b>Today Ta’lim</b>
-            <small>MOLIYA</small>
+            <small>{panelName.toUpperCase()}</small>
           </span>
         </a>
 
@@ -94,7 +95,7 @@ export default function AccountantShell() {
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-              <span className="mg-topbar-label">Moliya</span>
+              <span className="mg-topbar-label">{panelName}</span>
               <h1>{current?.label ?? 'Moliya'}</h1>
             </div>
           </div>

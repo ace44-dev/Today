@@ -141,7 +141,7 @@ export default function ManagerLayout() {
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : isHead ? 'Barça filiallar' : 'Filial boşqaruvi'}</span>
+            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : 'Filial boşqaruvi'}</span>
             <h1>{panelName}</h1>
             </div>
           </div>
