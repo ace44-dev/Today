@@ -83,7 +83,7 @@ export default function BranchRequests() {
 	const filtering = query !== '' || period !== 'all' || statuses.length !== STATUSES.length
 
 	return <div className="bf-view">
-		<PageHead icon={ClipboardList} title="Kitob sörovlari" sub={lateCount > 0 ? `${lateCount} ta sörov ${LATE_DAYS} kundan beri javob kutmoqda` : undefined}>
+		<PageHead icon={ClipboardList} title="Omborga sörov" sub={lateCount > 0 ? `${lateCount} ta sörov ${LATE_DAYS} kundan beri javob kutmoqda` : undefined}>
 			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Yangi sörov</button>
 		</PageHead>
 

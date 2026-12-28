@@ -15,7 +15,7 @@ interface NavItem { label: string; to: string; icon: LucideIcon; end: boolean; b
 const NAV: Record<PortalVariant, NavItem[]> = {
 	branch: [
 		{ label: 'Umumiy köriniş', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
-		{ label: 'Sörovlar', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'receive', section: 'ASOSIY', tone: '#ffb454' },
+		{ label: 'Omborga sörov', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'receive', section: 'KITOB VA PUL', tone: '#ffb454' },
 		{ label: 'Mavjud kitoblar', to: '/stock', icon: Boxes, end: false, section: 'KITOB VA PUL', tone: '#4fd1a1' },
 		{ label: 'Kitob sotiş', to: '/sales', icon: GraduationCap, end: false, section: 'KITOB VA PUL', tone: '#c79bff' },
 		{ label: 'Omborga tölov', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
