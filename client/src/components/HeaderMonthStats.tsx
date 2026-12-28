@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Wallet } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { getMyMonth, type MyMonth } from "../services/financeControlApi";
 import "./header-month-stats.css";
@@ -8,11 +8,17 @@ const REFRESH_MS = 5 * 60_000;
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 
 const num = (value: number) => new Intl.NumberFormat("uz-UZ").format(Math.round(value));
-const sign = (value: number) => (value < 0 ? "−" : value > 0 ? "+" : "");
+/** Yuqori panel uchun qisqa: 3,2 mln · 250 ming · 900. */
+const short = (value: number) => {
+  const v = Math.abs(value);
+  if (v >= 1_000_000) return `${(Math.round(v / 100_000) / 10).toString().replace(".", ",")} mln`;
+  if (v >= 1_000) return `${Math.round(v / 1_000)} ming`;
+  return num(v);
+};
 
-function Row({ label, value, tone, strong }: { label: string; value: string; tone?: "good" | "bad"; strong?: boolean }) {
+function Row({ label, value, tone, strong, sub }: { label: string; value: string; tone?: "good" | "bad"; strong?: boolean; sub?: boolean }) {
   return (
-    <div className={`mg-stats-row${strong ? " is-strong" : ""}${tone ? ` is-${tone}` : ""}`}>
+    <div className={`mg-stats-row${strong ? " is-strong" : ""}${tone ? ` is-${tone}` : ""}${sub ? " is-sub" : ""}`}>
       <span>{label}</span>
       <b>{value}</b>
     </div>
@@ -20,8 +26,8 @@ function Row({ label, value, tone, strong }: { label: string; value: string; ton
 }
 
 /**
- * Yuqori paneldagi "mening oyim": KPI, jarimalar va qolgan oylik bir qarashda; bosilsa to'liq tafsilot ochiladi.
- * Oylik hisoblanmaydigan rollarda (masalan superadmin) hech narsa ko'rsatilmaydi.
+ * Yuqori paneldagi "mening oyim": Oylik, KPI, Avans, Jarima va Amaldagi pul bir qarashda.
+ * Bosilsa to'liq hisob va har bir jarimaning sababi ochiladi. Oylik hisoblanmaydigan rollarda hech narsa ko'rsatilmaydi.
  */
 export default function HeaderMonthStats() {
   const [data, setData] = useState<MyMonth | null>(null);
@@ -48,29 +54,46 @@ export default function HeaderMonthStats() {
   }, [open]);
 
   if (!data || !data.applicable) return null;
-  const fines = data.fines + data.kpiPenalty;
   const monthName = MONTHS[Number(data.month.slice(5, 7)) - 1] ?? data.month;
+  // Eski server javobi uchun zaxira hisob.
+  const p = data.parts ?? {
+    pay: data.salary + data.lessonPay + data.fines, kpi: data.kpiEarned, fines: data.fines + data.kpiPenalty,
+    advance: data.advance ?? 0, other: data.loan + data.paid - (data.advance ?? 0), current: data.remaining,
+  };
+  const reasons = data.fineItems ?? [];
+  const paidSalary = Math.max(0, data.paid - p.advance);
 
   return (
     <div className="mg-stats" ref={box}>
-      <button type="button" className="mg-stats-btn" aria-expanded={open} onClick={() => setOpen((value) => !value)} title={`${monthName} oyi: KPI, jarimalar va oylik`}>
-        <span className={`mg-stat${fines > 0 ? " is-bad" : ""}`}>Jarima <b>{fines > 0 ? `−${num(fines)}` : "0"}</b></span>
-        <span className="mg-stat is-main"><Wallet size={14} />Qoldi <b>{num(data.remaining)}</b></span>
+      <button type="button" className="mg-stats-btn" aria-expanded={open} onClick={() => setOpen((value) => !value)}
+        title={`${monthName} oyi: oylik, KPI, avans, jarima va amaldagi pul. Bosing: batafsil`}>
+        <span className="mg-stat is-pay"><small>Oylik</small><b>{short(p.pay)}</b></span>
+        <span className="mg-stat is-kpi"><small>KPI</small><b>{p.kpi > 0 ? `+${short(p.kpi)}` : "0"}</b></span>
+        <span className="mg-stat is-adv"><small>Avans</small><b>{p.advance > 0 ? `−${short(p.advance)}` : "0"}</b></span>
+        <span className={`mg-stat is-fine${p.fines > 0 ? " is-bad" : ""}`}><small>Jarima</small><b>{p.fines > 0 ? `−${short(p.fines)}` : "0"}</b></span>
+        <span className="mg-stat is-main"><small>Amaldagi pul</small><b>{short(p.current)}</b></span>
         <ChevronDown size={14} className="mg-stats-caret" />
       </button>
       {open && (
         <div className="mg-stats-pop" role="dialog" aria-label="Oylik tafsiloti">
           <div className="mg-stats-title">{monthName[0].toUpperCase() + monthName.slice(1)} oyi hisobi</div>
-          <Row label="Oylik (jarimalardan keyin)" value={`${num(data.salary)} söm`} />
-          {data.lessonPay > 0 && <Row label="Darslar uchun" value={`${num(data.lessonPay)} söm`} />}
-          {(data.kpiEarned !== 0 || data.kpiPenalty > 0) && <Row label="KPI (topilgan)" value={`${sign(data.kpiEarned)}${num(data.kpiEarned)} söm`} tone={data.kpiEarned > 0 ? "good" : undefined} />}
-          {data.kpiPenalty > 0 && <Row label="KPI dan olib qo‘yilgan" value={`−${num(data.kpiPenalty)} söm`} tone="bad" />}
-          {data.fines > 0 && <Row label="Oylikdan jarimalar (HR)" value={`−${num(data.fines)} söm`} tone="bad" />}
-          {data.loan > 0 && <Row label="Avans uşlanmasi" value={`−${num(data.loan)} söm`} />}
-          <Row label="Jami hisoblandi" value={`${num(data.total)} söm`} strong />
-          <Row label="Berilgan (avans va oylik)" value={`${num(data.paid)} söm`} />
-          <Row label="Qoldi" value={`${num(data.remaining)} söm`} strong tone="good" />
-          <p className="mg-stats-note">Hisob oy davomida o‘zgaradi. Rasmiy summa to‘lov paytida tasdiqlanadi.</p>
+          <Row label="Oylik" value={`${num(p.pay)} söm`} />
+          {data.lessonPay > 0 && (data.base ?? 0) > 0 && <Row label="şundan darslar uçun" value={`${num(data.lessonPay)} söm`} sub />}
+          <Row label="KPI va mukofot" value={p.kpi > 0 ? `+${num(p.kpi)} söm` : "0 söm"} tone={p.kpi > 0 ? "good" : undefined} />
+          <Row label="Jarima" value={p.fines > 0 ? `−${num(p.fines)} söm` : "0 söm"} tone={p.fines > 0 ? "bad" : undefined} />
+          {reasons.length > 0 && (
+            <ul className="mg-stats-reasons" aria-label="Jarima sabablari">
+              {reasons.map((reason, index) => (
+                <li key={index}><span>{reason.label}</span><b>−{num(reason.amount)}</b></li>
+              ))}
+            </ul>
+          )}
+          {p.fines > 0 && reasons.length === 0 && <p className="mg-stats-hint">Sabablari oylik varaqasi hisoblanganda çiqadi.</p>}
+          <Row label="Avans (berilgan)" value={p.advance > 0 ? `−${num(p.advance)} söm` : "0 söm"} />
+          {data.loan > 0 && <Row label="Avans / qarz uşlanmasi" value={`−${num(data.loan)} söm`} />}
+          {paidSalary > 0 && <Row label="Oylikdan berilgan" value={`−${num(paidSalary)} söm`} />}
+          <Row label="Amaldagi pul" value={`${num(p.current)} söm`} strong tone="good" />
+          <p className="mg-stats-note">Amaldagi pul: hozirgaça hisoblangan va hali qölingizga berilmagan summa. Oy davomida özgaradi, rasmiy summa tölov paytida tasdiqlanadi.</p>
         </div>
       )}
     </div>

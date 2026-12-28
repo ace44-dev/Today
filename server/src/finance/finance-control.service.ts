@@ -6,6 +6,7 @@ import { clearRepayment, loanDueByUser, recordRepayment } from './credit-ledger.
 import { deduction } from './credit-logic.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
 import { handoverTargets } from './cash-chain.js';
+import { fineItems, monthParts } from './my-month-logic.js';
 
 export type Actor = { userId: number; role: string };
 const ADMIN_ROLES = ['superadmin', 'chief_accountant'];
@@ -333,12 +334,33 @@ export class FinanceControlService {
     const [penalty] = await this.dataSource.query(
       `SELECT COALESCE(-SUM(amount), 0)::float8 AS amount FROM kpi_entries WHERE user_id = $1 AND period = $2 AND ref_type = 'penalty'`, [userId, month]);
     const kpiPenalty = round(Math.max(0, penalty?.amount ?? 0));
+    // Jarima sabablari: HR oylik varaqasining ustunlari, qo'lda yozilgan jarimalar va KPI dan olib qo'yilganlar.
+    const [payrollRow] = await this.dataSource.query(
+      `SELECT r.* FROM hr_payroll r JOIN employees e ON e.id = r.employee_id WHERE e.user_id = $1 AND r.month = $2 LIMIT 1`, [userId, month]);
+    const numeric: Record<string, number> | null = payrollRow
+      ? Object.fromEntries(Object.entries(payrollRow as Record<string, unknown>).map(([k, v]) => [k, Number(v) || 0])) : null;
+    const adjustments: Array<{ kind: string; amount: number; note: string | null }> = payrollRow
+      ? await this.dataSource.query(`SELECT kind, amount::float8 AS amount, note FROM hr_payroll_adjustments WHERE payroll_id = $1`, [payrollRow.id]) : [];
+    const penalties: Array<{ label: string; amount: number }> = await this.dataSource.query(
+      `SELECT COALESCE(label, 'sabab yozilmagan') AS label, (-amount)::float8 AS amount FROM kpi_entries
+        WHERE user_id = $1 AND period = $2 AND ref_type = 'penalty' AND amount < 0 ORDER BY created_at`, [userId, month]);
+    const deductionAdj = round(adjustments.filter((a) => a.kind === 'deduction').reduce((s, a) => s + a.amount, 0));
+    const lessonPay = slip.lessonPay ?? 0;
+    // Mukofot (qo'lda va davomat bonusi): oylik varaqasidagi base dan ortgan qismi.
+    const bonusAdj = payrollRow ? round(Math.max(0, slip.salary - slip.base + slip.fines + deductionAdj)) : 0;
+    const parts = monthParts({
+      base: slip.base, lessonPay, salary: slip.salary, fines: slip.fines, kpi: slip.kpi, kpiPenalty,
+      bonusAdj, deductionAdj, loan: slip.loan, advance: slip.advance, paid: slip.paid, remaining: slip.remaining,
+    });
     const data = {
       applicable: true as const, month,
       salary: slip.salary, lessonPay: slip.lessonPay,
       kpi: slip.kpi, kpiEarned: round(slip.kpi + kpiPenalty), kpiPenalty,
       fines: slip.fines, loan: slip.loan,
       total: slip.total, paid: slip.paid, remaining: slip.remaining,
+      base: slip.base, bonus: bonusAdj, advance: slip.advance,
+      parts: { pay: round(parts.pay), kpi: round(parts.kpi), fines: round(parts.fines), advance: round(parts.advance), other: round(parts.other), current: round(parts.current) },
+      fineItems: fineItems(numeric, adjustments, penalties).map((f) => ({ label: f.label, amount: round(f.amount) })),
     };
     this.mySummaryCache.set(userId, { at: Date.now(), data });
     return data;

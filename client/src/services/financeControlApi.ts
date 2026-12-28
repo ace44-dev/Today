@@ -38,6 +38,10 @@ export type MyMonth =
       applicable: true; month: string; salary: number; lessonPay: number;
       kpi: number; kpiEarned: number; kpiPenalty: number; fines: number; loan: number;
       total: number; paid: number; remaining: number;
+      base?: number; bonus?: number; advance?: number;
+      /** 5 ta raqam: Oylik + KPI − Jarima − Avans − boshqa = Amaldagi pul. */
+      parts?: { pay: number; kpi: number; fines: number; advance: number; other: number; current: number };
+      fineItems?: { label: string; amount: number }[];
     };
 export const getMyMonth = () => adminApi<MyMonth>("/finance/my-month");
 export const createHandover = (body: { toUserId: number; amount: number; note?: string }) =>
