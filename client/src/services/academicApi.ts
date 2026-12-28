@@ -239,7 +239,6 @@ export interface ReportOverview {
   };
   exams: { subject: string; level: number; count: number; avgPercent: number | null }[];
   groups: { groups: number; seats: number; filled: number };
-  books: { status: string; count: number; total: number; paid: number }[];
   applications: { status: string; count: number }[];
   finance: { income: number; expenses: number; bookSpend: number; balance: number };
 }
@@ -350,11 +349,6 @@ export interface Analytics {
     byGroup: { label: string; total: number; present: number; grade: number | null }[];
   };
   applications: { now: number; prev: number; byCourse: { label: string; count: number; accepted: number }[] };
-  books: {
-    byStatus: { label: string; count: number; total: number; paid: number }[];
-    top: Required<AnalyticsPart>[];
-    debtByBranch: Required<AnalyticsPart>[];
-  };
   debt: { debtors: number; total: number };
   groups: { label: string; capacity: number; filled: number }[];
   extra: {
@@ -381,11 +375,6 @@ export interface Analytics {
       byWeekday: { dow: number; total: number; present: number }[];
       byTeacher: { label: string; lessons: number; total: number; present: number; grade: number | null }[];
       atRisk: { label: string; group: string; absent: number; total: number }[];
-    };
-    books: {
-      ordersSeries: { date: string; count: number }[];
-      byBranch: { label: string; count: number; total: number; paid: number }[];
-      deliveryDays: number | null; delivered: number;
     };
     applications: { byStatus: AnalyticsPart[]; series: { date: string; count: number }[] };
     team: { usersByRole: AnalyticsPart[] };

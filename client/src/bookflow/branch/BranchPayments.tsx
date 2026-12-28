@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarClock, CheckCircle2, CircleDollarSign, Clock, Re
 
 import { useBookflow } from '../useBookflow'
 import { branchDebt, dueLabel, formatSum, handedOverTotal, overdueShipments, paymentState, shipmentDue, shipmentTotal } from '../selectors'
-import { Kpi, PageHead } from '../ui'
+import { Kpi, MoneyFlow, PageHead } from '../ui'
 import { LineTabs, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, summarize } from '../format'
@@ -27,7 +27,8 @@ export default function BranchPayments() {
 	}, tab === 'open' ? { key: 'due', dir: 'asc' } : { key: 'shipped', dir: 'desc' })
 
 	return <div className="bf-view">
-		<PageHead icon={ReceiptText} title="Tölovlar va muddatlar" />
+		<PageHead icon={ReceiptText} title="Omborga tölov" />
+		<MoneyFlow step={1} text="Öquvçilardan yiğgan kitob pulini omborga topşirasiz. Har jönatmaning tölov muddati bor." />
 
 		<div className="bf-two">
 			<section className="bf-panel">
@@ -46,9 +47,9 @@ export default function BranchPayments() {
 				</div>
 			</section>
 			<div className="bf-kpi-stack" aria-label="Qarz körsatkiçlari">
-				<Kpi hero label="JAMI QARZ" value={formatSum(branchDebt(mine, branchId))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta yuborma tölanmagan</>} />
+				<Kpi hero label="JAMI QARZ" value={formatSum(branchDebt(mine, branchId))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta jönatma tölanmagan</>} />
 				{overdue.length > 0 || !next
-					? <Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={formatSum(overdue.reduce((sum, item) => sum + shipmentDue(item), 0))} unit="söm" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta yuborma keçikkan</>} />
+					? <Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={formatSum(overdue.reduce((sum, item) => sum + shipmentDue(item), 0))} unit="söm" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta jönatma keçikkan</>} />
 					: <Kpi label="ENG YAQIN MUDDAT" value={fmtDate(next.dueDate)} icon={<CalendarClock size={14} />} foot={<>{dueLabel(next, now)} · {formatSum(shipmentDue(next))} söm</>} />}
 			</div>
 		</div>
@@ -61,7 +62,7 @@ export default function BranchPayments() {
 		<div className="bf-table-wrap">
 			<table className="bf-data-table">
 				<thead><tr>
-					<SortTh id="number" label="Yuborma" sort={sort} onSort={toggle} />
+					<SortTh id="number" label="Jönatma" sort={sort} onSort={toggle} />
 					<th>Kitoblar</th>
 					<SortTh id="shipped" label="Yuborilgan" sort={sort} onSort={toggle} />
 					<SortTh id="due" label={tab === 'open' ? 'Muddat' : 'Tölangan'} sort={sort} onSort={toggle} />
@@ -79,7 +80,7 @@ export default function BranchPayments() {
 					</tr>
 				})}</tbody>
 			</table>
-			{shown.length === 0 && <div className="bf-empty">{tab === 'open' ? 'Qarz yöq: hamma narsa tölangan.' : 'Hali tölangan yuborma yöq.'}</div>}
+			{shown.length === 0 && <div className="bf-empty">{tab === 'open' ? 'Qarz yöq: hamma narsa tölangan.' : 'Hali tölangan jönatma yöq.'}</div>}
 		</div>
 	</div>
 }

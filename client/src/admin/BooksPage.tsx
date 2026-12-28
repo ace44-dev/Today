@@ -43,7 +43,7 @@ export default function BooksPage() {
         <span className="admin-page-icon"><BookMarked size={24} /></span>
         <div>
           <h2>Kitoblar</h2>
-          <p>Tipografiyaga buyurtma beriş mumkin bölgan kitoblar katalogi.</p>
+          <p>Markaz ishlatadigan kitoblar: naşriyotdan oliş va öquvçiga sotiş narxi.</p>
         </div>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">

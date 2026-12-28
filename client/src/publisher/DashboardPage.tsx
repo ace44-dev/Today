@@ -27,7 +27,7 @@ export default function PublisherDashboard() {
 		</PageHead>
 
 		<section className="bf-kpis" aria-label="Naşriyot körsatkiçlari">
-			<Kpi hero label="OMBOR QARZI" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<Link to="/accounts">Hisob-kitobni oçiş <ArrowRight size={11} /></Link>} />
+			<Kpi hero label="OMBOR QARZI" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<Link to="/accounts">Tölovlarni oçiş <ArrowRight size={11} /></Link>} />
 			<Kpi label="BAJARILMOQDA" value={active.length} unit="ta" icon={<Clock3 size={14} />} foot={<>{newCount} ta yangi buyurtma kutmoqda</>} />
 			<Kpi label="BOSMADAGI NUSXA" value={copies} unit="dona" icon={<PackageCheck size={14} />} foot={<>{inPrint} ta buyurtma işlab çiqarişda</>} />
 			<Kpi label="TÖLANGAN" value={formatSum(ledger?.paid ?? 0)} unit="söm" icon={<ReceiptText size={14} />} foot={<>Jami hisoblangan {formatSum(ledger?.owed ?? 0)} söm</>} />

@@ -67,6 +67,28 @@ export function EmptyState({ children }: { children: ReactNode }) {
 	return <div className="bf-empty">{children}</div>
 }
 
+const FLOW = ['Öquvçi', 'Filial', 'Ombor', 'Naşriyot'] as const
+const FLOW_TEXT = [
+	'Öquvçi kitob puli uçun filialga tölaydi. Filial bu pulni keyin omborga topşiradi.',
+	'Filial öquvçilardan yiğgan kitob pulini omborga topşiradi.',
+	'Ombor naşriyotdan olgan kitoblari uçun tölaydi.',
+] as const
+
+/**
+ * Kitob puli qayerdan qayerga o'tishi: Öquvçi → Filial → Ombor → Naşriyot.
+ * `step` — shu sahifada yoziladigan o'tish (0: öquvçi→filial, 1: filial→ombor, 2: ombor→naşriyot).
+ */
+export function MoneyFlow({ step, text }: { step: 0 | 1 | 2; text?: string }) {
+	return <div className="bf-flow" role="note">
+		<ol className="bf-flow-chain" aria-label="Kitob puli yöli">
+			{FLOW.map((name, index) => <li key={name} className={index === step || index === step + 1 ? 'is-on' : undefined}>
+				<span>{name}</span>{index < FLOW.length - 1 && <i aria-hidden="true" className={index === step ? 'is-on' : undefined}>→</i>}
+			</li>)}
+		</ol>
+		<p>{text ?? FLOW_TEXT[step]}</p>
+	</div>
+}
+
 export function PageHead({ title, sub, icon: Icon, children }: { title: string; sub?: string; icon?: LucideIcon; children?: ReactNode }) {
 	return <header className="bf-head">
 		<div>{Icon && <span className="bf-head-icon" aria-hidden="true"><Icon size={24} /></span>}<div><h1>{title}</h1>{sub && <p>{sub}</p>}</div></div>

@@ -17,7 +17,7 @@ const DAY_MS = 86_400_000
 
 export const REQUEST_STATE_LABEL: Record<RequestState, string> = {
 	new: 'Yangi',
-	ordered: 'Tipografiyada',
+	ordered: 'Naşriyotda',
 	partial: 'Qisman yuborilgan',
 	shipped: 'Yölda',
 	closed: 'Yopilgan',

@@ -14,7 +14,7 @@ type Tab = 'warehouse' | 'branches' | 'history'
 const KIND = {
 	shipment_out: { label: 'Filialga yuborildi', icon: ArrowUpFromLine, tone: 'warn' },
 	shipment_in: { label: 'Ombordan keldi', icon: ArrowDownToLine, tone: 'ok' },
-	print_in: { label: 'Tipografiyadan keldi', icon: ArrowDownToLine, tone: 'ok' },
+	print_in: { label: 'Naşriyotdan keldi', icon: ArrowDownToLine, tone: 'ok' },
 	handed_out: { label: 'Öquvçiga berildi', icon: ArrowUpFromLine, tone: 'warn' },
 	adjust: { label: 'Tuzatiş', icon: SlidersHorizontal, tone: 'info' },
 } as const

@@ -168,7 +168,7 @@ export default function BranchRequests() {
 				</tbody></table>
 				<ul className="bf-timeline">
 					<li><strong>Sörov yuborildi</strong><small>{fmtDateTime(detail.createdAt)}</small></li>
-					{state.printOrders.filter(order => detail.printOrderIds.includes(order.id)).map(order => <li key={order.id}><strong>Tipografiyaga buyurtma: {order.number}</strong><small>{summarize(state, order.lines)}{order.receivedAt ? ' · omborga keldi' : ''}</small></li>)}
+					{state.printOrders.filter(order => detail.printOrderIds.includes(order.id)).map(order => <li key={order.id}><strong>Naşriyotga buyurtma: {order.number}</strong><small>{summarize(state, order.lines)}{order.receivedAt ? ' · omborga keldi' : ''}</small></li>)}
 					{state.shipments.filter(ship => ship.requestId === detail.id).map(ship => <li key={ship.id}><strong>{ship.number} yuborildi</strong><small>{summarize(state, ship.lines)} · {fmtDateTime(ship.shippedAt)}{ship.receivedAt ? ` · qabul qilindi ${fmtDateTime(ship.receivedAt)}` : ' · qabul kutilmoqda'}{shortageOf(ship) > 0 ? ` · kamomad ${shortageOf(ship)} dona${ship.receiveNote ? ` (${ship.receiveNote})` : ''}` : ''}</small></li>)}
 				</ul>
 				{outstandingLines(detail, state.shipments).length > 0 && !detail.cancelled && <p className="bf-note">Yuborilmagan qism ombor mudirida: kitob kelişi bilan yuboriladi.</p>}

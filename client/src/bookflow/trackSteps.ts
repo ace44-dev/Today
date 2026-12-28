@@ -10,7 +10,7 @@ export interface StepDef { key: string; label: string; icon: LucideIcon }
 
 export const TRACK_STEPS: StepDef[] = [
 	{ key: 'request', label: 'Sörov yuborildi', icon: ClipboardList },
-	{ key: 'print', label: 'Tipografiya', icon: Printer },
+	{ key: 'print', label: 'Naşriyot', icon: Printer },
 	{ key: 'ship', label: 'Ombordan yuborildi', icon: Truck },
 	{ key: 'receive', label: 'Filial qabul qildi', icon: PackageCheck },
 ]

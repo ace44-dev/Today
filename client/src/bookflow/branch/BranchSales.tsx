@@ -5,7 +5,7 @@ import { BookOpenCheck, CircleDollarSign, GraduationCap, HandCoins, History, Lay
 import { useBookflow } from '../useBookflow'
 import { cashInHand, formatSum, saleOwed, saleTotal, studentsOwe } from '../selectors'
 import type { Sale } from '../types'
-import { BookCell, Kpi, Modal, PageHead } from '../ui'
+import { BookCell, Kpi, Modal, MoneyFlow, PageHead } from '../ui'
 import { LineTabs, RowMenu, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, fmtDateTime } from '../format'
@@ -59,12 +59,13 @@ export default function BranchSales() {
 	}
 
 	return <div className="bf-view">
-		<PageHead icon={GraduationCap} title="Öquvçilar va pul">
+		<PageHead icon={GraduationCap} title="Kitob sotiş">
 			<button type="button" className="bf-btn" onClick={() => setGiving(true)}><UserRoundCheck size={14} /> Kitob beriş</button>
 		</PageHead>
+		<MoneyFlow step={0} />
 
 		<section className="bf-kpis is-three" aria-label="Pul va kitob körsatkiçlari">
-			<Kpi hero label="QÖLDA QOLGAN PUL" value={formatSum(cash)} unit="söm" icon={<Wallet size={14} />} foot={cash > 0 ? <>Omborga topşirilmagan pul</> : <>Hammasi topşirilgan</>} />
+			<Kpi hero label="OMBORGA TOPŞIRILMAGAN" value={formatSum(cash)} unit="söm" icon={<Wallet size={14} />} foot={cash > 0 ? <>Öquvçilardan olingan, omborga hali berilmagan</> : <>Hammasi topşirilgan</>} />
 			<Kpi danger={owed > 0} label="ÖQUVÇILAR QARZI" value={formatSum(owed)} unit="söm" icon={<CircleDollarSign size={14} />} foot={owing.length > 0 ? <>{owing.length} ta öquvçi qarzdor</> : <>Qarzdor yöq</>} />
 			<Kpi label="BU OY BERILGAN KITOB" value={monthBooks} unit="dona" icon={<BookOpenCheck size={14} />} foot={<>{monthStudents} ta öquvçiga · {formatSum(monthWorth)} söm</>} />
 		</section>

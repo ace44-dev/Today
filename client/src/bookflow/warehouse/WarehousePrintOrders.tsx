@@ -47,7 +47,7 @@ export default function WarehousePrintOrders() {
 
 	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (await report(actions.createPrintOrder(lines, [], note), 'Tipografiyaga buyurtma berildi.')) {
+		if (await report(actions.createPrintOrder(lines, [], note), 'Naşriyotga buyurtma berildi.')) {
 			setCreating(false)
 			setValues({})
 			setNote('')
@@ -57,8 +57,8 @@ export default function WarehousePrintOrders() {
 	const waiting = state.printOrders.filter(isReady).length
 
 	return <div className="bf-view">
-		<PageHead icon={Printer} title="Tipografiya buyurtmalari" sub={waiting > 0 ? `${waiting} ta buyurtma yetkazildi: omborga qabul qiling` : 'Omborda yetmagan kitoblar şu yerdan tipografiyaga beriladi'}>
-			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Zaxira uçun buyurtma</button>
+		<PageHead icon={Printer} title="Naşriyotga buyurtmalar" sub={waiting > 0 ? `${waiting} ta buyurtma yetkazildi: omborga qabul qiling` : 'Omborda yetmagan kitoblar şu yerdan naşriyotga buyurtma qilinadi'}>
+			<button type="button" className="bf-btn" onClick={() => setCreating(true)}><Plus size={14} /> Naşriyotga buyurtma</button>
 		</PageHead>
 
 		<LineTabs value={tab} onChange={setTab} tabs={TABS.map(entry => ({ key: entry.key, label: entry.label, icon: entry.icon, count: state.printOrders.filter(entry.match).length }))} />
@@ -88,7 +88,7 @@ export default function WarehousePrintOrders() {
 						<td className="bf-cell-books" title={summarize(state, order.lines, 10)}>{summarize(state, order.lines, 1)}</td>
 						<td className="is-num"><b>{countCopies(order.lines)}</b></td>
 						<td className="is-num bf-nowrap">{formatSum(orderSum(order))}</td>
-						<td className="bf-cell-books" title={order.note}>{linked.length ? linked.map(request => request.number).join(', ') : 'Zaxira'}</td>
+						<td className="bf-cell-books" title={order.note}>{linked.length ? linked.map(request => request.number).join(', ') : 'Ombor uçun'}</td>
 						<td className="bf-nowrap">{fmtDate(order.createdAt)}</td>
 						<td className="bf-col-act"><div className="bf-row-actions">
 							{isReady(order) && <button type="button" className="bf-btn is-dark is-quiet" onClick={() => setReceiving(order)}><PackageCheck size={12} /> Omborga qabul</button>}
@@ -96,11 +96,11 @@ export default function WarehousePrintOrders() {
 					</tr>
 				})}</tbody>
 			</table>
-			{shown.length === 0 && <div className="bf-empty">{state.printOrders.length === 0 ? 'Hali tipografiyaga buyurtma berilmagan.' : 'Bu bölimda buyurtma yöq.'}</div>}
+			{shown.length === 0 && <div className="bf-empty">{state.printOrders.length === 0 ? 'Hali naşriyotga buyurtma berilmagan.' : 'Bu bölimda buyurtma yöq.'}</div>}
 		</div>
 		<footer className="bf-tablefoot"><span>{shown.length} ta buyurtma</span><span>{shown.reduce((sum, order) => sum + countCopies(order.lines), 0)} dona kitob</span></footer>
 
-		{creating && <Modal wide kicker="TIPOGRAFIYAGA" title="Zaxira uçun buyurtma" onClose={() => setCreating(false)}>
+		{creating && <Modal wide kicker="NAŞRIYOTGA" title="Omborga kitob buyurtma qiliş" onClose={() => setCreating(false)}>
 			<form onSubmit={submit}>
 				<LinesEditor state={state} values={values} onChange={setValues} hint={bookId => { const have = stockOf(state, WAREHOUSE, bookId); return { text: `Omborda: ${have} ta`, low: have < 10 } }} />
 				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={120} /></label>

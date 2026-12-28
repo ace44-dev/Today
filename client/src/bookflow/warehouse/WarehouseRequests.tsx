@@ -16,7 +16,7 @@ type Period = 'all' | '7' | '30' | '90'
 
 const TABS: { key: Tab; label: string; icon: typeof Layers; match: (status: RequestState) => boolean }[] = [
 	{ key: 'action', label: 'Körib çiqiş kerak', icon: ClipboardCheck, match: status => status === 'new' || status === 'partial' },
-	{ key: 'ordered', label: 'Tipografiyada', icon: Printer, match: status => status === 'ordered' },
+	{ key: 'ordered', label: 'Naşriyotda', icon: Printer, match: status => status === 'ordered' },
 	{ key: 'shipped', label: 'Yölda', icon: Truck, match: status => status === 'shipped' },
 	{ key: 'closed', label: 'Yopilgan', icon: CheckCircle2, match: status => status === 'closed' || status === 'cancelled' },
 	{ key: 'all', label: 'Hammasi', icon: Layers, match: () => true },
@@ -153,7 +153,7 @@ export default function WarehouseRequests() {
 				{active.note && <p className="bf-note">Izoh: {active.note}</p>}
 				<div className="bf-table-wrap">
 					<table className="bf-data-table bf-matrix">
-						<thead><tr><th>Kitob</th><th>Qolgan</th><th>Omborda</th><th>Yuboriş</th><th>Tipografiyaga</th></tr></thead>
+						<thead><tr><th>Kitob</th><th>Qolgan</th><th>Omborda</th><th>Yuboriş</th><th>Naşriyotga</th></tr></thead>
 						<tbody>{left.map(line => {
 							const have = stockOf(state, WAREHOUSE, line.bookId)
 							return <tr key={line.bookId}>
@@ -161,19 +161,19 @@ export default function WarehouseRequests() {
 								<td>{line.quantity}</td>
 								<td className={have < line.quantity ? 'bf-short' : undefined}>{have}</td>
 								<td><input className="bf-cell-input" type="number" min={0} max={Math.min(line.quantity, have)} value={ship[line.bookId] ?? ''} placeholder="0" onChange={event => setShip({ ...ship, [line.bookId]: event.target.value })} aria-label="Yuboriladigan soni" /></td>
-								<td><input className="bf-cell-input" type="number" min={0} value={print[line.bookId] ?? ''} placeholder="0" onChange={event => setPrint({ ...print, [line.bookId]: event.target.value })} aria-label="Tipografiyaga buyurtma soni" /></td>
+								<td><input className="bf-cell-input" type="number" min={0} value={print[line.bookId] ?? ''} placeholder="0" onChange={event => setPrint({ ...print, [line.bookId]: event.target.value })} aria-label="Naşriyotga buyurtma soni" /></td>
 							</tr>
 						})}</tbody>
 					</table>
 				</div>
-				{queuedPrint.length > 0 && <p className="bf-note">Tipografiyada: {queuedPrint.map(order => `${order.number} (${summarize(state, order.lines, 3)})`).join('; ')}. Kelgaç şu yerdan yuborasiz.</p>}
+				{queuedPrint.length > 0 && <p className="bf-note">Naşriyotda: {queuedPrint.map(order => `${order.number} (${summarize(state, order.lines, 3)})`).join('; ')}. Kelgaç şu yerdan yuborasiz.</p>}
 
 				<label className="bf-field" style={{ maxWidth: 260 }}><span className="bf-field-label">Filial tölov muddati</span><input type="date" value={due} min={isoDate(now)} onChange={event => setDue(event.target.value)} /></label>
 				<div className="bf-actions">
 					<button type="button" className="bf-btn" disabled={shipLines.length === 0 || !due} onClick={async () => { if (await report(actions.shipRequest(active.id, shipLines, due), 'Kitoblar filialga yuborildi.')) setOpenId(null) }}><Send size={14} /> Omborda borini yuboriş ({countCopies(shipLines)})</button>
-					<button type="button" className="bf-btn is-ghost" disabled={printLines.length === 0} onClick={async () => { if (await report(actions.createPrintOrder(printLines, [active.id], `${branchName(state, active.branchId)} · ${active.number}`), 'Tipografiyaga buyurtma berildi.')) setOpenId(null) }}><Printer size={14} /> Tipografiyaga buyurtma ({countCopies(printLines)})</button>
+					<button type="button" className="bf-btn is-ghost" disabled={printLines.length === 0} onClick={async () => { if (await report(actions.createPrintOrder(printLines, [active.id], `${branchName(state, active.branchId)} · ${active.number}`), 'Naşriyotga buyurtma berildi.')) setOpenId(null) }}><Printer size={14} /> Naşriyotga buyurtma ({countCopies(printLines)})</button>
 				</div>
-				<p className="bf-note">“Yuboriş” omborda bor kitobni darhol jönatadi va filial qarziga yozadi. Yetmaganini tipografiyaga buyurtma bering: keyin yana şu sörovdan yuborasiz.</p>
+				<p className="bf-note">“Yuboriş” omborda bor kitobni darhol jönatadi va filial qarziga yozadi. Yetmaganini naşriyotga buyurtma bering: keyin yana şu sörovdan yuborasiz.</p>
 			</div>
 		</Modal>}
 	</div>

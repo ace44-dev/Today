@@ -19,7 +19,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   manager: "Menejer",
   examiner: "Examiner",
   teacher: "Öqituvçi",
-  publisher: "Naşriyot (tipografiya)",
+  publisher: "Naşriyot",
   author: "Savol tuzuvçi",
   yurist: "Yurist",
   accountant: "Buxgalter",

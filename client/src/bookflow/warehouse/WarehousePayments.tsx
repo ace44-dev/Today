@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, CircleDollarSign, HandCoins, Landmark, Lay
 
 import { useBookflow } from '../useBookflow'
 import { branchDebt, branchName, cashInHand, dueLabel, formatSum, handedOverTotal, isoDate, overdueShipments, paymentState, shipmentDue, shipmentTotal } from '../selectors'
-import { Kpi, Modal, PageHead } from '../ui'
+import { Kpi, Modal, MoneyFlow, PageHead } from '../ui'
 import { LineTabs, RowMenu, SelectCtl, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, summarize } from '../format'
@@ -74,11 +74,12 @@ export default function WarehousePayments() {
 			<button type="button" className="bf-btn is-ghost" onClick={() => { setTerm(String(state.paymentTermDays)); setEditingTerm(true) }} title="Kitob yuborilganda filialga beriladigan standart muddat"><Settings2 size={14} /> Muddat: {state.paymentTermDays} kun</button>
 			<button type="button" className="bf-btn" onClick={() => startPayment()} disabled={state.branches.length === 0}><HandCoins size={14} /> Tölov qabul qiliş</button>
 		</PageHead>
+		<MoneyFlow step={1} text="Filiallar öquvçilardan yiğgan kitob pulini omborga topşiradi. Har jönatmaning tölov muddati bor." />
 
 		<section className="bf-kpis is-three" aria-label="Tölov körsatkiçlari">
-			<Kpi hero label="JAMI QARZ" value={formatSum(sum(open))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta yuborma tölanmagan</>} />
-			<Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={formatSum(sum(overdue))} unit="söm" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta yuborma keçikkan</>} />
-			<Kpi label="TOPSHIRILGAN" value={formatSum(handedOverTotal(state.payments, null))} unit="söm" icon={<Landmark size={14} />} foot={<>{paid.length} ta yuborma töliq yopilgan</>} />
+			<Kpi hero label="JAMI QARZ" value={formatSum(sum(open))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta jönatma tölanmagan</>} />
+			<Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={formatSum(sum(overdue))} unit="söm" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta jönatma keçikkan</>} />
+			<Kpi label="TOPSHIRILGAN" value={formatSum(handedOverTotal(state.payments, null))} unit="söm" icon={<Landmark size={14} />} foot={<>{paid.length} ta jönatma töliq yopilgan</>} />
 		</section>
 
 		<div className="bf-two is-even">
@@ -132,7 +133,7 @@ export default function WarehousePayments() {
 			<table className="bf-data-table">
 				<thead><tr>
 					<SortTh id="branch" label="Filial" sort={sort} onSort={toggle} />
-					<SortTh id="number" label="Yuborma" sort={sort} onSort={toggle} />
+					<SortTh id="number" label="Jönatma" sort={sort} onSort={toggle} />
 					<th>Kitoblar</th>
 					<SortTh id="shipped" label="Yuborilgan" sort={sort} onSort={toggle} />
 					<SortTh id="due" label={tab === 'paid' ? 'Tölangan' : 'Muddat'} sort={sort} onSort={toggle} />
@@ -151,7 +152,7 @@ export default function WarehousePayments() {
 					</tr>
 				})}</tbody>
 			</table>
-			{shown.length === 0 && <div className="bf-empty">Bu bölimda yuborma yöq.</div>}
+			{shown.length === 0 && <div className="bf-empty">Bu bölimda jönatma yöq.</div>}
 		</div>
 
 		{paying && <Modal kicker="FILIALDAN PUL" title="Tölov qabul qiliş" onClose={() => setPaying(false)}>

@@ -555,9 +555,9 @@ export class FinanceService {
                      AND (p.group_id IS NULL OR ${groupOwnerSql('g', owner)})), 0)::float8 AS income,
          COALESCE((SELECT SUM(amount) FROM expenses
                    WHERE filial_id = ANY($2::int[]) AND date_trunc('month', spent_at) = m), 0)::float8 AS expenses,
-         COALESCE((SELECT SUM(paid_amount) FROM book_orders
-                   WHERE $3::boolean AND status <> 'cancelled'
-                     AND date_trunc('month', created_at) = m), 0)::float8 AS "bookSpend"
+         COALESCE((SELECT SUM(amount) FROM bf_supplier_payments
+                   WHERE $3::boolean AND voided_at IS NULL
+                     AND date_trunc('month', paid_on) = m), 0)::float8 AS "bookSpend"
        FROM months ORDER BY m`,
       [months, scope.ids, everyFilial],
     );

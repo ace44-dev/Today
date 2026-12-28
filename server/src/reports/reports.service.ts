@@ -281,15 +281,12 @@ export class ReportsService {
     const prv = (col: string) => `${col} BETWEEN $3::date AND $4::date`;
     const buckets = `generate_series(date_trunc('${grain}', $1::date), $2::date, interval '1 ${grain}')`;
     const bucketOf = (col: string) => `date_trunc('${grain}', ${col})::date`;
-    // Buyurtma jami summasi: pozitsiyalar yig'indisi.
-    const orderTotals = `SELECT order_id, SUM(quantity * COALESCE(unit_price, 0))::float8 AS total FROM book_order_items GROUP BY order_id`;
 
     const [
       money, series, byMethod, bySubject, byBranch, byCategory,
       studentsNow, studentsSeries, bySource, byStatus, bySchool,
       attendance, attendanceSeries, byGroup,
       apps, appsByCourse,
-      bookStatus, topBooks, bookDebt,
       debt, groupsFill,
     ] = await Promise.all([
       q<{ course: number; book: number; expenses: number; payroll: number; kpi: number; pCourse: number; pBook: number; pExpenses: number; pPayroll: number; pKpi: number; payments: number; pPayments: number }[]>(
@@ -376,25 +373,6 @@ export class ReportsService {
          FROM applications a JOIN courses c ON c.id = a.course_id WHERE ${cur('a.created_at::date')} GROUP BY c.id, c.title ORDER BY count DESC LIMIT 8`,
         [from, to],
       ),
-      q(
-        `SELECT o.status AS label, COUNT(*)::int AS count, COALESCE(SUM(t.total), 0)::float8 AS total, COALESCE(SUM(o.paid_amount), 0)::float8 AS paid
-         FROM book_orders o LEFT JOIN (${orderTotals}) t ON t.order_id = o.id
-         WHERE ${cur('o.created_at::date')} GROUP BY o.status ORDER BY count DESC`,
-        [from, to],
-      ),
-      q(
-        `SELECT b.title AS label, SUM(i.quantity)::int AS count, SUM(i.quantity * COALESCE(i.unit_price, 0))::float8 AS amount
-         FROM book_order_items i JOIN book_orders o ON o.id = i.order_id JOIN books b ON b.id = i.book_id
-         WHERE o.status <> 'cancelled' AND ${cur('o.created_at::date')} GROUP BY b.id, b.title ORDER BY count DESC LIMIT 8`,
-        [from, to],
-      ),
-      q(
-        `SELECT COALESCE(NULLIF(o.branch, ''), 'Markaz') AS label, COUNT(*)::int AS count,
-                COALESCE(SUM(t.total - o.paid_amount) FILTER (WHERE t.total > o.paid_amount), 0)::float8 AS amount
-         FROM book_orders o JOIN (${orderTotals}) t ON t.order_id = o.id
-         WHERE o.status <> 'cancelled' GROUP BY 1 HAVING COALESCE(SUM(t.total - o.paid_amount) FILTER (WHERE t.total > o.paid_amount), 0) > 0 ORDER BY amount DESC`,
-        [],
-      ),
       q<{ debtors: number; total: number }[]>(
         `WITH enrolled AS (
            SELECT m.student_id, ${MEMBER_EXPECTED} AS owed_amount
@@ -421,7 +399,7 @@ export class ReportsService {
       payStats, paySizes, byWeekday, history, topGroups, collection, debtBuckets,
       byDistrict, bySubjectInterest, byMedium, byTime, byGoal, exams, cohort, sourceConv, regHistory,
       lessons, gradeDist, attWeekday, byTeacher, atRisk,
-      ordersSeries, ordersByBranch, deliveryDays, appsByStatus, appsSeries, usersByRole, topExpenses,
+      appsByStatus, appsSeries, usersByRole, topExpenses,
     ] = await Promise.all([
       q<{ avg: number | null; max: number | null }[]>(`SELECT ROUND(AVG(amount))::float8 AS avg, MAX(amount)::float8 AS max FROM payments WHERE ${cur('paid_at')}`, [from, to]),
       q(
@@ -537,25 +515,6 @@ export class ReportsService {
          HAVING COUNT(*) FILTER (WHERE e.attendance = 'absent') >= 2 ORDER BY absent DESC, total DESC LIMIT 8`,
         [from, to],
       ),
-      q(
-        `SELECT b::date::text AS date,
-           (SELECT COUNT(*) FROM book_orders WHERE ${bucketOf('created_at')} = b::date AND ${cur('created_at::date')} AND status <> 'cancelled')::int AS count
-         FROM ${buckets} b ORDER BY b`,
-        [from, to],
-      ),
-      q(
-        `SELECT COALESCE(NULLIF(o.branch, ''), 'Markaz') AS label, COUNT(*)::int AS count,
-                COALESCE(SUM(t.total), 0)::float8 AS total, COALESCE(SUM(o.paid_amount), 0)::float8 AS paid
-         FROM book_orders o LEFT JOIN (${orderTotals}) t ON t.order_id = o.id
-         WHERE o.status <> 'cancelled' AND ${cur('o.created_at::date')} GROUP BY 1 ORDER BY total DESC`,
-        [from, to],
-      ),
-      q<{ days: number | null; count: number }[]>(
-        `SELECT ROUND(AVG(extract(epoch FROM (ev.created_at - o.created_at)) / 86400)::numeric, 1)::float8 AS days, COUNT(*)::int AS count
-         FROM book_orders o JOIN book_order_events ev ON ev.order_id = o.id AND ev.status = 'delivered'
-         WHERE ${cur('o.created_at::date')}`,
-        [from, to],
-      ),
       q(`SELECT status AS label, COUNT(*)::int AS count FROM applications WHERE ${cur('created_at::date')} GROUP BY 1 ORDER BY count DESC`, [from, to]),
       q(
         `SELECT b::date::text AS date, (SELECT COUNT(*) FROM applications WHERE ${bucketOf('created_at')} = b::date AND ${cur('created_at::date')})::int AS count
@@ -588,14 +547,12 @@ export class ReportsService {
         series: attendanceSeries, byGroup,
       },
       applications: { now: apps[0].now, prev: apps[0].prev, byCourse: appsByCourse },
-      books: { byStatus: bookStatus, top: topBooks, debtByBranch: bookDebt },
       debt: debt[0] ?? { debtors: 0, total: 0 },
       groups: groupsFill,
       extra: {
         money: { topExpenses, avgPayment: payStats[0]?.avg ?? null, maxPayment: payStats[0]?.max ?? null, sizes: paySizes, byWeekday, history, topGroups, collection: planOf(course, collection[0]), debtBuckets },
         students: { byDistrict, bySubject: bySubjectInterest, byMedium, byTime, byGoal, exams, cohort: cohort[0] ?? { registered: 0, tested: 0, grouped: 0 }, sourceConv, history: regHistory },
         learning: { lessons: lessons[0]?.lessons ?? 0, gradeDist, byWeekday: attWeekday, byTeacher, atRisk },
-        books: { ordersSeries, byBranch: ordersByBranch, deliveryDays: deliveryDays[0]?.days ?? null, delivered: deliveryDays[0]?.count ?? 0 },
         applications: { byStatus: appsByStatus, series: appsSeries },
         team: { usersByRole },
       },
@@ -619,7 +576,6 @@ export class ReportsService {
       bySource,
       exams,
       groups,
-      books,
       applications,
       payments,
       expenses,
@@ -651,16 +607,6 @@ export class ReportsService {
         [],
       ),
       q(
-        `SELECT o.status, COUNT(*)::int AS count,
-                COALESCE(SUM(t.total), 0)::float8 AS total,
-                COALESCE(SUM(o.paid_amount), 0)::float8 AS paid
-         FROM book_orders o
-         LEFT JOIN (SELECT order_id, SUM(quantity * unit_price) AS total
-                    FROM book_order_items GROUP BY order_id) t ON t.order_id = o.id
-         WHERE ${IN_RANGE('o.created_at')}
-         GROUP BY o.status ORDER BY o.status`,
-      ),
-      q(
         `SELECT status, COUNT(*)::int AS count FROM applications
          WHERE ${IN_RANGE('created_at')} GROUP BY status ORDER BY status`,
       ),
@@ -673,8 +619,8 @@ export class ReportsService {
          WHERE spent_at BETWEEN $1::date AND $2::date`,
       ),
       q<{ total: number }[]>(
-        `SELECT COALESCE(SUM(paid_amount), 0)::float8 AS total FROM book_orders
-         WHERE status <> 'cancelled' AND ${IN_RANGE('created_at')}`,
+        `SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM bf_supplier_payments
+         WHERE voided_at IS NULL AND paid_on BETWEEN $1::date AND $2::date`,
       ),
     ]);
 
@@ -687,7 +633,6 @@ export class ReportsService {
       students: { registered: registered[0].count, byStatus, bySource },
       exams,
       groups: groups[0],
-      books,
       applications,
       finance: {
         income,

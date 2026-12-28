@@ -11,7 +11,8 @@ const idList = (ids: number[]) => ids.filter((id) => Number.isInteger(id)).join(
  * so'rov davomida jadvallar shu filiallarga cheklangan vaqtincha ko'rinishlar (TEMP VIEW) bilan almashtiriladi
  * (vaqtincha sxema qidiruvda birinchi turadi). Tranzaksiya oxirida ROLLBACK qilinadi, ko'rinishlar yo'qoladi.
  * Hamma filial tanlangan bo'lsa ko'rinishlar yaratilmaydi, so'rovlar oldingidek ishlaydi.
- * Kitob to'lovlari/buyurtmalari filialga bog'lanmagan (markaziy), shuning uchun filial kesimida nolga teng.
+ * Kitob tushumi (`book_income`: o'quvchilar kitob uchun to'lagan pul) filialga bog'langan. Nashriyotga to'lov markaziy,
+ * shuning uchun filial kesimida nolga teng.
  */
 export async function runScoped<T>(dataSource: DataSource, scope: FilialScope, work: (query: QueryFn) => Promise<T>): Promise<T> {
   const active: { id: number }[] = await dataSource.query(`SELECT id FROM filials WHERE is_active = true`);
@@ -39,9 +40,8 @@ export async function runScoped<T>(dataSource: DataSource, scope: FilialScope, w
     kpi_entries: `SELECT * FROM public.kpi_entries WHERE user_id IN (SELECT id FROM (${users}) s)`,
     employees: `SELECT * FROM public.employees WHERE filial_id IN (${ids})`,
     hr_payroll: `SELECT * FROM public.hr_payroll WHERE employee_id IN (SELECT id FROM public.employees WHERE filial_id IN (${ids}))`,
-    book_payments: `SELECT * FROM public.book_payments WHERE false`,
-    book_income: `SELECT * FROM public.book_income WHERE false`,
-    book_orders: `SELECT * FROM public.book_orders WHERE false`,
+    book_income: `SELECT * FROM public.book_income WHERE branch IN (SELECT book_key FROM public.filials WHERE id IN (${ids}))`,
+    bf_supplier_payments: `SELECT * FROM public.bf_supplier_payments WHERE false`,
   };
 
   const runner = dataSource.createQueryRunner();

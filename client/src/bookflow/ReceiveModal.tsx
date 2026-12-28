@@ -31,7 +31,7 @@ export default function ReceiveModal({ kind, source, onClose }: { kind: 'shipmen
 		if (ok) onClose()
 	}
 
-	return <Modal kicker={kind === 'shipment' ? 'YUBORMA QABULI' : 'TIPOGRAFIYA QABULI'} title={`${source.number} · sanab qabul qiling`} onClose={onClose}>
+	return <Modal kicker={kind === 'shipment' ? 'JÖNATMA QABULI' : 'NAŞRIYOTDAN QABUL'} title={`${source.number} · sanab qabul qiling`} onClose={onClose}>
 		<form onSubmit={submit}>
 			<table className="bf-data-table is-dense">
 				<thead><tr><th>Kitob</th><th className="is-num">Yuborildi</th><th className="is-num">Keldi</th></tr></thead>
@@ -42,7 +42,7 @@ export default function ReceiveModal({ kind, source, onClose }: { kind: 'shipmen
 				</tr>)}</tbody>
 			</table>
 			{shortage > 0 && <>
-				<div className="bf-alert" role="alert"><TriangleAlert size={15} /><span>Kamomad: <b>{shortage} dona</b>. {kind === 'shipment' ? 'Kam kelgan qism filial qarziga hisoblanmaydi, ombor uni qaytadan yuborişi mumkin.' : 'Kam kelgan qism omborga qöşilmaydi, tipografiya bilan hal qiling.'}</span></div>
+				<div className="bf-alert" role="alert"><TriangleAlert size={15} /><span>Kamomad: <b>{shortage} dona</b>. {kind === 'shipment' ? 'Kam kelgan qism filial qarziga hisoblanmaydi, ombor uni qaytadan yuborişi mumkin.' : 'Kam kelgan qism omborga qöşilmaydi, naşriyot bilan hal qiling.'}</span></div>
 				<label className="bf-field"><span className="bf-field-label">Sababi</span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan: quti yirtilgan, 2 ta kitob yöq" autoFocus /></label>
 			</>}
 			<footer className="bf-modal-foot">

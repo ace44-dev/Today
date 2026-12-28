@@ -9,7 +9,7 @@ const NAV_ITEMS = [
 	{ label: 'Umumiy köriniş', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
 	{ label: 'Buyurtmalar', to: '/print-orders', icon: PackageOpen, end: false, section: 'ASOSIY', tone: '#c79bff' },
 	{ label: 'Kitoblar', to: '/books', icon: BookOpen, end: false, section: 'KATALOG VA PUL', tone: '#4fd1a1' },
-	{ label: 'Hisob-kitob', to: '/accounts', icon: ReceiptText, end: false, section: 'KATALOG VA PUL', tone: '#ff8fa3' },
+	{ label: 'Ombordan tölov', to: '/accounts', icon: ReceiptText, end: false, section: 'KATALOG VA PUL', tone: '#ff8fa3' },
 	{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
 ] as const
 

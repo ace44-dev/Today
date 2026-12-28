@@ -32,9 +32,9 @@ export default function BranchDashboard() {
 		</PageHead>
 
 		<section className="bf-kpis" aria-label="Filial körsatkiçlari">
-			<Kpi hero label="JORIY QARZ" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{shipments.filter(item => !item.paidAt).length} ta yuborma tölanmagan</>} />
+			<Kpi hero label="JORIY QARZ" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{shipments.filter(item => !item.paidAt).length} ta jönatma tölanmagan</>} />
 			<Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={overdue.length} unit="ta" icon={<AlertTriangle size={14} />} foot={overdue.length ? <>{formatSum(overdueSum)} söm keçikkan</> : <>Keçikiş yöq</>} />
-			<Kpi label="FAOL SÖROVLAR" value={active.length} unit="ta" icon={<ClipboardList size={14} />} foot={<Link to={base('/requests')}>{toReceive.length} ta yuborma qabulni kutmoqda <ArrowRight size={11} /></Link>} />
+			<Kpi label="FAOL SÖROVLAR" value={active.length} unit="ta" icon={<ClipboardList size={14} />} foot={<Link to={base('/requests')}>{toReceive.length} ta jönatma qabulni kutmoqda <ArrowRight size={11} /></Link>} />
 			<Kpi label="FILIALDAGI KITOB" value={totalStock(state, branchId)} unit="dona" icon={<BookOpen size={14} />} foot={<Link to={base('/stock')}>Mavjud kitoblar <ArrowRight size={11} /></Link>} />
 		</section>
 

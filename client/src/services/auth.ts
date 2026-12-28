@@ -287,7 +287,7 @@ export const isManagerRole = (role: AppRole | null | undefined): boolean => role
 export function homePathFor(role: AppRole): string {
   if (role === 'manager' || role === 'head_manager' || role === 'head_teacher') return '/admin/tasks';
   if (role === 'examiner') return '/admin/exam';
-  if (role === 'publisher') return '/admin/book-orders';
+  if (role === 'publisher') return '/publisher';
   if (role === 'author') return '/';
   if (role === 'yurist') return '/';
   if (role === 'accountant' || role === 'chief_accountant') return '/';

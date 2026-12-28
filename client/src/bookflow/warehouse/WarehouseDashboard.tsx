@@ -33,9 +33,9 @@ export default function WarehouseDashboard() {
 		<PageHead icon={Warehouse} title="Markaziy ombor" />
 
 		<section className="bf-kpis" aria-label="Ombor körsatkiçlari">
-			<Kpi hero label="FILIALLARDAN QARZ" value={formatSum(debt)} unit="söm" icon={<Landmark size={14} />} foot={<>{overdue.length} ta yuborma muddatidan ötgan</>} />
+			<Kpi hero label="FILIALLARDAN QARZ" value={formatSum(debt)} unit="söm" icon={<Landmark size={14} />} foot={<>{overdue.length} ta jönatma muddatidan ötgan</>} />
 			<Kpi label="KUTAYOTGAN SÖROV" value={needsAction.length} unit="ta" icon={<ClipboardList size={14} />} foot={<>{shortRequests.length} tasida kitob yetmaydi</>} />
-			<Kpi label="TIPOGRAFIYADA" value={openPrintOrders(state.printOrders).length} unit="ta" icon={<Printer size={14} />} foot={<Link to={base('/print-orders')}>{toReceive.length} ta qabulga tayyor <ArrowRight size={11} /></Link>} />
+			<Kpi label="NAŞRIYOTDA" value={openPrintOrders(state.printOrders).length} unit="ta" icon={<Printer size={14} />} foot={<Link to={base('/print-orders')}>{toReceive.length} ta qabulga tayyor <ArrowRight size={11} /></Link>} />
 			<Kpi label="OMBORDAGI KITOB" value={totalStock(state, WAREHOUSE)} unit="dona" icon={<Boxes size={14} />} foot={<Link to={base('/stock')}>Ombor va filiallar <ArrowRight size={11} /></Link>} />
 		</section>
 
@@ -64,7 +64,7 @@ export default function WarehouseDashboard() {
 				<div className="bf-todo">
 					{toReceive.map(order => <div key={order.id} className="bf-todo-item is-warn">
 						<i><PackageCheck size={13} /></i>
-						<p><strong>{order.number}</strong> tipografiyadan yetkazildi<small>{summarize(state, order.lines, 2)}</small></p>
+						<p><strong>{order.number}</strong> naşriyotdan yetkazildi<small>{summarize(state, order.lines, 2)}</small></p>
 						<button type="button" className="bf-btn is-dark is-quiet" onClick={() => setReceiving(order)}>Qabul qildim</button>
 					</div>)}
 					{shorted.map(ship => <div key={ship.id} className="bf-todo-item is-danger">

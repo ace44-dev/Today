@@ -522,14 +522,14 @@ export class BookflowService {
       await this.lock(manager);
       const [order] = await manager.query(`SELECT status, received_at, ${num('TP', 'bf_print_orders')} AS number FROM bf_print_orders WHERE id = $1 FOR UPDATE`, [id]);
       if (!order) throw new NotFoundException('Buyurtma topilmadi.');
-      if (order.status !== 'delivered') throw new ConflictException('Tipografiya hali yetkazganini tasdiqlamagan.');
+      if (order.status !== 'delivered') throw new ConflictException('Naşriyot hali yetkazganini tasdiqlamagan.');
       if (order.received_at) throw new ConflictException('Bu buyurtma allaqaçon qabul qilingan.');
       const sent: SentLine[] = await manager.query(`SELECT book_id, quantity FROM bf_print_order_lines WHERE print_order_id = $1 ORDER BY book_id`, [id]);
       const counted = this.count(sent, dto);
       await manager.query(`UPDATE bf_print_orders SET received_at = now(), receive_note = $2 WHERE id = $1`, [id, (dto.note ?? '').trim()]);
       for (const line of counted.lines) {
         await manager.query(`UPDATE bf_print_order_lines SET received_quantity = $3 WHERE print_order_id = $1 AND book_id = $2`, [id, line.bookId, line.got]);
-        await this.move(manager, WAREHOUSE, line.bookId, line.got, 'print_in', `${order.number} · tipografiyadan keldi${line.got < line.sent ? ` (kamomad ${line.sent - line.got})` : ''}`);
+        await this.move(manager, WAREHOUSE, line.bookId, line.got, 'print_in', `${order.number} · naşriyotdan keldi${line.got < line.sent ? ` (kamomad ${line.sent - line.got})` : ''}`);
       }
       return { ok: true, shortage: counted.shortage };
     });

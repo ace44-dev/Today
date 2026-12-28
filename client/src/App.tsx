@@ -68,7 +68,6 @@ const HrSettingsPage = lazyPage(() => import('./admin/HrSettingsPage'));
 const HrGuidesPage = lazyPage(() => import('./admin/HrGuidesPage'));
 const BooksPage = lazyPage(() => import('./admin/BooksPage'));
 const SitePage = lazyPage(() => import('./admin/SitePage'));
-const BookOrdersPage = lazyPage(() => import('./admin/BookOrdersPage'));
 const RoomsPage = lazyPage(() => import('./admin/RoomsPage'));
 const ShopPage = lazyPage(() => import('./admin/ShopPage'));
 const FinancePage = lazyPage(() => import('./admin/FinancePage'));
@@ -254,7 +253,6 @@ function panelRoutes(base: string) {
 
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
             <Route path="books" element={<BooksPage />} />
-            <Route path="book-orders" element={<BookOrdersPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin']} />}>

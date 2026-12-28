@@ -6,7 +6,7 @@ import { LineTabs, RowMenu } from './controls'
 import { fmtDate } from './format'
 import { formatSum, isoDate } from './selectors'
 import type { ActionResult, SupplierLedgerData } from './types'
-import { Kpi, Modal, PageHead } from './ui'
+import { Kpi, Modal, MoneyFlow, PageHead } from './ui'
 import { supplierActions, useSupplier } from './useSupplier'
 import MoneyInput from '../components/MoneyInput';
 
@@ -20,7 +20,7 @@ type Tab = 'open' | 'paid' | 'transit'
 export default function SupplierLedger({ report }: { report?: Report }) {
 	const { data, error, reload } = useSupplier()
 	const center = Boolean(report)
-	if (!data) return <div className="bf-view"><PageHead icon={ReceiptText} title={center ? 'Naşriyot hisobi' : 'Hisob-kitob'} />{error ? <div className="bf-alert" role="alert"><span>{error}</span><button type="button" className="bf-link" onClick={() => void reload()}>Qayta uriniş</button></div> : <div className="bf-empty">Yuklanmoqda…</div>}</div>
+	if (!data) return <div className="bf-view"><PageHead icon={ReceiptText} title={center ? 'Naşriyotga tölov' : 'Ombordan tölov'} />{error ? <div className="bf-alert" role="alert"><span>{error}</span><button type="button" className="bf-link" onClick={() => void reload()}>Qayta uriniş</button></div> : <div className="bf-empty">Yuklanmoqda…</div>}</div>
 	return <Body data={data} report={report} reload={reload} error={error} />
 }
 
@@ -41,9 +41,10 @@ function Body({ data, report, reload, error }: { data: SupplierLedgerData; repor
 	}
 
 	return <div className="bf-view">
-		<PageHead icon={ReceiptText} title={center ? 'Naşriyot hisobi' : 'Hisob-kitob'}>
+		<PageHead icon={ReceiptText} title={center ? 'Naşriyotga tölov' : 'Ombordan tölov'}>
 			{center && <button type="button" className="bf-btn" onClick={() => setPaying(true)} disabled={data.debt <= 0}><HandCoins size={14} /> Tölov yoziş</button>}
 		</PageHead>
+		<MoneyFlow step={2} text={center ? 'Naşriyotdan qabul qilingan kitoblar uçun tölaysiz. Tölovni ombor yozadi.' : 'Ombor sizdan qabul qilgan kitoblari uçun tölaydi. Tölovni ombor yozadi, siz körasiz.'} />
 
 		{error && <div className="bf-alert" role="alert"><span>{error}</span><button type="button" className="bf-link" onClick={() => void reload()}>Qayta uriniş</button></div>}
 

@@ -4,7 +4,7 @@ export const ROLE_OPTIONS: { value: StaffUser["role"]; label: string }[] = [
   { value: "superadmin", label: "Yoshulli" },
   { value: "manager", label: "Menejer (servis)" },
   { value: "examiner", label: "Examiner (imtihon)" },
-  { value: "publisher", label: "Naşriyot (tipografiya)" },
+  { value: "publisher", label: "Naşriyot" },
   { value: "teacher", label: "Öqituvçi" },
   { value: "author", label: "Savol tuzuvçi" },
   { value: "warehouse", label: "Ombor mudiri" },
