@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
@@ -35,7 +36,14 @@ class SettingsDto {
 @ApiTags('Partners')
 @Controller('partners')
 export class PartnersController {
-  constructor(private readonly partners: PartnersService) {}
+  constructor(private readonly partners: PartnersService, private readonly config: ConfigService) {}
+
+  /** Saytdagi "Bizlar bilan hamkorlik" sahifasi uchun: hamkor ro'yxatdan o'tadigan Telegram bot havolasi. */
+  @Get('public/bot')
+  bot() {
+    const username = (this.config.get<string>('TELEGRAM_PARTNER_BOT_USERNAME') ?? '').trim().replace(/^@/, '');
+    return { url: /^[A-Za-z0-9_]{5,32}$/.test(username) ? `https://t.me/${username}` : null };
+  }
 
   @Post('public')
   @UseGuards(RateLimitGuard)

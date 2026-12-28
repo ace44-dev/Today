@@ -138,8 +138,8 @@ export interface SalesSettings {
 }
 
 export const getMyPartner = () => adminApi<PartnerMe>("/partners/me");
-export const signupPartner = (input: { fullName: string; phone: string; about?: string }) =>
-  publicRequest<{ slug: string; existing: boolean }>("/partners/public", { method: "POST", body: JSON.stringify(input) });
+/** Hamkor ro'yxatdan o'tadigan Telegram bot havolasi (sozlanmagan bo'lsa null). */
+export const getPartnerBot = () => publicRequest<{ url: string | null }>("/partners/public/bot");
 export const getPartners = (kind?: PartnerKind) => adminApi<Partner[]>(`/sales/partners${kind ? `?kind=${kind}` : ""}`);
 export const patchPartner = (id: number, input: { status?: "new" | "contacted"; isActive?: boolean; rewardAmount?: number | null }) =>
   adminApi<{ ok: true }>(`/sales/partners/${id}`, { method: "PATCH", body: JSON.stringify(input) });
