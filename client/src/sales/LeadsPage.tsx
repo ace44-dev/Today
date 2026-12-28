@@ -65,7 +65,7 @@ export default function LeadsPage() {
 
   const load = useCallback(() => {
     if (tab === "partners") return;
-    getLeads({ status: status || undefined, pool: tab === "pool", mine: tab === "mine", due, q: query.trim() || undefined, partner: tab === "partnerLeads" })
+    getLeads({ status: status || undefined, pool: tab === "pool", mine: tab === "mine", due, q: query.trim() || undefined, partner: tab === "partnerLeads" ? true : undefined })
       .then((next) => { setData(next); setError(""); })
       .catch((err: Error) => setError(err.message));
   }, [status, due, query, tab]);
