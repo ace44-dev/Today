@@ -622,3 +622,9 @@ button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;fo
 .st-cm-person b{font-size:15px;font-weight:600}.st-cm-person small{flex:none;color:var(--m-mute);font-size:13px}
 .st-cm-person.is-on{border-color:var(--m-accent-lo);background:var(--m-accent-soft);box-shadow:0 0 0 2px var(--m-accent-soft)}
 .st-cm-person.is-on small{color:var(--m-accent-ink)}
+
+/* To'lov summalari uzun ("1,500,000 söm"): uch ustunga sig'maydi, qatorma-qator: chapda yozuv, o'ngda summa. */
+.st-stats.is-money{grid-template-columns:1fr;gap:6px}
+.st-stats.is-money .st-stat{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:18px}
+.st-stats.is-money .st-stat b{height:auto;font-size:19px;line-height:24px;white-space:nowrap}
+.st-stats.is-money .st-stat small{font-size:14px;line-height:20px;opacity:.85}

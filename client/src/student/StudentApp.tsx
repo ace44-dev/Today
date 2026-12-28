@@ -502,7 +502,7 @@ export default function StudentApp() {
         </Section>}
 
         {account?.linked && account.finance && (account.payments.length > 0 || account.finance.monthly > 0) && <Section title="Tölovlar">
-          <div className="st-stats">
+          <div className="st-stats is-money">
             <div className="st-stat is-sky"><b>{som(account.finance.monthly)}</b><small>Oylik tölov</small></div>
             <div className="st-stat is-mint"><b>{som(account.finance.paid)}</b><small>Tölangan</small></div>
             <div className={`st-stat ${account.finance.debt > 0 ? 'is-peach' : 'is-mint'}`}><b>{som(account.finance.debt)}</b><small>Qarz</small></div>
