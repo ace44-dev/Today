@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LogIn, Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Wallet, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, LineChart, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { LogIn, Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -53,8 +53,6 @@ const HEAD_TEACHER: AppRole[] = ["head_teacher"];
  */
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Boşqaruv paneli", path: "/admin", icon: LayoutDashboard, roles: OWNER, end: true },
-  { section: "ASOSIY", label: "Analitika", path: "/admin/analytics", icon: LineChart, roles: OWNER },
-  { section: "ASOSIY", label: "Moliya", path: "/admin/finance", icon: Wallet, roles: OWNER },
   { section: "ASOSIY", label: "Sotuv bölimi", path: "/admin/sales-overview", icon: PhoneCall, roles: OWNER },
   { section: "ASOSIY", label: "Xarajatlar", path: "/admin/expenses", icon: Receipt, roles: OWNER },
   { section: "ASOSIY", label: "Kassa nazorati", path: "/admin/cash", icon: Coins, roles: OWNER },

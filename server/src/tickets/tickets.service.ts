@@ -21,6 +21,11 @@ const HANDLER_ROLES: Record<Department, string[]> = {
   superadmin: [], hr: ['hr'], finance: ['chief_accountant'], manager: ['head_manager', 'manager'], academic: ['head_teacher'], legal: ['yurist'],
 };
 
+/** Murojaat yuborish mumkin bo'lgan bo'limlar: yuristga ishni faqat Yoshulli yo'naltiradi (har ish pullik). */
+export function sendableDepartments(role: string): Department[] {
+  return role === 'superadmin' ? [...DEPARTMENTS] : DEPARTMENTS.filter((dept) => dept !== 'legal');
+}
+
 /** Foydalanuvchi ko'radigan bo'limlar (superadmin — hammasi). */
 function departmentsOf(role: string): Department[] {
   if (role === 'superadmin') return [...DEPARTMENTS];
@@ -118,7 +123,7 @@ export class TicketsService {
       mine: mine.map((row: { isAnonymous: boolean; authorId: number }) => this.present(row, me)),
       inbox: inbox.map((row: { isAnonymous: boolean; authorId: number }) => this.present(row, me)),
       canRoute: me.role === 'superadmin' || depts.length > 0, departments: DEPARTMENT_LABEL,
-      anonymousDepartments: ANONYMOUS_DEPARTMENTS };
+      anonymousDepartments: ANONYMOUS_DEPARTMENTS, sendDepartments: sendableDepartments(me.role) };
   }
 
   /** Yo'naltirish uchun xodimlar ro'yxati. */
@@ -134,6 +139,7 @@ export class TicketsService {
   async create(dto: { department: Department; subject: string; text: string; anonymous?: boolean }, actor: Actor) {
     const anonymous = dto.anonymous === true;
     if (anonymous && !ANONYMOUS_DEPARTMENTS.includes(dto.department)) throw new BadRequestException('Bu bo‘limga anonim murojaat yuborib bo‘lmaydi.');
+    if (!sendableDepartments(actor.role).includes(dto.department)) throw new ForbiddenException('Yuristga ishni faqat Yoshulli yo‘naltiradi.');
     const subject = dto.subject.trim();
     const text = dto.text.trim();
     if (subject.length < 3) throw new BadRequestException('Mavzuni yozing.');

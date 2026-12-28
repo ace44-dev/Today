@@ -13,7 +13,7 @@ export interface Ticket {
 }
 export interface StaffUser { id: number; fullName: string; role: string; filialName: string | null }
 
-export const getTickets = () => adminApi<{ mine: Ticket[]; inbox: Ticket[]; canRoute: boolean; departments: Record<Department, string>; anonymousDepartments: Department[] }>("/tickets");
+export const getTickets = () => adminApi<{ mine: Ticket[]; inbox: Ticket[]; canRoute: boolean; departments: Record<Department, string>; anonymousDepartments: Department[]; sendDepartments?: Department[] }>("/tickets");
 export const getTicketStaff = () => adminApi<StaffUser[]>("/tickets/staff");
 export const createTicket = (body: { department: Department; subject: string; text: string; anonymous?: boolean }) =>
   adminApi<Ticket>("/tickets", { method: "POST", body: JSON.stringify(body) });

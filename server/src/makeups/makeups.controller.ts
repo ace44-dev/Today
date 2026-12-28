@@ -90,7 +90,8 @@ export class MakeupsController {
 
   @Post(':id/to-support')
   @FilialOwned('makeup_lessons')
-  @Roles('teacher', 'superadmin')
+  // Test qayta o'tishini o'qituvchi o'zi o'tadi: supportga faqat Yoshulli o'tkaza oladi.
+  @Roles('superadmin')
   toSupport(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
     return this.makeups.teacherRetakeToSupport(id, request.user!);
   }

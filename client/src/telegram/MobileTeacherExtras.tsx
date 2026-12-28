@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, Lock } from 'lucide-react';
 import { completeTaskStep, getTasks, type Task } from '../services/tasksApi';
-import { getMyRetakes, retakeDone, retakeToSupport, type Makeup } from '../makeups/makeupsApi';
+import { getMyRetakes, retakeDone, type Makeup } from '../makeups/makeupsApi';
 import { getCoursePlan, listCoursePlans, type CoursePlan, type CoursePlanSummary } from '../services/coursePlansApi';
 import { cancelCredit, getMyCredit, requestCredit, STATUS_LABEL as CREDIT_STATUS, type CreditLoan, type CreditProfile } from '../services/creditsApi';
 import { TaskImageGallery } from '../components/TaskImages';
@@ -92,7 +92,6 @@ export function MobileRetakes() {
   const [items, setItems] = useState<Makeup[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<number | null>(null);
-  const [toSupport, setToSupport] = useState<Makeup | null>(null);
   const load = useCallback(() => { getMyRetakes().then(setItems).catch((cause: Error) => { setError(cause.message); setItems([]); }); }, []);
   useEffect(() => { load(); }, [load]);
   async function run(id: number, job: () => Promise<unknown>) {
@@ -102,7 +101,7 @@ export function MobileRetakes() {
   const open = (items ?? []).filter((i) => i.status === 'open');
   const closed = (items ?? []).filter((i) => i.status !== 'open');
   return <div className="mx-page">
-    <PageTitle title="Qayta ötiş" lead="Öquvçi mavzu testining 1 yoki 2-darajasidan past natija olsa, mavzuni qayta ötib berasiz. Ötolmasangiz, supportga ötkazing." />
+    <PageTitle title="Qayta ötiş" lead="Öquvçi mavzu testining 1 yoki 2-darajasidan past natija olsa, mavzuni özingiz qayta ötib berasiz. Ötgaç, öquvçiga test yana oçiladi." />
     {error && <Notice tone="error">{error}</Notice>}
     {!items ? <Loading /> : open.length === 0 ? <Empty title="Qayta ötiladigan mavzu yöq" text="Öquvçi mavzu testidan past natija olsa, şu yerda çiqadi." /> : <ul className="mx-cards">
       {open.map((item) => <li key={item.id} className="mx-card">
@@ -113,7 +112,6 @@ export function MobileRetakes() {
           {item.note && <p className="mx-desc">{item.note}</p>}
           <div className="mx-actions">
             <button type="button" className="m-btn" disabled={busy === item.id} onClick={() => void run(item.id, () => retakeDone(item.id))}>Qayta ötdim</button>
-            <button type="button" className="m-btn is-soft" disabled={busy === item.id} onClick={() => setToSupport(item)}>Supportga</button>
           </div>
         </div>
       </li>)}
@@ -122,8 +120,6 @@ export function MobileRetakes() {
       {closed.slice(0, 30).map((item) => <li key={item.id}><span><b>{item.studentName}</b> · {item.topic || item.lessonTopic}</span>
         <em className={item.status === 'done' ? 'tone-ok' : ''}>{item.status === 'done' ? `Ötildi${item.completedAt ? ` · ${shortDate(item.completedAt)}` : ''}` : 'Bekor'}</em></li>)}
     </ul></section>}
-    {toSupport && <ConfirmSheet title="Supportga ötkazilsinmi?" text={`${toSupport.studentName}: «${toSupport.topic || toSupport.lessonTopic}» mavzusini support ötadi va bu dars puli unga yoziladi.`}
-      confirmLabel="Supportga ötkaziş" onConfirm={() => { const id = toSupport.id; setToSupport(null); void run(id, () => retakeToSupport(id)); }} onCancel={() => setToSupport(null)} />}
   </div>;
 }
 

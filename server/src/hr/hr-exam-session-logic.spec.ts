@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { examNoticeText, parseWindow, placeLabel, rankEmployees, windowState } from './hr-exam-session-logic.js';
+import { attemptDeadline, examNoticeText, parseWindow, placeLabel, rankEmployees, windowState } from './hr-exam-session-logic.js';
 
 const NOW = new Date('2026-12-27T10:00:00Z'); // Toshkent: 15:00
 
@@ -59,5 +59,24 @@ describe('reyting', () => {
       { employeeId: 1, average: 85, exams: 2, rank: 2 },
       { employeeId: 3, average: 85, exams: 1, rank: 2 },
     ]);
+  });
+});
+
+describe('attemptDeadline: imtihonda qolgan vaqt', () => {
+  const now = new Date('2026-12-28T10:00:00Z');
+  it('varaqda vaqt yo‘q, imtihon 10:30 da yopiladi: chegara 10:30', () => {
+    expect(attemptDeadline(now, null, new Date('2026-12-28T10:30:00Z'))?.toISOString()).toBe('2026-12-28T10:30:00.000Z');
+  });
+  it('varaq 20 daqiqa, imtihon 11:00 da yopiladi: chegara 10:20', () => {
+    expect(attemptDeadline(now, 20, new Date('2026-12-28T11:00:00Z'))?.toISOString()).toBe('2026-12-28T10:20:00.000Z');
+  });
+  it('varaq 60 daqiqa, imtihon 10:15 da yopiladi: yopilish oldin keladi', () => {
+    expect(attemptDeadline(now, 60, new Date('2026-12-28T10:15:00Z'))?.toISOString()).toBe('2026-12-28T10:15:00.000Z');
+  });
+  it('faqat varaq vaqti (mashq): now + 30', () => {
+    expect(attemptDeadline(now, 30, null)?.toISOString()).toBe('2026-12-28T10:30:00.000Z');
+  });
+  it('ikkalasi ham yo‘q: chegara yo‘q', () => {
+    expect(attemptDeadline(now, null, null)).toBeNull();
   });
 });

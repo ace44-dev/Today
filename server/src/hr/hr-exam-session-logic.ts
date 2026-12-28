@@ -23,6 +23,14 @@ export function parseWindow(date: string, from: string, to: string, now = new Da
 }
 
 /** Imtihonni hozir boshlash mumkinmi: vaqti belgilanmagan imtihon doim ochiq. */
+/** Imtihon tugash payti: varaq vaqti yoki imtihon yopilishi — qaysi biri oldin bo'lsa. Ikkalasi ham bo'lmasa, chegara yo'q. */
+export function attemptDeadline(now: Date, durationMin: number | null, windowEnd: Date | null): Date | null {
+  const byDuration = durationMin && durationMin > 0 ? new Date(now.getTime() + durationMin * 60_000) : null;
+  if (!byDuration) return windowEnd;
+  if (!windowEnd) return byDuration;
+  return byDuration.getTime() < windowEnd.getTime() ? byDuration : windowEnd;
+}
+
 export function windowState(now: Date, startsAt: Date | null, endsAt: Date | null): WindowState {
   if (startsAt && now < startsAt) return 'early';
   if (endsAt && now > endsAt) return 'closed';

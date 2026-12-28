@@ -327,6 +327,8 @@ export interface Analytics {
   filials?: {
     id: number; name: string; income: number; expenses: number; students: number; groups: number;
     attendanceRate: number | null; attendanceTotal: number; debt: number; debtors: number; seats: number; filled: number;
+    /** Filial foydasi: tushum − xarajat − oyliklar − KPI (kitob tannarxi markaziy, ayrilmaydi). */
+    profit?: number;
   }[];
   range: { from: string; to: string; days: number; grain: "day" | "week" | "month"; prevFrom: string; prevTo: string };
   money: {
@@ -598,7 +600,7 @@ export const setTeacherShare = (groupId: number, studentId: string, pct: number)
 
 /** Yoshulli bosh ekrani: bugungi va shu oygi sotuv, saqlab qolish va guruhlar (tanlangan filial). */
 export interface DailyControl {
-  sales: { today: { leads: number; came: number; paid: number }; month: { leads: number; came: number; paid: number }; pool: number };
+  sales: { today: { leads: number; came: number; paid: number }; month: { leads: number; came: number; paid: number }; pool: number; due?: number };
   groups: { active: number; seats: number; filled: number; waiting: number; waitingStudents: number };
   retention: { total: number; retained: number; percent: number | null; threshold: number; passed: boolean } | null;
 }

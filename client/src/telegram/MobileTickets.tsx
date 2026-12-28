@@ -146,7 +146,7 @@ export default function MobileTickets({ legacyCount = 0, onLegacy, tasks, tasksC
 }
 
 function NewTicketSheet({ data, onClose, onCreated }: { data: Data; onClose: () => void; onCreated: (ticket: Ticket) => void }) {
-  const departments = Object.keys(data.departments) as Department[];
+  const departments = (Object.keys(data.departments) as Department[]).filter((id) => !data.sendDepartments || data.sendDepartments.includes(id));
   const [department, setDepartment] = useState<Department | null>(null);
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');

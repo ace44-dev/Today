@@ -87,7 +87,6 @@ const PartnerPage = lazyPage(() => import('./sales/PartnerPage'));
 const ProjectsHub = lazyPage(() => import('./projects/ProjectsHub'));
 const SupportEarningsPage = lazyPage(() => import('./support/SupportEarningsPage'));
 const MakeupsPage = lazyPage(() => import('./makeups/MakeupsPage'));
-const AnalyticsPage = lazyPage(() => import('./admin/AnalyticsPage'));
 const SalesOverviewPage = lazyPage(() => import('./admin/SalesOverviewPage'));
 const SettingsPage = lazyPage(() => import('./admin/SettingsPage'));
 const ListsPage = lazyPage(() => import('./admin/ListsPage'));
@@ -268,7 +267,8 @@ function panelRoutes(base: string) {
             <Route path="teachers" element={<TeachersPage />} />
             <Route path="site" element={<SitePage />} />
             <Route path="reports" element={<Navigate to={`${base}/analytics`} replace />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
+            {/* Analitika bosh sahifaga birlashtirildi (28.12): eski havolalar shu yerga olib keladi. */}
+            <Route path="analytics" element={<Navigate to={root} replace />} />
             <Route path="sales-overview" element={<SalesOverviewPage />} />
             <Route path="kpi" element={<KpiPage />} />
             <Route path="credits" element={<CreditsPage />} />

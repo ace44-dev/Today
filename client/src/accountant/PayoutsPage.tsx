@@ -57,7 +57,7 @@ export default function PayoutsPage() {
         <table className="w-full min-w-[1080px] whitespace-nowrap text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500">
             <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Oylik</th><th className="px-3 py-2.5 text-right">Jarima va ushlanma</th>
-              <th className="px-3 py-2.5 text-right" title="Faqat öqituvçi va supportda">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right" title="Kredit bo‘yiça shu oy uşlanadigan böla">Kredit</th><th className="px-3 py-2.5 text-right">Jami</th>
+              <th className="px-3 py-2.5 text-right" title="Faqat öqituvçi va supportda">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right" title="Avans / qarz böyiça şu oy oylikdan uşlanadigan qism">Avans / Qarz</th><th className="px-3 py-2.5 text-right">Jami</th>
               <th className="px-3 py-2.5 text-right">Berilgan</th><th className="px-3 py-2.5 text-right">Qolgan</th><th className="px-4 py-2.5" /></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">

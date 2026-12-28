@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { ErrorNote } from '../admin/studentUi';
-import { Badge, EmptyState, PageHeader, primaryButton, secondaryButton } from '../admin/ui';
-import { getMyRetakes, retakeDone, retakeToSupport, type Makeup } from '../makeups/makeupsApi';
+import { Badge, EmptyState, PageHeader, primaryButton } from '../admin/ui';
+import { getMyRetakes, retakeDone, type Makeup } from '../makeups/makeupsApi';
 
 const day = (value: string) => { const [year, month, date] = value.slice(0, 10).split('-'); return `${date}.${month}.${year}`; };
 
 /**
  * O'qituvchi: mavzu testida 1–2-darajada past natija olgan o'quvchilar. Mavzu yaxshi o'zlashtirilmagan, shuning uchun
- * o'qituvchi uni qayta o'tadi. O'tolmasa, supportga o'tkazadi (shunda support o'tadi va pul unga yoziladi).
+ * o'qituvchi uni o'zi qayta o'tadi: supportga o'tkazib bo'lmaydi (rahbar qarori, o'qituvchi darsni sifatli o'tishi uchun).
  */
 export default function TeacherRetakesPage() {
   const [items, setItems] = useState<Makeup[] | null>(null);
@@ -34,7 +34,7 @@ export default function TeacherRetakesPage() {
       <PageHeader
         icon={<RotateCcw size={22} />}
         title="Qayta ötiş"
-        description="Öquvçi mavzu testining 1 yoki 2-darajasida past natija olsa, mavzu yaxşi özlaştirilmagan hisoblanadi va uni qayta ötib berasiz. Ötolmasangiz, supportga ötkazing."
+        description="Öquvçi mavzu testining 1 yoki 2-darajasida past natija olsa, mavzu yaxşi özlaştirilmagan hisoblanadi va uni özingiz qayta ötib berasiz. Ötgaç, öquvçiga test yana oçiladi."
       />
       {error && <ErrorNote message={error} />}
       {items === null ? <p className="text-sm text-gray-500">Yuklanmoqda…</p> : open.length === 0 ? (
@@ -55,8 +55,6 @@ export default function TeacherRetakesPage() {
                   <td className="px-4 py-3 text-right">
                     <div className="flex flex-wrap justify-end gap-2">
                       <button type="button" disabled={busy === item.id} className={primaryButton} onClick={() => void run(item.id, () => retakeDone(item.id))}>Qayta ötdim</button>
-                      <button type="button" disabled={busy === item.id} className={secondaryButton}
-                        onClick={() => { if (window.confirm(`${item.studentName}: bu mavzu supportga ötkazilsinmi?`)) void run(item.id, () => retakeToSupport(item.id)); }}>Supportga ötkaziş</button>
                     </div>
                   </td>
                 </tr>

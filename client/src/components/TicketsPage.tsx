@@ -161,7 +161,7 @@ export default function TicketsPage() {
         )}
       </main>
       {creating && data && (
-        <CreateDialog departments={data.departments} anonymousDepartments={data.anonymousDepartments} onClose={() => setCreating(false)}
+        <CreateDialog departments={data.departments} anonymousDepartments={data.anonymousDepartments} sendDepartments={data.sendDepartments ?? DEPARTMENTS} onClose={() => setCreating(false)}
           onDone={(ticket) => { setCreating(false); setTab("mine"); setOpenId(ticket.id); void load(); }} />
       )}
     </div>
@@ -288,7 +288,7 @@ function TicketChat({ ticket, myId, staffView, canRoute, departmentLabel, onChan
   );
 }
 
-function CreateDialog({ departments, anonymousDepartments, onClose, onDone }: { departments: Record<Department, string>; anonymousDepartments: Department[]; onClose: () => void; onDone: (ticket: Ticket) => void }) {
+function CreateDialog({ departments, anonymousDepartments, sendDepartments, onClose, onDone }: { departments: Record<Department, string>; anonymousDepartments: Department[]; sendDepartments: readonly Department[]; onClose: () => void; onDone: (ticket: Ticket) => void }) {
   const [department, setDepartment] = useState<Department | "">("");
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
@@ -308,7 +308,7 @@ function CreateDialog({ departments, anonymousDepartments, onClose, onDone }: { 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-gray-700">Qaysi bölimga</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          {DEPARTMENTS.map((item) => (
+          {DEPARTMENTS.filter((item) => sendDepartments.includes(item)).map((item) => (
             <label key={item} className={`flex cursor-pointer gap-2 rounded-[10px] border px-3 py-2.5 text-sm transition ${department === item ? "border-green-600 bg-green-50" : "border-gray-200 hover:border-green-500"}`}>
               <input type="radio" name="ticket-dept" checked={department === item} onChange={() => setDepartment(item)} className="mt-0.5 accent-green-600" />
               <span><b className="block text-gray-900">{departments[item]}</b><small className="text-gray-500">{DEPARTMENT_HINT[item]}</small></span>

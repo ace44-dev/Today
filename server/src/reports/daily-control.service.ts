@@ -19,11 +19,11 @@ export class DailyControlService {
   }
 
   /** Lid filiali: ro'yxatdan o'tgan bo'lsa o'quvchi filiali, bo'lmasa uchrashuv belgilangan filial. Filialsiz lid faqat "Barcha filiallar"da sanaladi. */
-  private async sales(scope: FilialScope): Promise<{ today: Funnel; month: Funnel; pool: number }> {
+  private async sales(scope: FilialScope): Promise<{ today: Funnel; month: Funnel; pool: number; due: number }> {
     const [row] = await this.dataSource.query(
       `WITH b AS (SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date AS today, date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent')::date AS month_start),
        lead AS (
-         SELECT l.status, l.assignee_id, l.student_id,
+         SELECT l.status, l.assignee_id, l.student_id, l.callback_at,
                 (l.created_at AT TIME ZONE 'Asia/Tashkent')::date AS created_day,
                 CASE WHEN l.student_id IS NOT NULL THEN (coalesce(l.matched_at, l.visited_at, l.updated_at) AT TIME ZONE 'Asia/Tashkent')::date END AS came_day,
                 (SELECT min(p.paid_at) FROM payments p WHERE p.student_id = l.student_id) AS paid_day,
@@ -35,7 +35,8 @@ export class DailyControlService {
               count(*) FILTER (WHERE created_day >= b.month_start)::int AS "leadsMonth",
               count(*) FILTER (WHERE came_day >= b.month_start)::int AS "cameMonth",
               count(*) FILTER (WHERE paid_day >= b.month_start)::int AS "paidMonth",
-              count(*) FILTER (WHERE assignee_id IS NULL AND student_id IS NULL AND status NOT IN ('rejected', 'enrolled'))::int AS pool
+              count(*) FILTER (WHERE assignee_id IS NULL AND student_id IS NULL AND status NOT IN ('rejected', 'enrolled'))::int AS pool,
+              count(*) FILTER (WHERE status IN ('callback', 'no_answer', 'interested', 'missed') AND callback_at < (b.today + 1)::timestamp AT TIME ZONE 'Asia/Tashkent')::int AS due
          FROM lead, b
         WHERE $1::boolean OR lead.fid = ANY($2::int[])`,
       [scope.all, scope.ids]);
@@ -43,6 +44,7 @@ export class DailyControlService {
       today: { leads: row.leadsToday, came: row.cameToday, paid: row.paidToday },
       month: { leads: row.leadsMonth, came: row.cameMonth, paid: row.paidMonth },
       pool: row.pool,
+      due: row.due,
     };
   }
 

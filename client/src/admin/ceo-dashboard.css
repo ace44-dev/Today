@@ -145,3 +145,40 @@
 .dc-note { color: #526079; font-size: 12px; line-height: 16px; }
 @media (max-width: 1100px) { .dc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .dc-grid { grid-template-columns: 1fr; } }
+
+/* Yagona boshqaruv sahifasi (28.12): pul kartalari, sof foyda va kartadan ichiga kirish */
+.cd-money { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cd-money.is-people { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+button.cd-kpi { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.cd-kpi.is-static:hover { border-color: #d8dfeb; box-shadow: 0 1px 2px rgb(15 27 51 / 5%); transform: none; }
+.cd-kpi.is-open { border-color: #0f1b33; }
+.cd-kpi-sub { color: #526079; font-size: 12px; line-height: 16px; }
+.cd-kpi-go { position: absolute; top: 16px; right: 16px; color: #76839d; }
+.cd-kpi-go .is-open { transform: rotate(180deg); }
+.cd-money .cd-kpi-value { font-size: 22px; line-height: 28px; }
+.cd-profit { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 16px 18px; border-radius: 16px; background: #0f1b33; color: #fff; }
+.cd-profit .cd-kpi-label { display: inline-flex; align-items: center; gap: 6px; color: #c9d3e6; }
+.cd-profit strong { font-size: 22px; font-weight: 800; line-height: 28px; white-space: nowrap; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: #7ee0b0; }
+.cd-profit.is-neg strong { color: #ff9b8a; }
+.cd-profit small { color: #c9d3e6; font-size: 13px; line-height: 20px; }
+.cd-drill { display: grid; gap: 12px; padding: 16px; border: 1px solid #d8dfeb; border-radius: 16px; background: rgb(255 255 255 / 55%); }
+.cd-span-3 { grid-column: 1 / -1; }
+.cd-dates .day-input, .cd-dates input { width: 132px; }
+.cd-sales { display: grid; gap: 12px; }
+.cd-sales-main { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: #f1f5fa; color: #0f1b33; text-decoration: none; }
+.cd-sales-main b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cd-sales-main span { color: #3d4a62; font-size: 13px; line-height: 16px; }
+.cd-sales-main.is-due { background: #fdf3dc; color: #8a5a0c; }
+.cd-sales-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cd-sales-row li { padding: 8px 10px; border-radius: 10px; background: #f7f9fc; }
+.cd-sales-row b { display: block; color: #0f1b33; font-size: 18px; font-weight: 800; line-height: 24px; font-variant-numeric: tabular-nums; }
+.cd-sales-row small { color: #526079; font-size: 12px; }
+.cd-foot { display: flex; align-items: center; gap: 6px; margin: 0; color: #76839d; font-size: 12px; }
+.an-body { display: grid; gap: 16px; }
+@media (max-width: 1280px) { .cd-money { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cd-money .cd-profit { grid-column: 1 / -1; } }
+@media (max-width: 720px) {
+  .cd-money, .cd-money.is-people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-money .cd-profit { grid-column: auto; }
+  .cd-grid { grid-template-columns: 1fr; }
+  .cd-dates { margin-left: 0; }
+}

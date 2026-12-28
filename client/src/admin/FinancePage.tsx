@@ -36,7 +36,6 @@ import { assetUrl } from "../services/siteApi";
 import { Badge, ConfirmDialog, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 import MoneyInput from '../components/MoneyInput';
 import MonthPlanCards from './MonthPlanCards';
-import FinanceOverview from './FinanceOverview';
 import { ExpensesSection } from './AnalyticsBooksExpenses';
 import FinanceGroupsTab from './FinanceGroupsTab';
 
@@ -219,7 +218,6 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
       <ErrorNote message={error} />
 
       {expensesOnly ? <div className="an-page mb-4"><ExpensesSection from={from} to={to} refreshKey={planKey} withList={false} /></div>
-        : isAdmin ? <FinanceOverview from={from} to={to} refreshKey={planKey} />
         : role === "accountant" && <MonthPlanCards refreshKey={planKey} />}
 
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

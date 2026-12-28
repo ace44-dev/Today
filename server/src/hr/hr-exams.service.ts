@@ -17,7 +17,7 @@ import { HrNotifyService } from './hr-notify.service.js';
 import { examAssignedText, examResultText } from './hr-notify-logic.js';
 import { examLevel, type ExamLevel } from './hr-exam-levels.js';
 import { issueEmployeeCredentials } from './hr-exam-credentials.js';
-import { examNoticeText, parseWindow, placeLabel, rankEmployees, windowLabel, windowState, type ExamMode } from './hr-exam-session-logic.js';
+import { attemptDeadline, examNoticeText, parseWindow, placeLabel, rankEmployees, windowLabel, windowState, type ExamMode } from './hr-exam-session-logic.js';
 import { decryptPassword } from '../students/password-vault.js';
 import { ExamAiGraderService } from '../exam-events/exam-ai-grader.service.js';
 
@@ -260,17 +260,18 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
     return this.dataSource.transaction(async (manager) => {
       const [lock] = await manager.query(`SELECT status FROM hr_exam_assignments WHERE id = $1 FOR UPDATE`, [assignmentId]);
       if (lock.status !== 'pending') throw new ConflictException('Imtihon allaqaçon boşlangan.');
-      const attemptId = await this.createAttempt(manager, employeeId, paper, snapshot, false);
+      const attemptId = await this.createAttempt(manager, employeeId, paper, snapshot, false, session ? new Date(session.endsAt) : null);
       await manager.query(`UPDATE hr_exam_assignments SET status = 'started', attempt_id = $2 WHERE id = $1`, [assignmentId, attemptId]);
       return { attemptId };
     });
   }
 
-  private async createAttempt(manager: EntityManager, employeeId: number, paper: SourcePaper, snapshot: PaperSnapshot, practice: boolean): Promise<number> {
+  private async createAttempt(manager: EntityManager, employeeId: number, paper: SourcePaper, snapshot: PaperSnapshot, practice: boolean, windowEnd: Date | null = null): Promise<number> {
+    const deadline = attemptDeadline(new Date(), paper.durationMin, windowEnd);
     const [attempt] = await manager.query(
       `INSERT INTO hr_exam_attempts (employee_id, paper_id, title, subject, snapshot, deadline_at, practice)
-       VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::int IS NULL THEN NULL ELSE now() + make_interval(mins => $6::int) END, $7) RETURNING id`,
-      [employeeId, paper.id, paper.title.slice(0, 200), paper.subject, JSON.stringify(snapshot), paper.durationMin, practice]);
+       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7) RETURNING id`,
+      [employeeId, paper.id, paper.title.slice(0, 200), paper.subject, JSON.stringify(snapshot), deadline, practice]);
     const order = snapshot.sections.flatMap((section) => shuffleOrder(section.questions.map((q) => q.id), attempt.id * 7919 + section.id));
     await manager.query(`UPDATE hr_exam_attempts SET question_order = $2 WHERE id = $1`, [attempt.id, JSON.stringify(order)]);
     return attempt.id as number;

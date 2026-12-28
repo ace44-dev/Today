@@ -169,7 +169,7 @@ export class ReportsService {
     const course = await this.payroll.groupStatus(undefined, scope);
     const [result, filials] = await Promise.all([
       runScoped(this.dataSource, scope, (query) => this.analyticsWith(query, fromInput, toInput, course)),
-      this.filialComparison(scope, fromInput, toInput),
+      this.filialComparison(scope, fromInput, toInput, course),
     ]);
     const { from, to, prevFrom, prevTo } = result.range;
     const [pay, prevPay, books] = await Promise.all([
@@ -203,7 +203,7 @@ export class ReportsService {
    * Filiallarni yonma-yon solishtirish (faqat bir nechta filial ko'rinib turganda): tushum, xarajat, yangi o'quvchi,
    * faol guruh, davr davomati, qarzdorlik va guruhlar to'lishi.
    */
-  private async filialComparison(scope: FilialScope, fromInput?: string, toInput?: string) {
+  private async filialComparison(scope: FilialScope, fromInput?: string, toInput?: string, course: CoursePlan = { expected: 0, paid: 0 }) {
     if (scope.ids.length < 2) return [];
     const to = parseDate(toInput, isoDate(new Date()));
     const from = parseDate(fromInput, daysAgo(29));
@@ -220,7 +220,18 @@ export class ReportsService {
     const extras = await Promise.all(
       rows.map((row) => runScoped(this.dataSource, { ids: [row.id], allowed: [row.id], all: false, writeId: row.id }, (query) => this.filialExtras(query, from, to))),
     );
-    return rows.map((row, index) => ({ ...row, ...extras[index] }));
+    // Filial foydasi: kurs + kitob tushumi − xarajat − xodimlar oyligi − KPI − o'qituvchi va support oyligi.
+    // Kitob tannarxi markaziy (filialga bo'linmaydi), shuning uchun bu yerda ayrilmaydi.
+    const profits = await Promise.all(rows.map(async (row) => {
+      const one: FilialScope = { ids: [row.id], allowed: [row.id], all: false, writeId: row.id };
+      const [r, pay] = await Promise.all([
+        runScoped(this.dataSource, one, (query) => this.analyticsWith(query, from, to, course)),
+        this.payroll.totalBetween(from, to, one),
+      ]);
+      const m = r.money;
+      return Math.round(m.course + m.book - m.expenses - m.payroll - m.kpi - pay.teachers - pay.supports);
+    }));
+    return rows.map((row, index) => ({ ...row, ...extras[index], profit: profits[index] }));
   }
 
   private async filialExtras(query: QueryFn, from: string, to: string) {
