@@ -7,9 +7,10 @@ import { GUIDE_AUDIENCES, type GuideAudience } from '../hr-guide-logic.js';
 
 const emptyToNull = ({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? null : value);
 
-/** Yo'riqnoma bo'limi: nomi, kimga (holat), kimlar uchun (bir nechta bo'lim va lavozim). */
+/** Yo'riqnoma bo'limi: kimniki (lavozim yoki hamma xodim), xodim holati, qo'shimcha lavozimlar. */
 export class GuideDto {
-  @IsString() @MinLength(2) @MaxLength(160) title: string;
+  /** Faqat "hamma xodim uchun" bo'limda yoziladi; lavozim bo'limining nomi lavozimdan olinadi. */
+  @IsOptional() @IsString() @MaxLength(160) title?: string;
 
   @IsOptional() @Transform(emptyToNull) @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(600)
   description?: string | null;
@@ -21,8 +22,14 @@ export class GuideDto {
 
   @IsIn(GUIDE_AUDIENCES) audience: GuideAudience;
 
-  /** Hamma xodim uchun (masalan "Birinchi kun"). Boshqa bo'limlarni lavozimlar o'zi tanlaydi. */
+  /** Hamma xodim uchun (masalan "Birinchi kun"). */
   @IsOptional() @IsBoolean() forAll?: boolean;
+
+  /** Kimning yo'riqnomasi: shu lavozimdagi xodim bo'limni ko'radi. */
+  @IsOptional() @Transform(emptyToNull) @ValidateIf((_o, v) => v !== null) @Type(() => Number) @IsInt() positionId?: number | null;
+
+  /** Shu lavozim qo'shimcha o'qiydigan boshqa lavozimlar (masalan menejerga Moliyachi). */
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsInt({ each: true }) includePositionIds?: number[];
 
   @IsBoolean() published: boolean;
 
@@ -76,6 +83,3 @@ export class QuizAnswersDto {
   @IsArray() @ArrayMaxSize(200) @IsInt({ each: true }) answers: number[];
 }
 
-export class PositionGuidesDto {
-  @IsArray() @ArrayMaxSize(500) @IsInt({ each: true }) guideIds: number[];
-}

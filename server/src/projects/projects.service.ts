@@ -15,6 +15,7 @@ type StudentRow = {
   id: number; projectId: number; filialId: number; fullName: string; phone: string | null; birthDate: string | null; subject: string | null;
   teacherUserId: number | null; teacherName: string | null; startDate: string; coursePrice: number; stateMonthly: number;
   status: 'active' | 'finished' | 'left'; leftAt: string | null; leftNote: string | null; note: string | null; createdAt: string;
+  studentId: string | null; groupId: number | null; groupName: string | null;
 };
 type PaymentRow = LedgerPayment & { id: number; studentId: number; note: string | null; createdByName: string | null; createdAt: string; voidedAt: string | null; voidReason: string | null };
 
@@ -25,8 +26,9 @@ const PROJECT_SELECT = `SELECT id, name, kind, self_months AS "selfMonths", stat
 const STUDENT_SELECT = `SELECT s.id, s.project_id AS "projectId", s.filial_id AS "filialId", s.full_name AS "fullName", s.phone,
   s.birth_date::text AS "birthDate", s.subject, s.teacher_user_id AS "teacherUserId", t.full_name AS "teacherName",
   s.start_date::text AS "startDate", s.course_price::float8 AS "coursePrice", s.state_monthly::float8 AS "stateMonthly",
-  s.status, s.left_at::text AS "leftAt", s.left_note AS "leftNote", s.note, s.created_at AS "createdAt"
-  FROM project_students s LEFT JOIN users t ON t.id = s.teacher_user_id`;
+  s.status, s.left_at::text AS "leftAt", s.left_note AS "leftNote", s.note, s.created_at AS "createdAt",
+  s.student_id AS "studentId", s.group_id AS "groupId", lg.name AS "groupName"
+  FROM project_students s LEFT JOIN users t ON t.id = s.teacher_user_id LEFT JOIN groups lg ON lg.id = s.group_id`;
 
 /** Toshkent bo'yicha bugungi sana. */
 export const todayIso = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
@@ -83,18 +85,53 @@ export class ProjectsService {
     return this.db.query(`SELECT id, full_name AS "fullName" FROM users WHERE role = 'teacher' AND is_active AND filial_id = ANY($1::int[]) ORDER BY full_name`, [scope.ids]);
   }
 
+  /**
+   * Loyihaga o'tkazish mumkin bo'lgan o'quvchilar: shu filialdagi faol guruhda oddiy kursda o'qiyotganlar
+   * (ism yoki telefon bo'yicha). Bir o'quvchi bir nechta guruhda bo'lsa, har guruhi alohida qator.
+   */
+  candidates(scope: FilialScope, q: string) {
+    const text = q.trim();
+    if (text.length < 2) return [];
+    const digits = text.replace(/\D/g, '');
+    return this.db.query(
+      `SELECT s.id AS "studentId", g.id AS "groupId", s.full_name AS "fullName", s.phone1 AS phone, s.birth_date::text AS "birthDate",
+              g.name AS "groupName", g.subject, g.teacher_user_id AS "teacherUserId", COALESCE(m.monthly_fee_override, g.monthly_fee)::float8 AS fee,
+              (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date::text AS "joinedAt"
+         FROM group_members m JOIN groups g ON g.id = m.group_id JOIN student_intakes s ON s.id = m.student_id
+        WHERE g.is_active AND g.filial_id = ANY($1::int[]) AND m.project_from IS NULL
+          AND (s.full_name ILIKE $2 OR ($3 <> '' AND regexp_replace(COALESCE(s.phone1, ''), '\D', '', 'g') LIKE $4))
+        ORDER BY s.full_name, g.name LIMIT 20`,
+      [scope.ids, `%${text}%`, digits.length >= 4 ? digits : '', `%${digits}%`],
+    );
+  }
+
   async createStudent(dto: ProjectStudentDto, userId: number, scope: FilialScope) {
     const filialId = writeFilial(scope);
     const project = await this.project(dto.projectId);
     if (!project.isActive) throw new BadRequestException('Bu loyiha yopilgan.');
     if (dto.startDate > todayIso()) throw new BadRequestException('Boşlanish sanasi kelajakda bölişi mumkin emas.');
     await this.checkTeacher(dto.teacherUserId, filialId);
+    // Markazdagi o'quvchini o'tkazish: shu kundan oddiy guruh to'lovi to'xtaydi, o'qishni o'z guruhida davom ettiradi.
+    if (dto.studentId || dto.groupId) {
+      if (!dto.studentId || !dto.groupId) throw new BadRequestException('Öquvçi va uning guruhini tanlang.');
+      const [member] = await this.db.query(
+        `SELECT (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date::text AS "joinedAt", m.project_from AS "projectFrom"
+           FROM group_members m JOIN groups g ON g.id = m.group_id
+          WHERE m.group_id = $1 AND m.student_id = $2 AND g.filial_id = $3`, [dto.groupId, dto.studentId, filialId]);
+      if (!member) throw new NotFoundException('Öquvçi bu filialdagi guruhda topilmadi.');
+      if (member.projectFrom) throw new ConflictException('Bu öquvçi şu guruhdan allaqaçon loyihaga ötkazilgan.');
+      if (dto.startDate < member.joinedAt) throw new BadRequestException('Loyihaga ötgan kun guruhga qöşilgan kundan oldin bölişi mumkin emas.');
+    }
     return this.db.transaction(async (m) => {
       const [row] = await m.query(
-        `INSERT INTO project_students (project_id, filial_id, full_name, phone, birth_date, subject, teacher_user_id, start_date, course_price, state_monthly, note, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+        `INSERT INTO project_students (project_id, filial_id, full_name, phone, birth_date, subject, teacher_user_id, start_date, course_price, state_monthly, note, created_by, student_id, group_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
         [project.id, filialId, dto.fullName.trim(), dto.phone?.trim() || null, dto.birthDate || null, dto.subject?.trim() || null,
-          dto.teacherUserId ?? null, dto.startDate, dto.coursePrice, dto.stateMonthly, dto.note?.trim() || null, userId]);
+          dto.teacherUserId ?? null, dto.startDate, dto.coursePrice, dto.stateMonthly, dto.note?.trim() || null, userId,
+          dto.studentId ?? null, dto.groupId ?? null]);
+      if (dto.studentId) {
+        await m.query(`UPDATE group_members SET project_from = $3 WHERE group_id = $1 AND student_id = $2`, [dto.groupId, dto.studentId, dto.startDate]);
+      }
       await awardKpi(m, { userId, ruleKey: 'project_enrolled', refType: 'project_student', refId: row.id, label: `Loyiha (${project.name}): ${dto.fullName.trim()}` });
       return { id: row.id };
     });
@@ -121,13 +158,22 @@ export class ProjectsService {
     const s = await this.student(id, scope);
     if (s.status === 'left') throw new BadRequestException('O‘quvçi allaqaçon ketgan.');
     if (dto.date < s.startDate || dto.date > todayIso()) throw new BadRequestException('Ketgan sana boşlanişdan oldin yoki kelajakda bölişi mumkin emas.');
-    await this.db.query(`UPDATE project_students SET status = 'left', left_at = $2, left_note = $3, updated_at = now() WHERE id = $1`, [id, dto.date, dto.note.trim()]);
+    if (dto.continueRegular && !(s.studentId && s.groupId)) throw new BadRequestException('Bu öquvçi markazdagi guruhdan ötkazilmagan.');
+    await this.db.transaction(async (m) => {
+      await m.query(`UPDATE project_students SET status = 'left', left_at = $2, left_note = $3, updated_at = now() WHERE id = $1`, [id, dto.date, dto.note.trim()]);
+      // O'z guruhida oddiy kursda davom etadi: shu kun (oyidan) oddiy to'lov qayta hisoblanadi.
+      if (dto.continueRegular) await m.query(`UPDATE group_members SET project_to = $3 WHERE group_id = $1 AND student_id = $2`, [s.groupId, s.studentId, dto.date]);
+    });
     return this.studentDetail(id, scope);
   }
 
   async restore(id: number, scope: FilialScope) {
-    await this.student(id, scope);
-    await this.db.query(`UPDATE project_students SET status = 'active', left_at = NULL, left_note = NULL, updated_at = now() WHERE id = $1`, [id]);
+    const s = await this.student(id, scope);
+    await this.db.transaction(async (m) => {
+      await m.query(`UPDATE project_students SET status = 'active', left_at = NULL, left_note = NULL, updated_at = now() WHERE id = $1`, [id]);
+      // Loyihaga qaytdi: oddiy kurs hisobi yana to'xtaydi.
+      if (s.studentId && s.groupId) await m.query(`UPDATE group_members SET project_to = NULL WHERE group_id = $1 AND student_id = $2`, [s.groupId, s.studentId]);
+    });
     return this.studentDetail(id, scope);
   }
 

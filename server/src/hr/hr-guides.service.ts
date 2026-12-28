@@ -5,21 +5,25 @@ import type { GuideDto, LessonDto } from './dto/guide.dto.js';
 import {
   QUIZ_MAX, cleanFiles, cleanQuestions, gradeAnswers, lessonDone, publicQuestions, unlockedFlags, type LessonFile, type QuizQuestion,
 } from './hr-course-logic.js';
-import { isAllowedVideoUrl, positionGuidesPatch } from './hr-guide-logic.js';
+import { cleanIncludes, isAllowedVideoUrl } from './hr-guide-logic.js';
 
-/** Xodim kursni ko'ra oladimi (kurs `g`, xodim `e`). */
+/**
+ * Xodim bo'limni ko'ra oladimi (bo'lim `g`, xodim `e`): hammaga ochiq, o'z lavozimining yo'riqnomasi
+ * yoki o'z lavozimi yo'riqnomasiga qo'shilgan boshqa lavozim yo'riqnomasi.
+ */
 const ELIGIBLE = `e.status <> 'dismissed'
   AND (g.audience = 'all' OR (g.audience = 'probation' AND e.status = 'probation') OR (g.audience = 'active' AND e.status IN ('active', 'leave')))
-  AND (g.for_all OR e.position_id = ANY(g.position_ids) OR e.department_id = ANY(g.department_ids))`;
+  AND (g.for_all OR e.position_id = ANY(g.position_ids)
+       OR EXISTS (SELECT 1 FROM hr_guides o WHERE e.position_id = ANY(o.position_ids) AND o.include_position_ids && g.position_ids))`;
 
 /** Darsi tugagan: video bo'lsa ko'rilgan, test bo'lsa ishlangan (`l` dars, `p` progress). */
 const LESSON_DONE = `(p.watched_at IS NOT NULL AND (jsonb_array_length(l.quiz) = 0 OR COALESCE(p.quiz_attempts, 0) > 0))`;
 
 const COURSE_COLUMNS = `
   g.id, g.title, g.description, g.cover_url AS "coverUrl", g.kind, g.audience, g.for_all AS "forAll",
-  g.department_ids AS "departmentIds", g.position_ids AS "positionIds",
-  (SELECT coalesce(array_agg(d.name ORDER BY d.name), '{}') FROM hr_departments d WHERE d.id = ANY(g.department_ids)) AS "departmentNames",
-  (SELECT coalesce(array_agg(ps.name ORDER BY ps.name), '{}') FROM hr_positions ps WHERE ps.id = ANY(g.position_ids)) AS "positionNames",
+  g.position_ids[1] AS "positionId", g.include_position_ids AS "includePositionIds",
+  (SELECT coalesce(array_agg(ps.name ORDER BY ps.name), '{}') FROM hr_positions ps WHERE ps.id = ANY(g.include_position_ids)) AS "includeNames",
+  (SELECT ps.name FROM hr_positions ps WHERE ps.id = g.position_ids[1]) AS "positionName",
   g.is_published AS "published", g.sort, g.pass_percent AS "passPercent", g.exam_question_count AS "examQuestionCount",
   g.exam_duration_min AS "examDurationMin", jsonb_array_length(g.exam_questions)::int AS "examQuestionTotal", g.updated_at AS "updatedAt",
   (SELECT count(*)::int FROM hr_guide_lessons l WHERE l.guide_id = g.id) AS "lessonCount"`;
@@ -70,8 +74,8 @@ export class HrGuidesService {
     const v = await this.validateCourse(dto, null);
     const [row] = await this.dataSource.query(
       `INSERT INTO hr_guides (title, description, cover_url, kind, audience, for_all, is_published, sort,
-                              pass_percent, exam_question_count, exam_duration_min, exam_questions, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13) RETURNING id`,
+                              pass_percent, exam_question_count, exam_duration_min, exam_questions, position_ids, include_position_ids, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13::int[],$14::int[],$15) RETURNING id`,
       [...v, userId],
     );
     return this.get(row.id);
@@ -83,7 +87,7 @@ export class HrGuidesService {
     await this.dataSource.query(
       `UPDATE hr_guides SET title = $2, description = $3, cover_url = $4, kind = $5, audience = $6, for_all = $7,
               is_published = $8, sort = $9, pass_percent = $10, exam_question_count = $11, exam_duration_min = $12, exam_questions = $13::jsonb,
-              updated_at = now()
+              position_ids = $14::int[], include_position_ids = $15::int[], updated_at = now()
         WHERE id = $1`,
       [id, ...v],
     );
@@ -106,27 +110,29 @@ export class HrGuidesService {
       const [{ n }] = id ? await this.dataSource.query(`SELECT count(*)::int AS n FROM hr_guide_lessons WHERE guide_id = $1`, [id]) : [{ n: 0 }];
       if (!n) throw new BadRequestException('Nashr qiliş uçun avval kamida bitta dars qöşing.');
     }
+    const forAll = dto.forAll ?? false;
+    let positionIds: number[] = [];
+    let title = dto.title?.trim() ?? '';
+    let includeIds: number[] = [];
+    if (forAll) {
+      if (title.length < 2) throw new BadRequestException('Bölim nomini yozing (masalan «Birinçi kun»).');
+    } else {
+      if (dto.positionId == null) throw new BadRequestException('Kimning yo‘riqnomasi: lavozimni tanlang yoki «Hamma xodim uçun» ni belgilang.');
+      const [position] = await this.dataSource.query(`SELECT id, name FROM hr_positions WHERE id = $1`, [dto.positionId]);
+      if (!position) throw new BadRequestException('Lavozim topilmadi. Sahifani yangilang.');
+      const [taken] = await this.dataSource.query(`SELECT id FROM hr_guides WHERE $1 = ANY(position_ids) AND id IS DISTINCT FROM $2`, [dto.positionId, id]);
+      if (taken) throw new BadRequestException(`«${position.name}» lavozimining yo‘riqnomasi allaqaçon bor: darslarni öşanga qöşing.`);
+      positionIds = [position.id];
+      title = position.name;
+      // Hammaga ochiq bo'limga qo'shimcha kerak emas: u baribir hammaga ko'rinadi.
+      const positions: Array<{ id: number }> = await this.dataSource.query(`SELECT id FROM hr_positions`);
+      includeIds = cleanIncludes(dto.includePositionIds, position.id, positions.map((p) => p.id));
+    }
     // Kurs turi bitta (ommaviy): imtihon maydonlari bo'sh saqlanadi.
     return [
-      dto.title.trim(), dto.description?.trim() || null, coverUrl, 'public', dto.audience, dto.forAll ?? false, dto.published, dto.sort ?? 0,
-      null, null, null, JSON.stringify([]),
+      title, dto.description?.trim() || null, coverUrl, 'public', dto.audience, forAll, dto.published, dto.sort ?? 0,
+      null, null, null, JSON.stringify([]), positionIds, includeIds,
     ];
-  }
-
-  /**
-   * Lavozim bilishi kerak bo'lgan bo'limlar: masalan menejerga moliya va sotuv bo'limlari. Shu lavozimdagi
-   * xodim yo'riqnomada o'z bo'limlari bilan birga shularni ham ko'radi. Tanlanmagan bo'limlardan lavozim olib tashlanadi.
-   */
-  async setPositionGuides(positionId: number, guideIds: number[]) {
-    const [position] = await this.dataSource.query(`SELECT id FROM hr_positions WHERE id = $1`, [positionId]);
-    if (!position) throw new NotFoundException('Lavozim topilmadi. Sahifani yangilang.');
-    await this.dataSource.transaction(async (m) => {
-      const guides: Array<{ id: number; positionIds: number[] }> = await m.query(`SELECT id, position_ids AS "positionIds" FROM hr_guides ORDER BY id FOR UPDATE`);
-      for (const change of positionGuidesPatch(guides, positionId, guideIds)) {
-        await m.query(`UPDATE hr_guides SET position_ids = $2::int[], updated_at = now() WHERE id = $1`, [change.id, change.positionIds]);
-      }
-    });
-    return { ok: true };
   }
 
   // ---------- HR: darslar ----------

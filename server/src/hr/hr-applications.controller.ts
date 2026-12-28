@@ -5,7 +5,7 @@ import { Roles } from '../auth/roles.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit.guard.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { ApplyDto, UpdateApplicationDto } from './dto/application.dto.js';
+import { UpdateApplicationDto, VacancyApplyDto } from './dto/application.dto.js';
 import { HrApplicationsService } from './hr-applications.service.js';
 
 /** Ochiq: ishga kirish arizasi (QR kod orqali). Login yo'q, so'rovlar soni cheklangan. */
@@ -21,7 +21,7 @@ export class HrPublicVacancyController {
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(RateLimitGuard)
   @RateLimit(30, 3600)
-  apply(@Body() dto: ApplyDto) { return this.applications.apply(dto); }
+  apply(@Body() dto: VacancyApplyDto) { return this.applications.applyAnketa(dto); }
 }
 
 /** HR: kelgan arizalar. */

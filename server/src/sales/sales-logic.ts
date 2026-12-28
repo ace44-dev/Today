@@ -32,6 +32,16 @@ export function pickLead(candidates: LeadCandidate[], student: { fullName: strin
   return { leadId: null, ambiguous: byName.length > 1 || byPhone.length > 1 };
 }
 
+/**
+ * Tug'ilgan sanasi yozilmagan lead (masalan hamkor anketasidan): adashmaslik uchun ism ham, telefon ham mos kelgan
+ * yagona lead olinadi. Egizaklar bitta raqamda bo'lsa, ism ajratadi.
+ */
+export function pickUndatedLead(candidates: LeadCandidate[], student: { fullName: string; phones: string[] }): { leadId: number | null; ambiguous: boolean } {
+  const phones = new Set(student.phones.map(phoneKey).filter((key) => key.length === 9));
+  const both = candidates.filter((lead) => nameMatches(lead, student.fullName) && (phones.has(lead.phoneKey) || (lead.extraKey ? phones.has(lead.extraKey) : false)));
+  return both.length === 1 ? { leadId: both[0].id, ambiguous: false } : { leadId: null, ambiguous: both.length > 1 };
+}
+
 /** Birinchi oylik to'lov summasi: guruhlar bo'yicha narxlardan eng kichigi (0 va bo'shlar tashlanadi); guruh yo'q bo'lsa null. */
 export function firstMonthRequired(fees: Array<number | null | undefined>): number | null {
   const valid = fees.map(Number).filter((fee) => Number.isFinite(fee) && fee > 0);

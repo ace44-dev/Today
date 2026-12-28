@@ -12,7 +12,15 @@ export type ProjectStudent = {
   status: "active" | "finished" | "left"; leftAt: string | null; leftNote: string | null; note: string | null;
   phase: Phase; periodNo: number | null; periodsTotal: number; attendancePct: number | null; minAttendancePct: number;
   owedByStudent: number; owedByState: number; received: number;
+  /** Markazdagi o'quvchidan o'tkazilgan bo'lsa: uning kartasi va guruhi. */
+  studentId: string | null; groupName: string | null;
 };
+/** Loyihaga o'tkazish mumkin bo'lgan markazdagi o'quvchi (guruhi bilan). */
+export type ProjectCandidate = {
+  studentId: string; groupId: number; fullName: string; phone: string | null; birthDate: string | null;
+  groupName: string; subject: string | null; teacherUserId: number | null; fee: number; joinedAt: string;
+};
+export const getProjectCandidates = (q: string) => adminApi<ProjectCandidate[]>(`/projects/candidates?q=${encodeURIComponent(q)}`);
 export type PeriodRow = {
   no: number; kind: "self" | "state"; from: string; to: string; due: number; received: number; net: number;
   expectedState: number; expectedDiff: number; receivedState: number; receivedDiff: number;
@@ -30,6 +38,7 @@ export type StudentDetail = {
 export type StudentInput = {
   projectId: number; fullName: string; phone?: string; birthDate?: string; subject?: string; teacherUserId?: number | null;
   startDate: string; coursePrice: number; stateMonthly: number; note?: string;
+  studentId?: string; groupId?: number;
 };
 export type AttendanceRow = { id: number; fullName: string; subject: string | null; teacherName: string | null; projectName: string; present: boolean | null };
 export type SverkaRow = {
@@ -65,7 +74,8 @@ export const getProjectStudents = (query: { projectId?: number; status?: string;
 export const getProjectStudent = (id: number) => adminApi<StudentDetail>(`/projects/students/${id}`);
 export const createProjectStudent = (input: StudentInput) => adminApi<{ id: number }>("/projects/students", { method: "POST", ...json(input) });
 export const updateProjectStudent = (id: number, input: Partial<StudentInput>) => adminApi<StudentDetail>(`/projects/students/${id}`, { method: "PATCH", ...json(input) });
-export const leaveProjectStudent = (id: number, date: string, note: string) => adminApi<StudentDetail>(`/projects/students/${id}/leave`, { method: "POST", ...json({ date, note }) });
+export const leaveProjectStudent = (id: number, date: string, note: string, continueRegular = false) =>
+  adminApi<StudentDetail>(`/projects/students/${id}/leave`, { method: "POST", ...json({ date, note, continueRegular }) });
 export const restoreProjectStudent = (id: number) => adminApi<StudentDetail>(`/projects/students/${id}/restore`, { method: "POST" });
 export const getProjectAttendance = (day: string, projectId?: number) => adminApi<AttendanceRow[]>(`/projects/attendance?day=${day}${projectId ? `&projectId=${projectId}` : ""}`);
 export const saveProjectAttendance = (day: string, marks: { studentId: number; present: boolean }[]) =>

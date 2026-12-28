@@ -55,7 +55,7 @@ export function NewPartners({ isSuper }: { isSuper: boolean }) {
       <table className="w-full min-w-[960px] text-sm">
         <thead>
           <tr className="text-left text-xs text-gray-500">
-            <th className="px-4 py-3">Hamkor</th><th className="px-4 py-3">Telefon</th><th className="px-4 py-3">Özi haqida</th>
+            <th className="px-4 py-3">Hamkor</th><th className="px-4 py-3">Telefon</th><th className="px-4 py-3">Anketa</th>
             <th className="px-4 py-3">Taklif qilganlari</th><th className="px-4 py-3">Hamyon</th><th className="px-4 py-3">Bir öquvçi uçun</th><th className="px-4 py-3" />
           </tr>
         </thead>
@@ -69,7 +69,14 @@ export function NewPartners({ isSuper }: { isSuper: boolean }) {
               <td className="px-4 py-3 whitespace-nowrap">
                 {partner.phone ? <a href={`tel:${partner.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-semibold text-green-700 hover:underline"><Phone size={14} />{partner.phone}</a> : "—"}
               </td>
-              <td className="max-w-xs px-4 py-3 text-gray-600">{partner.about ?? "—"}</td>
+              <td className="max-w-xs px-4 py-3 text-gray-600">
+                {partner.profession || partner.workplace
+                  ? <>
+                    <div className="text-gray-800">{[partner.profession, partner.workplace].filter(Boolean).join(", ")}</div>
+                    <div className="text-xs text-gray-500">{[partner.address, partner.birthYear && `${partner.birthYear}-yil`].filter(Boolean).join(", ")}</div>
+                  </>
+                  : partner.about ?? <span className="text-gray-400">Töldirilmagan</span>}
+              </td>
               <td className="px-4 py-3 text-gray-700">{partner.leads} ta ariza<div className="text-xs text-emerald-700">{partner.enrolled} ta öquvçi böldi</div></td>
               <td className="px-4 py-3 text-gray-700">{money(partner.unpaid)}<div className="text-xs text-gray-500">Jami: {money(partner.earned)}</div></td>
               <td className="px-4 py-3 whitespace-nowrap text-gray-700">

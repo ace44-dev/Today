@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import MoneyInput from "../components/MoneyInput";
+import DayInput from "../components/DayInput";
 import { Dialog, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
 import { getUserRole } from "../services/auth";
 import {
@@ -29,7 +30,7 @@ export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: n
   const present = data.attendance.filter((a) => a.present).length;
 
   return (
-    <Dialog title={s.fullName} description={`${p.name} · ${s.startDate} dan · ${PHASE_LABEL[s.phase]}${s.leftAt ? ` (${s.leftAt})` : ""}`} onClose={onClose} large>
+    <Dialog title={s.fullName} description={`${p.name} · ${s.startDate} dan · ${PHASE_LABEL[s.phase]}${s.leftAt ? ` (${s.leftAt})` : ""}${s.groupName ? ` · guruhi: ${s.groupName}` : ""}`} onClose={onClose} large>
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       <div className="grid gap-3 sm:grid-cols-4">
@@ -111,7 +112,8 @@ export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: n
       )}
 
       {paying && <PaymentDialog data={data} onClose={() => setPaying(false)} onSaved={() => { setPaying(false); changed(); }} />}
-      {leaving && <LeaveDialog onClose={() => setLeaving(false)} onSave={(date, note) => leaveProjectStudent(s.id, date, note).then(() => { setLeaving(false); changed(); })} />}
+      {leaving && <LeaveDialog groupName={s.studentId ? s.groupName : null} minDate={s.startDate} onClose={() => setLeaving(false)}
+        onSave={(date, note, continueRegular) => leaveProjectStudent(s.id, date, note, continueRegular).then(() => { setLeaving(false); changed(); })} />}
     </Dialog>
   );
 }
@@ -192,19 +194,30 @@ function PaymentDialog({ data, onClose, onSaved }: { data: StudentDetail; onClos
   );
 }
 
-function LeaveDialog({ onClose, onSave }: { onClose: () => void; onSave: (date: string, note: string) => Promise<unknown> }) {
+function LeaveDialog({ groupName, minDate, onClose, onSave }: {
+  /** Markazdagi guruhdan o'tkazilgan bo'lsa guruh nomi: shunda oddiy kursda davom etishini belgilash mumkin. */
+  groupName: string | null; minDate: string; onClose: () => void; onSave: (date: string, note: string, continueRegular: boolean) => Promise<unknown>;
+}) {
   const [date, setDate] = useState(tashkentToday());
   const [note, setNote] = useState("");
+  const [continueRegular, setContinueRegular] = useState(false);
   const [error, setError] = useState("");
   return (
     <Dialog title="Loyihadan çiqdi" description="Ketgan kunidan keyingi davlat oylari hisobdan olinadi. Özi tölaydigan oylar qoladi." onClose={onClose}
-      onSubmit={(e) => { e.preventDefault(); onSave(date, note).catch((err: Error) => setError(err.message)); }}>
+      onSubmit={(e) => { e.preventDefault(); onSave(date, note, continueRegular).catch((err: Error) => setError(err.message)); }}>
       <label className="block text-sm font-medium text-gray-700">Ketgan kuni
-        <input type="date" required className={`${inputClass} mt-1`} value={date} max={tashkentToday()} onChange={(e) => setDate(e.target.value)} />
+        <DayInput required className={`${inputClass} mt-1`} value={date} min={minDate} max={tashkentToday()} onChange={setDate} />
       </label>
       <label className="block text-sm font-medium text-gray-700">Sababi
         <input required minLength={3} className={`${inputClass} mt-1`} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      {groupName && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 px-3 py-2.5">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-green-700" checked={continueRegular} onChange={(e) => setContinueRegular(e.target.checked)} />
+          <span className="text-sm text-gray-700"><b className="block text-gray-900">Oddiy kursda öqişni davom ettiradi</b>
+            «{groupName}» guruhida qoladi: ketgan oyidan oddiy oylik tölov yana hisoblanadi.</span>
+        </label>
+      )}
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>

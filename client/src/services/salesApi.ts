@@ -120,7 +120,7 @@ export function campaignLink(slug: string): string {
 export type PartnerKind = "student" | "staff" | "outside";
 export const PARTNER_KIND_LABEL: Record<PartnerKind, string> = { student: "Öquvçi", staff: "Xodim", outside: "Tizimdan taşqari" };
 export interface Partner {
-  id: number; kind: PartnerKind; fullName: string; phone: string | null; about: string | null; slug: string; status: "new" | "contacted";
+  id: number; kind: PartnerKind; fullName: string; phone: string | null; about: string | null; birthYear: number | null; address: string | null; profession: string | null; workplace: string | null; slug: string; status: "new" | "contacted";
   isActive: boolean; createdAt: string; leads: number; enrolled: number; earned: number; unpaid: number;
   /** Yoshulli qo'ygan alohida mukofot; null bo'lsa umumiy summa ishlaydi. */
   rewardAmount: number | null;

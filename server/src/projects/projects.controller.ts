@@ -37,6 +37,12 @@ export class ProjectsController {
     return this.service.listStudents(scope, { projectId: projectId ? Number(projectId) || undefined : undefined, status, q });
   }
 
+  /** Loyihaga o'tkazish uchun markazdagi o'quvchilar (oddiy guruhda o'qiyotganlar). */
+  @Get('candidates') @Roles(...MANAGE)
+  candidates(@CurrentFilial() scope: FilialScope, @Query('q') q?: string) {
+    return this.service.candidates(scope, q ?? '');
+  }
+
   @Post('students') @Roles(...MANAGE)
   createStudent(@Body() dto: ProjectStudentDto, @Req() req: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.service.createStudent(dto, req.user!.sub, scope);

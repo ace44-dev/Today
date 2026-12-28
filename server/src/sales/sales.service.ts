@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { DataSource, type EntityManager } from 'typeorm';
 import { awardKpi, recordKpi } from '../kpi/kpi-rules.js';
 import { partnerRewardFor } from './partners-logic.js';
-import { LOCK_DAYS, canWorkOn, firstMonthPaid, firstMonthRequired, firstPaymentMade, funnelCounts, isMissedCall, lockExpired, makeSlug, phoneKey, pickLead } from './sales-logic.js';
+import { LOCK_DAYS, canWorkOn, firstMonthPaid, firstMonthRequired, firstPaymentMade, funnelCounts, isMissedCall, lockExpired, makeSlug, phoneKey, pickLead, pickUndatedLead } from './sales-logic.js';
 import { notifyPartnerTelegram } from './partner-telegram.js';
 import { effectiveReward, formatSum } from './partner-bot-logic.js';
 
@@ -84,16 +84,33 @@ export async function matchLeadForIntake(
   actorId: number | null,
 ): Promise<{ leadId: number | null; ambiguous: boolean }> {
   const birth = /^\d{4}-\d{2}-\d{2}$/.test(intake.birthDate ?? '') ? intake.birthDate! : null;
-  if (!birth) return { leadId: null, ambiguous: false };
+  const phones = [intake.phone1, intake.phone2, intake.fatherPhone, intake.motherPhone].filter((p): p is string => Boolean(p));
+  const dated = birth ? await matchByBirth(db, intake, birth, phones) : { leadId: null, ambiguous: false };
+  if (dated.leadId || dated.ambiguous) {
+    if (dated.leadId) await linkLead(db, dated.leadId, intake.id, intake.fullName, actorId);
+    return dated;
+  }
+  // Tug'ilgan sanasiz leadlar (hamkor anketasi): telefon bo'yicha nomzodlar, ism ham mos kelishi shart.
+  const keys = [...new Set(phones.map(phoneKey).filter((k) => k.length === 9))];
+  if (!keys.length) return { leadId: null, ambiguous: false };
+  const undated: { id: number; firstName: string; lastName: string; phoneKey: string; extraKey: string | null }[] = await db.query(
+    `SELECT id, first_name AS "firstName", last_name AS "lastName", phone_digits AS "phoneKey", extra_phone_digits AS "extraKey"
+     FROM sales_leads WHERE birth_date IS NULL AND student_id IS NULL AND created_at > now() - interval '18 months'
+       AND (phone_digits = ANY($1::text[]) OR extra_phone_digits = ANY($1::text[]))`,
+    [keys],
+  );
+  const picked = pickUndatedLead(undated, { fullName: intake.fullName, phones });
+  if (picked.leadId) await linkLead(db, picked.leadId, intake.id, intake.fullName, actorId);
+  return picked;
+}
+
+async function matchByBirth(db: Db, intake: { fullName: string }, birth: string, phones: string[]): Promise<{ leadId: number | null; ambiguous: boolean }> {
   const candidates: { id: number; firstName: string; lastName: string; phoneKey: string; extraKey: string | null }[] = await db.query(
     `SELECT id, first_name AS "firstName", last_name AS "lastName", phone_digits AS "phoneKey", extra_phone_digits AS "extraKey"
      FROM sales_leads WHERE birth_date = $1::date AND student_id IS NULL AND created_at > now() - interval '18 months'`,
     [birth],
   );
-  const phones = [intake.phone1, intake.phone2, intake.fatherPhone, intake.motherPhone].filter((p): p is string => Boolean(p));
-  const picked = pickLead(candidates, { fullName: intake.fullName, phones });
-  if (picked.leadId) await linkLead(db, picked.leadId, intake.id, intake.fullName, actorId);
-  return picked;
+  return pickLead(candidates, { fullName: intake.fullName, phones });
 }
 
 /** Menejer kelgan mijoz anketasini aniq lead bilan bog'laydi (bog'lanmasa false — chaqiruvchi tug'ilgan sana bo'yicha qidiradi). */
@@ -310,11 +327,15 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
    * Hamkor ilovasidan: lid shu hamkorniki bo'lib tushadi. Tug'ilgan sana majburiy, chunki o'quvchi markazga
    * o'zi kelib qolsa, anketa shu sana va ism bo'yicha lidga ulanadi (mukofot hamkorga qoladi).
    */
-  async createPartnerLead(partnerSlug: string, input: PublicLeadInput) {
-    for (const child of input.children ?? []) {
-      if (!child.birthDate) throw new BadRequestException('Har bir öquvchining tuğilgan sanasini kiriting.');
-    }
-    return this.createLeads({ ...input, campaign: undefined, partner: partnerSlug }, { source: null, assigneeId: null });
+  /** Hamkor botidagi anketa: o'quvchi, telefoni, fani va qaysi filialga qachon kelmoqchi (izohga yoziladi, sotuvchi ko'radi). */
+  async createPartnerLead(partnerSlug: string, input: PublicLeadInput & { filialId: number; month: string }) {
+    const [filial] = await this.dataSource.query(`SELECT name FROM filials WHERE id = $1 AND is_active`, [input.filialId]);
+    if (!filial) throw new BadRequestException('Filialni tanlang.');
+    const months = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+    const [y, m] = input.month.split('-').map(Number);
+    const wish = `Kelmoqçi: ${filial.name} filiali, ${y}-yil ${months[m - 1]}`;
+    const note = [wish, cleanName(input.note, 900)].filter(Boolean).join('. ');
+    return this.createLeads({ ...input, note, campaign: undefined, partner: partnerSlug }, { source: null, assigneeId: null });
   }
 
   private async createLeads(input: PublicLeadInput, opts: { source: 'manual' | null; assigneeId: number | null }) {

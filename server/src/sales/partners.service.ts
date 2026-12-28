@@ -9,7 +9,7 @@ import { notifyPartnerTelegram } from './partner-telegram.js';
 type Actor = { sub: number; role: string };
 
 const PARTNER_SELECT = `
-  SELECT p.id, p.kind, p.full_name AS "fullName", p.phone, p.about, p.slug, p.status, p.is_active AS "isActive", p.created_at AS "createdAt",
+  SELECT p.id, p.kind, p.full_name AS "fullName", p.phone, p.about, p.birth_year AS "birthYear", p.address, p.profession, p.workplace, p.slug, p.status, p.is_active AS "isActive", p.created_at AS "createdAt",
          p.reward_amount AS "rewardAmount",
          (SELECT count(*)::int FROM sales_leads l WHERE l.partner_id = p.id) AS leads,
          (SELECT count(*)::int FROM sales_leads l WHERE l.partner_id = p.id AND l.student_id IS NOT NULL) AS enrolled,
@@ -214,8 +214,23 @@ export class PartnersService {
   /** Telegram hisobi ulangan hamkor. */
   async byTelegram(telegramUserId: string) {
     const [row] = await this.dataSource.query(
-      `SELECT id, full_name AS "fullName", slug, is_active AS "isActive" FROM sales_partners WHERE telegram_user_id = $1`, [telegramUserId]);
-    return row as { id: number; fullName: string; slug: string; isActive: boolean } | undefined;
+      `SELECT id, full_name AS "fullName", slug, is_active AS "isActive", birth_year AS "birthYear", address, profession, workplace
+         FROM sales_partners WHERE telegram_user_id = $1`, [telegramUserId]);
+    return row as { id: number; fullName: string; slug: string; isActive: boolean; birthYear: number | null; address: string | null; profession: string | null; workplace: string | null } | undefined;
+  }
+
+  /** Hamkorlik anketasi (botdagi ilovada bir marta to'ldiriladi, keyin tahrirlanadi). */
+  async saveProfile(partnerId: number, input: { fullName: string; birthYear: number; address: string; profession: string; workplace: string }) {
+    const clean = (v: string, max: number) => v.replace(/\s+/g, ' ').trim().slice(0, max);
+    const fields = { fullName: clean(input.fullName, 160), address: clean(input.address, 200), profession: clean(input.profession, 120), workplace: clean(input.workplace, 160) };
+    if (fields.fullName.length < 3) throw new BadRequestException('Ism va familiyangizni yozing.');
+    if (!fields.address || !fields.profession || !fields.workplace) throw new BadRequestException('Hamma maydonni töldiring.');
+    const year = new Date().getFullYear();
+    if (!Number.isInteger(input.birthYear) || input.birthYear < 1930 || input.birthYear > year - 14) throw new BadRequestException('Tuğilgan yilingizni töğri yozing (masalan: 1990).');
+    await this.dataSource.query(
+      `UPDATE sales_partners SET full_name = $2, birth_year = $3, address = $4, profession = $5, workplace = $6 WHERE id = $1`,
+      [partnerId, fields.fullName, input.birthYear, fields.address, fields.profession, fields.workplace]);
+    return { ok: true };
   }
 
   /**

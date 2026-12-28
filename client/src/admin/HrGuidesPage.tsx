@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, BookOpen, BriefcaseBusiness, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users, Wand2,
+  ArrowDown, ArrowLeft, ArrowUp, BookOpen, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users, Wand2,
 } from "lucide-react";
 import {
   addGuideLesson, createGuide, deleteGuide, deleteGuideLesson, getGuide, getGuideProgress, getHrStructure,
-  listGuides, orderGuideLessons, setPositionGuides, updateGuide, updateGuideLesson, uploadGuideFile,
+  listGuides, orderGuideLessons, updateGuide, updateGuideLesson, uploadGuideFile,
   type GuideAudience, type GuideInput, type GuideLearner, type GuideLesson,
   type HrDepartment, type HrGuide, type HrGuideDetail, type LessonFile, type QuizQuestion,
 } from "../services/hrApi";
@@ -21,8 +21,8 @@ import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secon
 
 
 /**
- * Yo'riqnoma bo'limlari (Moliya, Sotuv, Birinchi kun...): har bo'limda darslar. Bo'limlar bir marta tuziladi,
- * keyin har lavozim o'zi bilishi kerak bo'lgan bo'limlarni tanlaydi (masalan menejer: moliya va sotuv).
+ * Yo'riqnoma: har lavozimning o'z bo'limi (Moliyachi, Sotuv menejeri...) va darslari. Ko'proq bilishi kerak
+ * bo'lgan lavozimga bo'lim yaratishda boshqa lavozim yo'riqnomalari qo'shiladi (masalan menejerga Moliya).
  * "Hamma xodim uchun" bo'limlar hammaga ko'rinadi. Xodim Telegram'da o'qiydi.
  */
 export default function HrGuidesPage() {
@@ -30,7 +30,6 @@ export default function HrGuidesPage() {
   const [structure, setStructure] = useState<HrDepartment[]>([]);
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
-  const [view, setView] = useState<"sections" | "positions">("sections");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -38,23 +37,15 @@ export default function HrGuidesPage() {
   }, []);
   useEffect(() => { void load(); getHrStructure().then(setStructure).catch(() => setStructure([])); }, [load]);
 
-  if (openId) return <CourseEditor id={openId} onBack={() => { setOpenId(null); void load(); }} />;
+  if (openId) return <CourseEditor id={openId} guides={guides ?? []} structure={structure} onBack={() => { setOpenId(null); void load(); }} />;
 
   return (
     <div className="space-y-5">
       <PageHeader icon={<BookOpen size={22} />} title="Yo‘riqnoma"
-        description="Bölimlarni bir marta tuzasiz (video, tavsif, PDF, rasm va dars testi). Keyin «Lavozimlar»da har lavozim bilişi kerak bölgan bölimlarni belgilaysiz: masalan menejerga «Moliya» va «Sotuv». Xodim Telegram panelida öqiydi, jarimasiz."
+        description="Har lavozimga öz yo‘riqnomasi: video, tavsif, PDF, rasm va dars testi. Köproq bilişi kerak bölgan lavozimga bölim yaratişda boşqa lavozim yo‘riqnomasini qöşasiz: masalan menejerga «Moliyaçi». Xodim Telegram panelida öqiydi, jarimasiz."
         actions={<button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Bölim qöşiş</button>} />
       <ErrorNote message={error} />
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label="Körinish">
-        {([["sections", "Bölimlar", <BookOpen key="b" size={15} />], ["positions", "Lavozimlar", <BriefcaseBusiness key="p" size={15} />]] as const).map(([key, label, icon]) => (
-          <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
-            className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors"
-            style={view === key ? { background: "#0f1b33", borderColor: "#0f1b33", color: "#fff" } : { background: "#fff", borderColor: "#d8dfeb", color: "#334155" }}>{icon}{label}</button>
-        ))}
-      </div>
-      {view === "positions" ? <PositionGuides guides={guides} structure={structure} onSaved={() => void load()} />
-        : guides === null ? <p className="py-10 text-center text-sm text-gray-500">Yuklanmoqda…</p>
+      {guides === null ? <p className="py-10 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         : guides.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white">
             <EmptyState icon={<BookOpen size={34} />} title="Bölimlar yöq" text="Birinçi bölimni qöşing: masalan «Birinçi kun», «Moliya» yoki «Sotuv standarti»." />
@@ -75,28 +66,32 @@ export default function HrGuidesPage() {
                   </div>
                   <h3 className="font-bold text-gray-900">{g.title}</h3>
                   <p className="text-sm text-gray-500">{g.lessonCount} ta dars · {g.learners ?? 0} xodim</p>
-                  <p className="text-xs text-gray-500">Kimlar uçun: {targetLabel(g)}</p>
+                  <OwnerLine guide={g} />
                 </div>
               </button>
             ))}
           </div>
         )}
-      {creating && <CourseDialog onClose={() => setCreating(false)}
+      {creating && <CourseDialog guides={guides ?? []} structure={structure} onClose={() => setCreating(false)}
         onSaved={async (saved) => { setCreating(false); await load(); setOpenId(saved.id); }} />}
     </div>
   );
 }
 
-/** Bo'lim kimlarga ko'rinadi: hamma xodimga yoki uni tanlagan lavozimlarga. */
-function targetLabel(g: HrGuide): string {
-  if (g.forAll) return "hamma xodim";
-  const names = [...g.departmentNames.map((n) => `${n} bölimi`), ...g.positionNames];
-  return names.length ? names.join(", ") : "hali heç bir lavozim tanlamagan";
+/** Bo'lim kimniki va unga qo'shilgan boshqa lavozim yo'riqnomalari. */
+function OwnerLine({ guide }: { guide: HrGuide }) {
+  if (guide.forAll) return null;
+  return (
+    <div className="space-y-0.5 text-xs text-gray-500">
+      {guide.positionName == null && <p className="font-semibold text-amber-700">Lavozim tanlanmagan: heç kimga körinmaydi</p>}
+      {guide.includeNames.length > 0 && <p>Qöşimça öqiydi: {guide.includeNames.join(", ")}</p>}
+    </div>
+  );
 }
 
 type Tab = "lessons" | "learners";
 
-function CourseEditor({ id, onBack }: { id: number; onBack: () => void }) {
+function CourseEditor({ id, guides, structure, onBack }: { id: number; guides: HrGuide[]; structure: HrDepartment[]; onBack: () => void }) {
   const [course, setCourse] = useState<HrGuideDetail | null>(null);
   const [tab, setTab] = useState<Tab>("lessons");
   const [editingMeta, setEditingMeta] = useState(false);
@@ -145,9 +140,9 @@ function CourseEditor({ id, onBack }: { id: number; onBack: () => void }) {
             <Badge className={course.published ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}>{course.published ? "Nashr qilingan" : "Qoralama"}</Badge>
             {course.audience !== "all" && <Badge className="bg-gray-100 text-gray-600">{GUIDE_AUDIENCE_LABEL[course.audience]}</Badge>}
           </div>
-          <p className="text-xs text-gray-500">Kimlar uçun: {targetLabel(course)}</p>
           <h2 className="text-xl font-bold text-gray-900">{course.title}</h2>
           {course.description && <p className="text-sm text-gray-600">{course.description}</p>}
+          <OwnerLine guide={course} />
         </div>
         <div className="flex gap-2">
           <button type="button" className={secondaryButton} onClick={() => setEditingMeta(true)}><Pencil size={15} /> Sozlamalar</button>
@@ -191,7 +186,7 @@ function CourseEditor({ id, onBack }: { id: number; onBack: () => void }) {
       )}
       {tab === "learners" && <Learners course={course} />}
 
-      {editingMeta && <CourseDialog course={course} onClose={() => setEditingMeta(false)} onSaved={async (saved) => { setEditingMeta(false); setCourse(saved); }} />}
+      {editingMeta && <CourseDialog course={course} guides={guides} structure={structure} onClose={() => setEditingMeta(false)} onSaved={async (saved) => { setEditingMeta(false); setCourse(saved); }} />}
       {lesson && <LessonDialog lesson={lesson === "new" ? null : lesson} onClose={() => setLesson(null)}
         onSave={async (input) => { const saved = lesson === "new" ? await addGuideLesson(course.id, input) : await updateGuideLesson(lesson.id, input); setCourse(saved); setLesson(null); }} />}
     </div>
@@ -200,19 +195,21 @@ function CourseEditor({ id, onBack }: { id: number; onBack: () => void }) {
 
 const inputOf = (c: HrGuideDetail | null): GuideInput => ({
   title: c?.title ?? "", description: c?.description ?? null, coverUrl: c?.coverUrl ?? null, kind: "public", audience: c?.audience ?? "all",
-  forAll: c?.forAll ?? false, published: c?.published ?? false, sort: c?.sort,
+  forAll: c?.forAll ?? false, positionId: c?.positionId ?? null, includePositionIds: c?.includePositionIds ?? [], published: c?.published ?? false, sort: c?.sort,
   // Yakuniy imtihon yo'q (yo'riqnoma jarimasiz): bu maydonlar doim bo'sh.
   passPercent: null, examQuestionCount: null, examDurationMin: null, examQuestions: [],
 });
 
-function CourseDialog({ course, onClose, onSaved }: {
-  course?: HrGuideDetail; onClose: () => void; onSaved: (saved: HrGuideDetail) => Promise<void>;
+function CourseDialog({ course, guides, structure, onClose, onSaved }: {
+  course?: HrGuideDetail; guides: HrGuide[]; structure: HrDepartment[]; onClose: () => void; onSaved: (saved: HrGuideDetail) => Promise<void>;
 }) {
   const [form, setForm] = useState<GuideInput>(() => inputOf(course ?? null));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const set = <K extends keyof GuideInput>(key: K, value: GuideInput[K]) => setForm((c) => ({ ...c, [key]: value }));
+  // Har lavozimga bitta yo'riqnoma: boshqa bo'limi bor lavozim qayta tanlanmaydi.
+  const taken = new Set(guides.filter((g) => !g.forAll && g.id !== course?.id && g.positionId != null).map((g) => g.positionId as number));
 
   const uploadCover = async (file: File | undefined) => {
     if (!file) return;
@@ -221,7 +218,8 @@ function CourseDialog({ course, onClose, onSaved }: {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (form.title.trim().length < 2) return setError("Bölim nomini yozing.");
+    if (!form.forAll && form.positionId == null) return setError("Kimning yo‘riqnomasi: lavozimni tanlang yoki «Hamma xodim uçun» ni belgilang.");
+    if (form.forAll && form.title.trim().length < 2) return setError("Bölim nomini yozing (masalan «Birinçi kun»).");
     setBusy(true); setError("");
     try {
       const input = { ...form, title: form.title.trim(), description: form.description?.trim() || null };
@@ -233,12 +231,23 @@ function CourseDialog({ course, onClose, onSaved }: {
     <Dialog title={course ? "Bölim sozlamalari" : "Yangi bölim"} onClose={onClose} onSubmit={(e) => void submit(e)} wide>
       <ErrorNote message={error} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Bölim nomi</span>
-          <input className={inputClass} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={160} placeholder="Masalan: Moliya" />
+        <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Kimning yo‘riqnomasi</span>
+          <select className={inputClass} value={form.forAll ? "all" : form.positionId ?? ""}
+            onChange={(e) => { const v = e.target.value; setForm((c) => ({ ...c, forAll: v === "all", positionId: v === "all" || v === "" ? null : Number(v) })); }}>
+            <option value="" disabled>Lavozimni tanlang</option>
+            <option value="all">Hamma xodim uçun (masalan «Birinçi kun»)</option>
+            {structure.filter((d) => d.positions.length > 0).map((d) => (
+              <optgroup key={d.id} label={d.name}>{d.positions.map((p) => (
+                <option key={p.id} value={p.id} disabled={taken.has(p.id)}>{p.name}{taken.has(p.id) ? " (yo‘riqnomasi bor)" : ""}</option>
+              ))}</optgroup>
+            ))}
+          </select>
         </label>
-        <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Qisqa tavsif</span>
-          <textarea className={`${inputClass} min-h-16`} value={form.description ?? ""} onChange={(e) => set("description", e.target.value)} maxLength={600} />
-        </label>
+        {form.forAll && (
+          <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold text-gray-700">Bölim nomi</span>
+            <input className={inputClass} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={160} placeholder="Masalan: Birinçi kun" />
+          </label>
+        )}
         <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Xodim holati</span>
           <select className={inputClass} value={form.audience} onChange={(e) => set("audience", e.target.value as GuideAudience)}>
             {(Object.keys(GUIDE_AUDIENCE_LABEL) as GuideAudience[]).map((a) => <option key={a} value={a}>{GUIDE_AUDIENCE_LABEL[a]}</option>)}
@@ -252,12 +261,8 @@ function CourseDialog({ course, onClose, onSaved }: {
             {form.coverUrl && <button type="button" className="text-xs font-semibold text-red-600" onClick={() => set("coverUrl", null)}>Olib taşlaş</button>}
           </div>
         </div>
-        <div className="sm:col-span-2">
-          <label className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-            <input type="checkbox" checked={form.forAll} onChange={(e) => set("forAll", e.target.checked)} className="accent-green-700" /> Hamma xodim uçun (masalan «Birinçi kun»)
-          </label>
-          <p className="mt-1 text-xs text-gray-500">Belgilanmasa, bölimni kerakli lavozimlar «Lavozimlar» körinişida tanlaydi.</p>
-        </div>
+        {!form.forAll && <IncludePicker structure={structure} ownerId={form.positionId} value={form.includePositionIds}
+          onChange={(ids) => set("includePositionIds", ids)} />}
         {course && (
           <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 sm:col-span-2">
             <input type="checkbox" checked={form.published} onChange={(e) => set("published", e.target.checked)} className="accent-green-700" /> Nashr qiliş (xodimlarga körinadi)
@@ -401,71 +406,34 @@ function Learners({ course }: { course: HrGuideDetail }) {
   );
 }
 
-/** Lavozimlar: har lavozim bilishi kerak bo'lgan bo'limlarni tanlaydi. "Hamma xodim uchun" bo'limlar har kimga o'zi chiqadi. */
-function PositionGuides({ guides, structure, onSaved }: { guides: HrGuide[] | null; structure: HrDepartment[]; onSaved: () => void }) {
-  const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
-  if (guides === null) return <p className="py-10 text-center text-sm text-gray-500">Yuklanmoqda…</p>;
-  const general = guides.filter((g) => g.forAll);
-  const chosenFor = (positionId: number) => guides.filter((g) => !g.forAll && g.positionIds.includes(positionId));
-  const departments = structure.filter((d) => d.positions.length > 0);
+/**
+ * Qo'shimcha lavozimlar: shu bo'lim egasi o'z yo'riqnomasi bilan birga belgilangan lavozimlarning yo'riqnomasini
+ * ham ko'radi. Yo'riqnomasi hali yo'q lavozim ham tanlanadi: keyin yaratilsa o'zi ko'rinadi.
+ */
+function IncludePicker({ structure, ownerId, value, onChange }: { structure: HrDepartment[]; ownerId: number | null; value: number[]; onChange: (ids: number[]) => void }) {
+  const toggle = (id: number) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const departments = structure.map((d) => ({ ...d, positions: d.positions.filter((p) => p.id !== ownerId) })).filter((d) => d.positions.length > 0);
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-gray-600">
-        {general.length > 0 ? <>Hamma xodimga özi çiqadi: <b>{general.map((g) => g.title).join(", ")}</b>. </> : null}
-        Lavozimni tanlab, u bilişi kerak bölgan bölimlarni belgilang.
-      </p>
-      {departments.length === 0 && <p className="rounded-2xl border border-gray-200 bg-white p-5 text-sm text-gray-500">Bölim va lavozimlar HR → Sozlamalarda qöşiladi.</p>}
-      {departments.map((dept) => (
-        <section key={dept.id} className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-          <h3 className="border-b border-gray-100 px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-gray-500">{dept.name}</h3>
-          <ul>
-            {dept.positions.map((p) => {
-              const chosen = chosenFor(p.id);
-              return (
-                <li key={p.id} className="flex flex-wrap items-center gap-3 border-t border-gray-100 px-4 py-3 first:border-t-0">
-                  <span className="w-48 shrink-0 font-semibold text-gray-900">{p.name}</span>
-                  <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                    {chosen.length === 0 ? <span className="text-sm text-gray-400">Faqat umumiy bölimlar</span>
-                      : chosen.map((g) => <Badge key={g.id} className="bg-green-50 text-green-800">{g.title}</Badge>)}
-                  </span>
-                  <button type="button" className={secondaryButton} onClick={() => setEditing({ id: p.id, name: p.name })}><Pencil size={14} />Bölimlarni tanlaş</button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-      {editing && <PositionGuidesDialog position={editing} guides={guides} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onSaved(); }} />}
+    <div className="sm:col-span-2">
+      <span className="mb-1 block text-sm font-semibold text-gray-700">Boşqa lavozim yo‘riqnomasini qöşiş</span>
+      <p className="mb-2 text-xs text-gray-500">Köproq bilişi kerak bölsa belgilang. Yo‘riqnomasi hali yaratilmagan lavozimni ham tanlaş mumkin: yaratilganda özi körinadi.</p>
+      <div className="max-h-60 space-y-2.5 overflow-y-auto rounded-xl border border-gray-200 p-3">
+        {departments.map((d) => (
+          <div key={d.id}>
+            <p className="mb-1.5 text-xs font-semibold text-gray-500">{d.name}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {d.positions.map((p) => {
+                const on = value.includes(p.id);
+                return (
+                  <button key={p.id} type="button" aria-pressed={on} onClick={() => toggle(p.id)}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${on ? "border-green-700 bg-green-50 text-green-800" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}>{p.name}</button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
-  );
-}
-
-function PositionGuidesDialog({ position, guides, onClose, onSaved }: { position: { id: number; name: string }; guides: HrGuide[]; onClose: () => void; onSaved: () => void }) {
-  const options = guides.filter((g) => !g.forAll);
-  const [picked, setPicked] = useState<Set<number>>(() => new Set(options.filter((g) => g.positionIds.includes(position.id)).map((g) => g.id)));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const toggle = (id: number) => setPicked((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true); setError("");
-    try { await setPositionGuides(position.id, [...picked]); onSaved(); } catch (e) { setError((e as Error).message); setBusy(false); }
-  };
-  return (
-    <Dialog title={`${position.name}: bilişi kerak bölimlar`} description="Şu lavozimdagi xodim yo‘riqnomada belgilangan bölimlarni köradi." onClose={onClose} onSubmit={(e) => void submit(e)}>
-      <ErrorNote message={error} />
-      {options.length === 0
-        ? <p className="text-sm text-gray-500">Tanlaş uçun bölim yöq. Avval «Bölimlar»da bölim qöşing (masalan «Moliya»).</p>
-        : <div className="space-y-1.5">
-          {options.map((g) => (
-            <label key={g.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 px-3 py-2.5 hover:bg-gray-50">
-              <input type="checkbox" className="accent-green-700" checked={picked.has(g.id)} onChange={() => toggle(g.id)} />
-              <span className="min-w-0 flex-1"><b className="block text-sm text-gray-900">{g.title}</b><span className="text-xs text-gray-500">{g.lessonCount} ta dars{g.published ? "" : " · qoralama"}</span></span>
-            </label>
-          ))}
-        </div>}
-      <button type="submit" disabled={busy || options.length === 0} className={`${primaryButton} w-full justify-center`}>{busy ? "Saqlanmoqda…" : "Saqlaş"}</button>
-    </Dialog>
   );
 }
 

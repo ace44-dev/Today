@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export const PROJECT_KINDS = ['2+6', 'uzedu', 'voucher', 'other'] as const;
 
@@ -26,6 +26,9 @@ export class ProjectStudentDto {
   @IsNumber() @Min(1000) coursePrice: number;
   @IsNumber() @Min(0) stateMonthly: number;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+  /** Markazda oddiy kursda o'qiyotgan o'quvchini o'tkazish: o'quvchi va uning guruhi. */
+  @IsOptional() @IsUUID() studentId?: string;
+  @IsOptional() @IsInt() @Min(1) groupId?: number;
 }
 
 export class UpdateProjectStudentDto {
@@ -42,6 +45,8 @@ export class UpdateProjectStudentDto {
 export class LeaveDto {
   @IsISO8601({ strict: true }) date: string;
   @IsString() @MinLength(3) @MaxLength(300) note: string;
+  /** Markazdagi o'quvchi loyihadan chiqib o'z guruhida oddiy kursda davom etadi: shu kundan oddiy to'lov qayta hisoblanadi. */
+  @IsOptional() @IsBoolean() continueRegular?: boolean;
 }
 
 class MarkDto {

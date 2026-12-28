@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audienceMatches, isAllowedVideoUrl, positionGuidesPatch, youtubeId } from './hr-guide-logic.js';
+import { audienceMatches, cleanIncludes, isAllowedVideoUrl, youtubeId } from './hr-guide-logic.js';
 
 describe('youtubeId', () => {
   it('turli YouTube havolalaridan identifikator oladi', () => {
@@ -40,17 +40,16 @@ describe('audienceMatches', () => {
   });
 });
 
-describe('positionGuidesPatch', () => {
-  const guides = [{ id: 1, positionIds: [5, 7] }, { id: 2, positionIds: [] }, { id: 3, positionIds: [7] }];
-  it('lavozimga tanlangan bo‘limlar qo‘shiladi, tanlanmaganlardan olib tashlanadi, boshqa lavozimlar tegilmaydi', () => {
-    expect(positionGuidesPatch(guides, 7, [2])).toEqual([
-      { id: 1, positionIds: [5] },
-      { id: 2, positionIds: [7] },
-      { id: 3, positionIds: [] },
-    ]);
+describe('cleanIncludes', () => {
+  const existing = [1, 2, 3, 4];
+  it('boshqa lavozimlarni takrorsiz, tartib bilan qoldiradi', () => {
+    expect(cleanIncludes([3, 2, 3], 1, existing)).toEqual([2, 3]);
   });
-  it('o‘zgarmagan bo‘lim natijaga kirmaydi; noma’lum bo‘lim id si e’tiborsiz', () => {
-    expect(positionGuidesPatch(guides, 5, [1, 99])).toEqual([]);
-    expect(positionGuidesPatch(guides, 9, [3])).toEqual([{ id: 3, positionIds: [7, 9] }]);
+  it('bo‘lim egasi bo‘lgan lavozim va mavjud bo‘lmagan lavozim qo‘shilmaydi', () => {
+    expect(cleanIncludes([1, 2, 99], 1, existing)).toEqual([2]);
+  });
+  it('egasi yo‘q bo‘limda (hammaga ochiq) faqat mavjudlar qoladi', () => {
+    expect(cleanIncludes([4, 7], null, existing)).toEqual([4]);
+    expect(cleanIncludes(undefined, null, existing)).toEqual([]);
   });
 });

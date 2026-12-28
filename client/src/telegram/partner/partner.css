@@ -38,3 +38,4 @@
 .pa-stage.is-danger{background:var(--m-danger-soft);color:var(--m-danger)}
 .pa-stage.is-ok{background:var(--m-accent-soft);color:var(--m-accent-ink)}
 .pa-form .m-notice{margin:16px 0 0}
+.pa-lead{margin:10px 0 0;color:var(--m-sub);font-size:14px;line-height:21px}

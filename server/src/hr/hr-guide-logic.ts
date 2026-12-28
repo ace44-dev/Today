@@ -47,16 +47,10 @@ export function audienceMatches(audience: GuideAudience, employeeStatus: string)
 }
 
 /**
- * Lavozimga yo'riqnoma bo'limlarini belgilash: tanlangan bo'limlarga lavozim qo'shiladi, qolganlaridan olib tashlanadi.
- * Faqat o'zgargan bo'limlar qaytadi; boshqa lavozimlar tegilmaydi.
+ * Bo'limga qo'shiladigan boshqa lavozimlar: takrorsiz, o'sish tartibida, bo'lim egasi bo'lgan lavozimni va
+ * mavjud bo'lmagan lavozimni tashlab yuboradi.
  */
-export function positionGuidesPatch(guides: Array<{ id: number; positionIds: number[] }>, positionId: number, guideIds: number[]): Array<{ id: number; positionIds: number[] }> {
-  const wanted = new Set(guideIds);
-  const out: Array<{ id: number; positionIds: number[] }> = [];
-  for (const guide of guides) {
-    const has = guide.positionIds.includes(positionId);
-    if (wanted.has(guide.id) && !has) out.push({ id: guide.id, positionIds: [...guide.positionIds, positionId] });
-    else if (!wanted.has(guide.id) && has) out.push({ id: guide.id, positionIds: guide.positionIds.filter((id) => id !== positionId) });
-  }
-  return out;
+export function cleanIncludes(ids: number[] | undefined, selfId: number | null, existingIds: number[]): number[] {
+  const known = new Set(existingIds);
+  return [...new Set(ids ?? [])].filter((id) => id !== selfId && known.has(id)).sort((a, b) => a - b);
 }

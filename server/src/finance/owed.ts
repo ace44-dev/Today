@@ -6,10 +6,17 @@
  */
 export const MEMBER_FEE = 'COALESCE(m.monthly_fee_override, g.monthly_fee)';
 
-/** Guruhga qo'shilgan oydan hozirgi oygacha hisoblangan oylar soni (qo'shilgan oy ham kiradi). */
+const monthIndex = (d: string) => `(extract(year FROM ${d})::int * 12 + extract(month FROM ${d})::int)`;
+
+/**
+ * Guruhga qo'shilgan oydan hozirgi oygacha hisoblangan oylar soni (qo'shilgan oy ham kiradi).
+ * O'quvchi 2+6 ga o'tgan bo'lsa (`m.project_from`): o'tgan oyigacha (shu oy ham, u allaqachon to'langan) oddiy kurs,
+ * keyingi oylarni loyiha hisoblaydi. Loyihadan chiqib oddiy kursga qaytgan bo'lsa (`m.project_to`), qaytgan oydan yana hisoblanadi.
+ */
 export const MEMBER_MONTHS = `GREATEST(
-  (extract(year FROM current_date)::int * 12 + extract(month FROM current_date)::int)
-  - (extract(year FROM m.joined_at)::int * 12 + extract(month FROM m.joined_at)::int) + 1, 0)`;
+  ${monthIndex('LEAST(current_date, COALESCE(m.project_from, current_date))')} - ${monthIndex('m.joined_at')} + 1, 0)
+  + CASE WHEN m.project_from IS NOT NULL AND m.project_to IS NOT NULL
+         THEN GREATEST(${monthIndex('current_date')} - ${monthIndex('m.project_to')} + 1, 0) ELSE 0 END`;
 
 /** Shu a'zo bo'yicha hozirgacha to'lanishi kerak summa. */
 export const MEMBER_EXPECTED = `(CASE WHEN ${MEMBER_MONTHS} = 0 THEN 0

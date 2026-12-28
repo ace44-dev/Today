@@ -48,3 +48,29 @@ describe('teacher share', () => {
     expect(allocatePayments([], [{ groupId: null, amount: 100 }]).size).toBe(0);
   });
 });
+
+describe('feeForPeriod: 2+6 ga o‘tgan o‘quvchi', () => {
+  const base = { joinedPeriod: '2026-09', monthlyFee: 500000, firstMonthFee: null };
+  it('o‘tgan oyigacha oddiy narx hisoblanadi (o‘tgan oy ham)', () => {
+    expect(feeForPeriod({ ...base, projectPeriod: '2026-12' }, '2026-11')).toBe(500000);
+    expect(feeForPeriod({ ...base, projectPeriod: '2026-12' }, '2026-12')).toBe(500000);
+  });
+  it('o‘tgan oyidan keyin oddiy narx yo‘q: pulni 2+6 hisoblaydi', () => {
+    expect(feeForPeriod({ ...base, projectPeriod: '2026-12' }, '2027-01')).toBe(0);
+  });
+  it('2+6 ga o‘tmagan o‘quvchida o‘zgarish yo‘q', () => {
+    expect(feeForPeriod({ ...base, projectPeriod: null }, '2027-01')).toBe(500000);
+  });
+});
+
+describe('feeForPeriod: 2+6 dan chiqib oddiy kursga qaytgan o‘quvchi', () => {
+  const base = { joinedPeriod: '2026-09', monthlyFee: 500000, firstMonthFee: null, projectPeriod: '2026-10', projectEndPeriod: '2027-02' };
+  it('loyihada bo‘lgan oylarda oddiy narx yo‘q', () => {
+    expect(feeForPeriod(base, '2026-11')).toBe(0);
+    expect(feeForPeriod(base, '2027-01')).toBe(0);
+  });
+  it('chiqqan oyidan boshlab oddiy narx qayta hisoblanadi', () => {
+    expect(feeForPeriod(base, '2027-02')).toBe(500000);
+    expect(feeForPeriod(base, '2027-03')).toBe(500000);
+  });
+});

@@ -215,7 +215,8 @@ export class FinanceService {
               COUNT(*) FILTER (WHERE (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month'))::int AS students
        FROM group_members m JOIN groups g ON g.id = m.group_id
        WHERE g.is_active AND g.filial_id = ANY($2::int[]) AND ${groupOwnerSql('g', owner)}
-         AND (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month')`,
+         AND (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date < ($1::date + interval '1 month')
+         AND (m.project_from IS NULL OR m.project_from >= $1::date OR m.project_to < ($1::date + interval '1 month'))`,
       [start, scope.ids],
     );
     const [income] = await this.dataSource.query(

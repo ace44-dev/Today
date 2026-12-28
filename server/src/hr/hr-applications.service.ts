@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { FilialScope } from '../filials/filial-scope.js';
-import type { ApplyDto, UpdateApplicationDto } from './dto/application.dto.js';
+import type { UpdateApplicationDto, VacancyApplyDto } from './dto/application.dto.js';
+import { parseVacancyAnswers, VACANCY_FORMS, VACANCY_POSITIONS } from './vacancy-forms.js';
 import { tashkentClock } from './hr-attendance-logic.js';
 import { normalizeUzPhone, splitFullName } from './hr-application-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
@@ -11,7 +12,8 @@ import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText,
 const COLUMNS = `
   a.id, a.full_name AS "fullName", a.phone, to_char(a.birth_date, 'YYYY-MM-DD') AS "birthDate", a.education, a.experience, a.about,
   a.status, a.note, a.employee_id AS "employeeId", a.created_at AS "createdAt",
-  a.filial_id AS "filialId", f.name AS "filialName", a.department_id AS "departmentId", d.name AS "departmentName"`;
+  a.filial_id AS "filialId", f.name AS "filialName", a.department_id AS "departmentId", d.name AS "departmentName",
+  a.position, a.answers`;
 
 @Injectable()
 export class HrApplicationsService {
@@ -20,42 +22,39 @@ export class HrApplicationsService {
   // ---- Ochiq qism ----
 
   async publicForm() {
-    const [filials, departments] = await Promise.all([
+    const [filials, subjects] = await Promise.all([
       this.dataSource.query(`SELECT id, name FROM filials WHERE is_active ORDER BY id`),
-      this.dataSource.query(`SELECT id, name FROM hr_departments ORDER BY name`),
+      this.dataSource.query(`SELECT name FROM exam_subjects WHERE is_active ORDER BY sort, name`) as Promise<{ name: string }[]>,
     ]);
-    return { filials, departments };
+    return { filials, subjects: subjects.map((x) => x.name), positions: VACANCY_POSITIONS, forms: VACANCY_FORMS };
   }
 
-  async apply(dto: ApplyDto) {
+  async applyAnketa(dto: VacancyApplyDto) {
     // Yashirin maydonni bot to'ldiradi: jim qabul qilgandek javob beramiz, hech narsa yozmaymiz.
     if (dto.website) return { ok: true, duplicate: false };
-    const phone = normalizeUzPhone(dto.phone);
-    if (!phone) throw new BadRequestException('Telefon raqamini to‘g‘ri kiriting (masalan: 90 123 45 67)');
-    const filial = await this.dataSource.query(`SELECT 1 FROM filials WHERE id = $1 AND is_active`, [dto.filialId]);
-    if (!filial.length) throw new BadRequestException('Filial tanlang');
-    if (dto.departmentId) {
-      const dep = await this.dataSource.query(`SELECT 1 FROM hr_departments WHERE id = $1`, [dto.departmentId]);
-      if (!dep.length) throw new BadRequestException('Bölim topilmadi');
-    }
+    const [filials, subjects] = await Promise.all([
+      this.dataSource.query(`SELECT id, name FROM filials WHERE is_active ORDER BY id`) as Promise<{ id: number; name: string }[]>,
+      this.dataSource.query(`SELECT name FROM exam_subjects WHERE is_active ORDER BY sort, name`) as Promise<{ name: string }[]>,
+    ]);
+    const locked = dto.lockedFilialId && filials.some((f) => f.id === dto.lockedFilialId) ? dto.lockedFilialId : null;
+    const parsed = parseVacancyAnswers({ position: dto.position, answers: dto.answers }, {
+      filialIds: filials.map((f) => f.id), filialName: (id) => filials.find((f) => f.id === id)?.name ?? '',
+      subjects: subjects.map((x) => x.name), normalizePhone: normalizeUzPhone, lockedFilialId: locked, year: Number(tashkentClock(new Date()).date.slice(0, 4)),
+    });
+    if (!parsed.ok) throw new BadRequestException(parsed.error);
+    const a = parsed.value;
     // Shu raqamdan 30 kun ichida ko'rib chiqilmagan ariza bo'lsa, takror yozilmaydi.
     const open = await this.dataSource.query(
-      `SELECT 1 FROM hr_applications WHERE phone = $1 AND status IN ('new','review') AND created_at > now() - interval '30 days'`, [phone]);
+      `SELECT 1 FROM hr_applications WHERE phone = $1 AND status IN ('new','review') AND created_at > now() - interval '30 days'`, [a.phone]);
     if (open.length) return { ok: true, duplicate: true };
     await this.dataSource.query(
-      `INSERT INTO hr_applications (filial_id, department_id, full_name, phone, birth_date, education, experience, about)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [dto.filialId, dto.departmentId ?? null, dto.fullName, phone, dto.birthDate ?? null, dto.education || null, dto.experience || null, dto.about || null],
+      `INSERT INTO hr_applications (filial_id, full_name, phone, education, experience, position, form_kind, answers)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+      [a.filialId, a.fullName, a.phone, a.education, a.experience, a.position, a.form, JSON.stringify(a.answers)],
     );
-    void this.announce(dto, phone);
+    void this.notify.toStaff(applicationText({ fullName: a.fullName, filialName: filials.find((f) => f.id === a.filialId)?.name ?? '', departmentName: a.position, phone: a.phone }))
+      .catch(() => undefined);
     return { ok: true, duplicate: false };
-  }
-
-  /** Yangi ariza haqida HR va superadminga Telegram xabari (javobni kutdirmaydi). */
-  private async announce(dto: ApplyDto, phone: string) {
-    const [info] = await this.dataSource.query(
-      `SELECT f.name AS "filialName", (SELECT name FROM hr_departments WHERE id = $2) AS "departmentName" FROM filials f WHERE f.id = $1`, [dto.filialId, dto.departmentId ?? null]);
-    await this.notify.toStaff(applicationText({ fullName: dto.fullName, filialName: info?.filialName ?? '', departmentName: info?.departmentName ?? null, phone }));
   }
 
   // ---- HR ----

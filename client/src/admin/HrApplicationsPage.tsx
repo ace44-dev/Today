@@ -72,7 +72,7 @@ export default function HrApplicationsPage({ embedded = false }: { embedded?: bo
               <button type="button" onClick={() => setOpen(a)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-left transition hover:border-gray-300">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-gray-900">{a.fullName}</span>
-                  <span className="block text-sm text-gray-500">{a.phone} · {a.filialName}{a.departmentName ? ` · ${a.departmentName}` : ""}</span>
+                  <span className="block text-sm text-gray-500">{a.phone} · {a.filialName}{a.position ? ` · ${a.position}` : a.departmentName ? ` · ${a.departmentName}` : ""}</span>
                 </span>
                 <Badge className={STATUS[a.status].badge}>{STATUS[a.status].label}</Badge>
                 <span className="text-xs text-gray-400">{a.createdAt.slice(0, 10)}</span>
@@ -111,7 +111,7 @@ function ApplicationDialog({ app, onClose, onChanged }: { app: HrApplication; on
   });
 
   return (
-    <Dialog title={app.fullName} description={`${app.phone} · ${app.filialName}${app.departmentName ? ` · ${app.departmentName}` : ""}`} onClose={onClose}>
+    <Dialog title={app.fullName} description={`${app.phone} · ${app.filialName}${app.position ? ` · ${app.position}` : app.departmentName ? ` · ${app.departmentName}` : ""}`} onClose={onClose} wide={!!app.answers?.length}>
       <ErrorNote message={error} />
       {result ? (
         <div className="space-y-4">
@@ -123,11 +123,14 @@ function ApplicationDialog({ app, onClose, onChanged }: { app: HrApplication; on
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <Item label="Holat"><Badge className={STATUS[app.status].badge}>{STATUS[app.status].label}</Badge></Item>
             <Item label="Kelgan sana">{app.createdAt.slice(0, 10)}</Item>
-            <Item label="Tug‘ilgan sana">{app.birthDate ?? "—"}</Item>
-            <Item label="Ma’lumoti">{app.education ?? "—"}</Item>
-            <Item label="Ish tajribasi" wide>{app.experience ?? "—"}</Item>
-            <Item label="O‘zi haqida" wide>{app.about ?? "—"}</Item>
+            {!app.answers?.length && <>
+              <Item label="Tug‘ilgan sana">{app.birthDate ?? "—"}</Item>
+              <Item label="Ma’lumoti">{app.education ?? "—"}</Item>
+              <Item label="Ish tajribasi" wide>{app.experience ?? "—"}</Item>
+              <Item label="O‘zi haqida" wide>{app.about ?? "—"}</Item>
+            </>}
           </dl>
+          {!!app.answers?.length && <AnketaAnswers answers={app.answers} />}
           <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">HR izohi</span>
             <textarea className={`${inputClass} h-20 py-2`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} disabled={locked} placeholder="Suhbat natijasi, kelişilgan vaqt…" /></label>
           {!locked && structure.length > 0 && (
@@ -152,6 +155,28 @@ function ApplicationDialog({ app, onClose, onChanged }: { app: HrApplication; on
 const Item = ({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) => (
   <div className={wide ? "sm:col-span-2" : undefined}><dt className="text-xs text-gray-500">{label}</dt><dd className="mt-0.5 whitespace-pre-wrap text-gray-900">{children}</dd></div>
 );
+
+/** Vakansiya anketasi javoblari: bo'limlar bo'yicha, savol va javob. */
+function AnketaAnswers({ answers }: { answers: NonNullable<HrApplication["answers"]> }) {
+  const sections = [...new Set(answers.map((a) => a.section))];
+  return (
+    <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1">
+      {sections.map((section, i) => (
+        <section key={section} className="rounded-xl border border-gray-200 bg-white">
+          <h3 className="border-b border-gray-100 px-4 py-2.5 text-sm font-bold text-gray-900">{i + 1}. {section}</h3>
+          <dl className="divide-y divide-gray-100">
+            {answers.filter((a) => a.section === section).map((a) => (
+              <div key={a.label} className="px-4 py-2.5">
+                <dt className="text-xs font-medium text-gray-500">{a.label}</dt>
+                <dd className="mt-0.5 whitespace-pre-line text-sm text-gray-900">{a.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  );
+}
 
 function QrDialog({ onClose }: { onClose: () => void }) {
   const [filials, setFilials] = useState<FilialGeo[]>([]);

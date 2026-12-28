@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, Search, Users } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
+import DayInput from "../components/DayInput";
 import { Dialog, EmptyState, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
 import { getUserRole } from "../services/auth";
 import {
-  PHASE_LABEL, createProjectStudent, getProjectStudents, getProjectTeachers, getProjects, tashkentToday,
-  type Project, type ProjectStudent,
+  PHASE_LABEL, createProjectStudent, getProjectCandidates, getProjectStudents, getProjectTeachers, getProjects, tashkentToday,
+  type Project, type ProjectCandidate, type ProjectStudent,
 } from "../services/projectsApi";
 import ProjectStudentDialog from "./ProjectStudentDialog";
 
@@ -56,7 +57,7 @@ export default function ProjectStudentsPage() {
 
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {!items && !error && <p className="text-sm text-gray-500">Yuklanmoqda…</p>}
-      {items && items.length === 0 && <EmptyState icon={<Users className="h-6 w-6" />} title="Öquvçi yöq" text={canManage ? "«Öquvçi qöşiş» tugmasi bilan loyihaga yozilgan öquvçini kiriting." : "Loyihalar menejeri öquvçi kiritgaç şu yerda çiqadi."} />}
+      {items && items.length === 0 && <EmptyState icon={<Users className="h-6 w-6" />} title="Öquvçi yöq" text={canManage ? "«Öquvçi qöşiş» tugmasi bilan loyihaga yozilgan öquvçini kiriting." : "Menejer öquvçini loyihaga qöşgaç şu yerda çiqadi."} />}
       {items && items.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
           <table className="w-full min-w-[860px] text-sm">
@@ -107,20 +108,32 @@ function AddStudentDialog({ projects, onClose, onSaved }: { projects: Project[];
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  /** "center": markazda oddiy kursda o'qiyotgan o'quvchini o'tkazish; "new": loyihaga to'g'ridan-to'g'ri kelgan. */
+  const [mode, setMode] = useState<"center" | "new">("center");
+  const [linked, setLinked] = useState<ProjectCandidate | null>(null);
   useEffect(() => { getProjectTeachers().then(setTeachers).catch(() => undefined); }, []);
   const project = projects.find((p) => p.id === form.projectId);
+  const pick = (c: ProjectCandidate | null) => {
+    setLinked(c);
+    if (c) setForm((f) => ({
+      ...f, fullName: c.fullName, phone: c.phone ?? "", birthDate: c.birthDate ?? "", subject: c.subject ?? "",
+      teacherUserId: c.teacherUserId ?? 0, coursePrice: String(c.fee || ""), startDate: f.startDate < c.joinedAt ? c.joinedAt : f.startDate,
+    }));
+  };
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const price = Number(form.coursePrice) || 0, subsidy = Number(form.stateMonthly) || 0;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!project) return setError("Loyihani tanlang.");
+    if (mode === "center" && !linked) return setError("Markazdagi öquvçini qidirib tanlang.");
     setSaving(true); setError("");
     try {
       const res = await createProjectStudent({
         projectId: project.id, fullName: form.fullName, phone: form.phone || undefined, birthDate: form.birthDate || undefined,
         subject: form.subject || undefined, teacherUserId: form.teacherUserId || null, startDate: form.startDate,
         coursePrice: price, stateMonthly: subsidy, note: form.note || undefined,
+        ...(mode === "center" && linked ? { studentId: linked.studentId, groupId: linked.groupId } : {}),
       });
       onSaved(res.id);
     } catch (err) { setError((err as Error).message); setSaving(false); }
@@ -128,6 +141,14 @@ function AddStudentDialog({ projects, onClose, onSaved }: { projects: Project[];
 
   return (
     <Dialog title="Loyihaga öquvçi qöşiş" description="Öquvçi şu kundan boşlab loyiha hisobiga tuşadi." onClose={onClose} onSubmit={submit} wide>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Öquvçi kim">
+        {([["center", "Markazda öqiyotgan öquvçi"], ["new", "Yangi öquvçi"]] as const).map(([key, label]) => (
+          <button key={key} type="button" role="radio" aria-checked={mode === key} onClick={() => { setMode(key); if (key === "new") setLinked(null); }}
+            className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${mode === key ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}>{label}</button>
+        ))}
+      </div>
+      {mode === "center" && <CandidatePicker picked={linked} onPick={pick} />}
+      {(mode === "new" || linked) && <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium text-gray-700">Loyiha
           <select className={`${inputClass} mt-1`} value={form.projectId} onChange={(e) => {
@@ -137,8 +158,8 @@ function AddStudentDialog({ projects, onClose, onSaved }: { projects: Project[];
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">Boşlagan kuni
-          <input type="date" required className={`${inputClass} mt-1`} value={form.startDate} max={tashkentToday()} onChange={set("startDate")} />
+        <label className="text-sm font-medium text-gray-700">{linked ? "Loyihaga ötgan kuni" : "Boşlagan kuni"}
+          <DayInput required className={`${inputClass} mt-1`} value={form.startDate} min={linked?.joinedAt} max={tashkentToday()} onChange={(iso) => setForm((f) => ({ ...f, startDate: iso }))} />
         </label>
         <label className="text-sm font-medium text-gray-700 sm:col-span-2">Familiya, ism, otasining ismi
           <input required minLength={3} className={`${inputClass} mt-1`} value={form.fullName} onChange={set("fullName")} />
@@ -147,7 +168,7 @@ function AddStudentDialog({ projects, onClose, onSaved }: { projects: Project[];
           <input className={`${inputClass} mt-1`} value={form.phone} onChange={set("phone")} placeholder="+998" />
         </label>
         <label className="text-sm font-medium text-gray-700">Tug‘ilgan kuni
-          <input type="date" className={`${inputClass} mt-1`} value={form.birthDate} onChange={set("birthDate")} />
+          <DayInput min="1940-01-01" max={tashkentToday()} className={`${inputClass} mt-1`} value={form.birthDate} onChange={(iso) => setForm((f) => ({ ...f, birthDate: iso }))} />
         </label>
         <label className="text-sm font-medium text-gray-700">Fan
           <input className={`${inputClass} mt-1`} value={form.subject} onChange={set("subject")} placeholder="Ingliz tili" />
@@ -178,14 +199,62 @@ function AddStudentDialog({ projects, onClose, onSaved }: { projects: Project[];
           {price > subsidy && <p className="mt-1 font-semibold text-amber-800">Kurs narxi subsidiyadan qimmat: öquvçi har oy farqni özi tölaydi, {money(price - subsidy)}.</p>}
         </div>
       )}
+      {linked && (
+        <p className="rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+          Öquvçi «{linked.groupName}» guruhida öqişni davom ettiradi. Şu oy oddiy kurs böyiça qoladi, keyingi oylardan oddiy tölov hisoblanmaydi: pulni loyiha hisoblaydi.
+        </p>
+      )}
       <label className="block text-sm font-medium text-gray-700">Izoh
         <input className={`${inputClass} mt-1`} value={form.note} onChange={set("note")} />
       </label>
+      </>}
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>
         <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : "Qöşiş"}</button>
       </div>
     </Dialog>
+  );
+}
+
+/** Markazda oddiy kursda o'qiyotgan o'quvchini ism yoki telefon bo'yicha qidirib tanlash (har guruhi alohida). */
+function CandidatePicker({ picked, onPick }: { picked: ProjectCandidate | null; onPick: (c: ProjectCandidate | null) => void }) {
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<ProjectCandidate[] | null>(null);
+  useEffect(() => {
+    if (picked || q.trim().length < 2) { setItems(null); return; }
+    const timer = window.setTimeout(() => { getProjectCandidates(q).then(setItems).catch(() => setItems([])); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [q, picked]);
+  if (picked) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-green-200 bg-green-50/60 px-4 py-3">
+        <span className="min-w-0 flex-1"><b className="block text-sm text-gray-900">{picked.fullName}</b>
+          <span className="text-xs text-gray-600">{[picked.groupName, picked.phone, `${picked.joinedAt.split("-").reverse().join(".")} dan guruhda`].filter(Boolean).join(" · ")}</span></span>
+        <button type="button" className={secondaryButton} onClick={() => { onPick(null); setQ(""); }}>Boşqasini tanlaş</button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <label className="relative block">
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input autoFocus className={`${inputClass} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Öquvçi ismi yoki telefoni" aria-label="Markazdagi öquvçini qidiriş" />
+      </label>
+      {items && (
+        <ul className="mt-2 max-h-56 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
+          {items.length === 0 && <li className="px-3 py-4 text-center text-sm text-gray-500">Topilmadi. Öquvçi oddiy guruhda bölişi kerak (loyihaga ötmagan).</li>}
+          {items.map((c) => (
+            <li key={`${c.studentId}:${c.groupId}`}>
+              <button type="button" onClick={() => onPick(c)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-gray-50">
+                <span className="min-w-0 flex-1"><b className="block text-sm text-gray-900">{c.fullName}</b>
+                  <span className="text-xs text-gray-500">{[c.groupName, c.phone].filter(Boolean).join(" · ")}</span></span>
+                <span className="text-xs font-semibold text-gray-600">{money(c.fee)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

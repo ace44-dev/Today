@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstMonthPaid, firstMonthRequired, nameMatches, phoneKey, pickLead, isMissedCall, funnelCounts, lockExpired, canWorkOn, firstPaymentMade } from './sales-logic.js';
+import { firstMonthPaid, firstMonthRequired, nameMatches, phoneKey, pickLead, pickUndatedLead, isMissedCall, funnelCounts, lockExpired, canWorkOn, firstPaymentMade } from './sales-logic.js';
 
 describe('sales-logic', () => {
   it('telefonni oxirgi 9 raqam bo‘yicha solishtiradi', () => {
@@ -112,5 +112,21 @@ describe('umumiy baza', () => {
       { status: 'enrolled', visitedAt: null, studentId: 'a', firstPaid: true, leftEarly: false },
       { status: 'enrolled', visitedAt: null, studentId: 'b', firstPaid: false, leftEarly: true },
     ])).toEqual({ leads: 3, came: 2, paid: 1, leftEarly: 1 });
+  });
+});
+
+describe('pickUndatedLead', () => {
+  const leads = [
+    { id: 1, firstName: 'Ali', lastName: 'Valiyev', phoneKey: '901234567' },
+    { id: 2, firstName: 'Hasan', lastName: 'Karimov', phoneKey: '935556677' },
+    { id: 3, firstName: 'Husan', lastName: 'Karimov', phoneKey: '935556677' },
+  ];
+  it('links only when both the name and a phone match', () => {
+    expect(pickUndatedLead(leads, { fullName: 'Valiyev Ali', phones: ['+998 90 123 45 67'] })).toEqual({ leadId: 1, ambiguous: false });
+    expect(pickUndatedLead(leads, { fullName: 'Valiyev Ali', phones: ['+998 99 000 00 00'] })).toEqual({ leadId: null, ambiguous: false });
+    expect(pickUndatedLead(leads, { fullName: 'Boshqa Odam', phones: ['901234567'] })).toEqual({ leadId: null, ambiguous: false });
+  });
+  it('tells twins with one phone apart by name', () => {
+    expect(pickUndatedLead(leads, { fullName: 'Karimov Husan', phones: ['935556677'] })).toEqual({ leadId: 3, ambiguous: false });
   });
 });

@@ -128,6 +128,8 @@ export class TelegramPartnerBotService implements OnModuleInit, OnModuleDestroy 
       : `✅ Raqamingiz tasdiqlandi, <b>${this.escape(partner.fullName)}</b>!`;
     await this.send(chatId, `${greeting}\n\nPastdagi «${BTN.link}» tugmasidan shaxsiy havolangizni oling va tanişlaringizga yuboring.`, MENU);
     await this.sendLink(chatId, partner.slug);
+    const anketa = this.appButton('📝 Hamkorlik anketasini töldiriş', 'add');
+    if (anketa) await this.send(chatId, 'Oxirgi qadam: qisqa hamkorlik anketasini töldiring (ism, tuğilgan yil, manzil, kasb va iş joyi). Bir daqiqa vaqt oladi.', anketa);
   }
 
   private async handleCallback(query: TgCallback) {
@@ -175,7 +177,7 @@ export class TelegramPartnerBotService implements OnModuleInit, OnModuleDestroy 
     await this.send(chatId, [
       '📝 <b>Öquvchi qöşiş</b>',
       '',
-      'Öquvchining ismi, tuğilgan sanasi va ota-onasining telefonini kiriting. Sotuv bölimi u bilan özi boğlanadi.',
+      'Öquvchining ism-familiyasi, telefoni, qiziqayotgan fani va qaysi filialga qaçon kelmoqçiligini kiriting. Sotuv bölimi u bilan özi boğlanadi.',
       'Öquvchi markazga özi kelib qolsa ham, sizniki bölib qoladi.',
     ].join('\n'), button);
   }

@@ -6,10 +6,14 @@ import {
 } from "../services/hrApi";
 import { getMyFilials, type FilialLite } from "../services/filialApi";
 import TimeInput from "../components/TimeInput";
+import DayInput from "../components/DayInput";
 import { ErrorNote } from "./studentUi";
 import StaffExamDevice from "./StaffExamDevice";
 import { kioskUrl } from "./kioskUrl";
 import { Badge, Dialog, inputClass, primaryButton, secondaryButton } from "./ui";
+
+/** Tanlov tugmasi: tizimdagi tablar kabi tanlangani to'q ko'k-qora. */
+const chip = (on: boolean) => `rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`;
 
 
 
@@ -122,7 +126,7 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
         <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Kimlarga">
           {WHO.map((w) => (
             <button key={w.id} type="button" role="radio" aria-checked={who === w.id} onClick={() => setWho(w.id)}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium ${who === w.id ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}>
+              className={chip(who === w.id)}>
               {w.label}
             </button>
           ))}
@@ -141,12 +145,12 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input className={`${inputClass} pl-9`} placeholder="Xodim ismi bo‘yicha qidirish" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Xodimni qidirish" />
         </div>
-        <ul className="mb-4 max-h-80 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-100">
+        <ul className="mb-4 max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
           {employees.length === 0 && <li className="px-3 py-6 text-center text-sm text-gray-500">Xodim topilmadi.</li>}
           {employees.map((e) => (
             <li key={e.id}>
               <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-gray-50">
-                <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} className="h-4 w-4" />
+                <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} className="h-4 w-4 accent-green-700" />
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-gray-900">{e.name}</span>
                   <span className="block text-xs text-gray-500">{[e.departmentName, e.filialName].filter(Boolean).join(" · ")}</span></span>
               </label>
@@ -154,19 +158,19 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
           ))}
         </ul>
         </>}
-        <fieldset className="mb-4 rounded-xl border border-gray-100 bg-gray-50/60 p-3">
-          <legend className="px-1 text-sm font-semibold text-gray-700">Qaçon va qayerda</legend>
+        <div className="mb-4 rounded-xl border border-gray-200 p-3">
+          <p className="mb-2 text-sm font-semibold text-gray-700">Qaçon va qayerda</p>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="text-xs text-gray-600">Kun
-              <input type="date" className={`${inputClass} mt-1`} value={date} min={minDate} onChange={(e) => setDate(e.target.value)} />
+            <label className="block w-36 text-xs font-semibold text-gray-600">Kun
+              <DayInput className={`${inputClass} mt-1`} value={date} min={minDate} onChange={setDate} aria-label="Imtihon kuni" />
             </label>
-            <div className="text-xs text-gray-600">Boşlanişi<div className="mt-1"><TimeInput value={from} onChange={setFrom} className={inputClass} ariaLabel="Boşlaniş vaqti" /></div></div>
-            <div className="text-xs text-gray-600">Tugaşi<div className="mt-1"><TimeInput value={to} onChange={setTo} className={inputClass} ariaLabel="Tugaş vaqti" /></div></div>
+            <div className="text-xs font-semibold text-gray-600">Boşlanişi<div className="mt-1"><TimeInput value={from} onChange={setFrom} className={inputClass} ariaLabel="Boşlaniş vaqti" /></div></div>
+            <div className="text-xs font-semibold text-gray-600">Tugaşi<div className="mt-1"><TimeInput value={to} onChange={setTo} className={inputClass} ariaLabel="Tugaş vaqti" /></div></div>
           </div>
           <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Imtihon turi">
             {(["online", "offline"] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
-                className={`rounded-full border px-3 py-1.5 text-sm font-medium ${mode === m ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700"}`}>
+                className={chip(mode === m)}>
                 {m === "online" ? "Online (Telegram yoki planşet)" : "Offline (markazda)"}
               </button>
             ))}
@@ -181,19 +185,23 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
             </div>
           )}
           <p className="mt-2 text-xs text-gray-500">Imtihon faqat şu vaqt oralig‘ida oçiq bo‘ladi. Vaqtida kirmagan xodimga past natija kabi jarima yoziladi.</p>
-        </fieldset>
+        </div>
         <button type="button" className={primaryButton} disabled={busy || !ready} onClick={() => void submit()}>
           <Send size={16} />Imtihonni tayinlaş{who === "picked" && picked.size > 0 ? ` (${picked.size})` : ""}
         </button>
       </section>
 
       <section className="rounded-2xl border border-gray-200 bg-white p-4">
-        <h2 className="mb-1 text-base font-semibold text-gray-900">Tayinlangan fan imtihonlari</h2>
-        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-600">
-          Xodim planşet yoki kompyuterda <b className="break-all">{kioskUrl()}</b> sahifasini ochib, o‘zining doimiy kodi bilan kiradi (kodni xodim kartasidan ham ko‘rasiz).
-          <button type="button" className={secondaryButton} onClick={copyLink}><Copy size={14} />{copied ? "Nusxalandi" : "Havolani nusxalash"}</button>
-          <a href={kioskUrl()} target="_blank" rel="noreferrer" className={secondaryButton}><ExternalLink size={14} />Ochish</a>
-        </p>
+        <h2 className="mb-3 text-base font-semibold text-gray-900">Tayinlangan fan imtihonlari</h2>
+        <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+          <p className="text-xs font-semibold text-gray-600">Xodim imtihonga kiradigan sahifa</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-1 truncate rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-900" title={kioskUrl()}>{kioskUrl()}</span>
+            <button type="button" className={secondaryButton} onClick={copyLink}><Copy size={14} />{copied ? "Nusxalandi" : "Nusxalaş"}</button>
+            <a href={kioskUrl()} target="_blank" rel="noreferrer" className={secondaryButton}><ExternalLink size={14} />Oçiş</a>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">Planşet yoki kompyuterda oçiladi. Xodim öz doimiy kodi bilan kiradi, kodni xodim kartasida ham körasiz.</p>
+        </div>
         {assignments.length === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-200 px-3 py-10 text-center text-sm text-gray-500">Hali fan imtihoni tayinlanmagan.</p>
         ) : (
