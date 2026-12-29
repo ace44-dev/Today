@@ -89,6 +89,13 @@ export interface SalesOverview {
   byCampaign: (FunnelRow & { id: number; name: string; channel: CampaignChannel })[];
 }
 export const getSalesOverview = (from: string, to: string) => adminApi<SalesOverview>(`/sales/overview?from=${from}&to=${to}`);
+export interface DueLead {
+  id: number; name: string; phone: string; status: LeadStatus; callbackAt: string | null; assigneeId: number | null; assigneeName: string | null;
+  lastCallAt: string | null; lastCallByName: string | null; calls: number; overdue: boolean;
+}
+/** Yoshulli: bugun qöng‘iroq qiliş kerak lidlar (hammasi, sotuvçi böyiça guruhlash klientda). */
+export const getDueToday = () => adminApi<{ items: DueLead[] }>("/sales/due-today");
+export const remindSeller = (userId: number) => adminApi<{ ok: true; count: number }>(`/sales/remind/${userId}`, { method: "POST" });
 export const getCampaigns = () => adminApi<Campaign[]>("/sales/campaigns");
 export const createCampaign = (input: { name: string; channel: CampaignChannel; course?: string }) =>
   adminApi<{ id: number; slug: string }>("/sales/campaigns", { method: "POST", body: JSON.stringify(input) });

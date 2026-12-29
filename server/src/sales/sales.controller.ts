@@ -86,6 +86,15 @@ export class SalesController {
   @Get('overview')
   overview(@Query('from') from?: string, @Query('to') to?: string) { return this.sales.overview(from, to); }
 
+  /** Yoshulli: bugun qo'ng'iroq qilinishi kerak lidlar (sotuvchi bo'yicha) va ularga eslatma. */
+  @Roles('superadmin', 'head_manager')
+  @Get('due-today')
+  dueToday() { return this.sales.dueToday(); }
+
+  @Roles('superadmin', 'head_manager')
+  @Post('remind/:userId')
+  remind(@Param('userId', ParseIntPipe) userId: number) { return this.sales.remindDue(userId); }
+
   @Get('campaigns')
   campaigns() { return this.sales.campaigns(); }
 

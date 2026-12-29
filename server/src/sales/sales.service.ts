@@ -682,6 +682,47 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     return { from, to, totals, byFilial, bySeller, bySource, byCampaign };
   }
 
+  /** Yoshulli uchun: bugun (yoki avvalroq) qo'ng'iroq qilinishi kerak bo'lgan lidlar, sotuvchi bo'yicha guruhlash klientda. */
+  async dueToday() {
+    const items = await this.dataSource.query(
+      `SELECT l.id, trim(l.first_name || ' ' || l.last_name) AS name, l.phone, l.status, l.callback_at AS "callbackAt",
+              l.assignee_id AS "assigneeId", a.full_name AS "assigneeName", l.last_call_at AS "lastCallAt", lc.full_name AS "lastCallByName",
+              (SELECT count(*)::int FROM sales_calls sc WHERE sc.lead_id = l.id) AS calls,
+              l.callback_at < now() AS overdue
+         FROM sales_leads l
+         LEFT JOIN users a ON a.id = l.assignee_id
+         LEFT JOIN users lc ON lc.id = l.last_call_by
+        WHERE l.student_id IS NULL AND l.status IN ('callback', 'no_answer', 'interested', 'missed')
+          AND l.callback_at IS NOT NULL AND l.callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day'
+        ORDER BY a.full_name NULLS LAST, l.callback_at
+        LIMIT 500`,
+    );
+    return { items };
+  }
+
+  /** Yoshulli sotuvchiga "bugungi qo'ng'iroqlarni qiling" deb eslatadi (bildirishnoma). 30 daqiqada bir martadan ko'p emas. */
+  async remindDue(userId: number) {
+    const [seller] = await this.dataSource.query(`SELECT id FROM users WHERE id = $1 AND role = 'sales' AND is_active`, [userId]);
+    if (!seller) throw new NotFoundException('Sotuvchi topilmadi.');
+    const [{ count }] = await this.dataSource.query(
+      `SELECT count(*)::int AS count FROM sales_leads
+        WHERE assignee_id = $1 AND student_id IS NULL AND status IN ('callback', 'no_answer', 'interested', 'missed')
+          AND callback_at IS NOT NULL AND callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day'`,
+      [userId],
+    );
+    if (!count) throw new BadRequestException('Bu sotuvchida bugun qöng‘iroq qilinadigan lid yöq.');
+    const [recent] = await this.dataSource.query(
+      `SELECT 1 FROM user_notifications WHERE user_id = $1 AND kind = 'sales_remind' AND created_at > now() - interval '30 minutes' LIMIT 1`,
+      [userId],
+    );
+    if (recent) throw new BadRequestException('Yaqinda eslatilgan: 30 daqiqadan keyin qayta eslating.');
+    await this.dataSource.query(
+      `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'sales_remind', $2, $3)`,
+      [userId, 'Bugun qöng‘iroq qiliş kerak', `${count} ta lidga bugun qöng‘iroq qiliş kerak. Yoshulli eslatdi: «Sotuv» bölimidagi «Bugun qöng‘iroq» tugmasini bosing.`],
+    );
+    return { ok: true, count };
+  }
+
   async campaigns() {
     return this.dataSource.query(
       `SELECT c.id, c.name, c.slug, c.channel, c.course, c.is_active AS "isActive", c.created_at AS "createdAt",
