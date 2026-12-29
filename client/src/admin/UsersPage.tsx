@@ -21,6 +21,7 @@ import { Dialog } from "./ui";
 import { ROLE_OPTIONS, roleLabel } from "./staffRoles";
 import { ErrorNote, formatDate } from "./studentUi";
 import { TEACHING_SUBJECTS } from './subjects';
+import { dmyHm } from '../services/dates';
 
 
 /** Rolga xos qisqa tavsif: filial, fan, planshet raqami, lavozim. */
@@ -47,7 +48,7 @@ const needsFilialChoice = (user: StaffUser, role: StaffUser["role"]) =>
   !isCentral(role) && (role === "yurist" ? !(user.filialIds.length || user.filialId) : !(user.filialId || user.filialIds.length === 1));
 
 const dateTime = (value: string | null) =>
-  value ? new Date(value).toLocaleString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  value ? dmyHm(new Date(value)) : "—";
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";

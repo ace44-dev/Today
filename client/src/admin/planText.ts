@@ -1,6 +1,7 @@
 import type { MonthPlan } from '../services/academicApi';
+import { uzNum } from '../lib/num';
 
-const num = (value: number) => new Intl.NumberFormat('uz-UZ').format(Math.round(value));
+const num = (value: number) => uzNum.format(Math.round(value));
 
 /** KPI summasini qoida valyutasida yozadi: dollar bo'lsa kurs bilan bo'linadi, aks holda so'm. */
 export function kpiMoney(data: MonthPlan, som: number, withUnit = true): string {

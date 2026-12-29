@@ -186,7 +186,7 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<CalendarCheck size={24} />} title="Davomat" description="Bugungi darslar, davomat olinmaganlari va kelmagan öquvçilar." />
+      <PageHeader icon={<CalendarCheck size={24} />} title="Öquvçilar davomati" description="Bugungi darslar, davomat olinmaganlari va kelmagan öquvçilar." />
       <div className="flex flex-wrap gap-2" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "today"} className={tabClass("today")} onClick={() => setTab("today")}>Bugun</button>
         <button type="button" role="tab" aria-selected={tab === "streaks"} className={tabClass("streaks")} onClick={() => setTab("streaks")}>

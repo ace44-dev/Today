@@ -11,6 +11,7 @@ import {
   type HrImportResult,
   type HrImportRow,
 } from "../services/hrApi";
+import { uzNum } from "../lib/num";
 
 type Filter = "all" | "ready" | "attention" | "duplicate" | "error";
 const SHOWN_ROWS = 200;
@@ -266,7 +267,7 @@ export default function EmployeesImportPage() {
                         <td className="p-3">{[fields.department, fields.position].filter(Boolean).join(" · ") || "—"}</td>
                         <td className="whitespace-nowrap p-3">{fields.phone ?? "—"}</td>
                         <td className="whitespace-nowrap p-3">{fields.birth_date ?? "—"}</td>
-                        <td className="whitespace-nowrap p-3">{fields.pay_amount ? new Intl.NumberFormat("uz-UZ").format(fields.pay_amount) : "—"}</td>
+                        <td className="whitespace-nowrap p-3">{fields.pay_amount ? uzNum.format(fields.pay_amount) : "—"}</td>
                         <td className="p-3">{STATUS_LABEL[fields.status]}</td>
                         <td className="p-3">
                           <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.className}`}>{status.text}</span>

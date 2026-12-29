@@ -1,9 +1,10 @@
 import { CalendarDays, ChevronRight, Clock, Coffee, GraduationCap, MapPin, Plane, Timer, Users } from 'lucide-react';
 import type { HrMe } from './hrApi';
+import { uzNum } from '../../lib/num';
 
 /** Dushanbadan boshlab: getDay() raqami va qisqa nomi. */
 const WEEK: Array<[number, string]> = [[1, 'Du'], [2, 'Se'], [3, 'Ch'], [4, 'Pa'], [5, 'Ju'], [6, 'Sh'], [0, 'Ya']];
-const som = (value: number) => `${new Intl.NumberFormat('uz-UZ').format(value)} söm`;
+const som = (value: number) => `${uzNum.format(value)} söm`;
 const fmt = (date: string) => date.split('-').reverse().join('.');
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 

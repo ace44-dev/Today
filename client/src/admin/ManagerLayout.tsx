@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Scale, MonitorPlay, BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, Landmark, ShieldAlert } from "lucide-react";
+import { Sun, Scale, MonitorPlay, BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, Landmark, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -29,19 +29,20 @@ interface NavItem {
  *   sinfxona, tadbirlar va do'kon.
  */
 const navigation: NavItem[] = [
+  { section: "ASOSIY", label: "Bugun", path: "/admin/today", icon: Sun, for: "service" },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, for: "both" },
   { section: "ÖQUVÇI YÖLI", label: "Qabul", path: "/admin/students", icon: UserPlus, for: "service" },
   { section: "ÖQUVÇI YÖLI", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff, for: "service" },
   { section: "ÖQUVÇI YÖLI", label: "Öquvçilar", path: "/admin/roster", icon: Users, for: "service" },
   { section: "ÖQUVÇI YÖLI", label: "Guruhga qöyiş", path: "/admin/deals", icon: Handshake, for: "service" },
   { section: "ÖQUVÇI YÖLI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, for: "service" },
-  { section: "ÖQUVÇI YÖLI", label: "Ko‘çirişlar", path: "/admin/transfers", icon: ArrowRightLeft, for: "service" },
+  { section: "ÖQUVÇI YÖLI", label: "Köçirişlar", path: "/admin/transfers", icon: ArrowRightLeft, for: "service" },
   { section: "ÖQUVÇI YÖLI", label: "Davlat loyihalari (2+6)", path: "/admin/projects", icon: Scale, for: "service" },
   { section: "DAVOMAT", label: "Öquvçilar davomati", path: "/admin/attendance", icon: CalendarCheck, for: "service" },
   { section: "DAVOMAT", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, for: "service" },
   { section: "DAVOMAT", label: "Xodimlar davomati", path: "/admin/staff-attendance", icon: UserCheck, for: "service" },
   { section: "DAVOMAT", label: "Xodim ruxsatlari", path: "/admin/staff-leaves", icon: CalendarClock, for: "service" },
-  { section: "NATIJA VA MOLIYA", label: "Natijalar", path: "/admin/results", icon: FileCheck2, for: "service" },
+  { section: "NATIJA VA MOLIYA", label: "Öqituvçi natijalari", path: "/admin/results", icon: FileCheck2, for: "service" },
   { section: "NATIJA VA MOLIYA", label: "Moliya", path: "/admin/finance", icon: Wallet, for: "service" },
   { section: "NATIJA VA MOLIYA", label: "Saqlab qoliş", path: "/admin/retention", icon: UserCheck, for: "service" },
   { section: "NATIJA VA MOLIYA", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, for: "service" },
@@ -50,7 +51,7 @@ const navigation: NavItem[] = [
   { section: "GURUHLAR", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap, for: "head" },
   { section: "NAZORAT", label: "Saqlab qoliş", path: "/admin/retention", icon: UserCheck, for: "head" },
   { section: "NAZORAT", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, for: "head" },
-  { section: "NAZORAT", label: "Natijalar", path: "/admin/results", icon: FileCheck2, for: "head" },
+  { section: "NAZORAT", label: "Öqituvçi natijalari", path: "/admin/results", icon: FileCheck2, for: "head" },
   { section: "NAZORAT", label: "Xodim ruxsatlari", path: "/admin/staff-leaves", icon: CalendarClock, for: "head" },
   { section: "NAZORAT", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, for: "head" },
   { section: "MARKAZ", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, for: "head" },

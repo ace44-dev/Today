@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Scale } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import { Dialog, EmptyState, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
@@ -9,7 +9,7 @@ import {
 } from "../services/projectsApi";
 
 /** Loyihalar puli: oy bo'yicha sverka (kutilgan va tushgan), pul qayerga ketgani va o'qituvchi ulushi. */
-export default function ProjectMoneyPage() {
+export default function ProjectMoneyPage({ nav }: { nav?: ReactNode } = {}) {
   const canPay = ["accountant", "chief_accountant", "superadmin"].includes(getUserRole() ?? "");
   const [month, setMonth] = useState(thisMonth());
   const [tab, setTab] = useState<"sverka" | "teachers">("sverka");
@@ -32,6 +32,7 @@ export default function ProjectMoneyPage() {
       <PageHeader icon={<Scale className="h-5 w-5" />} title="Loyihalar puli"
         description="Oddiy kurslar kassasidan alohida. Davlatdan va öquvçidan kutilgan pul, haqiqatda tuşgani va qayerga ketgani."
         actions={<input type="month" className={`${inputClass} w-auto`} value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Oy" />} />
+      {nav}
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       {summary && (

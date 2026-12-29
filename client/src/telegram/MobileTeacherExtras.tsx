@@ -8,11 +8,12 @@ import { TaskImageGallery } from '../components/TaskImages';
 import { ConfirmSheet, Empty, Loading, Notice, Sheet } from './mobile/ui';
 import { haptic } from './mobile/telegramChrome';
 import './mobile-extras.css';
+import { uzNum } from '../lib/num';
 
 const fail = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const shortDate = (value: string) => { const d = new Date(value.length === 10 ? `${value}T12:00:00` : value); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-const som = (value: number) => `${new Intl.NumberFormat('uz-UZ').format(Math.round(value))} söm`;
+const som = (value: number) => `${uzNum.format(Math.round(value))} söm`;
 
 function PageTitle({ title, lead }: { title: string; lead?: string }) {
   return <header className="mx-head"><h1>{title}</h1>{lead && <p>{lead}</p>}</header>;
@@ -223,7 +224,7 @@ function CreditSheet({ profile, onClose, onDone }: { profile: CreditProfile; onC
   return <Sheet title="Avans söraş" subtitle={`Eng köpi: ${som(profile.limit)}`} onClose={onClose}
     footer={<button type="button" className="m-btn is-block" disabled={!ok || busy} onClick={() => void send()}>{busy ? 'Yuborilmoqda…' : 'Sörov yuboriş'}</button>}>
     <label className="mx-label">Summa
-      <input className="mx-input" inputMode="numeric" value={amount ? new Intl.NumberFormat('uz-UZ').format(amount) : ''} placeholder="0"
+      <input className="mx-input" inputMode="numeric" value={amount ? uzNum.format(amount) : ''} placeholder="0"
         onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, '')) || 0)} />
     </label>
     <p className="mx-label">Necha oyda qaytarasiz</p>

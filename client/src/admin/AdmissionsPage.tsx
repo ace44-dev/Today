@@ -19,6 +19,7 @@ import ComboField from "./ComboField";
 import CompletenessBadge from "./CompletenessBadge";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
 import DayInput from "../components/DayInput";
+import { dmy } from "../services/dates";
 
 const SOURCES = ["Telegram", "Instagram", "Televidenie", "Döstimdan"];
 const GRADE_OPTIONS = [
@@ -217,7 +218,7 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                 <Field
                   label="Telefon raqamlar"
                   className="sm:col-span-2"
-                  warning={duplicates.length ? `Bu raqam bilan ${duplicates.map(item => `${item.fullName} (${new Date(item.createdAt).toLocaleDateString("uz-UZ")})`).join(", ")} oldin röyxatga olingan. Takroriy emasligini tekşiring.` : undefined}
+                  warning={duplicates.length ? `Bu raqam bilan ${duplicates.map(item => `${item.fullName} (${dmy(new Date(item.createdAt))})`).join(", ")} oldin röyxatga olingan. Takroriy emasligini tekşiring.` : undefined}
                   group
                 >
                   <PhoneList

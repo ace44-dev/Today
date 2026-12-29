@@ -3,7 +3,8 @@ import { FileCheck2, FileText } from 'lucide-react';
 import { flagResult, typeById } from '../results/resultsStore';
 import { useResults } from '../results/useResults';
 import '../teacher/teacher-results.css';
-import { PageHeader } from './ui';
+import { EmptyState, PageHeader } from './ui';
+import { dmy } from '../services/dates';
 
 export default function ResultsReviewPage() {
   const { results } = useResults();
@@ -24,10 +25,10 @@ export default function ResultsReviewPage() {
     {error && <p className="results-alert" role="alert">{error}</p>}
     {notice && <p className="results-notice" role="status">{notice}</p>}
     <section className="results-list">
-      {results.length === 0 ? <p className="results-empty">Hali natija yuklanmagan.</p> : <table>
+      {results.length === 0 ? <EmptyState icon={<FileCheck2 size={30} />} title="Hali natija yöq" text="Öqituvçi öquvçisining sertifikat yoki olimpiada natijasini yuklasa, şu yerda tekşirasiz." /> : <table>
         <thead><tr><th>Sana</th><th>Öqituvçi</th><th>Öquvçi</th><th>Natija</th><th>Fayl</th><th>KPI</th><th>Tekşiruv</th></tr></thead>
         <tbody>{results.map((result) => <tr key={result.id}>
-          <td>{new Date(result.createdAt).toLocaleDateString('uz-UZ')}</td>
+          <td>{dmy(new Date(result.createdAt))}</td>
           <td>{result.teacherName}</td>
           <td><strong>{result.studentName}</strong><br /><small>{result.groupName}</small></td>
           <td>{typeById(result.typeId).label}<br /><small>{result.score} · {result.examDate}{result.organization ? ` · ${result.organization}` : ''}{result.certificateNo ? ` · №${result.certificateNo}` : ''}</small></td>

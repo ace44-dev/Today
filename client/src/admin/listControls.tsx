@@ -59,7 +59,7 @@ export function FilterSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        className="h-10 rounded-[10px] border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-500/20"
+        className="h-10 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-500/20"
       >
         <option value="">{label}: {allLabel.toLowerCase()}</option>
         {options.map((option) => (

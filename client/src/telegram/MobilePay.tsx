@@ -5,10 +5,11 @@ import { getMyKpiRules } from '../services/kpiApi';
 import type { MyEarnings } from '../teacher/MyEarningsCard';
 import { Loading, Notice } from './mobile/ui';
 import './mobile-extras.css';
+import { uzNum } from '../lib/num';
 
 type Rule = Awaited<ReturnType<typeof getMyKpiRules>>[number];
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
-const som = (value: number) => `${new Intl.NumberFormat('uz-UZ').format(Math.round(value))} söm`;
+const som = (value: number) => `${uzNum.format(Math.round(value))} söm`;
 const nowPeriod = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const shift = (period: string, delta: number) => {
   const [y, m] = period.split('-').map(Number); const d = new Date(y, m - 1 + delta, 1);
@@ -20,7 +21,7 @@ const ruleAmount = (rule: Rule) => {
   if (rule.kind === 'plan') return rule.currency === 'USD' ? `${rule.amount} $` : som(rule.amount);
   if (!rule.levels.length) return som(rule.amount);
   const values = rule.levels.map((l) => l.amount); const lo = Math.min(...values), hi = Math.max(...values);
-  return lo === hi ? som(lo) : `${new Intl.NumberFormat('uz-UZ').format(lo)}–${som(hi)}`;
+  return lo === hi ? som(lo) : `${uzNum.format(lo)}–${som(hi)}`;
 };
 
 /** O'qituvchi Mini App: oylik va KPI bitta oddiy ekranda. Raqamlar avval, tafsilot bosilganda. */

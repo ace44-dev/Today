@@ -8,8 +8,9 @@ import { useLegal } from "./useLegal";
 import { useCollection } from "./useCollection";
 import { getCollection, isPromiseOverdue, STAGES, type Stage } from "./collectionStore";
 import { LyBadge, LyEmpty } from "./lyUi";
+import { uzNum } from "../lib/num";
 
-const nf = new Intl.NumberFormat("uz-UZ");
+const nf = uzNum;
 const monthLabel = (key: string) => {
   const [y, m] = key.split("-");
   return `${m}.${y}`;

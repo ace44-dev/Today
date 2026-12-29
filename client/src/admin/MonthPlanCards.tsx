@@ -5,9 +5,10 @@ import { formatIsoDate } from '../services/dates'
 import { getMyKpiHistory, type KpiHistoryItem } from '../services/kpiApi'
 import { Dialog, money } from './ui'
 import { kpiMoney, PLAN_EVENT, planHue } from './planText'
+import { uzNum } from '../lib/num'
 
 const num = (value: number) =>
-	new Intl.NumberFormat('uz-UZ').format(Math.round(value))
+	uzNum.format(Math.round(value))
 
 function Card({
 	value,

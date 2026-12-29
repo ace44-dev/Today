@@ -25,6 +25,7 @@ import Reveal from "./components/Reveal";
 import { assetUrl, getSiteInfo } from "./services/siteApi";
 import { getCourses, getSchedules, type Schedule } from "./services/api";
 import PublicLeadForm from "./sales/PublicLeadForm";
+import { uzNum } from "./lib/num";
 
 /* ---------- Aloqa ma'lumotlari (bitta joyda) ---------- */
 const DEFAULT_CONTACT = {
@@ -201,7 +202,7 @@ function HomePage() {
             subtitle: item.description,
             category: item.category || "Boşqa",
             duration: formatDuration(item.durationWeeks),
-            price: price > 0 ? `${price.toLocaleString("uz-UZ")} söm` : undefined,
+            price: price > 0 ? `${uzNum.format(price)} söm` : undefined,
             image: item.imageUrl ? assetUrl(item.imageUrl) : undefined,
           };
         });

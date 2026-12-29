@@ -8,6 +8,7 @@ import { ErrorNote } from "./studentUi";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
 import MoneyInput from '../components/MoneyInput';
+import { uzNum } from "../lib/num";
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50";
@@ -96,9 +97,9 @@ export default function BooksPage() {
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">
                       {book.price === null ? "—" : (
                         <>
-                          <div>{new Intl.NumberFormat("uz-UZ").format(book.price)} söm <span className="text-xs text-gray-400">olish</span></div>
-                          <div className="font-semibold text-gray-900">{new Intl.NumberFormat("uz-UZ").format(book.salePrice ?? book.price)} söm <span className="text-xs font-normal text-gray-400">sotish</span></div>
-                          {book.salePrice != null && book.salePrice !== book.price && <div className={`text-xs font-semibold ${book.salePrice > book.price ? "text-green-700" : "text-red-600"}`}>Foyda {new Intl.NumberFormat("uz-UZ").format(book.salePrice - book.price)} söm{book.salePrice > 0 ? ` · ${Math.round(((book.salePrice - book.price) / book.salePrice) * 100)}%` : ""}</div>}
+                          <div>{uzNum.format(book.price)} söm <span className="text-xs text-gray-400">olish</span></div>
+                          <div className="font-semibold text-gray-900">{uzNum.format(book.salePrice ?? book.price)} söm <span className="text-xs font-normal text-gray-400">sotish</span></div>
+                          {book.salePrice != null && book.salePrice !== book.price && <div className={`text-xs font-semibold ${book.salePrice > book.price ? "text-green-700" : "text-red-600"}`}>Foyda {uzNum.format(book.salePrice - book.price)} söm{book.salePrice > 0 ? ` · ${Math.round(((book.salePrice - book.price) / book.salePrice) * 100)}%` : ""}</div>}
                         </>
                       )}
                     </td>

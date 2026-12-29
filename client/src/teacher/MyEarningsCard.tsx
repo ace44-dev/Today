@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { getMyProjectEarnings, type MyProjectEarnings } from "../services/projectsApi";
 import { Banknote, ChevronDown, Gauge } from "lucide-react";
 import { adminApi } from "../services/adminApi";
+import { uzNum } from "../lib/num";
+import { dmy } from "../services/dates";
 
 type Student = { studentId: string; studentName: string; fee: number; pct: number; perLesson: number; attended: number; missed: number; earned: number };
 type Group = { groupId: number | null; name: string; earned: number; students: Student[] };
@@ -14,7 +16,7 @@ export type MyEarnings = {
 };
 
 const getMyEarnings = (period: string) => adminApi<MyEarnings>(`/finance/teacher-earnings/me?period=${period}`);
-const sum = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(Math.round(value))} söm`;
+const sum = (value: number) => `${uzNum.format(Math.round(value))} söm`;
 const currentPeriod = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`; };
 const dateText = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
@@ -55,7 +57,7 @@ export default function MyEarningsCard() {
             <Tile label="Jami" value={sum(data.total)} strong />
           </div>
           {data.paid
-            ? <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Darslar uçun {sum(data.paid.amount)} tölandi · {new Date(data.paid.paidAt).toLocaleDateString("uz-UZ")}</p>
+            ? <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Darslar uçun {sum(data.paid.amount)} tölandi · {dmy(new Date(data.paid.paidAt))}</p>
             : data.lessonsTotal > 0 && <p className="mt-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">Bu oy uçun hali tölanmagan</p>}
           <p className="mt-2 text-xs text-gray-500">
             {support ? `${data.attended} ta dars ötildi` : `${data.attended} ta dars hisoblandi${data.missed ? ` · ${data.missed} ta dars öquvçi kelmagani uçun hisoblanmadi` : ""}`}

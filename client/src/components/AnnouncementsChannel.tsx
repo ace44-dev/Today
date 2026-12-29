@@ -5,6 +5,7 @@ import {
   ANNOUNCEMENT_AUTHORS, createAnnouncement, deleteAnnouncement, getAnnouncements, readAllAnnouncements, type Announcement, type Audience,
 } from "../services/announcementsApi";
 import { getMyFilials } from "../services/filialApi";
+import { formatUzDate, hm } from "../services/dates";
 
 const AUDIENCE_LABEL: Record<Audience, string> = { staff: "Xodimlarga", students: "Öquvçilarga", all: "Hammaga" };
 /** Xodim e'lonini cheklash uchun rollar: qisqa nom (qavsdagi izohsiz). */
@@ -18,9 +19,9 @@ function dayLabel(iso: string) {
   const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return "Bugun";
   if (d.toDateString() === yesterday.toDateString()) return "Keça";
-  return d.toLocaleDateString("uz-UZ", { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  return formatUzDate(d, { month: "long", year: d.getFullYear() !== today.getFullYear() });
 }
-const time = (iso: string) => new Date(iso).toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string) => hm(new Date(iso));
 
 /** Murojaatlar ro'yxati tepasidagi qadalgan "E'lonlar" qatori. */
 export function AnnouncementsRow({ active, unread, onClick }: { active: boolean; unread: number; onClick: () => void }) {

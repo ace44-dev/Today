@@ -131,7 +131,7 @@ export default function HrAttendancePage({ readOnly = false }: { readOnly?: bool
 
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         {!loading && rows.length === 0 ? (
-          <EmptyState icon={<CalendarCheck size={32} />} title="Yozuv yöq" text="Bu kün uçun xodim yoki tanlangan holat bo‘yiça yozuv topilmadi." />
+          <EmptyState icon={<CalendarCheck size={32} />} title="Yozuv yöq" text="Bu kun uçun xodim yoki tanlangan holat böyiça yozuv topilmadi." />
         ) : (
           <table className="hr-att-table w-full min-w-[860px] text-left text-sm">
             <thead className="bg-gray-50 text-xs font-semibold text-gray-500">

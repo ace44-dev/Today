@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Gauge } from 'lucide-react';
 import { getMyKpi, getMyKpiRules, KPI_ROLES, type MyKpi } from '../services/kpiApi';
 import { getAdminUser } from '../services/auth';
+import { uzNum } from '../lib/num';
 
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const periodLabel = (period: string) => { const [year, month] = period.split('-'); return `${MONTHS[Number(month) - 1]} ${year}`; };
-const num = (value: number) => new Intl.NumberFormat('uz-UZ').format(value);
+const num = (value: number) => uzNum.format(value);
 const sum = (value: number) => `${num(value)} söm`;
 const partsOf = (item: MyKpi['months'][number]) =>
   ([['natijalar', item.resultsAmount], ['tadbirlar', item.eventsAmount], ['davomat', item.attendanceAmount], ['anketa va varaq', item.ledgerAmount], ['vazifalar', item.tasksAmount], ['olib qöyilgan', item.penaltyAmount]] as [string, number][])

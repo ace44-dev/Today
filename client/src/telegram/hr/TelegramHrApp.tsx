@@ -18,6 +18,7 @@ import TestSheet from './TestSheet';
 import ExamSheet from './ExamSheet';
 import './telegram-hr.css';
 import { minutesText } from '../../lib/duration';
+import { uzNum } from '../../lib/num';
 
 type Session = { token: string; employee: HrEmployee; manager: { role: string; accessToken: string } | null; account?: { userId: number; role: string; accessToken: string } | null };
 type Phase = 'loading' | 'outside' | 'unlinked' | 'error' | 'ready';
@@ -233,7 +234,7 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
           <div className="hr-probation-bar" role="progressbar" aria-valuemin={0} aria-valuemax={me.probation.days} aria-valuenow={me.probation.paidDays}>
             <i style={{ width: `${Math.min(100, Math.round((me.probation.paidDays / me.probation.days) * 100))}%` }} />
           </div>
-          <p>Ishlab topilgan: <b>{new Intl.NumberFormat('uz-UZ').format(me.probation.earned)} söm</b> · kuniga {new Intl.NumberFormat('uz-UZ').format(me.probation.dailyPay)} söm</p>
+          <p>Ishlab topilgan: <b>{uzNum.format(me.probation.earned)} söm</b> · kuniga {uzNum.format(me.probation.dailyPay)} söm</p>
         </div>
       )}
 

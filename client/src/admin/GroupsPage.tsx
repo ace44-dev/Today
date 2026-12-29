@@ -44,6 +44,7 @@ export default function GroupsPage() {
   const canEnd = role === "superadmin" || role === "manager" || role === "head_manager";
   const [canAssign, setCanAssign] = useState(role === "superadmin");
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Group | null>(null);
   const [leaving, setLeaving] = useState<{ groupId: number; studentId: string; studentName: string; groupName: string } | null>(null);
   const [showDepartures, setShowDepartures] = useState(false);
   const [teachers, setTeachers] = useState<Array<{ id: number; fullName: string }>>([]);
@@ -138,9 +139,9 @@ export default function GroupsPage() {
         <span className="admin-page-icon"><UsersRound size={24} /></span>
         <div>
           <h2>Guruhlar</h2>
-          <p>Fan va daraja böyiça guruhlar. Öquvçilar “Qabul” bölimidan biriktiriladi.</p>
+          <p>Fan va daraja böyiça guruhlar. Öquvçilar “Guruhga qöyiş” bölimidan biriktiriladi.</p>
         </div>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-2 [&>button]:whitespace-nowrap">
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
             <RefreshCw size={16} /> Yangilaş
           </button>
@@ -180,9 +181,9 @@ export default function GroupsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1040px] text-left text-sm">
+            <table className="w-full min-w-[1000px] text-left text-sm [&_td]:!px-2.5 [&_th]:!px-2.5">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">Öqituvçi</th><th className="whitespace-nowrap px-3 py-3.5">Menejer / Moliyachi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Öquvçilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
+                <tr><th className="whitespace-nowrap px-3 py-3.5">Guruh</th><th className="whitespace-nowrap px-3 py-3.5">Sinf</th><th className="whitespace-nowrap px-3 py-3.5">Öqituvçi</th><th className="whitespace-nowrap px-3 py-3.5">Menejer / Moliyaçi</th><th className="whitespace-nowrap px-3 py-3.5">Dars jadvali</th><th className="whitespace-nowrap px-3 py-3.5">Öquvçilar</th><th className="whitespace-nowrap px-3 py-3.5">Amal</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {groups.map((group) => (
@@ -197,13 +198,16 @@ export default function GroupsPage() {
                         : !group.isActive && <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">Yopilgan</span>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-gray-700">{group.roomName ?? "—"}</td>
-                    <td className="px-3 py-3.5"><TeacherCell group={group} teachers={teachers} onSaved={() => void load()} onError={setActionError} /></td>
-                    <td className="min-w-[190px] px-3 py-3.5"><OwnerCells group={group} owners={owners} canAssign={canAssign} onSaved={() => void load()} onError={setActionError} /></td>
-                    <td className="min-w-[170px] px-3 py-3.5"><ScheduleCell group={group} onSaved={() => void load()} onError={setActionError} /></td>
-                    <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-gray-900">{group.memberCount} <span className="font-normal text-gray-500">/ {group.capacity}</span></td>
+                    <td className="px-3 py-3.5"><TeacherCell group={group} /></td>
+                    <td className="min-w-[160px] px-3 py-3.5"><OwnerCells group={group} /></td>
+                    <td className="px-3 py-3.5"><ScheduleCell group={group} onSaved={() => void load()} onError={setActionError} /></td>
+                    <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-gray-900"><CapacityCell group={group} /></td>
                                         <td className="px-3 py-3.5">
-                      <div className="flex gap-2">
+                      <div className="grid w-[196px] grid-cols-2 gap-1.5 [&>button]:justify-center">
                         <button type="button" onClick={() => void open(group.id)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">Öquvçilar</button>
+                        {!group.endedAt && (
+                          <button type="button" onClick={() => setEditing(group)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">Tahrirlaş</button>
+                        )}
                         {!group.endedAt && (
                           <button type="button" onClick={() => void toggleActive(group)} className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-green-500 hover:bg-green-50">
                             {group.isActive ? "Yopiş" : "Oçiş"}
@@ -224,6 +228,17 @@ export default function GroupsPage() {
         )}
         <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>
+
+      {editing && (
+        <EditGroupDialog
+          group={editing}
+          teachers={teachers}
+          owners={owners}
+          canAssign={canAssign}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); setNotice("Guruh saqlandi."); void load(); }}
+        />
+      )}
 
       {creating && (
         <CreateGroupDialog
@@ -276,48 +291,109 @@ export default function GroupsPage() {
   );
 }
 
-function TeacherCell({ group, teachers, onSaved, onError }: { group: Group; teachers: Array<{ id: number; fullName: string }>; onSaved: () => void; onError: (message: string) => void }) {
-  async function change(value: string) {
-    try {
-      await updateGroup(group.id, { teacherId: value ? Number(value) : null });
-      onSaved();
-    } catch (cause) {
-      onError(cause instanceof Error ? cause.message : "Öqituvçini özgartirib bölmadi.");
-    }
-  }
+function TeacherCell({ group }: { group: Group }) {
+  return group.teacherName
+    ? <span className="block min-w-[120px] text-xs font-semibold text-gray-800">{group.teacherName}</span>
+    : <span className="text-xs text-gray-400">Biriktirilmagan</span>;
+}
+
+function OwnerCells({ group }: { group: Group }) {
   return (
-    <select aria-label={`${group.name} öqituvçisi`} value={group.teacherId ?? ""} onChange={(event) => void change(event.target.value)} className="h-9 max-w-[180px] rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-green-500">
-      <option value="">Biriktirilmagan</option>
-      {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
-    </select>
+    <div className="flex flex-col gap-1 text-xs text-gray-700">
+      <span><span className="text-gray-500">Menejer:</span> {group.managerName ?? <span className="text-gray-400">biriktirilmagan</span>}</span>
+      <span><span className="text-gray-500">Moliyaçi:</span> {group.accountantName ?? <span className="text-gray-400">biriktirilmagan</span>}</span>
+    </div>
   );
 }
 
-function OwnerCells({ group, owners, canAssign, onSaved, onError }: { group: Group; owners: GroupOwner[]; canAssign: boolean; onSaved: () => void; onError: (message: string) => void }) {
-  async function change(kind: "manager" | "accountant", value: string) {
+/** Siğim: faqat 16/18/20/24. Excel'dan kelgan boshqa son (masalan 80) "tanlanmagan" deb ochiq ko'rsatiladi. */
+function CapacityCell({ group }: { group: Group }) {
+  const valid = (GROUP_CAPACITIES as readonly number[]).includes(group.capacity);
+  if (valid) return <>{group.memberCount} <span className="font-normal text-gray-500">/ {group.capacity}</span></>;
+  return (
+    <>
+      {group.memberCount} <span className="font-normal text-gray-500">öquvçi</span>
+      <span className={`block text-[11px] font-semibold ${group.memberCount > 24 ? "text-amber-700" : "text-gray-500"}`}>
+        {group.memberCount > 24 ? "24 dan köp: guruhni bölish kerak" : "Siğim tanlanmagan"}
+      </span>
+    </>
+  );
+}
+
+/** Öqituvçi, menejer, moliyaçi va siğim bitta oynada: jadvalda bilmasdan özgartirib yuborilmaydi. */
+function EditGroupDialog({ group, teachers, owners, canAssign, onClose, onSaved }: {
+  group: Group;
+  teachers: Array<{ id: number; fullName: string }>;
+  owners: GroupOwner[];
+  canAssign: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const validCapacity = (GROUP_CAPACITIES as readonly number[]).includes(group.capacity);
+  const capacityOptions = GROUP_CAPACITIES.filter((n) => n >= group.memberCount);
+  const [teacherId, setTeacherId] = useState(group.teacherId ? String(group.teacherId) : "");
+  const [managerId, setManagerId] = useState(group.managerId ? String(group.managerId) : "");
+  const [accountantId, setAccountantId] = useState(group.accountantId ? String(group.accountantId) : "");
+  const [capacity, setCapacity] = useState(String(group.capacity));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const listOf = (kind: "manager" | "accountant") => owners.filter((owner) => owner.role === kind && owner.filialId === group.filialId);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
     try {
-      await updateGroup(group.id, kind === "manager" ? { managerId: value ? Number(value) : null } : { accountantId: value ? Number(value) : null });
+      await updateGroup(group.id, {
+        teacherId: teacherId ? Number(teacherId) : null,
+        ...(canAssign ? { managerId: managerId ? Number(managerId) : null, accountantId: accountantId ? Number(accountantId) : null } : {}),
+        ...(Number(capacity) !== group.capacity ? { capacity: Number(capacity) } : {}),
+      });
       onSaved();
     } catch (cause) {
-      onError(cause instanceof Error ? cause.message : "Biriktirib bölmadi.");
+      setError(cause instanceof Error ? cause.message : "Saqlab bölmadi.");
+    } finally {
+      setSaving(false);
     }
   }
-  const field = (kind: "manager" | "accountant", label: string, currentId: number | null, currentName: string | null) => {
-    const list = owners.filter((owner) => owner.role === kind && owner.filialId === group.filialId);
-    if (!canAssign) return <span className="block text-xs text-gray-600">{label}: {currentName ?? "hammaga ochiq"}</span>;
+
+  const ownerSelect = (kind: "manager" | "accountant", label: string, value: string, set: (v: string) => void, currentName: string | null) => {
+    const list = listOf(kind);
     return (
-      <select aria-label={`${group.name} ${label.toLowerCase()}i`} value={currentId ?? ""} onChange={(event) => void change(kind, event.target.value)} className="h-9 w-full max-w-[200px] rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-green-500">
-        <option value="">{label}: hammaga ochiq</option>
-        {list.map((owner) => <option key={owner.id} value={owner.id}>{owner.fullName}</option>)}
-        {currentId && !list.some((owner) => owner.id === currentId) && <option value={currentId}>{currentName}</option>}
-      </select>
+      <label className="block text-sm font-semibold text-gray-700">{label}
+        <select value={value} onChange={(e) => set(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+          <option value="">Biriktirilmagan</option>
+          {list.map((owner) => <option key={owner.id} value={owner.id}>{owner.fullName}</option>)}
+          {value && !list.some((owner) => String(owner.id) === value) && <option value={value}>{currentName}</option>}
+        </select>
+      </label>
     );
   };
+
   return (
-    <div className="flex flex-col gap-1.5">
-      {field("manager", "Menejer", group.managerId, group.managerName)}
-      {field("accountant", "Moliyachi", group.accountantId, group.accountantName)}
-    </div>
+    <Dialog title="Guruhni tahrirlaş" description={group.name} onClose={onClose}>
+      <form onSubmit={(e) => void save(e)} className="space-y-4">
+        <label className="block text-sm font-semibold text-gray-700">Öqituvçi
+          <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            <option value="">Biriktirilmagan</option>
+            {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+          </select>
+        </label>
+        {canAssign && ownerSelect("manager", "Menejer", managerId, setManagerId, group.managerName)}
+        {canAssign && ownerSelect("accountant", "Moliyaçi", accountantId, setAccountantId, group.accountantName)}
+        <label className="block text-sm font-semibold text-gray-700">Siğim
+          <select value={capacity} onChange={(e) => setCapacity(e.target.value)} className={`mt-1.5 ${inputClass}`}>
+            {!validCapacity && <option value={group.capacity}>Tanlanmagan</option>}
+            {capacityOptions.map((n) => <option key={n} value={n}>{n} öquvçi</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">
+            {capacityOptions.length ? `Hozir guruhda ${group.memberCount} öquvçi.` : `Guruhda ${group.memberCount} öquvçi: 24 dan köp, avval guruhni bölish kerak.`}
+          </span>
+        </label>
+        {error && <ErrorNote message={error} />}
+        <button type="submit" disabled={saving} className={`${primaryButton} w-full`}>{saving ? "Saqlanmoqda…" : "Saqlaş"}</button>
+      </form>
+    </Dialog>
   );
 }
 

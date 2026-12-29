@@ -1,3 +1,4 @@
+import { dmy } from '../services/dates';
 /**
  * Ota-onaga beriladigan bir betlik hisobotlar (psixologik sörovnoma va test natijasi).
  * Chop etish oynasi ochiladi, "PDF sifatida saqlash" tanlanadi. Alohida kutubxona kerak emas.
@@ -24,7 +25,7 @@ export const escapeHtml = (value: string) =>
 
 export const formatDay = (iso: string) => {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return Number.isNaN(date.getTime()) ? "" : dmy(date);
 };
 
 /** Ikkala hisobot uchun umumiy uslub: ixcham, oq-qora, bir bet. */

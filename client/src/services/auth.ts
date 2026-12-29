@@ -285,7 +285,8 @@ export const isManagerRole = (role: AppRole | null | undefined): boolean => role
 
 /** Rol bo'yicha kirgandan keyin birinchi ochiladigan sahifa (admin moduli ichida). */
 export function homePathFor(role: AppRole): string {
-  if (role === 'manager' || role === 'head_manager' || role === 'head_teacher') return '/admin/tasks';
+  if (role === 'manager') return '/admin/today';
+  if (role === 'head_manager' || role === 'head_teacher') return '/admin/tasks';
   if (role === 'examiner') return '/admin/exam';
   if (role === 'publisher') return '/publisher';
   if (role === 'author') return '/';

@@ -10,8 +10,9 @@ import { printCopies, printTotal, usePrintOrders, type PrintOrderRow } from './u
 import { NEXT_ACTION_LABEL, NEXT_SHORT_LABEL, ORDER_STAGES, STATUS_LABEL, isTerminal } from './orderStatus'
 import { STATUS_ICON, STATUS_TONE } from './stages'
 import type { OrderStatusFilter } from './types'
+import { dmy } from '../services/dates'
 
-const dateLabel = (iso: string) => new Date(iso).toLocaleDateString('uz-UZ')
+const dateLabel = (iso: string) => dmy(new Date(iso))
 
 /** Ombor mudirining tipografiyaga bergan buyurtmalari: nashriyot xodimi bosqichni shu yerdan siljitadi. */
 export default function PrintOrdersPage() {

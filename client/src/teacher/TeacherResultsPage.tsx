@@ -9,6 +9,7 @@ import { getMyKpiRules } from '../services/kpiApi';
 import TpModal from './TpModal';
 import './tp.css';
 import DayInput from '../components/DayInput';
+import { dmyHm } from '../services/dates';
 
 const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -114,7 +115,7 @@ export default function TeacherResultsPage() {
         <h2><AlertTriangle size={16} /> Ogohlantirişlar {unread.length > 0 && <span className="tp-count-badge">{unread.length} yangi</span>}</h2>
         {unread.length > 0 && <button type="button" className="tp-btn" onClick={() => void markWarningsRead(teacherId)}>Öqildi</button>}
       </div>
-      <ul>{myWarnings.map((warning) => <li key={warning.id} className={warning.read ? '' : 'is-new'}><p>{warning.message}</p><small>{new Date(warning.createdAt).toLocaleString('uz-UZ')}</small></li>)}</ul>
+      <ul>{myWarnings.map((warning) => <li key={warning.id} className={warning.read ? '' : 'is-new'}><p>{warning.message}</p><small>{dmyHm(new Date(warning.createdAt))}</small></li>)}</ul>
     </section>}
 
     {myResults.length === 0 ? <div className="tp-card"><div className="tp-empty">

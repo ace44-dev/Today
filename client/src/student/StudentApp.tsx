@@ -23,6 +23,7 @@ import {
   type HomeworkItem, type StudentAccount, type ShopData, type ShopItem, type StudentDashboard, type StudentProfile, type StudentUser,
   getStudentPartner,
 } from './studentApi';
+import { uzNum } from '../lib/num';
 
 type View = 'login' | 'home' | 'homework' | 'shop' | 'profile';
 type TabView = Exclude<View, 'login'>;
@@ -35,7 +36,7 @@ const parseLocal = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split('-').map(Number);
   return new Date(year, (month ?? 1) - 1, day ?? 1);
 };
-const som = (value: number) => `${new Intl.NumberFormat('uz-UZ').format(value)} söm`;
+const som = (value: number) => `${uzNum.format(value)} söm`;
 const fmtDate = (value: string) => `${parseLocal(value).getDate()} ${monthNames[parseLocal(value).getMonth()]}`;
 const todayLabel = () => {
   const now = new Date();

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { hrPayslip, type HrPayslip } from './hrApi';
 import { monthTitle } from './hrTime';
 import { minutesText } from '../../lib/duration';
+import { uzNum } from '../../lib/num';
 
-const som = (value: number) => `${new Intl.NumberFormat('uz-UZ').format(value)} söm`;
+const som = (value: number) => `${uzNum.format(value)} söm`;
 
 /** Xodim: oxirgi tasdiqlangan oylik varaqasi. */
 export default function PayTab({ token }: { token: string }) {

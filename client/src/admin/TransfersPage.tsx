@@ -10,7 +10,7 @@ import { EmptyState, PageHeader, primaryButton, secondaryButton } from "./ui";
 
 const dateText = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
 
-/** Filiallar orasida öquvçi ko‘çirişi: kelayotgan so‘rovlarni tasdiqlaş yoki rad etiş, ketayotganlarni körişh. */
+/** Filiallar orasida öquvçi köçirişi: kelayotgan sörovlarni tasdiqlaş yoki rad etiş, ketayotganlarni köriş. */
 export default function TransfersPage() {
   const [tab, setTab] = useState<"incoming" | "outgoing">("incoming");
   const [rows, setRows] = useState<StudentTransfer[] | null>(null);
@@ -29,7 +29,7 @@ export default function TransfersPage() {
   useEffect(() => { void load(); }, [load]);
 
   async function act(row: StudentTransfer, action: "approve" | "reject" | "cancel") {
-    const question = action === "approve" ? `${row.studentName} sizning filialingizga ö‘tkazilsinmi?` : action === "reject" ? "So‘rov rad etilsinmi?" : "So‘rov qaytarib olinsinmi?";
+    const question = action === "approve" ? `${row.studentName} sizning filialingizga ötkazilsinmi?` : action === "reject" ? "Sörov rad etilsinmi?" : "Sörov qaytarib olinsinmi?";
     if (!window.confirm(question)) return;
     setBusy(row.id);
     setError("");
@@ -46,7 +46,7 @@ export default function TransfersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader icon={<ArrowRightLeft className="h-5 w-5" />} title="Ko‘çirişlar" description="Öquvçilarni filiallar orasida ko‘çiriş so‘rovlari." />
+      <PageHeader icon={<ArrowRightLeft className="h-5 w-5" />} title="Köçirişlar" description="Öquvçilarni filiallar orasida köçiriş sörovlari." />
       <div className="flex gap-2" role="tablist">
         {([["incoming", "Kelayotgan"], ["outgoing", "Yuborilgan"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? primaryButton : secondaryButton} onClick={() => setTab(id)}>{label}</button>
@@ -56,7 +56,7 @@ export default function TransfersPage() {
       {!rows ? (
         <p className="py-8 text-center text-sm text-gray-500" role="status">Yuklanmoqda…</p>
       ) : rows.length === 0 ? (
-        <EmptyState icon={<ArrowRightLeft className="h-8 w-8" />} title={tab === "incoming" ? "Kelayotgan so‘rov yöq" : "Yuborilgan so‘rov yöq"} text="Boşqa filialdan öquvçi ko‘çiriş so‘rovi kelganda şu yerda körinadi." />
+        <EmptyState icon={<ArrowRightLeft className="h-8 w-8" />} title={tab === "incoming" ? "Kelayotgan sörov yöq" : "Yuborilgan sörov yöq"} text="Boşqa filialdan öquvçi köçiriş sörovi kelganda şu yerda körinadi." />
       ) : (
         <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white">
           {rows.map((row) => (

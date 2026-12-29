@@ -38,3 +38,13 @@ export function formatIsoDate(value: string | null | undefined): string {
   const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[3]}.${match[2]}.${match[1]}` : '—';
 }
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** Mahalliy vaqt bilan "29.12.2026". */
+export const dmy = (date: Date) => `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()}`;
+/** Mahalliy vaqt bilan "14:05" (24 soatlik). */
+export const hm = (date: Date) => `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+/** "29.12.2026 14:05". */
+export const dmyHm = (date: Date) => `${dmy(date)} ${hm(date)}`;
+/** "dekabr 2026". */
+export const monthYear = (year: number, month: number) => `${MONTHS_LONG[month - 1]} ${year}`;

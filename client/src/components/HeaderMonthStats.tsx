@@ -5,11 +5,12 @@ import { getMyMonth, type MyMonth } from "../services/financeControlApi";
 import { assetUrl } from "../services/siteApi";
 import { roleLabel } from "../admin/staffRoles";
 import "./header-month-stats.css";
+import { uzNum } from "../lib/num";
 
 const REFRESH_MS = 5 * 60_000;
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 
-const num = (value: number) => new Intl.NumberFormat("uz-UZ").format(Math.round(value));
+const num = (value: number) => uzNum.format(Math.round(value));
 /** Yuqori panel uchun qisqa: 3,2 mln · 250 ming · 900. */
 const short = (value: number) => {
   const v = Math.abs(value);

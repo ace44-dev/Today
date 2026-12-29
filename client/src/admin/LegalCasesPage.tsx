@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Award, Gavel, Paperclip, Plus, RotateCcw } from "lucide-react";
 import { getAdminUser } from "../services/auth";
-import { formatIsoDate } from "../services/dates";
+import { dmyHm, formatIsoDate } from "../services/dates";
 import { useLegal } from "../legal/useLegal";
 import { assetUrl, uploadFile } from "../services/siteApi";
 import {
@@ -185,7 +185,7 @@ export default function LegalCasesPage() {
                   <ul className="space-y-2">
                     {active.notes.map((item) => (
                       <li key={item.id} className="rounded-xl border border-gray-100 px-3 py-2 text-sm">
-                        <span className="block text-xs text-gray-500">{item.authorName} · {new Date(item.at).toLocaleString("uz-UZ")}</span>
+                        <span className="block text-xs text-gray-500">{item.authorName} · {dmyHm(new Date(item.at))}</span>
                         {item.text}
                       </li>
                     ))}

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronDown, Gauge, TrendingDown, TrendingUp } from 'lucide-react';
 import { getMyKpiHistory, getMyKpiRules, type KpiHistoryItem, type MyKpi } from '../services/kpiApi';
 import { currentPeriod, num, PARTS, periodLabel, signed, sum, type MonthKpi } from './kpiFormat';
+import { formatUzDate } from '../services/dates';
 
 type Rule = { key: string; label: string; amount: number; levels: { label: string; amount: number }[]; kind?: string; currency?: 'UZS' | 'USD' };
 
-const dayLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('uz-UZ', { day: 'numeric', month: 'long', weekday: 'short', timeZone: 'Asia/Tashkent' }) : 'Sanasiz');
-const timeLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' }) : '');
+const dayLabel = (iso: string | null) => (iso ? formatUzDate(new Date(iso), { month: 'long', weekday: 'short' }) : 'Sanasiz');
+const timeLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tashkent' }) : '');
 const dayKey = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tashkent' }) : '—');
 
 const amountOf = (rule: Rule) => {

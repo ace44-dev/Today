@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Plus, Search, Users } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import DayInput from "../components/DayInput";
@@ -13,7 +13,7 @@ import ProjectStudentDialog from "./ProjectStudentDialog";
 const PHASE_CLASS = { self: "bg-sky-50 text-sky-700", state: "bg-green-50 text-green-700", finished: "bg-gray-100 text-gray-600", left: "bg-red-50 text-red-700" } as const;
 
 /** Loyiha o'quvchilari: ro'yxat, qo'shish va bitta o'quvchining to'liq hisobi. */
-export default function ProjectStudentsPage() {
+export default function ProjectStudentsPage({ nav }: { nav?: ReactNode } = {}) {
   const role = getUserRole();
   const canManage = role === "manager" || role === "head_manager" || role === "superadmin";
   const [projects, setProjects] = useState<Project[]>([]);
@@ -38,6 +38,7 @@ export default function ProjectStudentsPage() {
       <PageHeader icon={<Users className="h-5 w-5" />} title="Loyiha öquvçilari"
         description="2+6, UzEdu va Vaucher öquvçilari. Ular oddiy guruh, kassa va qarzdorlik röyxatiga kirmaydi."
         actions={canManage && <button type="button" className={primaryButton} onClick={() => setAdding(true)}><Plus size={16} />Öquvçi qöşiş</button>} />
+      {nav}
 
       <div className="grid gap-2 sm:grid-cols-[1fr_13rem_13rem]">
         <label className="relative">
@@ -74,7 +75,7 @@ export default function ProjectStudentsPage() {
                 return (
                   <tr key={s.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setOpenId(s.id)}>
                     <td className="px-4 py-3"><b className="text-gray-900">{s.fullName}</b><div className="text-xs text-gray-500">{[s.subject, s.phone].filter(Boolean).join(", ")}</div></td>
-                    <td className="px-4 py-3">{s.projectName}<div className="text-xs text-gray-500">{s.startDate} dan</div></td>
+                    <td className="px-4 py-3">{s.projectName}<div className="text-xs text-gray-500">{s.startDate.split("-").reverse().join(".")} dan</div></td>
                     <td className="px-4 py-3">{s.teacherName ?? <span className="text-amber-700">Biriktirilmagan</span>}</td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${PHASE_CLASS[s.phase]}`}>{PHASE_LABEL[s.phase]}</span>

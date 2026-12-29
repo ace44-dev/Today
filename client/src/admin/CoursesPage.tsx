@@ -10,6 +10,7 @@ import {
 	type CourseInput,
 } from '../services/api'
 import MoneyInput from '../components/MoneyInput';
+import { uzNum } from '../lib/num';
 
 const emptyForm: CourseInput = {
 	title: '',
@@ -319,7 +320,7 @@ export default function CoursesPage() {
 											{course.category}
 										</td>
 										<td className='whitespace-nowrap px-5 py-4 text-gray-700'>
-											{Number(course.price).toLocaleString('uz-UZ')} söm
+											{uzNum.format(Number(course.price))} söm
 										</td>
 										<td className='whitespace-nowrap px-5 py-4 text-gray-700'>
 											{course.durationWeeks} hafta

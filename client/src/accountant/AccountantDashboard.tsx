@@ -15,13 +15,14 @@ import { usePaymentMethods } from "../lib/paymentMethods";
 import { downloadFinanceReport } from "../services/financeReport";
 import { ErrorNote } from "../admin/studentUi";
 import { EmptyState, money, secondaryButton, primaryButton } from "../admin/ui";
+import { hm } from "../services/dates";
 
 const MONTH_NAMES = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 
 /** Mahalliy sana (UTC emas): tunda "bugun" bir kunga adashmasin. */
 const localIso = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const monthName = (key: string) => MONTH_NAMES[Number(key.slice(5, 7)) - 1] ?? key;
-const timeOf = (iso: string) => (iso.length > 10 ? new Date(iso).toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" }) : "");
+const timeOf = (iso: string) => (iso.length > 10 ? hm(new Date(iso)) : "");
 
 interface Data {
   todayPayments: Payment[];

@@ -5,6 +5,7 @@ import { assetUrl } from "../services/siteApi";
 import type { LessonState, TeacherLessonRecord } from "../services/teacherApi";
 import { EmptyState, inputClass, PageHeader } from "./ui";
 import DayInput from "../components/DayInput";
+import { hm } from "../services/dates";
 
 type ControlItem = {
   groupId: number; groupName: string; filialName: string | null; teacherName: string | null;
@@ -27,7 +28,7 @@ const STATE: Record<LessonState, { label: string; tone: string }> = {
   no_record: { label: "Yozuv yöq", tone: "bg-slate-100 text-slate-500" },
 };
 
-const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+const clock = (iso: string | null) => (iso ? hm(new Date(iso)) : "");
 const todayIso = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

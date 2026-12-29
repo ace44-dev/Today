@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { Bell, CheckCheck } from "lucide-react";
 
 import { getMyNotifications, markAllNotificationsRead, markNotificationRead, type UserNotification } from "../services/tasksApi";
+import { dmy } from "../services/dates";
 
 const POLL_MS = 30_000;
 
@@ -11,7 +12,7 @@ function ago(iso: string): string {
   if (minutes < 60) return `${minutes} daqiqa oldin`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} soat oldin`;
-  return new Date(iso).toLocaleDateString("uz-UZ");
+  return dmy(new Date(iso));
 }
 
 function NotificationRow({ item, href, onRead, children }: { item: UserNotification; href: string | null; onRead: () => void; children: ReactNode }) {

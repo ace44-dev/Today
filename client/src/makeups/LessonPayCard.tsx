@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Banknote } from "lucide-react";
 import { getLessonPay, type LessonPay } from "./makeupsApi";
+import { uzNum } from "../lib/num";
 
-const sum = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} söm`;
+const sum = (value: number) => `${uzNum.format(value)} söm`;
 const currentPeriod = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`; };
 
 /** O'qituvchining shu oydagi dars to'lovi: o'quvchi qatnashgan darslar × stavka. */

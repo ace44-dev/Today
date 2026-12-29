@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { money } from "../admin/ui";
 import { EVENT_LABEL, type CreditCriterion, type CreditLoan } from "../services/creditsApi";
+import { dmyHm } from "../services/dates";
 
-const when = (value: string | null) => (value ? new Date(value).toLocaleString("uz-UZ", { dateStyle: "short", timeStyle: "short" }) : "—");
+const when = (value: string | null) => (value ? dmyHm(new Date(value)) : "—");
 
 /** Avans mezonlari: har biridan o'tdimi va nima uchun. */
 export function CriteriaList({ criteria }: { criteria: CreditCriterion[] }) {

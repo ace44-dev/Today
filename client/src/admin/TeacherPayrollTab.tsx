@@ -6,6 +6,7 @@ import { ErrorNote } from "./studentUi";
 import { EmptyState, money } from "./ui";
 import MonthSwitch from "./MonthSwitch";
 import { currentMonth } from "./monthPeriod";
+import { dmy } from "../services/dates";
 
 const PRESETS = [40, 50];
 
@@ -64,7 +65,7 @@ function PaidControl({ period, person, kind, onDone }: { period: string; person:
     const diff = Math.round(person.share) - Math.round(paid.amount);
     return (
       <span className="flex flex-wrap items-center justify-end gap-2 text-xs">
-        <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800">Tölandi {money(paid.amount)} · {new Date(paid.paidAt).toLocaleDateString("uz-UZ")}</span>
+        <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800">Tölandi {money(paid.amount)} · {dmy(new Date(paid.paidAt))}</span>
         {diff !== 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-800">hisob özgardi: {diff > 0 ? "+" : ""}{money(diff)}</span>}
         {canPay && <button type="button" disabled={busy} className="font-semibold text-gray-500 underline" onClick={() => { if (window.confirm("Tölandi belgisi olib taşlansinmi?")) void run(() => unmarkTeacherPaid(period, person.userId, kind)); }}>Bekor</button>}
         {error && <span className="text-red-600">{error}</span>}

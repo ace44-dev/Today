@@ -5,10 +5,11 @@ import type { ExaminerQueueStudent } from '../services/api';
 import { untestedSubjects, useExamDesk, type ExamOptions } from './useExamDesk';
 import ExamOptionSelects from './ExamOptionSelects';
 import './tp-examiner.css';
+import { hm } from '../services/dates';
 
 const PHASE = { test: 'Test', psych: 'Sörovnoma', done: 'Tugadi' } as const;
 const initials = (name: string) => name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+const clock = (iso: string) => hm(new Date(iso));
 const minutesSince = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
 
 /** Imtihonchi stoli: raqamlar, planshetlar, navbat va natijalar (glass uslubida). */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CalendarOff, Check, X } from "lucide-react";
 import { decideLeave, LEAVE_KINDS, listLeaves, type HrLeave, type LeaveStatus } from "../services/hrApi";
 import { ErrorNote } from "./studentUi";
-import { Badge, PageHeader } from "./ui";
+import { Badge, EmptyState, PageHeader } from "./ui";
 
 const STATUS: Record<LeaveStatus, { label: string; badge: string }> = {
   pending: { label: "HR qarorini kutmoqda", badge: "bg-amber-50 text-amber-700" },
@@ -45,12 +45,12 @@ export default function HrLeavesPage({ manager = false }: { manager?: boolean })
 
   return (
     <div>
-      <PageHeader icon={<CalendarOff size={20} />} title={manager ? "Xodim ruxsatlari" : "Ta‘til va ruxsatlar"}
+      <PageHeader icon={<CalendarOff size={20} />} title={manager ? "Xodim ruxsatlari" : "Ta’til va ruxsatlar"}
         description={manager
-          ? "Filialingiz xodimlari Telegram orqali ta‘til yoki ruxsat (erta ketiş, kech keliş) söraydi. Siz birinçi qarorni berasiz, yakuniy qaror HR’da: HR rad etsa sizning tasdig‘ingiz bekor bo‘ladi."
-          : "Xodimlar Telegram ilovasidan ta‘til yoki ruxsat söraydi. Avval filial menejeri, keyin siz yakuniy qaror berasiz. Ruxsat bilan erta ketgan yoki kech kelgan vaqt uçun asosiy jarima olinmaydi."} />
+          ? "Xodimlar Telegram orqali ta’til yoki ruxsat söraydi. Avval siz, keyin HR qaror beradi."
+          : "Xodimlar Telegram ilovasidan ta’til yoki ruxsat söraydi. Avval filial menejeri, keyin siz yakuniy qaror berasiz. Ruxsat bilan erta ketgan yoki kech kelgan vaqt uçun asosiy jarima olinmaydi."} />
       <ErrorNote message={error} />
-      <div className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-2xl border border-gray-200 bg-white p-1">
+      <div className="mb-5 mt-4 inline-flex flex-wrap items-center gap-1 rounded-2xl border border-gray-200 bg-white p-1">
         {FILTERS.map((f) => (
           <button key={f.id || "all"} type="button" onClick={() => setStatus(f.id)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${status === f.id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>
@@ -59,9 +59,9 @@ export default function HrLeavesPage({ manager = false }: { manager?: boolean })
         ))}
       </div>
       {items.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-gray-200 px-4 py-12 text-center text-sm text-gray-500">
-          {status === "pending" ? "Kutilayotgan so‘rov yöq." : "Bu bo‘limda so‘rov yöq."}
-        </p>
+        <div className="rounded-2xl border border-gray-200 bg-white">
+          <EmptyState icon={<CalendarOff size={30} />} title={status === "pending" ? "Kutilayotgan sörov yöq" : "Sörov yöq"} text="Xodim Telegram'dan ta’til yoki ruxsat sörasa, şu yerda körinadi." />
+        </div>
       ) : (
         <ul className="space-y-2">
           {items.map((l) => (

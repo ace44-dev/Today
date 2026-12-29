@@ -24,7 +24,7 @@ const nowPeriod = () => {
 
 const STATUS: Record<RetentionStatus, { label: string; className: string }> = {
   retained: { label: "Saqlanib qolgan", className: "bg-green-50 text-green-700" },
-  unpaid: { label: "To‘lamagan", className: "bg-amber-50 text-amber-700" },
+  unpaid: { label: "Tölamagan", className: "bg-amber-50 text-amber-700" },
   left: { label: "Ketgan", className: "bg-red-50 text-red-700" },
 };
 
@@ -32,7 +32,7 @@ function Stat({ label, value, tone }: { label: string; value: string | number; t
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4">
       <div className="text-xs font-medium text-gray-500">{label}</div>
-      <div className={`mt-1 text-2xl font-bold ${tone ?? "text-gray-900"}`}>{value}</div>
+      <div className={`mt-1 text-2xl font-bold ${value === 0 ? "text-gray-400" : tone ?? "text-gray-900"}`}>{value}</div>
     </div>
   );
 }
@@ -40,7 +40,7 @@ function Stat({ label, value, tone }: { label: string; value: string | number; t
 function Meter({ percent, threshold }: { percent: number | null; threshold: number }) {
   const value = percent ?? 0;
   return (
-    <div className="relative mt-3 h-3 rounded-full bg-gray-100" role="img" aria-label={`Saqlab qolish ${value}%`}>
+    <div className="relative mt-3 h-3 rounded-full bg-gray-100" role="img" aria-label={`Saqlab qoliş ${value}%`}>
       <div className={`h-full rounded-full ${value >= threshold ? "bg-green-500" : "bg-amber-500"}`} style={{ width: `${Math.min(100, value)}%` }} />
       <div className="absolute -top-1 h-5 w-0.5 bg-gray-900" style={{ left: `${threshold}%` }} title={`${threshold}% chegara`} />
     </div>
@@ -48,11 +48,11 @@ function Meter({ percent, threshold }: { percent: number | null; threshold: numb
 }
 
 function Banner({ result }: { result: RetentionResult }) {
-  if (result.total === 0) return <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">Bu oyda hisoblanadigan o‘quvchi yöq.</p>;
+  if (result.total === 0) return <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">Bu oyda hisoblanadigan öquvçi yöq: oy boşida guruhda bölganlar hisoblanadi, oy içida qöşilganlar keyingi oydan.</p>;
   if (result.passed) {
     return (
       <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        {result.provisional ? "Hozircha " : ""}Natija {result.threshold}% dan yuqori — superadmin saqlab qolish KPI’sini belgilaydi.
+        {result.provisional ? "Hozircha " : ""}Natija {result.threshold}% dan yuqori: saqlab qoliş KPI’si yoziladi.
         {result.awardAmount ? ` Belgilangan KPI: ${money(result.awardAmount)}.` : ""}
       </p>
     );
@@ -60,8 +60,8 @@ function Banner({ result }: { result: RetentionResult }) {
   return (
     <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
       {result.cancelled
-        ? `Natija ${result.threshold}% dan kam — bu oyda yig‘ilgan KPI’lar bekor qilindi.`
-        : `Hozircha natija ${result.threshold}% dan kam. Oy tugaganda shunday qolsa, bu oyda yig‘ilgan KPI’lar bekor bölidi.`}
+        ? `Natija ${result.threshold}% dan kam — bu oyda yiğilgan KPI’lar bekor qilindi.`
+        : `Hozircha natija ${result.threshold}% dan kam. Oy tugaganda shunday qolsa, bu oyda yiğilgan KPI’lar bekor böladi.`}
     </p>
   );
 }
@@ -85,7 +85,7 @@ function AwardForm({ result, onDone }: { result: RetentionResult; onDone: () => 
   return (
     <div className="flex items-center justify-end gap-2" onClick={(event) => event.stopPropagation()}>
       <div className="w-36"><MoneyInput value={amount} min={0} onChange={(event) => setAmount(Number(event.target.value) || 0)} className={inputClass} /></div>
-      <button type="button" disabled={busy} onClick={save} className={`${primaryButton} !min-h-10 !px-3`}>{busy ? "…" : "Belgilash"}</button>
+      <button type="button" disabled={busy} onClick={save} className={`${primaryButton} !min-h-10 !px-3`}>{busy ? "…" : "Belgilaş"}</button>
       {error && <span className="text-xs text-red-600">{error}</span>}
     </div>
   );
@@ -115,8 +115,8 @@ export default function RetentionPage() {
     <div className="space-y-4">
       <PageHeader
         icon={<UserCheck size={22} />}
-        title="Saqlab qolish"
-        description={`Oy boşida guruhdagi o‘quvçilardan nechtasi o‘quv markazda qolgani va to‘lovni o‘z vaqtida qilgani. ${cfg.threshold}% va undan yuqori bölsa, keyingi oyning ${cfg.settleDay}-sanasida menejerga şu oyda guruhlariga tüşgan tölovlarning ${cfg.ratePct}% i KPI bölib yoziladi (Yoshulli summani özgartira oladi); kam bölsa, oydagi KPI’lar bekor böladi.`}
+        title="Saqlab qoliş"
+        description={`Oy boşida guruhda bölgan öquvçilardan neçtasi qolgani va tölovni vaqtida qilgani. ${cfg.threshold}% va undan yuqori bölsa KPI yoziladi, kam bölsa oydagi KPI’lar bekor böladi.`}
         actions={
           <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white">
             <button type="button" onClick={() => setPeriod(shiftPeriod(period, -1))} className="grid h-10 w-9 place-items-center text-gray-600 hover:bg-gray-50" aria-label="Oldingi oy"><ChevronLeft size={16} /></button>
@@ -140,7 +140,7 @@ export default function RetentionPage() {
           ) : (
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-500">
-                <tr><th className="px-4 py-3">Menejer</th><th className="px-4 py-3 text-right">Jami</th><th className="px-4 py-3 text-right">Ketgan</th><th className="px-4 py-3 text-right">To‘lamagan</th><th className="px-4 py-3 text-right">Saqlangan</th><th className="px-4 py-3 text-right">Foiz</th>{canAward && <th className="px-4 py-3 text-right">KPI</th>}</tr>
+                <tr><th className="px-4 py-3">Menejer</th><th className="px-4 py-3 text-right">Jami</th><th className="px-4 py-3 text-right">Ketgan</th><th className="px-4 py-3 text-right">Tölamagan</th><th className="px-4 py-3 text-right">Saqlangan</th><th className="px-4 py-3 text-right">Foiz</th>{canAward && <th className="px-4 py-3 text-right">KPI</th>}</tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {data.managers.map((item) => (
@@ -169,15 +169,15 @@ export default function RetentionPage() {
         <section className="space-y-3">
           {supervisor && <h2 className="text-base font-bold text-gray-900">{selected.managerName}</h2>}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Stat label="Jami o‘quvçilar" value={selected.total} />
+            <Stat label="Jami öquvçilar" value={selected.total} />
             <Stat label="Ketgan" value={selected.left} tone="text-red-600" />
-            <Stat label="To‘lamagan" value={selected.unpaid} tone="text-amber-600" />
+            <Stat label="Tölamagan" value={selected.unpaid} tone="text-amber-600" />
             <Stat label="Saqlanib qolgan" value={selected.retained} tone="text-green-700" />
-            <Stat label="Saqlab qolish" value={selected.percent === null ? "—" : `${selected.percent}%`} tone={selected.total === 0 ? undefined : selected.passed ? "text-green-700" : "text-red-600"} />
+            <Stat label="Saqlab qoliş" value={selected.percent === null ? "—" : `${selected.percent}%`} tone={selected.total === 0 ? undefined : selected.passed ? "text-green-700" : "text-red-600"} />
           </div>
-          <Meter percent={selected.percent} threshold={selected.threshold} />
+          {selected.total > 0 && <Meter percent={selected.percent} threshold={selected.threshold} />}
           <Banner result={selected} />
-          <p className="text-xs text-gray-500">Saqlanib qolgan: guruhda qolgan va kamida 2 oylik kurs pulini hamda oy oxirigacha bölishi kerak bölgan oylik to‘lovni to‘lagan öquvçi. Boşqa guruhga ötkazilganlar hisobga olinmaydi.</p>
+          <p className="text-xs text-gray-500">Saqlanib qolgan: guruhda qolgan va kamida 2 oylik kurs pulini hamda oy oxirigacha bölishi kerak bölgan oylik tölovni tölagan öquvçi. Boşqa guruhga ötkazilganlar hisobga olinmaydi.</p>
 
           <div className="flex flex-wrap gap-1">
             {(["all", "retained", "unpaid", "left"] as const).map((key) => (
@@ -188,11 +188,11 @@ export default function RetentionPage() {
           </div>
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
             {students.length === 0 ? (
-              <EmptyState icon={<UserCheck size={28} />} title="Öquvçi yöq" text="Tanlangan holat bo‘yicha öquvçi topilmadi." />
+              <EmptyState icon={<UserCheck size={28} />} title="Öquvçi yöq" text="Tanlangan holat böyiça öquvçi topilmadi." />
             ) : (
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-500">
-                  <tr><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3 text-right">Kerak</th><th className="px-4 py-3 text-right">To‘langan</th><th className="px-4 py-3">Holat</th></tr>
+                  <tr><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh</th><th className="px-4 py-3 text-right">Kerak</th><th className="px-4 py-3 text-right">Tölangan</th><th className="px-4 py-3">Holat</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {students.map((item) => (
@@ -210,7 +210,7 @@ export default function RetentionPage() {
           </div>
         </section>
       )}
-      {data && supervisor && !selected && data.managers.length > 0 && <p className="text-sm text-gray-500">Öquvçilar ro‘yxatini ko‘rish uçun menejerni tanlang.</p>}
+      {data && supervisor && !selected && data.managers.length > 0 && <p className="text-sm text-gray-500">Öquvçilar röyxatini köriş uçun menejerni tanlang.</p>}
     </div>
   );
 }

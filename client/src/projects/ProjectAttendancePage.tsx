@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CalendarCheck, Check, X } from "lucide-react";
 import { EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "../admin/ui";
 import { getUserRole } from "../services/auth";
@@ -6,7 +6,7 @@ import { getProjectAttendance, saveProjectAttendance, tashkentToday, type Attend
 import DayInput from "../components/DayInput";
 
 /** Kunlik davomat: menejer belgilaydi. Davlat puli va o'qituvchi ulushi shu davomatga bog'liq. */
-export default function ProjectAttendancePage() {
+export default function ProjectAttendancePage({ nav }: { nav?: ReactNode } = {}) {
   const canMark = ["manager", "head_manager", "superadmin"].includes(getUserRole() ?? "");
   const [day, setDay] = useState(tashkentToday());
   const [rows, setRows] = useState<AttendanceRow[] | null>(null);
@@ -43,6 +43,7 @@ export default function ProjectAttendancePage() {
       <PageHeader icon={<CalendarCheck className="h-5 w-5" />} title="Kunlik davomat"
         description="Davlat puli davomatga qarab keladi va öqituvçi ulushi şunga bog‘liq. Har kuni belgilang."
         actions={<DayInput className={`${inputClass} w-auto`} value={day} max={tashkentToday()} onChange={(v) => v && setDay(v)} aria-label="Kun" />} />
+      {nav}
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {!rows && !error && <p className="text-sm text-gray-500">Yuklanmoqda…</p>}
       {rows && rows.length === 0 && <EmptyState icon={<CalendarCheck className="h-6 w-6" />} title="Bu kunda öqiydigan öquvçi yöq" text="Loyiha öquvçilari boşlagan kunidan loyiha tugaguncha şu yerda çiqadi." />}

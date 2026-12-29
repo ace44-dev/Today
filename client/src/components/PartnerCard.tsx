@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Handshake } from "lucide-react";
 import { getMyPartner, partnerLink, type PartnerMe } from "../services/salesApi";
+import { uzNum } from "../lib/num";
 
-const sum = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(Math.round(value))} söm`;
+const sum = (value: number) => `${uzNum.format(Math.round(value))} söm`;
 
 /**
  * "Bizlar bilan hamkorlik": xodim va o'quvchi profilidagi karta. Shaxsiy havola, taklif qilinganlar va hamyon.

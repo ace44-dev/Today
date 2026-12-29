@@ -143,11 +143,11 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
             </button>
           ))}
         </div>}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:w-full sm:[&>*]:w-auto">
           <SearchBox value={query} onChange={setQuery} placeholder="Ism yoki telefon" label="Ism yoki telefon böyiça qidiriş" className="min-w-60 flex-1 md:max-w-md" />
           <FilterSelect label="Sinf" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
           <FilterSelect label="Fan" value={subject} onChange={setSubject} options={SUBJECT_OPTIONS} />
-          <FilterSelect label="Sörovnoma" value={psych} onChange={setPsych} options={[{ value: "flagged", label: "E’tibor talab qiladi" }, { value: "done", label: "Topşirgan" }, { value: "missing", label: "Topşirmagan" }]} />
+          <FilterSelect label="Psixolog sörovnomasi" value={psych} onChange={setPsych} options={[{ value: "flagged", label: "E’tibor talab qiladi" }, { value: "done", label: "Topşirgan" }, { value: "missing", label: "Topşirmagan" }]} />
         </div>
       </div>
 
@@ -161,7 +161,35 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
             <p className="mt-2 text-sm text-gray-500">{!hasFilters ? "Yangi öquvçini röyxatdan ötkazing." : "Filtr yoki qidiruvni özgartirib köring."}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Telefonda jadval emas, kartalar: yonga surilmaydi. */}
+          <ul className="divide-y divide-gray-100 sm:hidden">
+            {students.map((student) => {
+              const inGroup = student.groups.length > 0;
+              return (
+                <li key={student.id} className="space-y-2 px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900"><FilialTag id={student.filialId} />{student.fullName}</Link>
+                      <a className="text-sm text-green-700" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
+                    </div>
+                    <StatusBadge status={student.status} />
+                  </div>
+                  {inGroup && <p className="text-xs text-gray-600">{student.groups.map((g) => g.name).join(" · ")}</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CompletenessBadge value={student.completeness} muted={inGroup} />
+                    {inGroup && student.testResults.length === 0 ? <span className="text-xs text-gray-500">Imtihonsiz qöşilgan</span> : <ResultChips results={student.testResults} />}
+                  </div>
+                  {canManage && (
+                    <Link to={panelPath(`/admin/students/${student.id}`)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700">
+                      <IdCard size={14} /> Karta
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[950px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr>
@@ -177,19 +205,27 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
               <tbody className="divide-y divide-gray-100">
                 {students.map((student) => {
                   const untested = student.subjects.filter((s) => !student.testResults.some((r) => r.subject === s));
+                  // Guruhda o'qiyotgan o'quvchi: imtihonsiz qo'shilgan bo'lsa ham "kutilmoqda" emas.
+                  const inGroup = student.groups.length > 0;
                   return (
                     <tr key={student.id} className="align-top">
                       <td className="px-5 py-4">
                         <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900 hover:text-green-700 hover:underline"><FilialTag id={student.filialId} />{student.fullName}</Link>
-                        <a className="mt-1 inline-block text-green-700 hover:underline" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
+                        <a className="mt-1 inline-block whitespace-nowrap text-green-700 hover:underline" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
                         <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${schoolLabel(student.school, student.grade)}` : ""}</p>
                         {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik sörovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
-                      <td className="px-5 py-4"><CompletenessBadge value={student.completeness} /></td>
+                      <td className="px-5 py-4"><CompletenessBadge value={student.completeness} muted={inGroup} /></td>
                       <td className="px-5 py-4">
-                        <ResultChips results={student.testResults} />
-                        {untested.length > 0 && (
-                          <p className="mt-2 text-xs text-gray-500">Kutilmoqda: {untested.join(", ")}</p>
+                        {inGroup && student.testResults.length === 0 ? (
+                          <span className="text-xs text-gray-500">Imtihonsiz qöşilgan</span>
+                        ) : (
+                          <>
+                            <ResultChips results={student.testResults} />
+                            {untested.length > 0 && !inGroup && (
+                              <p className="mt-2 text-xs text-gray-500">Imtihon kutilmoqda: {untested.join(", ")}</p>
+                            )}
+                          </>
                         )}
                       </td>
                       <td className="px-5 py-4">
@@ -219,21 +255,23 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
                           {student.completeness && student.completeness.level !== "complete" && (
                             <Link
                               to={panelPath(`/admin/students/${student.id}/edit`)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
-                              title="Anketa çala: yetişmayotgan maydonlarni töldiriş"
+                              className={`inline-flex items-center gap-1.5 rounded-lg border bg-white px-3 py-2 text-xs font-semibold ${inGroup ? "border-gray-200 text-gray-700 hover:bg-green-50" : "border-red-200 text-red-700 hover:bg-red-50"}`}
+                              title="Anketada yetişmayotgan maydonlarni töldiriş"
                             >
                               <PencilLine size={14} /> Töldiriş
                             </Link>
                           )}
-                          <button
-                            type="button"
-                            disabled={student.testResults.length === 0}
-                            onClick={() => setAssigning(student)}
-                            title={student.testResults.length === 0 ? "Avval test natijasi kerak" : undefined}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <UsersRound size={14} /> Guruhga
-                          </button>
+                          {!(inGroup && student.testResults.length === 0) && (
+                            <button
+                              type="button"
+                              disabled={student.testResults.length === 0}
+                              onClick={() => setAssigning(student)}
+                              title={student.testResults.length === 0 ? "Avval test natijasi kerak" : undefined}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <UsersRound size={14} /> Guruhga
+                            </button>
+                          )}
                         </td>
                       )}
                     </tr>
@@ -242,6 +280,7 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
               </tbody>
             </table>
           </div>
+          </>
         )}
         <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} disabled={loading} />
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Plus, Settings2 } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import { Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
@@ -8,7 +8,7 @@ const EMPTY: ProjectInput = { name: "", kind: "other", selfMonths: 0, stateMonth
 const KIND_LABEL = { "2+6": "2+6", uzedu: "UzEdu", voucher: "Vaucher", other: "Boşqa" } as const;
 
 /** Loyiha shartlari: faqat Yoshulli o'zgartiradi (pul sozlamalari). */
-export default function ProjectSettingsPage() {
+export default function ProjectSettingsPage({ nav }: { nav?: ReactNode } = {}) {
   const [items, setItems] = useState<Project[]>([]);
   const [edit, setEdit] = useState<Project | "new" | null>(null);
   const load = () => getProjects().then(setItems).catch(() => undefined);
@@ -19,6 +19,7 @@ export default function ProjectSettingsPage() {
       <PageHeader icon={<Settings2 className="h-5 w-5" />} title="Loyiha şartlari"
         description="Necha oy öquvçi, necha oy davlat tölaydi, bank ayirmasi, öqituvçi foizi va davomat çegarasi."
         actions={<button type="button" className={primaryButton} onClick={() => setEdit("new")}><Plus size={16} />Yangi loyiha</button>} />
+      {nav}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((p) => (
           <article key={p.id} className={`rounded-2xl border border-gray-200 bg-white p-4 ${p.isActive ? "" : "opacity-60"}`}>

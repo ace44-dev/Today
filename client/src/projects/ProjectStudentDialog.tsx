@@ -32,7 +32,7 @@ export default function ProjectStudentDialog({ id, onClose, onChanged }: { id: n
   const start = startEdit || s.startDate;
 
   return (
-    <Dialog title={s.fullName} description={`${p.name} · ${s.startDate} dan · ${PHASE_LABEL[s.phase]}${s.leftAt ? ` (${s.leftAt})` : ""}${s.groupName ? ` · guruhi: ${s.groupName}` : ""}`} onClose={onClose} large>
+    <Dialog title={s.fullName} description={`${p.name} · ${s.startDate.split("-").reverse().join(".")} dan · ${PHASE_LABEL[s.phase]}${s.leftAt ? ` (${s.leftAt.split("-").reverse().join(".")})` : ""}${s.groupName ? ` · guruhi: ${s.groupName}` : ""}`} onClose={onClose} large>
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       <div className="grid gap-3 sm:grid-cols-4">

@@ -5,10 +5,11 @@ import { useEvents } from '../results/useEvents';
 import FileUpload from './FileUpload';
 import { assetUrl } from '../services/siteApi';
 import '../teacher/teacher-results.css';
-import { ModalEffects, PageHeader } from './ui';
+import { EmptyState, ModalEffects, PageHeader } from './ui';
 import TimeInput from '../components/TimeInput';
 import { getAdminUser } from '../services/auth';
 import DayInput from '../components/DayInput';
+import { dmyHm } from '../services/dates';
 
 type RoleDraft = { name: string; kpi: number; slots: number };
 const emptyRole = (): RoleDraft => ({ name: '', kpi: 5, slots: 1 });
@@ -62,32 +63,12 @@ export default function EventsManagePage() {
     {notice && <p className="results-notice" role="status">{notice}</p>}
 
     <section className="results-list">
-      <h2>Apellyatsiyalar {pending.length > 0 && <span className="results-badge">{pending.length} yangi</span>}</h2>
-      {appeals.length === 0 ? <p className="results-empty">Apellyatsiya yöq.</p> : <ul>
-        {[...pending, ...resolved].map((appeal) => <li key={appeal.id} className={appeal.status === 'rejected' ? 'is-flagged' : ''}>
-          <div className="event-admin-main">
-            <strong>{appeal.teacherName} — {eventTitle(appeal.eventId)} <small>({roleName(appeal.eventId, appeal.roleId)})</small></strong>
-            <span>{APPEAL_KINDS.find((kind) => kind.id === appeal.kind)?.label}</span>
-            <span>“{appeal.reason}”</span>
-            <small>{new Date(appeal.createdAt).toLocaleString('uz-UZ')}</small>
-            {appeal.status !== 'pending' && <small>{appeal.status === 'accepted' ? 'Qabul qilindi' : 'Rad etildi'} ({appeal.resolvedBy}){appeal.response ? `: ${appeal.response}` : ''}</small>}
-          </div>
-          {appeal.status === 'pending' && <div className="flag-box">
-            <input placeholder="Javob / sabab" value={responses[appeal.id] ?? ''} onChange={(e) => setResponses((current) => ({ ...current, [appeal.id]: e.target.value }))} />
-            <button type="button" className="results-primary" onClick={() => act(resolveAppeal(appeal.id, 'accepted', responses[appeal.id] ?? ''), appeal.kind === 'attendance' ? 'Apellyatsiya qabul qilindi, qatnaşiş tiklandi (KPI hisobga olinadi).' : 'Apellyatsiya qabul qilindi.')}>Qabul qiliş</button>
-            <button type="button" onClick={() => act(resolveAppeal(appeal.id, 'rejected', responses[appeal.id] ?? ''), 'Apellyatsiya rad etildi.')}>Rad etiş</button>
-          </div>}
-        </li>)}
-      </ul>}
-    </section>
-
-    <section className="results-list">
-      {events.length === 0 ? <p className="results-empty">Hali tadbir yaratilmagan.</p> : <ul>
+      {events.length === 0 ? <EmptyState icon={<CalendarDays size={30} />} title="Hali tadbir yöq" text={canPlan ? '«Yangi tadbir» tugmasi bilan yarating.' : 'Tadbirni bosh menejer yaratadi, keyin şu yerda körinadi.'} /> : <ul>
         {events.map((event) => <li key={event.id} className={event.status === 'cancelled' ? 'is-flagged' : ''}>
           <div className="event-admin-main">
             {event.imageUrl && <img src={assetUrl(event.imageUrl)} alt="" loading="lazy" style={{ width: 64, height: 86, objectFit: 'cover', borderRadius: 8 }} />}
             <strong>{event.title} <small>({statusLabel[event.status]})</small></strong>
-            <span>{event.date}{event.time ? ` · ${event.time}` : ''}{event.place ? ` · ${event.place}` : ''}</span>
+            <span>{event.date.split('-').reverse().join('.')}{event.time ? ` · ${event.time}` : ''}{event.place ? ` · ${event.place}` : ''}</span>
             {event.roles.map((role) => <div key={role.id} className="event-admin-role">
               <b>{role.name}</b> <small>{role.assignments.length}/{role.slots} örin · +{role.kpi} ming söm</small>
               {role.assignments.map((item) => <label key={item.teacherId} className="event-attendee">
@@ -105,6 +86,27 @@ export default function EventsManagePage() {
         </li>)}
       </ul>}
     </section>
+
+    {appeals.length > 0 && <section className="results-list">
+      <h2>Öqituvçilar e’tirozlari {pending.length > 0 && <span className="results-badge">{pending.length} yangi</span>}</h2>
+      <p className="results-empty">Öqituvçi tadbirdagi qatnaşuvi yoki KPI böyiça e’tiroz bildirsa, şu yerda körib çiqasiz.</p>
+      <ul>
+        {[...pending, ...resolved].map((appeal) => <li key={appeal.id} className={appeal.status === 'rejected' ? 'is-flagged' : ''}>
+          <div className="event-admin-main">
+            <strong>{appeal.teacherName} — {eventTitle(appeal.eventId)} <small>({roleName(appeal.eventId, appeal.roleId)})</small></strong>
+            <span>{APPEAL_KINDS.find((kind) => kind.id === appeal.kind)?.label}</span>
+            <span>“{appeal.reason}”</span>
+            <small>{dmyHm(new Date(appeal.createdAt))}</small>
+            {appeal.status !== 'pending' && <small>{appeal.status === 'accepted' ? 'Qabul qilindi' : 'Rad etildi'} ({appeal.resolvedBy}){appeal.response ? `: ${appeal.response}` : ''}</small>}
+          </div>
+          {appeal.status === 'pending' && <div className="flag-box">
+            <input placeholder="Javob / sabab" value={responses[appeal.id] ?? ''} onChange={(e) => setResponses((current) => ({ ...current, [appeal.id]: e.target.value }))} />
+            <button type="button" className="results-primary" onClick={() => act(resolveAppeal(appeal.id, 'accepted', responses[appeal.id] ?? ''), appeal.kind === 'attendance' ? 'Apellyatsiya qabul qilindi, qatnaşiş tiklandi (KPI hisobga olinadi).' : 'Apellyatsiya qabul qilindi.')}>Qabul qiliş</button>
+            <button type="button" onClick={() => act(resolveAppeal(appeal.id, 'rejected', responses[appeal.id] ?? ''), 'Apellyatsiya rad etildi.')}>Rad etiş</button>
+          </div>}
+        </li>)}
+      </ul>
+    </section>}
 
     {open && <div className="results-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <ModalEffects onClose={() => setOpen(false)} />

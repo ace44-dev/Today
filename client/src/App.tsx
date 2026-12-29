@@ -101,6 +101,7 @@ const PsychQuestionsPage = lazyPage(() => import('./author/PsychQuestionsPage'))
 const PapersPage = lazyPage(() => import('./author/PapersPage'));
 const PaperEditorPage = lazyPage(() => import('./author/PaperEditorPage'));
 const PanelHome = lazyPage(() => import('./admin/PanelHome'));
+const ManagerHome = lazyPage(() => import('./admin/ManagerHome'));
 const TeacherLayout = lazyPage(() => import('./teacher/TeacherLayout'));
 const TeacherTodayPage = lazyPage(() => import('./teacher/TeacherTodayPage'));
 const TeacherTasksPage = lazyPage(() => import('./teacher/TeacherTasksPage'));
@@ -223,6 +224,7 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
             <Route path="students" element={<StudentsPage />} />
             <Route path="roster" element={<StudentsPage mode="enrolled" />} />
+            <Route path="today" element={<ManagerHome />} />
             <Route path="untested" element={<StudentsPage mode="untested" />} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
             <Route path="students/import" element={<StudentsImportPage />} />

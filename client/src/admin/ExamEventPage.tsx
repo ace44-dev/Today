@@ -10,8 +10,9 @@ import { EventProgress, SittingChip } from './ExamEventParts';
 import GradeSittingDialog from './GradeSittingDialog';
 import { PageHeader } from './ui';
 import './examiner-panel.css';
+import { hm } from '../services/dates';
 
-const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' }) : '—');
+const clock = (iso: string | null) => (iso ? hm(new Date(iso)) : '—');
 
 /** Bitta guruh imtihoni: kimni planshetga qo'yish, kim topshirdi, ballar. */
 export default function ExamEventPage() {

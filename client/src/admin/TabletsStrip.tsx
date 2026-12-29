@@ -25,6 +25,7 @@ export default function TabletsStrip() {
 
   if (!tablets || tablets.length === 0) return null;
   const free = tablets.filter((tablet) => stateOf(tablet) === "free").length;
+  const busy = tablets.filter((tablet) => stateOf(tablet) === "busy").length;
 
   return (
     <section aria-label="Imtihon planşetlari" className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white/70 px-4 py-3">
@@ -41,7 +42,7 @@ export default function TabletsStrip() {
         );
       })}
       <span className={`ml-auto text-sm font-semibold ${free === 0 ? "text-amber-700" : "text-green-700"}`}>
-        {free === 0 ? "Hammasi band: imtihonçiga yubormang" : `Böş: ${free} ta`}
+        {free > 0 ? `Böş: ${free} ta` : busy > 0 ? "Hammasi band: imtihonçiga hozir yubormang" : "Planşetlar öçiq: imtihon olinmaydi"}
       </span>
     </section>
   );

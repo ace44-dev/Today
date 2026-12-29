@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- umumiy yordamchilar va komponentlar bir faylda; faqat dev HMR'ga ta'sir qiladi */
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { uzNum } from "../lib/num";
 
 export const inputClass =
   "h-10 w-full rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-500/20";
@@ -25,7 +26,7 @@ export function PageHeader({ icon, title, description, actions }: { icon: ReactN
   );
 }
 
-export const money = (value: number) => `${new Intl.NumberFormat("uz-UZ").format(value)} söm`;
+export const money = (value: number) => `${uzNum.format(value)} söm`;
 
 /** Mahalliy (Toshkent) sana: UTC bo'yicha olinsa, tun 00:00–05:00 da kechagi kun chiqib qoladi. */
 const localIso = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);

@@ -28,19 +28,20 @@ function tabsFor(role: string | null): ProjectsTab[] {
 export default function ProjectsHub({ tabs: given }: { tabs?: ProjectsTab[] }) {
   const [tabs] = useState(() => given ?? tabsFor(getUserRole()));
   const [tab, setTab] = useState<ProjectsTab>(tabs[0]);
+  // Tablar har bölimning sarlavhasidan keyin turadi (boşqa sahifalar kabi).
+  const nav = tabs.length > 1 ? (
+    <div className="flex flex-wrap gap-2">
+      {tabs.map((t) => (
+        <button key={t} type="button" className={tab === t ? primaryButton : secondaryButton} onClick={() => setTab(t)}>{LABEL[t]}</button>
+      ))}
+    </div>
+  ) : null;
   return (
     <div className="space-y-4">
-      {tabs.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((t) => (
-            <button key={t} type="button" className={tab === t ? primaryButton : secondaryButton} onClick={() => setTab(t)}>{LABEL[t]}</button>
-          ))}
-        </div>
-      )}
-      {tab === "students" && <ProjectStudentsPage />}
-      {tab === "attendance" && <ProjectAttendancePage />}
-      {tab === "money" && <ProjectMoneyPage />}
-      {tab === "settings" && <ProjectSettingsPage />}
+      {tab === "students" && <ProjectStudentsPage nav={nav} />}
+      {tab === "attendance" && <ProjectAttendancePage nav={nav} />}
+      {tab === "money" && <ProjectMoneyPage nav={nav} />}
+      {tab === "settings" && <ProjectSettingsPage nav={nav} />}
     </div>
   );
 }

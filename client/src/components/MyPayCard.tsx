@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Wallet } from 'lucide-react';
 import { getMyPay, type MyPay } from '../services/academicApi';
+import { monthYear } from '../services/dates';
 
 const money = (value: number) => `${Math.round(value).toLocaleString('en-US')} söm`;
 
@@ -12,7 +13,7 @@ const STATUS: Record<string, string> = {
 
 const monthLabel = (month: string) => {
   const [year, m] = month.split('-').map(Number);
-  return new Date(year, m - 1, 1).toLocaleDateString('uz-UZ', { month: 'long', year: 'numeric' });
+  return monthYear(year, m);
 };
 
 /** Xodimning o'z oyligi: belgilangan oylik, oxirgi HR oylik hisobi va shu oydagi KPI. Faqat ko'rish uchun. */
