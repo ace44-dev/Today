@@ -290,8 +290,12 @@ export const getBookEconomics = (from: string, to: string) => adminApi<BookEcono
 
 export interface ExpenseStats {
   range: { from: string; to: string };
-  total: number; prevTotal: number; count: number;
-  categories: { label: string; count: number; amount: number; share: number | null; prev: number }[];
+  total: number; count: number;
+  /** Cheki (rasmi) yuklanmagan xarajatlar. */
+  noReceipt: { count: number; amount: number };
+  /** Kim qancha xarajat yozgani. */
+  byAuthor: { name: string; count: number; amount: number; noReceipt: number }[];
+  categories: { label: string; count: number; amount: number; share: number | null }[];
   top: { id: number; date: string; category: string; note: string; amount: number }[];
   months: { month: string; amount: number }[];
   byFilial: { id: number; name: string; amount: number }[];

@@ -21,7 +21,7 @@ export default function ResultsReviewPage() {
   }
 
   return <div className="results-page results-review">
-    <PageHeader icon={<FileCheck2 size={24} />} title="Öqituvçi natijalari" description="Öqituvçilar yuklagan natijalarni tekşiring. Notöğri ma’lumot topilsa, KPI bekor qilinadi va öqituvçiga ogohlantiriş beriladi." />
+    <PageHeader icon={<FileCheck2 size={24} />} title="Natijalar tekşiruvi" description="Öqituvçilar yuklagan natijalarni tekşiring. Notöğri ma’lumot topilsa, KPI bekor qilinadi va öqituvçiga ogohlantiriş beriladi." />
     {error && <p className="results-alert" role="alert">{error}</p>}
     {notice && <p className="results-notice" role="status">{notice}</p>}
     <section className="results-list">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import MonthSwitch from "../admin/MonthSwitch";
 import { getMyProjectEarnings, type MyProjectEarnings } from "../services/projectsApi";
 import { Banknote, ChevronDown, Gauge } from "lucide-react";
 import { adminApi } from "../services/adminApi";
@@ -39,8 +40,7 @@ export default function MyEarningsCard() {
     <section aria-label="Oyligim" className="my-4 rounded-2xl border border-gray-200 bg-white p-5 text-gray-900 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-base font-bold"><Banknote size={18} /> Oyligim</h3>
-        <input type="month" value={period} max={currentPeriod()} onChange={(e) => e.target.value && setPeriod(e.target.value)}
-          className="h-9 rounded-lg border border-gray-200 px-2 text-sm" aria-label="Oy" />
+        <MonthSwitch value={period} onChange={setPeriod} />
       </div>
       <p className="mt-1 text-sm text-gray-500">
         {support

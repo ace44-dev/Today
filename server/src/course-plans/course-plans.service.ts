@@ -63,10 +63,11 @@ export class CoursePlansService {
   /** Fanlar ro'yxati: har biri uchun reja holati. O'qituvchi faqat o'z fanlarini ko'radi. */
   async list(actor: Actor) {
     const own = actor.role === 'teacher' ? await this.teacherSubjects(actor.sub) : null;
-    const [plans, subjects]: [(PlanRow & { unitCount: number })[], { subject: string }[]] = await Promise.all([
+    const [plans, subjects]: [(PlanRow & { unitCount: number; authorName: string | null })[], { subject: string }[]] = await Promise.all([
       this.dataSource.query(
         `SELECT p.id, p.subject, p.status, p.source_name AS "sourceName", p.updated_at::text AS "updatedAt",
-                (SELECT COUNT(*)::int FROM course_plan_units u WHERE u.plan_id = p.id) AS "unitCount"
+                (SELECT COUNT(*)::int FROM course_plan_units u WHERE u.plan_id = p.id) AS "unitCount",
+                (SELECT full_name FROM users WHERE id = p.created_by) AS "authorName"
          FROM course_plans p`,
       ),
       this.dataSource.query(
@@ -84,7 +85,7 @@ export class CoursePlansService {
       .sort()
       .map((name) => {
         const plan = plans.find((p) => p.subject === name);
-        return { subject: name, status: plan?.status ?? 'none', unitCount: plan?.unitCount ?? 0, sourceName: plan?.sourceName ?? '', updatedAt: plan?.updatedAt ?? null };
+        return { subject: name, status: plan?.status ?? 'none', unitCount: plan?.unitCount ?? 0, sourceName: plan?.sourceName ?? '', updatedAt: plan?.updatedAt ?? null, authorName: plan?.authorName ?? null };
       });
   }
 
@@ -92,10 +93,12 @@ export class CoursePlansService {
     const subject = this.cleanSubject(subjectRaw);
     await this.assertRead(subject, actor);
     const [plan] = await this.dataSource.query(
-      `SELECT id, subject, status, source_name AS "sourceName", updated_at::text AS "updatedAt" FROM course_plans WHERE subject = $1`,
+      `SELECT id, subject, status, source_name AS "sourceName", updated_at::text AS "updatedAt",
+              (SELECT full_name FROM users WHERE id = course_plans.created_by) AS "authorName"
+         FROM course_plans WHERE subject = $1`,
       [subject],
     );
-    if (!plan) return { subject, status: 'none' as const, sourceName: '', updatedAt: null, units: [] };
+    if (!plan) return { subject, status: 'none' as const, sourceName: '', updatedAt: null, authorName: null, units: [] };
     // Har mavzu uchun 3 darajali test holati: daraja, savollar soni, nashr qilinganmi (mavzu tayyorligini ko'rsatish uchun).
     const units = await this.dataSource.query(
       `SELECT u.id, u.position, u.title, u.level, u.how_to_teach AS "howToTeach", u.done_criteria AS "doneCriteria",
@@ -104,7 +107,7 @@ export class CoursePlansService {
          FROM course_plan_units u WHERE u.plan_id = $1 ORDER BY u.position`,
       [plan.id],
     );
-    return { subject, status: plan.status as 'draft' | 'active', sourceName: plan.sourceName, updatedAt: plan.updatedAt, units };
+    return { subject, status: plan.status as 'draft' | 'active', sourceName: plan.sourceName, updatedAt: plan.updatedAt, authorName: (plan.authorName as string | null) ?? null, units };
   }
 
   /** Excel yoki PDF dan mavzularni o'qiydi va qoralama sifatida saqlaydi (tasdiqlash o'qituvchida). */

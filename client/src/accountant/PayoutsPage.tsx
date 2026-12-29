@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import MonthSwitch from "../admin/MonthSwitch";
 import { Banknote, HandCoins, Search } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import PartnerRewardsSection from "./PartnerRewardsSection";
@@ -9,7 +10,7 @@ import { Badge, ConfirmDialog, Dialog, PageHeader, inputClass, money, primaryBut
 
 const ROLE: Record<string, string> = {
   manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi", teacher: "Öqituvçi",
-  support_teacher: "Support öqituvçi", head_teacher: "Head teacher", examiner: "Imtihonçi", author: "Savol tuzuvçi", hr: "HR",
+  support_teacher: "Support öqituvçi", head_teacher: "Bosh öqituvçi", examiner: "Imtihonçi", author: "Savol tuzuvçi", hr: "HR",
   yurist: "Yurist", warehouse: "Ombor", publisher: "Naşriyot",
 };
 const KIND = { advance: "Avans", salary: "Oylik" } as const;
@@ -35,12 +36,12 @@ export default function PayoutsPage() {
 
   return (
     <div>
-      <PageHeader icon={<Banknote size={20} />} title="Oylik va avans beriş"
+      <PageHeader icon={<Banknote size={20} />} title="Oylik beriş"
         description="Har xodimga oyda qança tegişi: oylik (jarimalar ayirilgan) + darslar uçun + KPI. Berilgan avans va oylik ayirilib, qolgani körinadi. Har beriş yozib qöyiladi." />
       <ErrorNote message={error} />
       {data && !data.canPay && <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Sizda oylik beriş huquqi yöq: faqat körasiz. Huquqni Yoshulli yoki bosh moliyaçi «Kassa» bölimida beradi.</p>}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input type="month" className={inputClass} style={{ width: 180 }} value={month} onChange={(e) => setMonth(e.target.value || thisMonth())} aria-label="Oy" />
+        <MonthSwitch value={month} onChange={setMonth} />
         <div className="relative min-w-[220px] flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input className={`${inputClass} pl-9`} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Xodim ismi böyiça qidiriş" aria-label="Qidiriş" />
@@ -54,7 +55,7 @@ export default function PayoutsPage() {
         </div>
       )}
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-        <table className="w-full min-w-[1080px] whitespace-nowrap text-sm">
+        <table className="sticky-last w-full min-w-[1080px] whitespace-nowrap text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500">
             <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Oylik</th><th className="px-3 py-2.5 text-right">Jarima va ushlanma</th>
               <th className="px-3 py-2.5 text-right" title="Faqat öqituvçi va supportda">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right" title="Avans / qarz böyiça şu oy oylikdan uşlanadigan qism">Avans / Qarz</th><th className="px-3 py-2.5 text-right">Jami</th>

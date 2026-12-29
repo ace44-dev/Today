@@ -34,10 +34,10 @@ const ROLE_LABELS: Record<string, string> = {
   yurist: "Yurist",
   accountant: "Buxgalter",
   hr: "HR",
-  support_teacher: "Support teacher",
+  support_teacher: "Support öqituvçi",
   head_manager: "Bosh menejer",
-  chief_accountant: "Bosh moliyachi",
-  head_teacher: "Head teacher",
+  chief_accountant: "Bosh moliyaçi",
+  head_teacher: "Bosh öqituvçi",
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {

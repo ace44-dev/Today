@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageHeader } from '../admin/ui';
 import { ArrowDown, ArrowUp, BookOpenCheck, Check, Download, FileUp, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import {
   confirmCoursePlan, getCoursePlan, importCoursePlan, listCoursePlans, saveCoursePlanUnits,
@@ -70,7 +71,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
   function apply(next: CoursePlan) {
     setPlan(next); setRows(toRows(next.units));
     setSubjects((current) => current?.map((item) => (item.subject === next.subject
-      ? { ...item, status: next.status, unitCount: next.units.length, sourceName: next.sourceName, updatedAt: next.updatedAt } : item)) ?? current);
+      ? { ...item, status: next.status, unitCount: next.units.length, sourceName: next.sourceName, updatedAt: next.updatedAt, authorName: next.authorName ?? item.authorName } : item)) ?? current);
   }
 
   function pickSubject(subject: string) {
@@ -125,13 +126,9 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
   const working = busy !== '' && busy !== 'load';
 
   return <div className="cp-page">
-    <header className="cp-head">
-      <div>
-        <h1><BookOpenCheck size={22} /> Kurs rejasi</h1>
-        <p>{readOnly ? 'Fanlar böyiça imtihonçi tasdiqlagan mavzular röyxati. Rejani faqat imtihonçi kiritadi.' : 'Fan uçun butun reja bitta röyxat. Guruhlar şu rejadan boradi.'}</p>
-      </div>
-      <button type="button" className="cp-icon" onClick={() => void loadList()} aria-label="Yangilaş" title="Yangilaş"><RefreshCw size={16} /></button>
-    </header>
+    <PageHeader icon={<BookOpenCheck size={20} />} title="Kurs rejasi"
+      description={readOnly ? 'Fanlar böyiça imtihonçi tasdiqlagan mavzular röyxati. Rejani faqat imtihonçi kiritadi.' : 'Fan uçun butun reja bitta röyxat. Guruhlar şu rejadan boradi.'}
+      actions={<button type="button" className="cp-icon" onClick={() => void loadList()} aria-label="Yangilaş" title="Yangilaş"><RefreshCw size={16} /></button>} />
 
     {error && <p className="cp-alert" role="alert">{error}</p>}
 
@@ -143,7 +140,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
         {subjects.map((item) => <button key={item.subject} type="button" className={`cp-subject${item.subject === selected ? ' is-on' : ''}`} onClick={() => pickSubject(item.subject)} aria-current={item.subject === selected}>
           <b>{item.subject}</b>
           <span className={`cp-badge is-${item.status}`}>{STATUS_TEXT[item.status]}</span>
-          <small>{item.unitCount ? `${item.unitCount} ta mavzu` : 'Reja yöq'}</small>
+          <small>{item.unitCount ? `${item.unitCount} ta mavzu${item.authorName ? ` · ${item.authorName}` : ''}` : 'Reja yöq'}</small>
         </button>)}
       </nav>
 
@@ -155,6 +152,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
               <p>
                 <span className={`cp-badge is-${status}`}>{STATUS_TEXT[status]}</span>
                 {plan.sourceName && <span className="cp-meta">{plan.sourceName}</span>}
+                {plan.authorName && <span className="cp-meta">Kiritgan: {plan.authorName}</span>}
                 {plan.updatedAt && <span className="cp-meta">{dateText(plan.updatedAt)}</span>}
                 {dirty && <span className="cp-meta is-warn">Saqlanmagan özgariş bor</span>}
               </p>
@@ -176,7 +174,7 @@ export default function CoursePlansPage({ readOnly = false, sampleUrl = '/namuna
 
           {rows.length === 0 ? <div className="cp-empty">
             <b>{readOnly ? 'Bu fan uçun reja hali yuklanmagan' : 'Reja hali yuklanmagan'}</b>
-            <span>{readOnly ? 'Imtihonçi yuklagaç, mavzular şu yerda çiqadi.' : 'Excel (.xlsx) yoki PDF yuklang: har mavzu alohida qatorda bölsin. Excel da birinçi qatorga «Mavzu» (ixtiyoriy «Daraja») deb yozing. Yoki mavzularni qölda qöşing.'}</span>
+            <span>{readOnly ? 'Imtihonçi yuklagaç, mavzular şu yerda çiqadi.' : 'Excel (.xlsx) yoki PDF yuklang: har mavzu alohida qatorda bölsin. Excel da birinçi qatorga «Mavzu» deb yozing. Yoki mavzularni qölda qöşing.'}</span>
             {!readOnly && <button type="button" className="cp-btn" onClick={addRow}><Plus size={16} />Mavzu qöşiş</button>}
           </div> : readOnly ? <ol className="cp-readlist">
             {rows.map((row, index) => <li key={row.key}><i>{index + 1}</i><span>{row.title}{(row.howToTeach || row.doneCriteria) && <span className="cp-guide-read">

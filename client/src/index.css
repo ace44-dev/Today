@@ -776,3 +776,7 @@ img {
 .admin-nav > div:first-child .admin-menu-title {
   margin-top: 0;
 }
+
+/* Keng jadvalda oxirgi ustun (tugmalar yoki asosiy summa) o'ng chetda doim ko'rinib turadi, qolgani yonga suriladi. */
+table.sticky-last th:last-child, table.sticky-last td:last-child { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -8px 0 12px -10px rgb(15 23 42 / 25%); }
+table.sticky-last thead th:last-child { background: inherit; background-color: #f9fafb; }

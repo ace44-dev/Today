@@ -67,7 +67,7 @@ export default function TeacherRatingPage({ embedded = false }: { embedded?: boo
               <p className="truncate text-lg font-bold text-gray-900">{best.fullName}
                 <span className="ml-2 text-sm font-medium text-gray-500">{best.counted ? `1-uriniş: ${pct(best.firstAvg)} · ` : ""}{best.students} öquvçi · {best.groups} guruh</span>
               </p>
-            ) : <p className="text-base font-semibold text-gray-500">Hali aniqlanmadi: öqituvçilarda öquvçi yöq.</p>}
+            ) : <p className="text-base font-semibold text-gray-500">Hali aniqlanmadi: öquvçilarning uy vazifasi testlari natijasi kerak.</p>}
           </div>
         </section>
       )}

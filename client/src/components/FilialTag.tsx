@@ -38,3 +38,16 @@ export default function FilialTag({ id }: { id?: number | null }) {
     </span>
   );
 }
+
+/** Filial nomi oçiq matn bilan (masalan "Şovot"). Ro'yxatlarda alohida ustun uçun; filial topilmasa "—". */
+export function FilialName({ id }: { id?: number | null }) {
+  const [filials, setFilials] = useState<FilialLite[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    cache ??= getMyFilials().catch(() => { cache = null; return []; });
+    void cache.then((list) => alive && setFilials(list));
+    return () => { alive = false; };
+  }, []);
+  const name = id ? filials?.find((item) => item.id === id)?.name : undefined;
+  return <span className="whitespace-nowrap text-gray-700">{name ?? "—"}</span>;
+}

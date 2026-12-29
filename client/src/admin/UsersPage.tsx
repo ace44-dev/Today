@@ -79,6 +79,8 @@ export default function UsersPage() {
 
   async function changeRole(user: StaffUser, role: StaffUser["role"]) {
     setActionError("");
+    // Bitta tasodifiy bosish xodimning panelini almashtirib yubormasin.
+    if (!window.confirm(`${user.fullName}: rol «${roleLabel(user.role)}» dan «${roleLabel(role)}» ga özgartirilsinmi?\nXodimning paneli va huquqlari almaşadi.`)) return;
     // Yangi rol filial talab qilsa-yu, xodimda aniq filial bo'lmasa: tahrirlash oynasida filial tanlanadi.
     if (needsFilialChoice(user, role)) {
       setEditing({ user, nextRole: role });
@@ -151,7 +153,7 @@ export default function UsersPage() {
           <p className="p-10 text-center text-sm text-gray-500">{hasFilters ? "Heç narsa topilmadi. Filtr yoki qidiruvni özgartirib köring." : "Xodimlar hozirça yöq."}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="sticky-last w-full min-w-[900px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr><th className="px-5 py-4">Xodim</th><th className="px-5 py-4">Rol</th><th className="px-5 py-4">Filial</th><th className="px-5 py-4">Holati</th><th className="px-5 py-4">Oxirgi kiriş</th><th className="px-5 py-4">Qöşilgan</th><th className="px-5 py-4">Amal</th></tr>
               </thead>
@@ -303,13 +305,14 @@ function CredentialsView({ email, password, onClose }: { email: string; password
   );
 }
 
-function CreateUserDialog({ onClose, onCreated, filials }: { onClose: () => void; onCreated: () => void; filials: FilialFull[] }) {
+/** Yangi xodim oynasi: Xodimlar va Öqituvçilar sahifasi bir xil formadan foydalanadi (fan, filial, smena shu yerda). */
+export function CreateUserDialog({ onClose, onCreated, filials, initialRole = "manager" }: { onClose: () => void; onCreated: () => void; filials: FilialFull[]; initialRole?: StaffUser["role"] }) {
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<StaffUser["role"]>("manager");
+  const [role, setRole] = useState<StaffUser["role"]>(initialRole);
   const [profile, setProfile] = useState<Profile>(emptyProfile());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

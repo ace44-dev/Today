@@ -40,4 +40,8 @@ describe('pickTeacherOfPeriod', () => {
     expect(pickTeacherOfPeriod(rankTeachers([row(1, 0, 0, null, 0)]))).toBeNull();
     expect(pickTeacherOfPeriod([])).toBeNull();
   });
+
+  it('hech kimda test natijasi bo‘lmasa, o‘quvchi ko‘pligi uchun "oy o‘qituvchisi" e’lon qilinmaydi', () => {
+    expect(pickTeacherOfPeriod(rankTeachers([row(1, 58, 2, null, 0), row(2, 56, 6, null, 0)]))).toBeNull();
+  });
 });

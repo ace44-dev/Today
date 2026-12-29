@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import MonthSwitch from "../admin/MonthSwitch";
 import { Banknote } from "lucide-react";
 import { getLessonPay, type LessonPay } from "./makeupsApi";
 import { uzNum } from "../lib/num";
@@ -21,7 +22,7 @@ export default function LessonPayCard() {
     <section aria-label="Dars tölovi" className="my-4 rounded-2xl border border-gray-200 bg-white p-5 text-gray-900 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-base font-bold"><Banknote size={18} /> Dars tölovi</h3>
-        <input type="month" value={period} max={currentPeriod()} onChange={(event) => event.target.value && setPeriod(event.target.value)} className="h-9 rounded-lg border border-gray-200 px-2 text-sm" aria-label="Davr" />
+        <MonthSwitch value={period} onChange={setPeriod} />
       </div>
       <p className="mt-1 text-sm text-gray-500">Stavka: {sum(data.settings.teacherRate)} (bitta öquvçining bitta darsi uçun).</p>
       {teacher && (

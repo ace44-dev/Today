@@ -72,20 +72,32 @@ export class BookEconomicsService {
     return { range: { from, to }, central, ...summarizeBooks(rows, supplier) };
   }
 
-  /** Xarajatlar statistikasi: kategoriya bo'yicha ulush va o'zgarish, eng katta xarajatlar, 12 oylik dinamika, filiallar kesimi. */
+  /**
+   * Xarajatlar statistikasi: kategoriya ulushi, cheki yo'q xarajatlar (nazorat uchun), kim qancha yozgani,
+   * oxirgi xarajatlar, 12 oylik dinamika va filiallar kesimi.
+   */
   async expenses(scope: FilialScope, fromInput?: string, toInput?: string) {
-    const { from, to, prevFrom, prevTo } = this.range(fromInput, toInput);
+    const { from, to } = this.range(fromInput, toInput);
     const where = `(e.filial_id IS NULL OR e.filial_id = ANY($3::int[]))`;
-    const [cats, prevCats, top, months, byFilial] = await Promise.all([
+    const [cats, noReceipt, byAuthor, top, months, byFilial] = await Promise.all([
       this.dataSource.query<{ label: string; count: number; amount: number }[]>(
         `SELECT e.category AS label, COUNT(*)::int AS count, SUM(e.amount)::float8 AS amount FROM expenses e
           WHERE e.spent_at BETWEEN $1::date AND $2::date AND ${where} GROUP BY 1 ORDER BY 3 DESC`,
         [from, to, scope.ids],
       ),
-      this.dataSource.query<{ label: string; amount: number }[]>(
-        `SELECT e.category AS label, SUM(e.amount)::float8 AS amount FROM expenses e
-          WHERE e.spent_at BETWEEN $1::date AND $2::date AND ${where} GROUP BY 1`,
-        [prevFrom, prevTo, scope.ids],
+      // Cheki (rasmi) yuklanmagan xarajatlar: pul nimaga ketgani isbotlanmagan, Yoshulli shularni tekshiradi.
+      this.dataSource.query<{ count: number; amount: number }[]>(
+        `SELECT COUNT(*)::int AS count, COALESCE(SUM(e.amount), 0)::float8 AS amount FROM expenses e
+          WHERE e.spent_at BETWEEN $1::date AND $2::date AND ${where} AND COALESCE(btrim(e.receipt_url), '') = ''`,
+        [from, to, scope.ids],
+      ),
+      // Kim qancha xarajat yozgani (masalan moliyachi va filial rahbari): bir odamda ko'p chiqim bo'lsa darrov ko'rinadi.
+      this.dataSource.query<{ name: string; count: number; amount: number; noReceipt: number }[]>(
+        `SELECT COALESCE(u.full_name, 'Nomaʼlum') AS name, COUNT(*)::int AS count, SUM(e.amount)::float8 AS amount,
+                COUNT(*) FILTER (WHERE COALESCE(btrim(e.receipt_url), '') = '')::int AS "noReceipt"
+           FROM expenses e LEFT JOIN users u ON u.id = e.created_by
+          WHERE e.spent_at BETWEEN $1::date AND $2::date AND ${where} GROUP BY 1 ORDER BY 3 DESC`,
+        [from, to, scope.ids],
       ),
       this.dataSource.query<{ id: number; date: string; category: string; note: string; amount: number }[]>(
         `SELECT e.id, e.spent_at::text AS date, e.category, e.note, e.amount::float8 AS amount FROM expenses e
@@ -108,14 +120,13 @@ export class BookEconomicsService {
         : Promise.resolve([]),
     ]);
     const total = cats.reduce((sum, row) => sum + row.amount, 0);
-    const prevTotal = prevCats.reduce((sum, row) => sum + row.amount, 0);
-    const prevMap = new Map(prevCats.map((row) => [row.label, row.amount]));
     return {
       range: { from, to },
       total,
-      prevTotal,
       count: cats.reduce((sum, row) => sum + row.count, 0),
-      categories: cats.map((row) => ({ ...row, share: pct(row.amount, total), prev: prevMap.get(row.label) ?? 0 })),
+      noReceipt: noReceipt[0] ?? { count: 0, amount: 0 },
+      byAuthor,
+      categories: cats.map((row) => ({ ...row, share: pct(row.amount, total) })),
       top,
       months,
       byFilial,

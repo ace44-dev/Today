@@ -12,7 +12,7 @@ import DayInput from "./DayInput";
 
 const ROLE: Record<string, string> = {
   superadmin: "Yoshulli", manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi",
-  teacher: "Öqituvçi", support_teacher: "Support teacher", head_teacher: "Head teacher", examiner: "Imtihonçi", author: "Savol tuzuvçi",
+  teacher: "Öqituvçi", support_teacher: "Support öqituvçi", head_teacher: "Bosh öqituvçi", examiner: "Imtihonçi", author: "Savol tuzuvçi",
   hr: "HR", yurist: "Yurist", warehouse: "Ombor", branch: "Filial", sales: "Sotuv", project_manager: "Loyihalar",
 };
 const DEPARTMENTS: Department[] = ["finance", "hr", "manager", "academic", "legal", "superadmin"];

@@ -41,6 +41,7 @@ function Card({ icon, title, children }: { icon: React.ReactNode; title: string;
 
 function CenterCard() {
   const [centerName, setCenterName] = useState("");
+  // Telefon va manzil Sayt ma'lumotlarida tahrirlanadi; bu yerda faqat saqlangan qiymat qaytariladi.
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [capacity, setCapacity] = useState(DEFAULT_GROUP_CAPACITY);
@@ -84,12 +85,7 @@ function CenterCard() {
         <label className="block text-sm font-semibold text-gray-700">Markaz nomi
           <input required maxLength={150} disabled={!loaded} value={centerName} onChange={(e) => setCenterName(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
-        <label className="block text-sm font-semibold text-gray-700">Telefon
-          <input maxLength={50} disabled={!loaded} value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1.5 ${inputClass}`} />
-        </label>
-        <label className="block text-sm font-semibold text-gray-700">Manzil
-          <input maxLength={300} disabled={!loaded} value={address} onChange={(e) => setAddress(e.target.value)} className={`mt-1.5 ${inputClass}`} />
-        </label>
+        <p className="text-xs text-gray-500">Telefon va manzil «Sayt ma’lumotlari» bölimida yoziladi.</p>
         <label className="block text-sm font-semibold text-gray-700">Yangi guruh uçun standart siğim
           <select required disabled={!loaded} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`}>
             {GROUP_CAPACITIES.map((n) => <option key={n} value={n}>{n} öquvçi</option>)}

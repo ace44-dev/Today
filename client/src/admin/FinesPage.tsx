@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import MonthSwitch from "./MonthSwitch";
+import { currentMonth } from "./monthPeriod";
 import { MonitorPlay, CalendarCheck, ClipboardList, ListChecks, CalendarX2, ClipboardX, Clock, Coffee, DoorOpen, Gavel, LogOut, Plane, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import {
@@ -130,8 +132,8 @@ export default function FinesPage() {
           <p className="mt-0.5 text-sm text-gray-500">Oylik hisoblanganda yoziladi. Nohaq jarimani bekor qilsangiz, oylik qayta hisoblanadi.</p>
         </div>
         <div className="flex items-center gap-2">
-          <input type="month" className={`${inputClass} w-44`} value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Oy" />
-          <button type="button" className={secondaryButton} onClick={() => setMonth("")}>Hammasi</button>
+          {month ? <MonthSwitch value={month} onChange={setMonth} /> : <button type="button" className={secondaryButton} onClick={() => setMonth(currentMonth())}>Oy böyiça</button>}
+          <button type="button" className={month ? secondaryButton : `${secondaryButton} !bg-gray-900 !text-white`} onClick={() => setMonth("")}>Hammasi</button>
         </div>
       </div>
       <ErrorNote message={error} />

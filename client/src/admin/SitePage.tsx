@@ -72,7 +72,7 @@ export default function SitePage() {
           <p>Asosiy saytdagi öqituvçilar va aloqa ma’lumotlari.</p>
         </div>
         <button type="button" onClick={() => setEditing("new")} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
-          <Plus size={16} /> Yangi öqituvçi
+          <Plus size={16} /> Saytga öqituvçi qöşiş
         </button>
       </div>
 

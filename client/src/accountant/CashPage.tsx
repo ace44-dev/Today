@@ -46,7 +46,7 @@ export default function CashPage() {
 
   return (
     <div>
-      <PageHeader icon={<Coins size={20} />} title="Kassa"
+      <PageHeader icon={<Coins size={20} />} title={role === "superadmin" ? "Kassa nazorati" : "Kassa"}
         description={`Qo‘lingizdagi naqd pul: olingan naqd tölovlar, topshirilgan pul, naqd berilgan oylik va xarajatlar.${mine?.startDate ? ` Hisob ${fmt(mine.startDate)} dan boşlanadi.` : ""}`} />
       <ErrorNote message={error} />
       {mine && role !== "superadmin" && <MyCashCard data={mine} onDone={load} />}
@@ -182,7 +182,7 @@ function Overview({ data, from, to, setFrom, setTo }: { data: CashOverview; from
         <Stat label="Naqd berilgan oylik" value={data.totals.paidOut} />
       </div>
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-        <table className="w-full min-w-[960px] whitespace-nowrap text-sm">
+        <table className="sticky-last w-full min-w-[960px] whitespace-nowrap text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500">
             <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Olgan naqd</th><th className="px-3 py-2.5 text-right">Qabul qilgan</th>
               <th className="px-3 py-2.5 text-right">Topshirgan</th><th className="px-3 py-2.5 text-right">Yo‘lda</th><th className="px-3 py-2.5 text-right">Oylik / xarajat</th><th className="px-4 py-2.5 text-right">Qo‘lida</th></tr>

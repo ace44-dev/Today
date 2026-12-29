@@ -29,6 +29,7 @@
 .an-error { margin: 0; padding: 12px 16px; border: 1px solid #f3c6bd; border-radius: 12px; background: #fdeceb; color: #b4412f; font-size: 14px; }
 .an-note { margin: 0; padding: 10px 14px; border: 1px solid #dfe6f1; border-radius: 12px; background: #f5f8fc; color: #526079; font-size: 13px; }
 .an-skeleton { height: 420px; border-radius: 16px; background: linear-gradient(90deg, #eaeff6, #f5f8fc, #eaeff6); background-size: 200% 100%; animation: an-shimmer 1.2s linear infinite; }
+.an-skeleton.cd-loading { display: grid; place-items: center; color: #4f6b59; font-size: 14px; font-weight: 600; }
 @keyframes an-shimmer { to { background-position: -200% 0; } }
 .an-spin { animation: an-rot .8s linear infinite; }
 @keyframes an-rot { to { transform: rotate(360deg); } }
@@ -206,3 +207,11 @@
 .an-profit td small { color: #6b7280; font-weight: 400; }
 .an-profit tr.is-total td { font-weight: 700; border-top: 1px solid #e5e7eb; }
 .an-profit tr.is-result td { font-size: 16px; font-weight: 800; border-top: 2px solid #111827; }
+
+/* Bosh sahifa: sana oralig'i sarlavha qatorida, Yangilaş yonida. */
+.cd-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.cd-head-actions .cd-dates { display: flex; align-items: center; gap: 8px; }
+.cd-head-actions .cd-dates input { width: 132px; }
+
+/* Xarajatlar nazorati: çeksiz xarajat soni qizil. */
+.an-table td.an-bad { color: #b42318; font-weight: 700; }

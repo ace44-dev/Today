@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Trophy, LogIn, Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { Trophy, LogIn, Scale, MonitorPlay, Landmark, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -25,10 +25,10 @@ const ROLE_LABELS: Record<AppRole, string> = {
   accountant: "Buxgalter",
   hr: "HR",
   head_manager: "Bosh menejer",
-  chief_accountant: "Bosh moliyachi",
-  head_teacher: "Head teacher",
+  chief_accountant: "Bosh moliyaçi",
+  head_teacher: "Bosh öqituvçi",
   sales: "Sotuv", project_manager: 'Loyihalar menejeri',
-  support_teacher: "Support teacher",
+  support_teacher: "Support öqituvçi",
   warehouse: "Ombor mudiri",
   branch: "Filial",
   tablet: "Imtihon planşeti",
@@ -82,12 +82,7 @@ const navigation: NavItem[] = [
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öqituvçilar reytingi", path: "/admin/teacher-rating", icon: Trophy, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öquvçilar", path: "/admin/roster", icon: GraduationCap, roles: OWNER },
-  { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff, roles: OWNER },
-  { section: "ÖQUV", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, roles: OWNER },
-  { section: "ÖQUV", label: "Kurs rejasi", path: "/admin/course-plans", icon: BookOpenCheck, roles: OWNER },
-  { section: "ÖQUV", label: "Mavzu testlari", path: "/admin/topic-tests", icon: ListChecks, roles: OWNER },
-  { section: "ÖQUV", label: "Natijalar (tekşiruv)", path: "/admin/results", icon: FileCheck2, roles: OWNER },
-  { section: "ÖQUV", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap, roles: OWNER },
+  { section: "ÖQUV", label: "Guruhlar", path: "/admin/group-hub", icon: BookOpenCheck, roles: OWNER },
   { section: "ÖQUV", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: OWNER },
   { section: "ÖQUV", label: "Dökon", path: "/admin/shop", icon: Gift, roles: OWNER },
   { section: "ÖQUV", label: "Kitoblar", path: "/admin/books", icon: BookMarked, roles: OWNER },
@@ -99,7 +94,6 @@ const navigation: NavItem[] = [
   { section: "IMTIHON", label: "Natijalar", path: "/admin/exam/results", icon: CircleCheckBig, roles: EXAMINER },
   { section: "SAYT", label: "Kurslar", path: "/admin/courses", icon: BookOpen, roles: OWNER },
   { section: "SAYT", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: OWNER },
-  { section: "SAYT", label: "Arizalar", path: "/admin/applications", icon: ClipboardList, roles: OWNER },
   { section: "TIZIM", label: "Röyxatlar", path: "/admin/lists", icon: ListChecks, roles: OWNER },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: OWNER },
 ];

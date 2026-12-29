@@ -12,7 +12,7 @@ import { panelPath, moduleUrl } from "../services/subdomains";
 import { useLegal } from "../legal/useLegal";
 import DayInput from "../components/DayInput";
 import { money } from "./ui";
-import { Columns, Funnel } from "./analytics-charts";
+import { Funnel } from "./analytics-charts";
 import { BooksSection, ExpensesSection } from "./AnalyticsBooksExpenses";
 import { compact, pctText, share } from "./analytics-utils";
 import "./analytics.css";
@@ -24,18 +24,7 @@ import "./ceo-dashboard.css";
  */
 
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-const shift = (days: number) => { const d = new Date(); d.setDate(d.getDate() - days); return iso(d); };
 const monthStart = () => { const d = new Date(); return iso(new Date(d.getFullYear(), d.getMonth(), 1)); };
-const PRESETS: { id: string; label: string; from: () => string }[] = [
-  { id: "today", label: "Bugun", from: () => iso(new Date()) },
-  { id: "7", label: "7 kun", from: () => shift(6) },
-  { id: "month", label: "Şu oy", from: monthStart },
-  { id: "30", label: "30 kun", from: () => shift(29) },
-  { id: "90", label: "3 oy", from: () => shift(89) },
-  { id: "365", label: "1 yil", from: () => shift(364) },
-];
-const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyun", "iyul", "avg", "sen", "okt", "noy", "dek"];
-const monthName = (key: string) => MONTHS[Number(key.slice(5, 7)) - 1] ?? key;
 const fullDate = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
 const som = (value: number) => `${value < 0 ? "−" : ""}${compact(Math.abs(value))} söm`;
 const greeting = () => {
@@ -80,7 +69,6 @@ function Card({ title, note, link, children, wide }: { title: string; note?: str
 export default function AdminDashboard() {
   const user = getAdminUser();
   const legal = useLegal();
-  const [preset, setPreset] = useState("month");
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(iso(new Date()));
   const [data, setData] = useState<Analytics | null>(null);
@@ -112,11 +100,6 @@ export default function AdminDashboard() {
     getTaskStats().then(setTasks).catch(() => undefined);
   }, []);
 
-  function choose(id: string) {
-    const item = PRESETS.find((p) => p.id === id);
-    if (!item) return;
-    setPreset(id); setFrom(item.from()); setTo(iso(new Date()));
-  }
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -154,7 +137,6 @@ export default function AdminDashboard() {
 
   const sales = daily?.sales;
   const cohort = data?.extra.students.cohort;
-  const intake = data?.extra.students.history ?? [];
   const filials = data?.filials ?? [];
 
   return (
@@ -164,23 +146,19 @@ export default function AdminDashboard() {
           <h2>{greeting()}{user?.fullName ? `, ${user.fullName.split(" ")[0]}` : ""}</h2>
           <p>{data ? `${fullDate(data.range.from)} — ${fullDate(data.range.to)}: pul, öquvçilar va e’tibor talab qiladigan işlar.` : "Markazning holati bir joyda."}</p>
         </div>
-        <button type="button" className="an-btn" onClick={() => void load(from, to)} disabled={loading}><RefreshCw size={16} className={loading ? "an-spin" : ""} />Yangilaş</button>
+        <div className="cd-head-actions">
+          <div className="an-dates cd-dates">
+            <DayInput aria-label="Boşlaniş sanasi" value={from} max={to} onChange={setFrom} />
+            <span>—</span>
+            <DayInput aria-label="Tugaş sanasi" value={to} min={from} onChange={setTo} />
+          </div>
+          <button type="button" className="an-btn" onClick={() => void load(from, to)} disabled={loading}><RefreshCw size={16} className={loading ? "an-spin" : ""} />Yangilaş</button>
+        </div>
       </header>
-
-      <div className="an-period">
-        <div className="an-presets">
-          {PRESETS.map((item) => <button key={item.id} type="button" className={preset === item.id ? "is-on" : ""} onClick={() => choose(item.id)}>{item.label}</button>)}
-        </div>
-        <div className="an-dates cd-dates">
-          <DayInput aria-label="Boşlaniş sanasi" value={from} max={to} onChange={(value) => { setFrom(value); setPreset("custom"); }} />
-          <span>—</span>
-          <DayInput aria-label="Tugaş sanasi" value={to} min={from} onChange={(value) => { setTo(value); setPreset("custom"); }} />
-        </div>
-      </div>
 
       {error && <p role="alert" className="cd-error">{error}</p>}
 
-      {!view ? <div className="an-skeleton" aria-busy="true" /> : (
+      {!view ? <div className="an-skeleton cd-loading" aria-busy="true">{!error && <span>Hisobot hisoblanmoqda: pul, öquvçilar va oyliklar…</span>}</div> : (
         <div className={loading ? "an-body is-loading" : "an-body"}>
           <section className="cd-money" aria-label="Pul">
             <MoneyCard tone="green" icon={<Banknote size={20} />} label="Jami tuşum" value={som(view.income)} to="/admin/finance?tab=payments"
@@ -272,12 +250,6 @@ export default function AdminDashboard() {
               </Card>
             )}
 
-            <Card title="Yangi öquvçilar" note="Oxirgi 12 oyda röyxatdan ötganlar" wide>
-              {intake.length === 0 ? <p className="cd-empty">Ma’lumot yöq.</p> : (
-                <Columns height={200} every={1} format={(v) => String(Math.round(v))}
-                  items={intake.map((row) => ({ label: monthName(row.month), tip: `${monthName(row.month)}: ${row.count} ta`, parts: [{ key: "n", name: "Yangi öquvçi", value: row.count, color: C.navy }] }))} />
-              )}
-            </Card>
           </div>
           <p className="cd-foot"><Wallet size={14} /> Tuşumlar, qarzdorlar va guruhlar ro‘yxati: kartani bosing.</p>
         </div>

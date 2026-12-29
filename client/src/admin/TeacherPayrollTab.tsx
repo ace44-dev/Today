@@ -156,7 +156,7 @@ export default function TeacherPayrollTab() {
 
       {data && (
         <section className="rounded-2xl border border-gray-200 bg-white p-5">
-          <h3 className="text-sm font-bold text-gray-900">Support teacherlar</h3>
+          <h3 className="text-sm font-bold text-gray-900">Support öqituvçilar</h3>
           <p className="mt-0.5 text-sm text-gray-500">O‘zlari ötgan qoldirilgan darslar uçun: har dars kurs narxi ÷ 12,5 × şu öquvçining foizi.</p>
           {data.supports.length === 0
             ? <p className="mt-3 text-sm text-gray-500">Bu oyda support ötgan qoldirilgan dars yöq.</p>

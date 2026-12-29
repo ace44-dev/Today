@@ -85,7 +85,7 @@ export default function FilialsSection() {
                 <div className="min-w-0 flex-1">
                   <span className={`block truncate text-sm font-medium ${item.isActive ? "text-gray-900" : "text-gray-400 line-through"}`}>{item.name}</span>
                   <span className="block truncate text-xs text-gray-500">
-                    {item.address || "Manzil kiritilmagan"} · {item.staffCount + item.lawyerCount} xodim · {item.groupCount} guruh{item.hostsExams ? " · imtihon o‘tadi" : ""}
+                    {item.address || "Manzil kiritilmagan"} · {item.staffCount + item.lawyerCount} xodim · {item.groupCount} guruh
                   </span>
                 </div>
                 {!item.isActive && <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500">Faol emas</span>}
@@ -93,8 +93,12 @@ export default function FilialsSection() {
                   <button type="button" className={secondaryButton} onClick={() => { setEditing(item.id); setDraftName(item.name); setDraftAddress(item.address ?? ""); setError(""); }}>
                     <Pencil className="h-4 w-4" /> Tahrir
                   </button>
-                  <button type="button" className={secondaryButton} disabled={busy} onClick={() => void run(() => updateFilial(item.id, { hostsExams: !item.hostsExams }))}>
-                    {item.hostsExams ? "Imtihonni o‘çirish" : "Imtihon o‘tkazsin"}
+                  <button type="button" role="switch" aria-checked={item.hostsExams} className={secondaryButton} disabled={busy}
+                    title="Kirish imtihoni şu filialda ötkaziladimi" onClick={() => void run(() => updateFilial(item.id, { hostsExams: !item.hostsExams }))}>
+                    <span aria-hidden="true" className={`relative inline-block h-5 w-9 rounded-full transition ${item.hostsExams ? "bg-green-600" : "bg-gray-300"}`}>
+                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${item.hostsExams ? "left-[18px]" : "left-0.5"}`} />
+                    </span>
+                    Imtihon ötadi
                   </button>
                   <button type="button" className={secondaryButton} disabled={busy} onClick={() => void run(() => updateFilial(item.id, { isActive: !item.isActive }))}>
                     {item.isActive ? "Faolsizlantiriş" : "Faollaştiriş"}

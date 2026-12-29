@@ -51,7 +51,7 @@ export default function SalariesPage() {
       <PageHeader
         icon={<Banknote size={24} />}
         title="Oyliklar"
-        description={view === "staff" ? "Faol xodimlarning oylik maoşini belgilang. Login va parolni “Xodimlar” bölimida berasiz." : "O‘qituvçi oyligi guruhidagi öquvçilar narxining foizi."}
+        description={view === "staff" ? "Faol xodimlarning oylik maoşini belgilang. Belgilanmagan xodim «Oylik beriş» röyxatiga çiqmaydi." : "O‘qituvçi oyligi guruhidagi öquvçilar narxining foizi."}
         actions={view === "staff" ? <button type="button" className={secondaryButton} onClick={() => reload()}><RefreshCw size={16} />Yangilaş</button> : undefined}
       />
       <div className="mb-4 flex gap-2" role="tablist">

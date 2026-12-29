@@ -14,7 +14,7 @@ import {
   type StudentStats,
   type StudentStatus,
 } from "../services/api";
-import FilialTag from "../components/FilialTag";
+import FilialTag, { FilialName } from "../components/FilialTag";
 import { getUserRole } from "../services/auth";
 import { panelPath } from "../services/subdomains";
 import CredentialsDialog from "./CredentialsDialog";
@@ -172,6 +172,7 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
                     <div className="min-w-0">
                       <Link to={panelPath(`/admin/students/${student.id}`)} className="block font-bold text-gray-900"><FilialTag id={student.filialId} />{student.fullName}</Link>
                       <a className="text-sm text-green-700" href={telHref(student.phone1)}>{displayPhone(student.phone1)}</a>
+                      <p className="text-xs text-gray-500">Filial: <FilialName id={student.filialId} /></p>
                     </div>
                     <StatusBadge status={student.status} />
                   </div>
@@ -190,10 +191,11 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
             })}
           </ul>
           <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[950px] text-left text-sm">
+            <table className="sticky-last w-full min-w-[950px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-5 py-4">Öquvçi</th>
+                  <th className="px-5 py-4">Filial</th>
                   <th className="px-5 py-4">Anketa</th>
                   <th className="px-5 py-4">Fanlar va natijalar</th>
                   <th className="px-5 py-4">Holati</th>
@@ -215,6 +217,7 @@ export default function StudentsPage({ mode = "admission" }: { mode?: StudentsMo
                         <p className="mt-1 text-xs text-gray-500">{student.grade}{student.school ? ` · ${schoolLabel(student.school, student.grade)}` : ""}</p>
                         {(student.psychFlags ?? 0) > 0 && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" title="Psixologik sörovnomada e’tibor talab qiladigan javoblar">⚑ {student.psychFlags} ta diqqat</span>}
                       </td>
+                      <td className="px-5 py-4"><FilialName id={student.filialId} /></td>
                       <td className="px-5 py-4"><CompletenessBadge value={student.completeness} muted={inGroup} /></td>
                       <td className="px-5 py-4">
                         {inGroup && student.testResults.length === 0 ? (

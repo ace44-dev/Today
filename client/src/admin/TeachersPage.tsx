@@ -2,11 +2,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, Copy, GraduationCap, KeyRound, Pencil, Plus, Power } from "lucide-react";
 import FilialTag from "../components/FilialTag";
 import { copyText } from "../lib/copyText";
-import { createStaffUser, getStaffUsersPage, resetStaffPassword, updateStaffUser, type StaffUser } from "../services/api";
-import { getMyFilials, type FilialLite } from "../services/filialApi";
-import { getActiveFilial } from "../services/filialStore";
+import { getStaffUsersPage, resetStaffPassword, updateStaffUser, type StaffUser } from "../services/api";
+import { getFilials, getMyFilials, type FilialFull, type FilialLite } from "../services/filialApi";
 import { assetUrl, uploadFile } from "../services/siteApi";
-import FileUpload from "./FileUpload";
+import { CreateUserDialog } from "./UsersPage";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 
@@ -34,9 +33,10 @@ export default function TeachersPage() {
   const [teachers, setTeachers] = useState<StaffUser[] | null>(null);
   const [filials, setFilials] = useState<FilialLite[]>([]);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<number | "new" | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [fullFilials, setFullFilials] = useState<FilialFull[]>([]);
   const [created, setCreated] = useState<Created | null>(null);
-  const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "", filialId: "", avatarUrl: "" });
   const [editing, setEditing] = useState<StaffUser | null>(null);
   const [edit, setEdit] = useState({ fullName: "", email: "", phone: "", filialId: "" });
   const [editError, setEditError] = useState("");
@@ -52,37 +52,9 @@ export default function TeachersPage() {
 
   useEffect(() => {
     void load();
-    getMyFilials().then((list) => {
-      setFilials(list);
-      const active = getActiveFilial();
-      const chosen = active && active !== "all" ? active : list.length === 1 ? String(list[0].id) : "";
-      setForm((current) => ({ ...current, filialId: current.filialId || chosen }));
-    }).catch(() => undefined);
+    getMyFilials().then(setFilials).catch(() => undefined);
+    getFilials().then((list) => setFullFilials(list.filter((item) => item.isActive))).catch(() => undefined);
   }, [load]);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy("new");
-    setError("");
-    try {
-      const result = await createStaffUser({
-        role: "teacher",
-        fullName: form.fullName.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim() || undefined,
-        password: form.password || undefined,
-        filialId: Number(form.filialId) || undefined,
-        avatarUrl: form.avatarUrl || undefined,
-      } as Parameters<typeof createStaffUser>[0]);
-      setCreated({ fullName: result.fullName, email: result.email, password: result.generatedPassword ?? form.password });
-      setForm((current) => ({ fullName: "", email: "", phone: "", password: "", filialId: current.filialId, avatarUrl: "" }));
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Öqituvçi yaratilmadi.");
-    } finally {
-      setBusy(null);
-    }
-  }
 
   async function act(teacher: StaffUser, action: "password" | "toggle" | "photo", photo?: string) {
     setBusy(teacher.id);
@@ -136,10 +108,11 @@ export default function TeachersPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader icon={<GraduationCap className="h-5 w-5" />} title="Öqituvçilar" description="Öqituvçi hisobini oçing: login, parol va rasm. Guruh va öquvçilar öz bölimlarida." />
+      <PageHeader icon={<GraduationCap className="h-5 w-5" />} title="Öqituvçilar" description="Öqituvçi hisobi: login, parol, fan va rasm. Guruh va öquvçilar öz bölimlarida."
+        actions={<button type="button" className={primaryButton} onClick={() => setAdding(true)}><Plus size={16} /> Yangi öqituvçi</button>} />
       <ErrorNote message={error} />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div>
         <section className="rounded-2xl border border-gray-200 bg-white">
           {!teachers ? (
             <p className="p-8 text-center text-sm text-gray-500" role="status">Yuklanmoqda…</p>
@@ -177,24 +150,9 @@ export default function TeachersPage() {
           )}
         </section>
 
-        <form onSubmit={submit} className="h-fit space-y-3 rounded-2xl border border-gray-200 bg-white p-5">
-          <h3 className="text-base font-semibold text-gray-900">Yangi öqituvçi</h3>
-          <FileUpload kind="image" label="Rasm (ixtiyoriy)" value={form.avatarUrl} onChange={(url) => setForm({ ...form, avatarUrl: url })} aspect="aspect-square" />
-          <input className={inputClass} required minLength={3} maxLength={150} value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} placeholder="Ism-familiya" aria-label="Ism-familiya" />
-          <input className={inputClass} required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="Login (email)" aria-label="Login (email)" autoComplete="off" />
-          <input className={inputClass} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Telefon (ixtiyoriy)" aria-label="Telefon" />
-          <input className={inputClass} minLength={8} maxLength={128} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="Parol (bo‘ş qolsa, tizim yaratadi)" aria-label="Parol" autoComplete="new-password" />
-          {needFilial && (
-            <select className={inputClass} required value={form.filialId} onChange={(event) => setForm({ ...form, filialId: event.target.value })} aria-label="Filial">
-              <option value="">Filialni tanlang</option>
-              {filials.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          )}
-          <button type="submit" className={`${primaryButton} w-full`} disabled={busy === "new" || form.fullName.trim().length < 3 || !form.email.trim()}>
-            <Plus size={16} /> {busy === "new" ? "Yaratilmoqda…" : "Öqituvçi qöşiş"}
-          </button>
-        </form>
       </div>
+
+      {adding && <CreateUserDialog initialRole="teacher" filials={fullFilials} onClose={() => setAdding(false)} onCreated={() => { setAdding(false); void load(); }} />}
 
       {editing && (
         <Dialog title="Öqituvçini tahrirlaş" description={editing.fullName} onClose={() => setEditing(null)} onSubmit={(event) => void saveEdit(event)}>

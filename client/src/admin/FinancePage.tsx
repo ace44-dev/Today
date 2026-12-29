@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Download, FileText, Gavel, Pencil, Plus, Receipt, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
 import { usePaymentMethods } from "../lib/paymentMethods";
@@ -52,12 +53,13 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
   const expensesOnly = only === "expenses";
   // superadminda xarajatlar alohida bo'limda, Moliya faqat pul tushumi, guruhlar va qarzdorlar
   const expensesTab = canSeeAll && !isAdmin;
-  const [tab, setTab] = useState<Tab>(() => {
-    if (expensesOnly) return "expenses";
-    const wanted = new URLSearchParams(window.location.search).get("tab");
-    if (wanted === "debts" || wanted === "payments" || wanted === "groups") return wanted;
-    return wanted === "expenses" && expensesTab ? wanted : "payments";
-  });
+  // Tab manzil satrida turadi (?tab=debts): havoladan kelganda va orqaga qaytganda ham töğri tab oçiladi.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("tab");
+  const tab: Tab = expensesOnly ? "expenses"
+    : wanted === "debts" || wanted === "payments" || wanted === "groups" ? wanted
+    : wanted === "expenses" && expensesTab ? "expenses" : "payments";
+  const setTab = (next: Tab) => setParams((current) => { const copy = new URLSearchParams(current); copy.set("tab", next); return copy; }, { replace: true });
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
   const [paymentQuery, setPaymentQuery] = useState("");
@@ -352,7 +354,7 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
                     <tr key={e.id}>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatIsoDate(e.spentAt)}</td>
                       <td className="px-5 py-4 font-semibold text-gray-900"><FilialTag id={e.filialId} />{e.category}</td>
-                      <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Çek</a>}</td>
+                      <td className="px-5 py-4 text-gray-600">{e.note || "—"}{e.receiptUrl && <a href={assetUrl(e.receiptUrl)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-green-700 hover:underline">Çek</a>}{!e.receiptUrl && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">Çek yöq</span>}{e.createdByName && <span className="block text-xs text-gray-400">Yozgan: {e.createdByName}</span>}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-900">{money(e.amount)}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-right">{isAdmin && <button type="button" aria-label="Xarajatni tahrirlaş" onClick={() => setEditing({ kind: "expense", row: e })} className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"><Pencil size={15} /></button>}{isAdmin && <button type="button" aria-label="Xarajatni öçiriş" onClick={() => void remove("expense", e.id)} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>}</td>
                     </tr>

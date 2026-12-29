@@ -7,9 +7,9 @@ export type PlanStatus = 'none' | 'draft' | 'active';
 export type TopicTestState = { level: number; questions: number; published: boolean };
 export type PlanUnit = { id?: number; position?: number; title: string; level: number | null; howToTeach?: string; doneCriteria?: string; tests?: TopicTestState[] };
 
-export type CoursePlanSummary = { subject: string; status: PlanStatus; unitCount: number; sourceName: string; updatedAt: string | null };
+export type CoursePlanSummary = { subject: string; status: PlanStatus; unitCount: number; sourceName: string; updatedAt: string | null; authorName?: string | null };
 
-export type CoursePlan = { subject: string; status: PlanStatus; sourceName: string; updatedAt: string | null; units: Array<PlanUnit & { id: number; position: number }> };
+export type CoursePlan = { subject: string; status: PlanStatus; sourceName: string; updatedAt: string | null; authorName?: string | null; units: Array<PlanUnit & { id: number; position: number }> };
 
 const path = (subject: string) => `/course-plans/${encodeURIComponent(subject)}`;
 

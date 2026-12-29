@@ -45,5 +45,6 @@ export function rankTeachers(rows: RatingRow[]): RankedRow[] {
 /** Oy (yoki yil) o'qituvchisi: birinchi o'rindagi, faqat o'quvchisi bor bo'lsa. */
 export function pickTeacherOfPeriod(ranked: RankedRow[]): RankedRow | null {
   const top = ranked[0];
-  return top && top.students > 0 ? top : null;
+  // Test natijasi (1-urinish) bo'lmasa g'olib yo'q: faqat o'quvchi soni bilan tanlanmaydi.
+  return top && top.students > 0 && top.counted ? top : null;
 }

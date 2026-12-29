@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { PageHeader } from '../admin/ui';
 import { ListChecks, RefreshCw } from 'lucide-react';
 import { getCoursePlan, listCoursePlans, type CoursePlan, type CoursePlanSummary, type TopicTestState } from '../services/coursePlansApi';
 import TopicTestsDialog from './TopicTestsDialog';
@@ -43,17 +44,13 @@ export default function TopicTestsPage() {
   const shown = onlyMissing ? units.filter((unit) => !allReady(unit.tests)) : units;
 
   return <div className="cp-page">
-    <header className="cp-head">
-      <div>
-        <h1><ListChecks size={22} /> Mavzu testlari</h1>
-        <p>Har mavzu uçun 3 darajali uy vazifasi testi. Mavzular «Mavzular» sahifasida kiritiladi.</p>
-      </div>
-      <button type="button" className="cp-icon" onClick={() => { void loadList(); void loadPlan(selected); }} aria-label="Yangilaş" title="Yangilaş"><RefreshCw size={16} /></button>
-    </header>
+    <PageHeader icon={<ListChecks size={20} />} title="Mavzu testlari"
+      description="Har mavzu uçun 3 darajali uy vazifasi testi. Mavzular «Mavzular» bölimida (kurs rejasi) kiritiladi."
+      actions={<button type="button" className="cp-icon" onClick={() => { void loadList(); void loadPlan(selected); }} aria-label="Yangilaş" title="Yangilaş"><RefreshCw size={16} /></button>} />
 
     {error && <p className="cp-alert" role="alert">{error}</p>}
     {subjects === null && !error && <div className="cp-skeleton" aria-busy="true"><i /><i /><i /></div>}
-    {subjects && subjects.length === 0 && !error && <div className="cp-empty"><b>Mavzular yöq</b><span>Avval «Mavzular» sahifasida fan uçun mavzularni kiriting, keyin şu yerda testlar tuziladi.</span></div>}
+    {subjects && subjects.length === 0 && !error && <div className="cp-empty"><b>Mavzular yöq</b><span>Avval «Mavzular» bölimida fan mavzulari kiritiladi, keyin şu yerda testlar tuziladi.</span></div>}
 
     {subjects && subjects.length > 0 && <div className="cp-layout">
       <nav className="cp-subjects" aria-label="Fanlar">

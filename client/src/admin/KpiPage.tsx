@@ -74,7 +74,7 @@ export default function KpiPage() {
       <PageHeader
         icon={<Gauge size={22} />}
         title="KPI"
-        description="KPI faqat iş töliq (100%) bajarilganda beriladi. Qaysi iş uçun qança KPI berilişini şu yerda belgilaysiz."
+        description="Qaysi iş uçun qança KPI berilişini şu yerda belgilaysiz. Oddiy KPI iş bajarilganda yoziladi, moliyaçi plan KPI’si esa plan foiziga qarab hisoblanadi."
       />
       {error && <ErrorNote message={error} />}
 

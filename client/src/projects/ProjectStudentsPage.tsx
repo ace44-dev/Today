@@ -35,7 +35,7 @@ export default function ProjectStudentsPage({ nav }: { nav?: ReactNode } = {}) {
 
   return (
     <div className="space-y-5">
-      <PageHeader icon={<Users className="h-5 w-5" />} title="Loyiha öquvçilari"
+      <PageHeader icon={<Users className="h-5 w-5" />} title="Davlat loyihalari (2+6)"
         description="2+6, UzEdu va Vaucher öquvçilari. Ular oddiy guruh, kassa va qarzdorlik röyxatiga kirmaydi."
         actions={canManage && <button type="button" className={primaryButton} onClick={() => setAdding(true)}><Plus size={16} />Öquvçi qöşiş</button>} />
       {nav}

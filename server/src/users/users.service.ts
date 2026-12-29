@@ -89,7 +89,9 @@ export class UsersService {
     const query = this.users
       .createQueryBuilder('u')
       .where('u.role IN (:...roles)', { roles: roles.length ? roles : ['__none__'] })
-      .orderBy('u.createdAt', 'DESC')
+      // Faol xodimlar oldin, o'chirilganlar oxirida; har guruh ichida yangisi tepada.
+      .orderBy('u.isActive', 'DESC')
+      .addOrderBy('u.createdAt', 'DESC')
       .addOrderBy('u.id', 'DESC');
     if (filters.active !== undefined) query.andWhere('u.isActive = :active', { active: filters.active });
     if (filters.filialId) {

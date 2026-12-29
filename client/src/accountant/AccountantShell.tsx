@@ -12,7 +12,7 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
-const ROLE_LABEL = { accountant: 'Moliyachi', chief_accountant: 'Bosh moliyachi', superadmin: 'Yoshulli' } as const;
+const ROLE_LABEL = { accountant: 'Moliyachi', chief_accountant: 'Bosh moliyaçi', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
@@ -36,7 +36,7 @@ export default function AccountantShell() {
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
     { label: 'Kassa', path: `${base}/cash`, icon: Coins, end: false },
     { label: 'Oylik beriş', path: `${base}/payouts`, icon: Banknote, end: false },
-    { label: 'Loyihalar (2+6)', path: `${base}/projects`, icon: Scale, end: false },
+    { label: 'Davlat loyihalari (2+6)', path: `${base}/projects`, icon: Scale, end: false },
     { label: 'Röyxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false },
     { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false },

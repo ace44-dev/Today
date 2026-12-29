@@ -118,6 +118,7 @@ const EndedGroupsPage = lazyPage(() => import('./admin/EndedGroupsPage'));
 const TeacherRetakesPage = lazyPage(() => import('./teacher/TeacherRetakesPage'));
 const TeacherKpiPage = lazyPage(() => import('./teacher/TeacherKpiPage'));
 const ResultsReviewPage = lazyPage(() => import('./admin/ResultsReviewPage'));
+const GroupsHubPage = lazyPage(() => import('./admin/GroupsHubPage'));
 const TeacherEventsPage = lazyPage(() => import('./teacher/TeacherEventsPage'));
 const TeacherProfilePage = lazyPage(() => import('./teacher/TeacherProfilePage'));
 const MessagesInboxPage = lazyPage(() => import('./admin/MessagesInboxPage'));
@@ -216,6 +217,7 @@ function panelRoutes(base: string) {
             <Route path="lesson-control" element={<LessonControlPage />} />
             <Route path="results" element={<ResultsReviewPage />} />
             <Route path="ended-groups" element={<EndedGroupsPage />} />
+            <Route path="group-hub" element={<GroupsHubPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="makeups" element={<MakeupsPage mode="manage" />} />
           </Route>

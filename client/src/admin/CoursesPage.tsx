@@ -10,6 +10,7 @@ import {
 	type CourseInput,
 } from '../services/api'
 import MoneyInput from '../components/MoneyInput';
+import { GROUP_TITLES, getCourseCatalog, type CatalogCourse } from '../services/courseCatalogApi';
 import { uzNum } from '../lib/num';
 
 const emptyForm: CourseInput = {
@@ -48,6 +49,8 @@ export default function CoursesPage() {
 	const [formOpen, setFormOpen] = useState(false)
 	const [editingId, setEditingId] = useState<number | null>(null)
 	const [form, setForm] = useState<CourseInput>(emptyForm)
+	// Kurs nomi bitta joydan olinadi: Röyxatlar → «Kurslar va narxlar» katalogi.
+	const [catalog, setCatalog] = useState<CatalogCourse[]>([])
 
 	const loadCourses = useCallback(async () => {
 		setLoading(true)
@@ -65,7 +68,22 @@ export default function CoursesPage() {
 
 	useEffect(() => {
 		void loadCourses()
+		getCourseCatalog().then(list => setCatalog(list.filter(item => item.isActive))).catch(() => undefined)
 	}, [loadCourses])
+
+	function pickCatalog(name: string) {
+		const item = catalog.find(c => c.name === name)
+		setForm(current => ({
+			...current,
+			title: name,
+			slug: editingId === null ? makeSlug(name) : current.slug,
+			category: item ? GROUP_TITLES[item.groupKey] : current.category,
+			price: item && item.monthlyPrice > 0 ? String(item.monthlyPrice) : current.price,
+		}))
+	}
+
+	const onSite = new Set(courses.map(c => c.title))
+	const choices = catalog.filter(c => !onSite.has(c.name) || c.name === form.title)
 
 	function openCreate() {
 		setEditingId(null)
@@ -196,19 +214,18 @@ export default function CoursesPage() {
 					</div>
 					<div className='grid gap-4 sm:grid-cols-2'>
 						<label className='text-sm font-semibold text-gray-700'>
-							Kurs nomi (daraja yozilmaydi)
-							<input
+							Kurs
+							<select
 								required
-								maxLength={150}
 								className={inputClass}
 								value={form.title}
-								onChange={e => {
-									setField('title', e.target.value)
-									if (editingId === null)
-										setField('slug', makeSlug(e.target.value))
-								}}
-								placeholder='Masalan, Turk tili'
-							/>
+								onChange={e => pickCatalog(e.target.value)}
+							>
+								<option value=''>Kursni tanlang</option>
+								{form.title && !choices.some(c => c.name === form.title) && <option value={form.title}>{form.title}</option>}
+								{choices.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+							</select>
+							<span className='mt-1 block text-xs font-normal text-gray-500'>Röyxat «Röyxatlar → Kurslar va narxlar» dan olinadi. Yangi kurs avval öşa yerga qöşiladi.</span>
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
 							Yönaliş
@@ -230,7 +247,7 @@ export default function CoursesPage() {
 								value={form.price}
 								onChange={e => setField('price', e.target.value)}
 							/>
-							<span className='mt-1 block text-xs font-normal text-gray-500'>Qabul katalogida (Röyxatlar) shu nomli kurs bo‘lsa, narx moliyaga ham yoziladi.</span>
+							<span className='mt-1 block text-xs font-normal text-gray-500'>Katalogdagi narx qöyiladi; özgartirsangiz moliyaga ham yoziladi.</span>
 						</label>
 						<label className='text-sm font-semibold text-gray-700'>
 							Davomiyligi (hafta)

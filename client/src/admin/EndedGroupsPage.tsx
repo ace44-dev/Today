@@ -58,7 +58,7 @@ function GroupsTab({ canConfirm }: { canConfirm: boolean }) {
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {groups.length === 0 && (
         <EmptyState icon={<GraduationCap className="h-6 w-6" />} title="Tugatilgan guruh yöq"
-          text="«Guruhlar» sahifasida guruh qatoridagi «Tugatiş» tugmasi bilan guruhni tugating: o‘qituvçiga natija kiritiş muddati beriladi." />
+          text="Guruh kursni tugatganda menejer uni «Tugatiş» tugmasi bilan yopadi. Şunda guruh şu yerga tuşadi va öqituvçiga natija kiritiş muddati beriladi." />
       )}
       {groups.map((group) => {
         const open = openId === group.id;

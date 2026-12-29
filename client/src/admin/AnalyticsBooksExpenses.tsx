@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { som, useLoaded } from "./analytics-loaded";
-import { BookOpen, Boxes, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { BookOpen, Boxes, FileWarning, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { getBookEconomics, getExpenseStats, type BookEconomics, type ExpenseStats } from "../services/academicApi";
 import { Columns, Num, Shares } from "./analytics-charts";
 import { compact, pctText } from "./analytics-utils";
@@ -73,32 +73,41 @@ export function BooksSection({ from, to }: { from: string; to: string }) {
   );
 }
 
-/** Xarajatlar statistikasi: kategoriya ulushi va o'zgarish, 12 oylik dinamika, eng katta xarajatlar, filiallar. */
+/** Xarajatlar nazorati: cheki yo'q xarajatlar, kim qancha yozgani, kategoriya ulushi, 12 oylik dinamika, filiallar. */
 export function ExpensesSection({ from, to, refreshKey = 0, withList = true }: { from: string; to: string; refreshKey?: number; withList?: boolean }) {
   const { data, error } = useLoaded<ExpenseStats>(() => getExpenseStats(from, to), `${from}|${to}|${refreshKey}`);
   if (error) return <p role="alert" className="an-error">{error}</p>;
   if (!data) return <div className="an-skeleton" aria-busy="true" style={{ height: 160 }} />;
-  const change = data.prevTotal > 0 ? Math.round(((data.total - data.prevTotal) / data.prevTotal) * 1000) / 10 : null;
   return (
     <>
-      <h3 className="an-section-title">Xarajatlar statistikasi</h3>
+      <h3 className="an-section-title">Xarajatlar nazorati</h3>
       <div className="an-kpis">
         <Kpi icon={<Receipt size={18} />} label="Jami xarajat" value={data.total} hint={`${data.count} ta xarajat`} tone="amber" />
-        <Kpi icon={<TrendingUp size={18} />} label="Oldingi davr" value={data.prevTotal} hint={change === null ? "taqqoslaş yöq" : `${change > 0 ? "+" : ""}${String(change).replace(".", ",")}% özgarişi`} tone={change !== null && change > 0 ? "red" : "navy"} />
+        <Kpi icon={<FileWarning size={18} />} label="Çeki yöq" value={data.noReceipt.amount} hint={data.noReceipt.count ? `${data.noReceipt.count} ta xarajatda çek rasmi yuklanmagan` : "hamma xarajatda çek bor"} tone={data.noReceipt.count ? "red" : "navy"} />
         <Kpi icon={<Wallet size={18} />} label="Eng katta kategoriya" value={data.categories[0]?.amount ?? 0} hint={data.categories[0] ? `${data.categories[0].label} · ${pctText(data.categories[0].share)}` : "xarajat yöq"} />
       </div>
       <div className="an-grid">
-        <Card title="Kategoriya böyiça" note="Uluş va oldingi davrga nisbatan özgariş" wide={!withList}>
+        <Card title="Kategoriya böyiça" note="Pulning qaysi turga qança ketgani">
           {data.categories.length === 0 ? <p className="an-empty">Bu davrda xarajat yöq.</p> : (
             <table className="an-table">
-              <thead><tr><th>Kategoriya</th><th>Summa</th><th>Uluş</th><th>Oldingi</th></tr></thead>
+              <thead><tr><th>Kategoriya</th><th>Summa</th><th>Uluş</th></tr></thead>
               <tbody>{data.categories.map((row) => (
-                <tr key={row.label}><td>{row.label}<small> · {row.count} ta</small></td><td>{som(row.amount)}</td><td>{pctText(row.share)}</td><td>{som(row.prev)}</td></tr>
+                <tr key={row.label}><td>{row.label}<small> · {row.count} ta</small></td><td>{som(row.amount)}</td><td>{pctText(row.share)}</td></tr>
               ))}</tbody>
             </table>
           )}
         </Card>
-        {withList && <Card title="Xarajatlar ro'yxati" note="Nimaga ketgani: sana, kategoriya va izoh (oxirgi 40 tasi)">
+        <Card title="Kim yozdi" note="Xarajatni kim kiritgani va çeksizlari">
+          {data.byAuthor.length === 0 ? <p className="an-empty">Bu davrda xarajat yöq.</p> : (
+            <table className="an-table">
+              <thead><tr><th>Xodim</th><th>Summa</th><th>Çeksiz</th></tr></thead>
+              <tbody>{data.byAuthor.map((row) => (
+                <tr key={row.name}><td>{row.name}<small> · {row.count} ta</small></td><td>{som(row.amount)}</td><td className={row.noReceipt ? "an-bad" : ""}>{row.noReceipt ? `${row.noReceipt} ta` : "—"}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+        </Card>
+        {withList && <Card title="Xarajatlar ro'yxati" note="Nimaga ketgani: sana, kategoriya va izoh (oxirgi 40 tasi)" wide>
           {data.top.length === 0 ? <p className="an-empty">Bu davrda xarajat yöq.</p> : (
             <table className="an-table">
               <thead><tr><th>Sana</th><th>Nimaga</th><th>Izoh</th><th>Summa</th></tr></thead>
@@ -108,7 +117,9 @@ export function ExpensesSection({ from, to, refreshKey = 0, withList = true }: {
         </Card>}
       </div>
       <Card title="Oxirgi 12 oy" note="Oylik xarajat" wide>
-        <Columns height={200} every={2} items={data.months.map((row) => ({ label: monthLabel(row.month), parts: [{ key: "e", name: "Xarajat", value: row.amount, color: "#d9a441" }] }))} />
+        {data.months.some((row) => row.amount > 0)
+          ? <Columns height={200} every={2} items={data.months.map((row) => ({ label: monthLabel(row.month), parts: [{ key: "e", name: "Xarajat", value: row.amount, color: "#d9a441" }] }))} />
+          : <p className="py-6 text-center text-sm text-gray-500">Oxirgi 12 oyda xarajat yozilmagan.</p>}
       </Card>
       {data.byFilial.length > 1 && (
         <Card title="Filiallar böyiça" note="Tanlangan davrda">
