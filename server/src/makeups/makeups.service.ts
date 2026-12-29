@@ -6,6 +6,7 @@ import { syncMakeups } from './makeups-sync.js';
 import { PERIOD, type AssignMakeupDto, type CompleteMakeupDto, type ScheduleMakeupDto, type UpdateMakeupSettingsDto } from './makeups.dto.js';
 import { PushService } from '../push/push.service.js';
 import { cabinFull, noShowPenalty } from './support-logic.js';
+import { awardKpi } from '../kpi/kpi-rules.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -254,6 +255,10 @@ export class MakeupsService {
         `UPDATE makeup_lessons SET status = 'done', topic = $2, note = $3, attended = true, completed_at = now(), completed_by = $4, updated_at = now() WHERE id = $1`,
         [id, topic, dto.note.trim(), actor.sub],
       );
+      // Support KPI: har yakunlangan qoldirilgan dars uchun (qoida yoqilgan va summasi bo'lsa); takroran yozilmaydi.
+      if (row.supportTeacherId) {
+        await awardKpi(manager, { userId: row.supportTeacherId, ruleKey: 'support_lesson_done', refType: 'makeup', refId: id, label: `Qoldirilgan dars: ${topic}` });
+      }
     });
     return this.one(id);
   }
