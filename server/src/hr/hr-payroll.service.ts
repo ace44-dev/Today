@@ -286,7 +286,7 @@ export class HrPayrollService {
     const [fails] = minPercent == null ? [{ n: 0 }] : await this.dataSource.query(
       `SELECT (SELECT count(*) FROM hr_exam_attempts WHERE employee_id = $1 AND NOT practice AND NOT needs_grading AND max_score > 0
                  AND to_char(submitted_at, 'YYYY-MM') = $2 AND score * 100.0 / max_score < $3)
-            + (SELECT count(*) FROM hr_tests WHERE employee_id = $1 AND status = 'done' AND percent IS NOT NULL
+            + (SELECT count(*) FROM hr_tests WHERE employee_id = $1 AND status = 'done' AND percent IS NOT NULL AND kind <> 'guide'
                  AND to_char(finished_at, 'YYYY-MM') = $2 AND percent < $3) AS n`,
       [emp.id, month, minPercent],
     );
@@ -295,8 +295,14 @@ export class HrPayrollService {
       `SELECT count(*)::int AS n FROM hr_exam_assignments a JOIN hr_exam_sessions s ON s.id = a.session_id
         WHERE a.employee_id = $1 AND (a.status = 'missed' OR (a.status = 'pending' AND s.ends_at < now()))
           AND to_char(s.ends_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $2`, [emp.id, month]);
-    // Yo'riqnoma jarimasiz (egasi qarori 26.12): kurs imtihoni yo'q, shuning uchun bu jarima endi yozilmaydi.
-    const courseFails = { n: 0 };
+    // Yo'riqnoma bo'yicha imtihon (HR belgilagan, onlayn yoki markazda): o'tolmagan yoki kirmagan har biri.
+    // Yo'riqnomaning o'zi (darslar va mashq) jarimasiz.
+    const [courseFails] = await this.dataSource.query(
+      `SELECT count(*)::int AS n FROM hr_guide_exam_assignments a JOIN hr_guide_exams x ON x.id = a.exam_id
+         LEFT JOIN hr_tests t ON t.id = a.test_id
+        WHERE a.employee_id = $1 AND x.cancelled_at IS NULL
+          AND ((a.status = 'missed' OR (a.status = 'pending' AND x.ends_at < now())) AND to_char(x.ends_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $2
+               OR a.status = 'done' AND t.passed = false AND to_char(t.finished_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $2)`, [emp.id, month]);
     // O'qituvchi darslari (xodim hisobi user_id orqali): kech boshlangan daqiqalar va hududdan tashqarida tugatilganlar.
     const [lessons] = await this.dataSource.query(
       `SELECT COALESCE(sum(l.late_min), 0)::int AS "lateMin", count(*) FILTER (WHERE l.end_outside)::int AS outside
@@ -389,7 +395,7 @@ export class HrPayrollService {
       leave: `${result.leaveExtraDays} kun ruxsat etilgandan ortiq ta'til`,
       exam: `${result.examFails} ta oylik fan imtihoni yoki test belgilangan natijadan past yoki imtihonga kirilmagan`,
       absent: `${result.absent} kun ruxsatsiz kelmadi`,
-      course: `${result.courseFails} ta yo‘riqnoma imtihonidan ötolmadi yoki topşirmadi`,
+      course: `${result.courseFails} ta yo‘riqnoma imtihonidan ötolmadi yoki vaqtida topşirmadi`,
       early: `Ruxsatsiz ${result.earlyMin} daqiqa erta ketdi (tanaffus hisoblanmadi)`,
       break: `Tanaffusdan jami ${result.breakLateMin} daqiqa kech qaytdi`,
       no_checkout: `${result.noCheckoutDays} kun chiqiş belgilanmadi`,

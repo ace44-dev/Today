@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, BookOpen, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users, Wand2,
+  ArrowDown, ArrowLeft, ArrowUp, BookOpen, ClipboardCheck, FileText, GraduationCap, Pencil, PlayCircle, Plus, Trash2, Upload, Users, Wand2,
 } from "lucide-react";
 import {
   addGuideLesson, createGuide, deleteGuide, deleteGuideLesson, getGuide, getGuideProgress, getHrStructure,
@@ -18,6 +18,7 @@ import QuestionFileTools from "../components/QuestionFileTools";
 import { QUESTION_RULE } from "../components/questionFormat";
 import { adminApi } from "../services/adminApi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
+import HrGuideExams from "./HrGuideExams";
 
 
 /**
@@ -31,6 +32,8 @@ export default function HrGuidesPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  const [view, setView] = useState<"sections" | "exams">(() => (new URLSearchParams(window.location.search).get("view") === "exams" ? "exams" : "sections"));
+  const [examCreating, setExamCreating] = useState(false);
 
   const load = useCallback(async () => {
     try { setGuides(await listGuides()); setError(""); } catch (e) { setError((e as Error).message); }
@@ -42,8 +45,17 @@ export default function HrGuidesPage() {
   return (
     <div className="space-y-5">
       <PageHeader icon={<BookOpen size={22} />} title="Yo‘riqnoma"
-        description="Har lavozimga öz yo‘riqnomasi: video, tavsif, PDF, rasm va dars testi. Köproq bilişi kerak bölgan lavozimga bölim yaratişda boşqa lavozim yo‘riqnomasini qöşasiz: masalan menejerga «Moliyaçi». Xodim Telegram panelida öqiydi, jarimasiz."
-        actions={<button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Bölim qöşiş</button>} />
+        description={view === "sections" ? "Har lavozimga öz yo‘riqnomasi: video, tavsif, fayllar va dars testi. Xodim Telegram'da öqiydi, bu jarimasiz." : "Yo‘riqnoma darslaridan imtihon: mavzu va savol sonini tanlaysiz, savollar dars testlaridan olinadi. Ötolmagan yoki kirmaganga jarima yoziladi."}
+        actions={view === "sections"
+          ? <button type="button" className={primaryButton} onClick={() => setCreating(true)}><Plus size={16} />Bölim qöşiş</button>
+          : <button type="button" className={primaryButton} onClick={() => setExamCreating(true)}><ClipboardCheck size={16} />Imtihon olish</button>} />
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
+        {([["sections", "Bölimlar va darslar"], ["exams", "Imtihonlar"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold ${view === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-50"}`}>{label}</button>
+        ))}
+      </div>
+      {view === "exams" ? <HrGuideExams creating={examCreating} onCloseCreate={() => setExamCreating(false)} /> : <>
       <ErrorNote message={error} />
       {guides === null ? <p className="py-10 text-center text-sm text-gray-500">Yuklanmoqda…</p>
         : guides.length === 0 ? (
@@ -72,6 +84,7 @@ export default function HrGuidesPage() {
             ))}
           </div>
         )}
+      </>}
       {creating && <CourseDialog guides={guides ?? []} structure={structure} onClose={() => setCreating(false)}
         onSaved={async (saved) => { setCreating(false); await load(); setOpenId(saved.id); }} />}
     </div>

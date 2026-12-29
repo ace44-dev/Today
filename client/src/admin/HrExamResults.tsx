@@ -14,7 +14,7 @@ export default function HrResultsPage() {
     <div className="space-y-5">
       <PageHeader icon={<ChartColumn size={20} />} title="Natijalar" description="Xodimlar topşirgan imtihon va testlar natijalari. Mashq natijalari bu yerda körinmaydi." />
       <div className="inline-flex gap-1 rounded-2xl border border-gray-200 bg-white p-1" role="tablist">
-        {([["exams", "Fan imtihonlari"], ["rating", "Reyting"], ["tests", "Sinov testlari"]] as const).map(([id, label]) => (
+        {([["exams", "Fan imtihonlari"], ["rating", "Reyting"], ["tests", "Sinov va yo‘riqnoma"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${view === id ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}>{label}</button>
         ))}
@@ -74,7 +74,7 @@ function TestResultsView() {
             <tr key={r.id} className="border-b border-gray-50 last:border-0">
               <td className="px-4 py-3"><span className="block font-semibold text-gray-900">{r.employeeName}</span><span className="block text-xs text-gray-500">{r.departmentName}</span></td>
               <td className="px-3 py-3 text-gray-700">{r.paperTitle ?? "—"}</td>
-              <td className="px-3 py-3 text-gray-700">{r.kind === "probation" ? "Yakuniy" : r.kind === "assigned" ? "Tayinlangan" : "Davriy"}</td>
+              <td className="px-3 py-3 text-gray-700">{r.kind === "probation" ? "Sinov testi" : r.kind === "guide" ? "Yo‘riqnoma imtihoni" : r.kind === "assigned" ? "Tayinlangan" : "Davriy"}</td>
               <td className="px-3 py-3 text-right tabular-nums"><Badge className={r.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}>{r.percent}% · {r.correct}/{r.total}</Badge></td>
               <td className="px-3 py-3 text-gray-700">{r.level ? levelLabel(r.level) : "—"}</td>
               <td className="px-3 py-3 text-gray-500">{r.finishedAt.slice(0, 10)}</td>

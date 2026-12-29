@@ -70,8 +70,8 @@ describe('attemptDeadline: imtihonda qolgan vaqt', () => {
   it('varaq 20 daqiqa, imtihon 11:00 da yopiladi: chegara 10:20', () => {
     expect(attemptDeadline(now, 20, new Date('2026-12-28T11:00:00Z'))?.toISOString()).toBe('2026-12-28T10:20:00.000Z');
   });
-  it('varaq 60 daqiqa, imtihon 10:15 da yopiladi: yopilish oldin keladi', () => {
-    expect(attemptDeadline(now, 60, new Date('2026-12-28T10:15:00Z'))?.toISOString()).toBe('2026-12-28T10:15:00.000Z');
+  it('boshlash oralig‘i 10:15 da yopiladi, lekin 10:00 da boshlagan xodim varaqdagi to‘liq 60 daqiqani oladi', () => {
+    expect(attemptDeadline(now, 60, new Date('2026-12-28T10:15:00Z'))?.toISOString()).toBe('2026-12-28T11:00:00.000Z');
   });
   it('faqat varaq vaqti (mashq): now + 30', () => {
     expect(attemptDeadline(now, 30, null)?.toISOString()).toBe('2026-12-28T10:30:00.000Z');

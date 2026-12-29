@@ -13,7 +13,7 @@ import type { FilialScope } from '../filials/filial-scope.js';
 
 type Kind = 'probation' | 'periodic' | 'assigned';
 /** Mijozga javobsiz yuboriladigan savol (to'g'ri javob serverda qoladi). */
-const publicItems = (items: TestItem[]) => items.map((item) => ({ text: item.text, options: item.options, level: item.level, imageUrl: item.imageUrl ?? null, kind: kindOf(item) }));
+export const publicItems = (items: TestItem[]) => items.map((item) => ({ text: item.text, options: item.options, level: item.level, imageUrl: item.imageUrl ?? null, kind: kindOf(item) }));
 /** To'g'ri javob chiqarilmasdan oldin: xodimga faqat tugagandan keyin ko'rsatiladi. */
 const mistakesOf = (items: TestItem[], answers: Answer[]) => items.flatMap((item, i) => {
   const kind = kindOf(item);
@@ -72,7 +72,7 @@ export class HrTestsService {
     const pay = await this.probation.resolveForEmployee(employeeId);
     const periodicBank = (await this.papersFor(emp, 'periodic')).length;
     const [grading] = await this.dataSource.query(`SELECT id FROM hr_tests WHERE employee_id = $1 AND status = 'grading' LIMIT 1`, [employeeId]);
-    const [active] = await this.dataSource.query(`SELECT id, kind FROM hr_tests WHERE employee_id = $1 AND status = 'active'`, [employeeId]);
+    const [active] = await this.dataSource.query(`SELECT id, kind FROM hr_tests WHERE employee_id = $1 AND status = 'active' AND kind <> 'guide'`, [employeeId]);
     const [assigned] = await this.dataSource.query(
       `SELECT a.id, p.title AS "paperTitle", p.duration_min AS "durationMin"
          FROM hr_test_assignments a JOIN hr_test_papers p ON p.id = a.paper_id
@@ -225,6 +225,7 @@ export class HrTestsService {
       `UPDATE hr_tests SET status = 'done', answers = $2, correct_count = $3, auto_correct = $3, percent = $4, level = $5, passed = $6, finished_at = now() WHERE id = $1`,
       [testId, JSON.stringify(clean), correct, percent, level, passed],
     );
+    await this.dataSource.query(`UPDATE hr_guide_exam_assignments SET status = 'done' WHERE test_id = $1 AND status = 'started'`, [testId]);
     return { id: testId, status: 'done' as const, correct, total, open: 0, percent, level, passed, passPercent: test.passPercent as number, mistakes: mistakesOf(items, clean) };
   }
 

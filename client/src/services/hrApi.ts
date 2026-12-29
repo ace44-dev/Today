@@ -209,11 +209,11 @@ export const saveFilialGeo = (id: number, body: { lat: number; lng: number; radi
   adminApi<FilialGeo>(`/hr/attendance/filial-geo/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 
 // ---- Maosh sozlamalari va sinov muddati ----
-export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty", "taskOverduePenalty"] as const;
+export const PAY_FIELDS = ["monthlySalary", "probationDays", "probationDailyPay", "testQuestionCount", "passPercent", "maxRetries", "testIntervalDays", "latePenaltyPerMin", "lateFreeMin", "vacationDaysPerYear", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty", "taskOverduePenalty"] as const;
 export type PayField = (typeof PAY_FIELDS)[number];
 export type PayLayer = Record<PayField, number | null>;
 /** Jarimalar sahifasidagi maydonlar (faqat superadmin). */
-export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty", "taskOverduePenalty"];
+export const FINE_FIELDS: readonly PayField[] = ["latePenaltyPerMin", "lateFreeMin", "latePenaltyPerTime", "leaveFreeDaysPerMonth", "leavePenaltyPerDay", "examMinPercent", "examPenalty", "absentPenaltyPerDay", "courseExamPenalty", "lateBigAfterMin", "lateBigPenalty", "earlyPenaltyPerMin", "breakPenaltyPerMin", "noCheckoutPenalty", "permitPenaltyPerMin", "permitDayPenalty", "lessonLatePerMin", "lessonOutsidePenalty", "weeklyReviewPenalty", "taskOverduePenalty"];
 /** Maoş va sinov sahifasidagi maydonlar. */
 export const SALARY_FIELDS: readonly PayField[] = PAY_FIELDS.filter((f) => !FINE_FIELDS.includes(f));
 export type PayScope = "global" | "position" | "employee";
@@ -236,7 +236,7 @@ export interface ProbationOverview {
   effective: Record<PayField, { value: number | null; source: PayScope | null }>;
   rounds: ProbationRound[];
   payments: ProbationPayment[];
-  tests: Array<{ id: number; kind: "probation" | "periodic" | "assigned"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }>;
+  tests: Array<{ id: number; kind: "probation" | "periodic" | "assigned" | "guide"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }>;
   /** Fan va til imtihonlari (mashq kirmaydi) va hali topşirilmagan tayinlashlar soni. */
   exams: Array<{ id: number; title: string; subject: string; score: number | null; maxScore: number | null; needsGrading: boolean; submittedAt: string; level: ExamLevel | null }>;
   pendingExams: number;
@@ -277,7 +277,7 @@ export interface PaperQuestion { id?: number; level: string | null; text: string
 export interface TestPaperFull extends Omit<TestPaper, "questions"> { questions: Array<PaperQuestion & { id: number }> }
 export interface PaperStats { taken: number; avgPercent: number | null; passRate: number | null; questions: Array<{ qid: number; shown: number; correctRate: number }> }
 export interface PaperMeta { title?: string; description?: string; status?: PaperStatus; purpose?: PaperPurpose; positionId?: number | null; durationMin?: number | null; passPercent?: number | null; questionCount?: number | null }
-export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic" | "assigned"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
+export interface TestResult { id: number; employeeId: number; employeeName: string; departmentName: string | null; paperTitle: string | null; kind: "probation" | "periodic" | "assigned" | "guide"; percent: number; level: string | null; passed: boolean; correct: number; total: number; finishedAt: string }
 
 export interface TestDepartment { id: number; name: string; papers: number; published: number; hiring: number; periodic: number }
 export const listTestDepartments = () => adminApi<TestDepartment[]>("/hr/tests/departments");
@@ -429,10 +429,6 @@ export interface ExamResults { items: ExamResultRow[]; summary: { total: number;
 export const listExamResults = (subject: string, q: string) =>
   adminApi<ExamResults>(`/hr/tests/exam-results?${new URLSearchParams({ ...(subject ? { subject } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`);
 /** Qurilmada (planşet yoki kompyuter) HR nazoratida topşirish: boşlash, varaq, topşirish va Speaking yozuvi. */
-/** Xodimning doimiy imtihon kirish kodi va paroli (planşetda `/xodim-imtihon` sahifasiga kirish uchun). */
-export interface ExamAccess { code: string; password: string }
-export const getEmployeeExamAccess = (employeeId: number) => adminApi<ExamAccess>(`/hr/tests/employee-access/${employeeId}`);
-export const resetEmployeeExamAccess = (employeeId: number) => adminApi<ExamAccess>(`/hr/tests/employee-access/${employeeId}/reset`, { method: "POST" });
 export const startExamOnDevice = (assignmentId: number) => adminApi<{ attemptId: number }>(`/hr/tests/exam-assignments/${assignmentId}/start-device`, { method: "POST" });
 export const deviceExamPaper = (attemptId: number) => adminApi<import("./examEventsApi").SittingPaper>(`/hr/tests/exam-device/${attemptId}/paper`);
 export const deviceSubmitExam = (attemptId: number, answers: Record<string, number | string>) =>
@@ -540,3 +536,24 @@ export const saveBirthdaySettings = (body: Partial<BirthdaySettings>) =>
   adminApi<BirthdaySettings>("/hr/birthdays/settings", { method: "PUT", body: JSON.stringify(body) });
 export const getBirthdaysSent = () => adminApi<BirthdaySent[]>("/hr/birthdays/sent");
 export const runBirthdays = () => adminApi<{ sent: number }>("/hr/birthdays/run", { method: "POST" });
+
+/* ---------------- Yo'riqnoma bo'yicha imtihon (ishlab turgan xodimlar) ---------------- */
+export interface GuideExamTopic { lessonId: number; title: string; guideId: number; guideTitle: string; available: number }
+export interface GuideExamRow {
+  id: number; title: string; passPercent: number; durationMin: number | null; startsAt: string; endsAt: string; mode: "online" | "offline";
+  room: string | null; filialName: string | null; questionCount: number; total: number; done: number; passed: number; missed: number;
+}
+export interface GuideExamPerson {
+  id: number; status: "pending" | "started" | "done" | "missed"; employeeId: number; name: string; positionName: string | null; filialName: string | null;
+  percent: number | null; passed: boolean | null; correct: number | null; total: number | null; finishedAt: string | null;
+}
+export interface GuideExamDetail { id: number; title: string; passPercent: number; plan: Array<{ lessonId: number; count: number; title: string }>; people: GuideExamPerson[] }
+export interface GuideExamInput {
+  plan: Array<{ lessonId: number; count: number }>; positionIds: number[]; employeeIds: number[]; passPercent: number; durationMin: number | null;
+  schedule: { date: string; from: string; to: string; mode: "online" | "offline"; filialId: number | null; room: string | null };
+}
+export const listGuideExamTopics = () => adminApi<GuideExamTopic[]>("/hr/guide-exams/topics");
+export const listGuideExams = () => adminApi<GuideExamRow[]>("/hr/guide-exams");
+export const getGuideExam = (id: number) => adminApi<GuideExamDetail>(`/hr/guide-exams/${id}`);
+export const createGuideExam = (input: GuideExamInput) => adminApi<{ id: number; title: string; employees: number }>("/hr/guide-exams", { method: "POST", body: JSON.stringify(input) });
+export const cancelGuideExam = (id: number) => adminApi<{ cancelled: number }>(`/hr/guide-exams/${id}`, { method: "DELETE" });

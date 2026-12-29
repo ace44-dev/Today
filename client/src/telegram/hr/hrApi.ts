@@ -93,7 +93,7 @@ export async function mgSelfieUrl(token: string, id: number, kind: 'in' | 'out')
   return URL.createObjectURL(await response.blob());
 }
 
-export type HrTestKind = 'probation' | 'periodic' | 'assigned';
+export type HrTestKind = 'probation' | 'periodic' | 'assigned' | 'guide';
 export type HrTestDue = {
   hasBank: boolean; probationFinal: boolean; periodic: boolean;
   /** Imtihonchi yoki HR tayinlagan aniq imtihon. */
@@ -114,7 +114,18 @@ export type HrPracticeExam = { id: number; title: string; subject: string; durat
 export const hrExamPractice = (token: string) => request<HrPracticeExam[]>('/hr/me/exam-practice', token);
 export const hrStartExamPractice = (token: string, paperId: number) => request<{ attemptId: number }>(`/hr/me/exam-practice/${paperId}/start`, token, { method: 'POST' });
 export const hrMyExams = (token: string) => request<HrExamItem[]>('/hr/me/exams', token);
-export const hrStartExam = (token: string, assignmentId: number) => request<{ attemptId: number }>(`/hr/me/exams/${assignmentId}/start`, token, { method: 'POST' });
+type GeoBody = { lat: number; lng: number; accuracy: number } | null;
+/** Markazdagi imtihon uchun telefon joylashuvi yuboriladi (server filial ichidaligini tekshiradi). */
+export const hrStartExam = (token: string, assignmentId: number, coords: GeoBody = null) =>
+  request<{ attemptId: number }>(`/hr/me/exams/${assignmentId}/start`, token, { method: 'POST', headers: json, body: JSON.stringify(coords ?? {}) });
+/* ---------------- Yo'riqnoma bo'yicha imtihon (HR belgilagan) ---------------- */
+export type HrGuideExamItem = {
+  id: number; status: 'pending' | 'started' | 'done' | 'missed'; title: string; startsAt: string; endsAt: string; durationMin: number | null;
+  passPercent: number; mode: 'online' | 'offline'; place: string; percent: number | null; passed: boolean | null; questionCount: number;
+};
+export const hrMyGuideExams = (token: string) => request<HrGuideExamItem[]>('/hr/me/guide-exams', token);
+export const hrStartGuideExam = (token: string, assignmentId: number, coords: GeoBody = null) =>
+  request<HrTestStart>(`/hr/me/guide-exams/${assignmentId}/start`, token, { method: 'POST', headers: json, body: JSON.stringify(coords ?? {}) });
 export const hrExamPaper = (token: string, attemptId: number) => request<import('../../services/examEventsApi').SittingPaper>(`/hr/me/exam-attempts/${attemptId}/paper`, token);
 export const hrSubmitExam = (token: string, attemptId: number, answers: Record<string, number | string>) =>
   request<{ saved: boolean; practice?: boolean; score: number; maxScore: number; needsGrading: boolean; openCount?: number }>(`/hr/me/exam-attempts/${attemptId}/submit`, token, { method: 'POST', body: JSON.stringify({ answers }) }, { 'Content-Type': 'application/json' });

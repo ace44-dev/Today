@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Copy, ExternalLink, KeyRound, MapPin, Monitor, Search, Send, X } from "lucide-react";
+import { CalendarClock, MapPin, Monitor, Search, Send, X } from "lucide-react";
 import {
-  assignExamRandom, cancelExamAssignment, listAssignableEmployees, getEmployeeExamAccess, listExamAssignments, listExamSubjects, listTestDepartments, startExamOnDevice,
+  assignExamRandom, cancelExamAssignment, listAssignableEmployees, listExamAssignments, listExamSubjects, listTestDepartments, startExamOnDevice,
   type AssignableEmployee, type ExamAssignment, type ExamSubjectChoice, type ExamTargetKind, type TestDepartment,
 } from "../services/hrApi";
 import { getMyFilials, type FilialLite } from "../services/filialApi";
@@ -9,8 +9,7 @@ import TimeInput from "../components/TimeInput";
 import DayInput from "../components/DayInput";
 import { ErrorNote } from "./studentUi";
 import StaffExamDevice from "./StaffExamDevice";
-import { kioskUrl } from "./kioskUrl";
-import { Badge, Dialog, inputClass, primaryButton, secondaryButton } from "./ui";
+import { Badge, inputClass, primaryButton, secondaryButton } from "./ui";
 
 /** Tanlov tugmasi: tizimdagi tablar kabi tanlangani to'q ko'k-qora. */
 const chip = (on: boolean) => `rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`;
@@ -50,8 +49,6 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [device, setDevice] = useState<{ attemptId: number; name: string } | null>(null);
-  const [creds, setCreds] = useState<{ name: string; title: string; code: string; password: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [who, setWho] = useState<Who>("picked");
   const [departments, setDepartments] = useState<TestDepartment[]>([]);
   const [departmentId, setDepartmentId] = useState("");
@@ -100,11 +97,6 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
     try { const { attemptId } = await startExamOnDevice(a.id); setDevice({ attemptId, name: a.employeeName }); setError(""); }
     catch (err) { setError((err as Error).message); }
   };
-  const showCredentials = async (a: ExamAssignment) => {
-    try { const c = await getEmployeeExamAccess(a.employeeId); setCreds({ name: a.employeeName, title: a.paperTitle, code: c.code, password: c.password }); setError(""); }
-    catch (err) { setError((err as Error).message); }
-  };
-  const copyLink = () => { void navigator.clipboard?.writeText(kioskUrl()).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }); };
   const cancel = async (id: number) => {
     try { await cancelExamAssignment(id); await load(); } catch (err) { setError((err as Error).message); }
   };
@@ -164,14 +156,14 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
             <label className="block w-36 text-xs font-semibold text-gray-600">Kun
               <DayInput className={`${inputClass} mt-1`} value={date} min={minDate} onChange={setDate} aria-label="Imtihon kuni" />
             </label>
-            <div className="text-xs font-semibold text-gray-600">Boşlanişi<div className="mt-1"><TimeInput value={from} onChange={setFrom} className={inputClass} ariaLabel="Boşlaniş vaqti" /></div></div>
-            <div className="text-xs font-semibold text-gray-600">Tugaşi<div className="mt-1"><TimeInput value={to} onChange={setTo} className={inputClass} ariaLabel="Tugaş vaqti" /></div></div>
+            <div className="text-xs font-semibold text-gray-600">Boşlaş mumkin: dan<div className="mt-1"><TimeInput value={from} onChange={setFrom} className={inputClass} ariaLabel="Boşlaş mumkin: dan" /></div></div>
+            <div className="text-xs font-semibold text-gray-600">gaça<div className="mt-1"><TimeInput value={to} onChange={setTo} className={inputClass} ariaLabel="Boşlaş mumkin: gaça" /></div></div>
           </div>
           <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Imtihon turi">
             {(["online", "offline"] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
                 className={chip(mode === m)}>
-                {m === "online" ? "Online (Telegram yoki planşet)" : "Offline (markazda)"}
+                {m === "online" ? "Onlayn" : "Markazda"}
               </button>
             ))}
           </div>
@@ -184,7 +176,7 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
               <input className={inputClass} value={room} maxLength={40} onChange={(e) => setRoom(e.target.value)} placeholder="Xona, masalan 12" aria-label="Xona" />
             </div>
           )}
-          <p className="mt-2 text-xs text-gray-500">Imtihon faqat şu vaqt oralig‘ida oçiq bo‘ladi. Vaqtida kirmagan xodimga past natija kabi jarima yoziladi.</p>
+          <p className="mt-2 text-xs text-gray-500">Xodim HR botida «Boşlaş» ni bosadi. {mode === "offline" ? "Markazdagi imtihon faqat filial ichida oçiladi: telefon joylaşuvi tekşiriladi." : "Istalgan joydan topşiriladi."} Xodim şu oraliqda istalgan paytda boşlaydi va varaqdagi vaqtni boşlagan paytidan oladi. Oraliqda boşlamagan yoki past natija olgan xodimga jarima yoziladi.</p>
         </div>
         <button type="button" className={primaryButton} disabled={busy || !ready} onClick={() => void submit()}>
           <Send size={16} />Imtihonni tayinlaş{who === "picked" && picked.size > 0 ? ` (${picked.size})` : ""}
@@ -193,15 +185,6 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
 
       <section className="rounded-2xl border border-gray-200 bg-white p-4">
         <h2 className="mb-3 text-base font-semibold text-gray-900">Tayinlangan fan imtihonlari</h2>
-        <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50/70 p-3">
-          <p className="text-xs font-semibold text-gray-600">Xodim imtihonga kiradigan sahifa</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1 truncate rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-900" title={kioskUrl()}>{kioskUrl()}</span>
-            <button type="button" className={secondaryButton} onClick={copyLink}><Copy size={14} />{copied ? "Nusxalandi" : "Nusxalaş"}</button>
-            <a href={kioskUrl()} target="_blank" rel="noreferrer" className={secondaryButton}><ExternalLink size={14} />Oçiş</a>
-          </div>
-          <p className="mt-2 text-xs text-gray-500">Planşet yoki kompyuterda oçiladi. Xodim öz doimiy kodi bilan kiradi, kodni xodim kartasida ham körasiz.</p>
-        </div>
         {assignments.length === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-200 px-3 py-10 text-center text-sm text-gray-500">Hali fan imtihoni tayinlanmagan.</p>
         ) : (
@@ -221,7 +204,6 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
                   <Badge className={st.cls}>{st.label}</Badge>
                   {(a.status === "pending" || a.status === "started") && (
                     <>
-                      <button type="button" className={primaryButton} onClick={() => void showCredentials(a)}><KeyRound size={14} />Kodi</button>
                       <button type="button" className={secondaryButton} title="HR nomidan shu qurilmada topşirish" onClick={() => void startHere(a)}><Monitor size={14} />{a.status === "started" ? "Davom" : "Shu qurilmada"}</button>
                     </>
                   )}
@@ -232,16 +214,6 @@ export default function HrExamAssign({ onChanged, initialSubject = "" }: { onCha
           </ul>
         )}
       </section>
-      {creds && (
-        <Dialog title="Imtihonga kirish" description={`${creds.name} · ${creds.title}`} onClose={() => setCreds(null)}>
-          <div className="space-y-3 text-center">
-            <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-gray-500">Imtihon kodi</p><p className="mt-1 select-all font-mono text-3xl font-semibold tracking-widest text-gray-900">{creds.code}</p></div>
-            <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-gray-500">Parol</p><p className="mt-1 select-all font-mono text-3xl font-semibold tracking-widest text-gray-900">{creds.password}</p></div>
-            <p className="text-sm text-gray-600">Bu xodimning doimiy kodi: <b>{kioskUrl()}</b> sahifasida shu kod va parol bilan kiradi, tayinlangan imtihonni tanlab «Boşlaş» bosadi.</p>
-            <button type="button" className={secondaryButton} onClick={() => setCreds(null)}>Yopiş</button>
-          </div>
-        </Dialog>
-      )}
       {device && <StaffExamDevice attemptId={device.attemptId} employeeName={device.name} onClose={() => { setDevice(null); void load(); }} />}
     </div>
   );

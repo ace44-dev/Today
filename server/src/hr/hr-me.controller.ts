@@ -13,6 +13,7 @@ import { HrPayrollService } from './hr-payroll.service.js';
 import { HrTestsService } from './hr-tests.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrGuidesService } from './hr-guides.service.js';
+import { HrGuideExamsService } from './hr-guide-exams.service.js';
 import { QuizAnswersDto } from './dto/guide.dto.js';
 import { HrMeGuard, type HrSessionRequest } from './hr-session.js';
 import { RECORDING_MAX_BYTES } from '../exam-events/speaking-recordings.service.js';
@@ -31,6 +32,7 @@ export class HrMeController {
     private readonly practice: HrPracticeService,
     private readonly exams: HrExamsService,
     private readonly guides: HrGuidesService,
+    private readonly guideExams: HrGuideExamsService,
   ) {}
 
   /** Yo'riqnoma (onlayn kurslar): xodimga tegishli kurslar, necha darsi tugagani va imtihoni. */
@@ -71,7 +73,9 @@ export class HrMeController {
   startExamPractice(@Req() request: HrSessionRequest, @Param('paperId', ParseIntPipe) paperId: number) { return this.exams.startPractice(request.hrEmployeeId!, paperId); }
 
   @Post('exams/:id/start')
-  startExam(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) { return this.exams.start(request.hrEmployeeId!, id); }
+  startExam(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number, @Body() body: MarkBodyDto) {
+    return this.exams.start(request.hrEmployeeId!, id, { lat: body.lat, lng: body.lng, accuracy: body.accuracy });
+  }
 
   @Get('exam-attempts/:id/paper')
   examPaper(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number) { return this.exams.getPaper(request.hrEmployeeId!, id); }
@@ -142,6 +146,18 @@ export class HrMeController {
   @RateLimit(300, 60)
   practiceCheck(@Req() request: HrSessionRequest, @Param('paperId', ParseIntPipe) paperId: number, @Body() dto: PracticeCheckDto) {
     return this.practice.check(request.hrEmployeeId!, paperId, dto.qid, dto.answer);
+  }
+
+  /** Yo'riqnoma bo'yicha imtihonlar (HR belgilagan). Markazdagisi uchun joylashuv yuboriladi. */
+  @Get('guide-exams')
+  myGuideExams(@Req() request: HrSessionRequest) { return this.guideExams.mine(request.hrEmployeeId!); }
+
+  @Post('guide-exams/:id/start')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60)
+  startGuideExam(@Req() request: HrSessionRequest, @Param('id', ParseIntPipe) id: number, @Body() body: MarkBodyDto) {
+    return this.guideExams.start(request.hrEmployeeId!, id, { lat: body.lat, lng: body.lng, accuracy: body.accuracy });
   }
 
   @Get('tests/due')

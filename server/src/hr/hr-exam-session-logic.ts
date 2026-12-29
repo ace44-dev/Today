@@ -23,12 +23,13 @@ export function parseWindow(date: string, from: string, to: string, now = new Da
 }
 
 /** Imtihonni hozir boshlash mumkinmi: vaqti belgilanmagan imtihon doim ochiq. */
-/** Imtihon tugash payti: varaq vaqti yoki imtihon yopilishi — qaysi biri oldin bo'lsa. Ikkalasi ham bo'lmasa, chegara yo'q. */
+/**
+ * Imtihon tugash payti. Oraliq — boshlash vaqti: xodim shu oraliqda istalgan paytda boshlaydi va varaqdagi to'liq vaqtni oladi
+ * (hamma bir vaqtda boshlay olmaydi). Varaqda vaqt yo'q bo'lsa, oraliq tugashi chegara. Ikkalasi ham bo'lmasa, chegara yo'q.
+ */
 export function attemptDeadline(now: Date, durationMin: number | null, windowEnd: Date | null): Date | null {
-  const byDuration = durationMin && durationMin > 0 ? new Date(now.getTime() + durationMin * 60_000) : null;
-  if (!byDuration) return windowEnd;
-  if (!windowEnd) return byDuration;
-  return byDuration.getTime() < windowEnd.getTime() ? byDuration : windowEnd;
+  if (durationMin && durationMin > 0) return new Date(now.getTime() + durationMin * 60_000);
+  return windowEnd;
 }
 
 export function windowState(now: Date, startsAt: Date | null, endsAt: Date | null): WindowState {
@@ -55,8 +56,8 @@ export function windowLabel(startsAt: Date, endsAt: Date): string {
 /** Xodimga Telegram xabari: fan, vaqt, joy va kirmasa jarima haqida ogohlantirish. */
 export function examNoticeText(subject: string, startsAt: Date, endsAt: Date, place: string): string {
   const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return `📝 <b>Sizga imtihon belgilandi</b>\nFan: <b>${esc(subject)}</b>\nVaqti: <b>${windowLabel(startsAt, endsAt)}</b>\nJoyi: <b>${esc(place)}</b>\n\n`
-    + 'Imtihon faqat şu vaqt oralig‘ida oçiq böladi. Vaqtida topşirmasangiz, past natija kabi jarima yoziladi.';
+  return `📝 <b>Sizga imtihon belgilandi</b>\nFan: <b>${esc(subject)}</b>\nBoşlaş mumkin: <b>${windowLabel(startsAt, endsAt)}</b>\nJoyi: <b>${esc(place)}</b>\n\n`
+    + 'Shu oraliqda istalgan paytda HR botida «Boşlaş» ni bosing: varaq vaqti boşlagan paytingizdan sanaladi. Boşlamasangiz, past natija kabi jarima yoziladi.';
 }
 
 /** Reyting: o'rtacha foiz bo'yicha (tenglikda ko'p imtihon topshirgan oldinda), teng o'rtachaga bir xil o'rin. Imtihonsizlar kirmaydi. */

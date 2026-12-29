@@ -180,7 +180,19 @@ export class GradeExamDto {
   @IsObject() scores!: Record<string, number>;
 }
 
-export class KioskLoginDto {
-  @IsString() @MaxLength(40) code!: string;
-  @IsString() @MaxLength(80) password!: string;
+
+/** Yo'riqnoma imtihoni rejasidagi bitta mavzu (dars) va undan olinadigan savol soni. */
+export class GuidePlanItemDto {
+  @IsInt() @Min(1) lessonId!: number;
+  @IsInt() @Min(1) @Max(200) count!: number;
+}
+
+/** Yo'riqnoma imtihoni: mavzular, kimga (lavozim yoki tanlangan xodimlar), vaqt va joy, o'tish foizi. */
+export class CreateGuideExamDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => GuidePlanItemDto) plan!: GuidePlanItemDto[];
+  @IsArray() @ArrayMaxSize(100) @IsInt({ each: true }) positionIds!: number[];
+  @IsArray() @ArrayMaxSize(500) @IsInt({ each: true }) employeeIds!: number[];
+  @ValidateNested() @Type(() => ExamScheduleDto) schedule!: ExamScheduleDto;
+  @IsInt() @Min(1) @Max(100) passPercent!: number;
+  @IsInt() @Min(1) @Max(600) durationMin!: number;
 }

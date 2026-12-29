@@ -4,8 +4,8 @@ import MobileTickets from '../MobileTickets';
 import { setApiTokenOverride } from '../../services/adminApi';
 import { hasNativeBack, haptic, telegram, useNativeBack } from '../mobile/telegramChrome';
 import {
-  hrBreak, hrLogin, hrMark, hrMe, hrRegisterFace, hrMonth, hrMyExams, hrStartExam, hrTestsDue, mgDay, mgSelfieUrl,
-  type DayStatus, type HrEmployee, type HrExamItem, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type HrToday, type MgDay, type MgItem,
+  hrBreak, hrLogin, hrMark, hrMe, hrRegisterFace, hrMonth, hrMyExams, hrMyGuideExams, hrStartExam, hrStartGuideExam, hrTestsDue, mgDay, mgSelfieUrl,
+  type DayStatus, type HrEmployee, type HrExamItem, type HrGuideExamItem, type HrMarkResult, type HrMe, type HrMonth, type HrTestDue, type HrTestKind, type HrToday, type MgDay, type MgItem,
 } from './hrApi';
 import { clockText, dateKey, durationText, longDate, monthTitle, shiftDate, shiftMonth, timeOf } from './hrTime';
 import LeaveTab from './LeaveTab';
@@ -65,6 +65,12 @@ function useNow(offsetMs: number) {
 
 const hmTk = (iso: string) => new Date(iso).toLocaleTimeString('ru-RU', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit' });
 /** "28.12, 09:00–10:30" (Toshkent vaqti). */
+/** Markazdagi imtihon: telefon joylashuvi (server filial ichidaligini tekshiradi). Onlayn imtihonda kerak emas. */
+async function examCoords(offline: boolean) {
+  if (!offline) return null;
+  startLocation();
+  return waitCoords(10_000);
+}
 const examWhen = (item: { startsAt: string | null; endsAt: string | null }) => item.startsAt && item.endsAt
   ? `${new Date(item.startsAt).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit' })}, ${hmTk(item.startsAt)}–${hmTk(item.endsAt)}`
   : '';
@@ -166,11 +172,27 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
   const [exams, setExams] = useState<HrExamItem[]>([]);
   const [attempt, setAttempt] = useState<number | null>(null);
   const [examError, setExamError] = useState('');
+  const [guideExams, setGuideExams] = useState<HrGuideExamItem[]>([]);
+  const [guideRun, setGuideRun] = useState<HrGuideExamItem | null>(null);
+  const [examBusy, setExamBusy] = useState<string | null>(null);
   const today = me.today;
   useEffect(() => { hrMyExams(session.token).then(setExams).catch(() => setExams([])); }, [session.token, attempt]);
+  useEffect(() => { hrMyGuideExams(session.token).then(setGuideExams).catch(() => setGuideExams([])); }, [session.token, guideRun]);
   const startExam = async (item: HrExamItem) => {
-    setExamError('');
-    try { setAttempt(item.attemptId ?? (await hrStartExam(session.token, item.id)).attemptId); } catch (err) { setExamError((err as Error).message); }
+    setExamError(''); setExamBusy(`f${item.id}`);
+    try {
+      const coords = item.attemptId ? null : await examCoords(Boolean(item.place?.startsWith('Offline')));
+      setAttempt(item.attemptId ?? (await hrStartExam(session.token, item.id, coords)).attemptId);
+    } catch (err) { setExamError((err as Error).message); } finally { setExamBusy(null); }
+  };
+  // Yo'riqnoma imtihoni: joylashuv (markazda bo'lsa) shu yerda olinadi, test oynasi o'zi boshlaydi.
+  const guideCoords = useRef<Awaited<ReturnType<typeof examCoords>>>(null);
+  const startGuide = async (item: HrGuideExamItem) => {
+    setExamError(''); setExamBusy(`g${item.id}`);
+    try {
+      guideCoords.current = item.status === 'pending' ? await examCoords(item.mode === 'offline') : null;
+      setGuideRun(item);
+    } finally { setExamBusy(null); }
   };
   useEffect(() => { hrTestsDue(session.token).then(setDue).catch(() => setDue(null)); }, [session.token, me.state, quiz]);
   const dueKind: HrTestKind | null = due?.inProgress?.kind ?? (due?.assigned ? 'assigned' : due?.probationFinal ? 'probation' : due?.periodic ? 'periodic' : null);
@@ -251,8 +273,29 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
         </div>
       )}
 
-      {exams.length > 0 && (
+      {(exams.length > 0 || guideExams.length > 0) && (
         <div className="hr-exam-list">
+          <p className="hr-exam-head">Imtihonlarim</p>
+          {guideExams.map((item) => item.status === 'missed' ? (
+            <div key={`g${item.id}`} className="hr-test-card is-done">
+              <p>{item.title}<span>Imtihon vaqtida kirilmadi ({examWhen(item)})</span></p>
+            </div>
+          ) : item.status === 'done' ? (
+            <div key={`g${item.id}`} className="hr-test-card is-done">
+              <p>{item.title}<span>Natija: {item.percent ?? 0} % · {item.passed ? 'Ötdingiz' : `Ötolmadingiz (kerak ${item.passPercent} %)`}</span></p>
+            </div>
+          ) : (
+            <div key={`g${item.id}`} className="hr-test-card">
+              <p>{item.title}<span>{item.status === 'started' ? 'Boşlangan imtihon, davom ettiring' : `${item.questionCount} ta savol · ötiş ${item.passPercent} %`}</span>
+                {item.status !== 'started' && <span>Boşlaş: {examWhen(item)}{item.durationMin ? ` · ${item.durationMin} daqiqa` : ''} · {item.mode === 'offline' ? item.place.replace(/^Offline: /, 'Markazda: ') : 'Onlayn'}</span>}</p>
+              {(() => {
+                const early = Date.now() < new Date(item.startsAt).getTime();
+                if (item.status === 'pending' && early) return <button disabled>{`${hmTk(item.startsAt)} da`}</button>;
+                const busy = examBusy === `g${item.id}`;
+                return <button disabled={busy} onClick={() => { haptic.tap(); void startGuide(item); }}>{busy ? 'Joylaşuv…' : item.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>;
+              })()}
+            </div>
+          ))}
           {exams.map((item) => item.status === 'missed' ? (
             <div key={item.id} className="hr-test-card is-done">
               <p>{item.title}<span>Imtihon vaqtida kirilmadi{item.endsAt ? ` (${examWhen(item)})` : ''}</span></p>
@@ -264,12 +307,12 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
           ) : (
             <div key={item.id} className="hr-test-card">
               <p>{item.title}<span>{item.status === 'started' ? 'Boşlangan imtihon, davom ettiring' : `Oylik fan imtihoni${item.durationMin ? ` · ${item.durationMin} daqiqa` : ''}`}</span>
-                {item.startsAt && item.status !== 'started' && <span>{examWhen(item)}{item.place ? ` · ${item.place}` : ''}</span>}</p>
+                {item.startsAt && item.status !== 'started' && <span>Boşlaş: {examWhen(item)}{item.place ? ` · ${item.place.replace(/^Offline: /, 'Markazda: ').replace(/^Online$/, 'Onlayn')}` : ''}</span>}</p>
               {(() => {
-                // Vaqti kelmagan imtihonni boshlab bo'lmaydi; offline imtihon markazda planşetda topshiriladi.
+                // Vaqti kelmagan imtihonni boshlab bo'lmaydi; markazdagi imtihon faqat filial ichida boshlanadi.
                 const early = item.startsAt ? Date.now() < new Date(item.startsAt).getTime() : false;
                 if (item.status === 'pending' && early) return <button disabled>{`${hmTk(item.startsAt!)} da`}</button>;
-                return <button onClick={() => { haptic.tap(); void startExam(item); }}>{item.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>;
+                return <button disabled={examBusy === `f${item.id}`} onClick={() => { haptic.tap(); void startExam(item); }}>{examBusy === `f${item.id}` ? 'Joylaşuv…' : item.status === 'started' ? 'Davom etiş' : 'Boşlaş'}</button>;
               })()}
             </div>
           ))}
@@ -295,6 +338,8 @@ function TodayTab({ session, me, offset, reload }: { session: Session; me: HrMe;
 
       {quiz && <TestSheet token={session.token} kind={quiz} onClose={() => setQuiz(null)} />}
       {attempt !== null && <ExamSheet token={session.token} attemptId={attempt} onClose={() => setAttempt(null)} />}
+      {guideRun && <TestSheet token={session.token} kind="guide" heading={guideRun.title}
+        start={() => hrStartGuideExam(session.token, guideRun.id, guideCoords.current)} onClose={() => setGuideRun(null)} />}
       {capture && (
         <CaptureSheet
           kind={capture}

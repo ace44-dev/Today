@@ -138,14 +138,6 @@ export class HrTestsController {
   @Delete('exam-assignments/:id')
   cancelExamAssignment(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) { return this.exams.cancel(id, scope); }
 
-  /** Xodimning doimiy imtihon kodi va paroli (kartada ko‘rinadi); `reset` parolni yangilaydi. */
-  @Get('employee-access/:employeeId')
-  employeeAccess(@Param('employeeId', ParseIntPipe) employeeId: number, @CurrentFilial() scope: FilialScope) { return this.exams.employeeAccess(employeeId, scope); }
-
-  @Post('employee-access/:employeeId/reset')
-  @HttpCode(HttpStatus.OK)
-  resetEmployeeAccess(@Param('employeeId', ParseIntPipe) employeeId: number, @CurrentFilial() scope: FilialScope) { return this.exams.employeeAccess(employeeId, scope, true); }
-
   /** Qurilmada topşirish (planşet yoki kompyuter, HR nazoratida): boşlash, varaq, topşirish va Speaking yozuvi. */
   @Post('exam-assignments/:id/start-device')
   @HttpCode(HttpStatus.OK)

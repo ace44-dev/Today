@@ -3,7 +3,8 @@ import { hrTestFinish, hrTestStart, type HrTestKind, type HrTestResult, type HrT
 import { haptic } from '../mobile/telegramChrome';
 
 /** To'liq ekranli test: bir savol bir ekranda, variantlar bosilganda belgilanadi, oxirida natija. */
-export default function TestSheet({ token, kind, onClose }: { token: string; kind: HrTestKind; onClose: () => void }) {
+/** `start` berilsa (yo'riqnoma imtihoni) test shu bilan boshlanadi; aks holda tur bo'yicha. */
+export default function TestSheet({ token, kind, onClose, start, heading }: { token: string; kind: HrTestKind; onClose: () => void; start?: () => Promise<HrTestStart>; heading?: string }) {
   const [test, setTest] = useState<HrTestStart | null>(null);
   const [answers, setAnswers] = useState<Array<number | string | null>>([]);
   const [index, setIndex] = useState(0);
@@ -16,7 +17,7 @@ export default function TestSheet({ token, kind, onClose }: { token: string; kin
   const begin = async () => {
     setBusy(true); setError('');
     try {
-      const started = await hrTestStart(token, kind);
+      const started = start ? await start() : await hrTestStart(token, kind);
       setTest(started); setAnswers(started.items.map(() => null)); setIndex(0);
       setLeft(started.durationMin ? Math.max(0, started.durationMin * 60 - started.elapsedSec) : null);
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
@@ -40,7 +41,7 @@ export default function TestSheet({ token, kind, onClose }: { token: string; kin
     return () => clearTimeout(timer);
   }, [left, result]);
 
-  const title = kind === 'assigned' ? 'Imtihon' : kind === 'probation' ? 'Yakuniy test' : 'Davriy test';
+  const title = heading ?? (kind === 'assigned' || kind === 'guide' ? 'Imtihon' : kind === 'probation' ? 'Yakuniy test' : 'Davriy test');
 
   if (result) {
     return (

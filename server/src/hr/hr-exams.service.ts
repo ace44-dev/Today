@@ -1,6 +1,5 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, UnauthorizedException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { createHash, randomBytes } from 'node:crypto';
-import * as bcrypt from 'bcryptjs';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -16,16 +15,12 @@ import {
 import { HrNotifyService } from './hr-notify.service.js';
 import { examAssignedText, examResultText } from './hr-notify-logic.js';
 import { examLevel, type ExamLevel } from './hr-exam-levels.js';
-import { issueEmployeeCredentials } from './hr-exam-credentials.js';
+import { checkGeofence } from './hr-attendance-logic.js';
+import { offlineGeoError } from './hr-guide-exam-logic.js';
 import { attemptDeadline, examNoticeText, parseWindow, placeLabel, rankEmployees, windowLabel, windowState, type ExamMode } from './hr-exam-session-logic.js';
-import { decryptPassword } from '../students/password-vault.js';
 import { ExamAiGraderService } from '../exam-events/exam-ai-grader.service.js';
 
 const MAX_DURATION_SEC = 15 * 60;
-const LOGIN_MAX_FAILURES = 6;
-const LOGIN_LOCK_MS = 5 * 60 * 1000;
-const KIOSK_TOKEN_HOURS = 12;
-const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name, e.middle_name))`;
 
 /** Xodimlar uchun fan va til imtihonlari: HR varaqni tayinlaydi, xodim Mini App'da topshiradi, imtihonchi yozma/og'zaki qismini baholaydi. */
@@ -50,7 +45,6 @@ function withPlace<T extends { mode?: ExamMode | null; sessionFilial?: string | 
 export class HrExamsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(HrExamsService.name);
   private timer?: NodeJS.Timeout;
-  private readonly loginFailures = new Map<string, { count: number; until: number }>();
 
   constructor(
     private readonly dataSource: DataSource,
@@ -123,7 +117,6 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
         `INSERT INTO hr_exam_assignments (employee_id, paper_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id`, [row.id, paperId, userId]));
       if (inserted.length) created.push(row.id);
     }
-    await issueEmployeeCredentials(this.dataSource, created);
     if (created.length) void this.notify.toEmployees(created, examAssignedText(paper.title));
     return { created: created.length, skipped: allowed.length - created.length };
   }
@@ -156,76 +149,6 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
     return this.saveRecording(await this.deviceEmployee('attempt', attemptId, scope), attemptId, questionId, file, durationSec);
   }
 
-  /** HR: xodimning doimiy imtihon kirish kodi va paroli (xodim kartasida). Yö‘q bö‘lsa beradi; `reset` parolni yangilaydi. */
-  async employeeAccess(employeeId: number, scope: FilialScope, reset = false) {
-    const find = () => this.dataSource.query(
-      `SELECT e.exam_code AS code, e.exam_password_enc AS enc FROM employees e WHERE e.id = $1 AND ${this.scopeSql(scope, '$2')}`, [employeeId, scope.ids]);
-    let [row] = await find();
-    if (!row) throw new NotFoundException('Xodim topilmadi.');
-    if (!row.code) { await issueEmployeeCredentials(this.dataSource, [employeeId]); [row] = await find(); }
-    else if (reset) { await issueEmployeeCredentials(this.dataSource, [employeeId], true); [row] = await find(); }
-    return { code: row.code as string, password: decryptPassword(row.enc) ?? '' };
-  }
-
-  private lockedError(ms: number) {
-    const seconds = Math.max(1, Math.ceil(ms / 1000));
-    return new HttpException({ statusCode: HttpStatus.TOO_MANY_REQUESTS, message: `Ko‘p marta xato kiritildi. ${Math.ceil(seconds / 60)} daqiqadan keyin urinib kö‘ring.`, retryAfterSec: seconds }, HttpStatus.TOO_MANY_REQUESTS);
-  }
-
-  /** Xodimning tayinlangan, hali topşirilmagan imtihonlari (planşet ro‘yxati). */
-  private async kioskExamList(employeeId: number) {
-    await this.markMissed();
-    const rows = await this.dataSource.query(
-      `SELECT a.id, a.status, p.title, p.subject, p.duration_min AS "durationMin", a.attempt_id AS "attemptId", ${SESSION_COLS}
-       FROM hr_exam_assignments a JOIN exam_papers p ON p.id = a.paper_id ${SESSION_JOIN}
-       WHERE a.employee_id = $1 AND a.status IN ('pending', 'started') ORDER BY a.created_at`, [employeeId]);
-    return rows.map(withPlace);
-  }
-
-  /** Xodim planşetda o‘z kodi va paroli bilan kiradi (o‘quvchi kabineti kabi): ochiq sahifa, urinishlar cheklangan. */
-  async kioskLogin(rawCode: string, password: string) {
-    const code = String(rawCode ?? '').trim().toUpperCase();
-    const lock = this.loginFailures.get(code);
-    if (lock && lock.until > Date.now() && lock.count >= LOGIN_MAX_FAILURES) throw this.lockedError(lock.until - Date.now());
-    const [row] = await this.dataSource.query(
-      `SELECT e.id, e.exam_password_hash AS "passwordHash", ${FULL_NAME} AS "fullName" FROM employees e
-       WHERE upper(e.exam_code) = $1 AND e.status IN ('active', 'probation')`, [code]);
-    const ok = Boolean(row?.passwordHash) && (await bcrypt.compare(String(password ?? ''), row.passwordHash));
-    if (!ok) {
-      const previous = this.loginFailures.get(code);
-      const count = (previous && previous.until > Date.now() ? previous.count : 0) + 1;
-      this.loginFailures.set(code, { count, until: Date.now() + LOGIN_LOCK_MS });
-      if (count >= LOGIN_MAX_FAILURES) throw this.lockedError(LOGIN_LOCK_MS);
-      throw new BadRequestException('Kod yoki parol notö‘g‘ri.');
-    }
-    this.loginFailures.delete(code);
-    const token = randomBytes(24).toString('base64url');
-    await this.dataSource.query(`UPDATE employees SET kiosk_token_hash = $2, kiosk_token_at = now() WHERE id = $1`, [row.id, sha256(token)]);
-    return { token, fullName: row.fullName as string, exams: await this.kioskExamList(row.id) };
-  }
-
-  /** Planşet sessiyasi: token xodimga bog‘langan va 12 soat amal qiladi. */
-  private async kioskEmployee(token: string | undefined): Promise<number> {
-    if (!token) throw new UnauthorizedException('Qaytadan kiring.');
-    const [row] = await this.dataSource.query(
-      `SELECT id FROM employees WHERE kiosk_token_hash = $1 AND kiosk_token_at > now() - make_interval(hours => $2::int) AND status IN ('active', 'probation')`, [sha256(token), KIOSK_TOKEN_HOURS]);
-    if (!row) throw new UnauthorizedException('Sessiya tugagan. Qaytadan kiring.');
-    return row.id as number;
-  }
-
-  async kioskExams(token: string | undefined) { return this.kioskExamList(await this.kioskEmployee(token)); }
-  async kioskLogout(token: string | undefined) {
-    const id = await this.kioskEmployee(token);
-    await this.dataSource.query(`UPDATE employees SET kiosk_token_hash = NULL WHERE id = $1`, [id]);
-    return { ok: true };
-  }
-  async kioskStart(token: string | undefined, assignmentId: number) { return this.start(await this.kioskEmployee(token), assignmentId); }
-  async kioskPaper(token: string | undefined, attemptId: number) { return this.getPaper(await this.kioskEmployee(token), attemptId); }
-  async kioskSubmit(token: string | undefined, attemptId: number, answers: Record<string, number | string>) { return this.submit(await this.kioskEmployee(token), attemptId, answers); }
-  async kioskRecording(token: string | undefined, attemptId: number, questionId: number, file: Express.Multer.File | undefined, durationSec?: unknown) {
-    return this.saveRecording(await this.kioskEmployee(token), attemptId, questionId, file, durationSec);
-  }
-
   /** Xodimning o'z imtihonlari (Mini App bosh sahifasi). */
   async mine(employeeId: number) {
     await this.markMissed();
@@ -238,7 +161,8 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
     return rows.map(withLevel).map(withPlace);
   }
 
-  async start(employeeId: number, assignmentId: number) {
+  /** `coords` — xodim telefonidan; HR qurilmasida (`startOnDevice`) berilmaydi va joylashuv tekshirilmaydi. */
+  async start(employeeId: number, assignmentId: number, coords?: { lat?: number | null; lng?: number | null; accuracy?: number | null }) {
     const [assignment] = await this.dataSource.query(
       `SELECT id, status, paper_id AS "paperId", attempt_id AS "attemptId" FROM hr_exam_assignments WHERE id = $1 AND employee_id = $2`, [assignmentId, employeeId]);
     if (!assignment || assignment.status === 'cancelled') throw new NotFoundException('Imtihon topilmadi.');
@@ -246,11 +170,18 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
     if (assignment.status === 'missed') throw new ConflictException('Imtihon vaqti tugagan: siz kirmadingiz.');
     if (assignment.status === 'started' && assignment.attemptId) return { attemptId: assignment.attemptId as number };
     const [session] = await this.dataSource.query(
-      `SELECT s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM hr_exam_assignments a JOIN hr_exam_sessions s ON s.id = a.session_id WHERE a.id = $1`, [assignmentId]);
+      `SELECT s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.mode, f.geo_lat::float8 AS lat, f.geo_lng::float8 AS lng, f.geo_radius_m AS "radiusM"
+         FROM hr_exam_assignments a JOIN hr_exam_sessions s ON s.id = a.session_id LEFT JOIN filials f ON f.id = s.filial_id WHERE a.id = $1`, [assignmentId]);
     if (session) {
       const state = windowState(new Date(), new Date(session.startsAt), new Date(session.endsAt));
       if (state === 'early') throw new BadRequestException(`Imtihon ${windowLabel(new Date(session.startsAt), new Date(session.endsAt))} oralig‘ida oçiladi.`);
       if (state === 'closed') { await this.markMissed(); throw new ConflictException('Imtihon vaqti tugagan: siz kirmadingiz.'); }
+      if (session.mode === 'offline' && coords) {
+        const hasPoint = session.lat !== null && session.lng !== null;
+        const geo = checkGeofence({ lat: coords.lat, lng: coords.lng, accuracyM: coords.accuracy }, hasPoint ? { lat: session.lat, lng: session.lng, radiusM: session.radiusM ?? 150 } : null);
+        const geoError = offlineGeoError(geo, hasPoint);
+        if (geoError) throw new BadRequestException(geoError);
+      }
     }
     const paper = (await this.papers.getWithSpeakingAudio(assignment.paperId)) as SourcePaper & { status: string };
     if (paper.status !== 'published') throw new BadRequestException('Varaq naşr qilinmagan.');
@@ -397,7 +328,7 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
       const inserted = returnedRows(await this.dataSource.query(
         `INSERT INTO hr_exam_assignments (employee_id, paper_id, assigned_by, session_id) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id`,
         [id, chosen.id, userId, session?.id ?? null]));
-      if (inserted.length) { created += 1; await issueEmployeeCredentials(this.dataSource, [id]); void this.notify.toEmployees([id], session?.text ?? examAssignedText(chosen.title)); }
+      if (inserted.length) { created += 1; void this.notify.toEmployees([id], session?.text ?? examAssignedText(chosen.title)); }
     }
     // Hech kimga tushmagan seans keraksiz.
     if (session && created === 0) await this.dataSource.query(`DELETE FROM hr_exam_sessions WHERE id = $1`, [session.id]);

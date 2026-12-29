@@ -63,7 +63,6 @@ const HrPayrollPage = lazyPage(() => import('./admin/HrPayrollPage'));
 const HrPeoplePage = lazyPage(() => import('./admin/HrPeoplePage'));
 const EmployeeProfilePage = lazyPage(() => import('./admin/EmployeeProfilePage'));
 const VacancyPage = lazyPage(() => import('./vacancy/VacancyPage'));
-const StaffExamKiosk = lazyPage(() => import('./hr/StaffExamKiosk'));
 const HrSettingsPage = lazyPage(() => import('./admin/HrSettingsPage'));
 const HrGuidesPage = lazyPage(() => import('./admin/HrGuidesPage'));
 const BooksPage = lazyPage(() => import('./admin/BooksPage'));
@@ -501,7 +500,6 @@ export default function App() {
         <Route path="/telegram/hr" element={<TelegramHrApp />} />
         <Route path="/telegram/partner" element={<TelegramPartnerApp />} />
         <Route path="/vakansiya" element={<VacancyPage />} />
-        <Route path="/xodim-imtihon" element={<StaffExamKiosk />} />
         <Route path="/telegram/student" element={<StudentApp />} />
         {isPublisherSubdomain ? (
           <>
