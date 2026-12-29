@@ -137,7 +137,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Xodimlar bo'yicha: oylik (Oyliklar bo'limida belgilanadi) va tanlangan oydagi KPI manbalari. */
-  async overview(periodParam: string | undefined, scope: FilialScope) {
+  async overview(periodParam: string | undefined, scope: FilialScope, only?: string) {
     const period = periodParam || (await this.currentPeriod());
     this.checkPeriod(period);
     await this.settleAccountantPlans().catch((error) => this.logger.warn(`Moliyachi plan KPI: ${error instanceof Error ? error.message : error}`));
@@ -146,7 +146,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
        FROM users u
        WHERE u.is_active = true AND u.role = ANY($1) AND ${userInScope('u', '$2', scope)}
        ORDER BY array_position($1::text[], u.role), u.full_name`,
-      [KPI_ROLES, scope.ids],
+      [only ? [only] : KPI_ROLES, scope.ids],
     );
     const auto: Auto[] = await this.dataSource.query(AUTO_KPI_SQL, [null, period]);
     const autoByUser = new Map(auto.map((row) => [row.userId, row]));
@@ -196,9 +196,11 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
 
   // ---- "Nimaga KPI beriladi": tayyor ishlar uchun summa ----
 
-  async rules() {
+  /** `only` — bosh moliyachi uchun: faqat shu roldagi qoidalar. */
+  async rules(only?: string) {
     return this.dataSource.query(
-      `SELECT key, role, label, hint, amount, active, sort, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", min_percent AS "minPercent", discount_scaled AS "discountScaled", updated_at AS "updatedAt" FROM kpi_rules ORDER BY sort, key`,
+      `SELECT key, role, label, hint, amount, active, sort, levels, kind, currency, usd_rate AS "usdRate", grace_days AS "graceDays", min_percent AS "minPercent", discount_scaled AS "discountScaled", updated_at AS "updatedAt" FROM kpi_rules WHERE ($1::text IS NULL OR role = $1) ORDER BY sort, key`,
+      [only ?? null],
     );
   }
 
@@ -211,9 +213,9 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  async updateRule(key: string, dto: UpdateKpiRuleDto) {
-    const [rule] = await this.dataSource.query(`SELECT key, kind, currency, usd_rate AS "usdRate" FROM kpi_rules WHERE key = $1`, [key]);
-    if (!rule) throw new NotFoundException('Bunday KPI qoidasi yöq.');
+  async updateRule(key: string, dto: UpdateKpiRuleDto, only?: string) {
+    const [rule] = await this.dataSource.query(`SELECT key, role, kind, currency, usd_rate AS "usdRate" FROM kpi_rules WHERE key = $1`, [key]);
+    if (!rule || (only && rule.role !== only)) throw new NotFoundException('Bunday KPI qoidasi yöq.');
     const isPlan = rule.kind === 'plan';
     // Umumiy xodim davomati KPI'sining chegarasi (%) ham shu maydonda.
     const allowsMin = isPlan || key === 'hr_staff_attendance';
@@ -246,20 +248,20 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
 
   // ---- KPI olib qo'yish (jarima) ----
 
-  async penalize(dto: PenalizeKpiDto, scope: FilialScope) {
+  async penalize(dto: PenalizeKpiDto, scope: FilialScope, only?: string) {
     const [user] = await this.dataSource.query(`SELECT role FROM users u WHERE id = $1 AND is_active = true AND ${userInScope('u', '$2', scope)}`, [dto.userId, scope.ids]);
-    if (!user || !(KPI_ROLES as readonly string[]).includes(user.role)) throw new NotFoundException('Xodim topilmadi yoki unga KPI berilmaydi.');
+    if (!user || !(KPI_ROLES as readonly string[]).includes(user.role) || (only && user.role !== only)) throw new NotFoundException('Xodim topilmadi yoki unga KPI berilmaydi.');
     const [{ id }] = await this.dataSource.query(`SELECT nextval('kpi_seq')::int AS id`);
     await recordKpi(this.dataSource, { userId: dto.userId, ruleKey: 'penalty', amount: -dto.amount, refType: 'penalty', refId: id, label: dto.reason.trim() });
     return { ok: true };
   }
 
   /** Xato olib qo'yilgan KPI'ni qaytarish (faqat jarima yozuvi o'chadi, boshqa yozuvlar emas). */
-  async removePenalty(entryId: number, scope: FilialScope) {
+  async removePenalty(entryId: number, scope: FilialScope, only?: string) {
     const rows = await this.dataSource.query(
       `DELETE FROM kpi_entries k WHERE k.id = $1 AND k.ref_type = 'penalty'
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND ${userInScope('u', '$2', scope)}) RETURNING k.id`,
-      [entryId, scope.ids],
+         AND EXISTS (SELECT 1 FROM users u WHERE u.id = k.user_id AND ($3::text IS NULL OR u.role = $3) AND ${userInScope('u', '$2', scope)}) RETURNING k.id`,
+      [entryId, scope.ids, only ?? null],
     );
     if (!rows.length) throw new NotFoundException('Bunday olib qöyilgan KPI topilmadi.');
     return { ok: true };
@@ -268,7 +270,7 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
   /**
    * Tarix: KPI qayerdan kelgani (davomat, natija, tadbir, vazifa, yangi yozuvlar). Eng yangisi tepada, oxirgi 200 ta.
    */
-  async history(periodParam: string | undefined, userId: number | undefined, scope: FilialScope) {
+  async history(periodParam: string | undefined, userId: number | undefined, scope: FilialScope, only?: string) {
     const period = periodParam || (await this.currentPeriod());
     this.checkPeriod(period);
     return this.dataSource.query(
@@ -296,9 +298,9 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
            WHERE e.status = 'completed' AND a.attended AND e.completed_at IS NOT NULL AND to_char(e.completed_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $1
        ) h
        WHERE ($2::int IS NULL OR h."userId" = $2)
-         AND h."userId" IN (SELECT u.id FROM users u WHERE ${userInScope('u', '$3', scope)})
+         AND h."userId" IN (SELECT u.id FROM users u WHERE ($4::text IS NULL OR u.role = $4) AND ${userInScope('u', '$3', scope)})
        ORDER BY h."at" DESC NULLS LAST LIMIT 200`,
-      [period, userId ?? null, scope.ids],
+      [period, userId ?? null, scope.ids, only ?? null],
     );
   }
 }

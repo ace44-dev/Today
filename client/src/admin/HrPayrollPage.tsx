@@ -131,8 +131,8 @@ function PayrollDialog({ row, onClose, onChanged }: { row: PayrollRow; onClose: 
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // Mukofot va jarimani faqat superadmin qöşadi; HR va moliyachi faqat köradi.
-  const locked = row.status !== "draft" || getUserRole() !== "superadmin";
+  // Mukofot va jarimani Yoshulli va bosh moliyachi qöşadi; HR va moliyachi faqat köradi.
+  const locked = row.status !== "draft" || !(["superadmin", "chief_accountant"] as string[]).includes(getUserRole() ?? "");
 
   useEffect(() => { getPayroll(row.id).then((r) => setAdjustments(r.adjustments)).catch((err: Error) => setError(err.message)); }, [row.id]);
 

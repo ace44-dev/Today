@@ -57,13 +57,13 @@ export class HrPayrollController {
     return this.payroll.detail(id, scope);
   }
 
-  @Roles('superadmin')
+  @Roles('superadmin', 'chief_accountant')
   @Post('payroll/:id/adjustments')
   addAdjustment(@Param('id', ParseIntPipe) id: number, @Body() dto: PayrollAdjustmentDto, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.payroll.addAdjustment(id, dto, request.user!.sub, scope, today());
   }
 
-  @Roles('superadmin')
+  @Roles('superadmin', 'chief_accountant')
   @Delete('payroll/:id/adjustments/:adjustmentId')
   removeAdjustment(@Param('id', ParseIntPipe) id: number, @Param('adjustmentId', ParseIntPipe) adjustmentId: number, @CurrentFilial() scope: FilialScope) {
     return this.payroll.removeAdjustment(id, adjustmentId, scope, today());

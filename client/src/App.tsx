@@ -76,6 +76,7 @@ const AccountantShell = lazyPage(() => import('./accountant/AccountantShell'));
 const AccountantDashboard = lazyPage(() => import('./accountant/AccountantDashboard'));
 const CashPage = lazyPage(() => import('./accountant/CashPage'));
 const PayoutsPage = lazyPage(() => import('./accountant/PayoutsPage'));
+const PartnerRewardsPage = lazyPage(() => import('./accountant/PartnerRewardsPage'));
 const HrShell = lazyPage(() => import('./hr/HrShell'));
 const SupportShell = lazyPage(() => import('./support/SupportShell'));
 const SalesShell = lazyPage(() => import('./sales/SalesShell'));
@@ -264,6 +265,7 @@ function panelRoutes(base: string) {
             <Route path="salaries" element={<SalariesPage />} />
             <Route path="cash" element={<CashPage />} />
             <Route path="payouts" element={<PayoutsPage />} />
+            <Route path="partner-rewards" element={<PartnerRewardsPage />} />
             <Route path="expenses" element={<FinancePage only="expenses" />} />
             <Route path="fines" element={<FinesPage />} />
             <Route path="courses" element={<CoursesPage />} />
@@ -351,11 +353,14 @@ function accountantRoutes(prefix: string) {
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="kpi-review" element={<KpiReviewPage />} />
+        <Route path="payroll" element={<HrPayrollPage />} />
+        <Route path="kpi" element={<KpiPage />} />
         <Route path="deals" element={<DealsPage mode="accountant" />} />
         <Route path="credits" element={<CreditsPage />} />
         <Route path="finance" element={<FinancePage />} />
         <Route path="cash" element={<CashPage />} />
         <Route path="payouts" element={<PayoutsPage />} />
+        <Route path="partner-rewards" element={<PartnerRewardsPage />} />
         <Route path="projects" element={<ProjectsHub tabs={["students", "money"]} />} />
         <Route path="lists" element={<ListsPage />} />
         <Route path="profile" element={<ProfilePage />} />

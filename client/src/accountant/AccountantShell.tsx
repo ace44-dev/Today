@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert } from 'lucide-react';
+import { Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert, Gauge } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
@@ -36,11 +36,16 @@ export default function AccountantShell() {
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
     { label: 'Kassa', path: `${base}/cash`, icon: Coins, end: false },
     { label: 'Oylik beriş', path: `${base}/payouts`, icon: Banknote, end: false },
+    { label: 'Hamkor mukofotlari', path: `${base}/partner-rewards`, icon: Handshake, end: false },
     { label: 'Davlat loyihalari (2+6)', path: `${base}/projects`, icon: Scale, end: false },
     { label: 'Röyxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false },
     { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false },
     ...(user?.role === 'chief_accountant' ? [{ label: 'Avans / Qarz so‘rovlari', path: `${base}/credits`, icon: Landmark, end: false }] : []),
+    ...(user?.role === 'chief_accountant' ? [
+      { label: 'Oyliklar (mukofot / jarima)', path: `${base}/payroll`, icon: CalendarRange, end: false },
+      { label: 'Moliyachilar KPI’si', path: `${base}/kpi`, icon: Gauge, end: false },
+    ] : []),
     ...(user?.role === 'chief_accountant' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert, end: false }] : []),
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));

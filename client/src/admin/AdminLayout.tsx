@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Trophy, LogIn, Scale, MonitorPlay, Landmark, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { Handshake, Trophy, LogIn, Scale, MonitorPlay, Landmark, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -57,6 +57,7 @@ const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Xarajatlar", path: "/admin/expenses", icon: Receipt, roles: OWNER },
   { section: "ASOSIY", label: "Kassa nazorati", path: "/admin/cash", icon: Coins, roles: OWNER },
   { section: "ASOSIY", label: "Oylik beriş", path: "/admin/payouts", icon: HandCoins, roles: OWNER },
+  { section: "ASOSIY", label: "Hamkor mukofotlari", path: "/admin/partner-rewards", icon: Handshake, roles: OWNER },
   { section: "ASOSIY", label: "Davlat loyihalari (2+6)", path: "/admin/projects", icon: Scale, roles: OWNER },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, roles: ["superadmin", "examiner", "publisher", "head_teacher"] },
   { section: "ÖQUV NAZORATI", label: "Guruhlar", path: "/admin/groups", icon: UsersRound, roles: HEAD_TEACHER },

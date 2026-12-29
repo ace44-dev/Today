@@ -10,10 +10,15 @@ import { KpiService } from './kpi.service.js';
 @ApiTags('KPI')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
-@Roles('superadmin')
+@Roles('superadmin', 'chief_accountant')
 @Controller('kpi')
 export class KpiController {
   constructor(private readonly kpi: KpiService) {}
+
+  /** Bosh moliyachi faqat moliyachilar KPI'sini boshqaradi; Yoshulli hammasini. */
+  private only(request: AuthenticatedRequest) {
+    return request.user!.role === 'chief_accountant' ? 'accountant' : undefined;
+  }
 
   @Get('me')
   @Roles(...KPI_ROLES)
@@ -34,33 +39,33 @@ export class KpiController {
   }
 
   @Get('rules')
-  rules() {
-    return this.kpi.rules();
+  rules(@Req() request: AuthenticatedRequest) {
+    return this.kpi.rules(this.only(request));
   }
 
   @Put('rules/:key')
-  updateRule(@Param('key') key: string, @Body() dto: UpdateKpiRuleDto) {
-    return this.kpi.updateRule(key, dto);
+  updateRule(@Param('key') key: string, @Body() dto: UpdateKpiRuleDto, @Req() request: AuthenticatedRequest) {
+    return this.kpi.updateRule(key, dto, this.only(request));
   }
 
   @Post('penalties')
-  penalize(@Body() dto: PenalizeKpiDto, @CurrentFilial() scope: FilialScope) {
-    return this.kpi.penalize(dto, scope);
+  penalize(@Body() dto: PenalizeKpiDto, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.kpi.penalize(dto, scope, this.only(request));
   }
 
   @Delete('penalties/:id')
-  removePenalty(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope) {
-    return this.kpi.removePenalty(id, scope);
+  removePenalty(@Param('id', ParseIntPipe) id: number, @CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest) {
+    return this.kpi.removePenalty(id, scope, this.only(request));
   }
 
   @Get('history')
-  history(@CurrentFilial() scope: FilialScope, @Query('period') period?: string, @Query('userId') userId?: string) {
+  history(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('period') period?: string, @Query('userId') userId?: string) {
     const id = Number(userId);
-    return this.kpi.history(period, Number.isInteger(id) && id > 0 ? id : undefined, scope);
+    return this.kpi.history(period, Number.isInteger(id) && id > 0 ? id : undefined, scope, this.only(request));
   }
 
   @Get()
-  overview(@CurrentFilial() scope: FilialScope, @Query('period') period?: string) {
-    return this.kpi.overview(period, scope);
+  overview(@CurrentFilial() scope: FilialScope, @Req() request: AuthenticatedRequest, @Query('period') period?: string) {
+    return this.kpi.overview(period, scope, this.only(request));
   }
 }
