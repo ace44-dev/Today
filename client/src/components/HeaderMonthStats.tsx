@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { AlertTriangle, ChevronDown, PartyPopper, Target, TrendingUp, type LucideIcon } from "lucide-react";
 
 import { getMyMonth, type MyMonth } from "../services/financeControlApi";
 import { assetUrl } from "../services/siteApi";
@@ -20,6 +20,20 @@ const short = (value: number) => {
 };
 const signed = (value: number) => `${value < 0 ? "−" : ""}${short(value)}`;
 
+type Nudge = { tone: "bad" | "good" | "go" | "ok"; icon: LucideIcon; text: string };
+
+/** Raqam ostidagi bitta undov: jarima bo'lsa sababi, KPI bo'lsa maqtov, bo'lmasa qaysi ish KPI beradi. */
+function nudgeOf(p: { kpi: number; fines: number }, reasons: { label: string; amount: number }[], chances: { label: string; amount: number }[], monthEnd: number | null): Nudge {
+  const chance = chances[0] ? `${chances[0].label} +${short(chances[0].amount)}` : "";
+  if (p.fines > 0) {
+    const why = reasons[0] ? `: ${reasons[0].label}${reasons.length > 1 ? ` va yana ${reasons.length - 1} ta` : ""}` : "";
+    return { tone: "bad", icon: AlertTriangle, text: `Jarima −${short(p.fines)}${why}. Bugundan jarimasiz işlang.` };
+  }
+  if (p.kpi > 0) return { tone: "good", icon: PartyPopper, text: `KPI +${short(p.kpi)}, zör! ${chance ? `Yana oliş mumkin: ${chance}.` : "Şunday davom eting."}` };
+  if (chances.length) return { tone: "go", icon: Target, text: `KPI oliş: ${chances.slice(0, 2).map((c) => `${c.label} +${short(c.amount)}`).join(", ")}.` };
+  return { tone: "ok", icon: TrendingUp, text: monthEnd !== null ? `Jarimasiz oy: oy oxirida ${short(monthEnd)} söm qöliga tegadi.` : "Jarimasiz oy: amaldagi pul har kuni köpayadi." };
+}
+
 function Row({ label, value, tone, strong, sub }: { label: string; value: string; tone?: "good" | "bad"; strong?: boolean; sub?: boolean }) {
   return (
     <div className={`mg-stats-row${strong ? " is-strong" : ""}${tone ? ` is-${tone}` : ""}${sub ? " is-sub" : ""}`}>
@@ -33,7 +47,7 @@ function Row({ label, value, tone, strong, sub }: { label: string; value: string
  * Yuqori paneldagi "mening oyim": Oylik, KPI, Avans, Jarima va Amaldagi pul bir qarashda.
  * Bosilsa to'liq hisob va har bir jarimaning sababi ochiladi. Oylik hisoblanmaydigan rollarda hech narsa ko'rsatilmaydi.
  */
-export default function HeaderMonthStats() {
+export default function HeaderMonthStats({ compact = false }: { compact?: boolean }) {
   const [data, setData] = useState<MyMonth | null>(null);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -66,16 +80,22 @@ export default function HeaderMonthStats() {
   };
   const reasons = data.fineItems ?? [];
   const paidSalary = Math.max(0, data.paid - p.advance);
+  const chances = data.kpiChances ?? [];
+  const nudge = nudgeOf(p, reasons, chances, data.days && data.days.passed < data.days.total ? data.remaining : null);
+  const NudgeIcon = nudge.icon;
 
   return (
     <div className="mg-stats" ref={box}>
-      <button type="button" className="mg-stats-btn" aria-expanded={open} onClick={() => setOpen((value) => !value)}
-        title={`${monthName} oyi: oylik, KPI, avans, jarima va amaldagi pul. Bosing: batafsil`}>
+      <button type="button" className={`mg-stats-btn${compact ? "" : " has-nudge"}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}
+        title={`${monthName} oyi: oylik, KPI, avans, jarima va amaldagi pul.${compact ? "" : ` ${nudge.text}`} Bosing: batafsil`}>
+        <span className="mg-stats-nums">
         <span className="mg-stat is-pay"><small>Oylik</small><b>{short(p.pay)}</b></span>
         <span className="mg-stat is-kpi"><small>KPI</small><b>{p.kpi > 0 ? `+${short(p.kpi)}` : "0"}</b></span>
         <span className="mg-stat is-adv"><small>Avans</small><b>{p.advance > 0 ? `−${short(p.advance)}` : "0"}</b></span>
         <span className={`mg-stat is-fine${p.fines > 0 ? " is-bad" : ""}`}><small>Jarima</small><b>{p.fines > 0 ? `−${short(p.fines)}` : "0"}</b></span>
         <span className={`mg-stat is-main${p.current < 0 ? " is-neg" : ""}`}><small>Amaldagi pul</small><b>{signed(p.current)}</b></span>
+        </span>
+        {!compact && <span className={`mg-stats-nudge is-${nudge.tone}`}><NudgeIcon size={14} aria-hidden="true" /><span>{nudge.text}</span></span>}
         <ChevronDown size={14} className="mg-stats-caret" />
       </button>
       {open && (
@@ -107,6 +127,12 @@ export default function HeaderMonthStats() {
           {paidSalary > 0 && <Row label="Oylikdan berilgan" value={`−${num(paidSalary)} söm`} />}
           <Row label="Amaldagi pul" value={`${p.current < 0 ? "−" : ""}${num(Math.abs(p.current))} söm`} strong tone={p.current < 0 ? "bad" : "good"} />
           {data.days && data.days.passed < data.days.total && <Row label="Oy oxirida jami qöliga tegadi" value={`${num(data.remaining)} söm`} sub />}
+          {chances.length > 0 && (
+            <div className="mg-stats-chances">
+              <b>KPI oliş mumkin</b>
+              <ul>{chances.map((c) => <li key={c.label}><span>{c.label}</span><b>+{num(c.amount)}</b></li>)}</ul>
+            </div>
+          )}
           <p className="mg-stats-note">Amaldagi pul = oylikning şu kungaça ötgan kunlar qismi + KPI − jarima − avans. Kun ötgan sari köpayib boradi; rasmiy summa tölov paytida tasdiqlanadi.</p>
         </div>
       )}

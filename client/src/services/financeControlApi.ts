@@ -46,6 +46,8 @@ export type MyMonth =
       days?: { passed: number; total: number };
       fullName?: string; avatarUrl?: string | null; role?: string;
       fineItems?: { label: string; amount: number }[];
+      /** Shu rolda qaysi ish uchun qancha KPI bor (eng kattasi oldin). */
+      kpiChances?: { label: string; amount: number }[];
     };
 export const getMyMonth = () => adminApi<MyMonth>("/finance/my-month");
 export const createHandover = (body: { toUserId: number; amount: number; note?: string }) =>

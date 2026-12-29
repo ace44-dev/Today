@@ -613,6 +613,9 @@ button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;fo
 .st-ann p{margin:0;color:var(--m-ink);font-size:14px;line-height:1.45;white-space:pre-wrap}
 .st-ann.is-clamp p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .st-ann small{color:var(--m-mute);font-size:12px}
+.st-ann-when{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:#fff}.st-ann-when.is-soon{background:#ffe8a8}.st-ann-when.is-past{opacity:.6}
+.st-ann-when>span:last-child{display:grid;gap:2px;min-width:0}.st-ann-when>span:last-child b{font-size:14px;line-height:18px}.st-ann-when small{color:var(--m-mute);font-size:12.5px}
+.st-ann-day{display:grid;place-items:center;flex:none;width:44px;padding:3px 0;border-radius:10px;background:#fff8e6;line-height:1.05;box-shadow:0 1px 2px rgb(0 0 0/8%)}.st-ann-day b{font-size:18px;font-weight:700}.st-ann-day small{font-size:11px}
 .st-fb-comment{display:grid;gap:8px;margin-top:4px}
 .st-fb-comment>span{font-size:15px;font-weight:600;color:var(--m-ink)}
 .st-fb-comment>span em{font-style:normal;font-weight:500;color:var(--m-mute)}

@@ -148,7 +148,10 @@ export const setStudentNotifications = (enabled: boolean) =>
 export const unlinkStudentTelegram = () => request<unknown>('/student/telegram/unlink', { method: 'POST' }).catch(() => undefined);
 export const getStudentMe = () => request<StudentProfile>('/student/me');
 export const getStudentDashboard = () => request<StudentDashboard>('/student/dashboard');
-export interface StudentAnnouncement { id: number; title: string; body: string; createdAt: string }
+export interface StudentAnnouncement {
+  id: number; title: string; body: string; createdAt: string;
+  kind?: 'note' | 'exam' | 'event' | 'meeting'; eventAt?: string | null; place?: string | null;
+}
 export const getStudentAnnouncements = () => request<StudentAnnouncement[]>('/student/announcements');
 export const getStudentHomework = () => request<{ homework: HomeworkItem[] }>('/student/homework');
 export const submitHomework = (lessonId: number, answer: string, fileUrl?: string) =>

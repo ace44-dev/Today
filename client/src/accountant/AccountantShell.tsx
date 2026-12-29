@@ -102,7 +102,8 @@ export default function AccountantShell() {
           <PlanPill />
           <div className="mg-topbar-right">
             <OwnerScopeSwitch />
-            <HeaderMonthStats />
+            {/* Moliyachida undovni o'rtadagi reja paneli beradi, bu yerda faqat raqamlar. */}
+            <HeaderMonthStats compact={getUserRole() === 'accountant'} />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell />

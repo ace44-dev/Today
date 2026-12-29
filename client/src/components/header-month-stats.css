@@ -36,6 +36,26 @@
 .mg-stats-reasons li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; color: var(--mg-text-2, #3c5546); font-size: 12px; line-height: 1.35; }
 .mg-stats-reasons b { color: #b42318; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mg-stats-hint { margin: 2px 0 6px 12px; color: var(--mg-text-3, #4f6b59); font-size: 12px; }
+/* Kattaroq ko'rinish: raqamlar ustida, ostida bitta undov qatori (jarima sababi, KPI maqtovi yoki KPI imkoniyati). */
+.mg-stats-nums { display: inline-flex; align-items: center; gap: 4px; }
+.mg-stats-btn.has-nudge { gap: 6px; height: 46px; padding: 0 6px; }
+.mg-stats-btn.has-nudge .mg-stat { height: 36px; padding: 0 10px; }
+.mg-stats-btn.has-nudge .mg-stat b { font-size: 14.5px; }
+.mg-stats-btn.has-nudge .mg-stat.is-main b { font-size: 15.5px; }
+.mg-stats-nudge { display: flex; align-items: center; gap: 6px; width: 250px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; line-height: 1.25; text-align: left; }
+.mg-stats-nudge > span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mg-stats-nudge svg { flex: none; }
+.mg-stats-nudge.is-bad { background: #fdecec; color: #b42318; }
+.mg-stats-nudge.is-good { background: var(--mg-accent-soft, #e8f8ee); color: var(--mg-accent, #15803d); }
+.mg-stats-nudge.is-go { background: #fff6e0; color: #8a5a00; }
+.mg-stats-nudge.is-ok { background: #f1f5f3; color: var(--mg-text-2, #3c5546); }
+.mg-stats-chances { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: #fff6e0; }
+.mg-stats-chances > b { display: block; margin-bottom: 4px; color: #8a5a00; font-size: 12.5px; }
+.mg-stats-chances ul { margin: 0; padding: 0; list-style: none; }
+.mg-stats-chances li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; color: var(--mg-text-2, #3c5546); font-size: 12px; }
+.mg-stats-chances li b { color: var(--mg-accent, #15803d); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 1440px) { .mg-stats-nudge { width: 200px; } }
+@media (max-width: 1180px) { .mg-stats-nudge { display: none; } .mg-stats-btn.has-nudge { height: 40px; } }
 @media (max-width: 1280px) {
   .mg-stats-btn .mg-stat.is-pay, .mg-stats-btn .mg-stat.is-adv { display: none; }
 }

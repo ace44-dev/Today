@@ -367,6 +367,10 @@ export class FinanceControlService {
     const penalties: Array<{ label: string; amount: number }> = await this.dataSource.query(
       `SELECT COALESCE(label, 'sabab yozilmagan') AS label, (-amount)::float8 AS amount FROM kpi_entries
         WHERE user_id = $1 AND period = $2 AND ref_type = 'penalty' AND amount < 0 ORDER BY created_at`, [userId, month]);
+    // Yuqori paneldagi undov uchun: shu rolda qaysi ish uchun qancha KPI bor (eng kattasi oldin).
+    const kpiChances: Array<{ label: string; amount: number }> = await this.dataSource.query(
+      `SELECT label, amount FROM kpi_rules
+        WHERE active AND kind = 'auto' AND amount > 0 AND (role = $1 OR role = 'staff') ORDER BY amount DESC, sort LIMIT 3`, [role]);
     const deductionAdj = round(adjustments.filter((a) => a.kind === 'deduction').reduce((s, a) => s + a.amount, 0));
     const lessonPay = slip.lessonPay ?? 0;
     // Mukofot (qo'lda va davomat bonusi): oylik varaqasidagi base dan ortgan qismi.
@@ -391,6 +395,7 @@ export class FinanceControlService {
       days: { passed: Math.round(ratio * monthDays), total: monthDays },
       fullName: user?.fullName ?? '', avatarUrl: user?.avatarUrl ?? null, role,
       fineItems: fineItems(numeric, adjustments, penalties).map((f) => ({ label: f.label, amount: round(f.amount) })),
+      kpiChances,
     };
     this.mySummaryCache.set(userId, { at: Date.now(), data });
     return data;
