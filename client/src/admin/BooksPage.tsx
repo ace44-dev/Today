@@ -5,6 +5,7 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Dialog } from "./ui";
 import { ErrorNote } from "./studentUi";
+import { BookJourney } from "../bookflow/ui";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
 import MoneyInput from '../components/MoneyInput';
@@ -56,6 +57,8 @@ export default function BooksPage() {
         </div>
       </div>
 
+      <BookJourney />
+
       <ErrorNote message={error} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -84,9 +87,9 @@ export default function BooksPage() {
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         {book.coverImage ? (
-                          <img src={assetUrl(book.coverImage)} alt="" loading="lazy" className="h-28 w-20 shrink-0 rounded-lg border border-gray-200 bg-gray-50 object-contain shadow-sm" />
+                          <img src={assetUrl(book.coverImage)} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-gray-200 bg-gray-50 object-contain" />
                         ) : (
-                          <span className="grid h-28 w-20 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-300"><BookMarked size={22} /></span>
+                          <span className="grid h-14 w-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-300"><BookMarked size={16} /></span>
                         )}
                         <div>
                           <strong className="block text-base text-gray-900">{book.title}</strong>

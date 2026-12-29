@@ -19,7 +19,7 @@ const todayLabel = () => {
 };
 
 /**
- * Support teacher kabineti: menejer paneli bilan bir xil qobiq (mg- tizimi).
+ * Support öqituvçi kabineti: menejer paneli bilan bir xil qobiq (mg- tizimi).
  * `support.` subdomenida ildizdan, asosiy saytda `/support` ostida ishlaydi.
  */
 export default function SupportShell() {
@@ -42,7 +42,7 @@ export default function SupportShell() {
   return (
     <div className={`mg-app mg-t-glass${collapsed ? ' is-collapsed' : ''}`}>
       <aside className="mg-sidebar">
-        <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Support teacher">
+        <a href={base || '/'} className="mg-brand" title="Today Ta’lim — Support öqituvçi">
           <span className="mg-brand-mark"><GraduationCap size={22} /></span>
           <span>
             <b>Today Ta’lim</b>
@@ -50,7 +50,7 @@ export default function SupportShell() {
           </span>
         </a>
 
-        <nav className="mg-nav" aria-label="Support teacher menyusi">
+        <nav className="mg-nav" aria-label="Support öqituvçi menyusi">
           <div className="mg-nav-group">
             <div className="mg-nav-title">IŞ STOLI</div>
             {items.map(({ label, path, icon: Icon, end }) => (
@@ -87,7 +87,7 @@ export default function SupportShell() {
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-              <span className="mg-topbar-label">Support teacher</span>
+              <span className="mg-topbar-label">Support öqituvçi</span>
               <h1>{current?.label ?? 'Qoldirilgan darslar'}</h1>
             </div>
           </div>

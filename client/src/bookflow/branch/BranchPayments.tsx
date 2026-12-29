@@ -30,7 +30,13 @@ export default function BranchPayments() {
 		<PageHead icon={ReceiptText} title="Omborga tölov" />
 		<MoneyFlow step={1} text="Öquvçilardan yiğgan kitob pulini omborga topşirasiz. Har jönatmaning tölov muddati bor." />
 
-		<div className="bf-two">
+		<div className="bf-kpis is-two" aria-label="Qarz körsatkiçlari">
+			<Kpi hero label="JAMI QARZ" value={formatSum(branchDebt(mine, branchId))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta jönatma tölanmagan</>} />
+			{overdue.length > 0 || !next
+				? <Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={formatSum(overdue.reduce((sum, item) => sum + shipmentDue(item), 0))} unit="söm" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta jönatma keçikkan</>} />
+				: <Kpi label="ENG YAQIN MUDDAT" value={fmtDate(next.dueDate)} icon={<CalendarClock size={14} />} foot={<>{dueLabel(next, now)} · {formatSum(shipmentDue(next))} söm</>} />}
+		</div>
+		<div>
 			<section className="bf-panel">
 				<header className="bf-panel-head"><h2>Omborga topşirilgan pullar</h2><span className="bf-faint">Jami <b>{formatSum(handedOverTotal(state.payments, branchId))}</b> söm</span></header>
 				<div className="bf-table-wrap bf-scroll">
@@ -46,12 +52,6 @@ export default function BranchPayments() {
 					{myPayments.length === 0 && <div className="bf-empty">Hali pul topşirilmagan.</div>}
 				</div>
 			</section>
-			<div className="bf-kpi-stack" aria-label="Qarz körsatkiçlari">
-				<Kpi hero label="JAMI QARZ" value={formatSum(branchDebt(mine, branchId))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta jönatma tölanmagan</>} />
-				{overdue.length > 0 || !next
-					? <Kpi danger={overdue.length > 0} label="MUDDATI ÖTGAN" value={formatSum(overdue.reduce((sum, item) => sum + shipmentDue(item), 0))} unit="söm" icon={<AlertTriangle size={14} />} foot={<>{overdue.length} ta jönatma keçikkan</>} />
-					: <Kpi label="ENG YAQIN MUDDAT" value={fmtDate(next.dueDate)} icon={<CalendarClock size={14} />} foot={<>{dueLabel(next, now)} · {formatSum(shipmentDue(next))} söm</>} />}
-			</div>
 		</div>
 
 		<LineTabs value={tab} onChange={setTab} tabs={[

@@ -96,10 +96,10 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 					tone='text-green-700'
 				/>
 				<Card
-					value={`${data.percent.toFixed(1)}%`}
-					label='Bajarilgan'
+					value={data.plan > 0 ? `${data.percent.toFixed(1)}%` : '—'}
+					label={data.plan > 0 ? 'Bajarilgan' : 'Plan qöyilmagan'}
 					tone={done ? 'text-green-700' : 'text-gray-900'}
-					color={`hsl(${planHue(data)} 75% 34%)`}
+					color={data.plan > 0 ? `hsl(${planHue(data)} 75% 34%)` : undefined}
 				/>
 				<Card
 					value={
@@ -109,7 +109,7 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 					}
 					label={
 						isAccountant && data.kpiMax > 0
-							? 'Erishilgan ( KPI ) / Bonus ( KPI )'
+							? 'KPI: olindi / töliq summa'
 							: 'Mukofot'
 					}
 					tone={

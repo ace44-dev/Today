@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AlertTriangle, CalendarDays, ChevronDown, ClipboardList, CheckCircle2, Columns3, Eye, Layers, PackageCheck, Plus, Search, Send, XCircle } from 'lucide-react'
+import { AlertTriangle, CalendarDays, ChevronDown, ClipboardList, CheckCircle2, Eye, Layers, PackageCheck, Plus, Search, Send, XCircle } from 'lucide-react'
 
 import { useBookflow } from '../useBookflow'
 import { countCopies, outstandingLines, REQUEST_STATE_LABEL, requestState, shippedQuantity, shortageOf, stockOf } from '../selectors'
@@ -7,7 +7,7 @@ import ReceiveModal from '../ReceiveModal'
 import type { BookRequest, RequestState, Shipment } from '../types'
 import { BookCell, LinesEditor, Modal, PageHead } from '../ui'
 import { LineTabs, MultiSelect, RowMenu, SortTh } from '../controls'
-import { useSort, useStoredSet } from '../hooks'
+import { useSort } from '../hooks'
 import { RequestTrack, StatusPill } from '../track'
 import { REQUEST_ICON, REQUEST_STATUS_TONE, trackSteps } from '../trackSteps'
 import { fmtDate, fmtDateTime, summarize, valuesToLines } from '../format'
@@ -33,7 +33,8 @@ export default function BranchRequests() {
 	const [query, setQuery] = useState('')
 	const [period, setPeriod] = useState<Period>('all')
 	const [statuses, setStatuses] = useState<string[]>(STATUSES)
-	const [columns, setColumns] = useStoredSet('bf.columns.requests', COLUMNS.map(item => item.value))
+	// Hamma ustun doim ko'rinadi: ustun tanlash keraksiz murakkablik edi.
+	const columns = COLUMNS.map(item => item.value)
 	const [creating, setCreating] = useState(false)
 	const [values, setValues] = useState<Record<string, string>>({})
 	const [note, setNote] = useState('')
@@ -103,7 +104,6 @@ export default function BranchRequests() {
 			<MultiSelect label={statuses.length === STATUSES.length ? 'Barça holatlar' : `${statuses.length} ta holat`} options={statusOptions} selected={statuses} onChange={setStatuses} />
 			{filtering && <button type="button" className="bf-link" onClick={resetFilters}>Tozalaş</button>}
 			<span className="bf-grow" />
-			<MultiSelect icon={Columns3} label="Ustunlar" options={COLUMNS} selected={columns} onChange={setColumns} />
 		</div>
 
 		<div className="bf-table-wrap">

@@ -27,7 +27,7 @@ export default function LessonPayCard() {
       <p className="mt-1 text-sm text-gray-500">Stavka: {sum(data.settings.teacherRate)} (bitta öquvçining bitta darsi uçun).</p>
       {teacher && (
         <p className="mt-3 text-sm">Ötgan darslar: <b>{teacher.paid}</b> ta → <b className="text-green-700">{sum(teacher.amount)}</b>
-          {teacher.unpaid > 0 && <span className="text-gray-500"> · öquvçi kelmagan {teacher.unpaid} ta dars hisoblanmaydi (support teacher ötadi)</span>}</p>
+          {teacher.unpaid > 0 && <span className="text-gray-500"> · öquvçi kelmagan {teacher.unpaid} ta dars hisoblanmaydi (support öqituvçi ötadi)</span>}</p>
       )}
       {!teacher && <p className="mt-3 text-sm text-gray-500">Bu oyda hisoblangan dars yöq.</p>}
     </section>

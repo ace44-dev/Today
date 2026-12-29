@@ -24,7 +24,8 @@ const dateBox = "w-full rounded-2xl border border-line bg-white px-4 py-3.5 text
  * egizak yoki aka-uka bo'lsa "Yana farzand qo'shish" bilan qo'shiladi, telefon bitta.
  */
 export default function PublicLeadForm({ courses, campaign, partner, defaultCourse }: { courses: string[]; campaign?: string; partner?: string; defaultCourse?: string }) {
-  const firstCourse = defaultCourse && courses.includes(defaultCourse) ? defaultCourse : courses[0] ?? "";
+  // Kurs ixtiyoriy: tanlanmasa bo'sh qoladi (birinchi kurs o'zi qo'yilsa lid noto'g'ri kursga tushadi).
+  const firstCourse = defaultCourse && courses.includes(defaultCourse) ? defaultCourse : "";
   const [children, setChildren] = useState<ChildInput[]>([emptyChild(firstCourse)]);
   const [phone, setPhone] = useState("");
   const [extraPhone, setExtraPhone] = useState("");
@@ -106,6 +107,7 @@ export default function PublicLeadForm({ courses, campaign, partner, defaultCour
               <div className="relative">
                 <BookOpen size={17} className={fieldIcon} />
                 <select id={`lead-course-${index}`} value={child.course} onChange={(e) => update(index, { course: e.target.value })} className={`${inputClass} cursor-pointer appearance-none pr-10`}>
+                  <option value="">Hali bilmayman</option>
                   {courses.map((title) => <option key={title} value={title}>{title}</option>)}
                 </select>
               </div>

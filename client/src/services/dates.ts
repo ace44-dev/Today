@@ -5,8 +5,8 @@
 const MONTHS_LONG = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const MONTHS_SHORT = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 // Date.getDay(): 0 = yakshanba
-const WEEKDAYS_LONG = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
-const WEEKDAYS_SHORT = ['yak', 'dush', 'sesh', 'chor', 'pay', 'juma', 'shan'];
+const WEEKDAYS_LONG = ['yakşanba', 'duşanba', 'seşanba', 'çorşanba', 'payşanba', 'juma', 'şanba'];
+const WEEKDAYS_SHORT = ['yak', 'duş', 'seş', 'çor', 'pay', 'juma', 'şan'];
 
 export interface UzDateParts {
   weekday?: 'long' | 'short';
@@ -15,11 +15,11 @@ export interface UzDateParts {
 }
 
 /**
- * Misollar (2026-12-02, chorshanba):
+ * Misollar (2026-12-02, çorşanba):
  *   {}                                        -> "2"
  *   { month: 'short' }                        -> "2-dek"
- *   { month: 'long', weekday: 'long' }        -> "chorshanba, 2-dekabr"
- *   { month: 'short', weekday: 'short' }      -> "chor, 2-dek"
+ *   { month: 'long', weekday: 'long' }        -> "çorşanba, 2-dekabr"
+ *   { month: 'short', weekday: 'short' }      -> "çor, 2-dek"
  *   { month: 'short', year: true }            -> "2-dek, 2026"
  */
 export function formatUzDate(date: Date, parts: UzDateParts = {}): string {

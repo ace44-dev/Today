@@ -1,9 +1,9 @@
-import { ArrowRight, ChartNoAxesCombined, CircleDollarSign, Clock3, PackageCheck, Printer, ReceiptText } from 'lucide-react'
+import { ArrowRight, ChartNoAxesCombined, CircleDollarSign, Clock3, PackageCheck, ReceiptText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { formatSum } from '../bookflow/selectors'
 import { Status } from '../bookflow/track'
-import { Kpi, PageHead } from '../bookflow/ui'
+import { Kpi, PageHead, BookJourney } from '../bookflow/ui'
 import { useSupplier } from '../bookflow/useSupplier'
 import { ORDER_STAGES, STATUS_LABEL } from './orderStatus'
 import { STATUS_ICON, STATUS_TONE } from './stages'
@@ -22,9 +22,9 @@ export default function PublisherDashboard() {
 	const debt = ledger?.debt ?? 0
 
 	return <div className="bf-view">
-		<PageHead icon={ChartNoAxesCombined} title="Umumiy köriniş">
-			<button type="button" className="bf-btn is-ghost" onClick={() => window.print()}><Printer size={14} /> Çop etiş</button>
-		</PageHead>
+		<PageHead icon={ChartNoAxesCombined} title="Umumiy köriniş" />
+
+		<BookJourney role="publisher" links={{ 3: '/print-orders' }} />
 
 		<section className="bf-kpis" aria-label="Naşriyot körsatkiçlari">
 			<Kpi hero label="OMBOR QARZI" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<Link to="/accounts">Tölovlarni oçiş <ArrowRight size={11} /></Link>} />

@@ -227,7 +227,7 @@ function SheetDialog({ lesson, date, onClose, onSaved }: { lesson: DeskLesson; d
               </li>
             ))}
           </ul>
-          {absent > 0 && <p className="text-sm text-gray-600">{absent} ta öquvçi kelmadi — ularning darsi support teacherning “Qoldirilgan darslar” bölimiga tuşadi.</p>}
+          {absent > 0 && <p className="text-sm text-gray-600">{absent} ta öquvçi kelmadi — ularning darsi support öqituvçining “Qoldirilgan darslar” bölimiga tuşadi.</p>}
         </>
       )}
       {error && <ErrorNote message={error} />}

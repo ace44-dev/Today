@@ -51,7 +51,7 @@ export default function AuthorShell() {
     ...pages.map((page) => ({ label: page.label, path: `${base}/exams/${page.slug}`, icon: page.icon, end: false })),
     { label: 'Fanlar', path: `${base}/subjects`, icon: ListPlus, end: false },
   ];
-  const planItem = { label: 'Dars rejalari', path: `${base}/course-plans`, icon: BookOpenCheck, end: false };
+  const planItem = { label: 'Kurs rejasi', path: `${base}/course-plans`, icon: BookOpenCheck, end: false };
   const ticketsItem = { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false };
   const creditItem = { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false };
   const items = [...bankItems, ...examItems, planItem, ticketsItem, creditItem];

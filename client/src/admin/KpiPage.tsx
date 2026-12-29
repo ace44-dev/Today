@@ -263,7 +263,7 @@ function PlanRuleRows({ rule }: { rule: KpiRule }) {
             );
           })()}
           <p className="mt-2 text-xs text-gray-500">
-            Moliyachi o‘z guruhlaridagi oylik rejaning necha foizini yig‘sa, belgilangan summaning shuncha foizini oladi (50 % = yarmi, 0 % = 0).{saved.minPercent > 0 ? ` Reja kamida ${saved.minPercent} % yig‘ilmasa KPI berilmaydi, ${saved.minPercent} % dan boshlab yuqoridagi hisob ishlaydi.` : " Chegara 0 bölsa, istalgan foizga KPI beriladi."} Oy tugagach {saved.graceDays} kun ichida qolgan to‘lov yig‘ilsa, qolgan qismi ham hisoblanadi. Natija “Oy hisobi”da har soatda yangilanadi.
+            Moliyaçi o‘z guruhlaridagi oylik rejaning necha foizini yig‘sa, belgilangan summaning shuncha foizini oladi (50 % = yarmi, 0 % = 0).{saved.minPercent > 0 ? ` Reja kamida ${saved.minPercent} % yig‘ilmasa KPI berilmaydi, ${saved.minPercent} % dan boshlab yuqoridagi hisob ishlaydi.` : " Chegara 0 bölsa, istalgan foizga KPI beriladi."} Oy tugagach {saved.graceDays} kun ichida qolgan to‘lov yig‘ilsa, qolgan qismi ham hisoblanadi. Natija “Oy hisobi”da har soatda yangilanadi.
           </p>
         </td>
       </tr>

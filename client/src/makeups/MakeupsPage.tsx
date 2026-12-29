@@ -27,8 +27,8 @@ type Action =
   | { kind: "schedule"; makeup: Makeup };
 
 /**
- * Qoldirilgan darslar: o'quvchi darsga kelmagan bo'lsa, dars support teacher tomonidan o'tiladi va pul unga hisoblanadi.
- * `manage` — superadmin/menejer (biriktirish, bekor qilish, to'lov hisoboti); `support` — support teacher (olish, o'tish).
+ * Qoldirilgan darslar: o'quvchi darsga kelmagan bo'lsa, dars support öqituvçi tomonidan o'tiladi va pul unga hisoblanadi.
+ * `manage` — superadmin/menejer (biriktirish, bekor qilish, to'lov hisoboti); `support` — support öqituvçi (olish, o'tish).
  */
 export default function MakeupsPage({ mode }: { mode: Mode }) {
   const role = getUserRole();
@@ -61,7 +61,7 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
       <PageHeader
         icon={<RotateCcw size={22} />}
         title="Qoldirilgan darslar"
-        description="Öquvçi darsga kelmasa, bu dars asosiy öqituvçiga hisoblanmaydi: uni support teacher ötib beradi va şu darsning puli (kurs narxi ÷ 12,5 × öquvçi foizi) unga yoziladi."
+        description="Öquvçi darsga kelmasa, bu dars asosiy öqituvçiga hisoblanmaydi: uni support öqituvçi ötib beradi va şu darsning puli (kurs narxi ÷ 12,5 × öquvçi foizi) unga yoziladi."
       />
       {error && <ErrorNote message={error} />}
 
@@ -92,7 +92,7 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
               <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr><th className="px-4 py-3">Dars sanasi</th><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh / öqituvçi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3">Support teacher</th><th className="px-4 py-3" /></tr>
+                  <tr><th className="px-4 py-3">Dars sanasi</th><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh / öqituvçi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3">Support öqituvçi</th><th className="px-4 py-3" /></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {shown.map((item) => (
@@ -209,14 +209,14 @@ function AssignDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: ()
   const { busy, error, setError, submit } = useSubmit(onDone);
   useEffect(() => { getSupportTeachers().then(setTeachers).catch((err) => setError(err instanceof Error ? err.message : "Yuklanmadi.")); }, [setError]);
   return (
-    <Dialog title="Support teacherga biriktiriş" onClose={onClose}
-      onSubmit={(event: FormEvent) => { event.preventDefault(); if (!teacherId) return setError("Support teacherni tanlang."); void submit(() => assignMakeup(makeup.id, Number(teacherId), schedule)); }}>
+    <Dialog title="Support öqituvçiga biriktiriş" onClose={onClose}
+      onSubmit={(event: FormEvent) => { event.preventDefault(); if (!teacherId) return setError("Support öqituvçini tanlang."); void submit(() => assignMakeup(makeup.id, Number(teacherId), schedule)); }}>
       <Info makeup={makeup} />
-      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Support teacher</span>
+      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Support öqituvçi</span>
         <select value={teacherId} onChange={(event) => setTeacherId(event.target.value)} className={inputClass}>
           <option value="">Tanlang…</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
         </select>
-        {teachers.length === 0 && <span className="mt-1 block text-xs text-gray-500">Support teacher yöq: “Foydalanuvçilar” bölimida şu rolli xodim yarating.</span>}
+        {teachers.length === 0 && <span className="mt-1 block text-xs text-gray-500">Support öqituvçi yöq: “Xodimlar” bölimida şu rolli xodim yarating.</span>}
       </label>
       <ScheduleFields value={schedule} onChange={setSchedule} current={makeup} />
       {error && <ErrorNote message={error} />}

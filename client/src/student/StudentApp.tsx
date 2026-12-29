@@ -31,7 +31,7 @@ type HomeworkFilter = 'all' | 'open' | 'pending' | 'approved';
 
 const monthNames = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const monthFull = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
-const weekdaysFull = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
+const weekdaysFull = ['yakşanba', 'duşanba', 'seşanba', 'çorşanba', 'payşanba', 'juma', 'şanba'];
 const parseLocal = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split('-').map(Number);
   return new Date(year, (month ?? 1) - 1, day ?? 1);

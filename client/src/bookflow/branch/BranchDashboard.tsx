@@ -6,7 +6,7 @@ import { useBookflow } from '../useBookflow'
 import { branchDebt, dueLabel, formatSum, overdueShipments, paymentState, requestState, shipmentDue, totalStock } from '../selectors'
 import ReceiveModal from '../ReceiveModal'
 import type { Shipment } from '../types'
-import { Kpi, PageHead } from '../ui'
+import { BookJourney, Kpi, PageHead } from '../ui'
 import { RequestTrack, StatusPill } from '../track'
 import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize } from '../format'
@@ -30,6 +30,8 @@ export default function BranchDashboard() {
 		<PageHead icon={Store} title={/filial/i.test(branch?.name ?? '') ? branch!.name : `${branch?.name ?? 'Filial'} filiali`}>
 			<Link className="bf-btn" to={base('/requests')}><Plus size={14} /> Kitob söraş</Link>
 		</PageHead>
+
+		<BookJourney role="branch" links={{ 1: base('/requests'), 4: base('/sales') }} />
 
 		<section className="bf-kpis" aria-label="Filial körsatkiçlari">
 			<Kpi hero label="JORIY QARZ" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{shipments.filter(item => !item.paidAt).length} ta jönatma tölanmagan</>} />

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { getTeacherDashboard, type TeacherDashboardData, type TeacherGroup } from '../services/teacherApi';
 import { teacherRoute } from './teacherRoutes';
 import { nextLessonText } from './nextLesson';
+import { PageHeader } from '../admin/ui';
 import './tp.css';
 
 const LOW_GRADE = 3;
@@ -23,10 +24,7 @@ export default function TeacherGroupsPage() {
   const totalStudents = useMemo(() => data?.groups.reduce((sum, group) => sum + group.studentCount, 0) ?? 0, [data]);
 
   return <div className="tp-page">
-    <header className="tp-head">
-      <h1>Guruhlarim</h1>
-      <p>{data ? `${data.groups.length} guruh · ${totalStudents} öquvçi` : 'Sizga biriktirilgan guruhlar'}</p>
-    </header>
+    <PageHeader icon={<Users size={22} />} title="Guruhlarim" description={data ? `${data.groups.length} guruh · ${totalStudents} öquvçi` : 'Sizga biriktirilgan guruhlar'} />
 
     {error && <p className="tp-alert" role="alert">{error}</p>}
     {!data ? <div className="tp-card"><div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /></div></div>

@@ -43,33 +43,10 @@ export default function BranchStock() {
 	return <div className="bf-view">
 		<PageHead icon={Boxes} title="Mavjud kitoblar" />
 
-		<div className="bf-two">
-			<section className="bf-panel">
-				<header className="bf-panel-head"><h2>Harakatlar tarixi</h2><span className="bf-faint">Kitob qayerdan keldi, qayerga ketdi</span></header>
-				<div className="bf-table-wrap">
-					<table className="bf-data-table is-flush">
-						<thead><tr><th>Vaqt</th><th>Kitob</th><th>Harakat</th><th>Soni</th><th>Izoh</th></tr></thead>
-						<tbody>{history.map(item => {
-							const meta = MOVEMENT[item.kind]
-							const Icon = meta.icon
-							return <tr key={item.id}>
-								<td className="bf-nowrap">{fmtDateTime(item.at)}</td>
-								<td><BookCell state={state} bookId={item.bookId} extra="" /></td>
-								<td><span className={`bf-status is-${meta.tone}`}><i className={`bf-sicon is-${meta.tone}`}><Icon size={10} strokeWidth={3} /></i>{meta.label}</span></td>
-								<td className={item.delta > 0 ? 'bf-plus' : 'bf-minus'}>{item.delta > 0 ? '+' : ''}{item.delta}</td>
-								<td className="bf-cell-books">{item.note || '—'}</td>
-							</tr>
-						})}</tbody>
-					</table>
-					{history.length === 0 && <div className="bf-empty">Hali harakat yöq.</div>}
-				</div>
-			</section>
-			<div className="bf-kpi-stack" aria-label="Qoldiq körsatkiçlari">
-				<Kpi hero label="FILIALDAGI KITOB" value={totalStock(state, branchId)} unit="dona" icon={<Boxes size={14} />} foot={<>{all.filter(row => row.have > 0).length} xil kitob mavjud</>} />
-				<Kpi label="QIYMATI" value={formatSum(worth)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{all.filter(row => row.have === 0).length} xil kitob tugagan</>} />
-			</div>
+		<div className="bf-kpis is-two" aria-label="Qoldiq körsatkiçlari">
+			<Kpi hero label="FILIALDAGI KITOB" value={totalStock(state, branchId)} unit="dona" icon={<Boxes size={14} />} foot={<>{all.filter(row => row.have > 0).length} xil kitob mavjud</>} />
+			<Kpi label="QIYMATI" value={formatSum(worth)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{all.filter(row => row.have === 0).length} xil kitob tugagan</>} />
 		</div>
-
 		<LineTabs value={tab} onChange={setTab} tabs={[
 			{ key: 'all', label: 'Hammasi', icon: Boxes, count: all.length },
 			{ key: 'have', label: 'Mavjud', icon: BookCheck, count: all.filter(row => row.have > 0).length },
@@ -99,6 +76,27 @@ export default function BranchStock() {
 			</table>
 			{rows.length === 0 && <div className="bf-empty">Kitob topilmadi.</div>}
 		</div>
+
+		<section className="bf-panel">
+			<header className="bf-panel-head"><h2>Harakatlar tarixi</h2><span className="bf-faint">Kitob qayerdan keldi, qayerga ketdi</span></header>
+			<div className="bf-table-wrap">
+				<table className="bf-data-table is-flush">
+					<thead><tr><th>Vaqt</th><th>Kitob</th><th>Harakat</th><th>Soni</th><th>Izoh</th></tr></thead>
+					<tbody>{history.map(item => {
+						const meta = MOVEMENT[item.kind]
+						const Icon = meta.icon
+						return <tr key={item.id}>
+							<td className="bf-nowrap">{fmtDateTime(item.at)}</td>
+							<td><BookCell state={state} bookId={item.bookId} extra="" /></td>
+							<td><span className={`bf-status is-${meta.tone}`}><i className={`bf-sicon is-${meta.tone}`}><Icon size={10} strokeWidth={3} /></i>{meta.label}</span></td>
+							<td className={item.delta > 0 ? 'bf-plus' : 'bf-minus'}>{item.delta > 0 ? '+' : ''}{item.delta}</td>
+							<td className="bf-cell-books">{item.note || '—'}</td>
+						</tr>
+					})}</tbody>
+				</table>
+				{history.length === 0 && <div className="bf-empty">Hali harakat yöq.</div>}
+			</div>
+		</section>
 
 		{giving && <HandOutDialog bookId={giving} onClose={() => setGiving(null)} />}
 	</div>

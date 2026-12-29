@@ -413,7 +413,7 @@ function authorRoutes(prefix: string) {
         <Route path="exams/:slug/:id" element={<PaperEditorPage />} />
         <Route path="papers" element={<PapersPage />} />
         <Route path="papers/:id" element={<PaperEditorPage />} />
-        <Route path="course-plans" element={<CoursePlansPage />} />
+        <Route path="course-plans" element={<CoursePlansPage readOnly />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
     </Route>

@@ -100,11 +100,13 @@
 .mg-topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .mg-collapse { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--mg-line); border-radius: 10px; background: rgb(255 255 255 / 70%); color: var(--mg-text-2); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
 .mg-collapse:hover { border-color: var(--mg-text-3); background: #fff; color: var(--mg-text); }
-.mg-topbar h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 28px; letter-spacing: -.02em; }
-.mg-topbar-right { display: flex; align-items: center; gap: 12px; }
+.mg-topbar h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 28px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mg-topbar-left > div { min-width: 0; }
+.mg-topbar-label { white-space: nowrap; }
+.mg-topbar-right { display: flex; flex: none; align-items: center; gap: 12px; }
 .mg-date { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--mg-line); border-radius: 999px; background: #fff; color: var(--mg-text-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .mg-date svg { color: var(--mg-accent); }
-.mg-role { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--mg-forest); color: var(--mg-lime); font-size: 13px; font-weight: 700; }
+.mg-role { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--mg-forest); color: var(--mg-lime); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .mg-role i { width: 8px; height: 8px; border-radius: 50%; background: var(--mg-lime); box-shadow: 0 0 0 3px rgb(201 242 110 / 25%); }
 .mg-content { width: 100%; max-width: 1480px; margin: 0 auto; padding: 32px 32px 56px; }
 
@@ -245,3 +247,6 @@
 .mg-plan-banner.is-hue { background: var(--plan-bg); border-color: var(--plan-border); color: var(--plan-ink); }
 .mg-plan-banner.is-hue .mg-plan-bar i { background: var(--plan-bar); }
 .mg-plan-banner.is-hue .mg-plan-bar b { background: var(--plan-ink); }
+
+/* Tor ekranda sahifa nomi kesilmasin: sana belgisi yashiriladi. */
+@media (max-width: 1439px) { .mg-topbar .mg-date { display: none; } }

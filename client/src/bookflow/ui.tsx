@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import './journey.css'
 import { useEffect, type ReactNode } from 'react'
 import { X, type LucideIcon } from 'lucide-react'
 
@@ -87,6 +89,36 @@ export function MoneyFlow({ step, text }: { step: 0 | 1 | 2; text?: string }) {
 		</ol>
 		<p>{text ?? FLOW_TEXT[step]}</p>
 	</div>
+}
+
+export type JourneyRole = 'branch' | 'warehouse' | 'publisher'
+
+/** Kitobning to'liq yo'li: kim nima qiladi. Har panelda shu ro'yxat, "Siz" qadamlari ajratilgan. */
+const JOURNEY: readonly { who: JourneyRole; label: string; text: string }[] = [
+	{ who: 'branch', label: 'Filial', text: 'Omborga kitob söraydi' },
+	{ who: 'warehouse', label: 'Ombor', text: 'Kitobni filialga jönatadi. Yetmasa naşriyotga buyurtma beradi' },
+	{ who: 'publisher', label: 'Naşriyot', text: 'Kitobni çop etib omborga yetkazadi' },
+	{ who: 'branch', label: 'Filial', text: 'Kitobni qabul qiladi va öquvçiga beradi, pulini oladi' },
+	{ who: 'warehouse', label: 'Ombor', text: 'Filialdan kitob pulini qabul qilib yozadi' },
+	{ who: 'warehouse', label: 'Ombor', text: 'Naşriyotga kitob pulini tölaydi' },
+]
+
+/**
+ * Bosh sahifadagi "Kitob yöli" kartasi: 6 qadam, shu panel bajaradigan qadamlar to'q rangda va (bo'lsa) o'z sahifasiga havola.
+ * `links` — qadam raqami (1 dan) bo'yicha sahifa manzili.
+ */
+export function BookJourney({ role, links = {} }: { role?: JourneyRole; links?: Partial<Record<number, string>> }) {
+	return <section className="bf-journey" aria-label="Kitob yöli">
+		<h2>Kitob yöli</h2>
+		<ol>
+			{JOURNEY.map((step, index) => {
+				const mine = step.who === role
+				const to = mine ? links[index + 1] : undefined
+				const body = <><span className="bf-journey-top"><b>{index + 1}</b><em>{step.label}</em>{mine && <i>Siz</i>}</span><span className="bf-journey-text">{step.text}</span></>
+				return <li key={index} className={mine ? 'is-mine' : undefined}>{to ? <Link to={to}>{body}</Link> : <div>{body}</div>}</li>
+			})}
+		</ol>
+	</section>
 }
 
 export function PageHead({ title, sub, icon: Icon, children }: { title: string; sub?: string; icon?: LucideIcon; children?: ReactNode }) {

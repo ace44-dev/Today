@@ -7,6 +7,7 @@ import { addResult, checkResultFile, markWarningsRead, RESULT_FILE_ACCEPT, RESUL
 import { useResults } from '../results/useResults';
 import { getMyKpiRules } from '../services/kpiApi';
 import TpModal from './TpModal';
+import { PageHeader } from '../admin/ui';
 import './tp.css';
 import DayInput from '../components/DayInput';
 import { dmyHm } from '../services/dates';
@@ -100,13 +101,12 @@ export default function TeacherResultsPage() {
   function openModal() { setError(''); setNotice(''); setLinkedId(null); setForm({ ...emptyForm, examDate: today() }); setOpen(true); }
 
   return <div className="tp-page tp-narrow">
-    <header className="tp-head tp-head-row">
-      <div>
-        <h1>Natijalar</h1>
-        <p>{myResults.length ? `${myResults.length} ta natija · jami ${totalKpi} KPI` : 'Öquvçilar natijalarini yuklang, har biri uçun KPI beriladi'}</p>
-      </div>
-      <button type="button" className="tp-btn is-primary" onClick={openModal}><Plus size={16} /> Natija kiritiş</button>
-    </header>
+    <PageHeader
+      icon={<Upload size={22} />}
+      title="Natijalar"
+      description={myResults.length ? `${myResults.length} ta natija · jami ${totalKpi} KPI` : 'Öquvçilar natijalarini yuklang, har biri uçun KPI beriladi'}
+      actions={<button type="button" className="tp-btn is-primary" onClick={openModal}><Plus size={16} /> Natija kiritiş</button>}
+    />
 
     {notice && <p className="tp-notice" role="status">{notice}</p>}
 

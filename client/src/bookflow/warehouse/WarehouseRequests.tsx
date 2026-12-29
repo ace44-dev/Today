@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Columns3, Layers, Printer, Search, Send, Store, Truck } from 'lucide-react'
+import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Layers, Printer, Search, Send, Store, Truck } from 'lucide-react'
 
 import { useBookflow } from '../useBookflow'
 import { addDays, branchName, countCopies, isoDate, outstandingLines, requestState, shippedQuantity, stockOf } from '../selectors'
 import { WAREHOUSE, type BookRequest, type RequestState } from '../types'
 import { BookCell, Modal, PageHead } from '../ui'
-import { LineTabs, MultiSelect, SelectCtl, SortTh } from '../controls'
-import { useSort, useStoredSet } from '../hooks'
+import { LineTabs, SelectCtl, SortTh } from '../controls'
+import { useSort } from '../hooks'
 import { RequestTrack, StatusPill } from '../track'
 import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize, valuesToLines } from '../format'
@@ -37,7 +37,8 @@ export default function WarehouseRequests() {
 	const [query, setQuery] = useState('')
 	const [branch, setBranch] = useState('all')
 	const [period, setPeriod] = useState<Period>('all')
-	const [columns, setColumns] = useStoredSet('bf.columns.wh-requests', COLUMNS.map(item => item.value))
+	// Hamma ustun doim ko'rinadi: ustun tanlash keraksiz murakkablik edi.
+	const columns = COLUMNS.map(item => item.value)
 	const [openId, setOpenId] = useState<string | null>(null)
 	const [ship, setShip] = useState<Record<string, string>>({})
 	const [print, setPrint] = useState<Record<string, string>>({})
@@ -112,7 +113,6 @@ export default function WarehouseRequests() {
 			<SelectCtl icon={Store} label="Filial" value={branch} onChange={setBranch} options={[{ value: 'all', label: 'Barça filiallar' }, ...state.branches.map(item => ({ value: item.id, label: item.name }))]} />
 			{filtering && <button type="button" className="bf-link" onClick={resetFilters}>Tozalaş</button>}
 			<span className="bf-grow" />
-			<MultiSelect icon={Columns3} label="Ustunlar" options={COLUMNS} selected={columns} onChange={setColumns} />
 		</div>
 
 		<div className="bf-table-wrap">

@@ -5,6 +5,7 @@ import { APPEAL_KINDS, fileAppeal, releaseRole, takeRole, type AppealKind, type 
 import { useEvents } from '../results/useEvents';
 import { assetUrl } from '../services/siteApi';
 import TpModal from './TpModal';
+import { PageHeader } from '../admin/ui';
 import './tp.css';
 
 const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
@@ -81,10 +82,7 @@ export default function TeacherEventsPage() {
   }
 
   return <div className="tp-page tp-narrow">
-    <header className="tp-head">
-      <h1>Tadbirlar</h1>
-      <p>{active.length ? `${active.length} ta faol tadbir${upcomingMine ? ` · ${upcomingMine} tasida siz qatnaşasiz` : ''}` : 'Faol tadbir yöq'}. Rol band qiling, tadbir yakunlangaç KPI beriladi.</p>
-    </header>
+    <PageHeader icon={<CalendarCheck size={22} />} title="Tadbirlar" description={`${active.length ? `${active.length} ta faol tadbir${upcomingMine ? ` · ${upcomingMine} tasida siz qatnaşasiz` : ''}` : 'Faol tadbir yöq'}. Rol band qiling, tadbir yakunlangaç KPI beriladi.`} />
 
     {error && <p className="tp-alert" role="alert">{error}</p>}
     {notice && <p className="tp-notice" role="status"><Check size={15} /> {notice}<button type="button" aria-label="Yopiş" onClick={() => setNotice('')}><X size={14} /></button></p>}

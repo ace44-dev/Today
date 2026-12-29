@@ -41,7 +41,8 @@ export default function PrintOrdersPage() {
 	}, [orders])
 
 	const needle = query.trim().toLowerCase()
-	const shown = useMemo(() => orders.filter(order => (tab === 'all' || order.status === tab)
+	// "Jarayonda" tabi tayyorlanayotgan va tayyor buyurtmalarni birga ko'rsatadi: 6 ta tab o'rniga 5 ta, bir qatorda.
+	const shown = useMemo(() => orders.filter(order => (tab === 'all' || order.status === tab || (tab === 'preparing' && order.status === 'ready'))
 		&& (!needle || order.number.toLowerCase().includes(needle) || order.note.toLowerCase().includes(needle) || order.lines.some(line => line.title.toLowerCase().includes(needle)))), [orders, tab, needle])
 
 	return <div className="bf-view">
@@ -49,7 +50,7 @@ export default function PrintOrdersPage() {
 
 		<LineTabs value={tab} onChange={setTab} tabs={[
 			{ key: 'all' as OrderStatusFilter, label: 'Barçasi', icon: Layers, count: counts.all },
-			...ORDER_STAGES.map(status => ({ key: status as OrderStatusFilter, label: STATUS_LABEL[status], icon: STATUS_ICON[status], count: counts[status] })),
+			...ORDER_STAGES.filter(status => status !== 'ready').map(status => ({ key: status as OrderStatusFilter, label: status === 'preparing' ? 'Jarayonda' : status === 'delivering' ? 'Yölda' : STATUS_LABEL[status], icon: STATUS_ICON[status], count: status === 'preparing' ? counts.preparing + counts.ready : counts[status] })),
 		]} />
 
 		<div className="bf-toolbar">

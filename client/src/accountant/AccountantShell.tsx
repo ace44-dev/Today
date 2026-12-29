@@ -12,7 +12,7 @@ import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdom
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
-const ROLE_LABEL = { accountant: 'Moliyachi', chief_accountant: 'Bosh moliyaçi', superadmin: 'Yoshulli' } as const;
+const ROLE_LABEL = { accountant: 'Moliyaçi', chief_accountant: 'Bosh moliyaçi', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const todayLabel = () => {
@@ -44,7 +44,7 @@ export default function AccountantShell() {
     ...(user?.role === 'chief_accountant' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert, end: false }] : []),
   ];
   const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
-  const panelName = user?.role === 'chief_accountant' ? 'Bosh moliyachi paneli' : 'Moliyachi paneli';
+  const panelName = user?.role === 'chief_accountant' ? 'Bosh moliyaçi paneli' : 'Moliyaçi paneli';
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 
   return (
@@ -58,7 +58,7 @@ export default function AccountantShell() {
           </span>
         </a>
 
-        <nav className="mg-nav" aria-label="Buxgalter menyusi">
+        <nav className="mg-nav" aria-label="Moliyaçi menyusi">
           <div className="mg-nav-group">
             <div className="mg-nav-title">IŞ STOLI</div>
             {items.map(({ label, path, icon: Icon, end }) => (

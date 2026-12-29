@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { getTeacherDashboard, type TeacherDashboardData, type TeacherGroup, type TeacherScheduleSlot } from '../services/teacherApi';
 import { formatUzDate } from '../services/dates';
 import { teacherRoute } from './teacherRoutes';
+import { PageHeader } from '../admin/ui';
 import './tp.css';
 
 type Status = 'done' | 'ongoing' | 'upcoming';
@@ -85,19 +86,18 @@ export default function TeacherSchedulePage() {
   const monday = dateFromISO(selectedDate); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
 
   return <div className="tp-page">
-    <header className="tp-head tp-head-row">
-      <div>
-        <h1>Dars jadvali</h1>
-        <p>{capitalize(formatUzDate(date, { month: 'long', weekday: 'long', year: true }))}{isToday ? ' · bugun' : ''}</p>
-      </div>
-      <div className="tp-toolbar">
+    <PageHeader
+      icon={<CalendarDays size={22} />}
+      title="Dars jadvali"
+      description={`${capitalize(formatUzDate(date, { month: 'long', weekday: 'long', year: true }))}${isToday ? ' · bugun' : ''}`}
+      actions={<div className="tp-toolbar">
         <button type="button" className="tp-icon-btn is-bordered" aria-label="Oldingi kun" onClick={() => shiftDay(-1)}><ChevronLeft size={18} /></button>
         <button type="button" className="tp-btn" disabled={isToday} onClick={() => setSelectedDate(today)}>Bugun</button>
         <button type="button" className="tp-icon-btn is-bordered" aria-label="Keyingi kun" onClick={() => shiftDay(1)}><ChevronRight size={18} /></button>
         <button type="button" className="tp-icon-btn is-bordered" aria-label="Sana tanlaş" onClick={() => dateInput.current?.showPicker?.()}><CalendarDays size={17} /></button>
         <input ref={dateInput} type="date" className="tp-sr-date" tabIndex={-1} aria-hidden="true" value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} />
-      </div>
-    </header>
+      </div>}
+    />
 
     {error && <p className="tp-alert" role="alert">{error}</p>}
     {!data ? <div className="tp-card"><div className="tp-skeleton-list" aria-busy="true"><i /><i /><i /></div></div> : <>

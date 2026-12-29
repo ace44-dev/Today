@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import MonthSwitch from "../admin/MonthSwitch";
+import { getUserRole } from "../services/auth";
 import { getMyProjectEarnings, type MyProjectEarnings } from "../services/projectsApi";
 import { Banknote, ChevronDown, Gauge } from "lucide-react";
 import { adminApi } from "../services/adminApi";
@@ -126,7 +127,9 @@ export default function MyEarningsCard() {
 /** Davlat loyihalari (2+6, UzEdu) ulushi: oddiy kurslar oyligidan alohida, faqat loyiha o'quvchisi bo'lsa ko'rinadi. */
 function ProjectPay({ period }: { period: string }) {
   const [data, setData] = useState<MyProjectEarnings | null>(null);
-  useEffect(() => { getMyProjectEarnings(period).then(setData).catch(() => setData(null)); }, [period]);
+  // 2+6 loyiha ulushi faqat o'qituvchida bor (server ham faqat teacher'ga beradi); support va boshqalarda so'ralmaydi.
+  const isTeacher = getUserRole() === "teacher";
+  useEffect(() => { if (isTeacher) getMyProjectEarnings(period).then(setData).catch(() => setData(null)); }, [period, isTeacher]);
   if (!data || (!data.students && !data.earned)) return null;
   return (
     <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50/60 p-3">

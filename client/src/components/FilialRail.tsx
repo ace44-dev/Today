@@ -40,8 +40,8 @@ export default function FilialRail() {
     }
     let alive = true;
     getMyFilials().then((list) => alive && setFilials(list)).catch(() => alive && setFilials([]));
-    // Ko'chirish so'rovlari HR'ga yopiq: ular uchun ustun faqat filial tanlaydi.
-    if (role === 'hr' || role === 'head_manager') return () => { alive = false; };
+    // Ko'chirish so'rovlarini faqat Yoshulli va menejer ko'radi (server ham shunday); boshqalarga ustun faqat filial tanlaydi.
+    if (role !== 'superadmin' && role !== 'manager') return () => { alive = false; };
     getStudentTransfers('incoming')
       .then((rows) => {
         if (!alive) return;

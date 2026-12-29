@@ -18,7 +18,7 @@ export default function SupportBookingsPage() {
     <div className="space-y-4">
       <PageHeader icon={<CalendarClock size={20} />} title="Yozilgan öquvçilar" description="Öquvçilar kabinetdan siz işlaydigan soatlarga özi yoziladi." />
       <ErrorNote message={error} />
-      {items && items.length === 0 && <EmptyState icon={<CalendarClock size={20} />} title="Hali yozilgan yöq" text="Jadvalingizni menejer «Sifat» bölimida belgilaydi." />}
+      {items && items.length === 0 && <EmptyState icon={<CalendarClock size={20} />} title="Hali yozilgan yöq" text="Öquvçilar sizning HR belgilagan smenangizdagi soatlarga kabinetdan yoziladi." />}
       <ul className="space-y-2">
         {[...groups.entries()].map(([k, list]) => (
           <li key={k} className="rounded-2xl border border-gray-200 bg-white p-3">
