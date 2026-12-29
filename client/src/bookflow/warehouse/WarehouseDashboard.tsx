@@ -6,7 +6,7 @@ import { useBookflow } from '../useBookflow'
 import { branchDebt, branchName, dueLabel, formatSum, openPrintOrders, outstandingLines, overdueShipments, requestState, shipmentDue, shortageOf, stockOf, totalStock } from '../selectors'
 import ReceiveModal from '../ReceiveModal'
 import { WAREHOUSE, type PrintOrder } from '../types'
-import { BookJourney, Kpi, PageHead } from '../ui'
+import { Kpi, PageHead } from '../ui'
 import { StatusPill } from '../track'
 import { fmtDate, summarize } from '../format'
 
@@ -32,7 +32,6 @@ export default function WarehouseDashboard() {
 	return <div className="bf-view">
 		<PageHead icon={Warehouse} title="Markaziy ombor" />
 
-		<BookJourney role="warehouse" links={{ 2: base('/requests'), 5: base('/payments'), 6: base('/supplier') }} />
 
 		<section className="bf-kpis" aria-label="Ombor körsatkiçlari">
 			<Kpi hero label="FILIALLARDAN QARZ" value={formatSum(debt)} unit="söm" icon={<Landmark size={14} />} foot={<>{overdue.length} ta jönatma muddatidan ötgan</>} />

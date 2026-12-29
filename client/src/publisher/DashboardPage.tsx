@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { formatSum } from '../bookflow/selectors'
 import { Status } from '../bookflow/track'
-import { Kpi, PageHead, BookJourney } from '../bookflow/ui'
+import { Kpi, PageHead } from '../bookflow/ui'
 import { useSupplier } from '../bookflow/useSupplier'
 import { ORDER_STAGES, STATUS_LABEL } from './orderStatus'
 import { STATUS_ICON, STATUS_TONE } from './stages'
@@ -24,7 +24,6 @@ export default function PublisherDashboard() {
 	return <div className="bf-view">
 		<PageHead icon={ChartNoAxesCombined} title="Umumiy köriniş" />
 
-		<BookJourney role="publisher" links={{ 3: '/print-orders' }} />
 
 		<section className="bf-kpis" aria-label="Naşriyot körsatkiçlari">
 			<Kpi hero label="OMBOR QARZI" value={formatSum(debt)} unit="söm" icon={<CircleDollarSign size={14} />} foot={<Link to="/accounts">Tölovlarni oçiş <ArrowRight size={11} /></Link>} />

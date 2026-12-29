@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom'
-import './journey.css'
 import { useEffect, type ReactNode } from 'react'
 import { X, type LucideIcon } from 'lucide-react'
 
@@ -67,58 +65,6 @@ export function LinesEditor({ state, values, onChange, hint, maxFor }: {
 
 export function EmptyState({ children }: { children: ReactNode }) {
 	return <div className="bf-empty">{children}</div>
-}
-
-const FLOW = ['Öquvçi', 'Filial', 'Ombor', 'Naşriyot'] as const
-const FLOW_TEXT = [
-	'Öquvçi kitob puli uçun filialga tölaydi. Filial bu pulni keyin omborga topşiradi.',
-	'Filial öquvçilardan yiğgan kitob pulini omborga topşiradi.',
-	'Ombor naşriyotdan olgan kitoblari uçun tölaydi.',
-] as const
-
-/**
- * Kitob puli qayerdan qayerga o'tishi: Öquvçi → Filial → Ombor → Naşriyot.
- * `step` — shu sahifada yoziladigan o'tish (0: öquvçi→filial, 1: filial→ombor, 2: ombor→naşriyot).
- */
-export function MoneyFlow({ step, text }: { step: 0 | 1 | 2; text?: string }) {
-	return <div className="bf-flow" role="note">
-		<ol className="bf-flow-chain" aria-label="Kitob puli yöli">
-			{FLOW.map((name, index) => <li key={name} className={index === step || index === step + 1 ? 'is-on' : undefined}>
-				<span>{name}</span>{index < FLOW.length - 1 && <i aria-hidden="true" className={index === step ? 'is-on' : undefined}>→</i>}
-			</li>)}
-		</ol>
-		<p>{text ?? FLOW_TEXT[step]}</p>
-	</div>
-}
-
-export type JourneyRole = 'branch' | 'warehouse' | 'publisher'
-
-/** Kitobning to'liq yo'li: kim nima qiladi. Har panelda shu ro'yxat, "Siz" qadamlari ajratilgan. */
-const JOURNEY: readonly { who: JourneyRole; label: string; text: string }[] = [
-	{ who: 'branch', label: 'Filial', text: 'Omborga kitob söraydi' },
-	{ who: 'warehouse', label: 'Ombor', text: 'Kitobni filialga jönatadi. Yetmasa naşriyotga buyurtma beradi' },
-	{ who: 'publisher', label: 'Naşriyot', text: 'Kitobni çop etib omborga yetkazadi' },
-	{ who: 'branch', label: 'Filial', text: 'Kitobni qabul qiladi va öquvçiga beradi, pulini oladi' },
-	{ who: 'warehouse', label: 'Ombor', text: 'Filialdan kitob pulini qabul qilib yozadi' },
-	{ who: 'warehouse', label: 'Ombor', text: 'Naşriyotga kitob pulini tölaydi' },
-]
-
-/**
- * Bosh sahifadagi "Kitob yöli" kartasi: 6 qadam, shu panel bajaradigan qadamlar to'q rangda va (bo'lsa) o'z sahifasiga havola.
- * `links` — qadam raqami (1 dan) bo'yicha sahifa manzili.
- */
-export function BookJourney({ role, links = {} }: { role?: JourneyRole; links?: Partial<Record<number, string>> }) {
-	return <section className="bf-journey" aria-label="Kitob yöli">
-		<h2>Kitob yöli</h2>
-		<ol>
-			{JOURNEY.map((step, index) => {
-				const mine = step.who === role
-				const to = mine ? links[index + 1] : undefined
-				const body = <><span className="bf-journey-top"><b>{index + 1}</b><em>{step.label}</em>{mine && <i>Siz</i>}</span><span className="bf-journey-text">{step.text}</span></>
-				return <li key={index} className={mine ? 'is-mine' : undefined}>{to ? <Link to={to}>{body}</Link> : <div>{body}</div>}</li>
-			})}
-		</ol>
-	</section>
 }
 
 export function PageHead({ title, sub, icon: Icon, children }: { title: string; sub?: string; icon?: LucideIcon; children?: ReactNode }) {

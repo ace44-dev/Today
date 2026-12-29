@@ -538,16 +538,6 @@
 .bf-btn.is-danger, .mg-t-glass .bf-theme .bf-btn.is-danger { border-color: var(--bf-danger); background: var(--bf-danger); color: #fff; }
 .bf-btn.is-danger:hover:not(:disabled), .mg-t-glass .bf-theme .bf-btn.is-danger:hover:not(:disabled) { border-color: var(--bf-danger); background: var(--bf-danger); filter: brightness(.92); }
 
-/* Kitob puli yo'li: Öquvçi → Filial → Ombor → Naşriyot; shu sahifadagi o'tish ajratilgan. */
-.bf-flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0;padding:10px 14px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
-.bf-flow-chain{display:flex;align-items:center;gap:6px;margin:0;padding:0;list-style:none}
-.bf-flow-chain li{display:flex;align-items:center;gap:6px}
-.bf-flow-chain span{padding:4px 10px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:13px;font-weight:600}
-.bf-flow-chain li.is-on span{background:#0f172a;color:#fff}
-.bf-flow-chain i{color:#cbd5e1;font-style:normal;font-weight:700}
-.bf-flow-chain i.is-on{color:#0f172a}
-.bf-flow p{margin:0;color:#475569;font-size:13px}
-
 /* Ikki raqam kartasi bir qatorda (filial: qoldiq, qarz). */
 .bf-kpis.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 560px) { .bf-kpis.is-two { grid-template-columns: minmax(0, 1fr); } }

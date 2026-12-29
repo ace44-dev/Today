@@ -5,7 +5,7 @@ import { BookOpenCheck, CircleDollarSign, GraduationCap, HandCoins, History, Lay
 import { useBookflow } from '../useBookflow'
 import { cashInHand, formatSum, saleOwed, saleTotal, studentsOwe } from '../selectors'
 import type { Sale } from '../types'
-import { BookCell, Kpi, Modal, MoneyFlow, PageHead } from '../ui'
+import { BookCell, Kpi, Modal, PageHead } from '../ui'
 import { LineTabs, RowMenu, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, fmtDateTime } from '../format'
@@ -62,7 +62,6 @@ export default function BranchSales() {
 		<PageHead icon={GraduationCap} title="Kitob sotiş">
 			<button type="button" className="bf-btn" onClick={() => setGiving(true)}><UserRoundCheck size={14} /> Kitob beriş</button>
 		</PageHead>
-		<MoneyFlow step={0} />
 
 		<section className="bf-kpis is-three" aria-label="Pul va kitob körsatkiçlari">
 			<Kpi hero label="OMBORGA TOPŞIRILMAGAN" value={formatSum(cash)} unit="söm" icon={<Wallet size={14} />} foot={cash > 0 ? <>Öquvçilardan olingan, omborga hali berilmagan</> : <>Hammasi topşirilgan</>} />

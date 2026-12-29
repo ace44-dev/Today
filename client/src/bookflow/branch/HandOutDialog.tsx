@@ -16,7 +16,6 @@ export default function HandOutDialog({ bookId: initialBook, onClose }: { bookId
 	const available = state.books.filter(book => stockOf(state, branchId, book.id) > 0)
 	const [bookId, setBookId] = useState<string>(initialBook ?? '')
 	const [quantity, setQuantity] = useState('')
-	const [note, setNote] = useState('')
 	const [student, setStudent] = useState<PickedStudent>({ id: null, name: '' })
 	const [paid, setPaid] = useState('')
 	const [paidTouched, setPaidTouched] = useState(false)
@@ -29,7 +28,7 @@ export default function HandOutDialog({ bookId: initialBook, onClose }: { bookId
 
 	async function submit(event: FormEvent) {
 		event.preventDefault()
-		if (bookId && await report(actions.handOut({ branchId, bookId, quantity: Number(quantity), studentId: student.id, studentName: student.name, paid: Number(paid) || 0, note }), 'Kitob berildi va pul yozib qöyildi.')) onClose()
+		if (bookId && await report(actions.handOut({ branchId, bookId, quantity: Number(quantity), studentId: student.id, studentName: student.name, paid: Number(paid) || 0, note: '' }), 'Kitob berildi va pul yozib qöyildi.')) onClose()
 	}
 
 	return <Modal kicker="FILIALDAN ÇIQIM" title="Kitobni öquvçiga beriş" onClose={onClose}>
@@ -48,8 +47,7 @@ export default function HandOutDialog({ bookId: initialBook, onClose }: { bookId
 			<label className="bf-field"><span className="bf-field-label">Olingan pul (söm) <span className="bf-optional">jami narx {formatSum(total)}</span></span>
 				<MoneyInput decimals min={0} max={total} value={paid} onChange={event => { setPaid(event.target.value); setPaidTouched(true) }} />
 			</label>
-			{total > 0 && Number(paid) < total && <p className="bf-note">Öquvçining qarzi: {formatSum(total - (Number(paid) || 0))} söm. Keyin “Öquvçilar” bölimidan pul oliş mumkin.</p>}
-			<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={120} placeholder="Masalan, IELTS-12 guruhi" /></label>
+			{total > 0 && Number(paid) < total && <p className="bf-note">Öquvçining qarzi: {formatSum(total - (Number(paid) || 0))} söm. Qolgan pulni keyin şu “Kitob sotiş” bölimida oliş mumkin.</p>}
 			<footer className="bf-modal-foot">
 				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Bekor qiliş</button>
 				<button type="submit" className="bf-btn" disabled={!bookId}><UserRoundCheck size={14} /> Yozib qöyiş</button>

@@ -5,7 +5,6 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Dialog } from "./ui";
 import { ErrorNote } from "./studentUi";
-import { BookJourney } from "../bookflow/ui";
 import FileUpload from "./FileUpload";
 import { assetUrl } from "../services/siteApi";
 import MoneyInput from '../components/MoneyInput';
@@ -57,7 +56,6 @@ export default function BooksPage() {
         </div>
       </div>
 
-      <BookJourney />
 
       <ErrorNote message={error} />
 

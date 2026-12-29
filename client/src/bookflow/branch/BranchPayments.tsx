@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarClock, CheckCircle2, CircleDollarSign, Clock, Re
 
 import { useBookflow } from '../useBookflow'
 import { branchDebt, dueLabel, formatSum, handedOverTotal, overdueShipments, paymentState, shipmentDue, shipmentTotal } from '../selectors'
-import { Kpi, MoneyFlow, PageHead } from '../ui'
+import { Kpi, PageHead } from '../ui'
 import { LineTabs, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, summarize } from '../format'
@@ -28,7 +28,6 @@ export default function BranchPayments() {
 
 	return <div className="bf-view">
 		<PageHead icon={ReceiptText} title="Omborga tölov" />
-		<MoneyFlow step={1} text="Öquvçilardan yiğgan kitob pulini omborga topşirasiz. Har jönatmaning tölov muddati bor." />
 
 		<div className="bf-kpis is-two" aria-label="Qarz körsatkiçlari">
 			<Kpi hero label="JAMI QARZ" value={formatSum(branchDebt(mine, branchId))} unit="söm" icon={<CircleDollarSign size={14} />} foot={<>{open.length} ta jönatma tölanmagan</>} />
