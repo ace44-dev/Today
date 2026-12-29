@@ -254,16 +254,16 @@ export default function AdminDashboard() {
               <Card title="Filiallarni solişturiş" note="Tanlangan davr böyiça. Qarz va guruhlar töldirilişi: hozirgi holat" wide>
                 <div className="an-scroll">
                   <table className="an-table">
-                    <thead><tr><th>Filial</th><th>Tuşum</th><th>Xarajat</th><th>Foyda</th><th>Yangi öquvçi</th><th>Davomat</th><th>Qarzdorlik</th><th>Töldirilişi</th></tr></thead>
+                    <thead><tr><th>Filial</th><th>Tuşum</th><th>Qarzdorlik</th><th>Xarajat</th><th>Foyda</th><th>Yangi öquvçi</th><th>Davomat</th><th>Töldirilişi</th></tr></thead>
                     <tbody>{filials.map((f) => (
                       <tr key={f.id}>
                         <td>{f.name}</td>
                         <td>{som(f.income)}</td>
+                        <td>{som(f.debt)}{f.debtors > 0 && <em> · {f.debtors} ta</em>}</td>
                         <td>{som(f.expenses)}</td>
                         <td className={(f.profit ?? 0) < 0 ? "an-neg" : "an-pos"}>{f.profit === undefined ? "—" : som(f.profit)}</td>
                         <td>{f.students} ta</td>
                         <td>{pctText(f.attendanceRate)}</td>
-                        <td>{som(f.debt)}{f.debtors > 0 && <em> · {f.debtors} ta</em>}</td>
                         <td>{f.filled} / {f.seats} <em>{pctText(f.seats > 0 ? share(f.filled, f.seats) : null)}</em></td>
                       </tr>
                     ))}</tbody>
