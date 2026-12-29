@@ -3,15 +3,18 @@ import { Handshake } from "lucide-react";
 import { getPartnerRewards, payPartnerReward, PARTNER_KIND_LABEL, type PartnerRewardRow } from "../services/salesApi";
 import { ErrorNote } from "../admin/studentUi";
 import { Dialog, money, primaryButton, secondaryButton } from "../admin/ui";
+import { getUserRole } from "../services/auth";
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("ru-RU");
 
-/** Hamkorlarga mukofot: taklif qilgan odami birinchi oyni to'laganda yoziladi. Moliyachi pulni berib "To'landi" qiladi. */
+/** Hamkorlarga mukofot: taklif qilgan odami birinchi oyni to'laganda yoziladi. Pulni faqat bosh moliyachi (yoki Yoshulli) beradi. */
 export default function PartnerRewardsSection() {
   const [rows, setRows] = useState<PartnerRewardRow[] | null>(null);
   const [all, setAll] = useState(false);
   const [error, setError] = useState("");
   const [paying, setPaying] = useState<PartnerRewardRow | null>(null);
+  const role = getUserRole();
+  const canPay = role === "superadmin" || role === "chief_accountant";
   const load = useCallback(() => {
     getPartnerRewards(!all).then((list) => { setRows(list); setError(""); }).catch((e: Error) => setError(e.message));
   }, [all]);
@@ -25,6 +28,7 @@ export default function PartnerRewardsSection() {
         {unpaid > 0 && <span className="text-sm text-gray-600">Berilmagan: <b className="text-gray-900">{money(unpaid)}</b></span>}
         <button type="button" className={secondaryButton} onClick={() => setAll((v) => !v)}>{all ? "Faqat berilmaganlar" : "Hammasi (tarix bilan)"}</button>
       </div>
+      {!canPay && <p className="mt-2 text-sm text-gray-500">Mukofotni bosh moliyaçi beradi. Siz ro‘yxatni köra olasiz.</p>}
       <ErrorNote message={error} />
       {rows && rows.length === 0 && <p className="mt-3 text-sm text-gray-500">{all ? "Hali mukofot yozilmagan." : "Berilmagan mukofot yöq."}</p>}
       {rows && rows.length > 0 && (
@@ -46,7 +50,7 @@ export default function PartnerRewardsSection() {
                   <td className="py-2.5 pr-3 text-xs text-gray-600">
                     {row.paidAt ? <>Berildi {date(row.paidAt)} · {row.method === "card" ? "kartaga" : "naqd"}{row.paidByName ? ` · ${row.paidByName}` : ""}</> : <span className="font-semibold text-amber-700">Berilmagan</span>}
                   </td>
-                  <td className="py-2.5 text-right">{!row.paidAt && <button type="button" className={primaryButton} onClick={() => setPaying(row)}>Töladim</button>}</td>
+                  <td className="py-2.5 text-right">{!row.paidAt && canPay && <button type="button" className={primaryButton} onClick={() => setPaying(row)}>Töladim</button>}</td>
                 </tr>
               ))}
             </tbody>

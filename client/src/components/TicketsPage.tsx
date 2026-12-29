@@ -7,7 +7,8 @@ import {
   assignTicket, createTicket, DEPARTMENT_HINT, getTickets, getTicketStaff, postTicket, seenTicket, setTicketStatus,
   STATUS_CLASS, STATUS_LABEL, type Department, type StaffUser, type Ticket,
 } from "../services/ticketsApi";
-import { Dialog, inputClass, primaryButton } from "../admin/ui";
+import { Dialog, inputClass, primaryButton, todayIso } from "../admin/ui";
+import DayInput from "./DayInput";
 
 const ROLE: Record<string, string> = {
   superadmin: "Yoshulli", manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi",
@@ -15,6 +16,18 @@ const ROLE: Record<string, string> = {
   hr: "HR", yurist: "Yurist", warehouse: "Ombor", branch: "Filial", sales: "Sotuv", project_manager: "Loyihalar",
 };
 const DEPARTMENTS: Department[] = ["finance", "hr", "manager", "academic", "legal", "superadmin"];
+/** Murojaat qaysi kunda yozilgan: mahalliy sana (yyyy-mm-dd). */
+const localDay = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+type Period = "all" | "today" | "week" | "month" | "range";
+const PERIODS: Array<[Period, string]> = [["all", "Hammasi"], ["today", "Bugun"], ["week", "7 kun"], ["month", "Şu oy"], ["range", "Oraliq"]];
+function periodBounds(period: Period, from: string, to: string): [string, string] | null {
+  const today = todayIso();
+  if (period === "today") return [today, today];
+  if (period === "week") { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - 6); return [localDay(d.toISOString()), today]; }
+  if (period === "month") return [`${today.slice(0, 7)}-01`, today];
+  if (period === "range") return [from, to];
+  return null;
+}
 const time = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 const dayKey = (iso: string) => new Date(iso).toDateString();
 function dayLabel(iso: string) {
@@ -43,6 +56,9 @@ export default function TicketsPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
+  const [period, setPeriod] = useState<Period>("all");
+  const [from, setFrom] = useState(() => `${todayIso().slice(0, 7)}-01`);
+  const [to, setTo] = useState(todayIso());
   const [channel, setChannel] = useState(false);
   const [announcementsUnread, setAnnouncementsUnread] = useState(0);
   const refreshAnnouncements = useCallback(() => { void getAnnouncementsUnread().then((r) => setAnnouncementsUnread(r.count)).catch(() => undefined); }, []);
@@ -64,9 +80,12 @@ export default function TicketsPage() {
   const all = useMemo(() => (tab === "inbox" ? data?.inbox : data?.mine) ?? [], [data, tab]);
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const sorted = [...all].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const bounds = periodBounds(period, from, to);
+    const sorted = [...all].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .filter((t) => !bounds || (localDay(t.createdAt) >= bounds[0] && localDay(t.createdAt) <= bounds[1]));
     return q ? sorted.filter((t) => `${t.subject} ${t.authorName} ${t.posts.map((p) => p.text).join(" ")}`.toLowerCase().includes(q)) : sorted;
-  }, [all, query]);
+  }, [all, query, period, from, to]);
+  const filtered = Boolean(query) || period !== "all";
   const open = all.find((ticket) => ticket.id === openId) ?? null;
   const showInbox = Boolean(data && (data.canRoute || data.inbox.length > 0));
   const unread = (ticket: Ticket) => tab === "mine" ? !ticket.authorSeenAt : !ticket.staffSeenAt;
@@ -103,6 +122,19 @@ export default function TicketsPage() {
             <Search className="h-4 w-4" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Qidiriş" className="!h-auto w-full !rounded-none !border-0 !bg-transparent !p-0 text-gray-900 !shadow-none outline-none !ring-0" />
           </label>
+          <div className="flex gap-1">
+            {PERIODS.map(([value, label]) => (
+              <button key={value} type="button" onClick={() => setPeriod(value)}
+                className={`flex-1 whitespace-nowrap rounded-full border px-1.5 py-1 text-xs font-semibold transition ${period === value ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 bg-white text-gray-600 hover:border-gray-400"}`}>{label}</button>
+            ))}
+          </div>
+          {period === "range" && (
+            <div className="flex items-center gap-2">
+              <DayInput value={from} max={to} onChange={(v) => v && setFrom(v)} className={`${inputClass} !h-9 min-w-0 flex-1 text-sm`} aria-label="Boşlaniş sanasi" />
+              <span className="text-gray-400">—</span>
+              <DayInput value={to} min={from} onChange={(v) => v && setTo(v)} className={`${inputClass} !h-9 min-w-0 flex-1 text-sm`} aria-label="Tugaş sanasi" />
+            </div>
+          )}
           {showInbox && (
             <div className="flex rounded-full bg-gray-100 p-1">
               {tabButton("inbox", `Kelganlar${openCount ? ` (${openCount})` : ""}`)}
@@ -112,11 +144,11 @@ export default function TicketsPage() {
         </div>
         {error && <p className="mx-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <ul className="flex-1 overflow-y-auto">
-          {!query && <li><AnnouncementsRow active={channel} unread={announcementsUnread} onClick={() => { setOpenId(null); setChannel(true); }} /></li>}
+          {!filtered && <li><AnnouncementsRow active={channel} unread={announcementsUnread} onClick={() => { setOpenId(null); setChannel(true); }} /></li>}
           {!data && !error && <li className="px-4 py-6 text-sm text-gray-500">Yuklanmoqda…</li>}
           {data && list.length === 0 && (
             <li className="px-6 py-10 text-center text-sm text-gray-500">
-              {query ? "Hech narsa topilmadi." : tab === "inbox" ? "Bölimingizga hali murojaat kelmagan." : "Muammo bölsa, yuqoridagi tugma bilan yozing."}
+              {filtered ? "Bu davrda yoki qidiruv böyiça murojaat yöq." : tab === "inbox" ? "Bölimingizga hali murojaat kelmagan." : "Muammo bölsa, yuqoridagi tugma bilan yozing."}
             </li>
           )}
           {list.map((ticket) => {

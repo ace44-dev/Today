@@ -10,6 +10,7 @@ import { useSort, useStoredSet } from '../hooks'
 import { RequestTrack, StatusPill } from '../track'
 import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize, valuesToLines } from '../format'
+import DayInput from '../../components/DayInput'
 
 type Tab = 'action' | 'ordered' | 'shipped' | 'closed' | 'all'
 type Period = 'all' | '7' | '30' | '90'
@@ -168,7 +169,7 @@ export default function WarehouseRequests() {
 				</div>
 				{queuedPrint.length > 0 && <p className="bf-note">Naşriyotda: {queuedPrint.map(order => `${order.number} (${summarize(state, order.lines, 3)})`).join('; ')}. Kelgaç şu yerdan yuborasiz.</p>}
 
-				<label className="bf-field" style={{ maxWidth: 260 }}><span className="bf-field-label">Filial tölov muddati</span><input type="date" value={due} min={isoDate(now)} onChange={event => setDue(event.target.value)} /></label>
+				<label className="bf-field" style={{ maxWidth: 260 }}><span className="bf-field-label">Filial tölov muddati</span><DayInput value={due} min={isoDate(now)} onChange={(v) => setDue(v)} /></label>
 				<div className="bf-actions">
 					<button type="button" className="bf-btn" disabled={shipLines.length === 0 || !due} onClick={async () => { if (await report(actions.shipRequest(active.id, shipLines, due), 'Kitoblar filialga yuborildi.')) setOpenId(null) }}><Send size={14} /> Omborda borini yuboriş ({countCopies(shipLines)})</button>
 					<button type="button" className="bf-btn is-ghost" disabled={printLines.length === 0} onClick={async () => { if (await report(actions.createPrintOrder(printLines, [active.id], `${branchName(state, active.branchId)} · ${active.number}`), 'Naşriyotga buyurtma berildi.')) setOpenId(null) }}><Printer size={14} /> Naşriyotga buyurtma ({countCopies(printLines)})</button>

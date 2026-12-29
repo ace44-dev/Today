@@ -6,6 +6,7 @@ import { panelPath } from '../services/subdomains';
 import { EventProgress } from './ExamEventParts';
 import { PageHeader } from './ui';
 import './examiner-panel.css';
+import DayInput from '../components/DayInput';
 
 /** Imtihon tayinlash: muallifning nashr qilingan varag'ini butun guruhga tayinlash va voqealar ro'yxati. */
 export default function ExamEventsPage() {
@@ -93,7 +94,7 @@ export default function ExamEventsPage() {
               {Object.entries(KIND_LABELS).filter(([key]) => key !== 'other').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
-          <label>Sana<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
+          <label>Sana<DayInput value={date} onChange={(v) => setDate(v)} required /></label>
           <label>Vaqt (daqiqa)<input type="number" min={1} max={600} placeholder="varaq vaqti" value={minutes} onChange={(event) => setMinutes(event.target.value)} /></label>
           <button type="submit" className="exam-start-button" disabled={busy || !group || ready.length === 0}>{busy ? <RefreshCw size={16} className="is-spinning" /> : <CalendarPlus size={16} />} Tayinlaş</button>
         </form>

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { getMyMonth, type MyMonth } from "../services/financeControlApi";
+import { assetUrl } from "../services/siteApi";
+import { roleLabel } from "../admin/staffRoles";
 import "./header-month-stats.css";
 
 const REFRESH_MS = 5 * 60_000;
@@ -15,6 +17,7 @@ const short = (value: number) => {
   if (v >= 1_000) return `${Math.round(v / 1_000)} ming`;
   return num(v);
 };
+const signed = (value: number) => `${value < 0 ? "−" : ""}${short(value)}`;
 
 function Row({ label, value, tone, strong, sub }: { label: string; value: string; tone?: "good" | "bad"; strong?: boolean; sub?: boolean }) {
   return (
@@ -71,13 +74,22 @@ export default function HeaderMonthStats() {
         <span className="mg-stat is-kpi"><small>KPI</small><b>{p.kpi > 0 ? `+${short(p.kpi)}` : "0"}</b></span>
         <span className="mg-stat is-adv"><small>Avans</small><b>{p.advance > 0 ? `−${short(p.advance)}` : "0"}</b></span>
         <span className={`mg-stat is-fine${p.fines > 0 ? " is-bad" : ""}`}><small>Jarima</small><b>{p.fines > 0 ? `−${short(p.fines)}` : "0"}</b></span>
-        <span className="mg-stat is-main"><small>Amaldagi pul</small><b>{short(p.current)}</b></span>
+        <span className={`mg-stat is-main${p.current < 0 ? " is-neg" : ""}`}><small>Amaldagi pul</small><b>{signed(p.current)}</b></span>
         <ChevronDown size={14} className="mg-stats-caret" />
       </button>
       {open && (
         <div className="mg-stats-pop" role="dialog" aria-label="Oylik tafsiloti">
-          <div className="mg-stats-title">{monthName[0].toUpperCase() + monthName.slice(1)} oyi hisobi</div>
-          <Row label="Oylik" value={`${num(p.pay)} söm`} />
+          <div className="mg-stats-who">
+            {data.avatarUrl ? <img src={assetUrl(data.avatarUrl)} alt="" /> : <span aria-hidden="true">{(data.fullName || "?").trim().charAt(0).toUpperCase()}</span>}
+            <div>
+              <b>{data.fullName || "Mening oyim"}</b>
+              <small>{data.role ? `${roleLabel(data.role as Parameters<typeof roleLabel>[0])} · ` : ""}{monthName} oyi hisobi</small>
+            </div>
+          </div>
+          <Row label="Oylik (tölig oy)" value={`${num(p.pay)} söm`} />
+          {p.earned !== undefined && data.days && data.days.passed < data.days.total && (
+            <Row label={`Şu kungaça işlangani (${data.days.passed}/${data.days.total} kun)`} value={`${num(p.earned)} söm`} sub />
+          )}
           {data.lessonPay > 0 && (data.base ?? 0) > 0 && <Row label="şundan darslar uçun" value={`${num(data.lessonPay)} söm`} sub />}
           <Row label="KPI va mukofot" value={p.kpi > 0 ? `+${num(p.kpi)} söm` : "0 söm"} tone={p.kpi > 0 ? "good" : undefined} />
           <Row label="Jarima" value={p.fines > 0 ? `−${num(p.fines)} söm` : "0 söm"} tone={p.fines > 0 ? "bad" : undefined} />
@@ -92,8 +104,9 @@ export default function HeaderMonthStats() {
           <Row label="Avans (berilgan)" value={p.advance > 0 ? `−${num(p.advance)} söm` : "0 söm"} />
           {data.loan > 0 && <Row label="Avans / qarz uşlanmasi" value={`−${num(data.loan)} söm`} />}
           {paidSalary > 0 && <Row label="Oylikdan berilgan" value={`−${num(paidSalary)} söm`} />}
-          <Row label="Amaldagi pul" value={`${num(p.current)} söm`} strong tone="good" />
-          <p className="mg-stats-note">Amaldagi pul: hozirgaça hisoblangan va hali qölingizga berilmagan summa. Oy davomida özgaradi, rasmiy summa tölov paytida tasdiqlanadi.</p>
+          <Row label="Amaldagi pul" value={`${p.current < 0 ? "−" : ""}${num(Math.abs(p.current))} söm`} strong tone={p.current < 0 ? "bad" : "good"} />
+          {data.days && data.days.passed < data.days.total && <Row label="Oy oxirida jami qöliga tegadi" value={`${num(data.remaining)} söm`} sub />}
+          <p className="mg-stats-note">Amaldagi pul = oylikning şu kungaça ötgan kunlar qismi + KPI − jarima − avans. Kun ötgan sari köpayib boradi; rasmiy summa tölov paytida tasdiqlanadi.</p>
         </div>
       )}
     </div>

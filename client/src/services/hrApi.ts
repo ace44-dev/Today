@@ -515,7 +515,7 @@ export const deleteGuideLesson = (lessonId: number) => adminApi<HrGuideDetail>(`
 export const orderGuideLessons = (id: number, ids: number[]) => adminApi<HrGuideDetail>(`/hr/guides/${id}/lessons/order`, { method: "PUT", body: JSON.stringify({ ids }) });
 export const getGuideProgress = (id: number) => adminApi<GuideLearner[]>(`/hr/guides/${id}/progress`);
 /** Video (MP4/WEBM, 150 MB gacha), PDF yoki rasm yuklaydi, `/uploads/...` manzilini qaytaradi. */
-export const uploadGuideFile = (kind: "video" | "document" | "image", file: File) => {
+export const uploadGuideFile = (kind: "video" | "document" | "image" | "office", file: File) => {
   const form = new FormData();
   form.append("file", file);
   return adminApi<{ url: string; size: number; name: string }>(`/uploads/${kind}`, { method: "POST", body: form });

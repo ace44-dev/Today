@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { ErrorNote } from "../admin/studentUi";
 import { Badge, Dialog, EmptyState, inputClass, PageHeader, primaryButton, secondaryButton } from "../admin/ui";
 import { getUserRole } from "../services/auth";
+import { CabinsBoard, ScheduleFields, ScheduleLine } from "./SupportSchedule";
+import DayInput from "../components/DayInput";
 import {
-  assignMakeup, cancelMakeup, completeMakeup, getLessonPay, getMakeups, getSupportTeachers, releaseMakeup,
-  saveMakeupSettings, takeMakeup, type LessonPay, type Makeup, type MakeupSettings, type MakeupStatus,
+  assignMakeup, cancelMakeup, completeMakeup, getLessonPay, getMakeups, getSupportTeachers, noShowMakeup, releaseMakeup,
+  saveMakeupSettings, scheduleMakeup, takeMakeup, type LessonPay, type Makeup, type MakeupSchedule, type MakeupSettings, type MakeupStatus,
 } from "./makeupsApi";
 
 const STATUS: Record<MakeupStatus, { label: string; badge: string }> = {
@@ -21,7 +23,8 @@ type Mode = "manage" | "support";
 type Action =
   | { kind: "assign"; makeup: Makeup }
   | { kind: "complete"; makeup: Makeup }
-  | { kind: "take"; makeup: Makeup };
+  | { kind: "take"; makeup: Makeup }
+  | { kind: "schedule"; makeup: Makeup };
 
 /**
  * Qoldirilgan darslar: o'quvchi darsga kelmagan bo'lsa, dars support teacher tomonidan o'tiladi va pul unga hisoblanadi.
@@ -34,6 +37,15 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
   const [tab, setTab] = useState<"list" | "pay">("list");
   const [error, setError] = useState("");
   const [action, setAction] = useState<Action | null>(null);
+  const [topic, setTopic] = useState("");
+  // Bir mavzuda qolgan o'quvchilarni bitta vaqtga chaqirish uchun: mavzu bo'yicha filtr.
+  const topicOf = (item: Makeup) => (item.kind === "retake" ? item.topic : item.lessonTopic) || "Mavzu yozilmagan";
+  const topics = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) if (item.status === "open" || item.status === "assigned") counts.set(topicOf(item), (counts.get(topicOf(item)) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [items]);
+  const shown = topic ? items.filter((item) => topicOf(item) === topic) : items;
 
   const load = useCallback(async () => {
     try { setError(""); setItems(await getMakeups(status)); } catch (err) { setError(err instanceof Error ? err.message : "Yuklanmadi."); }
@@ -62,12 +74,19 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
 
       {tab === "pay" && mode === "manage" ? <PayReport canEdit={role === "superadmin"} /> : (
         <>
+          <CabinsBoard />
           <div className="flex flex-wrap items-center gap-2">
             {[["", "Hammasi"], ["open", "Oçiq"], ["assigned", "Biriktirilgan"], ["done", "Ötilgan"], ["cancelled", "Bekor"]].map(([value, label]) => (
               <button key={value} type="button" className={status === value ? primaryButton : secondaryButton} onClick={() => setStatus(value)}>{label}</button>
             ))}
+            {topics.length > 1 && (
+              <select value={topic} onChange={(e) => setTopic(e.target.value)} className={`${inputClass} ml-auto w-auto max-w-xs`} aria-label="Mavzu böyiça">
+                <option value="">Hamma mavzular</option>
+                {topics.map(([name, n]) => <option key={name} value={name}>{name} ({n})</option>)}
+              </select>
+            )}
           </div>
-          {items.length === 0 ? (
+          {shown.length === 0 ? (
             <EmptyState icon={<RotateCcw size={22} />} title="Qoldirilgan dars yöq" text="Öquvçi darsga kelmagan deb belgilansa, dars şu yerda paydo böladi." />
           ) : (
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
@@ -76,20 +95,26 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
                   <tr><th className="px-4 py-3">Dars sanasi</th><th className="px-4 py-3">Öquvçi</th><th className="px-4 py-3">Guruh / öqituvçi</th><th className="px-4 py-3">Holat</th><th className="px-4 py-3">Support teacher</th><th className="px-4 py-3" /></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {items.map((item) => (
+                  {shown.map((item) => (
                     <tr key={item.id}>
                       <td className="px-4 py-3 text-gray-700">{day(item.lessonDate)}<div className="max-w-[200px] truncate text-xs text-gray-400" title={item.lessonTopic}>{item.lessonTopic}</div></td>
                       <td className="px-4 py-3 font-semibold text-gray-900">{item.studentName}{item.kind === "retake" ? <div className="text-xs font-normal text-violet-700">Mavzu qayta ötiladi: {item.topic}{item.assignee === "teacher" ? " · öqituvçida" : ""}</div> : item.absenceNote && <div className="text-xs font-normal text-gray-400">{item.absenceNote}</div>}</td>
                       <td className="px-4 py-3 text-gray-600">{item.groupName}<div className="text-xs text-gray-400">{item.teacherName}</div></td>
                       <td className="px-4 py-3"><Badge className={STATUS[item.status].badge}>{STATUS[item.status].label}</Badge>
                         {item.status === "done" && item.completedAt && <div className="mt-1 text-xs text-gray-400">{day(item.completedAt)}</div>}
-                        {item.scheduledDate && item.status === "assigned" && <div className="mt-1 text-xs text-gray-400">Reja: {day(item.scheduledDate)}</div>}</td>
+                        {item.status === "assigned" && <ScheduleLine item={item} />}
+                        {item.penaltyCoins > 0 && <div className="mt-1 text-xs text-red-700">Kelmadi: −{item.penaltyCoins} jeton</div>}</td>
                       <td className="px-4 py-3 text-gray-600">{item.supportTeacherName ?? "—"}{item.status === "done" && item.topic && <div className="text-xs text-gray-400">Mavzu: {item.topic}</div>}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex flex-wrap justify-end gap-2">
                           {mode === "support" && item.status === "open" && <button type="button" className={primaryButton} onClick={() => setAction({ kind: "take", makeup: item })}>Oliş</button>}
                           {mode === "support" && item.status === "assigned" && (<>
                             <button type="button" className={primaryButton} onClick={() => setAction({ kind: "complete", makeup: item })}>Ötdim</button>
+                            <button type="button" className={secondaryButton} onClick={() => setAction({ kind: "schedule", makeup: item })}>Vaqt va joy</button>
+                            <button type="button" className={secondaryButton} onClick={() => {
+                              const fine = item.confirmStatus === "yes" ? " U «Boraman» degan: jeton ayriladi." : "";
+                              if (window.confirm(`${item.studentName} kelmadimi? Dars navbatga qaytadi.${fine}`)) void run(() => noShowMakeup(item.id));
+                            }}>Kelmadi</button>
                             <button type="button" className={secondaryButton} onClick={() => void run(() => releaseMakeup(item.id))}>Qaytariş</button>
                           </>)}
                           {mode === "manage" && (item.status === "open" || item.status === "assigned") && (<>
@@ -109,6 +134,7 @@ export default function MakeupsPage({ mode }: { mode: Mode }) {
 
       {action?.kind === "take" && <TakeDialog makeup={action.makeup} onClose={() => setAction(null)} onDone={() => { setAction(null); void load(); }} />}
       {action?.kind === "complete" && <CompleteDialog makeup={action.makeup} onClose={() => setAction(null)} onDone={() => { setAction(null); void load(); }} />}
+      {action?.kind === "schedule" && <RescheduleDialog makeup={action.makeup} onClose={() => setAction(null)} onDone={() => { setAction(null); void load(); }} />}
       {action?.kind === "assign" && <AssignDialog makeup={action.makeup} onClose={() => setAction(null)} onDone={() => { setAction(null); void load(); }} />}
     </div>
   );
@@ -129,12 +155,12 @@ function Info({ makeup }: { makeup: Makeup }) {
 }
 
 function TakeDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: () => void; onDone: () => void }) {
-  const [date, setDate] = useState("");
+  const [schedule, setSchedule] = useState<MakeupSchedule>({});
   const { busy, error, submit } = useSubmit(onDone);
   return (
-    <Dialog title="Darsni özimga oliş" description="Dars puli sizga hisoblanadi." onClose={onClose} onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(() => takeMakeup(makeup.id, date || undefined)); }}>
+    <Dialog title="Darsni özimga oliş" description="Dars puli sizga hisoblanadi." onClose={onClose} onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(() => takeMakeup(makeup.id, schedule)); }}>
       <Info makeup={makeup} />
-      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qaçon ötasiz (ixtiyoriy)</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></label>
+      <ScheduleFields value={schedule} onChange={setSchedule} current={makeup} />
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Oliş</button></div>
     </Dialog>
@@ -157,15 +183,34 @@ function CompleteDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: 
   );
 }
 
+const fromMakeup = (m: Makeup): MakeupSchedule => ({
+  scheduledDate: m.scheduledDate ?? undefined, scheduledHour: m.scheduledHour ?? undefined, roomId: m.roomId ?? undefined,
+  online: m.online, meetLink: m.meetLink ?? undefined,
+});
+
+function RescheduleDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: () => void; onDone: () => void }) {
+  const [schedule, setSchedule] = useState<MakeupSchedule>(fromMakeup(makeup));
+  const { busy, error, submit } = useSubmit(onDone);
+  return (
+    <Dialog title="Vaqt va joy" description="Özgartirilsa öquvçiga yangi xabar boradi va u qaytadan javob beradi." onClose={onClose}
+      onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(() => scheduleMakeup(makeup.id, schedule)); }}>
+      <Info makeup={makeup} />
+      <ScheduleFields value={schedule} onChange={setSchedule} current={makeup} />
+      {error && <ErrorNote message={error} />}
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
+    </Dialog>
+  );
+}
+
 function AssignDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: () => void; onDone: () => void }) {
   const [teachers, setTeachers] = useState<{ id: number; fullName: string }[]>([]);
   const [teacherId, setTeacherId] = useState(String(makeup.supportTeacherId ?? ""));
-  const [date, setDate] = useState(makeup.scheduledDate ?? "");
+  const [schedule, setSchedule] = useState<MakeupSchedule>(fromMakeup(makeup));
   const { busy, error, setError, submit } = useSubmit(onDone);
   useEffect(() => { getSupportTeachers().then(setTeachers).catch((err) => setError(err instanceof Error ? err.message : "Yuklanmadi.")); }, [setError]);
   return (
     <Dialog title="Support teacherga biriktiriş" onClose={onClose}
-      onSubmit={(event: FormEvent) => { event.preventDefault(); if (!teacherId) return setError("Support teacherni tanlang."); void submit(() => assignMakeup(makeup.id, Number(teacherId), date || undefined)); }}>
+      onSubmit={(event: FormEvent) => { event.preventDefault(); if (!teacherId) return setError("Support teacherni tanlang."); void submit(() => assignMakeup(makeup.id, Number(teacherId), schedule)); }}>
       <Info makeup={makeup} />
       <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Support teacher</span>
         <select value={teacherId} onChange={(event) => setTeacherId(event.target.value)} className={inputClass}>
@@ -173,7 +218,7 @@ function AssignDialog({ makeup, onClose, onDone }: { makeup: Makeup; onClose: ()
         </select>
         {teachers.length === 0 && <span className="mt-1 block text-xs text-gray-500">Support teacher yöq: “Foydalanuvçilar” bölimida şu rolli xodim yarating.</span>}
       </label>
-      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Reja sanasi (ixtiyoriy)</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></label>
+      <ScheduleFields value={schedule} onChange={setSchedule} current={makeup} />
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
     </Dialog>
@@ -211,14 +256,20 @@ function PayReport({ canEdit }: { canEdit: boolean }) {
 
 function RatesDialog({ settings, onClose, onSaved }: { settings: MakeupSettings; onClose: () => void; onSaved: () => void }) {
   const [makeupFrom, setMakeupFrom] = useState(settings.makeupFrom);
-  const { busy, error, submit } = useSubmit(onSaved);
+  const [coins, setCoins] = useState(String(settings.noShowCoins ?? 5));
+  const { busy, error, setError, submit } = useSubmit(onSaved);
   return (
     <Dialog title="Qoldirilgan darslar" description="Şu sanadan keyingi kelmagan darslar support navbatiga tüşadi." onClose={onClose}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        void submit(() => saveMakeupSettings({ teacherRate: settings.teacherRate, makeupFrom }));
+        const noShowCoins = Number(coins);
+        if (!Number.isInteger(noShowCoins) || noShowCoins < 0 || noShowCoins > 1000) return setError("Jeton 0–1000 oraliğida bölsin.");
+        void submit(() => saveMakeupSettings({ teacherRate: settings.teacherRate, makeupFrom, noShowCoins }));
       }}>
-      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qoldirilgan darslar hisobi şu sanadan boşlanadi</span><input type="date" value={makeupFrom} onChange={(event) => setMakeupFrom(event.target.value)} className={inputClass} /></label>
+      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Qoldirilgan darslar hisobi şu sanadan boşlanadi</span>
+        <DayInput value={makeupFrom} onChange={(v) => v && setMakeupFrom(v)} className={inputClass} aria-label="Boşlaniş sanasi" /></label>
+      <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Support darsiga «Boraman» deb kelmasa ayriladigan jeton</span>
+        <input inputMode="numeric" value={coins} onChange={(event) => setCoins(event.target.value.replace(/\D/g, ""))} className={inputClass} /></label>
       {error && <ErrorNote message={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={onClose}>Bekor</button><button type="submit" disabled={busy} className={primaryButton}>Saqlaş</button></div>
     </Dialog>

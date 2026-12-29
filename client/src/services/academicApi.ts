@@ -100,13 +100,15 @@ export interface Room {
   capacity: number;
   note: string;
   isActive: boolean;
+  /** Support kabinasi: 5 o'quvchigacha, support darslari uchun. */
+  isCabin?: boolean;
   groupCount: number;
 }
 
 export const getRooms = () => adminApi<Room[]>("/rooms");
-export const createRoom = (input: { name: string; capacity: number; note?: string }) =>
+export const createRoom = (input: { name: string; capacity: number; note?: string; isCabin?: boolean }) =>
   adminApi<Room>("/rooms", { method: "POST", body: JSON.stringify(input) });
-export const updateRoom = (id: number, input: Partial<{ name: string; capacity: number; note: string; isActive: boolean }>) =>
+export const updateRoom = (id: number, input: Partial<{ name: string; capacity: number; note: string; isActive: boolean; isCabin: boolean }>) =>
   adminApi<Room>(`/rooms/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 
 // ---- Moliya ----
@@ -600,7 +602,7 @@ export const setTeacherShare = (groupId: number, studentId: string, pct: number)
 
 /** Yoshulli bosh ekrani: bugungi va shu oygi sotuv, saqlab qolish va guruhlar (tanlangan filial). */
 export interface DailyControl {
-  sales: { today: { leads: number; came: number; paid: number }; month: { leads: number; came: number; paid: number }; pool: number; due?: number };
+  sales: { today: { leads: number; came: number; paid: number }; month: { leads: number; came: number; paid: number }; pool: number; due?: number; missed?: number; noAnswer?: number };
   groups: { active: number; seats: number; filled: number; waiting: number; waitingStudents: number };
   retention: { total: number; retained: number; percent: number | null; threshold: number; passed: boolean } | null;
 }

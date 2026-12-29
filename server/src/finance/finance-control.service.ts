@@ -6,7 +6,7 @@ import { clearRepayment, loanDueByUser, recordRepayment } from './credit-ledger.
 import { deduction } from './credit-logic.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
 import { handoverTargets } from './cash-chain.js';
-import { fineItems, monthParts } from './my-month-logic.js';
+import { elapsedRatio, fineItems, monthParts } from './my-month-logic.js';
 
 export type Actor = { userId: number; role: string };
 const ADMIN_ROLES = ['superadmin', 'chief_accountant'];
@@ -202,16 +202,39 @@ export class FinanceControlService {
   }
 
   /** Nazorat (bosh moliyachi, superadmin): har kimning kassasi, yo'ldagi pul va topshiriqlar tarixi. */
-  async cashOverview(scope: FilialScope) {
+  /** Tanlangan kunlardagi kassa harakati (qoldiq emas): naqd kirim, naqd xarajat, berilgan oylik/avans/kredit/mukofot, topshirilgan pul. */
+  private async cashPeriod(from: string, to: string, scope: FilialScope) {
+    const [row] = await this.dataSource.query(
+      `WITH u AS (SELECT id FROM users WHERE filial_id = ANY($3::int[]) OR ($4::boolean AND filial_id IS NULL))
+       SELECT
+         COALESCE((SELECT sum(amount) FROM payments WHERE method = 'cash' AND paid_at BETWEEN $1::date AND $2::date AND created_by IN (SELECT id FROM u)), 0)::float8 AS "cashIn",
+         COALESCE((SELECT sum(amount) FROM expenses WHERE method = 'cash' AND spent_at BETWEEN $1::date AND $2::date AND created_by IN (SELECT id FROM u)), 0)::float8 AS expenses,
+         COALESCE((SELECT sum(amount) FROM salary_payouts WHERE method = 'cash' AND cancelled_at IS NULL
+                     AND (created_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN $1::date AND $2::date AND paid_by IN (SELECT id FROM u)), 0)::float8 AS salaries,
+         COALESCE((SELECT sum(amount) FROM cash_handovers WHERE status = 'confirmed'
+                     AND (created_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN $1::date AND $2::date AND from_user_id IN (SELECT id FROM u)), 0)::float8 AS "handedOver"`,
+      [from, to, scope.ids, scope.all]);
+    return { from, to, cashIn: round(row.cashIn), expenses: round(row.expenses), salaries: round(row.salaries), handedOver: round(row.handedOver) };
+  }
+
+  async cashOverview(scope: FilialScope, fromInput?: string, toInput?: string) {
+    const iso = /^\d{4}-\d{2}-\d{2}$/;
+    const today = tashkentToday();
+    const to = iso.test(toInput ?? '') ? (toInput as string) : today;
+    const from = iso.test(fromInput ?? '') ? (fromInput as string) : `${to.slice(0, 7)}-01`;
+    if (from > to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
     const people = await this.cashRows(
       `u.is_active AND (u.filial_id = ANY($1::int[]) OR ($2::boolean AND u.filial_id IS NULL))
          AND (u.role IN ('accountant', 'chief_accountant') OR COALESCE(inc.a, 0) + COALESCE(hin.a, 0) + COALESCE(hout.conf, 0) + COALESCE(hout.pend, 0) + COALESCE(pout.a, 0) + COALESCE(exp.a, 0) > 0)`,
       [scope.ids, scope.all]);
-    const handovers = await this.handoverList('(h.filial_id IS NULL OR h.filial_id = ANY($1::int[]))', [scope.ids]);
+    const handovers = await this.handoverList(
+      `(h.filial_id IS NULL OR h.filial_id = ANY($1::int[])) AND (h.status = 'pending' OR (h.created_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN $2::date AND $3::date)`,
+      [scope.ids, from, to]);
+    const period = await this.cashPeriod(from, to, scope);
     const [settings] = await this.dataSource.query(`SELECT to_char(start_date, 'YYYY-MM-DD') AS "startDate" FROM cash_settings WHERE id = 1`);
     const total = (key: keyof CashRow) => round(people.reduce((s, p) => s + (p[key] as number), 0));
     return {
-      startDate: settings?.startDate ?? null, people, handovers,
+      startDate: settings?.startDate ?? null, people, handovers, period,
       totals: { balance: total('balance'), inTransit: total('inTransit'), cashIn: total('cashIn'), paidOut: total('paidOut') },
     };
   }
@@ -324,7 +347,7 @@ export class FinanceControlService {
     if (NO_PAY_ROLES.includes(role)) return { applicable: false as const };
     const cached = this.mySummaryCache.get(userId);
     if (cached && Date.now() - cached.at < 60_000) return cached.data;
-    const [user] = await this.dataSource.query(`SELECT filial_id AS "filialId" FROM users WHERE id = $1`, [userId]);
+    const [user] = await this.dataSource.query(`SELECT filial_id AS "filialId", full_name AS "fullName", avatar_url AS "avatarUrl" FROM users WHERE id = $1`, [userId]);
     const filialId: number | null = user?.filialId ?? null;
     // Faqat shu xodimning o'z varaqasi: filialli xodim o'z filialida, filialsiz (markaziy) xodim filialsizlar ichida qidiriladi.
     const scope: FilialScope = { ids: filialId ? [filialId] : [], allowed: filialId ? [filialId] : [], all: filialId === null, writeId: filialId };
@@ -348,10 +371,15 @@ export class FinanceControlService {
     const lessonPay = slip.lessonPay ?? 0;
     // Mukofot (qo'lda va davomat bonusi): oylik varaqasidagi base dan ortgan qismi.
     const bonusAdj = payrollRow ? round(Math.max(0, slip.salary - slip.base + slip.fines + deductionAdj)) : 0;
+    // Amaldagi pul: oylikning shu kungacha o'tgan qismi (kalendar kunlari bo'yicha) + KPI − jarima − avans.
+    const today = tashkentToday();
+    const ratio = elapsedRatio(month, today);
+    const [yy, mm] = month.split('-').map(Number);
+    const monthDays = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
     const parts = monthParts({
       base: slip.base, lessonPay, salary: slip.salary, fines: slip.fines, kpi: slip.kpi, kpiPenalty,
       bonusAdj, deductionAdj, loan: slip.loan, advance: slip.advance, paid: slip.paid, remaining: slip.remaining,
-    });
+    }, ratio);
     const data = {
       applicable: true as const, month,
       salary: slip.salary, lessonPay: slip.lessonPay,
@@ -359,7 +387,9 @@ export class FinanceControlService {
       fines: slip.fines, loan: slip.loan,
       total: slip.total, paid: slip.paid, remaining: slip.remaining,
       base: slip.base, bonus: bonusAdj, advance: slip.advance,
-      parts: { pay: round(parts.pay), kpi: round(parts.kpi), fines: round(parts.fines), advance: round(parts.advance), other: round(parts.other), current: round(parts.current) },
+      parts: { pay: round(parts.pay), kpi: round(parts.kpi), fines: round(parts.fines), advance: round(parts.advance), other: round(parts.other), earned: round(parts.earned), current: round(parts.current) },
+      days: { passed: Math.round(ratio * monthDays), total: monthDays },
+      fullName: user?.fullName ?? '', avatarUrl: user?.avatarUrl ?? null, role,
       fineItems: fineItems(numeric, adjustments, penalties).map((f) => ({ label: f.label, amount: round(f.amount) })),
     };
     this.mySummaryCache.set(userId, { at: Date.now(), data });

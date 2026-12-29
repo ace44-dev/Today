@@ -37,6 +37,15 @@ export class UploadsController {
     return this.uploads.save(file, 'document');
   }
 
+  /** Yo'riqnoma darslari uchun Word, Excel va PowerPoint fayllar. */
+  @Post('office')
+  @Roles('superadmin', 'hr')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1 } }))
+  office(@UploadedFile() file?: Express.Multer.File) {
+    return this.uploads.save(file, 'office');
+  }
+
   @Post('audio')
   @Roles('superadmin', 'author', 'examiner', 'hr')
   @ApiConsumes('multipart/form-data')

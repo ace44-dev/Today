@@ -93,8 +93,8 @@ export class FinanceControlController {
 
   @Get('cash/overview')
   @Roles('superadmin', 'chief_accountant')
-  cashOverview(@CurrentFilial() scope: FilialScope) {
-    return this.control.cashOverview(scope);
+  cashOverview(@CurrentFilial() scope: FilialScope, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.control.cashOverview(scope, from, to);
   }
 
   @Get('payout-rights')

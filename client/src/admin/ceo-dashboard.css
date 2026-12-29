@@ -173,6 +173,10 @@ button.cd-kpi { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 .cd-sales-row li { padding: 8px 10px; border-radius: 10px; background: #f7f9fc; }
 .cd-sales-row b { display: block; color: #0f1b33; font-size: 18px; font-weight: 800; line-height: 24px; font-variant-numeric: tabular-nums; }
 .cd-sales-row small { color: #526079; font-size: 12px; }
+.cd-sales-row li.is-bad { background: #fdecec; }
+.cd-sales-row li.is-bad b { color: #b42318; }
+.cd-sales-row li.is-warn { background: #fff6e5; }
+.cd-sales-row li.is-warn b { color: #9a5b00; }
 .cd-foot { display: flex; align-items: center; gap: 6px; margin: 0; color: #76839d; font-size: 12px; }
 .an-body { display: grid; gap: 16px; }
 @media (max-width: 1280px) { .cd-money { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cd-money .cd-profit { grid-column: 1 / -1; } }

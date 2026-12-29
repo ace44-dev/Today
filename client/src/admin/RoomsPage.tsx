@@ -89,7 +89,7 @@ export default function RoomsPage() {
               <tbody className="divide-y divide-gray-100">
                 {visible.map((room) => (
                   <tr key={room.id} className={room.isActive ? "" : "opacity-60"}>
-                    <td className="px-5 py-4"><strong className="text-gray-900">{room.name}</strong>{room.note && <span className="block text-xs text-gray-500">{room.note}</span>}</td>
+                    <td className="px-5 py-4"><strong className="text-gray-900">{room.name}</strong>{room.isCabin && <Badge className="ml-2 bg-violet-50 text-violet-700">Support kabinasi</Badge>}{room.note && <span className="block text-xs text-gray-500">{room.note}</span>}</td>
                     <td className="px-5 py-4 text-gray-700">{room.capacity} örin</td>
                     <td className="px-5 py-4 text-gray-700">{room.groupCount}</td>
                     <td className="px-5 py-4"><Badge className={room.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}>{room.isActive ? "Faol" : "Yopiq"}</Badge></td>
@@ -116,6 +116,7 @@ export default function RoomsPage() {
 function RoomDialog({ room, onClose, onSaved }: { room: Room | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(room?.name ?? "");
   const [capacity, setCapacity] = useState(room?.capacity ?? 20);
+  const [isCabin, setIsCabin] = useState(room?.isCabin ?? false);
   const [note, setNote] = useState(room?.note ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -125,8 +126,8 @@ function RoomDialog({ room, onClose, onSaved }: { room: Room | null; onClose: ()
     setSaving(true);
     setError("");
     try {
-      if (room) await updateRoom(room.id, { name: name.trim(), capacity, note: note.trim() });
-      else await createRoom({ name: name.trim(), capacity, note: note.trim() });
+      if (room) await updateRoom(room.id, { name: name.trim(), capacity, note: note.trim(), isCabin });
+      else await createRoom({ name: name.trim(), capacity, note: note.trim(), isCabin });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Sinfni saqlab bölmadi.");
@@ -141,7 +142,11 @@ function RoomDialog({ room, onClose, onSaved }: { room: Room | null; onClose: ()
         <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="Masalan, 101-xona" className={`mt-1.5 ${inputClass}`} />
       </label>
       <label className="block text-sm font-semibold text-gray-700">Siğim
-        <input type="number" required min={1} max={500} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
+        <input type="number" required min={1} max={isCabin ? 5 : 500} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={`mt-1.5 ${inputClass}`} />
+      </label>
+      <label className="flex items-start gap-2 text-sm text-gray-700">
+        <input type="checkbox" checked={isCabin} onChange={(e) => { setIsCabin(e.target.checked); if (e.target.checked && capacity > 5) setCapacity(5); }} className="mt-0.5 h-4 w-4 accent-green-700" />
+        <span><b>Support kabinasi</b><span className="block text-xs text-gray-500">Support darslari uçun kiçik xona: köpi bilan 5 öquvçi (individual dars).</span></span>
       </label>
       <label className="block text-sm font-semibold text-gray-700">Izoh
         <input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1.5 ${inputClass}`} />

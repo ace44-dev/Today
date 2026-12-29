@@ -25,3 +25,12 @@ export const plainText = (html: string) => html.replace(/<[^>]+>/g, '').replace(
 
 export const DEFAULT_BIRTHDAY_TEMPLATE =
   'Hurmatli {ism}! 🎉 Today Ta’lim jamoasi sizni tug‘ilgan kuningiz bilan tabriklaydi. Sizga sog‘lik, baxt va işlaringizda omad tilaymiz!';
+
+/** E'lonlar bo'limiga tushadigan tabrik (filial xodimlari ko'radi). */
+export function birthdayAnnouncement(name: string, position: string | null): { title: string; body: string } {
+  const who = name.trim();
+  return {
+    title: `🎂 Bugun ${who}ning tug‘ilgan kuni`,
+    body: `Hamkasbimiz ${who}ni${position ? ` (${position})` : ''} tug‘ilgan kuni bilan tabriklaymiz! Sog‘lik, omad va yangi yutuqlar tilaymiz.`,
+  };
+}

@@ -12,6 +12,7 @@ import {
 } from "./collectionStore";
 import { LyBadge, LyDrawer, LyEmpty, LyPageHead, type Tone } from "./lyUi";
 import MoneyInput from '../components/MoneyInput';
+import DayInput from '../components/DayInput';
 
 const STAGE_TONE: Record<Stage, Tone> = { reminder: "neutral", notice: "accent", claim: "warn", court: "bad", settled: "ok" };
 type Filter = Stage | "all" | "overdue";
@@ -156,7 +157,7 @@ export default function LegalDebtorsPage() {
           <section className="ly-section">
             <h3><CalendarClock size={16} strokeWidth={1.75} /> Tölov va‘dalari</h3>
             <form onSubmit={submitPromise} className="ly-form">
-              <label className="ly-field"><span>Sana</span><input type="date" className="ly-input" min={todayIso()} value={promiseDate} onChange={(e) => setPromiseDate(e.target.value)} /></label>
+              <label className="ly-field"><span>Sana</span><DayInput className="ly-input" min={todayIso()} value={promiseDate} onChange={(v) => setPromiseDate(v)} /></label>
               <label className="ly-field"><span>Summa, söm</span><MoneyInput min={1} className="ly-input" placeholder="0" value={promiseAmount} onChange={(e) => setPromiseAmount(e.target.value)} /></label>
               <button type="submit" className="ly-btn ly-btn--primary">Qöşiş</button>
             </form>

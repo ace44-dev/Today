@@ -187,7 +187,7 @@ export const getStudentAccount = () => request<StudentAccount>('/student/account
 /* ---- Mavzu bo'yicha uy vazifasi testlari (3 daraja) ---- */
 export type TopicTestLevel = {
   testId: number; level: number; passPercent: number; questionCount: number; locked: boolean;
-  done: boolean; percent: number | null; passed: boolean | null; fault: 'teacher' | 'student' | null; correct: number | null; total: number | null;
+  done: boolean; retry?: boolean; attemptNo?: number; percent: number | null; passed: boolean | null; fault: 'teacher' | 'student' | null; correct: number | null; total: number | null;
 };
 export type TopicTestUnit = { unitId: number; title: string; lessonDate: string; levels: TopicTestLevel[] };
 export type TopicTestOpen = { testId: number; level: number; title: string; passPercent: number; questions: Array<{ text: string; options: string[] }> };
@@ -221,3 +221,12 @@ export const getSupportSlots = () => request<SupportSlotsView>('/student/support
 export const bookSupportSlot = (supportUserId: number, date: string, hour: number) =>
   request<{ id: number }>('/student/support-slots', { method: 'POST', body: JSON.stringify({ supportUserId, date, hour }) });
 export const cancelSupportSlot = (id: number) => request<{ cancelled: boolean }>(`/student/support-slots/${id}/cancel`, { method: 'POST' });
+
+/** Support belgilagan dars: o'quvchi "Boraman" yoki "Bora olmayman" deb javob beradi. */
+export type StudentSupportLesson = {
+  id: number; scheduledDate: string; scheduledHour: number | null; roomName: string | null; online: boolean; meetLink: string | null;
+  confirmStatus: 'pending' | 'yes' | 'no' | null; supportTeacherName: string | null; topic: string; lessonTopic: string; kind: 'absence' | 'retake';
+};
+export const getStudentSupportLessons = () => request<StudentSupportLesson[]>('/student/support-lessons');
+export const confirmSupportLesson = (id: number, answer: 'yes' | 'no') =>
+  request<{ ok: true }>(`/student/support-lessons/${id}/confirm`, { method: 'POST', body: JSON.stringify({ answer }) });

@@ -19,7 +19,7 @@ export class DailyControlService {
   }
 
   /** Lid filiali: ro'yxatdan o'tgan bo'lsa o'quvchi filiali, bo'lmasa uchrashuv belgilangan filial. Filialsiz lid faqat "Barcha filiallar"da sanaladi. */
-  private async sales(scope: FilialScope): Promise<{ today: Funnel; month: Funnel; pool: number; due: number }> {
+  private async sales(scope: FilialScope): Promise<{ today: Funnel; month: Funnel; pool: number; due: number; missed: number; noAnswer: number }> {
     const [row] = await this.dataSource.query(
       `WITH b AS (SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date AS today, date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent')::date AS month_start),
        lead AS (
@@ -36,7 +36,9 @@ export class DailyControlService {
               count(*) FILTER (WHERE came_day >= b.month_start)::int AS "cameMonth",
               count(*) FILTER (WHERE paid_day >= b.month_start)::int AS "paidMonth",
               count(*) FILTER (WHERE assignee_id IS NULL AND student_id IS NULL AND status NOT IN ('rejected', 'enrolled'))::int AS pool,
-              count(*) FILTER (WHERE status IN ('callback', 'no_answer', 'interested', 'missed') AND callback_at < (b.today + 1)::timestamp AT TIME ZONE 'Asia/Tashkent')::int AS due
+              count(*) FILTER (WHERE status IN ('callback', 'no_answer', 'interested', 'missed') AND callback_at < (b.today + 1)::timestamp AT TIME ZONE 'Asia/Tashkent')::int AS due,
+              count(*) FILTER (WHERE status = 'missed')::int AS missed,
+              count(*) FILTER (WHERE status = 'no_answer')::int AS "noAnswer"
          FROM lead, b
         WHERE $1::boolean OR lead.fid = ANY($2::int[])`,
       [scope.all, scope.ids]);
@@ -45,6 +47,8 @@ export class DailyControlService {
       month: { leads: row.leadsMonth, came: row.cameMonth, paid: row.paidMonth },
       pool: row.pool,
       due: row.due,
+      missed: row.missed,
+      noAnswer: row.noAnswer,
     };
   }
 

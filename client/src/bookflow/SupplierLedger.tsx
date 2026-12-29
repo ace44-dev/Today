@@ -9,6 +9,7 @@ import type { ActionResult, SupplierLedgerData } from './types'
 import { Kpi, Modal, MoneyFlow, PageHead } from './ui'
 import { supplierActions, useSupplier } from './useSupplier'
 import MoneyInput from '../components/MoneyInput';
+import DayInput from '../components/DayInput';
 
 type Report = (pending: ActionResult | Promise<ActionResult>, success: string) => Promise<boolean>
 type Tab = 'open' | 'paid' | 'transit'
@@ -115,7 +116,7 @@ function PayModal({ debt, report, onClose, onDone }: { debt: number; report: Rep
 		<form onSubmit={submit}>
 			<p className="bf-note">Naşriyot oldidagi qarz: <b>{formatSum(debt)} söm</b>. Pul tizim orqali ötmaydi, bu yerga faqat tölangani yoziladi.</p>
 			<label className="bf-field"><span className="bf-field-label">Summa (söm)</span><MoneyInput decimals required autoFocus min={1} max={debt} value={amount} onChange={event => setAmount(event.target.value)} /></label>
-			<label className="bf-field"><span className="bf-field-label">Sana</span><input required type="date" max={isoDate(new Date())} value={paidOn} onChange={event => setPaidOn(event.target.value)} /></label>
+			<label className="bf-field"><span className="bf-field-label">Sana</span><DayInput required max={isoDate(new Date())} value={paidOn} onChange={(v) => setPaidOn(v)} /></label>
 			<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan, naqd, bank orqali" /></label>
 			<footer className="bf-modal-foot">
 				<button type="button" className="bf-btn is-ghost" onClick={onClose}>Bekor qiliş</button>

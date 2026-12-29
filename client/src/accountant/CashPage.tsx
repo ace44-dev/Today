@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ArrowRightLeft, Check, Coins, X } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
+import DayInput from "../components/DayInput";
 import { getUserRole, getAdminUser } from "../services/auth";
 import {
   createHandover, decideHandover, getCashOverview, getMyCash, getPayoutRights, setPayoutRight,
   type CashOverview, type Handover, type MyCash, type PayoutRight,
 } from "../services/financeControlApi";
 import { ErrorNote } from "../admin/studentUi";
-import { Badge, ConfirmDialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
+import { Badge, ConfirmDialog, PageHeader, inputClass, money, primaryButton, secondaryButton, todayIso } from "../admin/ui";
 
 const ADMIN = ["superadmin", "chief_accountant"];
 const STATUS: Record<Handover["status"], { label: string; badge: string }> = {
@@ -30,13 +31,15 @@ export default function CashPage() {
   const [mine, setMine] = useState<MyCash | null>(null);
   const [overview, setOverview] = useState<CashOverview | null>(null);
   const [error, setError] = useState("");
+  const [to, setTo] = useState(todayIso());
+  const [from, setFrom] = useState(() => `${todayIso().slice(0, 7)}-01`);
 
   const load = useCallback(async () => {
     try {
-      const [my, all] = await Promise.all([getMyCash(), admin ? getCashOverview() : Promise.resolve(null)]);
+      const [my, all] = await Promise.all([getMyCash(), admin ? getCashOverview(from, to) : Promise.resolve(null)]);
       setMine(my); setOverview(all); setError("");
     } catch (e) { setError((e as Error).message); }
-  }, [admin]);
+  }, [admin, from, to]);
   useEffect(() => { void load(); }, [load]);
 
   const toMe = (overview?.handovers ?? mine?.handovers ?? []).filter((h) => h.status === "pending" && (h.toUserId === me?.id || role === "superadmin"));
@@ -48,7 +51,7 @@ export default function CashPage() {
       <ErrorNote message={error} />
       {mine && role !== "superadmin" && <MyCashCard data={mine} onDone={load} />}
       {toMe.length > 0 && <PendingToMe items={toMe} onDone={load} />}
-      {admin && overview && <Overview data={overview} />}
+      {admin && overview && <Overview data={overview} from={from} to={to} setFrom={setFrom} setTo={setTo} />}
       {admin && <PayoutRights />}
       {mine && !admin && <HandoverHistory items={mine.handovers} />}
     </div>
@@ -148,10 +151,30 @@ function PendingToMe({ items, onDone }: { items: Handover[]; onDone: () => Promi
   );
 }
 
-function Overview({ data }: { data: CashOverview }) {
+function Overview({ data, from, to, setFrom, setTo }: { data: CashOverview; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
+  const p = data.period;
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-base font-bold text-gray-900">Hamma kassalar</h2>
+      <div className="mb-3 rounded-2xl border border-gray-200 bg-white p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="flex-1 text-base font-bold text-gray-900">Davr böyiça harakat</h2>
+          <div className="flex items-center gap-2">
+            <DayInput value={from} max={to} onChange={(v) => v && setFrom(v)} className={`${inputClass} w-36`} aria-label="Boşlaniş sanasi" />
+            <span className="text-gray-400">—</span>
+            <DayInput value={to} min={from} onChange={(v) => v && setTo(v)} className={`${inputClass} w-36`} aria-label="Tugaş sanasi" />
+          </div>
+        </div>
+        {p && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-4">
+            <Stat label="Kassaga tuşgan naqd" value={p.cashIn} />
+            <Stat label="Naqd xarajat" value={p.expenses} />
+            <Stat label="Naqd berilgan oylik / avans" value={p.salaries} />
+            <Stat label="Topşirilgan (tasdiqlangan)" value={p.handedOver} />
+          </div>
+        )}
+        <p className="mt-2 text-xs text-gray-500">Pastdagi qoldiqlar bugungi holat. Topşiriqlar tarixi şu davr böyiça (yöldagilari doim körinadi).</p>
+      </div>
+      <h2 className="mb-2 text-base font-bold text-gray-900">Hamma kassalar: bugungi qoldiq</h2>
       <div className="mb-3 grid gap-3 sm:grid-cols-4">
         <Stat label="Jami qo‘ldagi naqd" value={data.totals.balance} />
         <Stat label="Yo‘ldagi pul" value={data.totals.inTransit} tone={data.totals.inTransit > 0 ? "text-amber-700" : ""} />

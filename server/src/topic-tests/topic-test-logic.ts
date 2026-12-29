@@ -45,3 +45,11 @@ export function levelUnlocked(level: number, attemptedLevels: ReadonlySet<number
   for (let l = 1; l < level; l++) if (publishedLevels.has(l) && !attemptedLevels.has(l)) return false;
   return true;
 }
+
+/**
+ * Oxirgi urinish past bo'lib, unga ochilgan qayta o'tish (o'qituvchi yoki support) yakunlangan bo'lsa,
+ * o'quvchi testni yana ishlaydi. Yana past chiqsa, yana qayta o'tishga tushadi.
+ */
+export function canRetry(latest: { passed: boolean; makeupStatus: string | null } | null): boolean {
+  return Boolean(latest && !latest.passed && latest.makeupStatus === 'done');
+}

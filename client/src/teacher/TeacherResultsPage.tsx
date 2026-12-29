@@ -8,6 +8,7 @@ import { useResults } from '../results/useResults';
 import { getMyKpiRules } from '../services/kpiApi';
 import TpModal from './TpModal';
 import './tp.css';
+import DayInput from '../components/DayInput';
 
 const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -168,7 +169,7 @@ export default function TeacherResultsPage() {
             <input value={form.certificateNo} onChange={(event) => update('certificateNo', event.target.value)} />
           </label>
           <label className="tp-field">Natija olingan sana
-            <input type="date" max={today()} value={form.examDate} onChange={(event) => update('examDate', event.target.value)} required />
+            <DayInput max={today()} value={form.examDate} onChange={(v) => update('examDate', v)} required />
           </label>
           <label className="tp-field">Fayl (rasm 5 MB gaça yoki PDF 20 MB gaça)
             <input key={fileKey} type="file" className="tp-file" accept={RESULT_FILE_ACCEPT} onChange={(event) => pickFile(event.target.files?.[0])} />

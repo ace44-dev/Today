@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
+import { sniffOffice } from './office-sniff.js';
 
 export const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR ?? join(process.cwd(), 'uploads'));
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -36,8 +37,14 @@ function sniff(buffer: Buffer): { ext: string; kind: 'image' | 'document' | 'aud
 @Injectable()
 export class UploadsService {
   /** Faylni tekshirib diskka saqlaydi va uning URL yo'lini (`/uploads/<nom>`) qaytaradi. */
-  async save(file: Express.Multer.File | undefined, kind: 'image' | 'document' | 'audio' | 'video') {
+  async save(file: Express.Multer.File | undefined, kind: 'image' | 'document' | 'audio' | 'video' | 'office') {
     if (!file) throw new BadRequestException('Fayl tanlanmagan.');
+    if (kind === 'office') {
+      const ext = sniffOffice(file.buffer);
+      if (!ext) throw new BadRequestException('Faqat Word (docx), Excel (xlsx) yoki PowerPoint (pptx) fayl yuklaş mumkin. Macro’li fayllar qabul qilinmaydi.');
+      if (file.size > DOCUMENT_MAX_BYTES) throw new BadRequestException(`Fayl hajmi ${DOCUMENT_MAX_BYTES / 1024 / 1024} MB dan oşmasligi kerak.`);
+      return this.write(file, ext);
+    }
     if (kind === 'video') {
       const ext = sniffVideo(file.buffer);
       if (!ext) throw new BadRequestException('Faqat MP4 yoki WEBM video yuklaş mumkin.');

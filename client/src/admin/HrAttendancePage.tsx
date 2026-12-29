@@ -9,6 +9,7 @@ import { FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, secondaryButton } from "./ui";
 import { minutesText } from "../lib/duration";
+import DayInput from "../components/DayInput";
 
 const nowrapButton = `${secondaryButton} whitespace-nowrap`;
 
@@ -103,7 +104,7 @@ export default function HrAttendancePage({ readOnly = false }: { readOnly?: bool
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
           <button type="button" className={nowrapButton} onClick={() => setDate(shiftDay(date, -1))} aria-label="Oldingi kün"><ChevronLeft size={16} /></button>
-          <input type="date" value={date} max={todayKey()} onChange={(e) => e.target.value && setDate(e.target.value)} className={`${inputClass} w-44`} aria-label="Sana" />
+          <DayInput value={date} max={todayKey()} onChange={(v) => v && setDate(v)} className={`${inputClass} w-44`} aria-label="Sana" />
           <button type="button" className={nowrapButton} onClick={() => setDate(shiftDay(date, 1))} disabled={isToday} aria-label="Keyingi kün"><ChevronRight size={16} /></button>
         </div>
         {!isToday && <button type="button" className={nowrapButton} onClick={() => setDate(todayKey())}>Bugun</button>}

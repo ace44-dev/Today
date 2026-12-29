@@ -254,7 +254,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
                   <button type="button" className={secondaryButton} onClick={() => setAdding("")}>Bekor</button>
                 </div>
               )}
-              {!simple && <Field label="Iş boşlagan sana"><input type="date" className={inputClass} value={form.hireDate} onChange={(e) => set("hireDate", e.target.value)} /></Field>}
+              {!simple && <Field label="Iş boşlagan sana"><DayInput className={inputClass} value={form.hireDate} onChange={(v) => set("hireDate", v)} /></Field>}
               {!simple && (<Field label="Holat" required>
                 <select className={inputClass} value={form.status} onChange={(e) => set("status", e.target.value)}>
                   {STATUS_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -274,7 +274,7 @@ export default function EmployeeDialog({ employeeId, structure, onStructureChang
               {!simple && canSetPay && <Field label="Iş haqi (söm)"><MoneyInput className={inputClass} value={form.payAmount} onChange={(e) => set("payAmount", e.target.value)} /></Field>}
               {form.status === "dismissed" && (
                 <>
-                  <Field label="Böşatilgan sana"><input type="date" className={inputClass} value={form.dismissedAt} onChange={(e) => set("dismissedAt", e.target.value)} /></Field>
+                  <Field label="Böşatilgan sana"><DayInput className={inputClass} value={form.dismissedAt} onChange={(v) => set("dismissedAt", v)} /></Field>
                   <Field label="Sabab"><input className={inputClass} value={form.dismissedReason} onChange={(e) => set("dismissedReason", e.target.value)} maxLength={200} /></Field>
                 </>
               )}

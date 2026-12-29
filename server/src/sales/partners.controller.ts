@@ -78,8 +78,9 @@ export class SalesPartnersController {
   @Roles('superadmin', 'accountant', 'chief_accountant')
   rewards(@Query('unpaid') unpaid?: string) { return this.partners.rewards(unpaid === '1'); }
 
+  /** Hamkor mukofotini faqat bosh moliyachi (va Yoshulli) beradi; oddiy moliyachi ro'yxatni ko'radi. */
   @Post('partner-rewards/:id/pay')
-  @Roles('superadmin', 'accountant', 'chief_accountant')
+  @Roles('superadmin', 'chief_accountant')
   pay(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest, @Body() dto: PayDto) {
     return this.partners.payReward(id, request.user!, dto.method);
   }

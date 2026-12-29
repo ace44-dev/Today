@@ -28,6 +28,8 @@ export interface MyCash {
 export interface CashOverview {
   startDate: string | null; people: CashRow[]; handovers: Handover[];
   totals: { balance: number; inTransit: number; cashIn: number; paidOut: number };
+  /** Tanlangan kunlardagi harakat. */
+  period?: { from: string; to: string; cashIn: number; expenses: number; salaries: number; handedOver: number };
 }
 export const getMyCash = () => adminApi<MyCash>("/finance/cash/me");
 
@@ -40,7 +42,9 @@ export type MyMonth =
       total: number; paid: number; remaining: number;
       base?: number; bonus?: number; advance?: number;
       /** 5 ta raqam: Oylik + KPI − Jarima − Avans − boshqa = Amaldagi pul. */
-      parts?: { pay: number; kpi: number; fines: number; advance: number; other: number; current: number };
+      parts?: { pay: number; kpi: number; fines: number; advance: number; other: number; earned?: number; current: number };
+      days?: { passed: number; total: number };
+      fullName?: string; avatarUrl?: string | null; role?: string;
       fineItems?: { label: string; amount: number }[];
     };
 export const getMyMonth = () => adminApi<MyMonth>("/finance/my-month");
@@ -48,7 +52,8 @@ export const createHandover = (body: { toUserId: number; amount: number; note?: 
   adminApi<{ id: number }>("/finance/cash/handovers", { method: "POST", body: JSON.stringify(body) });
 export const decideHandover = (id: number, decision: "confirmed" | "rejected", note?: string) =>
   adminApi<{ id: number }>(`/finance/cash/handovers/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, note }) });
-export const getCashOverview = () => adminApi<CashOverview>("/finance/cash/overview");
+export const getCashOverview = (from?: string, to?: string) =>
+  adminApi<CashOverview>(`/finance/cash/overview${from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : ""}`);
 
 // ---- Oylik berish ----
 export interface PayoutRight { id: number; fullName: string; filialId: number; filialName: string | null; canPay: boolean }

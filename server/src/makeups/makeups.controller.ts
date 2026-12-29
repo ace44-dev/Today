@@ -5,7 +5,9 @@ import { Body, Controller, Get, Param, ParseIntPipe, Post, Put, Query, Req, UseG
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.js';
-import { AssignMakeupDto, CompleteMakeupDto, RetakeDoneDto, TakeMakeupDto, UpdateMakeupSettingsDto } from './makeups.dto.js';
+import { AssignMakeupDto, CompleteMakeupDto, ConfirmMakeupDto, RetakeDoneDto, ScheduleMakeupDto, TakeMakeupDto, UpdateMakeupSettingsDto } from './makeups.dto.js';
+import { StudentAuthGuard, type StudentRequestUser } from '../student/student-auth.guard.js';
+import type { Request } from 'express';
 import { MakeupsService } from './makeups.service.js';
 
 const ID = new ParseIntPipe();
@@ -51,7 +53,28 @@ export class MakeupsController {
   @FilialOwned('makeup_lessons')
   @Roles('support_teacher')
   take(@Param('id', ID) id: number, @Body() dto: TakeMakeupDto, @Req() request: AuthenticatedRequest) {
-    return this.makeups.take(id, request.user!, dto.scheduledDate);
+    return this.makeups.take(id, request.user!, dto);
+  }
+
+  @Post(':id/schedule')
+  @FilialOwned('makeup_lessons')
+  @Roles('superadmin', 'manager', 'head_manager', 'support_teacher', 'head_teacher')
+  reschedule(@Param('id', ID) id: number, @Body() dto: ScheduleMakeupDto, @Req() request: AuthenticatedRequest) {
+    return this.makeups.reschedule(id, request.user!, dto);
+  }
+
+  /** O'quvchi kelmadi: "Boraman" degan bo'lsa jeton ayriladi, dars navbatga qaytadi. */
+  @Post(':id/no-show')
+  @FilialOwned('makeup_lessons')
+  @Roles('superadmin', 'manager', 'head_manager', 'support_teacher', 'head_teacher')
+  noShow(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
+    return this.makeups.noShow(id, request.user!);
+  }
+
+  @Get('cabins')
+  @Roles('superadmin', 'manager', 'head_manager', 'support_teacher', 'head_teacher')
+  cabins(@CurrentFilial() scope: FilialScope, @Query('date') date?: string) {
+    return this.makeups.cabins(scope, date);
   }
 
   @Post(':id/assign')
@@ -85,7 +108,7 @@ export class MakeupsController {
   @FilialOwned('makeup_lessons')
   @Roles('teacher', 'superadmin')
   retakeDone(@Param('id', ID) id: number, @Body() dto: RetakeDoneDto, @Req() request: AuthenticatedRequest) {
-    return this.makeups.teacherRetakeDone(id, dto.note ?? '', request.user!);
+    return this.makeups.teacherRetakeDone(id, dto.note ?? '', request.user!, dto.online === true, dto.meetLink);
   }
 
   @Post(':id/to-support')
@@ -101,5 +124,25 @@ export class MakeupsController {
   @Roles('superadmin', 'manager', 'head_manager', 'head_teacher')
   cancel(@Param('id', ID) id: number) {
     return this.makeups.cancel(id);
+  }
+}
+
+type StudentRequest = Request & { user?: StudentRequestUser };
+
+/** O'quvchi kabineti: support darsini tasdiqlash. */
+@ApiTags('Student')
+@Controller('student/support-lessons')
+@UseGuards(StudentAuthGuard)
+export class StudentMakeupsController {
+  constructor(private readonly makeups: MakeupsService) {}
+
+  @Get()
+  list(@Req() request: StudentRequest) {
+    return this.makeups.studentLessons(request.user!.sub);
+  }
+
+  @Post(':id/confirm')
+  confirm(@Req() request: StudentRequest, @Param('id', ID) id: number, @Body() dto: ConfirmMakeupDto) {
+    return this.makeups.confirmByStudent(request.user!.sub, id, dto.answer);
   }
 }

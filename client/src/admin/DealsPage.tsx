@@ -22,6 +22,7 @@ import { Badge, Dialog, EmptyState, PageHeader, inputClass, money, primaryButton
 import { Pagination, SearchBox } from "./listControls";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { AssignGroupDialog } from "./StudentsPage";
+import DayInput from "../components/DayInput";
 
 type Mode = "accountant" | "manager";
 
@@ -372,7 +373,7 @@ function DecisionDialog({ student, decision, onClose, onSaved }: { student: Stud
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-gray-500">
               <label className="inline-flex items-center gap-2">
                 Dars boşlanadi
-                <input type="date" className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-sm text-gray-800" value={startDate} onChange={event => setStartDate(event.target.value)} />
+                <DayInput className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-sm text-gray-800" value={startDate} onChange={(v) => setStartDate(v)} />
               </label>
               <span>
                 1 dars = {money(monthly).replace(" söm", "")} ÷ {String(LESSONS_PER_MONTH).replace(".", ",")} = <b className="text-gray-700">{money(Math.round(quote.perLesson))}</b>

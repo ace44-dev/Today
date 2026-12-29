@@ -41,14 +41,26 @@ export interface MonthInput {
   bonusAdj: number; deductionAdj: number; loan: number; advance: number; paid: number; remaining: number;
 }
 
-/** 5 ta raqam: pay (oylik), kpi (KPI va mukofot), fines, advance, other (kredit va oylikdan berilgani), current (amaldagi pul). */
-export function monthParts(i: MonthInput) {
-  return {
-    pay: i.base + i.lessonPay,
-    kpi: i.kpi + i.kpiPenalty + i.bonusAdj,
-    fines: i.fines + i.deductionAdj + i.kpiPenalty,
-    advance: i.advance,
-    other: i.loan + (i.paid - i.advance),
-    current: i.remaining,
-  };
+/** Oyning qancha qismi o'tgan: o'tgan oy 1, kelgusi oy 0, joriy oy bugungi kun / oy kunlari. */
+export function elapsedRatio(month: string, today: string): number {
+  const current = today.slice(0, 7);
+  if (month < current) return 1;
+  if (month > current) return 0;
+  const [y, m] = month.split('-').map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Math.min(1, Number(today.slice(8, 10)) / days);
+}
+
+/**
+ * 5 ta raqam: pay (oylik, to'liq oy), kpi (KPI va mukofot), fines, advance, other (kredit va oylikdan berilgani),
+ * earned (shu kungacha ishlangan: oylikning o'tgan kunlar qismi + dars puli) va current (amaldagi pul).
+ * Rahbar formulasi: amaldagi pul = oylikning o'tgan kunlar qismi + KPI − jarima − avans.
+ */
+export function monthParts(i: MonthInput, ratio = 1) {
+  const pay = i.base + i.lessonPay;
+  const kpi = i.kpi + i.kpiPenalty + i.bonusAdj;
+  const fines = i.fines + i.deductionAdj + i.kpiPenalty;
+  const other = i.loan + (i.paid - i.advance);
+  const earned = Math.round(i.base * ratio) + i.lessonPay;
+  return { pay, kpi, fines, advance: i.advance, other, earned, current: earned + kpi - fines - i.advance - other };
 }

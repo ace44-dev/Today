@@ -12,6 +12,7 @@ import StudentTopicTests from './StudentTopicTests';
 import StudentFeedback from './StudentFeedback';
 import StudentComment from './StudentComment';
 import StudentSupportSlots from './StudentSupportSlots';
+import StudentSupportLessons from './StudentSupportLessons';
 import StudentAnnouncements from './StudentAnnouncements';
 import PartnerCard from '../components/PartnerCard';
 import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
@@ -368,6 +369,7 @@ export default function StudentApp() {
         </button>}
       </>}
       <StudentFeedback onCoins={() => { void loadDashboard(); }} />
+      <StudentSupportLessons />
       <StudentSupportSlots />
     </div>}
 

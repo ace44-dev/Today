@@ -237,6 +237,8 @@ export default function AdminDashboard() {
                   <li><b>{sales ? sales.today.came : "—"}</b><small>markazga keldi</small></li>
                   <li><b>{sales ? sales.today.paid : "—"}</b><small>töladi</small></li>
                   <li><b>{sales ? sales.pool : "—"}</b><small>umumiy bazada</small></li>
+                  <li className={sales && (sales.missed ?? 0) > 0 ? "is-bad" : ""}><b>{sales ? sales.missed ?? 0 : "—"}</b><small>qöng‘iroq qilinmay qoldi</small></li>
+                  <li className={sales && (sales.noAnswer ?? 0) > 0 ? "is-warn" : ""}><b>{sales ? sales.noAnswer ?? 0 : "—"}</b><small>telefon kötarilmadi</small></li>
                 </ul>
               </div>
             </Card>

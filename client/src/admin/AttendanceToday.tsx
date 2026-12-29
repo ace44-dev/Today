@@ -8,6 +8,7 @@ import {
 import { getUserRole } from "../services/auth";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton, todayIso } from "./ui";
+import DayInput from "../components/DayInput";
 
 const STATE: Record<DeskLesson["state"], { label: string; badge: string }> = {
   taken: { label: "Davomat olingan", badge: "bg-green-100 text-green-700" },
@@ -79,7 +80,7 @@ export default function AttendanceToday() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <input type="date" value={date} max={todayIso()} onChange={(event) => event.target.value && setDate(event.target.value)} className={inputClass} style={{ width: "11rem" }} aria-label="Sana" />
+        <DayInput value={date} max={todayIso()} onChange={(v) => v && setDate(v)} className={`${inputClass} w-44`} aria-label="Sana" />
         {!isToday && <button type="button" className={secondaryButton} onClick={() => setDate(todayIso())}>Bugunga qaytiş</button>}
         <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilaş"><RefreshCw size={16} /></button>
         {isAdmin && <button type="button" className={`${secondaryButton} ml-auto`} onClick={() => setEditSettings(true)}>Muddat sozlamasi</button>}

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, type OnModuleDestroy, type OnM
 import { DataSource } from 'typeorm';
 import { returnedRows } from '../common/returned-rows.js';
 import { createSmsProvider, type SmsProvider } from '../notifications/sms-provider.js';
-import { DEFAULT_BIRTHDAY_TEMPLATE, birthdayToday, plainText, renderGreeting, turnsOn } from './hr-birthday-logic.js';
+import { DEFAULT_BIRTHDAY_TEMPLATE, birthdayAnnouncement, birthdayToday, plainText, renderGreeting, turnsOn } from './hr-birthday-logic.js';
 import { HrNotifyService } from './hr-notify.service.js';
 
 export interface BirthdaySettings { enabled: boolean; template: string; sendHour: number; notifyHr: boolean }
@@ -69,9 +69,10 @@ export class HrBirthdayService implements OnModuleInit, OnModuleDestroy {
     const now = tashkent();
     if (!settings.enabled || (!force && now.hour < settings.sendHour)) return { sent: 0 };
     const year = Number(now.date.slice(0, 4));
-    const rows: { id: number; name: string; birth: string; phone: string | null; userId: number | null; filialId: number | null }[] = await this.dataSource.query(
-      `SELECT e.id, trim(concat_ws(' ', e.first_name, e.last_name)) AS name, e.birth_date::text AS birth, e.phone, e.user_id AS "userId", e.filial_id AS "filialId"
-         FROM employees e
+    const rows: { id: number; name: string; birth: string; phone: string | null; userId: number | null; filialId: number | null; position: string | null }[] = await this.dataSource.query(
+      `SELECT e.id, trim(concat_ws(' ', e.first_name, e.last_name)) AS name, e.birth_date::text AS birth, e.phone, e.user_id AS "userId", e.filial_id AS "filialId",
+              p.name AS position
+         FROM employees e LEFT JOIN hr_positions p ON p.id = e.position_id
         WHERE e.birth_date IS NOT NULL AND e.status IN ('active', 'probation', 'leave')
           AND extract(month FROM e.birth_date) = extract(month FROM $1::date)
           AND NOT EXISTS (SELECT 1 FROM hr_birthday_log l WHERE l.employee_id = e.id AND l.year = $2)`,
@@ -96,6 +97,12 @@ export class HrBirthdayService implements OnModuleInit, OnModuleDestroy {
         try { await this.sms.send(row.phone.replace(/\D/g, ''), plainText(text)); channels.push('sms'); }
         catch (error) { this.logger.warn(`Tabrik SMS ${row.id}: ${error instanceof Error ? error.message : error}`); }
       }
+      // E'lonlar: filial xodimlari (filialsiz xodim bo'lsa hamma) ko'radi. Bildirishnoma yuborilmaydi, e'lon ro'yxatida chiqadi.
+      const post = birthdayAnnouncement(row.name, row.position);
+      await this.dataSource.query(
+        `INSERT INTO announcements (title, body, audience, roles, filial_id, created_by) VALUES ($1, $2, 'staff', NULL, $3, NULL)`,
+        [post.title, post.body, row.filialId]);
+      channels.push('elon');
       await this.dataSource.query(`UPDATE hr_birthday_log SET channels = $3 WHERE employee_id = $1 AND year = $2`, [row.id, year, channels]);
       if (settings.notifyHr) await this.notify.toStaff(`🎂 Bugun <b>${renderGreeting('{ism}', { name: row.name, turns: 0 })}</b>ning tug‘ilgan kuni. Tabrik yuborildi.`, { filialId: row.filialId, managers: true });
       sent += 1;

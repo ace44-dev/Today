@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpenCheck, CalendarCheck, ClipboardList, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, PanelLeftClose, RotateCcw, PanelLeftOpen, Upload, Users, MessageSquarePlus, Landmark } from 'lucide-react';
+import { BookOpenCheck, CalendarCheck, ClipboardList, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, House, ListChecks, PanelLeftClose, RotateCcw, PanelLeftOpen, Upload, Users, MessageSquarePlus, Landmark, Trophy } from 'lucide-react';
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
 import NotificationBell from '../components/NotificationBell';
@@ -31,6 +31,7 @@ const navigation = [
     { label: 'Natijalar', path: '/teacher/results', Icon: Upload },
     { label: 'Tugatilgan guruhlar', path: '/teacher/ended', Icon: GraduationCap },
     { label: 'Qayta ötiş', path: '/teacher/retakes', Icon: RotateCcw },
+    { label: 'Reyting', path: '/teacher/rating', Icon: Trophy },
     { label: 'Tadbirlar', path: '/teacher/events', Icon: CalendarCheck },
     { label: 'Murojaatlar', path: '/teacher/tickets', Icon: MessageSquarePlus },
     { label: 'Avans / Qarz', path: '/teacher/credit', Icon: Landmark },

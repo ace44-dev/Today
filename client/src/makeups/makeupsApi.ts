@@ -25,9 +25,27 @@ export interface Makeup {
   teacherId: number;
   teacherName: string;
   absenceNote: string | null;
+  scheduledHour: number | null;
+  roomId: number | null;
+  roomName: string | null;
+  online: boolean;
+  meetLink: string | null;
+  /** O'quvchi javobi: pending — kutilmoqda, yes — "Boraman", no — "Bora olmayman". */
+  confirmStatus: "pending" | "yes" | "no" | null;
+  attended: boolean | null;
+  penaltyCoins: number;
 }
 
-export interface MakeupSettings { teacherRate: number; makeupFrom: string }
+/** Support darsi qachon va qayerda. */
+export interface MakeupSchedule { scheduledDate?: string; scheduledHour?: number; roomId?: number; online?: boolean; meetLink?: string }
+
+export interface CabinBoard {
+  date: string; today: string; nowHour: number;
+  rooms: Array<{ id: number; name: string; capacity: number; filialName: string | null }>;
+  slots: Array<{ roomId: number; hour: number; booked: number; supportNames: string | null }>;
+}
+
+export interface MakeupSettings { teacherRate: number; makeupFrom: string; noShowCoins?: number }
 
 export interface LessonPay {
   period: string;
@@ -42,11 +60,15 @@ export const getSupportTeachers = () => adminApi<{ id: number; fullName: string 
 export const getLessonPay = (period: string) => adminApi<LessonPay>(`/makeups/pay?period=${encodeURIComponent(period)}`);
 export const getMakeupSettings = () => adminApi<MakeupSettings>("/makeups/settings");
 export const saveMakeupSettings = (body: MakeupSettings) => adminApi<MakeupSettings>("/makeups/settings", { method: "PUT", body: JSON.stringify(body) });
-export const takeMakeup = (id: number, scheduledDate?: string) => post<Makeup>(`/makeups/${id}/take`, scheduledDate ? { scheduledDate } : {});
-export const assignMakeup = (id: number, supportTeacherId: number, scheduledDate?: string) => post<Makeup>(`/makeups/${id}/assign`, { supportTeacherId, ...(scheduledDate ? { scheduledDate } : {}) });
+export const takeMakeup = (id: number, schedule: MakeupSchedule = {}) => post<Makeup>(`/makeups/${id}/take`, schedule);
+export const assignMakeup = (id: number, supportTeacherId: number, schedule: MakeupSchedule = {}) => post<Makeup>(`/makeups/${id}/assign`, { supportTeacherId, ...schedule });
+export const scheduleMakeup = (id: number, schedule: MakeupSchedule) => post<Makeup>(`/makeups/${id}/schedule`, schedule);
+export const noShowMakeup = (id: number) => post<Makeup>(`/makeups/${id}/no-show`);
+export const getCabins = (date: string) => adminApi<CabinBoard>(`/makeups/cabins?date=${encodeURIComponent(date)}`);
 export const releaseMakeup = (id: number) => post<Makeup>(`/makeups/${id}/release`);
 export const completeMakeup = (id: number, topic: string, note: string) => post<Makeup>(`/makeups/${id}/complete`, { topic, note });
 export const getMyRetakes = () => adminApi<Makeup[]>("/makeups/retakes/mine");
-export const retakeDone = (id: number, note = "") => post<Makeup>(`/makeups/${id}/retake-done`, { note });
+export const retakeDone = (id: number, note = "", online = false, meetLink = "") =>
+  post<Makeup>(`/makeups/${id}/retake-done`, { note, online, ...(online && meetLink.trim() ? { meetLink: meetLink.trim() } : {}) });
 export const retakeToSupport = (id: number) => post<Makeup>(`/makeups/${id}/to-support`);
 export const cancelMakeup = (id: number) => post<Makeup>(`/makeups/${id}/cancel`);

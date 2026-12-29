@@ -72,6 +72,7 @@ const RoomsPage = lazyPage(() => import('./admin/RoomsPage'));
 const ShopPage = lazyPage(() => import('./admin/ShopPage'));
 const FinancePage = lazyPage(() => import('./admin/FinancePage'));
 const RetentionPage = lazyPage(() => import('./admin/RetentionPage'));
+const TeacherRatingPage = lazyPage(() => import('./admin/TeacherRatingPage'));
 const AccountantShell = lazyPage(() => import('./accountant/AccountantShell'));
 const AccountantDashboard = lazyPage(() => import('./accountant/AccountantDashboard'));
 const CashPage = lazyPage(() => import('./accountant/CashPage'));
@@ -248,6 +249,7 @@ function panelRoutes(base: string) {
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
             <Route path="messages" element={<MessagesInboxPage />} />
             <Route path="retention" element={<RetentionPage />} />
+            <Route path="teacher-rating" element={<TeacherRatingPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin']} />}>
@@ -596,6 +598,7 @@ export default function App() {
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
                 <Route path="retakes" element={<TeacherRetakesPage />} />
+                <Route path="rating" element={<TeacherRatingPage />} />
                 <Route path="ended" element={<TeacherEndedGroupsPage />} />
                 <Route path="course-plan" element={<CoursePlansPage readOnly />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
@@ -649,6 +652,7 @@ export default function App() {
                 <Route path="students/:studentId" element={<TeacherStudentPage />} />
                 <Route path="results" element={<TeacherResultsPage />} />
                 <Route path="retakes" element={<TeacherRetakesPage />} />
+                <Route path="rating" element={<TeacherRatingPage />} />
                 <Route path="ended" element={<TeacherEndedGroupsPage />} />
                 <Route path="kpi" element={<TeacherKpiPage />} />
                 <Route path="events" element={<TeacherEventsPage />} />

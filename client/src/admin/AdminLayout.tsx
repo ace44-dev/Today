@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LogIn, Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { Trophy, LogIn, Scale, MonitorPlay, Landmark, AlarmClockOff, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -79,6 +79,7 @@ const navigation: NavItem[] = [
   { section: "XODIMLAR VA MAOŞ", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: OWNER },
   { section: "XODIMLAR VA MAOŞ", label: "Avans / Qarz so‘rovlari", path: "/admin/credits", icon: Landmark, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Saqlab qolish", path: "/admin/retention", icon: UserCheck, roles: OWNER },
+  { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öqituvçilar reytingi", path: "/admin/teacher-rating", icon: Trophy, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öquvçilar", path: "/admin/roster", icon: GraduationCap, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Imtihonsiz qolganlar", path: "/admin/untested", icon: AlarmClockOff, roles: OWNER },

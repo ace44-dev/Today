@@ -20,6 +20,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, Drawer, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
 import MoneyInput from "../components/MoneyInput";
 import { TaskImageGallery, TaskImagePicker } from "../components/TaskImages";
+import DayInput from "../components/DayInput";
 
 const ROLE_LABELS: Record<string, string> = {
   superadmin: "Yoshulli",
@@ -448,7 +449,7 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
       )}
       <label className="block max-w-xs text-sm font-semibold text-gray-700">
         Muddat
-        <input type="date" className={`${inputClass} mt-1`} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+        <DayInput className={`${inputClass} mt-1`} value={dueDate} onChange={(v) => setDueDate(v)} />
       </label>
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-gray-700">Bosqiçlar (ketma-ket bajariladi)</legend>

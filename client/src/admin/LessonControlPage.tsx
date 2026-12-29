@@ -4,6 +4,7 @@ import { adminApi } from "../services/adminApi";
 import { assetUrl } from "../services/siteApi";
 import type { LessonState, TeacherLessonRecord } from "../services/teacherApi";
 import { EmptyState, inputClass, PageHeader } from "./ui";
+import DayInput from "../components/DayInput";
 
 type ControlItem = {
   groupId: number; groupName: string; filialName: string | null; teacherName: string | null;
@@ -70,7 +71,7 @@ export default function LessonControlPage() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">
           <span className="text-slate-600">Sana</span>
-          <input type="date" className={inputClass} value={date} max={todayIso()} onChange={(event) => setDate(event.target.value || todayIso())} />
+          <DayInput className={inputClass} value={date} max={todayIso()} onChange={(v) => v && setDate(v)} />
         </label>
         {s && (
           <dl className="flex flex-wrap gap-2 text-sm">

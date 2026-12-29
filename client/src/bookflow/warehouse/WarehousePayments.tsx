@@ -9,6 +9,7 @@ import { LineTabs, RowMenu, SelectCtl, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, summarize } from '../format'
 import MoneyInput from '../../components/MoneyInput';
+import DayInput from '../../components/DayInput';
 
 type Tab = 'open' | 'overdue' | 'paid'
 
@@ -165,7 +166,7 @@ export default function WarehousePayments() {
 				<label className="bf-field"><span className="bf-field-label">Topşirilgan pul (söm) <span className="bf-optional">qarz {formatSum(debtOf(payBranch))}</span></span>
 					<MoneyInput decimals required autoFocus min={1} max={debtOf(payBranch)} value={amount} onChange={event => setAmount(event.target.value)} />
 				</label>
-				<label className="bf-field"><span className="bf-field-label">Sana</span><input required type="date" max={isoDate(now)} value={paidOn} onChange={event => setPaidOn(event.target.value)} /></label>
+				<label className="bf-field"><span className="bf-field-label">Sana</span><DayInput required max={isoDate(now)} value={paidOn} onChange={(v) => setPaidOn(v)} /></label>
 				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan, naqd, kassaga topşirildi" /></label>
 				<footer className="bf-modal-foot">
 					<button type="button" className="bf-btn is-ghost" onClick={() => setPaying(false)}>Bekor qiliş</button>

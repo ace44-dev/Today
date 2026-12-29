@@ -6,6 +6,7 @@ import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { useDebounced, usePagedList } from "./usePagedList";
 import { Badge, EmptyState, inputClass, PageHeader, secondaryButton, daysAgoIso, todayIso } from "./ui";
+import DayInput from "../components/DayInput";
 
 type Tab = "today" | "streaks" | "report";
 
@@ -37,11 +38,11 @@ function Report({ groups }: { groups: Array<{ id: number; name: string }> }) {
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm text-gray-600">
           <span>Dan</span>
-          <input type="date" className={`${inputClass} w-auto`} value={from} max={to} onChange={(event) => setFrom(event.target.value)} />
+          <DayInput className={`${inputClass} w-auto`} value={from} max={to} onChange={(v) => v && setFrom(v)} />
         </label>
         <label className="flex items-center gap-2 text-sm text-gray-600">
           <span>Gaça</span>
-          <input type="date" className={`${inputClass} w-auto`} value={to} min={from} onChange={(event) => setTo(event.target.value)} />
+          <DayInput className={`${inputClass} w-auto`} value={to} min={from} onChange={(v) => v && setTo(v)} />
         </label>
         <FilterSelect label="Guruh" value={groupId} onChange={setGroupId} options={groups.map((group) => ({ value: String(group.id), label: group.name }))} />
         <SearchBox value={query} onChange={setQuery} placeholder="Öquvçi ismi" />

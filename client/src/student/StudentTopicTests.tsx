@@ -38,7 +38,7 @@ export default function StudentTopicTests() {
                 </span>;
               }
               return <button key={l.testId} type="button" className="st-tt-level go" disabled={l.locked} onClick={() => { haptic.tap(); void start(l.testId); }}>
-                {l.locked && <Lock size={13} aria-hidden="true" />}{label}<small>{l.locked ? 'avval oldingisi' : `${l.questionCount} savol`}</small>
+                {l.locked && <Lock size={13} aria-hidden="true" />}{label}<small>{l.locked ? 'avval oldingisi' : l.retry ? `qayta işlaş · oldingi ${l.percent} %` : `${l.questionCount} savol`}</small>
               </button>;
             })}
           </div>

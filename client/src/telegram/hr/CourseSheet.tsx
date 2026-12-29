@@ -15,6 +15,7 @@ function openExternal(url: string) {
 }
 const absolute = (url: string) => new URL(assetUrl(url), window.location.origin).href;
 const isImage = (url: string) => /\.(png|jpe?g|webp)$/i.test(url);
+const fileKind = (url: string) => (isImage(url) ? 'Rasm' : /\.docx$/i.test(url) ? 'Word' : /\.xlsx$/i.test(url) ? 'Excel' : /\.pptx$/i.test(url) ? 'Prezentatsiya' : 'PDF');
 
 /** Kurs to'liq ekranda: darslar ketma-ket, dars ichida video, tavsif, fayllar va test. Yo'riqnoma doim ochiq va jarimasiz. */
 export default function CourseSheet({ token, courseId, onClose }: { token: string; courseId: number; onClose: () => void }) {
@@ -128,7 +129,7 @@ function LessonView({ token, lesson, onChanged, onNext }: { token: string; lesso
                 <button onClick={() => { haptic.tap(); if (isImage(f.url)) setPhoto(f.url); else openExternal(absolute(f.url)); }}>
                   {isImage(f.url) ? <ImageIcon size={18} aria-hidden="true" /> : <FileText size={18} aria-hidden="true" />}
                   <span>{f.name}</span>
-                  <em>{isImage(f.url) ? 'Rasm' : 'PDF'}</em>
+                  <em>{fileKind(f.url)}</em>
                 </button>
               </li>
             ))}

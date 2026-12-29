@@ -197,7 +197,7 @@ function PaymentDialog({ data, onClose, onSaved }: { data: StudentDetail; onClos
       {hint > 0 && <button type="button" className="text-xs font-semibold text-green-700 hover:underline" onClick={() => setAmount(String(hint))}>Qolgan summa: {money(hint)}</button>}
       {(kind === "state" || method === "bank") && value > 0 && <p className="text-xs text-gray-500">Bankdan {p.deductionPct} % ayiriladi, markazga sof {money(Math.round(value * (1 - p.deductionPct / 100)))} tuşadi.</p>}
       <label className="block text-sm font-medium text-gray-700">Tölangan kun
-        <input type="date" required className={`${inputClass} mt-1`} value={paidOn} max={tashkentToday()} onChange={(e) => setPaidOn(e.target.value)} />
+        <DayInput required className={`${inputClass} mt-1`} value={paidOn} max={tashkentToday()} onChange={(v) => setPaidOn(v)} />
       </label>
       <label className="block text-sm font-medium text-gray-700">Izoh
         <input className={`${inputClass} mt-1`} value={note} onChange={(e) => setNote(e.target.value)} />

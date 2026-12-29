@@ -312,7 +312,7 @@ export class PartnersService {
     await this.dataSource.query(
       `INSERT INTO user_notifications (user_id, kind, title, body)
        SELECT id, 'finance', 'Hamkor pulini söradi', $1 FROM users
-        WHERE is_active AND role IN ('accountant', 'chief_accountant', 'superadmin') AND (filial_id IS NULL OR filial_id = ANY($2::int[]))`,
+        WHERE is_active AND role IN ('chief_accountant', 'superadmin') AND (filial_id IS NULL OR filial_id = ANY($2::int[]))`,
       [`${partner.fullName}${partner.phone ? ` (${partner.phone})` : ''} hamkorlik mukofotini ${how} söradi: ${formatSum(summary.wallet.balance)}. Moliya → Hamkorlarga mukofot.`, filials],
     );
     return { amount: summary.wallet.balance };

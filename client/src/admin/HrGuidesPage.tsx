@@ -297,9 +297,9 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
     try {
       const added: LessonFile[] = [];
       for (const file of Array.from(list)) {
-        const kind = file.type === "application/pdf" ? "document" : "image";
+        const kind = file.type === "application/pdf" ? "document" : file.type.startsWith("image/") ? "image" : "office";
         const saved = await uploadGuideFile(kind, file);
-        added.push({ url: saved.url, name: file.name.replace(/\.[^.]+$/, "").slice(0, 120) || (kind === "document" ? "Hujjat" : "Rasm") });
+        added.push({ url: saved.url, name: file.name.replace(/\.[^.]+$/, "").slice(0, 120) || (kind === "image" ? "Rasm" : "Hujjat") });
       }
       setFiles((c) => [...c, ...added].slice(0, 10));
     } catch (e) { setError((e as Error).message); } finally { setUploading(""); }
@@ -337,7 +337,7 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
       <label className="block"><span className="mb-1 block text-sm font-semibold text-gray-700">Tavsif (video ostida körinadi)</span>
         <textarea className={`${inputClass} min-h-28`} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={20000} placeholder="Dars nima haqida, qadamlar, eslatmalar…" />
       </label>
-      <div><span className="mb-1 block text-sm font-semibold text-gray-700">Fayllar: PDF va rasm</span>
+      <div><span className="mb-1 block text-sm font-semibold text-gray-700">Fayllar: PDF, Word, Excel, prezentatsiya, rasm</span>
         <ul className="mb-2 space-y-1">
           {files.map((f, i) => (
             <li key={f.url} className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-1.5 text-sm">
@@ -349,8 +349,8 @@ function LessonDialog({ lesson, onClose, onSave }: { lesson: GuideLesson | null;
           ))}
         </ul>
         {files.length < 10 && (
-          <label className={`${secondaryButton} cursor-pointer`}><Upload size={15} />{uploading === "file" ? "Yuklanmoqda…" : "PDF yoki rasm qöşiş"}
-            <input type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp" className="hidden" disabled={Boolean(uploading)} onChange={(e) => void uploadDocs(e.target.files)} />
+          <label className={`${secondaryButton} cursor-pointer`}><Upload size={15} />{uploading === "file" ? "Yuklanmoqda…" : "Fayl qöşiş"}
+            <input type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp,.docx,.xlsx,.pptx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" className="hidden" disabled={Boolean(uploading)} onChange={(e) => void uploadDocs(e.target.files)} />
           </label>
         )}
       </div>

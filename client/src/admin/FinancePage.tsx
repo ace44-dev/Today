@@ -38,6 +38,7 @@ import MoneyInput from '../components/MoneyInput';
 import MonthPlanCards from './MonthPlanCards';
 import { ExpensesSection } from './AnalyticsBooksExpenses';
 import FinanceGroupsTab from './FinanceGroupsTab';
+import DayInput from '../components/DayInput';
 
 type Tab = "payments" | "groups" | "debts" | "expenses";
 
@@ -254,9 +255,9 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
             {tab === "debts" && (
               <FilterSelect label="Guruh" value={debtGroup} onChange={setDebtGroup} options={groups.map((group) => ({ value: String(group.id), label: group.name }))} />
             )}
-            {tab !== "debts" && <><input aria-label="Boşlaniş sanasi" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
-            <span>—</span>
-            <input aria-label="Tugaş sanasi" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" /></>}
+            {tab !== "debts" && <span className="flex items-center gap-1.5"><DayInput aria-label="Boşlaniş sanasi" value={from} max={to} onChange={(v) => v && setFrom(v)} className="w-28 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" />
+            <span className="text-gray-400">—</span>
+            <DayInput aria-label="Tugaş sanasi" value={to} min={from} onChange={(v) => v && setTo(v)} className="w-28 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" /></span>}
           </div>
         )}
       </div>
@@ -509,7 +510,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         </label>
       </div>
       <label className="block text-sm font-semibold text-gray-700">Tölovni qabul qilgan sana
-        <input type="date" required max={todayIso()} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+        <DayInput required max={todayIso()} value={paidAt} onChange={(v) => setPaidAt(v)} className={`mt-1.5 ${inputClass}`} />
         <span className="mt-1 block text-xs font-normal text-gray-500">
           {paidAt === todayIso() ? "Bugun qabul qilingan." : "Pul boşqa kuni olingan. Tizimga kiritilgan sana (bugun) alohida saqlanadi."}
         </span>
@@ -573,7 +574,7 @@ function EditPaymentDialog({ row, methods, onClose, onSaved }: { row: Payment; m
           <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Sana
-          <input type="date" required max={todayIso()} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+          <DayInput required max={todayIso()} value={paidAt} onChange={(v) => setPaidAt(v)} className={`mt-1.5 ${inputClass}`} />
         </label>
       </div>
       <label className="block text-sm font-semibold text-gray-700">Usul
@@ -624,7 +625,7 @@ function EditExpenseDialog({ row, onClose, onSaved }: { row: Expense; onClose: (
           <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Sana
-          <input type="date" required max={todayIso()} value={spentAt} onChange={(e) => setSpentAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+          <DayInput required max={todayIso()} value={spentAt} onChange={(v) => setSpentAt(v)} className={`mt-1.5 ${inputClass}`} />
         </label>
       </div>
       <label className="block text-sm font-semibold text-gray-700">Nimaga işlatildi
@@ -686,7 +687,7 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
           <MoneyInput decimals required min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1.5 ${inputClass}`} />
         </label>
         <label className="block text-sm font-semibold text-gray-700">Sana
-          <input type="date" required max={todayIso()} value={spentAt} onChange={(e) => setSpentAt(e.target.value)} className={`mt-1.5 ${inputClass}`} />
+          <DayInput required max={todayIso()} value={spentAt} onChange={(v) => setSpentAt(v)} className={`mt-1.5 ${inputClass}`} />
         </label>
       </div>
       <div className="flex gap-2" role="group" aria-label="Qaysi puldan">

@@ -1,6 +1,8 @@
 import { writeFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
+import { CABIN_MAX } from '../makeups/support-logic.js';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -35,6 +37,10 @@ export class CreateRoomDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isCabin?: boolean;
 }
 
 export class UpdateRoomDto {
@@ -59,10 +65,14 @@ export class UpdateRoomDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isCabin?: boolean;
 }
 
 const SELECT = `
-  SELECT r.id, r.name, r.capacity, r.note, r.is_active AS "isActive",
+  SELECT r.id, r.name, r.capacity, r.note, r.is_active AS "isActive", r.is_cabin AS "isCabin",
          (SELECT COUNT(*)::int FROM groups g
           WHERE g.room_id = r.id AND g.is_active) AS "groupCount"
   FROM rooms r`;
@@ -92,11 +102,19 @@ export class RoomsService {
     throw error;
   }
 
+  /** Support kabinasi 5 o'quvchigacha (xalqaro standart bo'yicha individual dars). */
+  private checkCabin(isCabin: boolean, capacity: number) {
+    if (isCabin && capacity > CABIN_MAX) throw new BadRequestException(`Support kabinasi köpi bilan ${CABIN_MAX} öquvçiga möljallanadi.`);
+  }
+
   async create(dto: CreateRoomDto, scope: FilialScope) {
+    const isCabin = dto.isCabin ?? false;
+    const capacity = dto.capacity ?? (isCabin ? CABIN_MAX : 20);
+    this.checkCabin(isCabin, capacity);
     try {
       const rows = await this.dataSource.query(
-        `INSERT INTO rooms (name, capacity, note, filial_id) VALUES ($1, $2, $3, $4) RETURNING id`,
-        [dto.name.trim(), dto.capacity ?? 20, dto.note?.trim() ?? '', writeFilial(scope)],
+        `INSERT INTO rooms (name, capacity, note, filial_id, is_cabin) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [dto.name.trim(), capacity, dto.note?.trim() ?? '', writeFilial(scope), isCabin],
       );
       return this.findOne(rows[0].id);
     } catch (error) {
@@ -106,9 +124,11 @@ export class RoomsService {
 
   async update(id: number, dto: UpdateRoomDto) {
     const current = await this.findOne(id);
+    const isCabin = dto.isCabin ?? (current.isCabin as boolean);
+    this.checkCabin(isCabin, dto.capacity ?? (current.capacity as number));
     try {
       await this.dataSource.query(
-        `UPDATE rooms SET name = $2, capacity = $3, note = $4, is_active = $5
+        `UPDATE rooms SET name = $2, capacity = $3, note = $4, is_active = $5, is_cabin = $6
          WHERE id = $1`,
         [
           id,
@@ -116,6 +136,7 @@ export class RoomsService {
           dto.capacity ?? current.capacity,
           dto.note?.trim() ?? current.note,
           dto.isActive ?? current.isActive,
+          isCabin,
         ],
       );
     } catch (error) {

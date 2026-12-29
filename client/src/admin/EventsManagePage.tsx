@@ -8,6 +8,7 @@ import '../teacher/teacher-results.css';
 import { ModalEffects, PageHeader } from './ui';
 import TimeInput from '../components/TimeInput';
 import { getAdminUser } from '../services/auth';
+import DayInput from '../components/DayInput';
 
 type RoleDraft = { name: string; kpi: number; slots: number };
 const emptyRole = (): RoleDraft => ({ name: '', kpi: 5, slots: 1 });
@@ -112,7 +113,7 @@ export default function EventsManagePage() {
         {formError && <p className="results-alert" role="alert">{formError}</p>}
         <div className="results-grid">
           <label>Nomi<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></label>
-          <label>Sana<input type="date" min={new Date().toISOString().slice(0, 10)} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required /></label>
+          <label>Sana<DayInput min={new Date().toISOString().slice(0, 10)} value={form.date} onChange={(v) => setForm({ ...form, date: v })} required /></label>
           <label>Vaqt<TimeInput value={form.time} onChange={(value) => setForm({ ...form, time: value })} /></label>
           <label>Joy<input value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} /></label>
           <FileUpload kind="image" label="Afişa (ixtiyoriy)" value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} aspect="aspect-[3/4]" />
