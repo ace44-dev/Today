@@ -13,7 +13,7 @@ const toText = (user: StaffUser) => (user.monthlySalary === null ? "" : String(u
 
 /** Oylik maosh belgilash: faqat superadmin. Login va parol "Xodimlar" bo'limida. */
 /** Oylik maoşi belgilanmaydigan rollar: superadmin, o'qituvchi (foiz bo'yicha) va support teacher. */
-const SALARY_EXCLUDED: readonly string[] = ["superadmin", "teacher", "support_teacher"];
+const SALARY_EXCLUDED: readonly string[] = ["superadmin", "teacher", "support_teacher", "publisher", "yurist"];
 
 export default function SalariesPage() {
   const [view, setView] = useState<"staff" | "teachers">("staff");

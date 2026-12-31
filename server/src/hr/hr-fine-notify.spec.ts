@@ -18,7 +18,7 @@ describe('fine notifications', () => {
   it('writes a readable message', () => {
     const text = fineMessage([{ kind: 'late', added: 7000 }], { late: '3 marta, jami 21 daqiqa kech qoldi' });
     expect(text).toContain('Kechikiş');
-    expect(text).toContain('7,000');
+    expect(text).toMatch(/7\s000 söm/);
     expect(text).toContain('21 daqiqa');
   });
 });

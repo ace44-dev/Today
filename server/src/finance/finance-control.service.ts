@@ -12,7 +12,7 @@ export type Actor = { userId: number; role: string };
 const ADMIN_ROLES = ['superadmin', 'chief_accountant'];
 const COVER_ADMINS = ['superadmin', 'chief_accountant', 'head_manager'];
 /** Oylik varaqasi va berish ro'yxatidan chiqariladigan rollar (filial hisobi, planshet va h.k.). */
-const NO_PAY_ROLES = ['superadmin', 'support', 'tablet', 'branch', 'student'];
+const NO_PAY_ROLES = ['superadmin', 'support', 'tablet', 'branch', 'student', 'publisher', 'yurist'];
 /** "Darslar uchun" faqat dars o'tadigan rollarda bo'ladi. */
 const LESSON_ROLES = ['teacher', 'support_teacher'];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;

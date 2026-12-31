@@ -30,6 +30,6 @@ export function fineIncreases(prev: Partial<Record<FineKind, number>>, next: Par
 }
 
 export function fineMessage(items: FineIncrease[], details: Partial<Record<FineKind, string>>): string {
-  const lines = items.map((item) => `• ${FINE_LABEL[item.kind]}: −${item.added.toLocaleString('en-US')} söm${details[item.kind] ? ` (${details[item.kind]})` : ''}`);
+  const lines = items.map((item) => `• ${FINE_LABEL[item.kind]}: −${item.added.toLocaleString('ru-RU')} söm${details[item.kind] ? ` (${details[item.kind]})` : ''}`);
   return `Sizga jarima yozildi:\n${lines.join('\n')}\nNotöğri bölsa, HRga murojaat qiling.`;
 }

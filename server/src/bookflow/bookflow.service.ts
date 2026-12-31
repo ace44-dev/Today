@@ -8,6 +8,8 @@ import type {
 } from './bookflow.dto.js';
 
 export const WAREHOUSE = 'warehouse';
+/** Tiyindagi summa xato xabarlari uchun: 9000000 -> "90 000". */
+const som = (tiyin: number) => new Intl.NumberFormat('ru-RU').format(Math.round(tiyin) / 100);
 const PRINT_NEXT: Record<string, string> = { new: 'preparing', preparing: 'ready', ready: 'delivering', delivering: 'delivered' };
 const TERM_KEY = 'bookflow.paymentTermDays';
 const COLORS = ['#315b52', '#bd623f', '#536b8c', '#b58a40', '#59734e', '#657997', '#8c5e61', '#63848a'];
@@ -258,7 +260,7 @@ export class BookflowService {
       const debt = await this.supplierDebtCents(manager);
       const amount = cents(dto.amount);
       if (debt === 0) throw new BadRequestException('Naşriyot oldida qarz yöq.');
-      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${debt / 100} söm).`);
+      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${som(debt)} söm).`);
       const [row] = await manager.query(
         `INSERT INTO bf_supplier_payments (amount, paid_on, note, created_by) VALUES ($1, COALESCE($2::date, $3::date), $4, $5) RETURNING id`,
         [amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],
@@ -357,7 +359,7 @@ export class BookflowService {
       }
       const total = cents(book.price * dto.quantity);
       const paid = dto.paid === undefined ? total : cents(dto.paid);
-      if (paid > total) throw new BadRequestException(`Olingan pul kitob narxidan (${total / 100} söm) köp bölişi mumkin emas.`);
+      if (paid > total) throw new BadRequestException(`Olingan pul kitob narxidan (${som(total)} söm) köp bölişi mumkin emas.`);
 
       const [sale] = await manager.query(
         `INSERT INTO bf_sales (branch_id, student_id, student_name, book_id, quantity, unit_price, paid, note, created_by)
@@ -380,7 +382,7 @@ export class BookflowService {
       const left = cents(sale.price * sale.quantity) - cents(sale.paid);
       const amount = cents(dto.amount);
       if (left <= 0) throw new ConflictException('Bu kitob uçun pul töliq olingan.');
-      if (amount > left) throw new BadRequestException(`Qolgan qarz ${left / 100} söm, undan köp kiritib bölmaydi.`);
+      if (amount > left) throw new BadRequestException(`Qolgan qarz ${som(left)} söm, undan köp kiritib bölmaydi.`);
       await manager.query(`UPDATE bf_sales SET paid = $2 WHERE id = $1`, [id, (cents(sale.paid) + amount) / 100]);
       await manager.query(`INSERT INTO bf_sale_payments (sale_id, amount, created_by) VALUES ($1, $2, $3)`, [id, amount / 100, actor.sub]);
       return { ok: true };
@@ -462,7 +464,7 @@ export class BookflowService {
       const debt = await this.debtCents(manager, dto.branchId);
       const amount = cents(dto.amount);
       if (debt === 0) throw new BadRequestException('Bu filialning qarzi yöq.');
-      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${debt / 100} söm).`);
+      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${som(debt)} söm).`);
       const [row] = await manager.query(
         `INSERT INTO bf_payments (branch_id, amount, paid_on, note, created_by) VALUES ($1, $2, COALESCE($3::date, $4::date), $5, $6) RETURNING id`,
         [dto.branchId, amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],

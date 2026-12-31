@@ -80,7 +80,9 @@ export default function WarehouseDashboard() {
 					</div>)}
 					{needsAction.map(item => <div key={item.id} className="bf-todo-item">
 						<i><ClipboardList size={13} /></i>
-						<p><strong>{branchName(state, item.branchId)}</strong> · {item.number} körib çiqilmagan<small>{summarize(state, item.lines, 2)}</small></p>
+						{requestState(item, state) === 'partial'
+							? <p><strong>{branchName(state, item.branchId)}</strong> · {item.number}: yana {outstandingLines(item, state.shipments).reduce((sum, line) => sum + line.quantity, 0)} dona yuboriş kerak<small>{summarize(state, outstandingLines(item, state.shipments), 2)}</small></p>
+							: <p><strong>{branchName(state, item.branchId)}</strong> · {item.number} körib çiqilmagan<small>{summarize(state, item.lines, 2)}</small></p>}
 						<Link className="bf-btn is-ghost is-quiet" to={base('/requests')}>Köriş</Link>
 					</div>)}
 					{todo === 0 && <div className="bf-empty is-ok"><CheckCircle2 size={18} />Hammasi joyida: kutilayotgan iş yöq.</div>}
