@@ -16,6 +16,8 @@ import { downloadFinanceReport } from "../services/financeReport";
 import { ErrorNote } from "../admin/studentUi";
 import { EmptyState, money, secondaryButton, primaryButton } from "../admin/ui";
 import { hm } from "../services/dates";
+import { getUserRole } from "../services/auth";
+import AccountantsPlanTable from "./AccountantsPlanTable";
 
 const MONTH_NAMES = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 
@@ -115,6 +117,8 @@ export default function AccountantDashboard() {
       </div>
 
       {error && <ErrorNote message={error} />}
+
+      {getUserRole() === "chief_accountant" && <AccountantsPlanTable />}
 
       {!data && !error ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500" role="status">Yuklanmoqda…</div>

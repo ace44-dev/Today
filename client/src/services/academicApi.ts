@@ -122,8 +122,13 @@ export const createPaymentMethod = (label: string) =>
 export const updatePaymentMethod = (key: string, input: Partial<{ label: string; active: boolean }>) =>
   adminApi<PaymentMethodItem>(`/finance/payment-methods/${key}`, { method: "PATCH", body: JSON.stringify(input) });
 
-export type MonthPlan = { month: string; plan: number; students: number; income: number; collected: number; percent: number; reward: number; groups: number; kpiMax: number; minPercent: number; kpiNow: number; kpiCurrency: "UZS" | "USD"; kpiUsdRate: number };
+export type MonthPlan = { percentKind?: "average" | "total"; parts?: { course: PlanPart; book: PlanPart; project: PlanPart }; month: string; plan: number; students: number; income: number; collected: number; percent: number; reward: number; groups: number; kpiMax: number; minPercent: number; kpiNow: number; kpiCurrency: "UZS" | "USD"; kpiUsdRate: number };
 export const getMonthPlan = (month?: string) => adminApi<MonthPlan>(`/finance/plan${month ? `?month=${month}` : ""}`);
+type PlanPart = { expected: number; paid: number };
+/** Har moliyachining oylik plani: kurs, kitob, 2+6 o'quvchi qismi. `percent` null — rejasi yo'q. */
+export type AccountantPlanRow = { userId: number; fullName: string; filialName: string; course: PlanPart; book: PlanPart; project: PlanPart; expected: number; paid: number; percent: number | null };
+export type AccountantsPlan = { month: string; rows: AccountantPlanRow[]; average: number };
+export const getAccountantsPlan = (month?: string) => adminApi<AccountantsPlan>(`/finance/plan/accountants${month ? `?month=${month}` : ""}`);
 export type CoursePrice = { course: string; price: number };
 export const getCoursePrices = () => adminApi<CoursePrice[]>("/finance/course-prices");
 export const saveCoursePrices = (items: CoursePrice[]) =>
@@ -285,19 +290,21 @@ export interface BookEconomics {
     stockQty: number; stockCost: number; stockSale: number; idleCount: number; supplierPaid: number | null; supplierOwed: number | null;
   };
   books: BookEconomicsRow[];
+  /** Sotilmay qolgan kitoblar qayerda: ombor va filiallar. */
+  places: { id: string; name: string; qty: number; titles: number; cost: number; sale: number }[];
 }
 export const getBookEconomics = (from: string, to: string) => adminApi<BookEconomics>(`/reports/books${range(from, to)}`);
 
 export interface ExpenseStats {
   range: { from: string; to: string };
   total: number; count: number;
-  /** Cheki (rasmi) yuklanmagan xarajatlar. */
-  noReceipt: { count: number; amount: number };
+  /** Shu davrda tushgan pul (kurs + kitob) va xarajatdan keyin qolgani. */
+  income: number; left: number;
   /** Kim qancha xarajat yozgani. */
-  byAuthor: { name: string; count: number; amount: number; noReceipt: number }[];
+  byAuthor: { name: string; count: number; amount: number }[];
   categories: { label: string; count: number; amount: number; share: number | null }[];
   top: { id: number; date: string; category: string; note: string; amount: number }[];
-  months: { month: string; amount: number }[];
+  months: { month: string; amount: number; income: number }[];
   byFilial: { id: number; name: string; amount: number }[];
 }
 export const getExpenseStats = (from: string, to: string) => adminApi<ExpenseStats>(`/reports/expenses${range(from, to)}`);
@@ -389,6 +396,8 @@ export interface Analytics {
   };
 }
 
+/** "Butun davr": markazda birinchi ma'lumot yozilgan kun. */
+export const getFirstDate = () => adminApi<{ date: string }>("/reports/first-date");
 export const getAnalytics = (from: string, to: string) =>
   adminApi<Analytics>(`/reports/analytics${range(from, to)}`);
 

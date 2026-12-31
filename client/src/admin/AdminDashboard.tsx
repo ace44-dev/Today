@@ -5,7 +5,7 @@ import {
   HeartHandshake, ListChecks, PhoneCall, Receipt, RefreshCw, Target, TrendingUp, Users, UsersRound, Wallet,
 } from "lucide-react";
 import { getApplicationStats, getStudentStats, type StudentStats } from "../services/api";
-import { getAnalytics, getBookEconomics, getCeoOverview, getDailyControl, type Analytics, type BookEconomics, type CeoOverview, type DailyControl } from "../services/academicApi";
+import { getAnalytics, getBookEconomics, getFirstDate, getCeoOverview, getDailyControl, type Analytics, type BookEconomics, type CeoOverview, type DailyControl } from "../services/academicApi";
 import { getTaskStats, type TaskStats } from "../services/tasksApi";
 import { getAdminUser } from "../services/auth";
 import { panelPath, moduleUrl } from "../services/subdomains";
@@ -24,7 +24,6 @@ import "./ceo-dashboard.css";
  */
 
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-const monthStart = () => { const d = new Date(); return iso(new Date(d.getFullYear(), d.getMonth(), 1)); };
 const fullDate = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
 const som = (value: number) => `${value < 0 ? "−" : ""}${compact(Math.abs(value))} söm`;
 const greeting = () => {
@@ -69,8 +68,13 @@ function Card({ title, note, link, children, wide }: { title: string; note?: str
 export default function AdminDashboard() {
   const user = getAdminUser();
   const legal = useLegal();
-  const [from, setFrom] = useState(monthStart());
-  const [to, setTo] = useState(iso(new Date()));
+  // Sana tanlanmasa (bo'sh) — butun davr: markazdagi birinchi yozuvdan bugungacha.
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [firstDay, setFirstDay] = useState("");
+  const allTime = !from && !to;
+  const start = from || firstDay;
+  const end = to || iso(new Date());
   const [data, setData] = useState<Analytics | null>(null);
   const [books, setBooks] = useState<BookEconomics | null>(null);
   const [loading, setLoading] = useState(false);
@@ -91,7 +95,8 @@ export default function AdminDashboard() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Ma’lumotni yuklab bölmadi."); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(from, to); }, [from, to, load]);
+  useEffect(() => { getFirstDate().then((row) => setFirstDay(row.date)).catch(() => setFirstDay(iso(new Date()))); }, []);
+  useEffect(() => { if (start) void load(start, end); }, [start, end, load]);
   useEffect(() => {
     getCeoOverview().then(setCeo).catch(() => undefined);
     getDailyControl().then(setDaily).catch(() => undefined);
@@ -128,7 +133,7 @@ export default function AdminDashboard() {
   const attention = [
     ceo?.exams && ceo.exams.ungraded > 0 && { icon: <FileCheck2 size={18} />, text: `${ceo.exams.ungraded} ta imtihon baholanmagan${ceo.exams.aiFailed > 0 ? ` (${ceo.exams.aiFailed} tasida AI baholay olmadi)` : ""}`, to: "/admin/exam/results", tone: "amber" },
     tasks && tasks.totals.overdue > 0 && { icon: <ListChecks size={18} />, text: `${tasks.totals.overdue} ta vazifa muddatidan ötgan`, to: "/admin/tasks", tone: "red" },
-    apps && apps.new > 0 && { icon: <ClipboardList size={18} />, text: `${apps.new} ta yangi ariza javob kutmoqda`, to: "/admin/applications", tone: "amber" },
+    apps && apps.new > 0 && { icon: <ClipboardList size={18} />, text: `${apps.new} ta yangi ariza javob kutmoqda`, to: "/admin/sales-overview", tone: "amber" },
     students && students.waiting + students.testing > 0 && { icon: <Users size={18} />, text: `${students.waiting + students.testing} ta öquvçi imtihon kutmoqda`, to: "/admin/exam", tone: "navy" },
     openCases.length > 0 && { icon: <Gavel size={18} />, text: `${openCases.length} ta oçiq yuridik iş · ${money(openCases.reduce((s, c) => s + c.amount, 0))}`, to: "", href: moduleUrl("yurist", "/cases"), tone: "red" },
     view && view.fillPct !== null && view.fillPct < 60 && { icon: <UsersRound size={18} />, text: `Guruhlar atigi ${view.fillPct}% tölgan`, to: "/admin/groups", tone: "amber" },
@@ -144,15 +149,16 @@ export default function AdminDashboard() {
       <header className="cd-head">
         <div>
           <h2>{greeting()}{user?.fullName ? `, ${user.fullName.split(" ")[0]}` : ""}</h2>
-          <p>{data ? `${fullDate(data.range.from)} — ${fullDate(data.range.to)}: pul, öquvçilar va e’tibor talab qiladigan işlar.` : "Markazning holati bir joyda."}</p>
+          <p>{data ? `${allTime ? "Butun davr, " : ""}${fullDate(data.range.from)} — ${fullDate(data.range.to)}: pul, öquvçilar va e’tibor talab qiladigan işlar.` : "Markazning holati bir joyda."}</p>
         </div>
         <div className="cd-head-actions">
           <div className="an-dates cd-dates">
-            <DayInput aria-label="Boşlaniş sanasi" value={from} max={to} onChange={setFrom} />
+            <DayInput aria-label="Boşlaniş sanasi" value={start} max={end} onChange={setFrom} />
             <span>—</span>
-            <DayInput aria-label="Tugaş sanasi" value={to} min={from} onChange={setTo} />
+            <DayInput aria-label="Tugaş sanasi" value={end} min={start || undefined} onChange={setTo} />
           </div>
-          <button type="button" className="an-btn" onClick={() => void load(from, to)} disabled={loading}><RefreshCw size={16} className={loading ? "an-spin" : ""} />Yangilaş</button>
+          {!allTime && <button type="button" className="an-btn" onClick={() => { setFrom(""); setTo(""); }} title="Sana çegarasini olib taşlaş">Butun davr</button>}
+          <button type="button" className="an-btn" onClick={() => { if (start) void load(start, end); }} disabled={loading}><RefreshCw size={16} className={loading ? "an-spin" : ""} />Yangilaş</button>
         </div>
       </header>
 
@@ -187,8 +193,8 @@ export default function AdminDashboard() {
           {drill === "books" && <div className="cd-drill"><BooksSection from={data!.range.from} to={data!.range.to} /></div>}
 
           <section className="cd-money is-people" aria-label="Öquvçilar va guruhlar">
-            <MoneyCard icon={<Users size={20} />} label="Faol öquvçilar" value={String(view.active)} to="/admin/students" sub="Guruhda öqiydi · hozir" />
-            <MoneyCard tone="green" icon={<ClipboardList size={20} />} label="Yangi öquvçilar" value={String(cohort?.registered ?? 0)} to="/admin/students" sub="Davrda röyxatdan ötgan" />
+            <MoneyCard icon={<Users size={20} />} label="Faol öquvçilar" value={String(view.active)} to="/admin/roster" sub="Guruhda öqiydi · hozir" />
+            <MoneyCard tone="green" icon={<ClipboardList size={20} />} label="Yangi öquvçilar" value={String(cohort?.registered ?? 0)} to="/admin/roster" sub="Davrda röyxatdan ötgan" />
             <MoneyCard icon={<CalendarCheck size={20} />} label="Davomat" value={data!.attendance.rate === null ? "—" : pctText(data!.attendance.rate)} sub="Davrdagi darslarda" />
             <MoneyCard tone={view.fillPct !== null && view.fillPct < 60 ? "amber" : "navy"} icon={<UsersRound size={20} />} label="Guruhlar töldirilişi"
               value={view.fillPct === null ? "—" : `${view.fillPct}%`} to="/admin/groups" sub={daily ? `${daily.groups.active} faol · ${daily.groups.waiting} kutilayotgan` : undefined} />
@@ -220,7 +226,7 @@ export default function AdminDashboard() {
                 </ul>
               </div>
             </Card>
-            <Card title="Qabul voronkasi" note="Davrda: röyxatdan ötgan → test → guruh" link={{ to: "/admin/students", label: "Qabul" }}>
+            <Card title="Qabul voronkasi" note="Davrda: röyxatdan ötgan → test → guruh" link={{ to: "/admin/roster", label: "Öquvçilar" }}>
               {cohort ? <Funnel steps={[
                 { label: "Röyxatdan ötgan", value: cohort.registered, color: C.navy },
                 { label: "Test topşirgan", value: cohort.tested, color: C.blue },

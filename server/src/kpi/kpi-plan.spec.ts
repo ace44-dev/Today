@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixedPlanAmount, openPlanPeriods, planKpiAmount } from './kpi-plan.js';
+import { averagePercent, fixedPlanAmount, openPlanPeriods, planKpiAmount } from './kpi-plan.js';
 
 describe('moliyachi plan KPI', () => {
   it('foizga mos kamayib boradi', () => {
@@ -30,5 +30,17 @@ describe('moliyachi plan KPI', () => {
     expect(openPlanPeriods('2027-02-16', 15)).toEqual(['2027-02']);
     expect(openPlanPeriods('2027-01-03', 15)).toEqual(['2026-12', '2027-01']);
     expect(openPlanPeriods('2027-02-03', 0)).toEqual(['2027-02']);
+  });
+});
+
+describe('averagePercent: bosh moliyachi — moliyachilar o‘rtacha foizi', () => {
+  it('ikki moliyachining o‘rtachasi', () => {
+    expect(averagePercent([90, 75])).toBe(82.5);
+  });
+  it('moliyachi bo‘lmasa yoki rejasi yo‘q bo‘lsa 0', () => {
+    expect(averagePercent([])).toBe(0);
+  });
+  it('100 dan oshgani 100 deb, manfiy 0 deb olinadi', () => {
+    expect(averagePercent([120, -10])).toBe(50);
   });
 });

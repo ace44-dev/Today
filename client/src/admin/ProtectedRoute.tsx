@@ -16,7 +16,7 @@ export default function ProtectedRoute({ roles }: { roles?: AppRole[] }) {
   if (!isStaffLoggedIn()) {
     // Kirgan, lekin panel xodimi emas (o'qituvchi, yurist, ombor...) — o'z moduliga.
     const other = getUserRole();
-    if (getAdminToken() && other) return <ModuleRedirect module={moduleForRole(other)} />;
+    if (getAdminToken() && other) return <ModuleRedirect module={moduleForRole(other)} role={other} />;
     return (
       <Navigate
         to="/login"

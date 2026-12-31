@@ -87,7 +87,20 @@ export interface Payment {
 	createdAt: string
 	/** Yozgan xodim ismi. */
 	by: string | null
+	status?: PayStatus
+	receiverKind?: ReceiverKind
+	receiverUserId?: number | null
+	receiverName?: string | null
+	decidedBy?: string | null
+	decidedAt?: string | null
+	rejectNote?: string
+	branchName?: string | null
 }
+
+/** Pul ikki tomonlama: bergan "berdim", oluvchi "oldim" (qarz shundagina kamayadi) yoki "olmadim". */
+export type PayStatus = 'pending' | 'confirmed' | 'rejected'
+export type ReceiverKind = 'warehouse' | 'chief_accountant' | 'accountant'
+export interface PayReceiver { kind: ReceiverKind; userId: number | null; label: string }
 
 /** Filial kitobni o'quvchiga berdi: kim, narx (nusxa), olingan pul. */
 /** O'quvchi bergan pulning bitta qismi (qachon va qancha). */
@@ -157,6 +170,8 @@ export interface BookflowState {
 	requests: BookRequest[]
 	shipments: Shipment[]
 	payments: Payment[]
+	/** Tasdiq kutayotgan va rad etilgan "berdim"lar. */
+	paymentRequests?: Payment[]
 	sales: Sale[]
 	printOrders: PrintOrder[]
 	movements: Movement[]
@@ -182,10 +197,14 @@ export interface SupplierOrder {
 	paid: number
 	paidAt: string | null
 }
-export interface SupplierPayment { id: string; amount: number; paidOn: string; note: string; createdAt: string; by: string | null }
+export interface SupplierPayment { id: string; amount: number; paidOn: string; note: string; createdAt: string; by: string | null; status?: PayStatus; decidedBy?: string | null; decidedAt?: string | null; rejectNote?: string }
 export interface SupplierLedgerData {
 	orders: SupplierOrder[]
 	payments: SupplierPayment[]
+	/** "Berdim" deyilgan, naşriyot hali tasdiqlamagan yoki rad etgan to'lovlar. */
+	paymentRequests: SupplierPayment[]
+	/** Tasdiq kutayotgan summa. */
+	awaiting: number
 	owed: number
 	paid: number
 	debt: number

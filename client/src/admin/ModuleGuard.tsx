@@ -12,6 +12,6 @@ export default function ModuleGuard({ roles }: { roles: AppRole[] }) {
   const role = getUserRole();
 
   if (!getAdminToken() || !role) return <Navigate to="/login" replace state={{ from: location }} />;
-  if (!roles.includes(role)) return <ModuleRedirect module={moduleForRole(role)} />;
+  if (!roles.includes(role)) return <ModuleRedirect module={moduleForRole(role)} role={role} />;
   return <Outlet />;
 }

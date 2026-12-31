@@ -20,7 +20,8 @@ const LABEL: Record<ProjectsTab, string> = {
  * Yoshulli hammasini va shartlarni ko'radi. Alohida loyiha paneli yo'q.
  */
 function tabsFor(role: string | null): ProjectsTab[] {
-  if (role === "superadmin") return ["students", "attendance", "money", "settings"];
+  // Yoshulli davomat olmaydi: uni o'qituvchi va menejer guruh jurnalida oladi.
+  if (role === "superadmin") return ["students", "money", "settings"];
   if (role === "accountant" || role === "chief_accountant") return ["students", "money"];
   return ["students", "attendance"];
 }

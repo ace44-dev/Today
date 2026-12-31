@@ -168,6 +168,12 @@ export class FinanceController {
     return this.financeService.deleteExpense(id);
   }
 
+  @Get('plan/accountants')
+  @Roles('superadmin', 'chief_accountant')
+  accountantsPlan(@Query('month') month: string | undefined, @CurrentFilial() scope: FilialScope) {
+    return this.financeService.accountantsPlan(month, scope);
+  }
+
   @Get('plan')
   @Roles('superadmin', 'accountant', 'chief_accountant')
   plan(@Query('month') month: string | undefined, @Req() request: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {

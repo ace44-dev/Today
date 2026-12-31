@@ -1,5 +1,6 @@
 import { groupOwnerSql, type GroupOwner } from '../groups/group-owner.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
+import { ProjectsService } from '../projects/projects.service.js';
 import { writeFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import {
@@ -15,7 +16,7 @@ import { returnedRows } from '../common/returned-rows.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { settlePlanNow } from '../kpi/kpi-hooks.js';
 import { settleLeadKpi } from '../sales/sales.service.js';
-import { fixedPlanAmount, planKpiAmount } from '../kpi/kpi-plan.js';
+import { averagePercent, fixedPlanAmount, planKpiAmount } from '../kpi/kpi-plan.js';
 import { MEMBER_FEE, MEMBER_MONTHS } from './owed.js';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { CourseCatalogService } from '../course-catalog/course-catalog.service.js';
@@ -49,6 +50,7 @@ export class FinanceService {
     private readonly uploads: UploadsService,
     private readonly courseCatalog: CourseCatalogService,
     private readonly payroll: TeacherPayrollService,
+    private readonly projects: ProjectsService,
   ) {}
 
   private range(from?: string, to?: string) {
@@ -230,12 +232,14 @@ export class FinanceService {
     );
     if (role === 'accountant') await settlePlanNow({ userId });
     // Mukofot: moliyachining o'z KPI'si; superadmin va boshqalar ko'rganda hamma moliyachilar yig'indisi.
+    // Bosh moliyachi o'z KPI'sini ko'radi (moliyachilar o'rtachasidan).
+    const own = role === 'accountant' || role === 'chief_accountant';
     const [reward] = await this.dataSource.query(
       `SELECT COALESCE(SUM(e.amount), 0)::float8 AS reward
          FROM kpi_entries e JOIN users u ON u.id = e.user_id
-        WHERE e.period = $1 AND u.role = 'accountant' AND ($2::boolean OR e.user_id = $3)
+        WHERE e.period = $1 AND u.role = $5 AND ($2::boolean OR e.user_id = $3)
           AND (e.filial_id IS NULL OR e.filial_id = ANY($4::int[]))`,
-      [month, role !== 'accountant', userId, scope.ids],
+      [month, !own, userId, scope.ids, role === 'chief_accountant' ? 'chief_accountant' : 'accountant'],
     );
     // Reja va bajarilishi moliyachi KPI'si bilan bir xil hisobdan olinadi (planTotals).
     const totals = await this.planTotals(month, scope, owner);
@@ -249,10 +253,14 @@ export class FinanceService {
       : [{ income: 0 }];
     const total = totals.expected;
     const collected = totals.paid;
-    const percent = total > 0 ? Math.round((collected / total) * 1000) / 10 : 0;
+    const chief = role === 'chief_accountant';
+    // Bosh moliyachi foizi — moliyachilar foizining o'rtachasi (KPI'si shundan), qolganlarda yig'ilgan / plan.
+    const kpiPercent = chief ? (await this.accountantsPlan(month, scope)).average : total > 0 ? (collected / total) * 100 : 0;
+    const percent = chief ? Math.round(kpiPercent * 10) / 10 : total > 0 ? Math.round((collected / total) * 1000) / 10 : 0;
     // Plan KPI qoidasi: eng ko'pi bilan qancha, qanday chegaradan boshlab va hozirgi foizda qancha (moliyachi o'z kartasida ko'radi).
     const [rule] = await this.dataSource.query(
-      `SELECT amount, currency, usd_rate AS "usdRate", min_percent AS "minPercent", active FROM kpi_rules WHERE key = 'accountant_plan'`,
+      `SELECT amount, currency, usd_rate AS "usdRate", min_percent AS "minPercent", active FROM kpi_rules WHERE key = $1`,
+      [chief ? 'chief_accountant_plan' : 'accountant_plan'],
     );
     const fixed = rule?.active ? fixedPlanAmount(rule) : 0;
     const minPercent: number = rule?.minPercent ?? 0;
@@ -262,18 +270,49 @@ export class FinanceService {
     );
     return {
       month, plan: total, students: plan.students, income: income.income + bookCash.income, collected, percent, reward: reward.reward,
-      groups, kpiMax: fixed, minPercent,
+      groups, kpiMax: fixed, minPercent, percentKind: chief ? 'average' : 'total',
+      parts: { course: { expected: totals.courseExpected, paid: totals.coursePaid }, book: { expected: totals.bookExpected, paid: totals.bookPaid }, project: { expected: totals.projectExpected, paid: totals.projectPaid } },
       // Qoida dollarda bo'lsa karta ham dollarda ko'rsatadi (summalar so'mda keladi, kurs bilan bo'linadi).
-      kpiCurrency: rule?.currency === 'USD' && Number(rule.usdRate) > 0 ? 'USD' : 'UZS', kpiUsdRate: Number(rule?.usdRate) || 0, kpiNow: planKpiAmount(fixed, total > 0 ? (collected / total) * 100 : 0, minPercent),
+      kpiCurrency: rule?.currency === 'USD' && Number(rule.usdRate) > 0 ? 'USD' : 'UZS', kpiUsdRate: Number(rule?.usdRate) || 0, kpiNow: planKpiAmount(fixed, kpiPercent, minPercent),
     };
   }
 
   /**
-   * Oylik plan va undan yig'ilgani: kurs puli (guruhlar bo'yicha, har o'quvchi uchun kutilgandan oshmaydi) + shu filial(lar) kitob savdosi.
+   * Har moliyachining oylik plani (KPI hisobi bilan bir xil): kurs, kitob, 2+6 o'quvchi qismi va foizi.
+   * `average` — rejasi bor moliyachilar foizining o'rtachasi (bosh moliyachi KPI'si shundan).
+   */
+  async accountantsPlan(monthParam: string | undefined, scope: FilialScope) {
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam ?? '') ? (monthParam as string) : isoDate(new Date()).slice(0, 7);
+    const accountants: { id: number; fullName: string; filialId: number; filialName: string; sole: boolean }[] = await this.dataSource.query(
+      `SELECT u.id, u.full_name AS "fullName", u.filial_id AS "filialId", f.name AS "filialName",
+              (SELECT count(*) FROM users x WHERE x.role = 'accountant' AND x.is_active AND x.filial_id = u.filial_id) = 1 AS sole
+         FROM users u JOIN filials f ON f.id = u.filial_id
+        WHERE u.role = 'accountant' AND u.is_active AND u.filial_id = ANY($1::int[])
+        ORDER BY f.name, u.full_name`,
+      [scope.ids],
+    );
+    const rows = [];
+    for (const a of accountants) {
+      const one = { ids: [a.filialId], allowed: [a.filialId], all: true, writeId: a.filialId };
+      const t = await this.planTotals(month, one, { role: 'accountant', userId: a.id, strict: !a.sole });
+      rows.push({
+        userId: a.id, fullName: a.fullName, filialName: a.filialName,
+        course: { expected: t.courseExpected, paid: t.coursePaid }, book: { expected: t.bookExpected, paid: t.bookPaid },
+        project: { expected: t.projectExpected, paid: t.projectPaid },
+        expected: t.expected, paid: t.paid, percent: t.expected > 0 ? Math.round((t.paid / t.expected) * 1000) / 10 : null,
+      });
+    }
+    const average = averagePercent(rows.filter((r) => r.percent !== null).map((r) => r.percent as number));
+    return { month, rows, average: Math.round(average * 10) / 10 };
+  }
+
+  /**
+   * Oylik plan va undan yig'ilgani: kurs puli (guruhlar bo'yicha, har o'quvchi uchun kutilgandan oshmaydi) + shu filial(lar) kitob savdosi
+   * + 2+6 o'quvchi to'laydigan qismi.
    * Kitob savdosi guruhga bog'lanmagan, shuning uchun u faqat guruhlari ajratilmagan ko'rinishga kiradi (moliyachiga qat'iy biriktirilgan
    * guruhlar bilan ishlaganda kitob hisobga olinmaydi). Moliya kartalari va moliyachi KPI'si shu yagona hisobdan foydalanadi.
    */
-  async planTotals(period: string, scope: FilialScope, owner?: GroupOwner, extraDays = 0): Promise<{ expected: number; paid: number; courseExpected: number; coursePaid: number; bookExpected: number; bookPaid: number }> {
+  async planTotals(period: string, scope: FilialScope, owner?: GroupOwner, extraDays = 0): Promise<{ expected: number; paid: number; courseExpected: number; coursePaid: number; bookExpected: number; bookPaid: number; projectExpected: number; projectPaid: number }> {
     const course = await this.payroll.groupStatus(period, scope, owner, extraDays);
     const [book] = owner?.strict
       ? [{ expected: 0, collected: 0 }]
@@ -285,13 +324,17 @@ export class FinanceService {
                       AND s.branch_id IN (SELECT book_key FROM filials WHERE id = ANY($2::int[]))) t`,
           [`${period}-01`, scope.ids],
         );
+    // 2+6: o'quvchi o'zi to'laydigan qism (davlat puli moliyachiga bog'liq emas, planga kirmaydi).
+    const project = await this.projects.studentPlan(period, scope.ids, groupOwnerSql('lg', owner));
     return {
-      expected: course.expected + book.expected,
-      paid: course.paid + book.collected,
+      expected: course.expected + book.expected + project.expected,
+      paid: course.paid + book.collected + project.paid,
       courseExpected: course.expected,
       coursePaid: course.paid,
       bookExpected: book.expected,
       bookPaid: book.collected,
+      projectExpected: project.expected,
+      projectPaid: project.paid,
     };
   }
 
@@ -575,7 +618,7 @@ export class FinanceService {
          COALESCE((SELECT SUM(amount) FROM expenses
                    WHERE filial_id = ANY($2::int[]) AND date_trunc('month', spent_at) = m), 0)::float8 AS expenses,
          COALESCE((SELECT SUM(amount) FROM bf_supplier_payments
-                   WHERE $3::boolean AND voided_at IS NULL
+                   WHERE $3::boolean AND voided_at IS NULL AND status = 'confirmed'
                      AND date_trunc('month', paid_on) = m), 0)::float8 AS "bookSpend"
        FROM months ORDER BY m`,
       [months, scope.ids, everyFilial],

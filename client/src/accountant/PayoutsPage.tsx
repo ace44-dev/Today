@@ -4,6 +4,7 @@ import { Banknote, HandCoins, Search } from "lucide-react";
 import MoneyInput from "../components/MoneyInput";
 import { getUserRole } from "../services/auth";
 import { cancelPayout, createPayout, getPayslips, type Payout, type Payslip, type PayslipList } from "../services/financeControlApi";
+import { payProjectTeacher } from "../services/projectsApi";
 import { ErrorNote } from "../admin/studentUi";
 import { Badge, ConfirmDialog, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
 
@@ -26,11 +27,15 @@ export default function PayoutsPage() {
   const [query, setQuery] = useState("");
   const [paying, setPaying] = useState<Payslip | null>(null);
   const [cancelling, setCancelling] = useState<Payout | null>(null);
+  const [projectPay, setProjectPay] = useState<Payslip | null>(null);
+  const [projectBusy, setProjectBusy] = useState(false);
+  const [projectError, setProjectError] = useState("");
   const [error, setError] = useState("");
   const load = useCallback(() => {
     getPayslips(month).then((d) => { setData(d); setError(""); }).catch((e: Error) => setError(e.message));
   }, [month]);
   useEffect(load, [load]);
+  const hasProject = (data?.items ?? []).some((r) => r.project && r.project.now + r.project.later > 0);
   const items = useMemo(() => (data?.items ?? []).filter((r) => r.fullName.toLowerCase().includes(query.trim().toLowerCase())), [data, query]);
 
   return (
@@ -56,15 +61,23 @@ export default function PayoutsPage() {
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         <table className="sticky-last w-full min-w-[1080px] whitespace-nowrap text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500">
-            <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Oylik</th><th className="px-3 py-2.5 text-right">Jarima va ushlanma</th>
+            <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Oylik</th>
+              {hasProject && <th className="px-3 py-2.5 text-right" title="Davlat loyihasi ulushi oylikka qöşilmaydi: alohida beriladi">2+6 ulushi</th>}<th className="px-3 py-2.5 text-right">Jarima va ushlanma</th>
               <th className="px-3 py-2.5 text-right" title="Faqat öqituvçi va supportda">Darslar uçun</th><th className="px-3 py-2.5 text-right">KPI</th><th className="px-3 py-2.5 text-right" title="Avans / qarz böyiça şu oy oylikdan uşlanadigan qism">Avans / Qarz</th><th className="px-3 py-2.5 text-right">Jami</th>
-              <th className="px-3 py-2.5 text-right">Berilgan</th><th className="px-3 py-2.5 text-right">Qolgan</th><th className="px-4 py-2.5" /></tr>
+              <th className="px-3 py-2.5 text-right">Berilgan</th><th className="px-3 py-2.5 text-right">Qolgan</th>
+              <th className="px-4 py-2.5" /></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {items.map((r) => (
               <tr key={r.userId}>
                 <td className="px-4 py-2.5"><b className="text-gray-900">{r.fullName}</b><span className="block text-xs text-gray-500">{ROLE[r.role] ?? r.role}{r.filialName ? ` · ${r.filialName}` : ""}{r.payrollStatus ? "" : r.base > 0 ? " · HR hisobi hali yöq" : ""}</span></td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{money(r.base)}</td>
+                {hasProject && <td className="px-3 py-2.5 text-right tabular-nums">
+                  {r.project && r.project.now > 0 && <span className="block font-semibold text-gray-900">hozir {money(r.project.now)}</span>}
+                  {r.project && r.project.later > 0 && <span className="block text-xs text-amber-700" title="Davr tugagan, davlat yoki öquvçi puli hali tuşmagan">pul tuşgaç {money(r.project.later)}</span>}
+                  {(!r.project || r.project.now + r.project.later <= 0) && "—"}
+                  {data?.canPay && r.project && r.project.now > 0 && <button type="button" className="mt-1 text-xs font-semibold text-green-700 hover:underline" onClick={() => { setProjectError(""); setProjectPay(r); }}>2+6 ulushini beriş</button>}
+                </td>}
                 <td className="px-3 py-2.5 text-right tabular-nums text-red-600">{r.fines > 0 ? `− ${money(r.fines)}` : "—"}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{r.lessonPay === null ? "" : r.lessonPay > 0 ? money(r.lessonPay) : "—"}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-green-700">{r.kpi > 0 ? `+ ${money(r.kpi)}` : r.kpiHint ? <span className="text-xs font-normal text-gray-500">{r.kpiHint}</span> : "—"}</td>
@@ -101,6 +114,16 @@ export default function PayoutsPage() {
         </section>
       )}
       {paying && <PayDialog row={paying} month={data?.month ?? month} onClose={() => setPaying(null)} onDone={() => { setPaying(null); load(); }} />}
+      {projectPay?.project && <ConfirmDialog title="2+6 ulushini berişni tasdiqlaysizmi?" description="Davlat loyihasi ulushi oddiy oylikdan alohida yoziladi."
+        rows={[["Öqituvçi", projectPay.fullName], ["Oy", data?.month ?? month], ["Summa", money(projectPay.project.now)]]}
+        confirmLabel="Tasdiqlayman, berdim" busy={projectBusy} error={projectError} onBack={() => setProjectPay(null)} onClose={() => setProjectPay(null)}
+        onConfirm={() => {
+          setProjectBusy(true); setProjectError("");
+          payProjectTeacher(projectPay.userId, data?.month ?? month, projectPay.project!.now)
+            .then(() => { setProjectPay(null); load(); })
+            .catch((e: Error) => setProjectError(e.message))
+            .finally(() => setProjectBusy(false));
+        }} />}
       {cancelling && <CancelDialog payout={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); load(); }} />}
     </div>
   );

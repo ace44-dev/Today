@@ -4,7 +4,7 @@ import { writeFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { awardKpi } from '../kpi/kpi-rules.js';
 import { returnedRows } from '../common/returned-rows.js';
-import { centerSplit, ledger, netAmount, periods, type LedgerPayment, type LedgerRow } from './project-logic.js';
+import { centerSplit, ledger, netAmount, periods, studentPartInMonth, teacherEarning, type LedgerPayment, type LedgerRow } from './project-logic.js';
 import type { AttendanceDto, LeaveDto, PayoutDto, ProjectDto, ProjectPaymentDto, ProjectStudentDto, UpdateProjectStudentDto } from './projects.dto.js';
 
 type ProjectRow = {
@@ -32,6 +32,26 @@ const STUDENT_SELECT = `SELECT s.id, s.project_id AS "projectId", s.filial_id AS
 
 /** Toshkent bo'yicha bugungi sana. */
 export const todayIso = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * 2+6 davomati alohida olinmaydi: o'qituvchi (kechiksa menejer) guruh jurnalida belgilagani olinadi. Jurnalda yo'q kun
+ * (guruhsiz o'quvchi yoki dars yozilmagan) uchungina menejer qo'lda belgilagani hisoblanadi. Bir kunda bir nechta dars
+ * bo'lsa, birortasiga kelgani — keldi.
+ */
+const ATTENDANCE_SRC = `(
+  SELECT DISTINCT ON (x.project_student_id, x.day) x.project_student_id, x.day, x.present, x.source
+    FROM (
+      SELECT ps.id AS project_student_id, l.lesson_date AS day, (j.attendance <> 'absent') AS present, 'journal'::text AS source, 0 AS prio
+        FROM project_students ps
+        JOIN school_groups sg ON sg.admin_group_id = ps.group_id
+        JOIN school_students ss ON ss.group_id = sg.id AND ss.intake_id = ps.student_id
+        JOIN lesson_plans l ON l.group_id = sg.id
+        JOIN lesson_journal_entries j ON j.lesson_id = l.id AND j.student_id = ss.id
+       WHERE j.attendance IS NOT NULL
+      UNION ALL
+      SELECT project_student_id, day, present, 'manual'::text, 1 FROM project_attendance
+    ) x
+   ORDER BY x.project_student_id, x.day, x.prio, x.present DESC)`;
 
 @Injectable()
 export class ProjectsService {
@@ -183,6 +203,21 @@ export class ProjectsService {
   }
 
   // ---------- Hisob ----------
+  /**
+   * Moliyachi oylik plani uchun 2+6 o'quvchi qismi: shu oyda boshlangan davrlarda o'quvchi to'laydigan pul va undan tushgani.
+   * `ownerSql` — o'quvchi guruhi (`lg`) bo'yicha moliyachi egaligi sharti (groupOwnerSql('lg', owner)).
+   */
+  async studentPlan(period: string, filialIds: number[], ownerSql = 'TRUE'): Promise<{ expected: number; paid: number }> {
+    const students: StudentRow[] = await this.db.query(`${STUDENT_SELECT} WHERE s.filial_id = ANY($1::int[]) AND ${ownerSql}`, [filialIds]);
+    const total = { expected: 0, paid: 0 };
+    for (const { rows } of (await this.ledgers(students)).values()) {
+      const part = studentPartInMonth(rows, period);
+      total.expected += part.expected;
+      total.paid += part.paid;
+    }
+    return total;
+  }
+
   /** Tanlangan o'quvchilar hisobini bitta so'rov to'plamida yig'adi. */
   private async ledgers(students: StudentRow[]) {
     if (!students.length) return new Map<number, { student: StudentRow; project: ProjectRow; rows: LedgerRow[] }>();
@@ -192,7 +227,7 @@ export class ProjectsService {
       this.db.query(`SELECT project_student_id AS "studentId", kind, period_no AS "periodNo", method, amount::float8 AS amount,
                             deduction_pct::float8 AS "deductionPct", paid_on::text AS "paidOn"
                      FROM project_payments WHERE voided_at IS NULL AND project_student_id = ANY($1::int[])`, [ids]),
-      this.db.query(`SELECT project_student_id AS "studentId", day::text AS day, present FROM project_attendance WHERE project_student_id = ANY($1::int[])`, [ids]),
+      this.db.query(`SELECT project_student_id AS "studentId", day::text AS day, present FROM ${ATTENDANCE_SRC} a WHERE project_student_id = ANY($1::int[])`, [ids]),
     ]);
     const byProject = new Map<number, ProjectRow>(projects.map((p: ProjectRow) => [p.id, p]));
     const today = todayIso();
@@ -256,7 +291,7 @@ export class ProjectsService {
       `SELECT p.id, p.kind, p.period_no AS "periodNo", p.method, p.amount::float8 AS amount, p.deduction_pct::float8 AS "deductionPct",
               p.paid_on::text AS "paidOn", p.note, u.full_name AS "createdByName", p.created_at AS "createdAt", p.voided_at AS "voidedAt", p.void_reason AS "voidReason"
        FROM project_payments p LEFT JOIN users u ON u.id = p.created_by WHERE p.project_student_id = $1 ORDER BY p.paid_on DESC, p.id DESC`, [id]);
-    const attendance = await this.db.query(`SELECT day::text AS day, present FROM project_attendance WHERE project_student_id = $1 ORDER BY day DESC LIMIT 400`, [id]);
+    const attendance = await this.db.query(`SELECT day::text AS day, present, source FROM ${ATTENDANCE_SRC} a WHERE project_student_id = $1 ORDER BY day DESC LIMIT 400`, [id]);
     return {
       student: { ...s, projectName: project.name, phase: this.phase(s, rows) }, project, periods: rows,
       payments: payments.map((p) => ({ ...p, net: netAmount(p.amount, p.method, p.deductionPct) })), attendance,
@@ -270,9 +305,9 @@ export class ProjectsService {
     let extra = '';
     if (projectId) { params.push(projectId); extra = ` AND s.project_id = $3`; }
     return this.db.query(
-      `SELECT s.id, s.full_name AS "fullName", s.subject, t.full_name AS "teacherName", p.name AS "projectName", a.present
+      `SELECT s.id, s.full_name AS "fullName", s.subject, t.full_name AS "teacherName", p.name AS "projectName", a.present, a.source
        FROM project_students s JOIN projects p ON p.id = s.project_id LEFT JOIN users t ON t.id = s.teacher_user_id
-       LEFT JOIN project_attendance a ON a.project_student_id = s.id AND a.day = $2::date
+       LEFT JOIN ${ATTENDANCE_SRC} a ON a.project_student_id = s.id AND a.day = $2::date
        WHERE s.filial_id = ANY($1::int[]) AND s.start_date <= $2::date AND (s.status <> 'left' OR s.left_at >= $2::date)
          AND $2::date < (s.start_date + make_interval(months => p.self_months + p.state_months))::date${extra}
        ORDER BY s.full_name`, params);
@@ -280,9 +315,13 @@ export class ProjectsService {
 
   async markAttendance(dto: AttendanceDto, userId: number, scope: FilialScope) {
     if (dto.day > todayIso()) throw new BadRequestException('Kelajak kun uçun davomat olinmaydi.');
-    const allowed = new Set((await this.attendanceDay(scope, dto.day)).map((r: { id: number }) => r.id));
+    const rows: { id: number; source: string | null }[] = await this.attendanceDay(scope, dto.day);
+    const allowed = new Set(rows.map((r) => r.id));
     const bad = dto.marks.find((m) => !allowed.has(m.studentId));
     if (bad) throw new BadRequestException('Röyxatda yöq yoki bu kunda öqimagan öquvçi bor.');
+    // Guruh jurnalida belgilangani o'zgarmaydi: uni o'qituvchi yoki menejer jurnalda tuzatadi.
+    const journal = new Set(rows.filter((r) => r.source === 'journal').map((r) => r.id));
+    dto.marks = dto.marks.filter((m) => !journal.has(m.studentId));
     await this.db.transaction(async (m) => {
       for (const mark of dto.marks) {
         await m.query(
@@ -384,17 +423,40 @@ export class ProjectsService {
   }
 
   // ---------- O'qituvchi ulushi ----------
+  /**
+   * O'qituvchi ulushi: `earned` — shu oyda pul tushib hisoblangani (berilgani ayirilsa `left` hozir beriladi);
+   * `later` — davr tugagan, lekin davlat yoki o'quvchi puli hali tushmagan qismdan kutilayotgan ulush (pul tushgach beriladi).
+   */
   async teacherEarnings(scope: FilialScope, month: string, teacherUserId?: number) {
     const all = await this.ledgers(await this.scopedStudents(scope));
-    const map = new Map<number, { teacherUserId: number; teacherName: string; earned: number; items: Array<Record<string, unknown>> }>();
+    type Entry = { teacherUserId: number; teacherName: string; earned: number; later: number; items: Array<Record<string, unknown>>; laterItems: Array<Record<string, unknown>> };
+    const map = new Map<number, Entry>();
+    const entryOf = (id: number, name: string | null) => {
+      const found = map.get(id) ?? { teacherUserId: id, teacherName: name ?? '', earned: 0, later: 0, items: [], laterItems: [] };
+      map.set(id, found);
+      return found;
+    };
+    const monthEnd = `${month}-31`;
     for (const { student, project, rows } of all.values()) {
       if (!student.teacherUserId || (teacherUserId && student.teacherUserId !== teacherUserId)) continue;
       for (const r of rows) {
-        if (r.teacherMonth !== month || r.teacher <= 0) continue;
-        const entry = map.get(student.teacherUserId) ?? { teacherUserId: student.teacherUserId, teacherName: student.teacherName ?? '', earned: 0, items: [] };
-        entry.earned += r.teacher;
-        entry.items.push({ studentId: student.id, fullName: student.fullName, projectName: project.name, no: r.no, kind: r.kind, net: r.net, attendancePct: r.attendancePct, teacherPct: project.teacherPct, amount: r.teacher });
-        map.set(student.teacherUserId, entry);
+        if (r.teacherMonth === month && r.teacher > 0) {
+          const entry = entryOf(student.teacherUserId, student.teacherName);
+          entry.earned += r.teacher;
+          entry.items.push({ studentId: student.id, fullName: student.fullName, projectName: project.name, no: r.no, kind: r.kind, net: r.net, attendancePct: r.attendancePct, teacherPct: project.teacherPct, amount: r.teacher });
+        }
+        // Tugagan (tanlangan oy oxirigacha), hali to'liq tushmagan davr: tushsa o'qituvchiga shuncha yoziladi.
+        const missing = Math.max(0, r.due - r.received);
+        if (!r.settled && r.to <= monthEnd && missing > 0) {
+          // Davomat hali belgilanmagan bo'lsa to'liq olinadi (davomat yozilgach shu bo'yicha kesiladi).
+          const estimated = r.kind === 'self' && r.attendancePct === null;
+          const amount = teacherEarning({ kind: r.kind, net: missing, teacherPct: project.teacherPct, attendancePct: estimated ? 100 : r.attendancePct });
+          if (amount <= 0) continue;
+          const entry = entryOf(student.teacherUserId, student.teacherName);
+          entry.later += amount;
+          entry.laterItems.push({ studentId: student.id, fullName: student.fullName, projectName: project.name, no: r.no, kind: r.kind, missing, amount, estimated,
+            attendancePct: r.attendancePct, waitingFor: r.kind === 'state' ? 'davlat puli' : 'öquvçi tölovi' });
+        }
       }
     }
     const paid: Array<{ teacherUserId: number; paid: number }> = await this.db.query(
@@ -408,7 +470,7 @@ export class ProjectsService {
   async payout(dto: PayoutDto, userId: number, scope: FilialScope) {
     if (dto.period > todayIso().slice(0, 7)) throw new BadRequestException('Kelajak oy uçun tölab bölmaydi.');
     const [row] = await this.teacherEarnings(scope, dto.period, dto.teacherUserId);
-    if (!row) throw new BadRequestException('Bu oyda o‘qituvçiga loyihadan hisoblangan pul yöq.');
+    if (!row || row.earned <= 0) throw new BadRequestException('Bu oyda o‘qituvçiga loyihadan hisoblangan pul yöq.');
     if (dto.amount > row.left + 0.5) throw new BadRequestException(`Ko‘pi bilan ${Math.max(0, Math.round(row.left))} söm tölaş mumkin.`);
     await this.db.query(`INSERT INTO project_teacher_payouts (teacher_user_id, period, amount, paid_by) VALUES ($1, $2, $3, $4)`, [dto.teacherUserId, dto.period, dto.amount, userId]);
     return { ok: true };

@@ -37,6 +37,7 @@ import { assetUrl } from "../services/siteApi";
 import { Badge, ConfirmDialog, daysAgoIso, Dialog, downloadCsv, EmptyState, inputClass, money, primaryButton, secondaryButton, todayIso } from "./ui";
 import MoneyInput from '../components/MoneyInput';
 import MonthPlanCards from './MonthPlanCards';
+import AccountantsPlanTable from '../accountant/AccountantsPlanTable';
 import { ExpensesSection } from './AnalyticsBooksExpenses';
 import FinanceGroupsTab from './FinanceGroupsTab';
 import DayInput from '../components/DayInput';
@@ -238,7 +239,8 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
       <ErrorNote message={error} />
 
       {expensesOnly ? <div className="an-page mb-4"><ExpensesSection from={from} to={to} refreshKey={planKey} withList={false} /></div>
-        : role === "accountant" && <MonthPlanCards refreshKey={planKey} />}
+        : role === "accountant" || role === "chief_accountant" ? <MonthPlanCards refreshKey={planKey} />
+        : role === "superadmin" && <div className="mb-4"><AccountantsPlanTable /></div>}
 
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className={`flex gap-2${expensesOnly ? " invisible" : ""}`}>

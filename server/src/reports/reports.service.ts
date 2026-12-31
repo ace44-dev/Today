@@ -274,12 +274,22 @@ export class ReportsService {
     };
   }
 
+  async firstDate(): Promise<{ date: string }> {
+    const [row] = await this.dataSource.query(
+      `SELECT LEAST(
+         (SELECT min(paid_at)::date FROM payments), (SELECT min(created_at)::date FROM student_intakes),
+         (SELECT min(joined_at)::date FROM group_members), (SELECT min(spent_at)::date FROM expenses),
+         (SELECT min(at)::date FROM bf_movements), (now() AT TIME ZONE 'Asia/Tashkent')::date)::text AS date`,
+    );
+    return { date: row.date as string };
+  }
+
   private async analyticsWith(query: QueryFn, fromInput?: string, toInput?: string, course: CoursePlan = { expected: 0, paid: 0 }) {
     const to = parseDate(toInput, isoDate(new Date()));
     const from = parseDate(fromInput, daysAgo(29));
     if (from > to) throw new BadRequestException('Boşlaniş sanasi tugaş sanasidan keyin bölişi mumkin emas.');
     const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-    if (days > 800) throw new BadRequestException('Davr 800 kundan oşmasligi kerak.');
+    if (days > 3700) throw new BadRequestException('Davr 10 yildan oşmasligi kerak.');
     const prevTo = isoDate(new Date(Date.parse(from) - 86_400_000));
     const prevFrom = isoDate(new Date(Date.parse(from) - days * 86_400_000));
     const grain = days <= 45 ? 'day' : days <= 200 ? 'week' : 'month';
@@ -631,7 +641,7 @@ export class ReportsService {
       ),
       q<{ total: number }[]>(
         `SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM bf_supplier_payments
-         WHERE voided_at IS NULL AND paid_on BETWEEN $1::date AND $2::date`,
+         WHERE voided_at IS NULL AND status = 'confirmed' AND paid_on BETWEEN $1::date AND $2::date`,
       ),
     ]);
 

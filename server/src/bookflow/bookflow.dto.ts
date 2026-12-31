@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
 
 export class LineDto {
@@ -41,6 +41,15 @@ export class RecordPaymentDto {
   @IsString() @MaxLength(120) branchId: string;
   @apply(money()) @Min(0.01, { message: 'Summa 0 dan katta bölsin.' }) amount: number;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana notöğri.' }) paidOn?: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+  /** Pulni kim oladi: ombor (standart), bosh moliyachi yoki filial moliyachisi. */
+  @IsOptional() @IsIn(['warehouse', 'chief_accountant', 'accountant']) receiverKind?: 'warehouse' | 'chief_accountant' | 'accountant';
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) receiverUserId?: number;
+}
+
+/** Oluvchi: "oldim" yoki "olmadim" (sababi bilan). */
+export class DecidePaymentDto {
+  @IsBoolean() accept: boolean;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 

@@ -82,6 +82,10 @@ Demo ma'lumot productionda yaratilmaydi (`seed-demo.mjs` rad etadi).
 Asosiy domen (`today.uz`) — bosh sahifa va yagona kirish. Kirgandan keyin foydalanuvchi o'z rolining subdomeniga o'tadi:
 `superadmin.` (superadmin va boshqa panel xodimlari), `manager.`, `qabul.`, `teacher.`, `publisher.`, `examiner.`,
 `warehouse.`, `branch.`, `yurist.`, `accountant.`, `support.`, `author.` — hammasi bitta `web` ga yo'naltiriladi.
+Bosh rollar o'z manzilida: bosh menejer `boshmenejer.` (menejer paneli), bosh moliyachi `boshmoliya.` (moliya paneli).
+Bu manzillar faqat client build'ida `VITE_HEAD_SUBDOMAINS=1` bo'lsa ishlatiladi: avval DNS'ga ikkala nomni qo'shing,
+Caddy va `CORS_ORIGIN` ga yozing, keyin shu o'zgaruvchi bilan qayta build qiling. O'zgaruvchi bo'lmasa bosh rollar
+eski `manager.` / `accountant.` manzilida ochilaveradi.
 `admin.` subdomeni ishlatilmaydi. Sessiya cookie'lari asosiy domenga yoziladi (`VITE_AUTH_COOKIE_DOMAIN`, bo'sh bo'lsa
 domen avtomatik aniqlanadi) va HTTPS da `Secure` bo'ladi. `CORS_ORIGIN` ga asosiy domen va ishlatiladigan barcha
 subdomenlarni vergul bilan yozing. DNS'da asosiy domen va `*` (wildcard) A yozuvlarini qo'ying; Caddy'da hamma nomlar

@@ -35,5 +35,6 @@ const run = (call: () => Promise<unknown>): Promise<ActionResult> =>
 
 export const supplierActions = {
 	pay: (amount: number, paidOn: string, note: string) => run(() => adminApi('/bookflow/supplier/payments', { method: 'POST', body: JSON.stringify({ amount, paidOn, note: note.trim() }) })),
+	decide: (id: string, accept: boolean, note = '') => run(() => adminApi(`/bookflow/supplier/payments/${id}/decide`, { method: 'POST', body: JSON.stringify({ accept, note: note.trim() }) })),
 	void: (id: string) => run(() => adminApi(`/bookflow/supplier/payments/${id}/void`, { method: 'POST' })),
 }

@@ -117,11 +117,19 @@ export const bookflow = {
 		return act(`/shipments/${shipmentId}/receive`, 'POST', counted)
 	},
 
-	/** Ombor mudiri: filial shuncha pul topshirdi (qarz kamayadi). */
-	recordPayment(branchId: string, amount: number, paidOn: string, note: string): Promise<ActionResult> {
+	/** Filial: pulni berdim (oluvchi "oldim" bosgandagina qarz kamayadi). */
+	recordPayment(branchId: string, amount: number, paidOn: string, note: string, receiver?: { kind: string; userId: number | null }): Promise<ActionResult> {
 		const value = Number(amount)
 		if (!Number.isFinite(value) || value <= 0) return Promise.resolve(fail('Summani kiriting.'))
-		return act('/payments', 'POST', { branchId, amount: value, ...(paidOn ? { paidOn } : {}), note: note.trim() })
+		return act('/payments', 'POST', {
+			branchId, amount: value, ...(paidOn ? { paidOn } : {}), note: note.trim(),
+			...(receiver ? { receiverKind: receiver.kind, ...(receiver.userId ? { receiverUserId: receiver.userId } : {}) } : {}),
+		})
+	},
+
+	/** Oluvchi: "oldim" yoki "olmadim". */
+	decidePayment(paymentId: string, accept: boolean, note = ''): Promise<ActionResult> {
+		return act(`/payments/${paymentId}/decide`, 'POST', { accept, note: note.trim() })
 	},
 
 	/** Noto'g'ri yozilgan to'lovni bekor qiladi (qarz qaytadi). */

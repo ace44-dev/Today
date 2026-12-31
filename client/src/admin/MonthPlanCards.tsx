@@ -55,7 +55,7 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 	const [data, setData] = useState<MonthPlan | null>(null)
 	const [history, setHistory] = useState<KpiHistoryItem[] | null>(null)
 	const [open, setOpen] = useState(false)
-	const isAccountant = getUserRole() === 'accountant'
+	const isAccountant = getUserRole() === 'accountant' || getUserRole() === 'chief_accountant'
 
 	useEffect(() => {
 		let alive = true
@@ -96,8 +96,8 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 					tone='text-green-700'
 				/>
 				<Card
-					value={data.plan > 0 ? `${data.percent.toFixed(1)}%` : '—'}
-					label={data.plan > 0 ? 'Bajarilgan' : 'Plan qöyilmagan'}
+					value={data.plan > 0 || data.percentKind === 'average' ? `${data.percent.toFixed(1)}%` : '—'}
+					label={data.percentKind === 'average' ? 'Moliyaçilar örtaça foizi' : data.plan > 0 ? 'Bajarilgan' : 'Plan qöyilmagan'}
 					tone={done ? 'text-green-700' : 'text-gray-900'}
 					color={data.plan > 0 ? `hsl(${planHue(data)} 75% 34%)` : undefined}
 				/>

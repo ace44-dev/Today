@@ -1,7 +1,7 @@
 import { adminApi } from "../services/adminApi";
 import { freshSessionUrl, getAdminToken, getAdminUser, homePathFor, storeLoginSession, type AdminUser, type AppRole } from "../services/auth";
 import { readSharedCookie, removeSharedCookie, writeSharedCookie } from "../services/sharedAuthCookie";
-import { isModuleSubdomain, moduleForRole, modulePath, moduleUrl } from "../services/subdomains";
+import { isOnRoleHost, moduleForRole, modulePath, moduleUrl } from "../services/subdomains";
 
 /** Yoshullining asl sessiyasi: boshqa xodim paneliga kirganda shu yerda saqlanadi (subdomenlar orasida umumiy cookie). */
 const ORIGIN_TOKEN = "today_origin_token";
@@ -41,7 +41,7 @@ function goToRoleHome(role: AppRole): void {
     ? undefined
     : ["superadmin", "manager", "yurist", "accountant", "hr", "support"].includes(target) ? homePathFor(role) : undefined;
   const path = modulePath(target, destination);
-  window.location.assign(isModuleSubdomain(target) ? path : freshSessionUrl(moduleUrl(target, path)));
+  window.location.assign(isOnRoleHost(target, role) ? path : freshSessionUrl(moduleUrl(target, path, role)));
 }
 
 export async function startImpersonation(userId: number): Promise<void> {

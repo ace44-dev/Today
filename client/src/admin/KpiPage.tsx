@@ -7,11 +7,11 @@ import MoneyInput from "../components/MoneyInput";
 
 const ROLE_LABELS: Record<string, string> = {
   hr: "HR", head_manager: "Bosh menejer", manager: "Menejer", examiner: "Imtihonçi", teacher: "Öqituvçi", author: "Savol tuzuvçi", warehouse: "Ombor mudiri",
-  branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", support_teacher: "Support öqituvçi", sales: "Sotuv", project_manager: "Loyihalar", staff: "Hamma xodim",
+  branch: "Filial", yurist: "Yurist", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi", support_teacher: "Support öqituvçi", sales: "Sotuv", project_manager: "Loyihalar", staff: "Hamma xodim",
 };
 const ROLE_PLURAL: Record<string, string> = {
   hr: "HR", head_manager: "Bosh menejerlar", manager: "Menejerlar", examiner: "Imtihonçilar", teacher: "Öqituvçilar", author: "Savol tuzuvçilar", warehouse: "Ombor mudirlari",
-  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", support_teacher: "Support öqituvçilar", sales: "Sotuv menejerlari", project_manager: "Loyihalar menejerlari", staff: "Hamma xodimlar (davomat)",
+  branch: "Filiallar", yurist: "Yuristlar", accountant: "Moliyaçilar", chief_accountant: "Bosh moliyaçi", support_teacher: "Support öqituvçilar", sales: "Sotuv menejerlari", project_manager: "Loyihalar menejerlari", staff: "Hamma xodimlar (davomat)",
 };
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -263,7 +263,7 @@ function PlanRuleRows({ rule }: { rule: KpiRule }) {
             );
           })()}
           <p className="mt-2 text-xs text-gray-500">
-            Moliyaçi o‘z guruhlaridagi oylik rejaning necha foizini yig‘sa, belgilangan summaning shuncha foizini oladi (50 % = yarmi, 0 % = 0).{saved.minPercent > 0 ? ` Reja kamida ${saved.minPercent} % yig‘ilmasa KPI berilmaydi, ${saved.minPercent} % dan boshlab yuqoridagi hisob ishlaydi.` : " Chegara 0 bölsa, istalgan foizga KPI beriladi."} Oy tugagach {saved.graceDays} kun ichida qolgan to‘lov yig‘ilsa, qolgan qismi ham hisoblanadi. Natija “Oy hisobi”da har soatda yangilanadi.
+            {rule.key === "chief_accountant_plan" ? "Hamma moliyaçilar rejasi foizining örtaçasi olinadi (masalan 90 % va 75 % → 82,5 %): belgilangan summaning şunça foizi beriladi." : "Moliyaçi o‘z guruhlaridagi oylik rejaning necha foizini yig‘sa, belgilangan summaning shuncha foizini oladi (50 % = yarmi, 0 % = 0)."}{saved.minPercent > 0 ? ` Reja kamida ${saved.minPercent} % yig‘ilmasa KPI berilmaydi, ${saved.minPercent} % dan boshlab yuqoridagi hisob ishlaydi.` : " Chegara 0 bölsa, istalgan foizga KPI beriladi."} Oy tugagach {saved.graceDays} kun ichida qolgan to‘lov yig‘ilsa, qolgan qismi ham hisoblanadi. Natija “Oy hisobi”da har soatda yangilanadi.
           </p>
         </td>
       </tr>

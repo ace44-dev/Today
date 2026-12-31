@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 import HomePage from './HomePage';
@@ -75,6 +75,7 @@ const TeacherRatingPage = lazyPage(() => import('./admin/TeacherRatingPage'));
 const AccountantShell = lazyPage(() => import('./accountant/AccountantShell'));
 const AccountantDashboard = lazyPage(() => import('./accountant/AccountantDashboard'));
 const CashPage = lazyPage(() => import('./accountant/CashPage'));
+const BookMoneyPage = lazyPage(() => import('./accountant/BookMoneyPage'));
 const PayoutsPage = lazyPage(() => import('./accountant/PayoutsPage'));
 const PartnerRewardsPage = lazyPage(() => import('./accountant/PartnerRewardsPage'));
 const HrShell = lazyPage(() => import('./hr/HrShell'));
@@ -189,6 +190,14 @@ function LoginAliasRedirect() {
 }
 
 /**
+ * Yoshulli menyusidan olib tashlangan sahifa (qabul, imtihonsiz qolganlar, arizalar, guruh natijalari...): u boshqa xodimning
+ * ishi. Yoshulli eski havola yoki manzil bilan kirsa, uning o'rnidagi sahifa ochiladi; boshqa rollar uchun sahifa joyida.
+ */
+function OwnerElsewhere({ to, children }: { to: string; children: ReactNode }) {
+  return getUserRole() === 'superadmin' ? <Navigate to={to} replace /> : <>{children}</>;
+}
+
+/**
  * Admin paneli marshrutlari. `base` — asosiy saytda "/admin", admin.
  * subdomenida bo'sh. Har bir bo'lim faqat o'z rollariga ochiq.
  */
@@ -216,18 +225,18 @@ function panelRoutes(base: string) {
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="lesson-control" element={<LessonControlPage />} />
-            <Route path="results" element={<ResultsReviewPage />} />
-            <Route path="ended-groups" element={<EndedGroupsPage />} />
+            <Route path="results" element={<OwnerElsewhere to={`${base}/group-hub?tab=results`}><ResultsReviewPage /></OwnerElsewhere>} />
+            <Route path="ended-groups" element={<OwnerElsewhere to={`${base}/group-hub?tab=ended`}><EndedGroupsPage /></OwnerElsewhere>} />
             <Route path="group-hub" element={<GroupsHubPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="makeups" element={<MakeupsPage mode="manage" />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={['superadmin', 'manager', 'head_manager']} />}>
-            <Route path="students" element={<StudentsPage />} />
+            <Route path="students" element={<OwnerElsewhere to={`${base}/roster`}><StudentsPage /></OwnerElsewhere>} />
             <Route path="roster" element={<StudentsPage mode="enrolled" />} />
             <Route path="today" element={<ManagerHome />} />
-            <Route path="untested" element={<StudentsPage mode="untested" />} />
+            <Route path="untested" element={<OwnerElsewhere to={`${base}/roster`}><StudentsPage mode="untested" /></OwnerElsewhere>} />
             <Route path="deals" element={<DealsPage mode="manager" />} />
             <Route path="students/import" element={<StudentsImportPage />} />
             <Route path="students/new" element={<RegisterStudentPage />} />
@@ -269,7 +278,7 @@ function panelRoutes(base: string) {
             <Route path="expenses" element={<FinancePage only="expenses" />} />
             <Route path="fines" element={<FinesPage />} />
             <Route path="courses" element={<CoursesPage />} />
-            <Route path="applications" element={<ApplicationsPage />} />
+            <Route path="applications" element={<OwnerElsewhere to={`${base}/sales-overview`}><ApplicationsPage /></OwnerElsewhere>} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="teachers" element={<TeachersPage />} />
             <Route path="site" element={<SitePage />} />
@@ -362,6 +371,7 @@ function accountantRoutes(prefix: string) {
         <Route path="credits" element={<CreditsPage />} />
         <Route path="finance" element={<FinancePage />} />
         <Route path="cash" element={<CashPage />} />
+        <Route path="book-money" element={<BookMoneyPage />} />
         <Route path="payouts" element={<PayoutsPage />} />
         <Route path="partner-rewards" element={<PartnerRewardsPage />} />
         <Route path="projects" element={<ProjectsHub tabs={["students", "money"]} />} />
@@ -497,7 +507,7 @@ export default function App() {
   const isWarehouseSubdomain = hostname.startsWith('warehouse.');
   const isBranchSubdomain = hostname.startsWith('branch.');
   const isYuristSubdomain = hostname.startsWith('yurist.');
-  const isAccountantSubdomain = hostname.startsWith('accountant.');
+  const isAccountantSubdomain = hostname.startsWith('accountant.') || hostname.startsWith('boshmoliya.');
   const isHrSubdomain = hostname.startsWith('hr.');
   const isSupportSubdomain = hostname.startsWith('support.');
   const isSalesSubdomain = hostname.startsWith('sotuv.');

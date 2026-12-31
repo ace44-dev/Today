@@ -138,3 +138,21 @@ export function ledger(input: {
     return { ...row, teacher, teacherMonth: teacher > 0 ? month : null };
   });
 }
+
+/**
+ * Moliyachi oylik planidagi 2+6 o'quvchi qismi: shu oyda boshlangan davrlar bo'yicha o'quvchi to'laydigan pul.
+ * O'zi to'laydigan davrda — to'liq summa, davlat davrida — faqat o'quvchi to'laydigan farq (davlat puli moliyachiga bog'liq emas).
+ * Tushgan pul kutilgandan oshmaydi; tizimgacha yopilgan davrlar kirmaydi.
+ */
+export function studentPartInMonth(rows: LedgerRow[], month: string): { expected: number; paid: number } {
+  let expected = 0;
+  let paid = 0;
+  for (const r of rows) {
+    if (r.settled || !r.from.startsWith(`${month}-`)) continue;
+    const due = r.kind === 'self' ? r.due : r.expectedDiff;
+    const got = r.kind === 'self' ? r.received : r.receivedDiff;
+    expected += Math.max(0, due);
+    paid += Math.max(0, Math.min(got, due));
+  }
+  return { expected, paid };
+}

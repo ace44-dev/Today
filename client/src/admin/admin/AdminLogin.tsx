@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { consumeSignedOutFlag, freshSessionUrl, homePathFor, loginAdmin, pairTabletWithCode, type LoginResponse } from '../../services/auth';
-import { canEnterModule, isModuleName, isModuleSubdomain, moduleForRole, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
+import { canEnterModule, isModuleName, isOnRoleHost, moduleForRole, modulePath, moduleUrl, type ModuleSubdomain } from '../../services/subdomains';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -57,8 +57,8 @@ export default function AdminLogin() {
         ? undefined
         : from ?? (target === 'superadmin' || target === 'manager' || target === 'yurist' || target === 'accountant' || target === 'hr' || target === 'support' ? homePathFor(account.user.role) : undefined);
       const path = modulePath(target, destination);
-      if (!isModuleSubdomain(target)) {
-        window.location.assign(freshSessionUrl(moduleUrl(target, path)));
+      if (!isOnRoleHost(target, account.user.role)) {
+        window.location.assign(freshSessionUrl(moduleUrl(target, path, account.user.role)));
         return;
       }
       navigate(path, { replace: true });

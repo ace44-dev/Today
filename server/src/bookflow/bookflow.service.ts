@@ -3,6 +3,7 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import { DataSource, type EntityManager } from 'typeorm';
 import { allocatePayments, branchDebtCents, cents } from './allocation.js';
 import { countReceived, ReceivingError, type SentLine } from './receiving.js';
+import { canDecidePayment, givableCents, type ReceiverKind } from './book-payments-logic.js';
 import type {
   AdjustStockDto, CollectDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, LineDto, ReceiveDto, RecordPaymentDto, ShipRequestDto, SupplierPaymentDto,
 } from './bookflow.dto.js';
@@ -15,6 +16,12 @@ const TERM_KEY = 'bookflow.paymentTermDays';
 const COLORS = ['#315b52', '#bd623f', '#536b8c', '#b58a40', '#59734e', '#657997', '#8c5e61', '#63848a'];
 
 type Actor = { sub: number; role: string };
+
+/** Filial → markaz to'lovi ustunlari (kim berdi, kimga, holat). */
+const PAYMENT_COLUMNS = `p.id::text AS id, p.branch_id AS "branchId", p.amount::float8 AS amount, p.paid_on::text AS "paidOn", p.note,
+  p.created_at AS "createdAt", u.full_name AS by, p.status, p.receiver_kind AS "receiverKind", p.receiver_user_id AS "receiverUserId",
+  r.full_name AS "receiverName", d.full_name AS "decidedBy", p.decided_at AS "decidedAt", p.reject_note AS "rejectNote"`;
+const RECEIVER_LABEL: Record<ReceiverKind, string> = { warehouse: 'Ombor', chief_accountant: 'Bosh moliyaçi', accountant: 'Filial moliyaçisi' };
 
 /** `YYYY-MM-DD` haqiqiy kalendar sanasimi (2026-02-31 kabilarni rad etadi). */
 export const isRealDate = (value: string) => {
@@ -138,10 +145,17 @@ export class BookflowService {
               COALESCE((SELECT json_agg(json_build_object('bookId', l.book_id::text, 'quantity', COALESCE(l.received_quantity, l.quantity), 'sentQuantity', l.quantity, 'unitPrice', l.unit_price::float8) ORDER BY l.book_id) FROM bf_shipment_lines l WHERE l.shipment_id = s.id), '[]'::json) AS lines
        FROM bf_shipments s ${branchFilter('s.branch_id')} ORDER BY s.shipped_at DESC, s.id DESC`, p);
 
+    // Qarzni faqat oluvchi "oldim" degan (tasdiqlangan) pul kamaytiradi.
     const payments: { id: string; branchId: string; amount: number; paidOn: string; note: string; createdAt: string; by: string | null }[] = await this.dataSource.query(
-      `SELECT p.id::text AS id, p.branch_id AS "branchId", p.amount::float8 AS amount, p.paid_on::text AS "paidOn", p.note, p.created_at AS "createdAt", u.full_name AS by
-       FROM bf_payments p LEFT JOIN users u ON u.id = p.created_by
-       WHERE p.voided_at IS NULL ${scope ? 'AND p.branch_id = $1' : ''} ORDER BY p.paid_on DESC, p.id DESC`, p);
+      `SELECT ${PAYMENT_COLUMNS}
+       FROM bf_payments p LEFT JOIN users u ON u.id = p.created_by LEFT JOIN users r ON r.id = p.receiver_user_id LEFT JOIN users d ON d.id = p.decided_by
+       WHERE p.voided_at IS NULL AND p.status = 'confirmed' ${scope ? 'AND p.branch_id = $1' : ''} ORDER BY p.paid_on DESC, p.id DESC`, p);
+    // "Berdim" deyilgan, lekin hali tasdiqlanmagan yoki rad etilgan pullar (oxirgi 60 kun).
+    const paymentRequests = await this.dataSource.query(
+      `SELECT ${PAYMENT_COLUMNS}
+       FROM bf_payments p LEFT JOIN users u ON u.id = p.created_by LEFT JOIN users r ON r.id = p.receiver_user_id LEFT JOIN users d ON d.id = p.decided_by
+       WHERE p.voided_at IS NULL AND (p.status = 'pending' OR (p.status = 'rejected' AND p.decided_at > now() - interval '60 days'))
+         ${scope ? 'AND p.branch_id = $1' : ''} ORDER BY p.created_at DESC, p.id DESC`, p);
 
     const sales = await this.dataSource.query(
       `SELECT s.id::text AS id, s.branch_id AS "branchId", s.student_id AS "studentId", s.student_name AS "studentName", s.book_id::text AS "bookId",
@@ -187,7 +201,7 @@ export class BookflowService {
         cover: book.title.toUpperCase().slice(0, 28),
         coverColor: COLORS[Number(book.id) % COLORS.length],
       })),
-      stock, requests, shipments, payments, sales, printOrders, movements, paymentTermDays, seq: 0,
+      stock, requests, shipments, payments, paymentRequests, sales, printOrders, movements, paymentTermDays, seq: 0,
     };
   }
 
@@ -216,10 +230,15 @@ export class BookflowService {
               COALESCE(SUM(l.quantity * l.unit_price), 0)::float8 AS ordered
        FROM bf_print_orders o LEFT JOIN bf_print_order_lines l ON l.print_order_id = o.id
        GROUP BY o.id ORDER BY o.created_at DESC, o.id DESC`);
+    const supplierColumns = `p.id::text AS id, p.amount::float8 AS amount, p.paid_on::text AS "paidOn", p.note, p.created_at AS "createdAt", u.full_name AS by,
+              p.status, d.full_name AS "decidedBy", p.decided_at AS "decidedAt", p.reject_note AS "rejectNote"`;
     const payments: { id: string; amount: number; paidOn: string; note: string; createdAt: string; by: string | null }[] = await this.dataSource.query(
-      `SELECT p.id::text AS id, p.amount::float8 AS amount, p.paid_on::text AS "paidOn", p.note, p.created_at AS "createdAt", u.full_name AS by
-       FROM bf_supplier_payments p LEFT JOIN users u ON u.id = p.created_by
-       WHERE p.voided_at IS NULL ORDER BY p.paid_on DESC, p.id DESC`);
+      `SELECT ${supplierColumns} FROM bf_supplier_payments p LEFT JOIN users u ON u.id = p.created_by LEFT JOIN users d ON d.id = p.decided_by
+       WHERE p.voided_at IS NULL AND p.status = 'confirmed' ORDER BY p.paid_on DESC, p.id DESC`);
+    const paymentRequests: { amount: number; status: string }[] = await this.dataSource.query(
+      `SELECT ${supplierColumns} FROM bf_supplier_payments p LEFT JOIN users u ON u.id = p.created_by LEFT JOIN users d ON d.id = p.decided_by
+       WHERE p.voided_at IS NULL AND (p.status = 'pending' OR (p.status = 'rejected' AND p.decided_at > now() - interval '60 days'))
+       ORDER BY p.created_at DESC, p.id DESC`);
     const received = orders.filter((order) => order.receivedAt);
     const allocation = allocatePayments(
       received.map((order) => ({ id: order.id, branchId: 'supplier', shippedAt: new Date(order.receivedAt as string).toISOString(), total: order.total })),
@@ -235,6 +254,9 @@ export class BookflowService {
         paidAt: allocation.get(order.id)?.paidAt ?? null,
       })),
       payments,
+      paymentRequests,
+      /** Ombor "berdim" degan, nashriyot hali "oldim" demagan summa. */
+      awaiting: paymentRequests.filter((item) => item.status === 'pending').reduce((sum, item) => sum + cents(item.amount), 0) / 100,
       owed: owed / 100,
       paid: paid / 100,
       debt: Math.max(owed - paid, 0) / 100,
@@ -247,8 +269,13 @@ export class BookflowService {
     const [owed] = await manager.query(
       `SELECT COALESCE(SUM(COALESCE(l.received_quantity, l.quantity) * l.unit_price), 0)::float8 AS total
        FROM bf_print_orders o JOIN bf_print_order_lines l ON l.print_order_id = o.id WHERE o.received_at IS NOT NULL`);
-    const [paid] = await manager.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM bf_supplier_payments WHERE voided_at IS NULL`);
+    const [paid] = await manager.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM bf_supplier_payments WHERE voided_at IS NULL AND status = 'confirmed'`);
     return Math.max(cents(owed.total) - cents(paid.total), 0);
+  }
+
+  private async supplierPendingCents(manager: EntityManager): Promise<number> {
+    const [row] = await manager.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM bf_supplier_payments WHERE voided_at IS NULL AND status = 'pending'`);
+    return cents(row.total);
   }
 
   async recordSupplierPayment(dto: SupplierPaymentDto, actor: Actor) {
@@ -258,22 +285,61 @@ export class BookflowService {
       if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana notöğri.');
       if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bölmaydi.');
       const debt = await this.supplierDebtCents(manager);
+      const pending = await this.supplierPendingCents(manager);
+      const free = givableCents(debt, pending);
       const amount = cents(dto.amount);
       if (debt === 0) throw new BadRequestException('Naşriyot oldida qarz yöq.');
-      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${som(debt)} söm).`);
+      if (free === 0) throw new BadRequestException(`Qarzning hammasi uçun pul berilgan, naşriyot "oldim" deyişini kuting (${som(pending)} söm).`);
+      if (amount > free) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${som(debt)} söm${pending ? `, ${som(pending)} söm tasdiq kutmoqda` : ''}).`);
+      // Ombor "berdim" deydi — naşriyot "oldim" bosgandagina qarz kamayadi. Superadmin tuzatiş uçun darrov tasdiqlangan yozadi.
+      const status = actor.role === 'superadmin' ? 'confirmed' : 'pending';
       const [row] = await manager.query(
-        `INSERT INTO bf_supplier_payments (amount, paid_on, note, created_by) VALUES ($1, COALESCE($2::date, $3::date), $4, $5) RETURNING id`,
-        [amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],
+        `INSERT INTO bf_supplier_payments (amount, paid_on, note, created_by, status, decided_by, decided_at)
+         VALUES ($1, COALESCE($2::date, $3::date), $4, $5, $6, $7, $8) RETURNING id`,
+        [amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub, status, status === 'confirmed' ? actor.sub : null, status === 'confirmed' ? new Date() : null],
       );
-      return { id: String(row.id) };
+      if (status === 'pending') {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body)
+           SELECT id, 'book_payment', $1, $2 FROM users WHERE role = 'publisher' AND is_active AND filial_id IS NULL`,
+          [`Ombor ${som(amount)} söm berdim dedi`, 'Pulni olgan bölsangiz, "Hisob-kitob" böliminda "Oldim" ni bosing.'],
+        );
+      }
+      return { id: String(row.id), status };
     });
   }
 
   async voidSupplierPayment(id: number, actor: Actor) {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
-      const rows: { id: number }[] = await manager.query(`UPDATE bf_supplier_payments SET voided_at = now(), voided_by = $2 WHERE id = $1 AND voided_at IS NULL RETURNING id`, [id, actor.sub]);
+      // Ombor faqat naşriyot hali "oldim" demagan pulni qaytaradi; tasdiqlanganini faqat superadmin bekor qiladi.
+      const rows: { id: number }[] = await manager.query(
+        `UPDATE bf_supplier_payments SET voided_at = now(), voided_by = $2 WHERE id = $1 AND voided_at IS NULL ${actor.role === 'superadmin' ? '' : `AND status = 'pending'`} RETURNING id`,
+        [id, actor.sub]);
       if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('Tölov topilmadi yoki allaqaçon bekor qilingan.');
+      return { ok: true };
+    });
+  }
+
+  /** Naşriyot: ombor bergan pulni "oldim" (qarz kamayadi) yoki "olmadim" deydi. */
+  async decideSupplierPayment(id: number, accept: boolean, note: string, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      const [row] = await manager.query(`SELECT status, amount::float8 AS amount, created_by FROM bf_supplier_payments WHERE id = $1 AND voided_at IS NULL FOR UPDATE`, [id]);
+      if (!row) throw new NotFoundException('Tölov topilmadi.');
+      if (row.status !== 'pending') throw new ConflictException('Bu tölov allaqaçon körib çiqilgan.');
+      if (actor.role !== 'publisher' && actor.role !== 'superadmin') throw new ForbiddenException('Buni faqat naşriyot tasdiqlaydi.');
+      if (!accept && !note.trim()) throw new BadRequestException('Nega olmaganingizni qisqa yozing.');
+      await manager.query(
+        `UPDATE bf_supplier_payments SET status = $2, decided_by = $3, decided_at = now(), reject_note = $4 WHERE id = $1`,
+        [id, accept ? 'confirmed' : 'rejected', actor.sub, accept ? '' : note.trim().slice(0, 300)],
+      );
+      if (row.created_by) {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'book_payment', $2, $3)`,
+          [row.created_by, accept ? `Naşriyot ${som(cents(row.amount))} söm oldim dedi` : `Naşriyot ${som(cents(row.amount))} söm olmadim dedi`, accept ? '' : note.trim().slice(0, 300)],
+        );
+      }
       return { ok: true };
     });
   }
@@ -453,8 +519,33 @@ export class BookflowService {
     });
   }
 
-  /** Ombor mudiri: filial shuncha pul topshirdi (qarz kamayadi). Qarzdan ko'p yozib bo'lmaydi. */
+  /** Filial pulni kimga bera oladi: ombor, bosh moliyachi(lar) va shu filial moliyachilari. */
+  async paymentReceivers(branchId: string, actor: Actor) {
+    await this.assertBranch(actor, branchId);
+    const people: { id: number; fullName: string; role: ReceiverKind }[] = await this.dataSource.query(
+      `SELECT u.id, u.full_name AS "fullName", u.role FROM users u
+       WHERE u.is_active AND (u.role = 'chief_accountant'
+          OR (u.role = 'accountant' AND u.filial_id = (SELECT id FROM filials WHERE book_key = $1)))
+       ORDER BY u.role DESC, u.full_name`,
+      [branchId],
+    );
+    return [
+      { kind: 'warehouse' as const, userId: null, label: RECEIVER_LABEL.warehouse },
+      ...people.map((person) => ({ kind: person.role, userId: person.id, label: `${RECEIVER_LABEL[person.role]}: ${person.fullName}` })),
+    ];
+  }
+
+  /**
+   * Filial pulni beradi ("berdim"): oluvchi "oldim" bosgandagina qarz kamayadi. Qarzdan (tasdiq kutayotganlarni ayirib) ko'p
+   * berib bo'lmaydi. Superadmin tuzatish uchun darrov tasdiqlangan yozadi.
+   */
   async recordPayment(dto: RecordPaymentDto, actor: Actor) {
+    await this.assertBranch(actor, dto.branchId);
+    const kind: ReceiverKind = dto.receiverKind ?? 'warehouse';
+    if (kind !== 'warehouse') {
+      const receivers = await this.paymentReceivers(dto.branchId, actor);
+      if (!receivers.some((item) => item.kind === kind && item.userId === dto.receiverUserId)) throw new BadRequestException('Pulni oluvçi topilmadi.');
+    }
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
       if (!(await this.branchNames(manager)).some((branch) => branch.id === dto.branchId)) throw new BadRequestException('Filial topilmadi.');
@@ -462,23 +553,83 @@ export class BookflowService {
       if (dto.paidOn && !isRealDate(dto.paidOn)) throw new BadRequestException('Sana notöğri.');
       if (dto.paidOn && dto.paidOn > today.d) throw new BadRequestException('Kelajak sanasini kiritib bölmaydi.');
       const debt = await this.debtCents(manager, dto.branchId);
+      const [pendingRow] = await manager.query(`SELECT COALESCE(SUM(amount), 0)::float8 AS total FROM bf_payments WHERE branch_id = $1 AND voided_at IS NULL AND status = 'pending'`, [dto.branchId]);
+      const pending = cents(pendingRow.total);
+      const free = givableCents(debt, pending);
       const amount = cents(dto.amount);
       if (debt === 0) throw new BadRequestException('Bu filialning qarzi yöq.');
-      if (amount > debt) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${som(debt)} söm).`);
+      if (free === 0) throw new BadRequestException(`Qarzning hammasi uçun pul berilgan, "oldim" deyilişini kuting (${som(pending)} söm).`);
+      if (amount > free) throw new BadRequestException(`Summa qarzdan oşib ketdi (qarz ${som(debt)} söm${pending ? `, ${som(pending)} söm tasdiq kutmoqda` : ''}).`);
+      const status = actor.role === 'superadmin' ? 'confirmed' : 'pending';
       const [row] = await manager.query(
-        `INSERT INTO bf_payments (branch_id, amount, paid_on, note, created_by) VALUES ($1, $2, COALESCE($3::date, $4::date), $5, $6) RETURNING id`,
-        [dto.branchId, amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub],
+        `INSERT INTO bf_payments (branch_id, amount, paid_on, note, created_by, status, receiver_kind, receiver_user_id, decided_by, decided_at)
+         VALUES ($1, $2, COALESCE($3::date, $4::date), $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+        [dto.branchId, amount / 100, dto.paidOn ?? null, today.d, (dto.note ?? '').trim(), actor.sub, status, kind,
+          kind === 'warehouse' ? null : dto.receiverUserId, status === 'confirmed' ? actor.sub : null, status === 'confirmed' ? new Date() : null],
       );
-      return { id: String(row.id) };
+      if (status === 'pending') {
+        const branch = (await this.branchNames(manager)).find((item) => item.id === dto.branchId)?.name ?? 'Filial';
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body)
+           SELECT id, 'book_payment', $1, $2 FROM users WHERE is_active AND ${kind === 'warehouse'
+             ? `role = 'warehouse' AND (filial_id IS NULL OR filial_id = (SELECT id FROM filials WHERE book_key = $3))` : 'id = $3'}`,
+          [`${branch}: kitob puli ${som(amount)} söm berdim dedi`, 'Pulni olgan bölsangiz, "Kitob puli" böliminda "Oldim" ni bosing.', kind === 'warehouse' ? dto.branchId : dto.receiverUserId],
+        );
+      }
+      return { id: String(row.id), status };
     });
   }
 
-  /** Noto'g'ri yozilgan to'lovni bekor qiladi (yozuv bazada qoladi, qarz qaytadi). */
+  /** Oluvchi: "oldim" (qarz kamayadi) yoki "olmadim" (sababi bilan). */
+  async decidePayment(id: number, accept: boolean, note: string, actor: Actor) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lock(manager);
+      const [row] = await manager.query(
+        `SELECT status, amount::float8 AS amount, created_by, receiver_kind AS "receiverKind", receiver_user_id AS "receiverUserId"
+         FROM bf_payments WHERE id = $1 AND voided_at IS NULL FOR UPDATE`, [id]);
+      if (!row) throw new NotFoundException('Tölov topilmadi.');
+      if (row.status !== 'pending') throw new ConflictException('Bu tölov allaqaçon körib çiqilgan.');
+      if (!canDecidePayment(row, actor)) throw new ForbiddenException('Bu pul sizga berilmagan.');
+      if (!accept && !note.trim()) throw new BadRequestException('Nega olmaganingizni qisqa yozing.');
+      await manager.query(
+        `UPDATE bf_payments SET status = $2, decided_by = $3, decided_at = now(), reject_note = $4 WHERE id = $1`,
+        [id, accept ? 'confirmed' : 'rejected', actor.sub, accept ? '' : note.trim().slice(0, 300)],
+      );
+      if (row.created_by) {
+        await manager.query(
+          `INSERT INTO user_notifications (user_id, kind, title, body) VALUES ($1, 'book_payment', $2, $3)`,
+          [row.created_by, `${som(cents(row.amount))} söm: ${accept ? 'oldim deyildi' : 'olmadim deyildi'}`, accept ? '' : note.trim().slice(0, 300)],
+        );
+      }
+      return { ok: true };
+    });
+  }
+
+  /** Oluvchi uchun: menga berilgan kitob pullari (tasdiq kutayotganlar va oxirgi qarorlar). */
+  async incomingPayments(actor: Actor) {
+    const mine = actor.role === 'warehouse' ? `p.receiver_kind = 'warehouse'` : actor.role === 'superadmin' ? 'true' : `p.receiver_user_id = $1`;
+    const rows = await this.dataSource.query(
+      `SELECT ${PAYMENT_COLUMNS}, f.name AS "branchName"
+       FROM bf_payments p LEFT JOIN users u ON u.id = p.created_by LEFT JOIN users r ON r.id = p.receiver_user_id LEFT JOIN users d ON d.id = p.decided_by
+       LEFT JOIN filials f ON f.book_key = p.branch_id
+       WHERE p.voided_at IS NULL AND ${mine}
+       ORDER BY (p.status = 'pending') DESC, p.created_at DESC, p.id DESC LIMIT 200`,
+      actor.role === 'warehouse' || actor.role === 'superadmin' ? [] : [actor.sub],
+    );
+    return rows;
+  }
+
+  /** Noto'g'ri yozilgan to'lovni bekor qiladi (yozuv bazada qoladi). Filial faqat o'zining tasdiqlanmagan "berdim"ini qaytara oladi. */
   async voidPayment(id: number, actor: Actor) {
     return this.dataSource.transaction(async (manager) => {
       await this.lock(manager);
-      const rows: { id: number }[] = await manager.query(`UPDATE bf_payments SET voided_at = now(), voided_by = $2 WHERE id = $1 AND voided_at IS NULL RETURNING id`, [id, actor.sub]);
-      if (!(Array.isArray(rows[0]) ? rows[0].length : rows.length)) throw new NotFoundException('Tölov topilmadi yoki allaqaçon bekor qilingan.');
+      const [row] = await manager.query(`SELECT branch_id AS "branchId", status, created_by AS "createdBy" FROM bf_payments WHERE id = $1 AND voided_at IS NULL FOR UPDATE`, [id]);
+      if (!row) throw new NotFoundException('Tölov topilmadi yoki allaqaçon bekor qilingan.');
+      if (actor.role !== 'superadmin') {
+        await this.assertBranch(actor, row.branchId);
+        if (row.status !== 'pending' || row.createdBy !== actor.sub) throw new ForbiddenException('Faqat özingiz bergan, hali tasdiqlanmagan pulni qaytarib olasiz.');
+      }
+      await manager.query(`UPDATE bf_payments SET voided_at = now(), voided_by = $2 WHERE id = $1`, [id, actor.sub]);
       return { ok: true };
     });
   }
@@ -486,7 +637,7 @@ export class BookflowService {
   private async debtCents(manager: EntityManager, branchId: string): Promise<number> {
     const totals: { total: number }[] = await manager.query(
       `SELECT COALESCE(SUM(COALESCE(l.received_quantity, l.quantity) * l.unit_price), 0)::float8 AS total FROM bf_shipments s JOIN bf_shipment_lines l ON l.shipment_id = s.id WHERE s.branch_id = $1 GROUP BY s.id`, [branchId]);
-    const paid: { amount: number }[] = await manager.query(`SELECT amount::float8 AS amount FROM bf_payments WHERE branch_id = $1 AND voided_at IS NULL`, [branchId]);
+    const paid: { amount: number }[] = await manager.query(`SELECT amount::float8 AS amount FROM bf_payments WHERE branch_id = $1 AND voided_at IS NULL AND status = 'confirmed'`, [branchId]);
     return branchDebtCents(totals.map((row) => row.total), paid.map((row) => row.amount));
   }
 

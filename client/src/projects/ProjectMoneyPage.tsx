@@ -95,15 +95,22 @@ export default function ProjectMoneyPage({ nav }: { nav?: ReactNode } = {}) {
         ? <EmptyState icon={<Scale className="h-6 w-6" />} title="Bu oyda öqituvçiga hisoblangan pul yöq" text="Öqituvçi ulushi loyiha oyi tugab, pul tuşgaç yoziladi." />
         : (
           <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Card label="Hozir beriladi" value={money(teachers.reduce((a, t) => a + Math.max(0, t.left), 0))} hint="Pul tuşgan, hali berilmagan" />
+              <Card label="Pul tuşgaç beriladi" value={money(teachers.reduce((a, t) => a + t.later, 0))} tone={teachers.some((t) => t.later > 0) ? "amber" : undefined} hint="Davlat yoki öquvçi puli kutilmoqda" />
+              <Card label="Bu oy berilgan" value={money(teachers.reduce((a, t) => a + t.paid, 0))} />
+            </div>
             {teachers.map((t) => (
               <details key={t.teacherUserId} className="rounded-2xl border border-gray-200 bg-white">
                 <summary className="flex cursor-pointer flex-wrap items-center gap-3 px-4 py-3">
                   <b className="flex-1 text-gray-900">{t.teacherName}</b>
                   <span className="text-sm text-gray-600">Hisoblandi <b className="text-gray-900">{money(t.earned)}</b></span>
+                  {t.later > 0 && <span className="text-sm text-amber-700">Pul tuşgaç: {money(t.later)}</span>}
                   <span className="text-sm text-gray-600">Berildi {money(t.paid)}</span>
-                  <span className={`text-sm font-semibold ${t.left > 0 ? "text-amber-700" : t.left < 0 ? "text-red-700" : "text-green-700"}`}>{t.left > 0 ? `Qoldi ${money(t.left)}` : t.left < 0 ? `Ortiqça berilgan ${money(-t.left)}` : "To‘liq berildi"}</span>
+                  {(t.earned > 0 || t.paid > 0) && <span className={`text-sm font-semibold ${t.left > 0 ? "text-amber-700" : t.left < 0 ? "text-red-700" : "text-green-700"}`}>{t.left > 0 ? `Qoldi ${money(t.left)}` : t.left < 0 ? `Ortiqça berilgan ${money(-t.left)}` : "To‘liq berildi"}</span>}
                   {canPay && t.left > 0 && <button type="button" className={primaryButton} onClick={(e) => { e.preventDefault(); setPaying(t); }}>Berildi deb belgilaş</button>}
                 </summary>
+                {t.items.length > 0 && <p className="border-t border-gray-100 bg-gray-50 px-4 py-1.5 text-xs font-semibold text-gray-500">Hozir beriladi: pul tuşgan</p>}
                 <ul className="divide-y divide-gray-100 border-t border-gray-100 text-sm">
                   {t.items.map((i) => (
                     <li key={`${i.studentId}-${i.no}`} className="flex flex-wrap gap-3 px-4 py-2">
@@ -113,6 +120,18 @@ export default function ProjectMoneyPage({ nav }: { nav?: ReactNode } = {}) {
                     </li>
                   ))}
                 </ul>
+                {t.laterItems.length > 0 && <>
+                  <p className="border-t border-gray-100 bg-amber-50 px-4 py-1.5 text-xs font-semibold text-amber-800">Keyin beriladi: pul tuşişi kutilmoqda</p>
+                  <ul className="divide-y divide-gray-100 text-sm">
+                    {t.laterItems.map((i) => (
+                      <li key={`l-${i.studentId}-${i.no}`} className="flex flex-wrap gap-3 px-4 py-2">
+                        <span className="flex-1">{i.fullName} · {i.projectName}, {i.no}-oy · {i.waitingFor} kutilmoqda{i.kind === "self" && (i.estimated ? " · davomat hali yöq, töliq hisoblandi" : ` · davomat ${i.attendancePct} %`)}</span>
+                        <span className="text-gray-500">tuşmagan {money(i.missing)}</span>
+                        <b className="text-amber-700">{money(i.amount)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </>}
               </details>
             ))}
           </div>

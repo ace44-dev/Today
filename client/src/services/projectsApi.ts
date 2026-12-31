@@ -40,7 +40,7 @@ export type StudentInput = {
   startDate: string; coursePrice: number; stateMonthly: number; note?: string;
   studentId?: string; groupId?: number;
 };
-export type AttendanceRow = { id: number; fullName: string; subject: string | null; teacherName: string | null; projectName: string; present: boolean | null };
+export type AttendanceRow = { id: number; fullName: string; subject: string | null; teacherName: string | null; projectName: string; present: boolean | null; source?: "journal" | "manual" | null };
 export type SverkaRow = {
   studentId: number; fullName: string; projectName: string; teacherName: string | null; no: number; kind: "self" | "state"; from: string; to: string;
   attendancePct: number | null; minAttendancePct: number; expectedState: number; receivedState: number; expectedDiff: number; receivedDiff: number;
@@ -55,6 +55,9 @@ export type Summary = {
 export type TeacherEarning = {
   teacherUserId: number; teacherName: string; earned: number; paid: number; left: number;
   items: { studentId: number; fullName: string; projectName: string; no: number; kind: "self" | "state"; net: number; attendancePct: number | null; teacherPct: number; amount: number }[];
+  /** Davr tugagan, pul hali tushmagan: tushgach o'qituvchiga shuncha yoziladi. */
+  later: number;
+  laterItems: { studentId: number; fullName: string; projectName: string; no: number; kind: "self" | "state"; missing: number; amount: number; waitingFor: string; estimated: boolean; attendancePct: number | null }[];
 };
 export type MyProjectEarnings = { month: string; earned: number; paid: number; students: number; items: { fullName: string; projectName: string; no: number; kind: "self" | "state"; attendancePct: number | null; amount: number }[] };
 

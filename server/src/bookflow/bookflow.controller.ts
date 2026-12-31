@@ -4,7 +4,7 @@ import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth
 import { Roles } from '../auth/roles.js';
 import { CurrentFilial } from '../filials/current-filial.js';
 import type { FilialScope } from '../filials/filial-scope.js';
-import { AdjustStockDto, CollectDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, PaymentTermDto, ReceiveDto, RecordPaymentDto, ShipRequestDto, SupplierPaymentDto } from './bookflow.dto.js';
+import { AdjustStockDto, CollectDto, CreatePrintOrderDto, CreateRequestDto, DecidePaymentDto, HandOutDto, PaymentTermDto, ReceiveDto, RecordPaymentDto, ShipRequestDto, SupplierPaymentDto } from './bookflow.dto.js';
 import { BookflowService } from './bookflow.service.js';
 
 const ID = new ParseIntPipe();
@@ -54,15 +54,37 @@ export class BookflowController {
     return this.bookflow.receiveShipment(id, request.user!, dto);
   }
 
+  /** Filial pulni kimga bera oladi: ombor, bosh moliyachi, filial moliyachisi. */
+  @Get('payments/receivers')
+  @Roles('superadmin', 'branch')
+  receivers(@Query('branchId') branchId: string, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.paymentReceivers(String(branchId ?? ''), request.user!);
+  }
+
+  /** Filial "berdim" deydi; oluvchi "oldim" bosgandagina qarz kamayadi. */
   @Post('payments')
-  @Roles('superadmin', 'warehouse')
+  @Roles('superadmin', 'branch')
   recordPayment(@Body() dto: RecordPaymentDto, @Req() request: AuthenticatedRequest) {
     return this.bookflow.recordPayment(dto, request.user!);
   }
 
+  /** Menga berilgan kitob pullari (ombor, bosh moliyachi, moliyachi). */
+  @Get('payments/incoming')
+  @Roles('superadmin', 'warehouse', 'chief_accountant', 'accountant')
+  incoming(@Req() request: AuthenticatedRequest) {
+    return this.bookflow.incomingPayments(request.user!);
+  }
+
+  @Post('payments/:id/decide')
+  @HttpCode(HttpStatus.OK)
+  @Roles('superadmin', 'warehouse', 'chief_accountant', 'accountant')
+  decidePayment(@Param('id', ID) id: number, @Body() dto: DecidePaymentDto, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.decidePayment(id, dto.accept, dto.note ?? '', request.user!);
+  }
+
   @Post('payments/:id/void')
   @HttpCode(HttpStatus.OK)
-  @Roles('superadmin', 'warehouse')
+  @Roles('superadmin', 'branch')
   voidPayment(@Param('id', ID) id: number, @Req() request: AuthenticatedRequest) {
     return this.bookflow.voidPayment(id, request.user!);
   }
@@ -78,6 +100,14 @@ export class BookflowController {
   @Roles('superadmin', 'warehouse')
   recordSupplierPayment(@Body() dto: SupplierPaymentDto, @Req() request: AuthenticatedRequest) {
     return this.bookflow.recordSupplierPayment(dto, request.user!);
+  }
+
+  /** Naşriyot: ombor bergan pulni "oldim" / "olmadim" deydi. */
+  @Post('supplier/payments/:id/decide')
+  @HttpCode(HttpStatus.OK)
+  @Roles('superadmin', 'publisher')
+  decideSupplierPayment(@Param('id', ID) id: number, @Body() dto: DecidePaymentDto, @Req() request: AuthenticatedRequest) {
+    return this.bookflow.decideSupplierPayment(id, dto.accept, dto.note ?? '', request.user!);
   }
 
   @Post('supplier/payments/:id/void')

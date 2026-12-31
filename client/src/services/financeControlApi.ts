@@ -69,6 +69,8 @@ export interface Payslip {
   /** Shu oy kredit (avans) bo'yicha ushlanadigan summa. */
   loan: number;
   advance: number; paidSalary: number; paidLessons: number; paid: number; remaining: number;
+  /** 2+6 (davlat loyihasi) ulushi, oylikdan alohida: hozir beriladigani va davlat yoki o'quvchi puli tushgach beriladigani. */
+  project: { now: number; later: number } | null;
 }
 export interface Payout {
   id: number; userId: number; fullName: string; role: string; month: string; kind: "advance" | "salary"; amount: number; method: "cash" | "card";

@@ -18,7 +18,7 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'Omborga sörov', to: '/requests', icon: ClipboardList, end: false, badgeKey: 'receive', section: 'KITOB VA PUL', tone: '#ffb454' },
 		{ label: 'Mavjud kitoblar', to: '/stock', icon: Boxes, end: false, section: 'KITOB VA PUL', tone: '#4fd1a1' },
 		{ label: 'Kitob sotiş', to: '/sales', icon: GraduationCap, end: false, section: 'KITOB VA PUL', tone: '#c79bff' },
-		{ label: 'Omborga tölov', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
+		{ label: 'Kitob puli', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
 		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
 		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'ISH', tone: '#9ad27c' },
 	],

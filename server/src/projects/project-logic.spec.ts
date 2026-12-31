@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMonthsIso, attendancePct, centerSplit, expectedState, ledger, netAmount, periodOf, periods, selfDue, teacherEarning,
+  addMonthsIso, attendancePct, centerSplit, expectedState, ledger, netAmount, periodOf, periods, selfDue, studentPartInMonth, teacherEarning, type LedgerRow,
 } from './project-logic.js';
 
 describe('addMonthsIso', () => {
@@ -131,5 +131,26 @@ describe('ledger: tizimgacha yopilgan davrlar (settledBefore)', () => {
     const rows = ledger({ ...base, start: '2026-11-01', payments: [{ kind: 'self', periodNo: null, amount: 500000, method: 'cash', deductionPct: 0, paidOn: '2026-12-05' }], attendance: [], today: '2026-12-28', settledBefore: '2026-12-01' });
     expect(rows[0]).toMatchObject({ no: 1, due: 0, received: 0, settled: true });
     expect(rows[1]).toMatchObject({ no: 2, due: 500000, received: 500000, settled: false });
+  });
+});
+
+describe('studentPartInMonth: moliyachi planidagi 2+6 o‘quvchi qismi', () => {
+  const row = (over: Partial<LedgerRow>): LedgerRow => ({
+    no: 1, kind: 'self', from: '2026-12-05', to: '2027-01-04', due: 500000, received: 0, net: 0,
+    expectedState: 0, expectedDiff: 0, receivedState: 0, receivedDiff: 0, attendancePct: null, ended: false,
+    teacher: 0, teacherMonth: null, settled: false, ...over,
+  });
+
+  it('oyda boshlangan o‘zi to‘laydigan davr kutiladi, tushgani kutilgandan oshmaydi', () => {
+    expect(studentPartInMonth([row({ received: 700000 })], '2026-12')).toEqual({ expected: 500000, paid: 500000 });
+  });
+
+  it('davlat davrida faqat o‘quvchi to‘laydigan farq kiradi, davlat puli kirmaydi', () => {
+    const state = row({ kind: 'state', due: 0, expectedState: 400000, receivedState: 400000, expectedDiff: 100000, receivedDiff: 40000 });
+    expect(studentPartInMonth([state], '2026-12')).toEqual({ expected: 100000, paid: 40000 });
+  });
+
+  it('boshqa oyda boshlangan va tizimgacha yopilgan davrlar kirmaydi', () => {
+    expect(studentPartInMonth([row({ from: '2026-11-05' }), row({ settled: true })], '2026-12')).toEqual({ expected: 0, paid: 0 });
   });
 });

@@ -31,6 +31,12 @@ export class ReportsController {
     return this.dailyControl.overview(scope);
   }
 
+  /** "Butun davr" uchun: markazda birinchi ma'lumot (to'lov, qabul, guruh, xarajat, kitob) yozilgan kun. */
+  @Get('first-date')
+  firstDate() {
+    return this.reportsService.firstDate();
+  }
+
   @Get('books')
   books(@CurrentFilial() scope: FilialScope, @Query('from') from?: string, @Query('to') to?: string) {
     return this.bookEconomics.books(scope, from, to);

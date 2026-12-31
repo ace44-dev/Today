@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert, Gauge, ClipboardCheck } from 'lucide-react';
+import { BookOpen, Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert, Gauge, ClipboardCheck } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
 import PlanPill from './PlanPill';
 import OwnerScopeSwitch from './OwnerScopeSwitch';
-import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
+import { freshSessionUrl, getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
-import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
+import { isModuleSubdomain, moduleUrl, panelModuleFor, roleHostRedirect } from '../services/subdomains';
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 
@@ -27,6 +27,8 @@ const todayLabel = () => {
 export default function AccountantShell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  // Bosh moliyachi o'z manzilida (boshmoliya.) ishlaydi.
+  useEffect(() => { const url = roleHostRedirect('accountant', getUserRole()); if (url) window.location.replace(freshSessionUrl(url)); }, []);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const user = getAdminUser();
   const base = isModuleSubdomain('accountant') ? '' : '/accountant';
@@ -35,6 +37,7 @@ export default function AccountantShell() {
     { label: 'Narx suhbati', path: `${base}/deals`, icon: Handshake, end: false },
     { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
     { label: 'Kassa', path: `${base}/cash`, icon: Coins, end: false },
+    { label: 'Kitob puli', path: `${base}/book-money`, icon: BookOpen, end: false },
     { label: 'Oylik beriş', path: `${base}/payouts`, icon: Banknote, end: false },
     { label: 'Hamkor mukofotlari', path: `${base}/partner-rewards`, icon: Handshake, end: false },
     { label: 'Davlat loyihalari (2+6)', path: `${base}/projects`, icon: Scale, end: false },
@@ -79,7 +82,7 @@ export default function AccountantShell() {
         <div className="mg-side-foot">
           <UserBlock name={user?.fullName ?? roleLabel} roleLabel={roleLabel} onLogout={() => { logoutAdmin(true); navigate('/login', { replace: true }); }} />
           {user?.role === 'superadmin' && (
-            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/')} title="Admin paneliga qaytiş">
+            <a className="mg-side-btn" href={moduleUrl(panelModuleFor(getUserRole()), '/', getUserRole())} title="Admin paneliga qaytiş">
               <ExternalLink size={18} />
               <span>Admin paneliga qaytiş</span>
             </a>

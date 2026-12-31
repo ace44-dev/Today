@@ -5,6 +5,7 @@ import { returnedRows } from '../common/returned-rows.js';
 import { clearRepayment, loanDueByUser, recordRepayment } from './credit-ledger.js';
 import { deduction } from './credit-logic.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
+import { ProjectsService } from '../projects/projects.service.js';
 import { handoverTargets } from './cash-chain.js';
 import { elapsedRatio, fineItems, monthParts } from './my-month-logic.js';
 
@@ -35,6 +36,7 @@ export class FinanceControlService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly teacherPayroll: TeacherPayrollService,
+    private readonly projects: ProjectsService,
   ) {}
 
   // ---- O'rniga ishlash ----
@@ -306,6 +308,11 @@ export class FinanceControlService {
       const pay = await this.teacherPayroll.payroll(month, scope);
       for (const t of [...pay.teachers, ...pay.supports]) lessons.set(t.userId, (lessons.get(t.userId) ?? 0) + t.share);
     } catch { /* darslar hisobi bo'lmasa 0 */ }
+    // 2+6 (davlat loyihasi) ulushi oddiy oylikka qo'shilmaydi: alohida ko'rsatiladi — hozir beriladigan va pul tushgach beriladigan.
+    const project = new Map<number, { now: number; later: number }>();
+    try {
+      for (const t of await this.projects.teacherEarnings(scope, month)) project.set(t.teacherUserId, { now: round(Math.max(0, t.left)), later: round(t.later) });
+    } catch { /* loyiha hisobi bo'lmasa ko'rsatilmaydi */ }
     const loanDue = await loanDueByUser(this.dataSource, month, ids);
     const [planRule] = await this.dataSource.query(`SELECT min_percent::float8 AS "minPercent" FROM kpi_rules WHERE key = 'accountant_plan' AND active`);
     const planMin = Number(planRule?.minPercent ?? 0);
@@ -331,8 +338,9 @@ export class FinanceControlService {
         salary: round(salary), lessonPay: teaches ? lessonPay : null, kpi: round(kpiSum), loan, total,
         kpiHint: u.role === 'accountant' && kpiSum <= 0 && planMin > 0 ? `Plan ${planMin}% ga yetmagan` : null,
         advance, paidSalary, paidLessons, paid: paidTotal, remaining: round(total - paidTotal),
+        project: project.get(u.userId) ?? null,
       };
-    }).filter((r) => onlyUserId || r.total > 0 || r.paid > 0 || r.loan > 0);
+    }).filter((r) => onlyUserId || r.total > 0 || r.paid > 0 || r.loan > 0 || (r.project && r.project.now + r.project.later > 0));
     const sum = (key: 'total' | 'paid' | 'remaining') => round(items.reduce((s, r) => s + r[key], 0));
     return { month, items, totals: { total: sum('total'), paid: sum('paid'), remaining: sum('remaining') } };
   }

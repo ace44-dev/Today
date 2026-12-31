@@ -9,7 +9,8 @@ import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
 import './manager-shell.css';
 import './manager-glass.css';
-import { panelPath } from '../services/subdomains';
+import { panelPath, roleHostRedirect } from '../services/subdomains';
+import { freshSessionUrl } from '../services/auth';
 import NavGroup from '../components/NavGroup';
 import { useUntestedCount } from '../lib/useUntestedCount';
 
@@ -90,6 +91,8 @@ export default function ManagerLayout() {
   const sections = Array.from(new Set(visibleNav.map((item) => item.section)));
   const untested = useUntestedCount(true);
   useEffect(() => { setDrawer(false); }, [pathname]);
+  // Bosh menejer o'z manzilida (boshmenejer.) ishlaydi.
+  useEffect(() => { const url = roleHostRedirect('manager', user?.role); if (url) window.location.replace(freshSessionUrl(url)); }, [user?.role]);
 
   return (
     <div className={`mg-app mg-t-glass${collapsed ? " is-collapsed" : ""}${drawer ? " has-drawer" : ""}`}>

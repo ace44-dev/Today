@@ -10,9 +10,10 @@ import { FinanceControlService } from './finance-control.service.js';
 import { FinanceReportService } from './finance-report.service.js';
 import { FinanceService } from './finance.service.js';
 import { TeacherPayrollService } from './teacher-payroll.service.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 
 @Module({
-  imports: [AuthModule, UploadsModule, CourseCatalogModule],
+  imports: [AuthModule, UploadsModule, CourseCatalogModule, ProjectsModule],
   controllers: [FinanceController, FinanceControlController, CreditsController],
   providers: [FinanceService, FinanceReportService, TeacherPayrollService, FinanceControlService, CreditsService],
   exports: [FinanceService, TeacherPayrollService, FinanceControlService, CreditsService],

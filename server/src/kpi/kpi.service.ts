@@ -4,7 +4,7 @@ import { userInScope } from '../filials/user-scope.js';
 import { BadRequestException, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FinanceService } from '../finance/finance.service.js';
-import { fixedPlanAmount, openPlanPeriods, planKpiAmount } from './kpi-plan.js';
+import { averagePercent, fixedPlanAmount, openPlanPeriods, planKpiAmount } from './kpi-plan.js';
 import { recordKpi } from './kpi-rules.js';
 import { KPI_ROLES, PERIOD_PATTERN, type PenalizeKpiDto, type UpdateKpiRuleDto } from './kpi.dto.js';
 import { RetentionService } from './retention.service.js';
@@ -89,6 +89,59 @@ export class KpiService implements OnModuleInit, OnModuleDestroy {
    * Faqat o'ziga biriktirilgan guruhlar sanaladi; filialda yagona moliyachi bo'lsa biriktirilmagan guruhlar ham uniki.
    */
   async settleAccountantPlans(options: PlanSettleOptions = {}): Promise<void> {
+    await this.settleAccountantOnly(options);
+    // Bosh moliyachi foizi hamma moliyachiga bog'liq: har to'lovda emas, umumiy (davriy) hisobda yangilanadi.
+    if (options.userId === undefined && options.filialId === undefined) await this.settleChiefPlans();
+  }
+
+  /**
+   * Bosh moliyachi plan KPI'si (markaziy rol, filiali yo'q): hamma faol moliyachilar plan foizining o'rtachasi
+   * (masalan 90 % va 75 % → 82,5 %), so'ng moliyachidagi kabi chegaradan 0 dan to'liq summagacha.
+   */
+  private async settleChiefPlans(): Promise<void> {
+    const [rule] = await this.dataSource.query(
+      `SELECT amount, currency, usd_rate AS "usdRate", grace_days AS "graceDays", min_percent AS "minPercent" FROM kpi_rules WHERE key = 'chief_accountant_plan' AND active`,
+    );
+    if (!rule) return;
+    const fixed = fixedPlanAmount(rule);
+    if (fixed <= 0) return;
+    const chiefs: { id: number }[] = await this.dataSource.query(`SELECT id FROM users WHERE role = 'chief_accountant' AND is_active`);
+    if (!chiefs.length) return;
+    const [{ today }] = await this.dataSource.query(`SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS today`);
+    const periods = openPlanPeriods(today, rule.graceDays);
+    const accountants: { id: number; filialId: number; sole: boolean }[] = await this.dataSource.query(
+      `SELECT u.id, u.filial_id AS "filialId",
+              (SELECT count(*) FROM users x WHERE x.role = 'accountant' AND x.is_active AND x.filial_id = u.filial_id) = 1 AS sole
+         FROM users u WHERE u.role = 'accountant' AND u.is_active AND u.filial_id IS NOT NULL`,
+    );
+    for (const period of periods) {
+      const percents: number[] = [];
+      for (const accountant of accountants) {
+        const scope = { ids: [accountant.filialId], allowed: [accountant.filialId], all: true, writeId: accountant.filialId };
+        const status = await this.finance.planTotals(period, scope, { role: 'accountant', userId: accountant.id, strict: !accountant.sole }, period === periods[periods.length - 1] ? 0 : rule.graceDays);
+        // Rejasi yo'q moliyachi (guruhi biriktirilmagan) o'rtachani tushirmaydi.
+        if (status.expected > 0) percents.push((status.paid / status.expected) * 100);
+      }
+      const percent = averagePercent(percents);
+      const amount = planKpiAmount(fixed, percent, rule.minPercent);
+      const label = `${period} oy plani: moliyachilar o‘rtacha ${Math.round(percent * 10) / 10}% yig‘di`;
+      for (const chief of chiefs) {
+        const refId = `${chief.id}:${period}`;
+        if (amount > 0) {
+          await this.dataSource.query(
+            `INSERT INTO kpi_entries (user_id, rule_key, amount, period, ref_type, ref_id, label, filial_id)
+             VALUES ($1, 'chief_accountant_plan', $2, $3, 'plan', $4, $5, NULL)
+             ON CONFLICT (rule_key, ref_type, ref_id) DO UPDATE SET amount = EXCLUDED.amount, label = EXCLUDED.label`,
+            [chief.id, amount, period, refId, label],
+          );
+        } else {
+          await this.dataSource.query(`DELETE FROM kpi_entries WHERE rule_key = 'chief_accountant_plan' AND ref_type = 'plan' AND ref_id = $1`, [refId]);
+        }
+      }
+    }
+  }
+
+  private async settleAccountantOnly(options: PlanSettleOptions = {}): Promise<void> {
     const [rule] = await this.dataSource.query(
       `SELECT amount, currency, usd_rate AS "usdRate", grace_days AS "graceDays", min_percent AS "minPercent" FROM kpi_rules WHERE key = 'accountant_plan' AND active`,
     );

@@ -174,7 +174,11 @@ function Overview({ data, from, to, setFrom, setTo }: { data: CashOverview; from
         )}
         <p className="mt-2 text-xs text-gray-500">Pastdagi qoldiqlar bugungi holat. Topşiriqlar tarixi şu davr böyiça (yöldagilari doim körinadi).</p>
       </div>
-      <h2 className="mb-2 text-base font-bold text-gray-900">Hamma kassalar: bugungi qoldiq</h2>
+      <h2 className="mb-1 text-base font-bold text-gray-900">Hamma kassalar: bugungi qoldiq</h2>
+      <p className="mb-3 text-sm text-gray-600">
+        Har xodimning qölida hozir qança naqd pul turgani. <b>Qölida</b> = öquvçidan olgan naqd + boşqa xodimdan qabul qilgan
+        − kassaga topşirib tasdiqlangan − topşirib, hali qabul qilinmagan (yölda) − naqd bergan oylik va xarajat.
+      </p>
       <div className="mb-3 grid gap-3 sm:grid-cols-4">
         <Stat label="Jami qo‘ldagi naqd" value={data.totals.balance} />
         <Stat label="Yo‘ldagi pul" value={data.totals.inTransit} tone={data.totals.inTransit > 0 ? "text-amber-700" : ""} />
@@ -184,8 +188,8 @@ function Overview({ data, from, to, setFrom, setTo }: { data: CashOverview; from
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         <table className="sticky-last w-full min-w-[960px] whitespace-nowrap text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500">
-            <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right">Olgan naqd</th><th className="px-3 py-2.5 text-right">Qabul qilgan</th>
-              <th className="px-3 py-2.5 text-right">Topshirgan</th><th className="px-3 py-2.5 text-right">Yo‘lda</th><th className="px-3 py-2.5 text-right">Oylik / xarajat</th><th className="px-4 py-2.5 text-right">Qo‘lida</th></tr>
+            <tr><th className="px-4 py-2.5">Xodim</th><th className="px-3 py-2.5 text-right" title="Öquvçilardan naqd olgan tölovlari">Olgan naqd</th><th className="px-3 py-2.5 text-right" title="Boşqa xodim topşirgan va u qabul qilgan pul">Qabul qilgan</th>
+              <th className="px-3 py-2.5 text-right" title="Boşqa xodimga topşirib, u qabul qilgan pul">Topshirgan</th><th className="px-3 py-2.5 text-right" title="Topşirgan, lekin oluvçi hali «qabul qildim» demagan">Yo‘lda</th><th className="px-3 py-2.5 text-right" title="Kassadan naqd bergan oylik va xarajatlar">Oylik / xarajat</th><th className="px-4 py-2.5 text-right">Qo‘lida</th></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {data.people.map((p) => (

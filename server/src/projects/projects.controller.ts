@@ -67,7 +67,8 @@ export class ProjectsController {
     return this.service.attendanceDay(scope, this.service.assertDay(day), projectId ? Number(projectId) || undefined : undefined);
   }
 
-  @Put('attendance') @Roles(...MANAGE)
+  /** Jurnalda yo'q kunlar uchun qo'lda davomat: faqat menejer (Yoshulli davomat olmaydi). */
+  @Put('attendance') @Roles('manager', 'head_manager')
   mark(@Body() dto: AttendanceDto, @Req() req: AuthenticatedRequest, @CurrentFilial() scope: FilialScope) {
     return this.service.markAttendance(dto, req.user!.sub, scope);
   }

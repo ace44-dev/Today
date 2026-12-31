@@ -1,15 +1,17 @@
 import { confirmAction } from '../confirmStore'
 import { useState, type FormEvent } from 'react'
-import { AlertTriangle, CheckCircle2, CircleDollarSign, HandCoins, Landmark, Layers, ReceiptText, Settings2, Undo2 } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, CircleDollarSign, Hourglass, Landmark, Layers, ReceiptText, Settings2, Undo2, X } from 'lucide-react'
 
 import { useBookflow } from '../useBookflow'
-import { branchDebt, branchName, cashInHand, dueLabel, formatSum, handedOverTotal, isoDate, overdueShipments, paymentState, shipmentDue, shipmentTotal } from '../selectors'
+import { branchDebt, branchName, cashInHand, dueLabel, formatSum, handedOverTotal, overdueShipments, paymentState, shipmentDue, shipmentTotal } from '../selectors'
 import { Kpi, Modal, PageHead } from '../ui'
 import { LineTabs, RowMenu, SelectCtl, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDate, summarize } from '../format'
-import MoneyInput from '../../components/MoneyInput';
-import DayInput from '../../components/DayInput';
+import { getUserRole } from '../../services/auth'
+import { decideBookPayment, receiverLabel, useIncomingBookPayments } from '../incoming'
+import { refreshBookflow } from '../store'
+import type { Payment } from '../types'
 
 type Tab = 'open' | 'overdue' | 'paid'
 
@@ -17,11 +19,10 @@ export default function WarehousePayments() {
 	const { state, now, actions, report } = useBookflow()
 	const [tab, setTab] = useState<Tab>('open')
 	const [branch, setBranch] = useState('all')
-	const [paying, setPaying] = useState(false)
-	const [payBranch, setPayBranch] = useState('')
-	const [amount, setAmount] = useState('')
-	const [paidOn, setPaidOn] = useState(() => isoDate(new Date()))
-	const [note, setNote] = useState('')
+	const [rejecting, setRejecting] = useState<Payment | null>(null)
+	const [reason, setReason] = useState('')
+	const incoming = useIncomingBookPayments()
+	const isAdmin = getUserRole() === 'superadmin'
 	const [editingTerm, setEditingTerm] = useState(false)
 	const [term, setTerm] = useState(String(state.paymentTermDays))
 
@@ -33,24 +34,16 @@ export default function WarehousePayments() {
 	const inScope = (list: typeof open) => list.filter(item => branch === 'all' || item.branchId === branch)
 	const lists = { open: inScope(open), overdue: inScope(overdue), paid: inScope(paid) }
 	const history = state.payments
+	const waiting = (incoming.items ?? []).filter(item => item.status === 'pending')
+	const waitingOf = (id: string) => (state.paymentRequests ?? []).filter(item => item.status === 'pending' && item.branchId === id).reduce((total, item) => total + item.amount, 0)
 
-	function startPayment(forBranch?: string) {
-		const target = forBranch ?? state.branches.find(item => debtOf(item.id) > 0)?.id ?? state.branches[0]?.id ?? ''
-		setPayBranch(target)
-		setAmount(target ? String(debtOf(target)) : '')
-		setPaidOn(isoDate(now))
-		setNote('')
-		setPaying(true)
-	}
-
-	function pickBranch(id: string) {
-		setPayBranch(id)
-		setAmount(String(debtOf(id)))
-	}
-
-	async function submit(event: FormEvent) {
-		event.preventDefault()
-		if (await report(actions.recordPayment(payBranch, Number(amount), paidOn, note), 'Tölov yozildi, qarz kamaydi.')) setPaying(false)
+	async function decide(item: Payment, accept: boolean, note = '') {
+		const failed = await decideBookPayment(item.id, accept, note)
+		if (await report(Promise.resolve(failed ? { ok: false as const, error: failed } : { ok: true as const }), accept ? 'Oldim: qarz kamaydi.' : 'Filialga «olmadim» deb yuborildi.')) {
+			setRejecting(null)
+			setReason('')
+			await Promise.all([incoming.reload(), refreshBookflow()])
+		}
 	}
 
 	async function voidPayment(id: string, label: string) {
@@ -73,7 +66,6 @@ export default function WarehousePayments() {
 	return <div className="bf-view">
 		<PageHead icon={ReceiptText} title="Filiallardan tölovlar">
 			<button type="button" className="bf-btn is-ghost" onClick={() => { setTerm(String(state.paymentTermDays)); setEditingTerm(true) }} title="Kitob yuborilganda filialga beriladigan standart muddat"><Settings2 size={14} /> Muddat: {state.paymentTermDays} kun</button>
-			<button type="button" className="bf-btn" onClick={() => startPayment()} disabled={state.branches.length === 0}><HandCoins size={14} /> Tölov qabul qiliş</button>
 		</PageHead>
 
 		<section className="bf-kpis is-three" aria-label="Tölov körsatkiçlari">
@@ -82,12 +74,33 @@ export default function WarehousePayments() {
 			<Kpi label="TOPSHIRILGAN" value={formatSum(handedOverTotal(state.payments, null))} unit="söm" icon={<Landmark size={14} />} foot={<>{paid.length} ta jönatma töliq yopilgan</>} />
 		</section>
 
+		<section className="bf-panel">
+			<header className="bf-panel-head"><h2>Filial «berdim» degan pullar</h2><span className="bf-faint">Pulni olgan bölsangiz «Oldim» ni bosing: qarz şunda kamayadi</span></header>
+			<div className="bf-table-wrap">
+				<table className="bf-data-table is-flush">
+					<thead><tr><th>Filial</th><th>Kim berdi</th><th>Sana</th><th className="is-num">Summa</th><th className="bf-col-act"><span className="bf-sr">Amallar</span></th></tr></thead>
+					<tbody>{waiting.map(item => <tr key={item.id}>
+						<td><span className="bf-strong">{branchName(state, item.branchId)}</span>{item.note && <small className="bf-sub">{item.note}</small>}</td>
+						<td>{item.by ?? '—'}</td>
+						<td className="bf-nowrap">{fmtDate(item.paidOn)}</td>
+						<td className="is-num bf-nowrap"><b>{formatSum(item.amount)}</b> <small className="bf-faint">söm</small></td>
+						<td className="bf-nowrap" style={{ textAlign: 'right' }}>
+							<button type="button" className="bf-btn is-ghost is-quiet" onClick={() => { setRejecting(item); setReason('') }}><X size={12} /> Olmadim</button>{' '}
+							<button type="button" className="bf-btn" onClick={() => decide(item, true)}><Check size={14} /> Oldim</button>
+						</td>
+					</tr>)}</tbody>
+				</table>
+				{incoming.items !== null && waiting.length === 0 && <div className="bf-empty">Tasdiq kutayotgan pul yöq.</div>}
+				{incoming.error && <div className="bf-empty">{incoming.error}</div>}
+			</div>
+		</section>
+
 		<div className="bf-two is-even">
 			<section className="bf-panel">
 				<header className="bf-panel-head"><h2>Filiallar böyiça</h2></header>
 				<div className="bf-table-wrap">
 					<table className="bf-data-table is-flush">
-						<thead><tr><th>Filial</th><th className="is-num">Qarz</th><th className="is-num">Filialda pul</th><th className="bf-col-act"><span className="bf-sr">Amallar</span></th></tr></thead>
+						<thead><tr><th>Filial</th><th className="is-num">Qarz</th><th className="is-num">Filialda pul</th><th className="is-num">Tasdiq kutmoqda</th></tr></thead>
 						<tbody>{state.branches.map(item => {
 							const late = overdueShipments(state.shipments, now, item.id)
 							const debt = debtOf(item.id)
@@ -95,26 +108,26 @@ export default function WarehousePayments() {
 								<td><span className="bf-strong">{item.name}</span>{late.length > 0 && <span className="bf-tag is-danger"><AlertTriangle size={10} />{late.length} ta keçikkan</span>}</td>
 								<td className="is-num bf-nowrap">{debt > 0 ? <b>{formatSum(debt)}</b> : <span className="bf-faint">0</span>} <small className="bf-faint">söm</small></td>
 								<td className="is-num bf-nowrap" title="Filial öquvçilardan yiğgan, lekin hali topşirmagan pul">{formatSum(cashInHand(state.sales, state.payments, item.id))} <small className="bf-faint">söm</small></td>
-								<td className="bf-col-act">{debt > 0 && <button type="button" className="bf-btn is-ghost is-quiet" onClick={() => startPayment(item.id)}><HandCoins size={12} /> Tölov</button>}</td>
+								<td className="is-num bf-nowrap">{waitingOf(item.id) > 0 ? <span className="bf-tag is-warn"><Hourglass size={10} />{formatSum(waitingOf(item.id))}</span> : <span className="bf-faint">—</span>}</td>
 							</tr>
 						})}</tbody>
 					</table>
 				</div>
 			</section>
 			<section className="bf-panel">
-				<header className="bf-panel-head"><h2>Qabul qilingan tölovlar</h2><span className="bf-faint">{history.length} ta</span></header>
+				<header className="bf-panel-head"><h2>Olingan pullar</h2><span className="bf-faint">{history.length} ta</span></header>
 				<div className="bf-table-wrap bf-scroll">
 					<table className="bf-data-table is-flush is-fixed">
 						<colgroup><col style={{ width: '26%' }} /><col style={{ width: '38%' }} /><col style={{ width: '28%' }} /><col style={{ width: '8%' }} /></colgroup>
-						<thead><tr><th>Sana</th><th>Filial</th><th className="is-num">Summa</th><th className="bf-col-act"><span className="bf-sr">Amallar</span></th></tr></thead>
+						<thead><tr><th>Sana</th><th>Filial → kim oldi</th><th className="is-num">Summa</th><th className="bf-col-act"><span className="bf-sr">Amallar</span></th></tr></thead>
 						<tbody>{history.map(item => <tr key={item.id}>
 							<td className="bf-nowrap">{fmtDate(item.paidOn)}</td>
-							<td className="bf-cell-books" title={item.note || undefined}><span className="bf-strong">{branchName(state, item.branchId)}</span>{item.note && <small className="bf-sub">{item.note}</small>}</td>
+							<td className="bf-cell-books" title={item.note || undefined}><span className="bf-strong">{branchName(state, item.branchId)}</span><small className="bf-sub">→ {receiverLabel(item)}{item.note ? ` · ${item.note}` : ''}</small></td>
 							<td className="is-num bf-nowrap"><b>{formatSum(item.amount)}</b> <small className="bf-faint">söm</small></td>
-							<td className="bf-col-act"><RowMenu items={[{ label: 'Tölovni bekor qiliş', icon: Undo2, danger: true, onClick: () => voidPayment(item.id, `${branchName(state, item.branchId)} · ${fmtDate(item.paidOn)} · ${formatSum(item.amount)} söm`) }]} /></td>
+							<td className="bf-col-act">{isAdmin && <RowMenu items={[{ label: 'Tölovni bekor qiliş', icon: Undo2, danger: true, onClick: () => voidPayment(item.id, `${branchName(state, item.branchId)} · ${fmtDate(item.paidOn)} · ${formatSum(item.amount)} söm`) }]} />}</td>
 						</tr>)}</tbody>
 					</table>
-					{history.length === 0 && <div className="bf-empty">Hali tölov yozilmagan.</div>}
+					{history.length === 0 && <div className="bf-empty">Hali pul olinmagan.</div>}
 				</div>
 			</section>
 		</div>
@@ -155,21 +168,13 @@ export default function WarehousePayments() {
 			{shown.length === 0 && <div className="bf-empty">Bu bölimda jönatma yöq.</div>}
 		</div>
 
-		{paying && <Modal kicker="FILIALDAN PUL" title="Tölov qabul qiliş" onClose={() => setPaying(false)}>
-			<form onSubmit={submit}>
-				<label className="bf-field"><span className="bf-field-label">Filial</span>
-					<select required value={payBranch} onChange={event => pickBranch(event.target.value)}>
-						{state.branches.map(item => <option key={item.id} value={item.id}>{item.name} · qarz {formatSum(debtOf(item.id))} söm</option>)}
-					</select>
-				</label>
-				<label className="bf-field"><span className="bf-field-label">Topşirilgan pul (söm) <span className="bf-optional">qarz {formatSum(debtOf(payBranch))}</span></span>
-					<MoneyInput decimals required autoFocus min={1} max={debtOf(payBranch)} value={amount} onChange={event => setAmount(event.target.value)} />
-				</label>
-				<label className="bf-field"><span className="bf-field-label">Sana</span><DayInput required max={isoDate(now)} value={paidOn} onChange={(v) => setPaidOn(v)} /></label>
-				<label className="bf-field"><span className="bf-field-label">Izoh <span className="bf-optional">(ixtiyoriy)</span></span><input value={note} onChange={event => setNote(event.target.value)} maxLength={300} placeholder="Masalan, naqd, kassaga topşirildi" /></label>
+		{rejecting && <Modal kicker="FILIAL PULI" title="Pulni olmadim" onClose={() => setRejecting(null)}>
+			<form onSubmit={event => { event.preventDefault(); void decide(rejecting, false, reason) }}>
+				<p className="bf-note">{branchName(state, rejecting.branchId)} · {formatSum(rejecting.amount)} söm. Filialga sababi yuboriladi, qarz kamaymaydi.</p>
+				<label className="bf-field"><span className="bf-field-label">Sababi</span><input required autoFocus maxLength={300} value={reason} onChange={event => setReason(event.target.value)} placeholder="Masalan, pul kam keldi" /></label>
 				<footer className="bf-modal-foot">
-					<button type="button" className="bf-btn is-ghost" onClick={() => setPaying(false)}>Bekor qiliş</button>
-					<button type="submit" className="bf-btn" disabled={debtOf(payBranch) <= 0}><HandCoins size={14} /> Yoziş</button>
+					<button type="button" className="bf-btn is-ghost" onClick={() => setRejecting(null)}>Bekor qiliş</button>
+					<button type="submit" className="bf-btn" disabled={!reason.trim()}>Yuboriş</button>
 				</footer>
 			</form>
 		</Modal>}

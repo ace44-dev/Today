@@ -38,3 +38,9 @@ export function openPlanPeriods(today: string, graceDays: number): string[] {
   const prev = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
   return [prev, current];
 }
+
+/** Bosh moliyachi plan foizi: moliyachilar foizlarining o'rtachasi (har biri 0–100 oralig'ida). Moliyachi bo'lmasa 0. */
+export function averagePercent(percents: number[]): number {
+  const list = percents.filter(Number.isFinite).map((p) => Math.min(100, Math.max(0, p)));
+  return list.length ? list.reduce((sum, p) => sum + p, 0) / list.length : 0;
+}
