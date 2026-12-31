@@ -12,9 +12,9 @@ import { AUDIO_MAX_BYTES, DOCUMENT_MAX_BYTES, IMAGE_MAX_BYTES, UploadsService, V
 export class UploadsController {
   constructor(private readonly uploads: UploadsService) {}
 
-  /** Yo'riqnoma videosi: faqat HR va superadmin. */
+  /** Yo'riqnoma videosi (HR) va vazifa bosqichiga biriktiriladigan video (vazifa beruvchilar). */
   @Post('video')
-  @Roles('superadmin', 'hr')
+  @Roles('superadmin', 'hr', 'manager', 'head_manager', 'head_teacher', 'chief_accountant')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: VIDEO_MAX_BYTES, files: 1 } }))
   video(@UploadedFile() file?: Express.Multer.File) {
@@ -37,9 +37,9 @@ export class UploadsController {
     return this.uploads.save(file, 'document');
   }
 
-  /** Yo'riqnoma darslari uchun Word, Excel va PowerPoint fayllar. */
+  /** Yo'riqnoma darslari va vazifa bosqichlari uchun Word, Excel va PowerPoint fayllar. */
   @Post('office')
-  @Roles('superadmin', 'hr')
+  @Roles('superadmin', 'hr', 'manager', 'head_manager', 'head_teacher', 'chief_accountant')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1 } }))
   office(@UploadedFile() file?: Express.Multer.File) {

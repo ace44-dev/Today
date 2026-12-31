@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpenCheck, CalendarRange, ClipboardList, CircleHelp, ChevronDown, ExternalLink, FilePenLine, LayoutDashboard, ListPlus, PanelLeftClose, PanelLeftOpen, MessageSquarePlus, Landmark } from 'lucide-react';
+import { BookOpenCheck, CalendarRange, ClipboardList, CircleHelp, ChevronDown, ExternalLink, FilePenLine, LayoutDashboard, ListPlus, PanelLeftClose, PanelLeftOpen, MessageSquarePlus, Landmark, ClipboardCheck } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
@@ -52,9 +52,10 @@ export default function AuthorShell() {
     { label: 'Fanlar', path: `${base}/subjects`, icon: ListPlus, end: false },
   ];
   const planItem = { label: 'Kurs rejasi', path: `${base}/course-plans`, icon: BookOpenCheck, end: false };
+  const tasksItem = { label: 'Vazifalar', path: `${base}/tasks`, icon: ClipboardCheck, end: false };
   const ticketsItem = { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false };
   const creditItem = { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false };
-  const items = [...bankItems, ...examItems, planItem, ticketsItem, creditItem];
+  const items = [...bankItems, ...examItems, planItem, tasksItem, ticketsItem, creditItem];
   const inExams = examItems.some((item) => pathname.startsWith(item.path));
   const examsShown = examsOpen || inExams;
   const bankShown = bankOpen || !inExams;
@@ -113,6 +114,15 @@ export default function AuthorShell() {
               <span>{planItem.label}</span>
             </NavLink>
           </div>
+          <div className="mg-nav-group">
+            <div className="mg-nav-title">ISH</div>
+            {[tasksItem, ticketsItem, creditItem].map(({ label, path, icon: Icon }) => (
+              <NavLink key={path} to={path} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
+                <Icon size={20} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </div>
         </nav>
 
         <div className="mg-side-foot">
@@ -148,7 +158,7 @@ export default function AuthorShell() {
             <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
-            <NotificationBell />
+            <NotificationBell tasksHref={`${base}/tasks`} />
             <span className="mg-role"><i />{roleLabel}</span>
           </div>
         </header>

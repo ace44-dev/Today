@@ -5,6 +5,7 @@ import { getMyRetakes, retakeDone, type Makeup } from '../makeups/makeupsApi';
 import { getCoursePlan, listCoursePlans, type CoursePlan, type CoursePlanSummary } from '../services/coursePlansApi';
 import { cancelCredit, getMyCredit, requestCredit, STATUS_LABEL as CREDIT_STATUS, type CreditLoan, type CreditProfile } from '../services/creditsApi';
 import { TaskImageGallery } from '../components/TaskImages';
+import { StepFiles } from '../components/TaskFiles';
 import { ConfirmSheet, Empty, Loading, Notice, Sheet } from './mobile/ui';
 import { haptic } from './mobile/telegramChrome';
 import './mobile-extras.css';
@@ -75,7 +76,7 @@ export function MobileTasks({ onCount }: { onCount?: (open: number) => void }) {
                 const isDone = Boolean(step.completedAt); const isNext = step.id === next?.id;
                 return <li key={step.id} className={isDone ? 'is-done' : isNext ? 'is-next' : 'is-locked'}>
                   <span className="mx-step-mark">{isDone ? <Check size={14} /> : isNext ? step.position : <Lock size={12} />}</span>
-                  <span className="mx-step-t">{step.title}{isDone && step.completedAt && <small>{shortDate(step.completedAt)}</small>}</span>
+                  <span className="mx-step-t">{step.title}{isDone && step.completedAt && <small>{shortDate(step.completedAt)}</small>}<StepFiles files={step.files} /></span>
                   {isNext && <button type="button" className="mx-pill" onClick={() => setConfirm({ task, stepId: step.id, title: step.title })}>Bajarildi</button>}
                 </li>;
               })}

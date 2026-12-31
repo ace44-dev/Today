@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert, Gauge } from 'lucide-react';
+import { Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert, Gauge, ClipboardCheck } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
@@ -39,6 +39,7 @@ export default function AccountantShell() {
     { label: 'Hamkor mukofotlari', path: `${base}/partner-rewards`, icon: Handshake, end: false },
     { label: 'Davlat loyihalari (2+6)', path: `${base}/projects`, icon: Scale, end: false },
     { label: 'Röyxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
+    { label: 'Vazifalar', path: `${base}/tasks`, icon: ClipboardCheck, end: false },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false },
     { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false },
     ...(user?.role === 'chief_accountant' ? [{ label: 'Avans / Qarz so‘rovlari', path: `${base}/credits`, icon: Landmark, end: false }] : []),
@@ -111,7 +112,7 @@ export default function AccountantShell() {
             <HeaderMonthStats compact={getUserRole() === 'accountant'} />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
-            <NotificationBell />
+            <NotificationBell tasksHref={`${base}/tasks`} />
             <span className="mg-role"><i />{roleLabel}</span>
           </div>
         </header>

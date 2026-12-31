@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarClock, Check, ChevronRight, ClipboardCheck, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, ClipboardCheck, ClipboardList, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { getAdminUser } from "../services/auth";
 import {
   completeTaskStep,
@@ -13,13 +13,19 @@ import {
   type Task,
   type TaskAssignee,
   type TaskStatus,
+  type TaskFile,
+  type TaskTemplate,
+  createTaskTemplate,
+  getTaskTemplates,
 } from "../services/tasksApi";
+import { TaskTemplatesDialog } from "./TaskTemplates";
 import AssigneePicker from "./AssigneePicker";
 import { FilterSelect } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, Drawer, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
 import MoneyInput from "../components/MoneyInput";
 import { TaskImageGallery, TaskImagePicker } from "../components/TaskImages";
+import { StepFiles, StepFilesPicker } from "../components/TaskFiles";
 import DayInput from "../components/DayInput";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -207,6 +213,7 @@ function StepList({ task, canAct, busy, onComplete }: { task: Task; canAct: bool
               ) : isNext ? (
                 <span className="-mt-1 block text-xs font-semibold text-green-700">Navbatdagi bosqiç</span>
               ) : null}
+              <StepFiles files={step.files} />
               {actionable && (
                 <button type="button" disabled={busy} onClick={() => onComplete(step.id)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-green-700 disabled:opacity-60">
                   <Check size={15} strokeWidth={3} /> Bajarildi deb belgilaş
@@ -341,17 +348,34 @@ function TaskDrawer({ task, isAdmin, onClose, onChanged, onError, onEdit }: { ta
 const KPI_ROLES = ["manager", "examiner", "teacher", "author", "warehouse", "branch", "yurist", "accountant", "support_teacher"];
 
 /** Yangi vazifa yoki (task berilsa) mavjudini tahrirlash: bajarilgan bosqichlar o'zgarmaydi, yangilari oxiriga qo'shiladi. */
-function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assignees: TaskAssignee[]; onClose: () => void; onSaved: () => void }) {
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [description, setDescription] = useState(task?.description ?? "");
-  const [images, setImages] = useState<string[]>(task?.images ?? []);
+/** Bugundan `days` kun keyingi sana (YYYY-MM-DD, mahalliy vaqt). */
+function dateAfter(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function TaskDialog({ task, assignees, templates = [], fromTemplate, onClose, onSaved, onTemplateSaved }: {
+  task?: Task;
+  assignees: TaskAssignee[];
+  templates?: TaskTemplate[];
+  fromTemplate?: TaskTemplate;
+  onClose: () => void;
+  onSaved: () => void;
+  onTemplateSaved?: (template: TaskTemplate) => void;
+}) {
+  const [title, setTitle] = useState(task?.title ?? fromTemplate?.title ?? "");
+  const [description, setDescription] = useState(task?.description ?? fromTemplate?.description ?? "");
+  const [images, setImages] = useState<string[]>(task?.images ?? fromTemplate?.images ?? []);
+  const [templateId, setTemplateId] = useState(fromTemplate ? String(fromTemplate.id) : "");
+  const [saveTemplate, setSaveTemplate] = useState(false);
   const me = getAdminUser();
   const isSuper = me?.role === "superadmin";
   const [target, setTarget] = useState<"person" | "role">("person");
   const [assigneeId, setAssigneeId] = useState(task ? String(task.assigneeId) : "");
   const [assigneeRole, setAssigneeRole] = useState("");
-  const [kpi, setKpi] = useState(task && task.kpiAmount > 0 ? String(task.kpiAmount) : "");
-  const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
+  const [kpi, setKpi] = useState(task && task.kpiAmount > 0 ? String(task.kpiAmount) : fromTemplate && fromTemplate.kpiAmount > 0 && isSuper ? String(fromTemplate.kpiAmount) : "");
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? (fromTemplate?.dueDays != null ? dateAfter(fromTemplate.dueDays) : ""));
   const withKpi = (Number(kpi) || 0) > 0;
   const roleOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -359,15 +383,36 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
     return [...counts.entries()];
   }, [assignees, withKpi]);
   const kpiEditable = isSuper && (!task || (task.status !== "completed" && !task.kpiAwarded));
-  const [steps, setSteps] = useState<string[]>(task ? [] : ["", ""]);
+  const [steps, setSteps] = useState<Array<{ title: string; files: TaskFile[] }>>(
+    task ? [] : fromTemplate ? fromTemplate.steps.map((step) => ({ title: step.title, files: [...step.files] })) : [{ title: "", files: [] }, { title: "", files: [] }],
+  );
+
+  /** Tayyor vazifani tanlasa, oyna shu bilan to'ladi; keyin xohlagancha o'zgartirsa bo'ladi. */
+  function applyTemplate(id: string) {
+    setTemplateId(id);
+    const chosen = templates.find((item) => String(item.id) === id);
+    if (!chosen) return;
+    setTitle(chosen.title);
+    setDescription(chosen.description);
+    setImages([...chosen.images]);
+    setSteps(chosen.steps.map((step) => ({ title: step.title, files: [...step.files] })));
+    setDueDate(chosen.dueDays != null ? dateAfter(chosen.dueDays) : "");
+    if (isSuper) setKpi(chosen.kpiAmount > 0 ? String(chosen.kpiAmount) : "");
+    setSaveTemplate(false);
+  }
+  const [oldFiles, setOldFiles] = useState<Record<number, TaskFile[]>>(() => Object.fromEntries((task?.steps ?? []).map((step) => [step.id, step.files ?? []])));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const setStep = (index: number, value: string) => setSteps((current) => current.map((item, i) => (i === index ? value : item)));
+  const setStep = (index: number, patch: Partial<{ title: string; files: TaskFile[] }>) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const cleaned = steps.map((step) => step.trim()).filter(Boolean);
+    const cleaned = steps.map((step) => ({ title: step.title.trim(), files: step.files })).filter((step) => step.title);
+    if (steps.some((step) => !step.title.trim() && step.files.length)) return setError("Fayl biriktirilgan bosqiçga nom yozing.");
+    const stepFiles = (task?.steps ?? [])
+      .filter((step) => JSON.stringify(step.files ?? []) !== JSON.stringify(oldFiles[step.id] ?? []))
+      .map((step) => ({ id: step.id, files: oldFiles[step.id] ?? [] }));
     if (target === "person" && !assigneeId) return setError("Xodimni tanlang.");
     if (target === "role" && !assigneeRole) return setError("Rolni tanlang.");
     const kpiValue = Number(kpi) || 0;
@@ -383,17 +428,27 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
           assigneeId: Number(assigneeId),
           ...(kpiEditable && kpiValue !== task.kpiAmount ? { kpiAmount: kpiValue } : {}),
           dueDate,
-          addSteps: cleaned.map((item) => ({ title: item })),
+          addSteps: cleaned.map((item) => ({ title: item.title, ...(item.files.length ? { files: item.files } : {}) })),
+          ...(stepFiles.length ? { stepFiles } : {}),
           images,
         });
       } else {
+        if (saveTemplate) {
+          // Avval tayyor vazifa: u saqlanmasa, vazifa ham berilmaydi (qayta bosganda ikki marta berilib qolmasin).
+          const due = dueDate ? Math.max(0, Math.round((new Date(`${dueDate}T12:00:00`).getTime() - new Date(`${dateAfter(0)}T12:00:00`).getTime()) / 86_400_000)) : null;
+          onTemplateSaved?.(await createTaskTemplate({
+            title: title.trim(), description: description.trim(), images, steps: cleaned, dueDays: due,
+            ...(isSuper ? { kpiAmount: kpiValue } : {}),
+          }));
+          setSaveTemplate(false);
+        }
         await createTask({
           title: title.trim(),
           description: description.trim() || undefined,
           ...(target === "role" ? { assigneeRole } : { assigneeId: Number(assigneeId) }),
           ...(isSuper && kpiValue > 0 ? { kpiAmount: kpiValue } : {}),
           dueDate: dueDate || undefined,
-          steps: cleaned.map((item) => ({ title: item })),
+          steps: cleaned.map((item) => ({ title: item.title, ...(item.files.length ? { files: item.files } : {}) })),
           ...(images.length ? { images } : {}),
         });
       }
@@ -408,6 +463,16 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
   return (
     <Dialog title={task ? "Vazifani tahrirlaş" : "Yangi vazifa"} onClose={onClose} onSubmit={submit} wide>
       {error && <ErrorNote message={error} />}
+      {!task && templates.length > 0 && (
+        <label className="block rounded-xl border border-green-200 bg-green-50/60 p-3 text-sm font-semibold text-gray-700">
+          Tayyor vazifadan töldiriş
+          <select className={`${inputClass} mt-1`} value={templateId} onChange={(event) => applyTemplate(event.target.value)}>
+            <option value="">Tanlang… ({templates.length} ta)</option>
+            {templates.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">Tanlasangiz, nom, bosqiçlar va fayllar özi töladi. Keyin xohlagancha özgartiring.</span>
+        </label>
+      )}
       <label className="block text-sm font-semibold text-gray-700">
         Vazifa nomi
         <input className={`${inputClass} mt-1`} value={title} onChange={(event) => setTitle(event.target.value)} required minLength={2} maxLength={200} placeholder="Masalan: Yangi guruhlarni şakllantiriş" />
@@ -455,29 +520,43 @@ function TaskDialog({ task, assignees, onClose, onSaved }: { task?: Task; assign
         <legend className="mb-2 text-sm font-semibold text-gray-700">Bosqiçlar (ketma-ket bajariladi)</legend>
         <ol className="space-y-2">
           {task?.steps.map((step) => (
-            <li key={step.id} className="flex items-center gap-2">
-              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${step.completedAt ? "bg-[#ff3b47] text-white" : "bg-gray-100 text-gray-600"}`}>{step.position}</span>
-              <span className="flex-1 rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm text-gray-600">{step.title}{step.completedAt && " ✓"}</span>
+            <li key={step.id} className="flex items-start gap-2">
+              <span className={`mt-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${step.completedAt ? "bg-[#ff3b47] text-white" : "bg-gray-100 text-gray-600"}`}>{step.position}</span>
+              <div className="min-w-0 flex-1">
+                <span className="block rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm text-gray-600">{step.title}{step.completedAt && " ✓"}</span>
+                <StepFilesPicker label={`${step.position}-bosqiç`} value={oldFiles[step.id] ?? []} onChange={(files) => setOldFiles((current) => ({ ...current, [step.id]: files }))} />
+              </div>
             </li>
           ))}
           {steps.map((step, index) => (
-            <li key={index} className="flex items-center gap-2">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-100 text-xs font-bold text-green-700">{(task?.steps.length ?? 0) + index + 1}</span>
-              <input className={inputClass} value={step} onChange={(event) => setStep(index, event.target.value)} maxLength={200} placeholder={`${(task?.steps.length ?? 0) + index + 1}-bosqich`} aria-label={`${(task?.steps.length ?? 0) + index + 1}-bosqich`} />
+            <li key={index} className="flex items-start gap-2">
+              <span className="mt-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-100 text-xs font-bold text-green-700">{(task?.steps.length ?? 0) + index + 1}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+  <input className={inputClass} value={step.title} onChange={(event) => setStep(index, { title: event.target.value })} maxLength={200} placeholder={`${(task?.steps.length ?? 0) + index + 1}-bosqich`} aria-label={`${(task?.steps.length ?? 0) + index + 1}-bosqich`} />
               {(task || steps.length > 1) && (
                 <button type="button" onClick={() => setSteps((current) => current.filter((_, i) => i !== index))} aria-label={`${index + 1}-bosqichni olib tashlash`} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100">
                   <X size={16} />
                 </button>
               )}
+                </div>
+                <StepFilesPicker label={`${(task?.steps.length ?? 0) + index + 1}-bosqiç`} value={step.files} onChange={(files) => setStep(index, { files })} />
+              </div>
             </li>
           ))}
         </ol>
         {(task?.steps.length ?? 0) + steps.length < 30 && (
-          <button type="button" onClick={() => setSteps((current) => [...current, ""])} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline">
+          <button type="button" onClick={() => setSteps((current) => [...current, { title: "", files: [] }])} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline">
             <Plus size={15} /> Bosqiç qöşiş
           </button>
         )}
       </fieldset>
+      {!task && !templateId && (
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" className="h-4 w-4 accent-green-600" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} />
+          Tayyor vazifalarga ham saqlaş (keyin qayta yozmaslik uçun)
+        </label>
+      )}
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className={secondaryButton} onClick={onClose}>Bekor qiliş</button>
         <button type="submit" className={primaryButton} disabled={saving}>{saving ? "Saqlanmoqda…" : task ? "Saqlaş" : "Vazifani beriş"}</button>
@@ -614,6 +693,14 @@ function StaffSummary({ stats, selectedId, onSelect }: { stats: TaskStats; selec
   );
 }
 
+/** Kim kimga vazifa beradi (serverdagi ASSIGNER_TARGETS bilan bir xil). */
+const GIVES_TO: Record<string, string> = {
+  manager: "öqituvçilarga",
+  head_manager: "menejer, imtihonçi va öqituvçilarga",
+  head_teacher: "öqituvçi va support öqituvçilarga",
+  chief_accountant: "moliyaçilarga",
+};
+
 export default function TasksPage() {
   const role = getAdminUser()?.role;
   const isSuperadmin = role === "superadmin";
@@ -622,7 +709,9 @@ export default function TasksPage() {
   const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [dialog, setDialog] = useState<Task | "new" | null>(null);
+  const [dialog, setDialog] = useState<Task | "new" | { template: TaskTemplate } | null>(null);
+  const [templates, setTemplates] = useState<TaskTemplate[]>([]);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [assigneeId, setAssigneeId] = useState("");
   const [query, setQuery] = useState("");
@@ -650,6 +739,7 @@ export default function TasksPage() {
 
   useEffect(() => {
     if (isAdmin) getTaskAssignees().then(setAssignees).catch(() => undefined);
+    if (isAdmin) getTaskTemplates().then(setTemplates).catch(() => undefined);
   }, [isAdmin]);
 
   const counts = useMemo<Record<Filter, number>>(() => ({
@@ -679,10 +769,11 @@ export default function TasksPage() {
       <PageHeader
         icon={<ClipboardCheck size={24} />}
         title="Vazifalar"
-        description={isSuperadmin ? "Xodimlarga bosqiçma-bosqiç vazifa bering va bajarilişini kuzating." : isAdmin ? "Yoshulli bergan vazifalarni bajaring, öqituvçilarga esa özingiz vazifa bering." : "Sizga berilgan vazifalar va ularning bosqiçlari."}
+        description={isSuperadmin ? "Xodimlarga bosqiçma-bosqiç vazifa bering va bajarilişini kuzating." : isAdmin ? `Yoshulli bergan vazifalarni bajaring, ${GIVES_TO[role ?? ""] ?? "xodimlarga"} esa özingiz vazifa bering.` : "Sizga berilgan vazifalar va ularning bosqiçlari."}
         actions={
           <>
             <button type="button" className={secondaryButton} onClick={() => void load()} aria-label="Yangilaş" disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
+            {isAdmin && <button type="button" className={secondaryButton} onClick={() => setTemplatesOpen(true)}><ClipboardList size={17} /> Tayyor vazifalar{templates.length ? ` (${templates.length})` : ""}</button>}
             {isAdmin && <button type="button" className={primaryButton} onClick={() => setDialog("new")}><Plus size={17} /> Yangi vazifa</button>}
           </>
         }
@@ -746,7 +837,25 @@ export default function TasksPage() {
 
       {openTask && <TaskDrawer task={openTask} isAdmin={isAdmin} onClose={() => setOpenId(null)} onChanged={() => void load()} onError={setError} onEdit={() => setDialog(openTask)} />}
 
-      {dialog && <TaskDialog task={dialog === "new" ? undefined : dialog} assignees={assignees} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void load(); }} />}
+      {templatesOpen && (
+        <TaskTemplatesDialog
+          templates={templates}
+          onClose={() => setTemplatesOpen(false)}
+          onChanged={setTemplates}
+          onUse={(template) => { setTemplatesOpen(false); setDialog({ template }); }}
+        />
+      )}
+      {dialog && (
+        <TaskDialog
+          task={dialog === "new" || "template" in dialog ? undefined : dialog}
+          fromTemplate={dialog !== "new" && "template" in dialog ? dialog.template : undefined}
+          templates={templates}
+          assignees={assignees}
+          onClose={() => setDialog(null)}
+          onSaved={() => { setDialog(null); void load(); }}
+          onTemplateSaved={(saved) => setTemplates((current) => [...current, saved].sort((a, b) => a.title.localeCompare(b.title)))}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,35 @@
+/* Vazifa bosqichi fayllari: ko'rish (admin, ustoz, Telegram) va biriktirish (vazifa beruvchi). */
+.tf-view { display: inline-grid; width: 100%; gap: 8px; margin-top: 8px; text-decoration: none; }
+/* Bosqich qatorida fayl bo'lsa, belgi tepada tursin. */
+.tp-step:has(.tf-view), .mx-steps li:has(.tf-view) { align-items: flex-start; }
+.tp-step:has(.tf-view) .tp-step-title { padding-top: 4px; }
+.tf-video { margin: 0; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 12px; background: #0f172a; }
+.tf-video video { display: block; width: 100%; max-height: 320px; background: #000; }
+.tf-video figcaption { padding: 6px 10px; background: #fff; color: #374151; font-size: 12.5px; font-weight: 600; }
+.tf-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tf-images li { aspect-ratio: 1; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 10px; background: #f3f4f6; }
+.tf-images a, .tf-images img { display: block; width: 100%; height: 100%; }
+.tf-images img { object-fit: cover; }
+.tf-images a:hover img { opacity: .9; }
+.tf-docs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tf-docs a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #111827; text-decoration: none; }
+.tf-docs a:hover { border-color: #15803d; background: #f0fdf4; }
+.tf-doc-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #eef2ff; color: #3730a3; }
+.tf-doc-name { display: grid; min-width: 0; flex: 1; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.tf-doc-name small { color: #6b7280; font-size: 11.5px; font-weight: 500; }
+.tf-doc-dl { flex: none; color: #6b7280; }
+
+.tf-picker { display: grid; gap: 6px; margin-top: 6px; }
+.tf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tf-chips li { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; padding: 3px 4px 3px 3px; border: 1px solid #e5e7eb; border-radius: 9px; background: #f9fafb; font-size: 12.5px; }
+.tf-chips img { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
+.tf-chip-kind { padding: 4px 6px; border-radius: 6px; background: #e0e7ff; color: #3730a3; font-size: 11px; font-weight: 700; }
+.tf-chip-kind.is-video { background: #fee2e2; color: #991b1b; }
+.tf-chip-kind.is-pdf { background: #fef3c7; color: #92400e; }
+.tf-chip-name { min-width: 0; overflow: hidden; color: #374151; text-overflow: ellipsis; white-space: nowrap; }
+.tf-chips button { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: #6b7280; cursor: pointer; }
+.tf-chips button:hover { background: #fee2e2; color: #b42318; }
+.tf-add { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 4px 10px; border: 1px dashed #cbd5e1; border-radius: 9px; background: #fff; color: #15803d; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.tf-add:hover:not(:disabled) { border-color: #15803d; background: #f0fdf4; }
+.tf-add:disabled { color: #9ca3af; cursor: not-allowed; }
+.tf-error { margin: 0; color: #b42318; font-size: 12.5px; }

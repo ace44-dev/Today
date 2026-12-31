@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Banknote, CalendarClock, CalendarRange, ClipboardList, ExternalLink, GraduationCap, PanelLeftClose, PanelLeftOpen, RotateCcw, MessageSquarePlus, Landmark } from 'lucide-react';
+import { Banknote, CalendarClock, CalendarRange, ClipboardList, ExternalLink, GraduationCap, PanelLeftClose, PanelLeftOpen, RotateCcw, MessageSquarePlus, Landmark, ClipboardCheck } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
@@ -33,6 +33,7 @@ export default function SupportShell() {
     { label: 'Yozilganlar', path: `${base}/bookings`, icon: CalendarClock },
     { label: 'Haftalik sörovnoma', path: `${base}/weekly-review`, icon: ClipboardList },
     { label: 'Oyligim', path: `${base}/earnings`, icon: Banknote },
+    { label: 'Vazifalar', path: `${base}/tasks`, icon: ClipboardCheck },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
     { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark },
   ];
@@ -95,7 +96,7 @@ export default function SupportShell() {
             <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
-            <NotificationBell />
+            <NotificationBell tasksHref={`${base}/tasks`} />
             <span className="mg-role"><i />{roleLabel}</span>
           </div>
         </header>

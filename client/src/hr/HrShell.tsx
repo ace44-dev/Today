@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet, MessageSquarePlus, Landmark, ShieldAlert } from 'lucide-react';
+import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet, MessageSquarePlus, Landmark, ShieldAlert, ClipboardCheck } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
 import HeaderMonthStats from '../components/HeaderMonthStats';
+import NotificationBell from '../components/NotificationBell';
 
 const ROLE_LABEL = { hr: 'HR', superadmin: 'Yoshulli' } as const;
 const COLLAPSE_KEY = 'mg-collapsed';
@@ -36,6 +37,7 @@ export default function HrShell() {
     { label: 'Yo‘riqnoma', hint: 'Xodimlar uçun: darslar va imtihon', path: `${base}/guides`, icon: BookOpen },
     { label: 'Natijalar', path: `${base}/results`, icon: ChartColumn },
     { label: 'Sozlamalar', path: `${base}/settings`, icon: Settings2 },
+    { label: 'Vazifalar', path: `${base}/tasks`, icon: ClipboardCheck },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
     { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark },
     ...(user?.role === 'examiner' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert }] : []),
@@ -99,6 +101,7 @@ export default function HrShell() {
           <div className="mg-topbar-right">
             <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
+            <NotificationBell tasksHref={`${base}/tasks`} />
             <span className="mg-role"><i />{roleLabel}</span>
           </div>
         </header>

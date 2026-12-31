@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Check, ChevronDown, Lock, RefreshCw, User } from 'lucide-react';
 import { completeTaskStep, getTasks, type Task, type TaskStatus } from '../services/tasksApi';
 import { TaskImageGallery } from '../components/TaskImages';
+import { StepFiles } from '../components/TaskFiles';
 import './tp.css';
 
 const STATUS_LABEL: Record<TaskStatus, string> = { pending: 'Boşlanmagan', in_progress: 'Jarayonda', completed: 'Bajarilgan' };
@@ -109,7 +110,7 @@ function TaskCard({ task, onChanged }: { task: Task; onChanged: (task: Task) => 
           const isNext = step.id === next?.id;
           return <li key={step.id} className={`tp-step ${done ? 'is-done' : isNext ? 'is-next' : 'is-locked'}`}>
             <span className="tp-step-mark" aria-hidden="true">{done ? <Check size={14} strokeWidth={3} /> : isNext ? index + 1 : <Lock size={12} />}</span>
-            <span className="tp-step-title">{step.title}</span>
+            <span className="tp-step-title">{step.title}<StepFiles files={step.files} /></span>
             {done && step.completedAt && <time className="tp-step-time">{stamp(step.completedAt)}</time>}
             {isNext && (confirmId === step.id
               ? <span className="tp-step-confirm"><span>Bajarildimi?</span><button type="button" className="tp-btn is-primary" disabled={busy} onClick={() => void complete(step.id)}>Ha, bajarildi</button><button type="button" className="tp-btn" disabled={busy} onClick={() => setConfirmId(null)}>Yöq</button></span>

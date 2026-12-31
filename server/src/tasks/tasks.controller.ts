@@ -18,6 +18,9 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Roles, STAFF_ROLES } from '../auth/roles.js';
 import { CreateTaskDto, TasksService, UpdateTaskDto } from './tasks.service.js';
+import { TaskTemplateDto, TaskTemplatesService } from './task-templates.service.js';
+
+const ASSIGNERS = ['superadmin', 'manager', 'head_manager', 'head_teacher', 'chief_accountant'] as const;
 
 const STAFF = STAFF_ROLES.filter((role) => role !== 'tablet');
 
@@ -26,7 +29,32 @@ const STAFF = STAFF_ROLES.filter((role) => role !== 'tablet');
 @UseGuards(JwtAuthGuard, FilialOwnedGuard)
 @Controller()
 export class TasksController {
-  constructor(private readonly tasksService: TasksService) {}
+  constructor(private readonly tasksService: TasksService, private readonly templates: TaskTemplatesService) {}
+
+  /** Tayyor vazifalar (shablonlar): vazifa beruvchilar hammasini ko'radi va ishlatadi. */
+  @Get('task-templates')
+  @Roles(...ASSIGNERS)
+  listTemplates() {
+    return this.templates.list();
+  }
+
+  @Post('task-templates')
+  @Roles(...ASSIGNERS)
+  createTemplate(@Body() dto: TaskTemplateDto, @Req() request: AuthenticatedRequest) {
+    return this.templates.create(dto, request.user!);
+  }
+
+  @Patch('task-templates/:id')
+  @Roles(...ASSIGNERS)
+  updateTemplate(@Param('id', ParseIntPipe) id: number, @Body() dto: TaskTemplateDto, @Req() request: AuthenticatedRequest) {
+    return this.templates.update(id, dto, request.user!);
+  }
+
+  @Delete('task-templates/:id')
+  @Roles(...ASSIGNERS)
+  removeTemplate(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
+    return this.templates.remove(id, request.user!);
+  }
 
   @Get('tasks')
   @Roles(...STAFF)

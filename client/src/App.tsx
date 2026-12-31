@@ -301,6 +301,7 @@ function yuristRoutes(prefix: string) {
     <Route element={<YuristProtectedRoute />}>
       <Route path={prefix || '/'} element={<YuristShell />}>
         <Route index element={<LegalDashboardPage />} />
+        <Route path="tasks" element={<TasksPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="cases" element={<LegalCasesPage />} />
@@ -317,6 +318,7 @@ function hrRoutes(prefix: string) {
     <Route element={<HrProtectedRoute />}>
       <Route path={prefix || '/'} element={<HrShell />}>
         <Route index element={<Navigate to={getUserRole() === 'examiner' ? 'tests' : 'dashboard'} replace />} />
+        <Route path="tasks" element={<TasksPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="kpi-review" element={<KpiReviewPage />} />
@@ -350,6 +352,7 @@ function accountantRoutes(prefix: string) {
     <Route element={<AccountantProtectedRoute />}>
       <Route path={prefix || '/'} element={<AccountantShell />}>
         <Route index element={<AccountantDashboard />} />
+        <Route path="tasks" element={<TasksPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="kpi-review" element={<KpiReviewPage />} />
@@ -375,6 +378,7 @@ function supportRoutes(prefix: string) {
     <Route element={<SupportProtectedRoute />}>
       <Route path={prefix || '/'} element={<SupportShell />}>
         <Route index element={<MakeupsPage mode="support" />} />
+        <Route path="tasks" element={<TasksPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="profile" element={<ProfilePage />} />
@@ -394,6 +398,7 @@ function salesRoutes(prefix: string) {
         <Route index element={<LeadsPage />} />
         <Route path="campaigns" element={<CampaignsPage />} />
         <Route path="waiting-groups" element={<WaitingGroupsPage />} />
+        <Route path="tasks" element={<TasksPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="profile" element={<ProfilePage />} />
@@ -408,6 +413,7 @@ function authorRoutes(prefix: string) {
     <Route element={<AuthorProtectedRoute />}>
       <Route path={prefix || '/'} element={<AuthorShell />}>
         <Route index element={<AuthorDashboard />} />
+        <Route path="tasks" element={<TasksPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="credit" element={<MyCreditPage />} />
         <Route path="placement" element={<PlacementBankPage />} />

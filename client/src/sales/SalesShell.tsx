@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarRange, ExternalLink, GraduationCap, Hourglass, Link2, PanelLeftClose, PanelLeftOpen, PhoneCall, MessageSquarePlus, Landmark, UserRound } from 'lucide-react';
+import { CalendarRange, ExternalLink, GraduationCap, Hourglass, Link2, PanelLeftClose, PanelLeftOpen, PhoneCall, MessageSquarePlus, Landmark, UserRound, ClipboardCheck } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
@@ -32,6 +32,7 @@ export default function SalesShell() {
     { label: 'Leadlar (arizalar)', path: base || '/', icon: PhoneCall, end: true },
     { label: 'Reklama havolalari', path: `${base}/campaigns`, icon: Link2 },
     { label: 'Kutilayotgan guruhlar', path: `${base}/waiting-groups`, icon: Hourglass },
+    { label: 'Vazifalar', path: `${base}/tasks`, icon: ClipboardCheck },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus },
     { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark },
     { label: 'Profil', path: `${base}/profile`, icon: UserRound },
@@ -95,7 +96,7 @@ export default function SalesShell() {
             <HeaderMonthStats />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
-            <NotificationBell />
+            <NotificationBell tasksHref={`${base}/tasks`} />
             <span className="mg-role"><i />{roleLabel}</span>
           </div>
         </header>
