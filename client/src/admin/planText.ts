@@ -21,6 +21,16 @@ export type PlanNote = { tone: 'muted' | 'warn' | 'ok' | 'done'; text: string };
 /** Moliyachi uchun qisqa motivatsiya matni: reja foizi, KPI va keyingi qadam. */
 export function planNote(data: MonthPlan): PlanNote {
   const percent = data.percent.toFixed(1);
+  // Bosh moliyachi: foiz — moliyachilar o'rtachasi, KPI shundan.
+  if (data.percentKind === 'average') {
+    const head = `Moliyaçilar örtaça ${percent} %`;
+    if (data.kpiMax <= 0) return { tone: 'muted', text: `${head} · KPI summasi hali belgilanmagan` };
+    if (data.percent >= 100) return { tone: 'done', text: `${head} · KPI ${kpiMoney(data, data.kpiMax)} töliq sizniki` };
+    if (data.minPercent > 0 && data.percent < data.minPercent) {
+      return { tone: 'warn', text: `${head} · KPI ${data.minPercent} % dan boşlanadi: yana ${(data.minPercent - data.percent).toFixed(1)} % kerak` };
+    }
+    return { tone: 'ok', text: `${head} · KPI ${kpiMoney(data, data.kpiNow)} / ${kpiMoney(data, data.kpiMax)} · har 1 % +${kpiMoney(data, kpiPerPercent(data))}` };
+  }
   if (data.groups === 0) return { tone: 'muted', text: 'Sizga hali guruh biriktirilmagan' };
   if (data.kpiMax <= 0) return { tone: 'muted', text: `Reja ${percent} % · KPI summasi hali belgilanmagan` };
   if (data.percent >= 100) return { tone: 'done', text: `Reja bajarildi · KPI ${kpiMoney(data, data.kpiMax)} töliq sizniki` };

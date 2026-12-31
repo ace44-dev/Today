@@ -366,7 +366,7 @@ export default function PaperEditorPage() {
     if (!current) return null;
     setSaving(true); setError("");
     try {
-      const saved = await savePaper(current.id, { kind: current.kind, format: current.format ?? null, title: current.title, subject: current.subject, description: current.description, durationMin: current.durationMin, sections: current.sections });
+      const saved = await savePaper(current.id, { kind: current.kind, format: current.format ?? null, title: current.title, subject: current.subject, description: current.description, durationMin: current.durationMin, ...(current.audience === "staff" ? { passPercent: current.passPercent ?? null } : {}), sections: current.sections });
       draft.current = saved; setPaper(saved); setDirty(false); setNotice("Saqlandi.");
       return saved;
     } catch (cause) {
@@ -458,6 +458,7 @@ export default function PaperEditorPage() {
           <label>Imtihon nomi<input className={inputClass} maxLength={160} value={paper.title} onChange={(e) => touch({ title: e.target.value })} /></label>
           <label>Turi<select className={inputClass} value={paper.kind} onChange={(e) => touch({ kind: e.target.value as PaperKind })}>{(Object.keys(KIND_LABEL) as PaperKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
           <label>Davomiylik, daqiqa<input className={inputClass} type="number" min={1} max={600} value={paper.durationMin ?? ""} onChange={(e) => touch({ durationMin: e.target.value ? Number(e.target.value) : null })} /></label>
+          {paper.audience === "staff" && <label title="Imtihon ma'muriyat tomonidan ötkazilsa, şundan past natijaga jarima yoziladi. Jarima summasi Yoşulli Jarimalar bölimida belgilanadi.">Ötiş foizi, %<input className={inputClass} type="number" min={1} max={100} value={paper.passPercent ?? ""} onChange={(e) => touch({ passPercent: e.target.value ? Math.min(100, Math.max(1, Number(e.target.value))) : null })} placeholder="masalan 70" /></label>}
           <label className="is-wide">Tavsif (ixtiyoriy)<input className={inputClass} maxLength={2000} value={paper.description} onChange={(e) => touch({ description: e.target.value })} placeholder="Kimlar uçun, qanday ötkaziladi" /></label>
         </div>
         <p className="au-summary" title="Fan sahifadan olinadi va özgarmaydi"><b>{paper.subject}</b>{templateById(paper.format) ? ` · ${templateById(paper.format)?.label}` : ""} · {paper.sections.length} bölim · {totalQuestions} savol · {totalPoints} ball</p>

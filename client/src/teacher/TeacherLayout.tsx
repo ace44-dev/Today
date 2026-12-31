@@ -12,6 +12,8 @@ import '../admin/manager-glass.css';
 // Eski sahifalar hali shu uslublarga tayanadi; sahifalar yangilangach olib tashlanadi.
 import './teacher-shell.css';
 import './teacher.css';
+import SectionTabs from '../components/SectionTabs';
+import { activeTabs, inGroup, mergeNav, type NavMerge } from '../components/navTabs';
 import './teacher-ui.css';
 import './teacher-design.css';
 import './tp.css';
@@ -22,6 +24,7 @@ const navigation = [
     { label: 'Bugun', path: '/teacher/today', Icon: House },
     { label: 'Dars jadvali', path: '/teacher/schedule', Icon: CalendarDays },
     { label: 'Guruhlarim', path: '/teacher/groups', Icon: Users },
+    { label: 'Tugatilgan guruhlar', path: '/teacher/ended', Icon: GraduationCap },
     { label: 'Jurnal', path: '/teacher/journal', Icon: ClipboardCheck },
   ] },
   { title: 'Iş', items: [
@@ -29,7 +32,6 @@ const navigation = [
     { label: 'Kurs rejasi', path: '/teacher/course-plan', Icon: BookOpenCheck },
     { label: 'Haftalik sörovnoma', path: '/teacher/weekly-review', Icon: ClipboardList },
     { label: 'Natijalar', path: '/teacher/results', Icon: Upload },
-    { label: 'Tugatilgan guruhlar', path: '/teacher/ended', Icon: GraduationCap },
     { label: 'Qayta ötiş', path: '/teacher/retakes', Icon: RotateCcw },
     { label: 'Reyting', path: '/teacher/rating', Icon: Trophy },
     { label: 'Tadbirlar', path: '/teacher/events', Icon: CalendarCheck },
@@ -59,6 +61,12 @@ export default function TeacherLayout() {
   }
   function signOut() { logoutAdmin(true); navigate('/login', { replace: true }); }
 
+  // Bir ma'noli sahifalar bitta bandda: guruhlar (faol va tugatilgan), natijalar va qayta o'tish.
+  const merge: NavMerge[] = [
+    { label: 'Guruhlarim', paths: ['/teacher/groups', '/teacher/ended'], tabLabels: { '/teacher/groups': 'Faol guruhlar' } },
+  ];
+  const sections = navigation.map((section) => ({ ...section, items: mergeNav(section.items, merge, teacherRoute) }));
+  const tabsNow = sectionPath ? null : activeTabs(sections.flatMap((section) => section.items), location.pathname);
   const flat = navigation.flatMap((section) => section.items);
   const extra = [{ label: 'Profil', path: '/teacher/profile' }, { label: 'Öquvçi', path: '/teacher/students' }, { label: 'KPI', path: '/teacher/kpi' }];
   const here = location.pathname.replace(/^\/teacher/, '') || '/';
@@ -71,9 +79,9 @@ export default function TeacherLayout() {
         <span><b>Today Ta’lim</b><small>ÖQITUVÇI PANELI</small></span>
       </NavLink>
       <nav className="mg-nav" aria-label="Öqituvçi bölimlari">
-        {navigation.map((section) => <div key={section.title} className="mg-nav-group">
+        {sections.map((section) => <div key={section.title} className="mg-nav-group">
           <div className="mg-nav-title">{section.title.toUpperCase()}</div>
-          {section.items.map(({ label, path, Icon }) => <NavLink key={path} to={teacherRoute(path)} title={label} className={({ isActive }) => `mg-nav-link${(sectionPath ? sectionPath === path : isActive) ? ' is-active' : ''}`}>
+          {section.items.map(({ label, path, Icon, tabs }) => <NavLink key={path} to={teacherRoute(path)} title={label} className={({ isActive }) => `mg-nav-link${(sectionPath ? sectionPath === path : isActive || inGroup({ tabs }, location.pathname)) ? ' is-active' : ''}`}>
             <Icon size={20} /><span>{label}</span>
           </NavLink>)}
         </div>)}
@@ -99,7 +107,7 @@ export default function TeacherLayout() {
           <span className="mg-role"><i />Öqituvçi</span>
         </div>
       </header>
-      <section className="mg-content"><Outlet /></section>
+      <section className="mg-content"><SectionTabs tabs={tabsNow} /><Outlet /></section>
     </main>
   </div>;
 }

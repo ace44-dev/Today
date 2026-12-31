@@ -92,7 +92,7 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 				<Card value={num(data.plan)} label='Oylik plan' />
 				<Card
 					value={num(data.collected)}
-					label="Yig'ilgan"
+					label={data.plan > data.collected ? `Yig'ilgan · qoldi ${num(data.plan - data.collected)}` : "Yig'ilgan"}
 					tone='text-green-700'
 				/>
 				<Card

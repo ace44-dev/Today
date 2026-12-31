@@ -12,6 +12,8 @@ import './manager-glass.css';
 import { panelPath, roleHostRedirect } from '../services/subdomains';
 import { freshSessionUrl } from '../services/auth';
 import NavGroup from '../components/NavGroup';
+import SectionTabs from '../components/SectionTabs';
+import { activeTabs, inGroup, mergeNav, type NavMerge } from '../components/navTabs';
 import { useUntestedCount } from '../lib/useUntestedCount';
 
 interface NavItem {
@@ -29,6 +31,14 @@ interface NavItem {
  * - bosh menejer: guruh ochadi, o'qituvchi va menejer biriktiradi, o'qituvchilar bilan ishlaydi, markaz bo'yicha saqlab qolish,
  *   sinfxona, tadbirlar va do'kon.
  */
+/** Bir ma'noli sahifalar menyuda bitta band, ichida yorliqlar. */
+const NAV_MERGE: NavMerge[] = [
+  { label: "Qabul", paths: ["/admin/students", "/admin/untested"], tabLabels: { "/admin/students": "Qabul" } },
+  { label: "Davomat", paths: ["/admin/attendance", "/admin/lesson-control"] },
+  { label: "Xodimlar davomati", paths: ["/admin/staff-attendance", "/admin/staff-leaves"], tabLabels: { "/admin/staff-attendance": "Davomat", "/admin/staff-leaves": "Ruxsatlar" } },
+  { label: "Guruhlar", paths: ["/admin/groups", "/admin/ended-groups"], tabLabels: { "/admin/groups": "Faol guruhlar" } },
+];
+
 const navigation: NavItem[] = [
   { section: "ASOSIY", label: "Bugun", path: "/admin/today", icon: Sun, for: "service" },
   { section: "ASOSIY", label: "Vazifalar", path: "/admin/tasks", icon: ClipboardCheck, for: "both" },
@@ -85,9 +95,11 @@ export default function ManagerLayout() {
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string) => { const full = panelPath(path).replace(/\/$/, ''); return plain === full || plain.startsWith(`${full}/`); };
   const isHead = user?.role === "head_manager";
-  const visibleNav = navigation.filter((item) => item.for === "both" || item.for === (isHead ? "head" : "service"));
+  const roleNav = navigation.filter((item) => item.for === "both" || item.for === (isHead ? "head" : "service"));
+  const visibleNav = mergeNav(roleNav, NAV_MERGE, panelPath);
+  const tabsNow = activeTabs(visibleNav, pathname);
   // Boshqa rolning sahifasiga to'g'ridan-to'g'ri havola bilan kirilsa, o'z menyusining birinchi sahifasiga qaytadi.
-  const foreign = navigation.some((item) => isHere(item.path)) && !visibleNav.some((item) => isHere(item.path));
+  const foreign = navigation.some((item) => isHere(item.path)) && !roleNav.some((item) => isHere(item.path));
   const sections = Array.from(new Set(visibleNav.map((item) => item.section)));
   const untested = useUntestedCount(true);
   useEffect(() => { setDrawer(false); }, [pathname]);
@@ -108,17 +120,17 @@ export default function ManagerLayout() {
 
         <nav className="mg-nav" aria-label="Menejer menyusi">
           {sections.map((section) => (
-            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen hasActive={visibleNav.some((item) => item.section === section && isHere(item.path))}>
-              {visibleNav.filter((item) => item.section === section).map(({ label, path, icon: Icon }) => (
+            <NavGroup key={section} id={`manager-${section}`} title={section} defaultOpen hasActive={visibleNav.some((item) => item.section === section && (isHere(item.path) || inGroup(item, pathname)))}>
+              {visibleNav.filter((item) => item.section === section).map(({ label, path, icon: Icon, tabs }) => (
                 <NavLink
                   key={path}
                   to={panelPath(path)}
                   title={label}
-                  className={({ isActive }) => `mg-nav-link${isActive ? " is-active" : ""}`}
+                  className={({ isActive }) => `mg-nav-link${isActive || inGroup({ tabs }, pathname) ? " is-active" : ""}`}
                 >
                   <Icon size={20} />
                   <span>{label}</span>
-                  {path === "/admin/untested" && untested > 0 && <b className="mg-nav-badge" aria-label={`${untested} ta imtihonsiz`}>{untested}</b>}
+                  {(path === "/admin/untested" || tabs?.some((tab) => tab.path === panelPath("/admin/untested"))) && untested > 0 && <b className="mg-nav-badge" aria-label={`${untested} ta imtihonsiz`}>{untested}</b>}
                 </NavLink>
               ))}
             </NavGroup>
@@ -159,7 +171,7 @@ export default function ManagerLayout() {
         </header>
 
         <section className="mg-content">
-          {foreign ? <Navigate to={panelPath(visibleNav[0].path)} replace /> : <Outlet />}
+          {foreign ? <Navigate to={panelPath(visibleNav[0].path)} replace /> : <><SectionTabs tabs={tabsNow} /><Outlet /></>}
         </section>
       </main>
     </div>

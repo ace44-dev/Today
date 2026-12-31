@@ -9,6 +9,8 @@ import HeaderMonthStats from '../components/HeaderMonthStats';
 import { isPanelHost, moduleUrl, panelPath } from '../services/subdomains';
 import { isGlobalPage } from '../lib/globalPages';
 import NavGroup from '../components/NavGroup';
+import SectionTabs from '../components/SectionTabs';
+import { activeTabs, inGroup, mergeNav, onPath, type NavMerge } from '../components/navTabs';
 import { PanelSwitchDialog } from './PanelSwitchDialog';
 import { useUntestedCount } from '../lib/useUntestedCount';
 import './manager-shell.css';
@@ -44,6 +46,18 @@ interface NavItem {
 }
 
 const OWNER: AppRole[] = ["superadmin"];
+
+/** Bir ma'noli sahifalar menyuda bitta band, ichida yorliqlar. */
+const NAV_MERGE: NavMerge[] = [
+  { label: "Oylik beriş", paths: ["/admin/payouts", "/admin/partner-rewards"] },
+  { label: "KPI", paths: ["/admin/kpi", "/admin/kpi-review"], tabLabels: { "/admin/kpi": "KPI qoidalari" } },
+  { label: "Öqituvçilar", paths: ["/admin/teachers", "/admin/teacher-rating"], tabLabels: { "/admin/teacher-rating": "Reyting" } },
+  { label: "Sayt", paths: ["/admin/site", "/admin/courses"] },
+  { label: "Sozlamalar", paths: ["/admin/settings", "/admin/lists"] },
+  { label: "Guruhlar", paths: ["/admin/groups", "/admin/ended-groups"], tabLabels: { "/admin/groups": "Faol guruhlar" } },
+  { label: "Darslar", paths: ["/admin/attendance", "/admin/lesson-control", "/admin/makeups"] },
+  { label: "Mavzular", paths: ["/admin/course-plans", "/admin/topic-tests"] },
+];
 const EXAMINER: AppRole[] = ["examiner"];
 const HEAD_TEACHER: AppRole[] = ["head_teacher"];
 
@@ -119,12 +133,14 @@ export default function AdminLayout() {
   const publicSiteUrl = isPanelSubdomain
     ? `${window.location.protocol}//${window.location.hostname.replace(/^(superadmin|manager|qabul)\./, '')}${window.location.port ? `:${window.location.port}` : ''}`
     : '/';
-  const items = navigation.filter((item) => item.roles.includes(role));
+  const items = mergeNav(navigation.filter((item) => item.roles.includes(role)), NAV_MERGE, panelPath);
+  const tabsNow = activeTabs(items, pathname);
   const untested = useUntestedCount(role === "superadmin");
   const sections = Array.from(new Set(items.map((item) => item.section)));
   const plain = pathname.replace(/\/$/, '');
   const isHere = (path: string, end?: boolean) => { const full = panelPath(path).replace(/\/$/, ''); return end ? plain === full : plain === full || plain.startsWith(`${full}/`); };
-  const current = [...items].reverse().find((item) => {
+  const tabNow = tabsNow?.filter((tab) => onPath(plain || '/', tab.path)).sort((a, b) => b.path.length - a.path.length)[0];
+  const current = tabNow ?? [...items].reverse().find((item) => {
     const target = panelPath(item.path).replace(/\/$/, '');
     return item.end ? plain === target : plain === target || plain.startsWith(`${target}/`);
   });
@@ -142,9 +158,9 @@ export default function AdminLayout() {
 
         <nav className="mg-nav" aria-label="Asosiy menyu">
           {sections.map((section) => (
-            <NavGroup key={section} id={`admin-${section}`} title={section} defaultOpen hasActive={items.some((item) => item.section === section && isHere(item.path, item.end))}>
-              {items.filter((item) => item.section === section).map(({ label, path, icon: Icon, end }) => (
-                <NavLink key={path} to={panelPath(path)} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? " is-active" : ""}`}>
+            <NavGroup key={section} id={`admin-${section}`} title={section} defaultOpen hasActive={items.some((item) => item.section === section && (isHere(item.path, item.end) || inGroup(item, pathname)))}>
+              {items.filter((item) => item.section === section).map(({ label, path, icon: Icon, end, tabs }) => (
+                <NavLink key={path} to={panelPath(path)} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive || inGroup({ tabs }, pathname) ? " is-active" : ""}`}>
                   <Icon size={20} />
                   <span>{label}</span>
                   {path === "/admin/untested" && untested > 0 && <b className="mg-nav-badge" aria-label={`${untested} ta imtihonsiz`}>{untested}</b>}
@@ -227,6 +243,7 @@ export default function AdminLayout() {
         {switching && <PanelSwitchDialog onClose={() => setSwitching(false)} />}
 
         <section className="mg-content">
+          <SectionTabs tabs={tabsNow} />
           <Outlet />
         </section>
       </main>

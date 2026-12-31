@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Scale, Banknote, CalendarRange, Coins, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, ShieldAlert, Gauge, ClipboardCheck } from 'lucide-react';
+import { Scale, Banknote, CalendarRange, ExternalLink, Handshake, LayoutDashboard, ListChecks, PanelLeftClose, PanelLeftOpen, Wallet, MessageSquarePlus, Landmark, Gauge, ClipboardCheck } from 'lucide-react';
 import NotificationBell from '../components/NotificationBell';
 import HeaderMonthStats from '../components/HeaderMonthStats';
 import KpiPill from '../results/KpiPill';
@@ -8,6 +8,8 @@ import PlanPill from './PlanPill';
 import OwnerScopeSwitch from './OwnerScopeSwitch';
 import { freshSessionUrl, getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
+import SectionTabs from '../components/SectionTabs';
+import { activeTabs, inGroup, onPath, type NavTab } from '../components/navTabs';
 import { isModuleSubdomain, moduleUrl, panelModuleFor, roleHostRedirect } from '../services/subdomains';
 import '../admin/manager-shell.css';
 import '../admin/manager-glass.css';
@@ -32,27 +34,33 @@ export default function AccountantShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const user = getAdminUser();
   const base = isModuleSubdomain('accountant') ? '' : '/accountant';
-  const items = [
+  const chief = user?.role === 'chief_accountant';
+  // Bir ma'noli sahifalar bitta bandda: ichida yorliqlar (pul qabul qilish, oylik, KPI, avans).
+  const items: { label: string; path: string; icon: typeof Wallet; end: boolean; tabs?: NavTab[] }[] = [
     { label: 'Bugun', path: base || '/', icon: LayoutDashboard, end: true },
     { label: 'Narx suhbati', path: `${base}/deals`, icon: Handshake, end: false },
-    { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false },
-    { label: 'Kassa', path: `${base}/cash`, icon: Coins, end: false },
-    { label: 'Kitob puli', path: `${base}/book-money`, icon: BookOpen, end: false },
-    { label: 'Oylik beriş', path: `${base}/payouts`, icon: Banknote, end: false },
-    { label: 'Hamkor mukofotlari', path: `${base}/partner-rewards`, icon: Handshake, end: false },
+    { label: 'Moliya', path: `${base}/finance`, icon: Wallet, end: false, tabs: [
+      { label: 'Tölovlar', path: `${base}/finance` }, { label: 'Kassa', path: `${base}/cash` }, { label: 'Kitob puli', path: `${base}/book-money` },
+    ] },
+    { label: 'Oylik beriş', path: `${base}/payouts`, icon: Banknote, end: false, tabs: [
+      { label: 'Oylik beriş', path: `${base}/payouts` },
+      ...(chief ? [{ label: 'Mukofot va jarima', path: `${base}/payroll` }] : []),
+      { label: 'Hamkor mukofotlari', path: `${base}/partner-rewards` },
+    ] },
     { label: 'Davlat loyihalari (2+6)', path: `${base}/projects`, icon: Scale, end: false },
+    ...(chief || user?.role === 'superadmin' ? [{ label: 'KPI', path: chief ? `${base}/kpi` : `${base}/kpi-review`, icon: Gauge, end: false, tabs: [
+      ...(chief ? [{ label: 'Moliyaçilar KPI’si', path: `${base}/kpi` }] : []), { label: 'KPI tekşiruvi', path: `${base}/kpi-review` },
+    ] }] : []),
+    { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false, tabs: [
+      { label: 'Mening avans / qarzim', path: `${base}/credit` }, ...(chief ? [{ label: 'Xodimlar sörovlari', path: `${base}/credits` }] : []),
+    ] },
     { label: 'Röyxatlar', path: `${base}/lists`, icon: ListChecks, end: false },
     { label: 'Vazifalar', path: `${base}/tasks`, icon: ClipboardCheck, end: false },
     { label: 'Murojaatlar', path: `${base}/tickets`, icon: MessageSquarePlus, end: false },
-    { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark, end: false },
-    ...(user?.role === 'chief_accountant' ? [{ label: 'Avans / Qarz so‘rovlari', path: `${base}/credits`, icon: Landmark, end: false }] : []),
-    ...(user?.role === 'chief_accountant' ? [
-      { label: 'Oyliklar (mukofot / jarima)', path: `${base}/payroll`, icon: CalendarRange, end: false },
-      { label: 'Moliyachilar KPI’si', path: `${base}/kpi`, icon: Gauge, end: false },
-    ] : []),
-    ...(user?.role === 'chief_accountant' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert, end: false }] : []),
   ];
-  const current = items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
+  const tabsNow = activeTabs(items, pathname);
+  const tabNow = tabsNow?.filter((tab) => onPath(pathname, tab.path)).sort((a, b) => b.path.length - a.path.length)[0];
+  const current = tabNow ?? items.find((item) => (item.end ? pathname.replace(/\/$/, '') === item.path.replace(/\/$/, '') : pathname.startsWith(item.path)));
   const panelName = user?.role === 'chief_accountant' ? 'Bosh moliyaçi paneli' : 'Moliyaçi paneli';
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 
@@ -70,8 +78,8 @@ export default function AccountantShell() {
         <nav className="mg-nav" aria-label="Moliyaçi menyusi">
           <div className="mg-nav-group">
             <div className="mg-nav-title">IŞ STOLI</div>
-            {items.map(({ label, path, icon: Icon, end }) => (
-              <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
+            {items.map(({ label, path, icon: Icon, end, tabs }) => (
+              <NavLink key={path} to={path} end={end} title={label} className={({ isActive }) => `mg-nav-link${isActive || inGroup({ tabs }, pathname) ? ' is-active' : ''}`}>
                 <Icon size={20} />
                 <span>{label}</span>
               </NavLink>
@@ -112,7 +120,7 @@ export default function AccountantShell() {
           <div className="mg-topbar-right">
             <OwnerScopeSwitch />
             {/* Moliyachida undovni o'rtadagi reja paneli beradi, bu yerda faqat raqamlar. */}
-            <HeaderMonthStats compact={getUserRole() === 'accountant'} />
+            <HeaderMonthStats compact={getUserRole() === 'accountant' || getUserRole() === 'chief_accountant'} />
             <span className="mg-date"><CalendarRange size={16} />{todayLabel()}</span>
             <KpiPill />
             <NotificationBell tasksHref={`${base}/tasks`} />
@@ -121,6 +129,7 @@ export default function AccountantShell() {
         </header>
 
         <section className="mg-content">
+          <SectionTabs tabs={tabsNow} />
           <Outlet />
         </section>
       </main>

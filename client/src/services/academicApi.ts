@@ -442,6 +442,8 @@ export interface PaperInput {
   subject: string;
   description: string;
   durationMin: number | null;
+  /** Xodim varag'i: o'tish foizi. Ma'muriyat o'tkazgan imtihonda shundan past natijaga jarima yoziladi. */
+  passPercent?: number | null;
   sections: PaperSection[];
 }
 export type PaperImportStatus = "processing" | "done" | "failed";

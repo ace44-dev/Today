@@ -281,14 +281,16 @@ export class HrPayrollService {
     const waived = (await this.dataSource.query(
       `SELECT kind FROM hr_fines WHERE employee_id = $1 AND month = $2 AND cancelled_at IS NOT NULL`, [emp.id, month],
     )).map((r: { kind: FineKind }) => r.kind);
-    // Past natija: rasmiy imtihon (mashq emas, baholangan) yoki davriy/qabul testi shu oyda belgilangan foizdan past.
-    const minPercent = cfg.examMin ?? null;
-    const [fails] = minPercent == null ? [{ n: 0 }] : await this.dataSource.query(
+    // Past natija: ma'muriyat o'tkazgan fan imtihoni (uyda ishlangan mashq emas, baholangan) varaqdagi o'tish foizidan past.
+    // O'tish foizini savol tuzuvchi varaqda qo'yadi; foiz qo'yilmagan varaq uchun jarima yo'q.
+    const [fails] = await this.dataSource.query(
       `SELECT (SELECT count(*) FROM hr_exam_attempts WHERE employee_id = $1 AND NOT practice AND NOT needs_grading AND max_score > 0
-                 AND to_char(submitted_at, 'YYYY-MM') = $2 AND score * 100.0 / max_score < $3)
+                 AND pass_percent IS NOT NULL AND to_char(submitted_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $2
+                 AND score * 100.0 / max_score < pass_percent)
             + (SELECT count(*) FROM hr_tests WHERE employee_id = $1 AND status = 'done' AND percent IS NOT NULL AND kind <> 'guide'
-                 AND to_char(finished_at, 'YYYY-MM') = $2 AND percent < $3) AS n`,
-      [emp.id, month, minPercent],
+                 AND pass_percent IS NOT NULL AND to_char(finished_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') = $2
+                 AND percent < pass_percent) AS n`,
+      [emp.id, month],
     );
     // Belgilangan vaqtda imtihonga kirmagan (seans tugagan oy bo'yicha): past natija kabi jarima.
     const [missed] = await this.dataSource.query(

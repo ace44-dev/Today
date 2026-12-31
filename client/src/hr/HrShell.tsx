@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, ChartColumn, GraduationCap, Home, CalendarCheck, CalendarOff, CalendarRange, ExternalLink, PanelLeftClose, PanelLeftOpen, Settings2, UsersRound, Wallet, MessageSquarePlus, Landmark, ShieldAlert, ClipboardCheck } from 'lucide-react';
 import UserBlock from '../components/UserBlock';
+import SectionTabs from '../components/SectionTabs';
+import { activeTabs, inGroup, mergeNav, onPath } from '../components/navTabs';
 import { getAdminUser, getUserRole, logoutAdmin } from '../services/auth';
 import { isModuleSubdomain, moduleUrl, panelModuleFor } from '../services/subdomains';
 import '../admin/manager-shell.css';
@@ -42,8 +44,13 @@ export default function HrShell() {
     { label: 'Avans / Qarz', path: `${base}/credit`, icon: Landmark },
     ...(user?.role === 'examiner' || user?.role === 'superadmin' ? [{ label: 'KPI tekşiruvi', path: `${base}/kpi-review`, icon: ShieldAlert }] : []),
   ];
-  const items = allItems;
-  const current = items.find((item) => pathname.startsWith(item.path));
+  // Bir ma'noli sahifalar bitta bandda: ichida yorliqlar.
+  const items = mergeNav(allItems, [
+    { label: 'Davomat va ta‘til', paths: [`${base}/attendance`, `${base}/leaves`], tabLabels: { [`${base}/attendance`]: 'Davomat' } },
+    { label: 'Imtihonlar va natijalar', paths: [`${base}/exams`, `${base}/results`], tabLabels: { [`${base}/exams`]: 'Imtihonlar' } },
+  ]);
+  const tabsNow = activeTabs(items, pathname);
+  const current = tabsNow?.find((tab) => onPath(pathname, tab.path)) ?? items.find((item) => pathname.startsWith(item.path));
   const roleLabel = user && user.role in ROLE_LABEL ? ROLE_LABEL[user.role as keyof typeof ROLE_LABEL] : 'Xodim';
 
   return (
@@ -60,8 +67,8 @@ export default function HrShell() {
         <nav className="mg-nav" aria-label="HR menyusi">
           <div className="mg-nav-group">
             <div className="mg-nav-title">KADRLAR</div>
-            {items.map(({ label, hint, path, icon: Icon }) => (
-              <NavLink key={path} to={path} title={hint ? `${label}: ${hint}` : label} className={({ isActive }) => `mg-nav-link${hint ? ' has-hint' : ''}${isActive ? ' is-active' : ''}`}>
+            {items.map(({ label, hint, path, icon: Icon, tabs }) => (
+              <NavLink key={path} to={path} title={hint ? `${label}: ${hint}` : label} className={({ isActive }) => `mg-nav-link${hint ? ' has-hint' : ''}${isActive || inGroup({ tabs }, pathname) ? ' is-active' : ''}`}>
                 <Icon size={20} />
                 <span className="mg-nav-text">{label}{hint && <small>{hint}</small>}</span>
               </NavLink>
@@ -107,6 +114,7 @@ export default function HrShell() {
         </header>
 
         <section className="mg-content">
+          <SectionTabs tabs={tabsNow} />
           <Outlet />
         </section>
       </main>

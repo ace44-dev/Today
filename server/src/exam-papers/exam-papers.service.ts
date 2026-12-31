@@ -17,7 +17,15 @@ const STATUSES = ['draft', 'published', 'archived'] as const;
 export type PaperQuestionInput = { kind?: string; prompt?: string; options?: string[] | null; correctIndex?: number | null; answer?: string | null; points?: number; needsReview?: boolean; confidence?: number | null; sourcePage?: number | null; imageUrl?: string | null };
 export type PaperSectionInput = { skill?: string; title?: string; instructions?: string; passage?: string; audioUrl?: string | null; durationMin?: number | null; questions?: PaperQuestionInput[] };
 export type PaperAudience = 'student' | 'staff';
-export type PaperInput = { audience?: PaperAudience; kind?: string; format?: string | null; title?: string; subject?: string; description?: string; durationMin?: number | null; sections?: PaperSectionInput[] };
+export type PaperInput = { audience?: PaperAudience; kind?: string; format?: string | null; title?: string; subject?: string; description?: string; durationMin?: number | null; passPercent?: number | null; sections?: PaperSectionInput[] };
+
+/** Xodim imtihonidan o'tish foizi: 1–100 yoki bo'sh (jarima yozilmaydi). */
+export const passPercentOf = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 100) throw new BadRequestException("O'tish foizi 1 dan 100 gacha butun son bo'lsin.");
+  return n;
+};
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown, label: string): T => {
   if (typeof value === 'string' && (list as readonly string[]).includes(value)) return value as T;
@@ -182,7 +190,7 @@ export class ExamPapersService {
 
   async get(id: number) {
     const [paper] = await this.dataSource.query(
-      `SELECT id, audience, kind, format, title, subject, description, duration_min AS "durationMin", status,
+      `SELECT id, audience, kind, format, title, subject, description, duration_min AS "durationMin", pass_percent AS "passPercent", status,
               import_status AS "importStatus", import_progress AS "importProgress", import_error AS "importError", source_name AS "sourceName",
               created_at AS "createdAt", updated_at AS "updatedAt"
        FROM exam_papers WHERE id = $1`, [id]);
@@ -225,8 +233,9 @@ export class ExamPapersService {
       const meta = await this.meta(input);
       await m.query(
         `UPDATE exam_papers SET kind = $2, title = $3, subject = $4, description = $5, duration_min = $6,
-                format = CASE WHEN $7::boolean THEN $8 ELSE format END, updated_at = now() WHERE id = $1`,
-        [id, meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, 'format' in input, meta.format]);
+                format = CASE WHEN $7::boolean THEN $8 ELSE format END,
+                pass_percent = CASE WHEN $9::boolean THEN $10 ELSE pass_percent END, updated_at = now() WHERE id = $1`,
+        [id, meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, 'format' in input, meta.format, 'passPercent' in input, meta.passPercent]);
       await m.query(`DELETE FROM exam_sections WHERE paper_id = $1`, [id]);
       await this.insertSections(m, id, input.sections ?? [], 0, false, draft);
     });
@@ -340,15 +349,15 @@ export class ExamPapersService {
     }
     const format = isPaperFormat(input.format) ? input.format : null;
     if (format && (!known || !formatAllowsSubject(format, known))) throw new BadRequestException(`“${subject}” fani uçun bu imtihon formati yöq.`);
-    return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: field(input.description, 2000, 'Tavsif', lenient), durationMin: minutes(input.durationMin) };
+    return { kind: oneOf(PAPER_KINDS, input.kind, 'Imtihon turi'), format, title, subject, description: field(input.description, 2000, 'Tavsif', lenient), durationMin: minutes(input.durationMin), passPercent: passPercentOf(input.passPercent) };
   }
 
   private async insertPaper(m: EntityManager, input: PaperInput, userId: number, status: string, draft = false): Promise<number> {
     const meta = await this.meta(input);
     const [row] = await m.query(
-      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format, audience)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-      [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId, meta.format, input.audience === 'staff' ? 'staff' : 'student']);
+      `INSERT INTO exam_papers (kind, title, subject, description, duration_min, status, created_by, format, audience, pass_percent)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [meta.kind, meta.title, meta.subject, meta.description, meta.durationMin, status, userId, meta.format, input.audience === 'staff' ? 'staff' : 'student', meta.passPercent]);
     await this.insertSections(m, row.id, input.sections ?? [], 0, false, draft);
     return row.id;
   }

@@ -49,7 +49,7 @@ export default function CashPage() {
       <PageHeader icon={<Coins size={20} />} title={role === "superadmin" ? "Kassa nazorati" : "Kassa"}
         description={`Qo‘lingizdagi naqd pul: olingan naqd tölovlar, topshirilgan pul, naqd berilgan oylik va xarajatlar.${mine?.startDate ? ` Hisob ${fmt(mine.startDate)} dan boşlanadi.` : ""}`} />
       <ErrorNote message={error} />
-      {mine && role !== "superadmin" && <MyCashCard data={mine} onDone={load} />}
+      {mine && role !== "superadmin" && <MyCashCard data={mine} onDone={load} compact={admin} />}
       {toMe.length > 0 && <PendingToMe items={toMe} onDone={load} />}
       {admin && overview && <Overview data={overview} from={from} to={to} setFrom={setFrom} setTo={setTo} />}
       {admin && <PayoutRights />}
@@ -67,7 +67,8 @@ function Stat({ label, value, tone = "" }: { label: string; value: number; tone?
   );
 }
 
-function MyCashCard({ data, onDone }: { data: MyCash; onDone: () => Promise<void> }) {
+/** `compact`: hamma kassalar jadvali ham ko'rinadigan rolda (bosh moliyachi) o'z kassasi batafsil emas — jadvalda bor. */
+function MyCashCard({ data, onDone, compact = false }: { data: MyCash; onDone: () => Promise<void>; compact?: boolean }) {
   const c = data.cash;
   const [to, setTo] = useState(String(data.recipients[0]?.id ?? ""));
   const [amount, setAmount] = useState("");
@@ -86,20 +87,20 @@ function MyCashCard({ data, onDone }: { data: MyCash; onDone: () => Promise<void
   };
   const recipient = data.recipients.find((r) => String(r.id) === to);
   return (
-    <section className="mb-6">
+    <section className="mb-6 mt-4">
       {confirming && (
         <ConfirmDialog title="Pul topshirişni tasdiqlaysizmi?" description="Qabul qiluvçi tasdiqlaguncha pul «yo‘lda» turadi. Rad etsa, kassangizga qaytadi."
           rows={[["Kimga", recipient ? `${recipient.fullName} (${ROLE[recipient.role] ?? recipient.role})` : "—"], ["Summa", money(Number(amount))], ["Qo‘limda qoladi", money(c.balance - Number(amount))], ...(note.trim() ? [["Izoh", note.trim()] as [string, string]] : [])]}
           confirmLabel="Tasdiqlayman, topshirdim" busy={busy} error={error} onBack={() => setConfirming(false)} onConfirm={() => void save()} />
       )}
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Qo‘limda bor" value={c.balance} tone={c.balance < 0 ? "text-red-600" : "text-gray-900"} />
-        <Stat label="Olingan naqd tölovlar" value={c.cashIn} />
-        <Stat label="Topshirilgan (qabul qilingan)" value={c.handedOut} />
-        {c.received > 0 && <Stat label="Sizga topshirilgan (qabul qildingiz)" value={c.received} />}
-        <Stat label="Yo‘lda (hali qabul qilinmagan)" value={c.inTransit} tone={c.inTransit > 0 ? "text-amber-700" : ""} />
-        <Stat label="Naqd berilgan oylik va avans" value={c.paidOut} />
-        <Stat label="Naqd xarajatlar" value={c.expenses} />
+      <div className={`grid gap-3 ${compact ? "sm:grid-cols-2" : "sm:grid-cols-3 lg:grid-cols-6"}`}>
+        <Stat label={compact ? "Mening qo‘limda" : "Qo‘limda bor"} value={c.balance} tone={c.balance < 0 ? "text-red-600" : "text-gray-900"} />
+        {!compact && <Stat label="Olingan naqd tölovlar" value={c.cashIn} />}
+        {!compact && <Stat label="Topshirilgan (qabul qilingan)" value={c.handedOut} />}
+        {!compact && c.received > 0 && <Stat label="Sizga topshirilgan (qabul qildingiz)" value={c.received} />}
+        <Stat label={compact ? "Men topşirgan, hali qabul qilinmagan" : "Yo‘lda (hali qabul qilinmagan)"} value={c.inTransit} tone={c.inTransit > 0 ? "text-amber-700" : ""} />
+        {!compact && <Stat label="Naqd berilgan oylik va avans" value={c.paidOut} />}
+        {!compact && <Stat label="Naqd xarajatlar" value={c.expenses} />}
       </div>
       {data.coveringNow > 0 && <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-800">Bugun hamkasbingiz o‘rniga işlayapsiz: uning guruhlari ham sizda körinadi.</p>}
       {data.recipients.length > 0 && (
@@ -179,11 +180,9 @@ function Overview({ data, from, to, setFrom, setTo }: { data: CashOverview; from
         Har xodimning qölida hozir qança naqd pul turgani. <b>Qölida</b> = öquvçidan olgan naqd + boşqa xodimdan qabul qilgan
         − kassaga topşirib tasdiqlangan − topşirib, hali qabul qilinmagan (yölda) − naqd bergan oylik va xarajat.
       </p>
-      <div className="mb-3 grid gap-3 sm:grid-cols-4">
+      <div className="mb-3 grid gap-3 sm:grid-cols-2">
         <Stat label="Jami qo‘ldagi naqd" value={data.totals.balance} />
         <Stat label="Yo‘ldagi pul" value={data.totals.inTransit} tone={data.totals.inTransit > 0 ? "text-amber-700" : ""} />
-        <Stat label="Olingan naqd tölovlar" value={data.totals.cashIn} />
-        <Stat label="Naqd berilgan oylik" value={data.totals.paidOut} />
       </div>
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         <table className="sticky-last w-full min-w-[960px] whitespace-nowrap text-sm">

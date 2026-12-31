@@ -200,9 +200,10 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
   private async createAttempt(manager: EntityManager, employeeId: number, paper: SourcePaper, snapshot: PaperSnapshot, practice: boolean, windowEnd: Date | null = null): Promise<number> {
     const deadline = attemptDeadline(new Date(), paper.durationMin, windowEnd);
     const [attempt] = await manager.query(
-      `INSERT INTO hr_exam_attempts (employee_id, paper_id, title, subject, snapshot, deadline_at, practice)
-       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7) RETURNING id`,
-      [employeeId, paper.id, paper.title.slice(0, 200), paper.subject, JSON.stringify(snapshot), deadline, practice]);
+      `INSERT INTO hr_exam_attempts (employee_id, paper_id, title, subject, snapshot, deadline_at, practice, pass_percent)
+       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7, $8) RETURNING id`,
+      [employeeId, paper.id, paper.title.slice(0, 200), paper.subject, JSON.stringify(snapshot), deadline, practice,
+       practice ? null : (paper as SourcePaper & { passPercent?: number | null }).passPercent ?? null]);
     const order = snapshot.sections.flatMap((section) => shuffleOrder(section.questions.map((q) => q.id), attempt.id * 7919 + section.id));
     await manager.query(`UPDATE hr_exam_attempts SET question_order = $2 WHERE id = $1`, [attempt.id, JSON.stringify(order)]);
     return attempt.id as number;

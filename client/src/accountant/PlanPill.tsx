@@ -11,7 +11,7 @@ const REFRESH_MS = 60_000;
  * ostida minimal chegara belgisi bilan progress. Moliyachi kirishi bilan rejani ko'radi.
  */
 export default function PlanPill() {
-  const enabled = getUserRole() === 'accountant';
+  const enabled = getUserRole() === 'accountant' || getUserRole() === 'chief_accountant';
   const [data, setData] = useState<MonthPlan | null>(null);
 
   const load = useCallback(() => {

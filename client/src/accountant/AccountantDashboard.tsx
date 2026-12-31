@@ -18,6 +18,7 @@ import { EmptyState, money, secondaryButton, primaryButton } from "../admin/ui";
 import { hm } from "../services/dates";
 import { getUserRole } from "../services/auth";
 import AccountantsPlanTable from "./AccountantsPlanTable";
+import MonthPlanCards from "../admin/MonthPlanCards";
 
 const MONTH_NAMES = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 
@@ -118,7 +119,7 @@ export default function AccountantDashboard() {
 
       {error && <ErrorNote message={error} />}
 
-      {getUserRole() === "chief_accountant" && <AccountantsPlanTable />}
+      {getUserRole() === "chief_accountant" && <div><MonthPlanCards refreshKey={0} /><AccountantsPlanTable /></div>}
 
       {!data && !error ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500" role="status">Yuklanmoqda…</div>
