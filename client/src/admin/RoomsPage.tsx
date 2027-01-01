@@ -4,6 +4,7 @@ import { createRoom, getRooms, updateRoom, type Room } from "../services/academi
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
+import { hasText } from "../lib/alphabetFold";
 
 export default function RoomsPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -21,7 +22,7 @@ export default function RoomsPage() {
     return rooms.filter(
       (room) =>
         (!status || room.isActive === (status === "true")) &&
-        (!term || room.name.toLowerCase().includes(term) || (room.note ?? "").toLowerCase().includes(term)),
+        (!term || hasText(room.name, term) || hasText((room.note ?? ""), term)),
     );
   }, [rooms, query, status]);
   const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));

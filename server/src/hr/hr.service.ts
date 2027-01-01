@@ -4,6 +4,7 @@ import type { FilialScope } from '../filials/filial-scope.js';
 import type { CreateEmployeeDto, UpdateEmployeeDto } from './dto/employee.dto.js';
 import { EMPLOYEE_STATUSES } from './hr-import-logic.js';
 import { positionKey } from './hr-sync-logic.js';
+import { likeTerm } from '../common/pagination.js';
 
 export type EmployeeListQuery = { q?: string; status?: string; departmentId?: number };
 
@@ -53,8 +54,8 @@ export class HrService {
     const where = [this.scopeSql(scope, '$1')];
     const q = (query.q ?? '').trim();
     if (q) {
-      params.push(`%${q.replace(/[%_\\]/g, (ch) => `\\${ch}`)}%`);
-      where.push(`(${FULL_NAME} ILIKE $${params.length} OR e.phone ILIKE $${params.length} OR e.pinfl ILIKE $${params.length})`);
+      params.push(likeTerm(q));
+      where.push(`(tt_fold(${FULL_NAME}) LIKE $${params.length} OR e.phone LIKE $${params.length} OR e.pinfl LIKE $${params.length})`);
     }
     // "Sinov tugaganlar": sinovda, lekin hamma sinov kunlari o'tgan (qaror kutilmoqda); "Sinovdagilar" — hali tugamaganlar.
     if (query.status === 'probation_done') {

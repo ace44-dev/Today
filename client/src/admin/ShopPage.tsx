@@ -8,6 +8,7 @@ import FileUpload from "./FileUpload";
 import { FilterSelect, Pagination, SearchBox } from "./listControls";
 import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, inputClass, primaryButton, secondaryButton } from "./ui";
+import { hasText } from "../lib/alphabetFold";
 
 const stockLabel = (stock: number | null) => (stock === null ? "Çeklanmagan" : stock === 0 ? "Tugagan" : `${stock} dona`);
 
@@ -27,7 +28,7 @@ export default function ShopPage() {
     return items.filter(
       (item) =>
         (!status || item.isActive === (status === "true")) &&
-        (!term || item.title.toLowerCase().includes(term) || item.category.toLowerCase().includes(term)),
+        (!term || hasText(item.title, term) || hasText(item.category, term)),
     );
   }, [items, query, status]);
   const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));

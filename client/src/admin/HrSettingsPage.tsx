@@ -10,6 +10,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, PageHeader, inputClass, primaryButton, secondaryButton } from "./ui";
 import TimeInput from '../components/TimeInput';
 import { getUserRole } from "../services/auth";
+import { hasText } from "../lib/alphabetFold";
 
 const TABS = [
   { id: "pay", label: "Maoş va sinov", icon: Banknote },
@@ -319,7 +320,7 @@ function AssignSection({ employees, shifts, onChanged, onError }: { employees: E
   const needle = query.trim().toLowerCase();
   const rows = useMemo(() => employees.filter((item) =>
     (!roleFilter || String(item.positionId) === roleFilter)
-    && (!needle || [item.fullName, item.positionName, item.filialName].some((part) => part?.toLowerCase().includes(needle)))), [employees, roleFilter, needle]);
+    && (!needle || [item.fullName, item.positionName, item.filialName].some((part) => hasText(part, needle)))), [employees, roleFilter, needle]);
   const roleTargets = useMemo(() => employees.filter((item) => String(item.positionId) === roleFilter), [employees, roleFilter]);
 
   const baseDraft = (item: EmployeeListItem): ShiftDraft => {

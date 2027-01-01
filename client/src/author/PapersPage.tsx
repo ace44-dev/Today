@@ -11,6 +11,7 @@ import { isEnglishSubject, KIND_LABEL, SKILL_LABEL, STATUS_LABEL } from "./autho
 import { PAPER_TEMPLATES, durationOf, templateById } from "./paperTemplates";
 import { pageBySlug, usePaperPages, type PaperPage } from "./paperPages";
 import { AUDIO_FILE, DOC_FILE, compareDocs, guessSkill, pairAudio, roleOf, type FileRole } from "./folderImport";
+import { hasText } from "../lib/alphabetFold";
 
 const KINDS = Object.keys(KIND_LABEL) as PaperKind[];
 const SKILLS = Object.keys(SKILL_LABEL) as PaperSkill[];
@@ -159,7 +160,7 @@ function PapersList({ page }: { page: PaperPage }) {
     const needle = search.trim().toLowerCase();
     return (papers ?? [])
       .filter((paper) => (statusFilter === "active" ? paper.status !== "archived" : paper.status === statusFilter))
-      .filter((paper) => !needle || paper.title.toLowerCase().includes(needle))
+      .filter((paper) => !needle || hasText(paper.title, needle))
       .sort((a, b) => sort === "title" ? a.title.localeCompare(b.title, "uz") : sort === "questions" ? b.questions - a.questions : b.updatedAt.localeCompare(a.updatedAt));
   }, [papers, search, statusFilter, sort]);
   const filtering = search.trim() !== "" || statusFilter !== "active" || formatChoice !== "";

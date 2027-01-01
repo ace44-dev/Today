@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { foldAlphabet } from './alphabet-fold.js';
 
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
@@ -23,9 +24,9 @@ export function toPaged<T>(items: T[], total: number, params: PageParams): Paged
   return { items, total, page: params.page, pageSize: params.pageSize };
 }
 
-/** Qidiruv matni -> `%matn%` (kichik harf, LIKE belgilari qochirilgan); bo'sh bo'lsa `null`. */
+/** Qidiruv matni -> `%matn%` (alifbo kaliti: sh=ş, o'=ö...; LIKE belgilari qochirilgan); bo'sh bo'lsa `null`. Ustun tomonida `tt_fold(ustun) LIKE` ishlating. */
 export function likeTerm(q?: string): string | null {
-  const text = q?.trim().toLowerCase().slice(0, 100);
+  const text = q ? foldAlphabet(q.trim()).slice(0, 100) : '';
   if (!text) return null;
   return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }

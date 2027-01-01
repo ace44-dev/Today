@@ -5,6 +5,7 @@ import { partnerRewardFor } from './partners-logic.js';
 import { LOCK_DAYS, canWorkOn, firstMonthPaid, firstMonthRequired, firstPaymentMade, funnelCounts, isMissedCall, lockExpired, makeSlug, phoneKey, pickLead, pickUndatedLead } from './sales-logic.js';
 import { notifyPartnerTelegram } from './partner-telegram.js';
 import { effectiveReward, formatSum } from './partner-bot-logic.js';
+import { likeTerm } from '../common/pagination.js';
 
 const MISSED_SWEEP_MS = 10 * 60_000;
 
@@ -403,10 +404,10 @@ export class SalesService implements OnModuleInit, OnModuleDestroy {
     if (filter.due) where.push(`l.status IN ('callback', 'no_answer', 'interested', 'missed') AND l.callback_at IS NOT NULL AND l.callback_at < date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') + interval '1 day'`);
     const q = (filter.q ?? '').trim();
     if (q) {
-      params.push(`%${q.toLowerCase()}%`);
+      params.push(likeTerm(q));
       const digits = q.replace(/\D/g, '');
-      where.push(`(lower(l.first_name || ' ' || l.last_name || ' ' || coalesce(l.parent_name, '')) LIKE $${params.length}
-        OR lower(coalesce(l.course, '')) LIKE $${params.length}${digits.length >= 3 ? ` OR l.phone_digits LIKE $${params.push(`%${digits.slice(-9)}%`)}` : ''})`);
+      where.push(`(tt_fold(l.first_name || ' ' || l.last_name || ' ' || coalesce(l.parent_name, '')) LIKE $${params.length}
+        OR tt_fold(coalesce(l.course, '')) LIKE $${params.length}${digits.length >= 3 ? ` OR l.phone_digits LIKE $${params.push(`%${digits.slice(-9)}%`)}` : ''})`);
     }
     const items = await this.dataSource.query(
       `${LEAD_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY

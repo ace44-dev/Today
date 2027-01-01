@@ -11,6 +11,7 @@ import { useSort } from '../hooks'
 import { RequestTrack, StatusPill } from '../track'
 import { REQUEST_ICON, REQUEST_STATUS_TONE, trackSteps } from '../trackSteps'
 import { fmtDate, fmtDateTime, summarize, valuesToLines } from '../format'
+import { hasText } from '../../lib/alphabetFold'
 
 type Tab = 'active' | 'closed' | 'all'
 type Period = 'all' | '7' | '30' | '90'
@@ -53,7 +54,7 @@ export default function BranchRequests() {
 	const filtered = mine.filter(item => matchTab(item, tab)
 		&& statuses.includes(stateOf(item))
 		&& new Date(item.createdAt).getTime() >= since
-		&& (!needle || item.number.toLowerCase().includes(needle) || summarize(state, item.lines, 99).toLowerCase().includes(needle)))
+		&& (!needle || hasText(item.number, needle) || hasText(summarize(state, item.lines, 99), needle)))
 	const { sorted: shown, sort, toggle } = useSort(filtered, {
 		number: item => item.number,
 		status: item => STATUSES.indexOf(stateOf(item)),

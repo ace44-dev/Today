@@ -41,6 +41,7 @@ import AccountantsPlanTable from '../accountant/AccountantsPlanTable';
 import { ExpensesSection } from './AnalyticsBooksExpenses';
 import FinanceGroupsTab from './FinanceGroupsTab';
 import DayInput from '../components/DayInput';
+import { hasText } from '../lib/alphabetFold';
 
 type Tab = "payments" | "groups" | "debts" | "expenses";
 
@@ -203,7 +204,7 @@ export default function FinancePage({ only }: { only?: "expenses" } = {}) {
       const term = debtSearch.toLowerCase();
       const report = await getDebts(debtGroup ? Number(debtGroup) : undefined);
       const rows = report.items.filter(
-        (item) => !term || `${item.fullName} ${item.groups} ${item.phone} ${item.parentPhone}`.toLowerCase().includes(term),
+        (item) => !term || hasText(`${item.fullName} ${item.groups} ${item.phone} ${item.parentPhone}`, term),
       );
       downloadCsv(
         `qarzdorlar-${todayIso()}.csv`,
@@ -412,7 +413,7 @@ function PaymentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     if (!students || text.length < 2) return [];
     const digits = text.replace(/\D/g, "");
     return students
-      .filter((s) => s.fullName.toLowerCase().includes(text) || (digits.length >= 3 && [s.phone1, s.phone2].some((phone) => phone?.replace(/\D/g, "").includes(digits))))
+      .filter((s) => hasText(s.fullName, text) || (digits.length >= 3 && [s.phone1, s.phone2].some((phone) => phone?.replace(/\D/g, "").includes(digits))))
       .slice(0, 8);
   }, [students, query]);
 

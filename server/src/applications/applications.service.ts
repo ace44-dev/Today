@@ -22,7 +22,7 @@ export class ApplicationsService {
       .add((p) => `a.status = ${p}`, filters.status)
       .add((p) => `a.type = ${p}`, filters.type)
       .add(
-        (p) => `(lower(a.full_name) LIKE ${p} OR a.phone LIKE ${p} OR lower(c.title) LIKE ${p})`,
+        (p) => `(tt_fold(a.full_name) LIKE ${p} OR a.phone LIKE ${p} OR tt_fold(c.title) LIKE ${p})`,
         likeTerm(filters.q),
       );
     return queryPaged(this.dataSource, {

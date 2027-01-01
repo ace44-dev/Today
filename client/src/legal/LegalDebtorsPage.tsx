@@ -13,6 +13,7 @@ import {
 import { LyBadge, LyDrawer, LyEmpty, LyPageHead, type Tone } from "./lyUi";
 import MoneyInput from '../components/MoneyInput';
 import DayInput from '../components/DayInput';
+import { hasText } from '../lib/alphabetFold';
 
 const STAGE_TONE: Record<Stage, Tone> = { reminder: "neutral", notice: "accent", claim: "warn", court: "bad", settled: "ok" };
 type Filter = Stage | "all" | "overdue";
@@ -41,7 +42,7 @@ export default function LegalDebtorsPage() {
   const visible = rows.filter(({ item, col, overdue }) => {
     if (filter === "overdue" ? !overdue : filter !== "all" && col.stage !== filter) return false;
     const q = query.trim().toLowerCase();
-    return !q || `${item.studentName} ${item.groupName}`.toLowerCase().includes(q);
+    return !q || hasText(`${item.studentName} ${item.groupName}`, q);
   });
 
   const active: LegalCase | null = open.find((item) => item.id === activeId) ?? null;

@@ -110,7 +110,7 @@ export class UsersService {
     const term = likeTerm(filters.q);
     if (term) {
       query.andWhere(
-        "(lower(u.fullName) LIKE :term OR lower(u.email) LIKE :term OR u.phone LIKE :term)",
+        "(tt_fold(u.fullName) LIKE :term OR tt_fold(u.email) LIKE :term OR u.phone LIKE :term)",
         { term },
       );
     }

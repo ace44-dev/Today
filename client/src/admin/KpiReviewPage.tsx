@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ShieldAlert, Undo2 } from "lucide-react";
 import { getKpiReview, revokeKpi, type ReviewEntry, type Reversal } from "../services/ticketsApi";
 import { Dialog, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
+import { hasText } from "../lib/alphabetFold";
 
 const ROLE: Record<string, string> = { accountant: "Moliyaçi", manager: "Menejer", teacher: "Öqituvçi", support_teacher: "Support", author: "Savol tuzuvçi", examiner: "Imtihonçi" };
 const when = (iso: string) => new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -21,7 +22,7 @@ export default function KpiReviewPage() {
   useEffect(() => { void load(); }, [load]);
 
   const q = query.trim().toLowerCase();
-  const entries = (data?.entries ?? []).filter((item) => !q || `${item.userName} ${item.ruleLabel} ${item.detail ?? ""}`.toLowerCase().includes(q));
+  const entries = (data?.entries ?? []).filter((item) => !q || hasText(`${item.userName} ${item.ruleLabel} ${item.detail ?? ""}`, q));
 
   return (
     <div className="space-y-5">

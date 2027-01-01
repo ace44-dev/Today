@@ -10,6 +10,7 @@ import { ErrorNote } from "./studentUi";
 import { Badge, Dialog, EmptyState, PageHeader, inputClass, secondaryButton } from "./ui";
 import { minutesText } from "../lib/duration";
 import DayInput from "../components/DayInput";
+import { hasText } from "../lib/alphabetFold";
 
 const nowrapButton = `${secondaryButton} whitespace-nowrap`;
 
@@ -82,7 +83,7 @@ export default function HrAttendancePage({ readOnly = false }: { readOnly?: bool
   const rows = useMemo(() => {
     const items = data?.items ?? [];
     const needle = query.trim().toLowerCase();
-    const filtered = items.filter((item) => (!status || item.dayStatus === status) && (!needle || item.fullName.toLowerCase().includes(needle) || (item.positionName ?? "").toLowerCase().includes(needle)));
+    const filtered = items.filter((item) => (!status || item.dayStatus === status) && (!needle || hasText(item.fullName, needle) || hasText((item.positionName ?? ""), needle)));
     return [...filtered].sort((a, b) => (a.filialName ?? "").localeCompare(b.filialName ?? "", "uz") || a.fullName.localeCompare(b.fullName, "uz"));
   }, [data, status, query]);
 

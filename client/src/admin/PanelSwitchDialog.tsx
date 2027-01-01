@@ -5,6 +5,7 @@ import type { StaffUser } from "../services/api";
 import { roleLabel } from "./staffRoles";
 import { ErrorNote } from "./studentUi";
 import { Dialog, inputClass } from "./ui";
+import { hasText } from "../lib/alphabetFold";
 
 /** Yoshulli parolsiz istalgan xodim paneliga kiradi (rol va filial bo'yicha guruhlangan ro'yxat). */
 export function PanelSwitchDialog({ onClose }: { onClose: () => void }) {
@@ -26,7 +27,7 @@ export function PanelSwitchDialog({ onClose }: { onClose: () => void }) {
     const map = new Map<string, ImpersonationTarget[]>();
     for (const row of rows ?? []) {
       const label = roleLabel(row.role as StaffUser["role"]);
-      if (needle && ![row.fullName, row.filialName ?? "", label, row.position ?? ""].some((v) => v.toLowerCase().includes(needle))) continue;
+      if (needle && ![row.fullName, row.filialName ?? "", label, row.position ?? ""].some((v) => hasText(v, needle))) continue;
       map.set(label, [...(map.get(label) ?? []), row]);
     }
     return [...map.entries()];

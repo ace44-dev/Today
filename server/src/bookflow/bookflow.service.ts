@@ -4,6 +4,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { allocatePayments, branchDebtCents, cents } from './allocation.js';
 import { countReceived, ReceivingError, type SentLine } from './receiving.js';
 import { canDecidePayment, givableCents, type ReceiverKind } from './book-payments-logic.js';
+import { likeTerm } from '../common/pagination.js';
 import type {
   AdjustStockDto, CollectDto, CreatePrintOrderDto, CreateRequestDto, HandOutDto, LineDto, ReceiveDto, RecordPaymentDto, ShipRequestDto, SupplierPaymentDto,
 } from './bookflow.dto.js';
@@ -484,8 +485,8 @@ export class BookflowService {
     return this.dataSource.query(
       `SELECT s.id, s.full_name AS "fullName", g.name AS "groupName"
        FROM school_students s JOIN school_groups g ON g.id = s.group_id
-       WHERE s.is_active AND s.full_name ILIKE $1 ESCAPE '\\' ORDER BY s.full_name LIMIT 15`,
-      [`%${term.replace(/[\\%_]/g, '\\$&')}%`],
+       WHERE s.is_active AND tt_fold(s.full_name) LIKE $1 ESCAPE '\\' ORDER BY s.full_name LIMIT 15`,
+      [likeTerm(term)],
     );
   }
 

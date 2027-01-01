@@ -10,6 +10,7 @@ import { Badge, Dialog, EmptyState, inputClass, money, PageHeader, primaryButton
 import { ROLE_OPTIONS } from "./staffRoles";
 import MoneyInput from "../components/MoneyInput";
 import { CriteriaList, LoanHistory, LoanProgress } from "../components/CreditParts";
+import { hasText } from "../lib/alphabetFold";
 
 const roleLabel = (role: string) => ROLE_OPTIONS.find((option) => option.value === role)?.label ?? role;
 
@@ -138,7 +139,7 @@ function LimitsTab() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   useEffect(() => { getCreditProfiles().then(setRows).catch((err) => setError(err instanceof Error ? err.message : "Yuklanmadi.")); }, []);
-  const shown = useMemo(() => (rows ?? []).filter((row) => `${row.fullName} ${roleLabel(row.role)}`.toLowerCase().includes(query.trim().toLowerCase())), [rows, query]);
+  const shown = useMemo(() => (rows ?? []).filter((row) => hasText(`${row.fullName} ${roleLabel(row.role)}`, query.trim().toLowerCase())), [rows, query]);
   return (
     <>
       <ErrorNote message={error} />

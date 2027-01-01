@@ -143,7 +143,7 @@ export class StudentsService {
       .add((p) => `${p} = ANY(s.subjects)`, filters.subject)
       .add(
         (p) =>
-          `(lower(s.full_name) LIKE ${p} OR s.phone1 LIKE ${p} OR s.phone2 LIKE ${p}
+          `(tt_fold(s.full_name) LIKE ${p} OR s.phone1 LIKE ${p} OR s.phone2 LIKE ${p}
             OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p}
             OR s.extra_phones::text LIKE ${p})`,
         term,
@@ -644,7 +644,7 @@ export class StudentsService {
       .add((p) => `s.deal_status = ${p}`, filters.deal)
       .add(
         (p) =>
-          `(lower(s.full_name) LIKE ${p} OR s.phone1 LIKE ${p} OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p})`,
+          `(tt_fold(s.full_name) LIKE ${p} OR s.phone1 LIKE ${p} OR s.father_phone LIKE ${p} OR s.mother_phone LIKE ${p})`,
         term,
       );
     where.raw(filters.deal === 'pending' ? `s.status = 'tested'` : `s.status <> 'grouped'`);

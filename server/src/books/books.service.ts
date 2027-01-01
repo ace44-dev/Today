@@ -27,7 +27,7 @@ export class BooksService {
       .add((p) => `category = ${p}`, filters.category)
       .add((p) => `is_active = ${p}::boolean`, filters.active)
       .add(
-        (p) => `(lower(title) LIKE ${p} OR lower(subject) LIKE ${p} OR lower(grade) LIKE ${p})`,
+        (p) => `(tt_fold(title) LIKE ${p} OR tt_fold(subject) LIKE ${p} OR tt_fold(grade) LIKE ${p})`,
         likeTerm(filters.q),
       );
     return queryPaged(this.dataSource, {

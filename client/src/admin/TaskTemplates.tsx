@@ -8,6 +8,7 @@ import { TaskImagePicker } from "../components/TaskImages";
 import { StepFilesPicker } from "../components/TaskFiles";
 import { ErrorNote } from "./studentUi";
 import { Dialog, EmptyState, inputClass, money, primaryButton, secondaryButton } from "./ui";
+import { hasText } from "../lib/alphabetFold";
 
 type StepDraft = { title: string; files: TaskFile[] };
 
@@ -123,7 +124,7 @@ export function TaskTemplatesDialog({ templates, onClose, onUse, onChanged }: {
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return term ? templates.filter((template) => `${template.title} ${template.description} ${template.steps.map((step) => step.title).join(" ")}`.toLowerCase().includes(term)) : templates;
+    return term ? templates.filter((template) => hasText(`${template.title} ${template.description} ${template.steps.map((step) => step.title).join(" ")}`, term)) : templates;
   }, [templates, query]);
 
   async function remove(id: number) {

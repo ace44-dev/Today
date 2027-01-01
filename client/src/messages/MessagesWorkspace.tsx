@@ -4,6 +4,7 @@ import { createThread, kindLabel, markSeen, postMessage, setThreadStatus, THREAD
 import { useMessages } from './useMessages';
 import './messages.css';
 import { ModalEffects } from '../admin/ui';
+import { hasText } from '../lib/alphabetFold';
 
 type Props = {
   side: ThreadSide;
@@ -35,7 +36,7 @@ export default function MessagesWorkspace({ side, visibleKinds, creatableKinds =
   const mine = useMemo(
     () => threads.filter((thread) => visibleKinds.includes(thread.kind) && (teacherId === undefined || thread.teacherId === teacherId))
       .filter((thread) => filter === 'all' || thread.kind === filter)
-      .filter((thread) => !search.trim() || `${thread.subject} ${thread.teacherName}`.toLowerCase().includes(search.trim().toLowerCase()))
+      .filter((thread) => !search.trim() || hasText(`${thread.subject} ${thread.teacherName}`, search.trim().toLowerCase()))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [threads, visibleKinds, teacherId, filter, search],
   );

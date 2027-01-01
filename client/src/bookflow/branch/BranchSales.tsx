@@ -11,6 +11,7 @@ import { useSort } from '../hooks'
 import { fmtDate, fmtDateTime } from '../format'
 import MoneyInput from '../../components/MoneyInput';
 import HandOutDialog from './HandOutDialog'
+import { hasText } from '../../lib/alphabetFold'
 
 type Tab = 'all' | 'owing'
 
@@ -34,7 +35,7 @@ export default function BranchSales() {
 	const owed = studentsOwe(mine, branchId)
 	const owing = mine.filter(item => saleOwed(item) > 0)
 	const needle = query.trim().toLowerCase()
-	const filtered = (tab === 'owing' ? owing : mine).filter(item => !needle || item.studentName.toLowerCase().includes(needle))
+	const filtered = (tab === 'owing' ? owing : mine).filter(item => !needle || hasText(item.studentName, needle))
 	const { sorted: rows, sort, toggle } = useSort(filtered, {
 		date: item => new Date(item.createdAt).getTime(),
 		student: item => item.studentName,

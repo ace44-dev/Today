@@ -8,6 +8,7 @@ import { LineTabs, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDateTime } from '../format'
 import HandOutDialog from './HandOutDialog'
+import { hasText } from '../../lib/alphabetFold'
 
 type Tab = 'all' | 'have' | 'none'
 
@@ -29,7 +30,7 @@ export default function BranchStock() {
 	// Kitob bor bo'lsa, avval faqat mavjudlari ko'rsatiladi (tugaganlar ro'yxatni to'ldirib yubormasin).
 	const tab: Tab = picked ?? (all.some(row => row.have > 0) ? 'have' : 'all')
 	const needle = query.trim().toLowerCase()
-	const filtered = all.filter(({ book, have }) => (tab === 'all' || (tab === 'have' ? have > 0 : have === 0)) && (!needle || book.title.toLowerCase().includes(needle) || book.category.toLowerCase().includes(needle)))
+	const filtered = all.filter(({ book, have }) => (tab === 'all' || (tab === 'have' ? have > 0 : have === 0)) && (!needle || hasText(book.title, needle) || hasText(book.category, needle)))
 	const { sorted: rows, sort, toggle } = useSort(filtered, {
 		title: row => row.book.title,
 		have: row => row.have,

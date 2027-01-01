@@ -10,6 +10,7 @@ import DayInput from "./DayInput";
 import TimeInput from "./TimeInput";
 import { getMyFilials } from "../services/filialApi";
 import { formatUzDate, hm } from "../services/dates";
+import { hasText } from "../lib/alphabetFold";
 
 const AUDIENCE_LABEL: Record<Audience, string> = { staff: "Xodimlarga", students: "Öquvçilarga", all: "Hammaga" };
 /** Xodim e'lonini cheklash uchun rollar: qisqa nom (qavsdagi izohsiz). */
@@ -175,7 +176,7 @@ function Composer({ role, onSent }: { role: string; onSent: (row: Announcement) 
   const filialGroups = useMemo(() => groups.filter((g) => filialId === null || g.filialId === filialId), [groups, filialId]);
   const shownGroups = useMemo(() => {
     const q = groupQuery.trim().toLowerCase();
-    return filialGroups.filter((g) => groupIds.includes(g.id) || !q || `${g.name} ${g.subject}`.toLowerCase().includes(q)).slice(0, 30);
+    return filialGroups.filter((g) => groupIds.includes(g.id) || !q || hasText(`${g.name} ${g.subject}`, q)).slice(0, 30);
   }, [filialGroups, groupQuery, groupIds]);
   const selectedGroups = groups.filter((g) => groupIds.includes(g.id));
   const groupNames = selectedGroups.map((g) => g.name);

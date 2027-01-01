@@ -6,6 +6,7 @@ import { awardKpi } from '../kpi/kpi-rules.js';
 import { returnedRows } from '../common/returned-rows.js';
 import { centerSplit, ledger, netAmount, periods, studentPartInMonth, teacherEarning, type LedgerPayment, type LedgerRow } from './project-logic.js';
 import type { AttendanceDto, LeaveDto, PayoutDto, ProjectDto, ProjectPaymentDto, ProjectStudentDto, UpdateProjectStudentDto } from './projects.dto.js';
+import { likeTerm } from '../common/pagination.js';
 
 type ProjectRow = {
   id: number; name: string; kind: string; selfMonths: number; stateMonths: number; stateMonthlyDefault: number;
@@ -119,9 +120,9 @@ export class ProjectsService {
               (m.joined_at AT TIME ZONE 'Asia/Tashkent')::date::text AS "joinedAt"
          FROM group_members m JOIN groups g ON g.id = m.group_id JOIN student_intakes s ON s.id = m.student_id
         WHERE g.is_active AND g.filial_id = ANY($1::int[]) AND m.project_from IS NULL
-          AND (s.full_name ILIKE $2 OR ($3 <> '' AND regexp_replace(COALESCE(s.phone1, ''), '\D', '', 'g') LIKE $4))
+          AND (tt_fold(s.full_name) LIKE $2 OR ($3 <> '' AND regexp_replace(COALESCE(s.phone1, ''), '\D', '', 'g') LIKE $4))
         ORDER BY s.full_name, g.name LIMIT 20`,
-      [scope.ids, `%${text}%`, digits.length >= 4 ? digits : '', `%${digits}%`],
+      [scope.ids, likeTerm(text), digits.length >= 4 ? digits : '', `%${digits}%`],
     );
   }
 
@@ -268,7 +269,7 @@ export class ProjectsService {
     if (query.projectId) { params.push(query.projectId); where.push(`s.project_id = $${params.length}`); }
     if (query.status === 'left') where.push(`s.status = 'left'`);
     else if (query.status !== 'all') where.push(`s.status <> 'left'`);
-    if (query.q?.trim()) { params.push(`%${query.q.trim()}%`); where.push(`(s.full_name ILIKE $${params.length} OR s.phone ILIKE $${params.length})`); }
+    if (query.q?.trim()) { params.push(likeTerm(query.q)); where.push(`(tt_fold(s.full_name) LIKE $${params.length} OR s.phone LIKE $${params.length})`); }
     const students: StudentRow[] = await this.db.query(`${STUDENT_SELECT} WHERE ${where.join(' AND ')} ORDER BY s.start_date DESC, s.id DESC LIMIT 1000`, params);
     const all = await this.ledgers(students);
     const today = todayIso();

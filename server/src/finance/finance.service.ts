@@ -77,7 +77,7 @@ export class FinanceService {
       .add((p) => `p.paid_at <= ${p}::date`, range.to)
       .add((p) => `p.method = ${p}`, filters.method)
       .add((p) => `p.group_id = ${p}::int`, filters.groupId)
-      .add((p) => `(lower(s.full_name) LIKE ${p} OR lower(p.note) LIKE ${p})`, likeTerm(filters.q));
+      .add((p) => `(tt_fold(s.full_name) LIKE ${p} OR tt_fold(p.note) LIKE ${p})`, likeTerm(filters.q));
     const result = await queryPaged(this.dataSource, {
       select: PAYMENT_SELECT,
       countFrom: `SELECT COUNT(*)::int AS n FROM payments p
@@ -406,7 +406,7 @@ export class FinanceService {
       .add((p) => `e.spent_at >= ${p}::date`, range.from)
       .add((p) => `e.spent_at <= ${p}::date`, range.to)
       .add((p) => `e.category = ${p}`, filters.category)
-      .add((p) => `(lower(e.category) LIKE ${p} OR lower(e.note) LIKE ${p})`, likeTerm(filters.q));
+      .add((p) => `(tt_fold(e.category) LIKE ${p} OR tt_fold(e.note) LIKE ${p})`, likeTerm(filters.q));
     const result = await queryPaged(this.dataSource, {
       select: EXPENSE_SELECT,
       countFrom: 'SELECT COUNT(*)::int AS n FROM expenses e',

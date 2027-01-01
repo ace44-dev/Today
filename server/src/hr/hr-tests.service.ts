@@ -10,6 +10,7 @@ import { allocateTopics, lessonOfQid, lessonQid, weakTopics } from './hr-probati
 import type { QuizQuestion } from './hr-course-logic.js';
 import type { GradeItemDto } from './dto/test.dto.js';
 import type { FilialScope } from '../filials/filial-scope.js';
+import { likeTerm } from '../common/pagination.js';
 
 type Kind = 'probation' | 'periodic' | 'assigned';
 /** Mijozga javobsiz yuboriladigan savol (to'g'ri javob serverda qoladi). */
@@ -243,7 +244,7 @@ export class HrTestsService {
     const params: unknown[] = [scope.ids];
     let where = `e.status IN ('active', 'probation') AND ${this.scopeSql(scope, '$1')}`;
     const q = (search ?? '').trim();
-    if (q) { params.push(`%${q}%`); where += ` AND concat_ws(' ', e.last_name, e.first_name, e.middle_name) ILIKE $${params.length}`; }
+    if (q) { params.push(likeTerm(q)); where += ` AND tt_fold(concat_ws(' ', e.last_name, e.first_name, e.middle_name)) LIKE $${params.length}`; }
     return this.dataSource.query(
       `SELECT e.id, trim(concat_ws(' ', e.last_name, e.first_name)) AS "name", e.department_id AS "departmentId", d.name AS "departmentName", f.name AS "filialName"
          FROM employees e LEFT JOIN hr_departments d ON d.id = e.department_id LEFT JOIN filials f ON f.id = e.filial_id

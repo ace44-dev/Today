@@ -118,7 +118,7 @@ export class ExamService {
       .add((p) => `subject = ${p}`, subject)
       .add((p) => `level = ${p}::int`, level)
       .add((p) => `is_active = ${p}::boolean`, filters.active)
-      .add((p) => `(lower(prompt) LIKE ${p} OR lower(answer) LIKE ${p} OR lower(topic) LIKE ${p})`, likeTerm(filters.q));
+      .add((p) => `(tt_fold(prompt) LIKE ${p} OR tt_fold(answer) LIKE ${p} OR tt_fold(topic) LIKE ${p})`, likeTerm(filters.q));
     return queryPaged(this.dataSource, {
       select: QUESTION_SELECT,
       countFrom: 'SELECT COUNT(*)::int AS n FROM exam_questions',

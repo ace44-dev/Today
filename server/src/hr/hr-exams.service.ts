@@ -19,6 +19,7 @@ import { checkGeofence } from './hr-attendance-logic.js';
 import { offlineGeoError } from './hr-guide-exam-logic.js';
 import { attemptDeadline, examNoticeText, parseWindow, placeLabel, rankEmployees, windowLabel, windowState, type ExamMode } from './hr-exam-session-logic.js';
 import { ExamAiGraderService } from '../exam-events/exam-ai-grader.service.js';
+import { likeTerm } from '../common/pagination.js';
 
 const MAX_DURATION_SEC = 15 * 60;
 const FULL_NAME = `trim(concat_ws(' ', e.last_name, e.first_name, e.middle_name))`;
@@ -343,8 +344,8 @@ export class HrExamsService implements OnModuleInit, OnModuleDestroy {
               t.needs_grading AS "needsGrading", t.submitted_at AS "submittedAt"
        FROM hr_exam_attempts t JOIN employees e ON e.id = t.employee_id LEFT JOIN filials f ON f.id = e.filial_id
        WHERE t.status = 'submitted' AND NOT t.practice AND ${this.scopeSql(scope, '$1')}
-         AND ($2::text IS NULL OR t.subject = $2) AND ($3::text IS NULL OR ${FULL_NAME} ILIKE '%' || $3 || '%')
-       ORDER BY t.submitted_at DESC LIMIT 300`, [scope.ids, subject || null, query?.trim() || null]);
+         AND ($2::text IS NULL OR t.subject = $2) AND ($3::text IS NULL OR tt_fold(${FULL_NAME}) LIKE $3)
+       ORDER BY t.submitted_at DESC LIMIT 300`, [scope.ids, subject || null, likeTerm(query)]);
     const items = rows.map(withLevel) as (typeof rows[number] & { level: ExamLevel | null })[];
     const finished = items.filter((r) => !r.needsGrading && Number(r.maxScore) > 0);
     const average = finished.length ? Math.round(finished.reduce((n, r) => n + (Number(r.score) / Number(r.maxScore)) * 100, 0) / finished.length) : null;

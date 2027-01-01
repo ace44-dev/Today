@@ -11,6 +11,7 @@ import { NEXT_ACTION_LABEL, NEXT_SHORT_LABEL, ORDER_STAGES, STATUS_LABEL, isTerm
 import { STATUS_ICON, STATUS_TONE } from './stages'
 import type { OrderStatusFilter } from './types'
 import { dmy } from '../services/dates'
+import { hasText } from '../lib/alphabetFold'
 
 const dateLabel = (iso: string) => dmy(new Date(iso))
 
@@ -43,7 +44,7 @@ export default function PrintOrdersPage() {
 	const needle = query.trim().toLowerCase()
 	// "Jarayonda" tabi tayyorlanayotgan va tayyor buyurtmalarni birga ko'rsatadi: 6 ta tab o'rniga 5 ta, bir qatorda.
 	const shown = useMemo(() => orders.filter(order => (tab === 'all' || order.status === tab || (tab === 'preparing' && order.status === 'ready'))
-		&& (!needle || order.number.toLowerCase().includes(needle) || order.note.toLowerCase().includes(needle) || order.lines.some(line => line.title.toLowerCase().includes(needle)))), [orders, tab, needle])
+		&& (!needle || hasText(order.number, needle) || hasText(order.note, needle) || order.lines.some(line => hasText(line.title, needle)))), [orders, tab, needle])
 
 	return <div className="bf-view">
 		<PageHead icon={PackageOpen} title="Buyurtmalar" sub={counts.new > 0 ? `${counts.new} ta yangi buyurtma bosib çiqarişni kutmoqda` : undefined} />

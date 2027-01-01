@@ -4,6 +4,7 @@ import { getKpi, getKpiHistory, getKpiRules, penalizeKpi, removeKpiPenalty, upda
 import { ErrorNote } from "./studentUi";
 import { Dialog, downloadCsv, EmptyState, inputClass, money, PageHeader, primaryButton, secondaryButton } from "./ui";
 import MoneyInput from "../components/MoneyInput";
+import { hasText } from "../lib/alphabetFold";
 
 const ROLE_LABELS: Record<string, string> = {
   hr: "HR", head_manager: "Bosh menejer", manager: "Menejer", examiner: "Imtihonçi", teacher: "Öqituvçi", author: "Savol tuzuvçi", warehouse: "Ombor mudiri",
@@ -439,7 +440,7 @@ function ReportTab() {
   const all = useMemo(() => data?.employees ?? [], [data]);
   const employees = useMemo(() => {
     const text = query.trim().toLowerCase();
-    const list = all.filter((item) => (!roleFilter || item.role === roleFilter) && (!text || item.fullName.toLowerCase().includes(text)));
+    const list = all.filter((item) => (!roleFilter || item.role === roleFilter) && (!text || hasText(item.fullName, text)));
     if (sort === "kpi") return [...list].sort((a, b) => b.kpiAmount - a.kpiAmount || a.fullName.localeCompare(b.fullName));
     if (sort === "name") return [...list].sort((a, b) => a.fullName.localeCompare(b.fullName));
     return list;

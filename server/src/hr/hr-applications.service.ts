@@ -8,6 +8,7 @@ import { normalizeUzPhone, splitFullName } from './hr-application-logic.js';
 import { HrProbationService } from './hr-probation.service.js';
 import { HrNotifyService } from './hr-notify.service.js';
 import { applicationText, examAssignedText, leaveDecisionText, leaveRequestText, suspiciousReasons, suspiciousText } from './hr-notify-logic.js';
+import { likeTerm } from '../common/pagination.js';
 
 const COLUMNS = `
   a.id, a.full_name AS "fullName", a.phone, to_char(a.birth_date, 'YYYY-MM-DD') AS "birthDate", a.education, a.experience, a.about,
@@ -62,7 +63,7 @@ export class HrApplicationsService {
   async list(filter: { status?: string; q?: string }, scope: FilialScope) {
     const params: unknown[] = [scope.ids]; const where = [`a.filial_id = ANY($1::int[])`];
     if (filter.status) { params.push(filter.status); where.push(`a.status = $${params.length}`); }
-    if (filter.q?.trim()) { params.push(`%${filter.q.trim()}%`); where.push(`(a.full_name ILIKE $${params.length} OR a.phone ILIKE $${params.length})`); }
+    if (filter.q?.trim()) { params.push(likeTerm(filter.q)); where.push(`(tt_fold(a.full_name) LIKE $${params.length} OR a.phone LIKE $${params.length})`); }
     const [items, counts] = await Promise.all([
       this.dataSource.query(
         `SELECT ${COLUMNS} FROM hr_applications a JOIN filials f ON f.id = a.filial_id LEFT JOIN hr_departments d ON d.id = a.department_id

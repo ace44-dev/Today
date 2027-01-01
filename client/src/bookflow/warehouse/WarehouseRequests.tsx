@@ -11,6 +11,7 @@ import { RequestTrack, StatusPill } from '../track'
 import { trackSteps } from '../trackSteps'
 import { fmtDate, summarize, valuesToLines } from '../format'
 import DayInput from '../../components/DayInput'
+import { hasText } from '../../lib/alphabetFold'
 
 type Tab = 'action' | 'ordered' | 'shipped' | 'closed' | 'all'
 type Period = 'all' | '7' | '30' | '90'
@@ -58,7 +59,7 @@ export default function WarehouseRequests() {
 	const filtered = state.requests.filter(item => matchTab(statusOf(item))
 		&& (branch === 'all' || item.branchId === branch)
 		&& new Date(item.createdAt).getTime() >= since
-		&& (!needle || item.number.toLowerCase().includes(needle) || branchName(state, item.branchId).toLowerCase().includes(needle) || summarize(state, item.lines, 99).toLowerCase().includes(needle)))
+		&& (!needle || hasText(item.number, needle) || hasText(branchName(state, item.branchId), needle) || hasText(summarize(state, item.lines, 99), needle)))
 	const { sorted: shown, sort, toggle } = useSort(filtered, {
 		number: item => item.number,
 		branch: item => branchName(state, item.branchId),

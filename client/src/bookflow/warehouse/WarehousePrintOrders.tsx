@@ -11,6 +11,7 @@ import { useSort } from '../hooks'
 import { Status } from '../track'
 import { printMeta } from '../trackSteps'
 import { fmtDate, summarize, valuesToLines } from '../format'
+import { hasText } from '../../lib/alphabetFold'
 
 type Tab = 'all' | 'progress' | 'ready' | 'received'
 
@@ -37,7 +38,7 @@ export default function WarehousePrintOrders() {
 
 	const needle = query.trim().toLowerCase()
 	const matchTab = TABS.find(entry => entry.key === tab)!.match
-	const filtered = state.printOrders.filter(order => matchTab(order) && (!needle || order.number.toLowerCase().includes(needle) || summarize(state, order.lines, 99).toLowerCase().includes(needle)))
+	const filtered = state.printOrders.filter(order => matchTab(order) && (!needle || hasText(order.number, needle) || hasText(summarize(state, order.lines, 99), needle)))
 	const { sorted: shown, sort, toggle } = useSort(filtered, {
 		number: order => order.number,
 		copies: order => countCopies(order.lines),

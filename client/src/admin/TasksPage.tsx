@@ -27,6 +27,7 @@ import MoneyInput from "../components/MoneyInput";
 import { TaskImageGallery, TaskImagePicker } from "../components/TaskImages";
 import { StepFiles, StepFilesPicker } from "../components/TaskFiles";
 import DayInput from "../components/DayInput";
+import { hasText } from "../lib/alphabetFold";
 
 const ROLE_LABELS: Record<string, string> = {
   superadmin: "Yoshulli",
@@ -755,7 +756,7 @@ export default function TasksPage() {
     const list = tasks.filter((task) => {
       if (filter === "overdue" ? !task.overdue : filter !== "all" && task.status !== filter) return false;
       if (assigneeId && String(task.assigneeId) !== assigneeId) return false;
-      return !term || `${task.title} ${task.assigneeName} ${task.description}`.toLowerCase().includes(term);
+      return !term || hasText(`${task.title} ${task.assigneeName} ${task.description}`, term);
     });
     return list.sort(sort === "urgent" ? compareUrgent : (a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [tasks, filter, assigneeId, query, sort]);

@@ -8,6 +8,7 @@ import { getAdminUser } from '../services/auth';
 import { Empty, Loading, Notice, Sheet } from './mobile/ui';
 import { haptic, useNativeBack } from './mobile/telegramChrome';
 import './mobile-tickets.css';
+import { hasText } from '../lib/alphabetFold';
 
 type Data = Awaited<ReturnType<typeof getTickets>>;
 type Tab = 'mine' | 'inbox';
@@ -63,7 +64,7 @@ export default function MobileTickets({ legacyCount = 0, onLegacy, tasks, tasksC
   const list = useMemo(() => {
     const source = (tab === 'inbox' ? data?.inbox : data?.mine) ?? [];
     const q = query.trim().toLowerCase();
-    const filtered = q ? source.filter((t) => [t.subject, t.authorName, ...t.posts.map((p) => p.text)].some((s) => s?.toLowerCase().includes(q))) : source;
+    const filtered = q ? source.filter((t) => [t.subject, t.authorName, ...t.posts.map((p) => p.text)].some((s) => hasText(s, q))) : source;
     return [...filtered].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }, [data, tab, query]);
   const unreadIn = (side: Tab) => ((side === 'inbox' ? data?.inbox : data?.mine) ?? []).filter((t) => unread(t, side)).length;

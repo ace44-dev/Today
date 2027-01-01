@@ -9,6 +9,7 @@ import {
 } from "../services/ticketsApi";
 import { Dialog, inputClass, primaryButton, todayIso } from "../admin/ui";
 import DayInput from "./DayInput";
+import { hasText } from "../lib/alphabetFold";
 
 const ROLE: Record<string, string> = {
   superadmin: "Yoshulli", manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi",
@@ -83,7 +84,7 @@ export default function TicketsPage() {
     const bounds = periodBounds(period, from, to);
     const sorted = [...all].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .filter((t) => !bounds || (localDay(t.createdAt) >= bounds[0] && localDay(t.createdAt) <= bounds[1]));
-    return q ? sorted.filter((t) => `${t.subject} ${t.authorName} ${t.posts.map((p) => p.text).join(" ")}`.toLowerCase().includes(q)) : sorted;
+    return q ? sorted.filter((t) => hasText(`${t.subject} ${t.authorName} ${t.posts.map((p) => p.text).join(" ")}`, q)) : sorted;
   }, [all, query, period, from, to]);
   const filtered = Boolean(query) || period !== "all";
   const open = all.find((ticket) => ticket.id === openId) ?? null;
@@ -386,7 +387,7 @@ function AssignDialog({ authorId, onClose, onSubmit }: { authorId: number; onClo
   const [picked, setPicked] = useState<number | null>(null);
   const [note, setNote] = useState("");
   useEffect(() => { getTicketStaff().then(setStaff).catch(() => setStaff([])); }, []);
-  const shown = (staff ?? []).filter((user) => user.id !== authorId && `${user.fullName} ${ROLE[user.role] ?? user.role} ${user.filialName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 60);
+  const shown = (staff ?? []).filter((user) => user.id !== authorId && hasText(`${user.fullName} ${ROLE[user.role] ?? user.role} ${user.filialName ?? ""}`, query.trim().toLowerCase())).slice(0, 60);
   return (
     <Dialog title="Mas’ulga yönaltiriş" description="Murojaatni kim hal qilişi kerak bölsa, şuni tanlang: unga xabar boradi." onClose={onClose}
       onSubmit={(event) => { event.preventDefault(); if (picked) void onSubmit(picked, note); }}>

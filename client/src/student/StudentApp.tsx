@@ -25,6 +25,7 @@ import {
   getStudentPartner,
 } from './studentApi';
 import { uzNum } from '../lib/num';
+import { hasText } from '../lib/alphabetFold';
 
 type View = 'login' | 'home' | 'homework' | 'shop' | 'profile';
 type TabView = Exclude<View, 'login'>;
@@ -252,7 +253,7 @@ export default function StudentApp() {
   const goalItem = shop ? ([...shop.items].sort((a, b) => a.costCoins - b.costCoins).find((item) => item.costCoins > coins) ?? null) : null;
   const categories = shop ? [...new Set(shop.items.map((item) => item.category).filter(Boolean))] : [];
   const visibleGifts = shop ? shop.items
-    .filter((item) => (!shopCategory || item.category === shopCategory) && (!favOnly || favorites.includes(item.id)) && item.title.toLowerCase().includes(shopQuery.trim().toLowerCase()))
+    .filter((item) => (!shopCategory || item.category === shopCategory) && (!favOnly || favorites.includes(item.id)) && hasText(item.title, shopQuery.trim().toLowerCase()))
     .sort((a, b) => (shopSort === 'cheap' ? a.costCoins - b.costCoins : shopSort === 'pricey' ? b.costCoins - a.costCoins : 0)) : [];
   const nextGift = shop ? ([...shop.items].filter((item) => item.stock !== 0).sort((a, b) => a.costCoins - b.costCoins).find((item) => item.costCoins > shop.coins) ?? null) : null;
   const affordable = shop ? shop.items.filter((item) => item.costCoins <= coins).length : 0;

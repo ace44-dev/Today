@@ -6,6 +6,7 @@ import { EmptyState, money } from "./ui";
 import { SearchBox } from "./listControls";
 import MonthSwitch from "./MonthSwitch";
 import { currentMonth } from "./monthPeriod";
+import { hasText } from "../lib/alphabetFold";
 
 const STATUS: Record<StudentPayStatus, { label: string; chip: string; Icon: typeof CheckCircle2 }> = {
   paid: { label: "Tölagan", chip: "bg-emerald-50 text-emerald-700", Icon: CheckCircle2 },
@@ -35,7 +36,7 @@ export default function FinanceGroupsTab() {
   const needle = query.trim().toLowerCase();
   const groups = useMemo(() => (data?.groups ?? []).map((group) => ({
     ...group,
-    students: group.students.filter((s) => (!onlyOpen || s.status === "unpaid" || s.status === "partial") && (!needle || s.fullName.toLowerCase().includes(needle) || s.phone.includes(needle))),
+    students: group.students.filter((s) => (!onlyOpen || s.status === "unpaid" || s.status === "partial") && (!needle || hasText(s.fullName, needle) || s.phone.includes(needle))),
   })).filter((group) => group.students.length > 0 || (!needle && !onlyOpen)), [data, needle, onlyOpen]);
 
   const percent = data && data.expected > 0 ? Math.round((data.paid / data.expected) * 100) : 0;

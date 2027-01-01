@@ -26,6 +26,7 @@ import { assetUrl, getSiteInfo } from "./services/siteApi";
 import { getCourses, getSchedules, type Schedule } from "./services/api";
 import PublicLeadForm from "./sales/PublicLeadForm";
 import { uzNum } from "./lib/num";
+import { hasText } from "./lib/alphabetFold";
 
 /* ---------- Aloqa ma'lumotlari (bitta joyda) ---------- */
 const DEFAULT_CONTACT = {
@@ -316,7 +317,7 @@ function HomePage() {
     return courses.filter(
       (x) =>
         (activeTab === "Hammasi" || formatCategory(x.category) === activeTab) &&
-        (!q || x.title.toLowerCase().includes(q) || x.subtitle.toLowerCase().includes(q)),
+        (!q || hasText(x.title, q) || hasText(x.subtitle, q)),
     );
   }, [courses, activeTab, query]);
 

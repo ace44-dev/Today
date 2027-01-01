@@ -7,6 +7,7 @@ import { cancelPayout, createPayout, getPayslips, type Payout, type Payslip, typ
 import { payProjectTeacher } from "../services/projectsApi";
 import { ErrorNote } from "../admin/studentUi";
 import { Badge, ConfirmDialog, Dialog, PageHeader, inputClass, money, primaryButton, secondaryButton } from "../admin/ui";
+import { hasText } from "../lib/alphabetFold";
 
 const ROLE: Record<string, string> = {
   manager: "Menejer", head_manager: "Bosh menejer", accountant: "Moliyaçi", chief_accountant: "Bosh moliyaçi", teacher: "Öqituvçi",
@@ -36,7 +37,7 @@ export default function PayoutsPage() {
   }, [month]);
   useEffect(load, [load]);
   const hasProject = (data?.items ?? []).some((r) => r.project && r.project.now + r.project.later > 0);
-  const items = useMemo(() => (data?.items ?? []).filter((r) => r.fullName.toLowerCase().includes(query.trim().toLowerCase())), [data, query]);
+  const items = useMemo(() => (data?.items ?? []).filter((r) => hasText(r.fullName, query.trim().toLowerCase())), [data, query]);
 
   return (
     <div>

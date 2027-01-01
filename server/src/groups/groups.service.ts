@@ -59,7 +59,7 @@ export class GroupsService {
       .raw(filters.pending ? `NOT g.is_active AND g.ended_at IS NULL AND g.activated_at IS NULL`
         : filters.active === false ? `NOT (g.ended_at IS NULL AND g.activated_at IS NULL)` : '')
       .add(
-        (p) => `(lower(g.name) LIKE ${p} OR lower(g.subject) LIKE ${p} OR lower(r.name) LIKE ${p})`,
+        (p) => `(tt_fold(g.name) LIKE ${p} OR tt_fold(g.subject) LIKE ${p} OR tt_fold(r.name) LIKE ${p})`,
         likeTerm(filters.q),
       );
     return queryPaged(this.dataSource, {

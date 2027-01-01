@@ -8,6 +8,7 @@ import { BookCell, Modal, PageHead } from '../ui'
 import { LineTabs, SelectCtl, SortTh } from '../controls'
 import { useSort } from '../hooks'
 import { fmtDateTime } from '../format'
+import { hasText } from '../../lib/alphabetFold'
 
 type Tab = 'warehouse' | 'branches' | 'history'
 
@@ -30,7 +31,7 @@ export default function WarehouseStock() {
 	const places = [{ id: WAREHOUSE, name: 'Markaziy ombor' }, ...state.branches]
 	const nameOf = (id: string) => places.find(place => place.id === id)?.name ?? id
 	const needle = query.trim().toLowerCase()
-	const books = state.books.filter(book => !needle || book.title.toLowerCase().includes(needle) || book.category.toLowerCase().includes(needle))
+	const books = state.books.filter(book => !needle || hasText(book.title, needle) || hasText(book.category, needle))
 
 	const stockRows = books.map(book => ({ book, have: stockOf(state, WAREHOUSE, book.id) }))
 	const { sorted: rows, sort, toggle } = useSort(stockRows, {

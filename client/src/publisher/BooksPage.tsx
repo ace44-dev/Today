@@ -6,6 +6,7 @@ import { Modal, PageHead } from '../bookflow/ui'
 import { usePublisherData, type PublisherBook } from './PublisherDataContext'
 import { formatSum } from './orderStatus'
 import MoneyInput from '../components/MoneyInput';
+import { hasText } from '../lib/alphabetFold';
 
 const COLORS = ['#315b52', '#bd623f', '#536b8c', '#b58a40', '#59734e', '#657997', '#8c5e61', '#63848a']
 type Tab = 'all' | 'active' | 'inactive'
@@ -23,7 +24,7 @@ export default function BooksPage() {
 	const [coverImage, setCoverImage] = useState<string | undefined>()
 
 	const needle = query.trim().toLowerCase()
-	const filtered = useMemo(() => books.filter(book => (tab === 'all' || book.active === (tab === 'active')) && `${book.title} ${book.category}`.toLowerCase().includes(needle)), [books, tab, needle])
+	const filtered = useMemo(() => books.filter(book => (tab === 'all' || book.active === (tab === 'active')) && hasText(`${book.title} ${book.category}`, needle)), [books, tab, needle])
 	const sorted = filtered
 	const activeCount = books.filter(book => book.active).length
 

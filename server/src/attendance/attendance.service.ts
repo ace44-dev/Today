@@ -62,7 +62,7 @@ export class AttendanceService {
     const term = likeTerm(filters.q);
     if (term) {
       params.push(term);
-      where.push(`lower(s.full_name) LIKE $${params.length}`);
+      where.push(`tt_fold(s.full_name) LIKE $${params.length}`);
     }
     const base = `
       FROM school_students s
