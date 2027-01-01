@@ -631,3 +631,19 @@ button.st-act-row{width:100%;padding:0;border:0;background:none;color:inherit;fo
 .st-stats.is-money .st-stat{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:18px}
 .st-stats.is-money .st-stat b{height:auto;font-size:19px;line-height:24px;white-space:nowrap}
 .st-stats.is-money .st-stat small{font-size:14px;line-height:20px;opacity:.85}
+
+/* Menyu o'rtasidagi ko'tarilgan tugma (o'quvchi: telefon qutisi QR skaneri) */
+.m-tab-center{position:relative;flex:0 0 72px;display:flex;justify-content:center}
+.m-tabbar .st-scan{position:absolute;bottom:0;left:50%;transform:translateX(-50%);flex:none;width:76px;height:auto;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;border:0;border-radius:0;background:none;padding:0;transition:none;color:var(--m-accent-ink);font-size:11px;line-height:14px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.st-scan-orb{position:relative;flex:none;box-sizing:border-box;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 32% 28%,var(--m-accent-hi),var(--m-accent) 55%,var(--m-accent-lo));color:var(--m-on-accent);border:4px solid #fff;box-shadow:0 10px 24px -6px rgb(116 196 15 / 60%),0 2px 6px rgb(30 27 46 / 14%);transition:transform .2s ease}
+.st-scan-orb::after{content:"";position:absolute;inset:-4px;border-radius:50%;box-shadow:0 0 0 0 rgb(143 220 34 / 55%);animation:st-scan-glow 2.2s ease-out infinite;pointer-events:none}
+.m-tabbar .st-scan:active:not(:disabled){transform:translateX(-50%);opacity:1}.st-scan:active .st-scan-orb{transform:scale(.94)}
+.st-scan:focus-visible .st-scan-orb{outline:3px solid #1d4ed8;outline-offset:3px}
+.st-scan.is-done{color:#067647}
+.st-scan.is-done .st-scan-orb{background:radial-gradient(circle at 32% 28%,#6ce9a6,#12b76a 60%,#039855);color:#fff;box-shadow:0 10px 24px -8px rgb(18 183 106 / 55%),0 2px 6px rgb(30 27 46 / 14%)}
+.st-scan.is-done .st-scan-orb::after{animation:none}
+.st-scan-label{font-variant-numeric:tabular-nums}
+.st-spin{animation:st-spin 1s linear infinite}
+@keyframes st-scan-glow{0%{box-shadow:0 0 0 0 rgb(143 220 34 / 55%)}70%{box-shadow:0 0 0 14px rgb(143 220 34 / 0%)}100%{box-shadow:0 0 0 0 rgb(143 220 34 / 0%)}}
+@keyframes st-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.st-scan-orb::after,.st-spin{animation:none}}

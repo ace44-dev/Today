@@ -1,6 +1,9 @@
 import type { MonthPlan } from '../services/academicApi';
 import { uzNum } from '../lib/num';
 
+/** Foiz: bitta kasr xonasi, butun bo'lsa kasrsiz (82,5 → "82.5", 80,0 → "80"). */
+export const pct = (value: number): string => String(Math.round(value * 10) / 10);
+
 const num = (value: number) => uzNum.format(Math.round(value));
 
 /** KPI summasini qoida valyutasida yozadi: dollar bo'lsa kurs bilan bo'linadi, aks holda so'm. */
@@ -20,14 +23,14 @@ export type PlanNote = { tone: 'muted' | 'warn' | 'ok' | 'done'; text: string };
 
 /** Moliyachi uchun qisqa motivatsiya matni: reja foizi, KPI va keyingi qadam. */
 export function planNote(data: MonthPlan): PlanNote {
-  const percent = data.percent.toFixed(1);
+  const percent = pct(data.percent);
   // Bosh moliyachi: foiz — moliyachilar o'rtachasi, KPI shundan.
   if (data.percentKind === 'average') {
     const head = `Moliyaçilar örtaça ${percent} %`;
     if (data.kpiMax <= 0) return { tone: 'muted', text: `${head} · KPI summasi hali belgilanmagan` };
     if (data.percent >= 100) return { tone: 'done', text: `${head} · KPI ${kpiMoney(data, data.kpiMax)} töliq sizniki` };
     if (data.minPercent > 0 && data.percent < data.minPercent) {
-      return { tone: 'warn', text: `${head} · KPI ${data.minPercent} % dan boşlanadi: yana ${(data.minPercent - data.percent).toFixed(1)} % kerak` };
+      return { tone: 'warn', text: `${head} · KPI ${data.minPercent} % dan boşlanadi: yana ${pct(data.minPercent - data.percent)} % kerak` };
     }
     return { tone: 'ok', text: `${head} · KPI ${kpiMoney(data, data.kpiNow)} / ${kpiMoney(data, data.kpiMax)} · har 1 % +${kpiMoney(data, kpiPerPercent(data))}` };
   }

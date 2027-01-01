@@ -12,6 +12,10 @@ export type TelegramWebApp = {
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
   openLink?: (url: string) => void;
+  /** QR skaner (Bot API 6.4+): callback true qaytarsa oyna yopiladi. */
+  showScanQrPopup?: (params: { text?: string }, callback: (text: string) => boolean | void) => void;
+  closeScanQrPopup?: () => void;
+  isVersionAtLeast?: (version: string) => boolean;
   BackButton?: { show: () => void; hide: () => void; onClick: (callback: () => void) => void; offClick: (callback: () => void) => void };
   HapticFeedback?: { impactOccurred?: (style: Impact) => void; selectionChanged?: () => void; notificationOccurred?: (type: Notification) => void };
 };

@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { UploadsService } from '../uploads/uploads.service.js';
 import { PushService } from '../push/push.service.js';
 import { verifyInitData } from '../telegram/init-data.js';
+import { isPhoneQr, phoneDay, recordStudentHandin } from '../attendance/phone-box.js';
 
 const COIN_HOMEWORK_SUBMIT = 5;
 const COIN_ATTENDANCE = 1;
@@ -75,6 +76,21 @@ export class StudentService {
   async unlinkTelegram(studentId: number) {
     await this.dataSource.query(`UPDATE school_students SET telegram_user_id = NULL WHERE id = $1`, [studentId]);
     return { unlinked: true };
+  }
+
+  /** Telefon qutisi: bugun telefon topshirilganmi (ilovadagi QR tugmasi uchun). */
+  async phoneToday(studentId: number) {
+    const [row] = await this.dataSource.query(
+      `SELECT handed_at AS "handedAt" FROM phone_handins WHERE student_id = $1 AND day = $2 AND handed_at IS NOT NULL`,
+      [studentId, phoneDay()],
+    );
+    return { handedAt: (row?.handedAt as Date | undefined) ?? null };
+  }
+
+  /** O'quvchi ilovada quti yonidagi QR kodni skanerladi. */
+  async phoneHandin(studentId: number, code: string) {
+    if (!isPhoneQr(code)) throw new BadRequestException('Bu telefon qutisining QR kodi emas. Quti yonidagi QR kodni skanerlang.');
+    return { handedAt: await recordStudentHandin(this.dataSource, studentId, phoneDay()) };
   }
 
   async setNotifications(studentId: number, enabled: boolean) {

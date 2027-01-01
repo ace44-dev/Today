@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Handshake, Trophy, LogIn, Scale, MonitorPlay, Landmark, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
+import { Smartphone, Handshake, Trophy, LogIn, Scale, MonitorPlay, Landmark, PhoneCall, LayoutDashboard, Gauge, BookOpen, ClipboardList, CalendarDays, Users, GraduationCap, ExternalLink, Banknote, Gavel, BookOpenCheck, CircleCheckBig, FileCheck2, Tablet, ShieldCheck, BookMarked, Printer, Gift, CircleHelp, Receipt, Coins, HandCoins, UserCheck, Settings, ListChecks, ClipboardCheck, Globe, CalendarRange, UsersRound, DoorOpen, CalendarCheck, RefreshCcw, PanelLeftClose, PanelLeftOpen, type LucideIcon, MessageSquarePlus, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin, type AppRole } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -83,8 +83,6 @@ const navigation: NavItem[] = [
   { section: "ÖQUV NAZORATI", label: "Tugatilgan guruhlar", path: "/admin/ended-groups", icon: GraduationCap, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: HEAD_TEACHER },
   { section: "ÖQUV NAZORATI", label: "KPI tekşiruvi", path: "/admin/kpi-review", icon: ShieldAlert, roles: HEAD_TEACHER },
-  { section: "ÖQUV NAZORATI", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: HEAD_TEACHER },
-  { section: "ÖQUV NAZORATI", label: "Avans / Qarz", path: "/admin/credit", icon: Landmark, roles: ["head_teacher", "examiner"] },
   { section: "ÖQUV NAZORATI", label: "Sinflar", path: "/admin/rooms", icon: DoorOpen, roles: HEAD_TEACHER },
   { section: "XODIMLAR VA MAOŞ", label: "Xodimlar", path: "/admin/users", icon: ShieldCheck, roles: OWNER },
   { section: "XODIMLAR VA MAOŞ", label: "Oyliklar", path: "/admin/salaries", icon: Banknote, roles: OWNER },
@@ -97,6 +95,7 @@ const navigation: NavItem[] = [
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öqituvçilar reytingi", path: "/admin/teacher-rating", icon: Trophy, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öqituvçilar", path: "/admin/teachers", icon: Users, roles: OWNER },
   { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Öquvçilar", path: "/admin/roster", icon: GraduationCap, roles: OWNER },
+  { section: "ÖQITUVÇI VA ÖQUVÇILAR", label: "Telefonlar", path: "/admin/phones", icon: Smartphone, roles: OWNER },
   { section: "ÖQUV", label: "Guruhlar", path: "/admin/group-hub", icon: BookOpenCheck, roles: OWNER },
   { section: "ÖQUV", label: "Tadbirlar", path: "/admin/events", icon: CalendarDays, roles: OWNER },
   { section: "ÖQUV", label: "Dökon", path: "/admin/shop", icon: Gift, roles: OWNER },
@@ -111,6 +110,9 @@ const navigation: NavItem[] = [
   { section: "SAYT", label: "Sayt ma‘lumotlari", path: "/admin/site", icon: Globe, roles: OWNER },
   { section: "TIZIM", label: "Röyxatlar", path: "/admin/lists", icon: ListChecks, roles: OWNER },
   { section: "TIZIM", label: "Sozlamalar", path: "/admin/settings", icon: Settings, roles: OWNER },
+  // Bosh öqituvçi va imtihonçi uçun umumiy işlar menyu oxirida.
+  { section: "BOŞQA", label: "Murojaatlar", path: "/admin/tickets", icon: MessageSquarePlus, roles: HEAD_TEACHER },
+  { section: "BOŞQA", label: "Avans / Qarz", path: "/admin/credit", icon: Landmark, roles: ["head_teacher", "examiner"] },
 ];
 
 const COLLAPSE_KEY = "mg-collapsed";

@@ -115,7 +115,7 @@ export default function AuthorShell() {
             </NavLink>
           </div>
           <div className="mg-nav-group">
-            <div className="mg-nav-title">ISH</div>
+            <div className="mg-nav-title">IŞ</div>
             {[tasksItem, ticketsItem, creditItem].map(({ label, path, icon: Icon }) => (
               <NavLink key={path} to={path} title={label} className={({ isActive }) => `mg-nav-link${isActive ? ' is-active' : ''}`}>
                 <Icon size={20} />

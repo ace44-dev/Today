@@ -22,10 +22,11 @@ export type PayrollGroup = { groupId: number; name: string; fee: number; share: 
 export type PayoutInfo = { amount: number; paidAt: string; paidByName: string | null };
 export type PayrollTeacher = { userId: number; fullName: string; share: number; studentCount: number; attended: number; missed: number; groups: PayrollGroup[]; paid?: PayoutInfo | null };
 
-export type StatusStudent = { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: PayStatus };
+/** `nofee`: guruhda narx qo'yilmagan, `project`: o'quvchi 2+6 da (puli Davlat loyihalari bo'limida). Ikkalasi planga kirmaydi. */
+export type StatusStudent = { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: PayStatus | 'nofee' | 'project' };
 export type StatusGroup = {
   groupId: number; name: string; subject: string; teacher: string; expected: number; paid: number;
-  paidCount: number; partialCount: number; unpaidCount: number; students: StatusStudent[];
+  paidCount: number; partialCount: number; unpaidCount: number; otherCount: number; students: StatusStudent[];
 };
 
 type MemberRow = {
@@ -278,6 +279,15 @@ export class TeacherPayrollService {
 
     const byStudent = new Map<string, MemberRow[]>();
     for (const row of members) byStudent.set(row.studentId, [...(byStudent.get(row.studentId) ?? []), row]);
+    // To'lov kutilmaydigan o'quvchilar ham ro'yxatda turadi: moliyachi o'ziga biriktirilganlarning hammasini ko'radi.
+    const projectIds = new Set<string>((await this.dataSource.query(
+      `SELECT student_id::text AS id FROM project_students WHERE status = 'active' AND student_id IS NOT NULL`,
+    )).map((r: { id: string }) => r.id));
+    const rawPaid = new Map<string, number>();
+    for (const payment of payments) {
+      const key = `${payment.studentId}:${payment.groupId}`;
+      rawPaid.set(key, (rawPaid.get(key) ?? 0) + payment.amount);
+    }
     const paidOf = new Map<string, number>(); // `${studentId}:${groupId}`
     for (const [studentId, rows] of byStudent) {
       const withFee = rows
@@ -292,9 +302,14 @@ export class TeacherPayrollService {
     const groups = new Map<number, StatusGroup>();
     for (const row of members) {
       const expected = feeForPeriod({ joinedPeriod: row.joinedPeriod, monthlyFee: row.fee, firstMonthFee: row.firstMonthFee, projectPeriod: row.projectPeriod, projectEndPeriod: row.projectEndPeriod, projectFromStart: row.projectFromStart }, period);
-      if (expected <= 0) continue;
       let group = groups.get(row.groupId);
-      if (!group) { group = { groupId: row.groupId, name: row.groupName, subject: row.subject, teacher: row.teacherName ?? '—', expected: 0, paid: 0, paidCount: 0, partialCount: 0, unpaidCount: 0, students: [] }; groups.set(row.groupId, group); }
+      if (!group) { group = { groupId: row.groupId, name: row.groupName, subject: row.subject, teacher: row.teacherName ?? '—', expected: 0, paid: 0, paidCount: 0, partialCount: 0, unpaidCount: 0, otherCount: 0, students: [] }; groups.set(row.groupId, group); }
+      if (expected <= 0) {
+        group.students.push({ studentId: row.studentId, fullName: row.fullName, phone: row.phone, expected: 0,
+          paid: rawPaid.get(`${row.studentId}:${row.groupId}`) ?? 0, status: projectIds.has(row.studentId) ? 'project' : 'nofee' });
+        group.otherCount += 1;
+        continue;
+      }
       const paid = paidOf.get(`${row.studentId}:${row.groupId}`) ?? 0;
       const status = payStatus(paid, expected);
       group.students.push({ studentId: row.studentId, fullName: row.fullName, phone: row.phone, expected, paid, status });
@@ -302,7 +317,7 @@ export class TeacherPayrollService {
       if (status === 'paid') group.paidCount += 1; else if (status === 'partial') group.partialCount += 1; else group.unpaidCount += 1;
     }
     // To'lamagan o'quvchilar tepada: avval to'lamagan, keyin qisman, keyin to'lagan.
-    const order: Record<PayStatus, number> = { unpaid: 0, partial: 1, paid: 2 };
+    const order: Record<StatusStudent['status'], number> = { unpaid: 0, partial: 1, paid: 2, project: 3, nofee: 4 };
     for (const group of groups.values()) group.students.sort((a, b) => order[a.status] - order[b.status] || a.fullName.localeCompare(b.fullName));
     const list = [...groups.values()].sort((a, b) => b.unpaidCount + b.partialCount - (a.unpaidCount + a.partialCount) || a.name.localeCompare(b.name));
     return { period, groups: list, expected: list.reduce((sum, g) => sum + g.expected, 0), paid: list.reduce((sum, g) => sum + g.paid, 0) };

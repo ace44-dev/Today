@@ -15,6 +15,7 @@ import {
 import { getAdminUser } from '../services/auth';
 import { teacherRoute } from './teacherRoutes';
 import LessonSession from './LessonSession';
+import PhoneMarkButton from './PhoneMarkButton';
 import './tp.css';
 
 type Attendance = JournalRosterEntry['attendance'];
@@ -211,7 +212,11 @@ function QuickJournal({ groupId, dateISO, onSaved }: { groupId: number; dateISO:
         <div className="tp-roster-head" role="row"><span role="columnheader">№</span><span role="columnheader">Öquvçi</span><span role="columnheader">Davomat</span><span role="columnheader">Uyga vazifa bahosi</span></div>
         {rows.map((row, index) => <div key={row.studentId} role="row" className={`tp-student is-${row.attendance}`}>
           <span className="tp-student-no">{index + 1}</span>
-          <span className="tp-student-name">{row.fullName}</span>
+          <span className="tp-name-cell">
+            <span className="tp-student-name">{row.fullName}</span>
+            <PhoneMarkButton groupId={groupId} studentId={row.studentId} absent={row.attendance === 'absent'} phone={row.phone}
+              onChange={(phone) => setRows((current) => current?.map((item) => (item.studentId === row.studentId ? { ...item, phone } : item)) ?? current)} />
+          </span>
           <div className="tp-seg" role="group" aria-label={`${row.fullName} davomati`}>
             {ATTENDANCE.map((option) => <button key={option.value} type="button" className={`is-${option.value} ${row.attendance === option.value ? 'is-on' : ''}`} aria-pressed={row.attendance === option.value} onClick={() => setAttendance(row.studentId, option.value)}>{option.label}</button>)}
           </div>

@@ -78,6 +78,14 @@ export class CreateLessonPlanDto {
   topic: string;
 }
 
+export class PhoneReasonDto {
+  @IsInt() @Min(1)
+  studentId: number;
+
+  @IsOptional() @IsIn(['no_phone', 'not_brought', 'sent'])
+  reason?: 'no_phone' | 'not_brought' | 'sent' | null;
+}
+
 export class JournalEntryDto {
   @IsInt() @Min(1)
   student_id: number;

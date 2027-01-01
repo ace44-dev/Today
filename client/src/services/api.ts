@@ -79,15 +79,18 @@ export function submitApplication(input: {
   });
 }
 
-export function submitStudentIntake(input: StudentForm & { claimed_cefr?: string; preferred_times?: string[]; lead_id?: number }) {
+/** Telefon qutisi uchun qabulda so'raladi: shaxsiy telefoni bormi va darsga olib keladimi. null — so'ralmagan. */
+export type PhoneAnswers = { has_phone?: boolean | null; brings_phone?: boolean | null };
+
+export function submitStudentIntake(input: StudentForm & PhoneAnswers & { claimed_cefr?: string; preferred_times?: string[]; lead_id?: number }) {
 	return adminApi<{ id: string; saved: boolean; completeness: Completeness }>("/students", { method: "POST", body: JSON.stringify(input) });
 }
 
 export const getIntakeForm = (id: string) =>
-	adminApi<{ completeness: Completeness; form: StudentForm & { preferred_times: string[] } }>(`/students/${id}/intake-form`);
+	adminApi<{ completeness: Completeness; form: StudentForm & PhoneAnswers & { preferred_times: string[] } }>(`/students/${id}/intake-form`);
 
 /** Chala anketani to'ldirish: KPI yozilmaydi. */
-export const updateStudentIntake = (id: string, input: StudentForm & { preferred_times?: string[] }) =>
+export const updateStudentIntake = (id: string, input: StudentForm & PhoneAnswers & { preferred_times?: string[] }) =>
 	adminApi<{ id: string; saved: boolean; completeness: Completeness }>(`/students/${id}/intake`, { method: "PATCH", body: JSON.stringify(input) });
 
 export function findIntakeDuplicates(phone: string) {

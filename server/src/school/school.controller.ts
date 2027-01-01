@@ -20,7 +20,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { CreateLessonPlanDto, CreateSchoolGroupDto, CreateSchoolStudentDto, CreateTeacherDto } from './dto/school.dto.js';
+import { CreateLessonPlanDto, CreateSchoolGroupDto, CreateSchoolStudentDto, CreateTeacherDto, PhoneReasonDto } from './dto/school.dto.js';
 import { TeacherAuthGuard } from './teacher-auth.guard.js';
 import { SchoolService } from './school.service.js';
 import { HomeworkAiService } from './homework-ai.service.js';
@@ -114,6 +114,17 @@ export class SchoolController {
   analyzeHomework(@UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: { topic?: string }) {
     if (!file?.buffer?.length) throw new BadRequestException('PDF fayl yuborilmadi.');
     return this.homeworkAi.analyze(file.buffer, { topic: body?.topic });
+  }
+
+  /** Telefon qutisi: bugungi darsda topshirmagan o'quvchining sababi. */
+  @Put('teacher/groups/:groupId/phone')
+  @UseGuards(TeacherAuthGuard)
+  setPhoneReason(
+    @Req() request: AuthRequest,
+    @Param('groupId', ParseIntPipe) groupId: number,
+    @Body() dto: PhoneReasonDto,
+  ) {
+    return this.schoolService.setPhoneReason(request.user.sub, groupId, dto.studentId, dto.reason ?? null);
   }
 
   @Put('teacher/groups/:groupId/journal')

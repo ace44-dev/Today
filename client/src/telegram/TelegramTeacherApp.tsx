@@ -26,6 +26,7 @@ import { lockOf, useNow } from '../teacher/attendanceWindow';
 import '../teacher/teacher-results.css';
 import '../messages/messages.css';
 import './telegram-teacher.css';
+import PhoneMarkButton from '../teacher/PhoneMarkButton';
 import { ConfirmSheet, Empty, Loading, Notice, ScreenHeader, Section, Segmented, Sheet, TabBar } from './mobile/ui';
 import { haptic, hasNativeBack, useNativeBack, useTelegramChrome } from './mobile/telegramChrome';
 
@@ -393,7 +394,10 @@ export default function TelegramTeacherApp() {
         {phase === 'attendance' ? <>
           <div className="m-jstat"><span><b>{presentCount}</b> keldi · <b>{rows.length - presentCount}</b> kelmadi</span><button type="button" className="m-link" disabled={lock !== null} onClick={() => { setRows((list) => list.map((row) => ({ ...row, attendance: 'present' }))); haptic.light(); }}>Hammasi keldi</button></div>
           <ul className="m-roster is-att">{rows.map((row) => <li key={row.studentId} className={row.attendance}>
-            <span className="m-rname">{row.fullName}<small>{ATTENDANCE_LABEL[row.attendance]}</small></span>
+            <span className="m-rname">{row.fullName}<small>{ATTENDANCE_LABEL[row.attendance]}</small>
+              {selectedGroup && <span className="m-phone"><PhoneMarkButton groupId={selectedGroup.id} studentId={row.studentId} absent={row.attendance === 'absent'} phone={row.phone}
+                onChange={(phone) => setRows((list) => list.map((item) => (item.studentId === row.studentId ? { ...item, phone } : item)))} /></span>}
+            </span>
             <span className="m-att3" role="group" aria-label={`${row.fullName}: davomat`}>
               {([['present', Check, 'Keldi'], ['late', Clock, 'Keçikdi'], ['absent', X, 'Kelmadi']] as const).map(([value, Icon, label]) => <button key={value} type="button" className={`${value} ${row.attendance === value ? 'is-on' : ''}`} aria-label={label} aria-pressed={row.attendance === value} disabled={lock !== null} onClick={() => setAtt(row.studentId, value)}><Icon size={20} strokeWidth={2.6} /></button>)}
             </span>

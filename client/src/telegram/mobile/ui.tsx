@@ -76,12 +76,14 @@ export function ConfirmSheet({ title, text, confirmLabel, danger = false, onConf
   </Sheet>;
 }
 
-export function TabBar({ tabs, active, onChange }: { tabs: { id: string; label: string; icon: ReactNode; badge?: number }[]; active: string; onChange: (id: string) => void }) {
-  return <nav className="m-tabbar" aria-label="Asosiy bölimlar">
-    {tabs.map((tab) => <button key={tab.id} type="button" className={active === tab.id ? 'is-on' : ''} aria-current={active === tab.id ? 'page' : undefined} onClick={() => onChange(tab.id)}>
+/** `center` — menyu o'rtasidagi ko'tarilgan asosiy tugma (masalan, o'quvchining QR skaneri). */
+export function TabBar({ tabs, active, onChange, center }: { tabs: { id: string; label: string; icon: ReactNode; badge?: number }[]; active: string; onChange: (id: string) => void; center?: ReactNode }) {
+  const middle = Math.ceil(tabs.length / 2);
+  return <nav className={`m-tabbar ${center ? 'has-center' : ''}`} aria-label="Asosiy bölimlar">
+    {tabs.map((tab, index) => [index === middle && center ? <span key="center" className="m-tab-center">{center}</span> : null, <button key={tab.id} type="button" className={active === tab.id ? 'is-on' : ''} aria-current={active === tab.id ? 'page' : undefined} onClick={() => onChange(tab.id)}>
       <span className="m-tab-icon">{tab.icon}{tab.badge ? <i aria-label={`${tab.badge} ta yangi`}>{tab.badge > 9 ? '9+' : tab.badge}</i> : null}</span>
       <span>{tab.label}</span>
-    </button>)}
+    </button>])}
   </nav>;
 }
 

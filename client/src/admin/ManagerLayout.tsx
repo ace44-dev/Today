@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Sun, Scale, MonitorPlay, BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, Landmark, ShieldAlert } from "lucide-react";
+import { Smartphone, Sun, Scale, MonitorPlay, BookOpenCheck, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, DoorOpen, Gift, FileCheck2, GraduationCap, AlarmClockOff, ArrowRightLeft, Users, Handshake, Menu, UserCheck, CalendarClock, PanelLeftClose, PanelLeftOpen, UserPlus, UsersRound, Wallet, type LucideIcon, MessageSquarePlus, Landmark, ShieldAlert } from "lucide-react";
 
 import { getAdminUser, logoutAdmin } from '../services/auth';
 import UserBlock from '../components/UserBlock';
@@ -34,7 +34,7 @@ interface NavItem {
 /** Bir ma'noli sahifalar menyuda bitta band, ichida yorliqlar. */
 const NAV_MERGE: NavMerge[] = [
   { label: "Qabul", paths: ["/admin/students", "/admin/untested"], tabLabels: { "/admin/students": "Qabul" } },
-  { label: "Davomat", paths: ["/admin/attendance", "/admin/lesson-control"] },
+  { label: "Davomat", paths: ["/admin/attendance", "/admin/lesson-control", "/admin/phones"], tabLabels: { "/admin/attendance": "Öquvçilar davomati" } },
   { label: "Xodimlar davomati", paths: ["/admin/staff-attendance", "/admin/staff-leaves"], tabLabels: { "/admin/staff-attendance": "Davomat", "/admin/staff-leaves": "Ruxsatlar" } },
   { label: "Guruhlar", paths: ["/admin/groups", "/admin/ended-groups"], tabLabels: { "/admin/groups": "Faol guruhlar" } },
 ];
@@ -51,6 +51,7 @@ const navigation: NavItem[] = [
   { section: "ÖQUVÇI YÖLI", label: "Davlat loyihalari (2+6)", path: "/admin/projects", icon: Scale, for: "service" },
   { section: "DAVOMAT", label: "Öquvçilar davomati", path: "/admin/attendance", icon: CalendarCheck, for: "service" },
   { section: "DAVOMAT", label: "Darslar nazorati", path: "/admin/lesson-control", icon: MonitorPlay, for: "service" },
+  { section: "DAVOMAT", label: "Telefonlar", path: "/admin/phones", icon: Smartphone, for: "service" },
   { section: "DAVOMAT", label: "Xodimlar davomati", path: "/admin/staff-attendance", icon: UserCheck, for: "service" },
   { section: "DAVOMAT", label: "Xodim ruxsatlari", path: "/admin/staff-leaves", icon: CalendarClock, for: "service" },
   { section: "NATIJA VA MOLIYA", label: "Öqituvçi natijalari", path: "/admin/results", icon: FileCheck2, for: "service" },
@@ -157,7 +158,7 @@ export default function ManagerLayout() {
               {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div>
-            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : 'Filial boşqaruvi'}</span>
+            <span className="mg-topbar-label">{branch ? `Filial · ${branch}` : isHead ? 'Barça filiallar' : 'Filial boşqaruvi'}</span>
             <h1>{panelName}</h1>
             </div>
           </div>

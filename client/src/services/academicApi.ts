@@ -591,10 +591,12 @@ export const deletePsychQuestion = (id: number) => adminApi<unknown>(`/psych-que
 
 
 export type PayStatus = "paid" | "partial" | "unpaid";
-export interface GroupStatusStudent { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: PayStatus }
+/** `nofee`: guruhda narx qo'yilmagan, `project`: 2+6 o'quvchisi (puli Davlat loyihalari bo'limida). */
+export type StudentPayStatus = PayStatus | "nofee" | "project";
+export interface GroupStatusStudent { studentId: string; fullName: string; phone: string; expected: number; paid: number; status: StudentPayStatus }
 export interface GroupStatus {
   groupId: number; name: string; subject: string; teacher: string; expected: number; paid: number;
-  paidCount: number; partialCount: number; unpaidCount: number; students: GroupStatusStudent[];
+  paidCount: number; partialCount: number; unpaidCount: number; otherCount?: number; students: GroupStatusStudent[];
 }
 /** Guruhlar bo'yicha shu oy kim to'lagan, kim to'lamagan (period: YYYY-OO). */
 export const getGroupStatus = (period: string) =>

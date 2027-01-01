@@ -17,6 +17,10 @@ class StudentLoginDto {
   @IsOptional() @IsString() @MaxLength(4096) initData?: string;
 }
 
+class PhoneScanDto {
+  @IsString() @IsNotEmpty() @MaxLength(300) code!: string;
+}
+
 class NotificationsDto {
   @IsBoolean() enabled!: boolean;
 }
@@ -44,6 +48,20 @@ export class StudentController {
   @ApiOperation({ summary: 'Öquvçi kodi + parol bilan kiriş' })
   login(@Body() dto: StudentLoginDto) {
     return this.studentService.login(dto.accessCode, dto.password, dto.initData);
+  }
+
+  @Get('phone')
+  @UseGuards(StudentAuthGuard)
+  phoneToday(@Req() request: StudentRequest) {
+    return this.studentService.phoneToday(request.user!.sub);
+  }
+
+  /** Telefon qutisi yonidagi QR kod ilovada skanerlandi. */
+  @Post('phone')
+  @UseGuards(StudentAuthGuard, RateLimitGuard)
+  @RateLimit(20, 600)
+  phoneHandin(@Req() request: StudentRequest, @Body() dto: PhoneScanDto) {
+    return this.studentService.phoneHandin(request.user!.sub, dto.code);
   }
 
   @Post('notifications')

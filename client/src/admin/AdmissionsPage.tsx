@@ -50,6 +50,8 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
   const [form, setForm] = useState<StudentForm>(NEW_FORM);
   /** O'quvchiga qulay dars vaqtlari. */
   const [slots, setSlots] = useState<string[]>([]);
+  const [hasPhone, setHasPhone] = useState<boolean | null>(null);
+  const [bringsPhone, setBringsPhone] = useState<boolean | null>(null);
   /** Saqlangan anketaning to'liqligi (server hisoblagan). */
   const [saved, setSaved] = useState<Completeness | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
@@ -81,9 +83,11 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
     getIntakeForm(editId)
       .then(({ form: stored }) => {
         if (!alive) return;
-        const { preferred_times: times, ...fields } = stored;
+        const { preferred_times: times, has_phone: storedHas, brings_phone: storedBrings, ...fields } = stored;
         setForm({ ...NEW_FORM, ...fields });
         setSlots(times ?? []);
+        setHasPhone(storedHas ?? null);
+        setBringsPhone(storedBrings ?? null);
       })
       .catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : "Anketani yuklab bölmadi."); })
       .finally(() => { if (alive) setLoadingEdit(false); });
@@ -152,6 +156,8 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
         mother_extra_phones: keep(form.mother_extra_phones),
         faculty: isStudent ? form.faculty : "",
         preferred_times: slots,
+        has_phone: hasPhone,
+        brings_phone: hasPhone === false ? false : bringsPhone,
         ...(leadId ? { lead_id: leadId } : {}),
       };
       const result = editId ? await updateStudentIntake(editId, payload) : await submitStudentIntake(payload);
@@ -171,6 +177,8 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
     setForm(NEW_FORM);
     setDuplicates([]);
     setSlots([]);
+    setHasPhone(null);
+    setBringsPhone(null);
     setError("");
     setSaved(null);
     setStage("review");
@@ -341,6 +349,27 @@ export default function AdmissionsPage({ onExit, editId }: { onExit?: () => void
                     })}
                   </div>
                 </Field>
+
+                <Field label="Şaxsiy telefoni bormi?" group>
+                  <div className="flex flex-wrap gap-2">
+                    {([[true, "Ha"], [false, "Yöq"]] as const).map(([value, text]) => (
+                      <button type="button" key={text} aria-pressed={hasPhone === value} onClick={() => { setHasPhone(hasPhone === value ? null : value); if (value === false) setBringsPhone(null); }} className={cchip(hasPhone === value)}>
+                        {hasPhone === value && <Check size={13} />}{text}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+                {hasPhone === true && (
+                  <Field label="Telefonni darsga olib keladimi?" group>
+                    <div className="flex flex-wrap gap-2">
+                      {([[true, "Ha, olib keladi"], [false, "Yöq"]] as const).map(([value, text]) => (
+                        <button type="button" key={text} aria-pressed={bringsPhone === value} onClick={() => setBringsPhone(bringsPhone === value ? null : value)} className={cchip(bringsPhone === value)}>
+                          {bringsPhone === value && <Check size={13} />}{text}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                )}
               </div>
             </SectionCard>
 

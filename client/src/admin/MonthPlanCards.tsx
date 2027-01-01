@@ -4,7 +4,7 @@ import { getUserRole } from '../services/auth'
 import { formatIsoDate } from '../services/dates'
 import { getMyKpiHistory, type KpiHistoryItem } from '../services/kpiApi'
 import { Dialog, money } from './ui'
-import { kpiMoney, PLAN_EVENT, planHue } from './planText'
+import { kpiMoney, pct, PLAN_EVENT, planHue } from './planText'
 import { uzNum } from '../lib/num'
 
 const num = (value: number) =>
@@ -92,11 +92,11 @@ export default function MonthPlanCards({ refreshKey }: { refreshKey: number }) {
 				<Card value={num(data.plan)} label='Oylik plan' />
 				<Card
 					value={num(data.collected)}
-					label={data.plan > data.collected ? `Yig'ilgan · qoldi ${num(data.plan - data.collected)}` : "Yig'ilgan"}
+					label={data.plan > data.collected ? `Yiğilgan · qoldi ${num(data.plan - data.collected)}` : "Yiğilgan"}
 					tone='text-green-700'
 				/>
 				<Card
-					value={data.plan > 0 || data.percentKind === 'average' ? `${data.percent.toFixed(1)}%` : '—'}
+					value={data.plan > 0 || data.percentKind === 'average' ? `${pct(data.percent)}%` : '—'}
 					label={data.percentKind === 'average' ? 'Moliyaçilar örtaça foizi' : data.plan > 0 ? 'Bajarilgan' : 'Plan qöyilmagan'}
 					tone={done ? 'text-green-700' : 'text-gray-900'}
 					color={data.plan > 0 ? `hsl(${planHue(data)} 75% 34%)` : undefined}

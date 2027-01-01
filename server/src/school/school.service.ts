@@ -11,6 +11,7 @@ import { syncMakeups } from '../makeups/makeups-sync.js';
 import { markAttendanceTaken } from '../attendance/attendance-mark.js';
 import { attendanceColumnsSql, attendanceWindowOf, getGraceMinutes } from '../attendance/attendance-window.js';
 import { applyLateRule, lateMarkedAtSql } from '../attendance/late-rule.js';
+import { phoneDay, phoneStateOf, type PhoneReason } from '../attendance/phone-box.js';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { generateLessonPlans, LESSON_WINDOW_DAYS } from './lesson-plan-generator.js';
@@ -276,13 +277,27 @@ export class SchoolService {
              e.lesson_grade AS "lessonGrade", e.homework_grade AS "homeworkGrade",
              e.conduct_grade AS "conductGrade", coalesce(e.attendance, 'present') AS attendance,
              coalesce(e.note, '') AS note,
-             hs.answer AS "submissionAnswer", hs.file_url AS "submissionFileUrl"
+             hs.answer AS "submissionAnswer", hs.file_url AS "submissionFileUrl",
+             ph.handed_at AS "phoneHandedAt", ph.reason AS "phoneReason",
+             i.has_phone AS "hasPhone", i.brings_phone AS "bringsPhone"
       FROM school_students s
       LEFT JOIN lesson_journal_entries e ON e.student_id = s.id AND e.lesson_id = $2
       LEFT JOIN homework_submissions hs ON hs.student_id = s.id AND hs.lesson_id = $2
+      LEFT JOIN phone_handins ph ON ph.student_id = s.id AND ph.day = $3::date
+      LEFT JOIN student_intakes i ON i.id = s.intake_id
       WHERE s.group_id = $1 AND s.is_active = true ORDER BY s.full_name
-    `, [groupId, plans[0]?.id ?? -1]);
-    return { lesson: lessonRow, students };
+    `, [groupId, plans[0]?.id ?? -1, isIsoDate(lessonDate) ? lessonDate : phoneDay()]);
+    // Telefon qutisi faqat bugungi dars uchun: holatni kelganlik belgisidan qat'i nazar hisoblaymiz (o'qituvchi davomatni o'zgartirsa, ekran o'zi yangilaydi).
+    const isToday = lessonDate === phoneDay();
+    return {
+      lesson: lessonRow,
+      students: students.map(({ phoneHandedAt, phoneReason, hasPhone, bringsPhone, ...row }: Record<string, unknown>) => ({
+        ...row,
+        phone: isToday
+          ? { state: phoneStateOf({ attendance: 'present', handedAt: phoneHandedAt, reason: phoneReason as string | null, hasPhone: hasPhone as boolean | null, bringsPhone: bringsPhone as boolean | null }), handedAt: phoneHandedAt ?? null }
+          : null,
+      })),
+    };
   }
 
   async lessonJournalRange(teacherId: number, groupId: number, fromDate: string, toDate: string) {
@@ -437,6 +452,28 @@ export class SchoolService {
     const groups = await this.dataSource.query('SELECT filial_id AS "filialId" FROM school_groups WHERE id = $1 AND filial_id = ANY($2::int[])', [groupId, scope.ids]);
     if (!groups.length) throw new NotFoundException('Guruh topilmadi.');
     return groups[0].filialId as number;
+  }
+
+  /**
+   * Telefon qutisi: o'qituvchi bugungi darsda telefon topshirmagan o'quvchining sababini belgilaydi.
+   * reason = null — belgini olib tashlaydi. Topshirgan o'quvchiga tegilmaydi (handed_at o'zgarmaydi).
+   */
+  async setPhoneReason(teacherId: number, groupId: number, studentId: number, reason: PhoneReason | null) {
+    await this.getTeacherGroup(teacherId, groupId);
+    const [student] = await this.dataSource.query(
+      `SELECT id FROM school_students WHERE id = $1 AND group_id = $2 AND is_active = true`, [studentId, groupId],
+    );
+    if (!student) throw new BadRequestException('Tanlangan öquvçi bu guruhga biriktirilmagan.');
+    const day = phoneDay();
+    const [row] = await this.dataSource.query(`
+      INSERT INTO phone_handins (student_id, day, reason, reason_by, reason_at) VALUES ($1, $2, $3, $4, now())
+      ON CONFLICT (student_id, day) DO UPDATE SET reason = EXCLUDED.reason, reason_by = EXCLUDED.reason_by, reason_at = now()
+      RETURNING handed_at AS "handedAt", reason
+    `, [studentId, day, reason, teacherId]);
+    return {
+      state: phoneStateOf({ attendance: 'present', handedAt: row.handedAt, reason: row.reason, hasPhone: null, bringsPhone: null }),
+      handedAt: row.handedAt ?? null,
+    };
   }
 
   private async getTeacherGroup(teacherId: number, groupId: number) {

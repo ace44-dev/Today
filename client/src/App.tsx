@@ -94,6 +94,7 @@ const SettingsPage = lazyPage(() => import('./admin/SettingsPage'));
 const ListsPage = lazyPage(() => import('./admin/ListsPage'));
 const TasksPage = lazyPage(() => import('./admin/TasksPage'));
 const AttendancePage = lazyPage(() => import('./admin/AttendancePage'));
+const PhonesPage = lazyPage(() => import('./admin/PhonesPage'));
 const AuthorShell = lazyPage(() => import('./author/AuthorShell'));
 const SubjectsPage = lazyPage(() => import('./author/SubjectsPage'));
 const AuthorDashboard = lazyPage(() => import('./author/AuthorDashboard'));
@@ -224,6 +225,7 @@ function panelRoutes(base: string) {
             <Route path="groups" element={<GroupsPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="phones" element={<PhonesPage />} />
             <Route path="lesson-control" element={<LessonControlPage />} />
             <Route path="results" element={<OwnerElsewhere to={`${base}/group-hub?tab=results`}><ResultsReviewPage /></OwnerElsewhere>} />
             <Route path="ended-groups" element={<OwnerElsewhere to={`${base}/group-hub?tab=ended`}><EndedGroupsPage /></OwnerElsewhere>} />

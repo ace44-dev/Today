@@ -142,6 +142,10 @@ export async function loginStudent(accessCode: string, password: string) {
   return result;
 }
 
+/** Telefon qutisi: bugun topshirilganmi va QR skanerlanganda yozish. */
+export const getStudentPhone = () => request<{ handedAt: string | null }>('/student/phone');
+export const sendStudentPhone = (code: string) =>
+  request<{ handedAt: string }>('/student/phone', { method: 'POST', body: JSON.stringify({ code }) });
 export const setStudentNotifications = (enabled: boolean) =>
   request<{ notifyEnabled: boolean }>('/student/notifications', { method: 'POST', body: JSON.stringify({ enabled }) });
 /** Chiqishda Telegram bog'lanishini uzadi; xato bo'lsa chiqishga xalaqit bermaydi. */

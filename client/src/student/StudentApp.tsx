@@ -17,6 +17,7 @@ import StudentAnnouncements from './StudentAnnouncements';
 import PartnerCard from '../components/PartnerCard';
 import { haptic, telegram, useTelegramChrome } from '../telegram/mobile/telegramChrome';
 import '../telegram/telegram-teacher.css';
+import PhoneScanButton from './PhoneScanButton';
 import {
   buyShopItem, getStudentDashboard, getStudentHomework, getStudentMe, getStudentAccount, getStudentShop, getStudentUser, isStudentLoggedIn,
   logoutStudent, setStudentNotifications, submitHomework, unlinkStudentTelegram, uploadStudentFile,
@@ -587,7 +588,8 @@ export default function StudentApp() {
       </form>}
     </Sheet>}
 
-    <TabBar tabs={tabs} active={activeTab} onChange={(id) => goTab(id as TabView)} />
+    <TabBar tabs={tabs} active={activeTab} onChange={(id) => goTab(id as TabView)}
+      center={<PhoneScanButton onMessage={(text, tone) => { if (tone === 'ok') { setError(''); setNotice(text); } else { setNotice(''); setError(text); } }} />} />
   </main>;
 }
 

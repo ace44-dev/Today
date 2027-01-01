@@ -86,6 +86,12 @@ export class BookflowService {
     await manager.query(`INSERT INTO bf_movements (location_id, book_id, delta, kind, note) VALUES ($1, $2, $3, $4, $5)`, [location, bookId, delta, kind, note]);
   }
 
+  /** Narxsiz kitob filial qarziga yoki sotuvga yozilmaydi: narxni Yoshulli Kitoblar bo'limida qo'yadi. */
+  private async mustHavePrice(manager: EntityManager, bookId: number, title: string) {
+    const [row] = await manager.query(`SELECT COALESCE(sale_price, price) AS price FROM books WHERE id = $1`, [bookId]);
+    if (row?.price == null) throw new BadRequestException(`“${title}” kitobining narxi kiritilmagan. Yoşulli Kitoblar bölimida narx qöyganidan keyin yuboring.`);
+  }
+
   private async titleOf(manager: EntityManager, bookId: number): Promise<string> {
     const [row] = await manager.query(`SELECT title FROM books WHERE id = $1`, [bookId]);
     return row?.title ?? 'Kitob';
@@ -414,6 +420,7 @@ export class BookflowService {
       const bookId = Number(dto.bookId);
       const [book] = await manager.query(`SELECT title, COALESCE(sale_price, price)::float8 AS price FROM books WHERE id = $1`, [bookId]);
       if (!book) throw new BadRequestException('Kitob katalogda topilmadi.');
+      await this.mustHavePrice(manager, bookId, book.title);
       const have = await this.stockOf(manager, dto.branchId, bookId);
       if (dto.quantity > have) throw new BadRequestException(`Filialda faqat ${have} ta bor.`);
 
@@ -504,6 +511,7 @@ export class BookflowService {
         if (line.quantity > need) throw new BadRequestException(`“${title}”: söralganidan köp yuborib bölmaydi (qolgan ${need} ta).`);
         const have = await this.stockOf(manager, WAREHOUSE, line.bookId);
         if (line.quantity > have) throw new BadRequestException(`“${title}”: omborda yetarli emas (${have} ta bor).`);
+        await this.mustHavePrice(manager, line.bookId, title);
       }
       const [shipment] = await manager.query(
         `INSERT INTO bf_shipments (request_id, branch_id, due_date) VALUES ($1, $2, $3::date)

@@ -1,6 +1,7 @@
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -170,4 +171,12 @@ export class CreateStudentIntakeDto {
   @ArrayMaxSize(TIME_SLOTS.length)
   @IsIn(TIME_SLOTS, { each: true })
   preferred_times?: string[];
+
+  /** Shaxsiy telefoni bormi (telefon qutisi uchun). Javob berilmasa null. */
+  @IsOptional() @IsBoolean()
+  has_phone?: boolean | null;
+
+  /** Telefonni darsga olib keladimi. */
+  @IsOptional() @IsBoolean()
+  brings_phone?: boolean | null;
 }

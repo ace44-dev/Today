@@ -600,3 +600,21 @@ a.tp-btn { text-decoration: none; }
 .tp-inline .tp-session { padding: 8px 12px 12px; }
 .tp-btn.is-go, .tp-btn.is-go:hover { border-color: #15803d; background: #16a34a; color: #fff; }
 .tp-btn.is-go:hover { background: #15803d; }
+
+/* Telefon qutisi belgisi */
+.tp-name-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tp-phone-wrap { position: relative; flex-shrink: 0; }
+.tp-phone { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid transparent; font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+button.tp-phone { cursor: pointer; }
+button.tp-phone:focus-visible, .tp-phone-menu button:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.tp-phone.is-handed { background: #ecfdf3; color: #067647; border-color: #abefc6; }
+.tp-phone.is-check { background: #fffaeb; color: #b54708; border-color: #fedf89; }
+.tp-phone.is-sent { background: #eff8ff; color: #175cd3; border-color: #b2ddff; }
+.tp-phone.is-no_phone, .tp-phone.is-not_brought { background: #f2f4f7; color: #475467; border-color: #e4e7ec; }
+.tp-phone-menu { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: flex; flex-direction: column; min-width: 190px; padding: 6px; background: #fff; border: 1px solid #e4e7ec; border-radius: 10px; box-shadow: 0 8px 24px rgba(16, 24, 40, .12); }
+.tp-phone-menu small { padding: 4px 8px 6px; color: #667085; font-size: 12px; }
+.tp-phone-menu button { text-align: left; padding: 8px; border-radius: 6px; font-size: 13px; background: none; border: 0; cursor: pointer; color: #101828; }
+.tp-phone-menu button:hover { background: #f2f4f7; }
+.tp-phone-menu button.is-on { background: #eef4ff; color: #1d4ed8; font-weight: 600; }
+.tp-phone-menu button.is-clear { color: #b42318; }
+.tp-phone-menu em { padding: 4px 8px; color: #b42318; font-size: 12px; font-style: normal; }

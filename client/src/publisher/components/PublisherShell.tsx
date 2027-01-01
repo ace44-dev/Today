@@ -10,7 +10,7 @@ const NAV_ITEMS = [
 	{ label: 'Buyurtmalar', to: '/print-orders', icon: PackageOpen, end: false, section: 'ASOSIY', tone: '#c79bff' },
 	{ label: 'Kitoblar', to: '/books', icon: BookOpen, end: false, section: 'KATALOG VA PUL', tone: '#4fd1a1' },
 	{ label: 'Ombordan tölov', to: '/accounts', icon: ReceiptText, end: false, section: 'KATALOG VA PUL', tone: '#ff8fa3' },
-	{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
+	{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'IŞ', tone: '#5fd4e6' },
 ] as const
 
 function PublisherFrame() {
@@ -21,11 +21,11 @@ function PublisherFrame() {
 	return <MgShell
 		variantClass="is-publisher"
 		brandIcon={Printer}
-		brand="NASHRIYOT"
+		brand="NAŞRIYOT"
 		home={route('/')}
 		items={NAV_ITEMS.map(item => ({ ...item, to: route(item.to), badge: 0 }))}
 		topLabel="Today Press"
-		role="Nashriyot xodimi"
+		role="Naşriyot xodimi"
 		userSub="Naşriyot xodimi"
 		tasksHref={route('/tasks')}
 		titleSuffix="Today Naşriyot"

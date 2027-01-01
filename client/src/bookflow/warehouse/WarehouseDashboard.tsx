@@ -35,7 +35,7 @@ export default function WarehouseDashboard() {
 
 		<section className="bf-kpis" aria-label="Ombor körsatkiçlari">
 			<Kpi hero label="FILIALLARDAN QARZ" value={formatSum(debt)} unit="söm" icon={<Landmark size={14} />} foot={<>{overdue.length} ta jönatma muddatidan ötgan</>} />
-			<Kpi label="KUTAYOTGAN SÖROV" value={needsAction.length} unit="ta" icon={<ClipboardList size={14} />} foot={<>{shortRequests.length} tasida kitob yetmaydi</>} />
+			<Kpi label="KUTILAYOTGAN SÖROV" value={needsAction.length} unit="ta" icon={<ClipboardList size={14} />} foot={<>{shortRequests.length} tasida kitob yetmaydi</>} />
 			<Kpi label="NAŞRIYOTDA" value={openPrintOrders(state.printOrders).length} unit="ta" icon={<Printer size={14} />} foot={<Link to={base('/print-orders')}>{toReceive.length} ta qabulga tayyor <ArrowRight size={11} /></Link>} />
 			<Kpi label="OMBORDAGI KITOB" value={totalStock(state, WAREHOUSE)} unit="dona" icon={<Boxes size={14} />} foot={<Link to={base('/stock')}>Ombor va filiallar <ArrowRight size={11} /></Link>} />
 		</section>

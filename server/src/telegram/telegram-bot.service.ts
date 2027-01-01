@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { isPhoneStart, phoneDay, recordPhoneHandin } from '../attendance/phone-box.js';
 
 type TelegramMessage = {
   text?: string;
@@ -65,6 +66,22 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   private async handleMessage(message?: TelegramMessage) {
     if (!message?.chat || !message.from) return;
     const botUrl = this.hubUrl();
+
+    // Telefon qutisi yonidagi QR: o'quvchi telefonini topshirdi.
+    if (isPhoneStart(message.text)) {
+      const done = await recordPhoneHandin(this.dataSource, String(message.from.id), phoneDay());
+      if (done) {
+        const time = new Date(done.handedAt).toLocaleTimeString('sv-SE', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit' });
+        await this.sendHtml(message.chat.id, `✅ <b>Telefon topşirildi</b> · ${time}
+
+${this.escapeHtml(done.fullName)}, darsdan keyin telefoningizni olişni unutmang.`);
+      } else {
+        await this.sendWebAppLink(message.chat.id, `Telefon topşirilgani yozilmadi: bu Telegram hisobi öquvçi kabinetiga ulanmagan.
+
+Pastdagi tugma orqali kabinetingizga bir marta kiring, keyin quti yonidagi QR kodni yana skanerlang.`, botUrl);
+      }
+      return;
+    }
 
     if (message.text?.startsWith('/start')) {
       const known = await this.dataSource.query(`
@@ -174,6 +191,10 @@ Endi pastdagi tugma orqali kabinetni parolsiz oçing.`, botUrl);
 
   private async sendText(chatId: number, text: string) {
     await this.call('sendMessage', { chat_id: chatId, text });
+  }
+
+  private async sendHtml(chatId: number, text: string) {
+    await this.call('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML' });
   }
 
   /** Bot sahifasi: tavsif (chat ochilmasdan oldingi matn), qisqa tavsif va buyruqlar. */

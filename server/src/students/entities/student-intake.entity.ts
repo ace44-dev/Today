@@ -167,6 +167,14 @@ export class StudentIntake {
   @Column({ name: 'preferred_times', type: 'text', array: true, default: () => "'{}'" })
   preferredTimes: string[];
 
+  /** Shaxsiy telefoni bormi (telefon qutisi). null — so'ralmagan. */
+  @Column({ name: 'has_phone', type: 'boolean', nullable: true })
+  hasPhone: boolean | null;
+
+  /** Telefonni darsga olib keladimi. */
+  @Column({ name: 'brings_phone', type: 'boolean', nullable: true })
+  bringsPhone: boolean | null;
+
   /** CEFR skill testi natijasi (planshet yozadi). */
   @Column({ name: 'cefr_outcome', type: 'jsonb', nullable: true })
   cefrOutcome: CefrOutcome | null;

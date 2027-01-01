@@ -19,8 +19,8 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'Mavjud kitoblar', to: '/stock', icon: Boxes, end: false, section: 'KITOB VA PUL', tone: '#4fd1a1' },
 		{ label: 'Kitob sotiş', to: '/sales', icon: GraduationCap, end: false, section: 'KITOB VA PUL', tone: '#c79bff' },
 		{ label: 'Kitob puli', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
-		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
-		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'ISH', tone: '#9ad27c' },
+		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'IŞ', tone: '#5fd4e6' },
+		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'IŞ', tone: '#9ad27c' },
 	],
 	warehouse: [
 		{ label: 'Umumiy köriniş', to: '/', icon: ChartNoAxesCombined, end: true, section: 'ASOSIY', tone: '#7aa2ff' },
@@ -29,9 +29,9 @@ const NAV: Record<PortalVariant, NavItem[]> = {
 		{ label: 'Naşriyotga buyurtma', to: '/print-orders', icon: Printer, end: false, badgeKey: 'print', section: 'KITOB VA PUL', tone: '#c79bff' },
 		{ label: 'Filiallardan tölov', to: '/payments', icon: ReceiptText, end: false, badgeKey: 'overdue', section: 'KITOB VA PUL', tone: '#ff8fa3' },
 		{ label: 'Naşriyotga tölov', to: '/supplier', icon: HandCoins, end: false, section: 'KITOB VA PUL', tone: '#f6c85f' },
-		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'ISH', tone: '#5fd4e6' },
-		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'ISH', tone: '#9ad27c' },
-		{ label: 'Avans / Qarz', to: '/credit', icon: Landmark, end: false, section: 'ISH', tone: '#f6c85f' },
+		{ label: 'Vazifalar', to: '/tasks', icon: ClipboardCheck, end: false, section: 'IŞ', tone: '#5fd4e6' },
+		{ label: 'Murojaatlar', to: '/tickets', icon: MessageSquarePlus, end: false, section: 'IŞ', tone: '#9ad27c' },
+		{ label: 'Avans / Qarz', to: '/credit', icon: Landmark, end: false, section: 'IŞ', tone: '#f6c85f' },
 	],
 }
 

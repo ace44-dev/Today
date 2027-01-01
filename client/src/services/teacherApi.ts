@@ -38,7 +38,13 @@ export type JournalRosterEntry = {
   /** O'quvchi topshirgan uy vazifasi (matn va/yoki fayl). */
   submissionAnswer?: string | null;
   submissionFileUrl?: string | null;
+  /** Telefon qutisi (faqat bugungi dars). null — bugun emas. */
+  phone?: PhoneMark | null;
 };
+/** handed — QR orqali topshirdi; check — sababini so'rash kerak; skip — so'ralmaydi. */
+export type PhoneState = 'handed' | 'no_phone' | 'not_brought' | 'sent' | 'check' | 'skip';
+export type PhoneReason = 'no_phone' | 'not_brought' | 'sent';
+export type PhoneMark = { state: PhoneState; handedAt: string | null };
 /** Davomatni o'qituvchi dars boshlanganidan keyin `graceMinutes` ichida olishi kerak, keyin uni menejer oladi. */
 export type AttendanceWindow = {
   state: 'open' | 'locked' | 'taken' | 'taken_by_staff';
@@ -118,6 +124,8 @@ export const getTeacherJournal = (groupId: number, date: string): Promise<Lesson
   teacherRequest<LessonJournalData>(`/school/teacher/groups/${groupId}/journal?date=${encodeURIComponent(date)}`);
 export const getTeacherJournalRange = (groupId: number, from: string, to: string): Promise<{ lessons: JournalLessonSummary[] }> => 
   teacherRequest<{ lessons: JournalLessonSummary[] }>(`/school/teacher/groups/${groupId}/journal/range?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+export const setTeacherPhoneReason = (groupId: number, studentId: number, reason: PhoneReason | null): Promise<PhoneMark> =>
+  teacherRequest<PhoneMark>(`/school/teacher/groups/${groupId}/phone`, { method: 'PUT', body: JSON.stringify({ studentId, reason }) });
 export const saveTeacherJournal = (groupId: number, input: JournalSaveInput): Promise<{ saved: boolean }> => 
   teacherRequest<{ saved: boolean }>(`/school/teacher/groups/${groupId}/journal`, {
     method: 'PUT', body: JSON.stringify(input),

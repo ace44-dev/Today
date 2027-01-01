@@ -317,6 +317,7 @@ export class StudentsService {
         mother_name: row.motherName, mother_job: row.motherJob, mother_phone: row.motherPhone, mother_extra_phones: row.extraPhones?.mother ?? [],
         courses: row.courses ?? [], medium: row.medium, source: row.source,
         preferred_times: row.preferredTimes ?? [],
+        has_phone: row.hasPhone, brings_phone: row.bringsPhone,
       },
     };
   }
@@ -385,6 +386,8 @@ export class StudentsService {
           ? dto.claimed_cefr
           : null,
       preferredTimes: dto.preferred_times ?? [],
+      hasPhone: dto.has_phone ?? null,
+      bringsPhone: dto.has_phone === false ? false : dto.brings_phone ?? null,
     };
   }
 
