@@ -3,6 +3,7 @@ import { MEMBER_EXPECTED, MEMBER_FEE } from '../finance/owed.js';
 import { DataSource } from 'typeorm';
 import { TeacherPayrollService } from '../finance/teacher-payroll.service.js';
 import { daysAgo, isoDate, parseDate } from '../common/dates.js';
+import { TtlCache } from '../common/ttl-cache.js';
 import type { FilialScope } from '../filials/filial-scope.js';
 import { runScoped, type QueryFn } from './report-scope.js';
 
@@ -165,7 +166,15 @@ export class ReportsService {
    * Analitika: tanlangan davr bo'yicha barcha ko'rsatkichlar + oldingi teng davr bilan taqqoslash.
    * Tushum = kurs to'lovlari (payments) + kitob to'lovlari (book_income: o'quvchilar kitob uchun to'lagan pul). Xarajat = expenses.
    */
-  async analytics(scope: FilialScope, fromInput?: string, toInput?: string) {
+  analytics(scope: FilialScope, fromInput?: string, toInput?: string) {
+    // Og'ir hisobot (har filial uchun alohida so'rovlar): bir necha admin ketma-ket ochsa, 15 soniya ichida bitta hisob.
+    const key = `${scope.all ? 'all' : ''}|${scope.ids.join(',')}|${scope.allowed.join(',')}|${fromInput ?? ''}|${toInput ?? ''}`;
+    return this.analyticsCache.get(key, () => this.computeAnalytics(scope, fromInput, toInput));
+  }
+
+  private readonly analyticsCache = new TtlCache<Awaited<ReturnType<ReportsService['computeAnalytics']>>>(15_000);
+
+  async computeAnalytics(scope: FilialScope, fromInput?: string, toInput?: string) {
     const course = await this.payroll.groupStatus(undefined, scope);
     const [result, filials] = await Promise.all([
       runScoped(this.dataSource, scope, (query) => this.analyticsWith(query, fromInput, toInput, course)),

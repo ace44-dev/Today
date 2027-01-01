@@ -22,7 +22,29 @@ export class ApiError extends Error {
 let tokenOverride: string | null = null;
 export function setApiTokenOverride(token: string | null) { tokenOverride = token; }
 
-export async function adminApi<T>(
+/**
+ * Bir vaqtda ketayotgan bir xil GET so'rovlarni bittaga birlashtiradi (sahifa ochilganda bir nechta komponent
+ * bir xil endpointni so'raydi). Javob kelishi bilan yozuv o'chadi, shuning uchun eskirgan ma'lumot qolmaydi.
+ * Har bir chaqiruvchi o'z nusxasini oladi (biri obyektni o'zgartirsa, boshqasiga tegmaydi).
+ */
+const inflightGets = new Map<string, Promise<unknown>>();
+
+export function adminApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const isPlainGet = (options.method ?? 'GET').toUpperCase() === 'GET' && !options.body && !options.signal;
+  if (!isPlainGet) return adminRequest<T>(endpoint, options);
+
+  const key = [tokenOverride ?? getAdminToken() ?? '', getActiveFilial() ?? '', JSON.stringify(ownerScopeHeader()), endpoint].join('|');
+  const pending = inflightGets.get(key) as Promise<T> | undefined;
+  if (pending) return pending.then((data) => structuredClone(data));
+
+  const request = adminRequest<T>(endpoint, options);
+  inflightGets.set(key, request);
+  const release = () => { if (inflightGets.get(key) === request) inflightGets.delete(key); };
+  request.then(release, release);
+  return request;
+}
+
+async function adminRequest<T>(
   endpoint: string,
   options: RequestInit = {},
 ): Promise<T> {
